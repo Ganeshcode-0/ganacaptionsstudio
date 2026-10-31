@@ -104,7 +104,27 @@
           </div>
 
           <!-- 2. Templates Tab Content -->
-          <div class="sidebar-tab-content" id="tabTemplates">
+          <div class="sidebar-tab-content" id="tabTemplates" style="padding: 12px 14px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+              <div>
+                <span style="font-size: 0.8rem; font-weight: 800; color: #fff; text-transform: uppercase;">Templates</span>
+                <span class="badge badge-cyan" style="font-size: 0.65rem; margin-left: 4px;" id="templateCountBadge">15+</span>
+              </div>
+              <div style="display: flex; gap: 4px;">
+                <button class="btn btn-secondary btn-sm" id="saveActiveAsTemplateBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Save selected caption style as a reusable template">+ Save Style</button>
+                <button class="btn btn-ghost btn-sm" id="openImportTemplatesModalBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Import or paste your 6 caption templates">📥 Import</button>
+              </div>
+            </div>
+
+            <!-- Category Filter Pills -->
+            <div class="template-filter-pills" id="templateFilterPills" style="display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; scrollbar-width: none;">
+              <button class="template-pill-btn active" data-filter="All">All</button>
+              <button class="template-pill-btn" data-filter="Custom">⭐ Custom</button>
+              <button class="template-pill-btn" data-filter="Cinematic">Cinematic</button>
+              <button class="template-pill-btn" data-filter="Viral & Pop">Viral & Pop</button>
+              <button class="template-pill-btn" data-filter="Minimal">Minimal</button>
+            </div>
+
             <div id="sidebarTemplateGrid"></div>
           </div>
 
@@ -1047,6 +1067,50 @@
       <div style="display: flex; gap: 12px; margin-top: 24px;">
         <button class="btn btn-secondary" style="flex: 1;" id="closeSettingsBtn">Close</button>
         <button class="btn btn-primary" style="flex: 1;" id="saveSettingsBtn">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 4: IMPORT / PASTE CUSTOM CAPTION TEMPLATES
+       ========================================================================= -->
+  <div class="modal-overlay" id="importTemplatesModal">
+    <div class="modal-card" style="max-width: 580px;">
+      <div class="modal-header">
+        <h2>Import 6 Caption Templates</h2>
+        <button class="modal-close-btn" id="closeImportTemplatesModalBtn">✕</button>
+      </div>
+
+      <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5;">
+        Paste your custom caption templates below in JSON format or style object array. They will be added to your template library and appear under <strong>⭐ Custom</strong>.
+      </p>
+
+      <div class="form-group">
+        <label class="form-label">Templates JSON / Configuration Array</label>
+        <textarea id="importTemplatesInput" class="form-input" style="height: 180px; font-family: monospace; font-size: 0.78rem; resize: vertical;" placeholder='[
+  {
+    "name": "Viral Gold Pop",
+    "category": "Custom",
+    "desc": "Bold yellow with 3px black stroke and dynamic overshoot",
+    "style": {
+      "fontFamily": "Poppins, sans-serif",
+      "fontSize": 34,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#ffe600",
+      "strokeWidth": 3,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(0,0,0,0.9)",
+      "animation": "ovpsr"
+    }
+  }
+]'></textarea>
+      </div>
+
+      <div style="display: flex; gap: 10px; margin-top: 16px;">
+        <button class="btn btn-secondary" style="flex: 1;" id="closeImportTemplatesBtn">Cancel</button>
+        <button class="btn btn-primary" style="flex: 2;" id="submitImportTemplatesBtn">Add Templates to Studio ✨</button>
       </div>
     </div>
   </div>

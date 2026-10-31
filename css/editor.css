@@ -1075,3 +1075,105 @@
   color: var(--text-muted);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
+
+/* Premium Desktop Studio Template Cards */
+.template-pill-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  padding: 3px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.template-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.template-pill-btn.active {
+  background: var(--accent-cyan);
+  color: #040508;
+  font-weight: 700;
+  border-color: var(--accent-cyan);
+}
+
+.studio-template-card {
+  background: #0d111d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.studio-template-card:hover {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 4px 20px rgba(95, 227, 238, 0.15);
+  transform: translateY(-2px);
+  background: #111625;
+}
+
+.studio-template-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.studio-template-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.studio-template-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(139, 92, 246, 0.15);
+  color: #c084fc;
+  border: 1px solid rgba(139, 92, 246, 0.25);
+  text-transform: uppercase;
+}
+
+.studio-template-badge.custom-badge {
+  background: rgba(250, 204, 21, 0.15);
+  color: #facc15;
+  border-color: rgba(250, 204, 21, 0.3);
+}
+
+.studio-template-preview-canvas {
+  background: radial-gradient(circle at 50% 50%, #161c2d 0%, #080a12 100%);
+  border-radius: 6px;
+  padding: 10px 8px;
+  text-align: center;
+  margin: 6px 0;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.studio-template-desc {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+  margin-bottom: 6px;
+}
+
+.studio-template-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+

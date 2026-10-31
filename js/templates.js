@@ -408,21 +408,69 @@ const CAPTION_TEMPLATES = [
 ];
 
 class TemplateManager {
+  constructor() {
+    this.customTemplates = [];
+    this.loadCustomTemplates();
+  }
+
+  loadCustomTemplates() {
+    try {
+      const data = localStorage.getItem('gana_custom_caption_templates');
+      this.customTemplates = data ? JSON.parse(data) : [];
+    } catch (e) {
+      this.customTemplates = [];
+    }
+  }
+
+  saveCustomTemplates() {
+    try {
+      localStorage.setItem('gana_custom_caption_templates', JSON.stringify(this.customTemplates));
+    } catch (e) {
+      console.warn('Could not save custom templates to localStorage', e);
+    }
+  }
+
+  addCustomTemplate(template) {
+    if (!template.id) template.id = 'tpl_custom_' + Date.now();
+    if (!template.category) template.category = 'Custom';
+    this.customTemplates.unshift(template);
+    this.saveCustomTemplates();
+    return template;
+  }
+
+  addCustomTemplates(templatesList) {
+    if (!Array.isArray(templatesList)) return [];
+    templatesList.forEach(t => {
+      if (!t.id) t.id = 'tpl_custom_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
+      if (!t.category) t.category = 'Custom';
+      this.customTemplates.unshift(t);
+    });
+    this.saveCustomTemplates();
+    return this.customTemplates;
+  }
+
+  deleteCustomTemplate(id) {
+    this.customTemplates = this.customTemplates.filter(t => t.id !== id);
+    this.saveCustomTemplates();
+  }
+
   getAllTemplates() {
-    return CAPTION_TEMPLATES;
+    return [...this.customTemplates, ...CAPTION_TEMPLATES];
   }
 
   getTemplateById(id) {
-    return CAPTION_TEMPLATES.find(t => t.id === id);
+    return this.getAllTemplates().find(t => t.id === id);
   }
 
   getTemplatesByCategory(category) {
-    if (!category || category === 'All') return CAPTION_TEMPLATES;
-    return CAPTION_TEMPLATES.filter(t => t.category === category);
+    const all = this.getAllTemplates();
+    if (!category || category === 'All') return all;
+    return all.filter(t => t.category === category);
   }
 
   getCategories() {
-    const set = new Set(CAPTION_TEMPLATES.map(t => t.category));
+    const all = this.getAllTemplates();
+    const set = new Set(all.map(t => t.category));
     return ['All', ...Array.from(set)];
   }
 }

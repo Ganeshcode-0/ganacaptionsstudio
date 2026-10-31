@@ -567,22 +567,87 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Render Template Gallery in Sidebar
+  // ==========================================
+  // PREMIUM CREATOR TEMPLATES & CUSTOM IMPORT
+  // ==========================================
   const sidebarTemplateGrid = document.getElementById('sidebarTemplateGrid');
-  if (sidebarTemplateGrid) {
-    const templates = window.templateManager.getAllTemplates();
+  let activeTemplateCategory = 'All';
+
+  function renderSidebarTemplates(categoryFilter = activeTemplateCategory) {
+    if (!sidebarTemplateGrid) return;
+    activeTemplateCategory = categoryFilter;
+
+    const templates = window.templateManager.getTemplatesByCategory(categoryFilter);
+    const totalCount = window.templateManager.getAllTemplates().length;
+    const badge = document.getElementById('templateCountBadge');
+    if (badge) badge.textContent = totalCount;
+
     sidebarTemplateGrid.innerHTML = '';
+
+    if (templates.length === 0) {
+      sidebarTemplateGrid.innerHTML = `
+        <div style="text-align: center; padding: 24px 12px; color: var(--text-muted); font-size: 0.8rem;">
+          <p style="margin-bottom: 8px;">No templates found in this category.</p>
+          <button class="btn btn-secondary btn-sm" id="emptyImportTplBtn" style="font-size: 0.75rem;">📥 Import 6 Templates</button>
+        </div>
+      `;
+      document.getElementById('emptyImportTplBtn')?.addEventListener('click', () => {
+        document.getElementById('importTemplatesModal')?.classList.add('active');
+      });
+      return;
+    }
+
     templates.forEach(tpl => {
       const card = document.createElement('div');
-      card.className = 'template-card';
-      card.style.margin = '0 0 12px 0';
+      card.className = 'studio-template-card';
+
+      const s = tpl.style || {};
+      const isCustom = tpl.category === 'Custom';
+      const font = s.fontFamily || "'Plus Jakarta Sans', sans-serif";
+      const weight = s.fontWeight || '800';
+      const color = s.color || '#ffffff';
+      const highlight = s.highlightColor || '#ffe600';
+      const transform = s.textTransform || 'none';
+      const strokeW = s.strokeWidth || 0;
+      const strokeC = s.strokeColor || '#000000';
+      const strokeStyle = strokeW > 0 ? `-webkit-text-stroke: ${Math.min(strokeW, 2.5)}px ${strokeC};` : '';
+      const shadowBlur = s.shadowBlur || 0;
+      const shadowC = s.shadowColor || 'rgba(0,0,0,0.8)';
+      const shadowStyle = shadowBlur > 0 ? `text-shadow: 0 2px ${Math.min(shadowBlur, 14)}px ${shadowC};` : '';
+      const bubbleBg = s.hasBubble ? (s.bubbleColor || 'rgba(11, 15, 25, 0.88)') : 'transparent';
+      const bubbleRad = s.hasBubble ? (s.bubbleRadius || 8) : 0;
+      const bubblePad = s.hasBubble ? '4px 10px' : '0';
+
       card.innerHTML = `
-        <div class="template-badge">${tpl.category}</div>
-        <div class="template-preview-text" style="color:${tpl.style.color}; font-family:${tpl.style.fontFamily}; text-shadow:0 0 8px ${tpl.style.highlightColor}">${tpl.name}</div>
-        <div style="font-size:0.75rem; color:var(--text-muted);">${tpl.desc}</div>
+        <div class="studio-template-header">
+          <span class="studio-template-name">${tpl.name}</span>
+          <div style="display: flex; align-items: center; gap: 4px;">
+            <span class="studio-template-badge ${isCustom ? 'custom-badge' : ''}">${tpl.category}</span>
+            ${isCustom ? `<button class="btn btn-ghost btn-icon btn-sm delete-custom-tpl-btn" data-tpl-id="${tpl.id}" title="Delete Custom Template" style="padding: 1px 4px; font-size: 0.7rem; color: #ef4444;">✕</button>` : ''}
+          </div>
+        </div>
+
+        <div class="studio-template-preview-canvas">
+          <div style="background: ${bubbleBg}; border-radius: ${bubbleRad}px; padding: ${bubblePad}; display: inline-block;">
+            <span style="font-family: ${font}; font-size: 15px; font-weight: ${weight}; color: ${color}; text-transform: ${transform}; ${strokeStyle} ${shadowStyle}">
+              Ee video <span style="color: ${highlight}; text-shadow: 0 0 10px ${highlight};">VIRAL</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="studio-template-desc">${tpl.desc || 'High-retention creator caption aesthetic'}</div>
+
+        <div class="studio-template-tags">
+          <span class="caption-tag-pill" style="border-color: rgba(95,227,238,0.3); color: var(--accent-cyan);">🎬 ${s.animation || 'pop'}</span>
+          <span class="caption-tag-pill">✏️ ${strokeW ? strokeW + 'px' : 'no stroke'}</span>
+          <span class="caption-tag-pill">🌫️ ${shadowBlur ? shadowBlur + 'px' : 'no shadow'}</span>
+        </div>
       `;
 
-      card.addEventListener('click', () => {
+      // Apply template on card click
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.delete-custom-tpl-btn')) return;
+
         const project = window.appStore.currentProject;
         if (!project || !project.captions) return;
 
@@ -593,43 +658,141 @@ document.addEventListener('DOMContentLoaded', async () => {
             window.appStore.updateCurrentProject({ captions: project.captions });
             window.editorController.renderCaptionOverlay();
             window.editorController.syncInspectorValues();
-            window.showToast(`Applied ${tpl.name} template!`);
+            window.showToast(`Applied "${tpl.name}" to selected caption! ✨`);
           }
         } else {
           project.captions.forEach(c => Object.assign(c, tpl.style));
           window.appStore.updateCurrentProject({ captions: project.captions });
           window.editorController.renderCaptionOverlay();
-          window.showToast(`Applied ${tpl.name} to all captions!`);
+          window.showToast(`Applied "${tpl.name}" to all captions! ✨`);
         }
       });
+
+      // Delete custom template handler
+      if (isCustom) {
+        card.querySelector('.delete-custom-tpl-btn')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (confirm(`Remove template "${tpl.name}"?`)) {
+            window.templateManager.deleteCustomTemplate(tpl.id);
+            renderSidebarTemplates();
+            window.showToast('Template deleted');
+          }
+        });
+      }
 
       sidebarTemplateGrid.appendChild(card);
     });
   }
 
-  // Populate Landing Page Template Grid
-  const landingTemplatesGrid = document.getElementById('landingTemplatesGrid');
-  if (landingTemplatesGrid) {
-    const templates = window.templateManager.getAllTemplates();
-    landingTemplatesGrid.innerHTML = '';
-    templates.forEach(tpl => {
-      const card = document.createElement('div');
-      card.className = 'template-card';
-      card.innerHTML = `
-        <div class="template-badge">${tpl.category}</div>
-        <div class="template-preview-text" style="color:${tpl.style.color}; text-shadow:0 0 10px ${tpl.style.highlightColor}">${tpl.name}</div>
-        <div style="font-size:0.8rem; color:var(--text-muted);">${tpl.desc}</div>
-        <button class="btn btn-secondary btn-sm" style="margin-top:12px;">Create Project with Template</button>
-      `;
-
-      card.querySelector('button').addEventListener('click', () => {
-        resetUploadModal();
-        uploadModal.classList.add('active');
-      });
-
-      landingTemplatesGrid.appendChild(card);
+  // Template Filter Pills Listener
+  document.querySelectorAll('.template-pill-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.template-pill-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderSidebarTemplates(btn.dataset.filter);
     });
-  }
+  });
+
+  // Save Selected Caption as Reusable Template
+  document.getElementById('saveActiveAsTemplateBtn')?.addEventListener('click', () => {
+    const project = window.appStore.currentProject;
+    const selectedId = window.editorController?.selectedCaptionId;
+    if (!project || !selectedId) {
+      window.showToast('Please select a caption in the preview or transcript first!', 'error');
+      return;
+    }
+
+    const cap = project.captions.find(c => c.id === selectedId);
+    if (!cap) return;
+
+    const name = prompt('Enter a name for your custom template:', `Custom Style #${window.templateManager.customTemplates.length + 1}`);
+    if (!name || !name.trim()) return;
+
+    const newTpl = {
+      name: name.trim(),
+      category: 'Custom',
+      desc: `Custom creator style with ${cap.fontFamily ? cap.fontFamily.split(',')[0].replace(/'/g, '') : 'custom'} font & ${cap.animation || 'motion'}`,
+      style: {
+        fontFamily: cap.fontFamily || "'Plus Jakarta Sans', sans-serif",
+        fontSize: cap.fontSize || 32,
+        fontWeight: cap.fontWeight || '800',
+        color: cap.color || '#ffffff',
+        highlightColor: cap.highlightColor || '#ffe600',
+        strokeWidth: cap.strokeWidth || 0,
+        strokeColor: cap.strokeColor || '#000000',
+        shadowBlur: cap.shadowBlur || 0,
+        shadowColor: cap.shadowColor || 'rgba(0,0,0,0.8)',
+        shadowX: cap.shadowX || 0,
+        shadowY: cap.shadowY !== undefined ? cap.shadowY : 2,
+        hasBubble: Boolean(cap.hasBubble),
+        bubbleColor: cap.bubbleColor || 'rgba(11, 15, 25, 0.88)',
+        bubbleRadius: cap.bubbleRadius || 12,
+        bubblePadX: cap.bubblePadX || 16,
+        bubblePadY: cap.bubblePadY || 8,
+        animation: cap.animation || 'pop',
+        exitAnimation: cap.exitAnimation || 'blurfade',
+        textTransform: cap.textTransform || 'none',
+        letterSpacing: cap.letterSpacing || '0em',
+        lineHeight: cap.lineHeight || 1.2
+      }
+    };
+
+    window.templateManager.addCustomTemplate(newTpl);
+
+    // Switch to Custom tab
+    document.querySelectorAll('.template-pill-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.filter === 'Custom');
+    });
+    renderSidebarTemplates('Custom');
+    window.showToast(`Saved "${newTpl.name}" to Custom Templates! ⭐`);
+  });
+
+  // Modal 4: Import / Paste Templates
+  const importTplModal = document.getElementById('importTemplatesModal');
+  document.getElementById('openImportTemplatesModalBtn')?.addEventListener('click', () => {
+    importTplModal?.classList.add('active');
+  });
+
+  document.getElementById('closeImportTemplatesModalBtn')?.addEventListener('click', () => {
+    importTplModal?.classList.remove('active');
+  });
+
+  document.getElementById('closeImportTemplatesBtn')?.addEventListener('click', () => {
+    importTplModal?.classList.remove('active');
+  });
+
+  document.getElementById('submitImportTemplatesBtn')?.addEventListener('click', () => {
+    const raw = document.getElementById('importTemplatesInput')?.value.trim();
+    if (!raw) {
+      window.showToast('Please paste your template JSON array or object', 'error');
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      if (list.length === 0) {
+        window.showToast('No valid template items found in pasted data', 'error');
+        return;
+      }
+
+      window.templateManager.addCustomTemplates(list);
+      importTplModal?.classList.remove('active');
+      document.getElementById('importTemplatesInput').value = '';
+
+      // Activate Custom filter
+      document.querySelectorAll('.template-pill-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.filter === 'Custom');
+      });
+      renderSidebarTemplates('Custom');
+      window.showToast(`Successfully imported ${list.length} custom template(s)! ✨`);
+    } catch (err) {
+      window.showToast(`Invalid JSON format: ${err.message}`, 'error');
+    }
+  });
+
+  // Initial render of templates
+  renderSidebarTemplates('All');
 
   // ==========================================
   // REAL SETTINGS MODAL & API CONFIGURATION
