@@ -412,17 +412,244 @@
           </div>
 
           <!-- 5. Effects & Tools Tab Content -->
-          <div class="sidebar-tab-content" id="tabEffectsSidebar" style="padding: 16px;">
-            <div style="font-size: 0.85rem; font-weight: 700; color: #fff; margin-bottom: 12px;">Editor Viewport Tools</div>
-            <div style="display: flex; flex-direction: column; gap: 12px;">
-              <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; color: #fff; cursor: pointer;">
-                <span>📱 Reels / Shorts Safe Zone</span>
-                <input type="checkbox" id="sidebarSafeZoneToggle">
-              </label>
-              <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; color: #fff; cursor: pointer;">
-                <span>🧲 Magnetic Center Snapping</span>
-                <input type="checkbox" id="sidebarSnappingToggle" checked>
-              </label>
+          <div class="sidebar-tab-content" id="tabEffectsSidebar" style="padding: 14px; overflow-y: auto;">
+            <div style="font-size: 0.88rem; font-weight: 800; color: #fff; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+              <span>Caption Show Options</span>
+              <span class="badge badge-cyan" style="font-size: 0.65rem;">CapCut Pro</span>
+            </div>
+            <p style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 12px;">Click any option below to apply directly to selected caption or all captions.</p>
+
+            <!-- Sub Navigation Tabs for Effects Sidebar -->
+            <div class="effects-sub-tabs">
+              <button class="effects-sub-tab-btn active" data-subtab="subAnim">🎬 Animation</button>
+              <button class="effects-sub-tab-btn" data-subtab="subStroke">✏️ Stroke</button>
+              <button class="effects-sub-tab-btn" data-subtab="subShadow">🌫️ Shadow</button>
+              <button class="effects-sub-tab-btn" data-subtab="subColors">🎨 Colors</button>
+            </div>
+
+            <!-- Subtab 1: Animations -->
+            <div class="effects-subtab-pane active" id="subAnim">
+              <div style="font-size: 0.72rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; margin-bottom: 6px;">Kinetic Motion Presets</div>
+              <div class="preset-options-grid">
+                <div class="preset-option-card" data-preset-type="animation" data-value="ovpsr">
+                  <div class="preset-card-sample" style="color: #ffe600;">💫 Kinetic</div>
+                  <div class="preset-card-title"><span>Overshoot & Tilt</span> <span class="preset-card-badge">Hero</span></div>
+                  <div class="preset-card-desc">Elastic pop with -10° dynamic tilt</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="ovps">
+                  <div class="preset-card-sample" style="color: #5fe3ee;">🚀 Overshoot</div>
+                  <div class="preset-card-title"><span>Pop & Scale</span> <span class="preset-card-badge">Viral</span></div>
+                  <div class="preset-card-desc">Punchy spring overshoot from bottom</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="pop">
+                  <div class="preset-card-sample" style="color: #ffffff;">💥 Pop</div>
+                  <div class="preset-card-title"><span>Dynamic Pop</span></div>
+                  <div class="preset-card-desc">Samad Smett AE fast punch scale</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="bounce">
+                  <div class="preset-card-sample" style="color: #4ade80;">⚡ Bounce</div>
+                  <div class="preset-card-title"><span>High Bounce</span></div>
+                  <div class="preset-card-desc">Energetic 3-tier elastic rebound</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="posscale">
+                  <div class="preset-card-sample" style="color: #f4ead5;">🌊 Slide Up</div>
+                  <div class="preset-card-title"><span>Cinema Slide</span></div>
+                  <div class="preset-card-desc">Smooth documentary ease-in rise</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="karaoke">
+                  <div class="preset-card-sample" style="color: #facc15;">🎤 Spoken</div>
+                  <div class="preset-card-title"><span>Karaoke Word</span></div>
+                  <div class="preset-card-desc">Active word pop as spoken</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="fade">
+                  <div class="preset-card-sample" style="color: #94a3b8;">🌫️ Fade</div>
+                  <div class="preset-card-title"><span>Smooth Fade</span></div>
+                  <div class="preset-card-desc">Subtle clean opacity dissolve</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="none">
+                  <div class="preset-card-sample" style="color: #64748b;">⏹️ Static</div>
+                  <div class="preset-card-title"><span>No Motion</span></div>
+                  <div class="preset-card-desc">Solid text without animation</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Subtab 2: Stroke & Outlines -->
+            <div class="effects-subtab-pane" id="subStroke" style="display: none;">
+              <div style="font-size: 0.72rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; margin-bottom: 6px;">Stroke Thickness & Style</div>
+              <div class="preset-options-grid">
+                <div class="preset-option-card" data-preset-type="stroke" data-width="0" data-color="transparent">
+                  <div class="preset-card-sample" style="color: #ffffff;">Clean</div>
+                  <div class="preset-card-title"><span>No Stroke</span></div>
+                  <div class="preset-card-desc">Minimal flat text</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="1.5" data-color="#000000">
+                  <div class="preset-card-sample" style="color: #ffffff; -webkit-text-stroke: 1.5px #000;">Crisp</div>
+                  <div class="preset-card-title"><span>Thin Outline (1.5px)</span></div>
+                  <div class="preset-card-desc">High readability on video</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="3" data-color="#000000">
+                  <div class="preset-card-sample" style="color: #ffffff; -webkit-text-stroke: 3px #000;">Bold</div>
+                  <div class="preset-card-title"><span>Viral Bold (3px)</span> <span class="preset-card-badge">Pro</span></div>
+                  <div class="preset-card-desc">Signature Smett heavy border</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="5" data-color="#000000">
+                  <div class="preset-card-sample" style="color: #ffffff; -webkit-text-stroke: 5px #000;">Sticker</div>
+                  <div class="preset-card-title"><span>Sticker Heavy (5px)</span></div>
+                  <div class="preset-card-desc">Maximum separation from video</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="2" data-color="#5fe3ee">
+                  <div class="preset-card-sample" style="color: #ffffff; -webkit-text-stroke: 2px #5fe3ee;">Cyan</div>
+                  <div class="preset-card-title"><span>Neon Cyan Outline</span></div>
+                  <div class="preset-card-desc">Tech & cyber styling</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="2.5" data-color="#ffe600">
+                  <div class="preset-card-sample" style="color: #000000; -webkit-text-stroke: 2px #ffe600;">Yellow</div>
+                  <div class="preset-card-title"><span>Electric Yellow Stroke</span></div>
+                  <div class="preset-card-desc">High-contrast energetic ring</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Subtab 3: Shadow & Glow -->
+            <div class="effects-subtab-pane" id="subShadow" style="display: none;">
+              <div style="font-size: 0.72rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; margin-bottom: 6px;">Shadow & Ambient Glow</div>
+              <div class="preset-options-grid">
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="0" data-color="transparent" data-x="0" data-y="0">
+                  <div class="preset-card-sample" style="color: #ffffff;">Flat</div>
+                  <div class="preset-card-title"><span>No Shadow</span></div>
+                  <div class="preset-card-desc">Zero drop shadow</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="14" data-color="rgba(0,0,0,0.7)" data-x="0" data-y="3">
+                  <div class="preset-card-sample" style="color: #f4ead5; text-shadow: 0 3px 14px rgba(0,0,0,0.85);">Cinema</div>
+                  <div class="preset-card-title"><span>Cinema Diffuse</span> <span class="preset-card-badge">Hero</span></div>
+                  <div class="preset-card-desc">Gana studio soft cinematic shade</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="20" data-color="rgba(0,0,0,0.95)" data-x="0" data-y="6">
+                  <div class="preset-card-sample" style="color: #ffffff; text-shadow: 0 6px 20px rgba(0,0,0,0.95);">Deep</div>
+                  <div class="preset-card-title"><span>Deep Drop Shadow</span></div>
+                  <div class="preset-card-desc">Heavy black drop shadow</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="8" data-color="rgba(0,0,0,0.9)" data-x="4" data-y="4">
+                  <div class="preset-card-sample" style="color: #ffffff; text-shadow: 4px 4px 8px rgba(0,0,0,0.9);">3D</div>
+                  <div class="preset-card-title"><span>3D Comic Offset</span></div>
+                  <div class="preset-card-desc">Diagonal hard depth shadow</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="18" data-color="#ffe600" data-x="0" data-y="0">
+                  <div class="preset-card-sample" style="color: #ffffff; text-shadow: 0 0 16px #ffe600;">Yellow</div>
+                  <div class="preset-card-title"><span>Electric Yellow Glow</span></div>
+                  <div class="preset-card-desc">Vibrant viral keyword punch</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="20" data-color="#5fe3ee" data-x="0" data-y="0">
+                  <div class="preset-card-sample" style="color: #ffffff; text-shadow: 0 0 18px #5fe3ee;">Cyan</div>
+                  <div class="preset-card-title"><span>Cyber Cyan Aura</span></div>
+                  <div class="preset-card-desc">Tech & futuristic documentary</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Subtab 4: Color Change & Palettes -->
+            <div class="effects-subtab-pane" id="subColors" style="display: none;">
+              <div style="font-size: 0.72rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; margin-bottom: 6px;">Color Palettes (Base + Spoken Highlight)</div>
+              <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#f4ead5" data-highlight="#ffffff">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Gana Hero (Cream + Crisp White)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Signature documentary aesthetic</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #f4ead5;" title="Base: Warm Cream"></span>
+                    <span class="palette-dot" style="background: #ffffff;" title="Highlight: Crisp White"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#ffffff" data-highlight="#ffe600">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Smett Viral (White + Electric Yellow)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">AE creator high-retention style</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #ffffff;"></span>
+                    <span class="palette-dot" style="background: #ffe600;"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#f4ead5" data-highlight="#5fe3ee">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Tech Documentary (Cream + Cyan)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Electric cyan keyword pop</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #f4ead5;"></span>
+                    <span class="palette-dot" style="background: #5fe3ee;"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#ffffff" data-highlight="#4ade80">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Hormozi Lime (White + Vivid Green)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Viral finance & business hooks</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #ffffff;"></span>
+                    <span class="palette-dot" style="background: #4ade80;"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#ffffff" data-highlight="#ff5722">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Action Punch (White + Red Orange)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Urgency and attention triggers</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #ffffff;"></span>
+                    <span class="palette-dot" style="background: #ff5722;"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#fef08a" data-highlight="#facc15">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Luxury Gold (Champagne + Pure Gold)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">High-ticket lifestyle & podcast</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #fef08a;"></span>
+                    <span class="palette-dot" style="background: #facc15;"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Viewport Overlay Tools Section -->
+            <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border-subtle);">
+              <div style="font-size: 0.75rem; font-weight: 700; color: #fff; margin-bottom: 8px;">Viewport Guides</div>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary); cursor: pointer;">
+                  <span>📱 Reels / Shorts Safe Zone</span>
+                  <input type="checkbox" id="sidebarSafeZoneToggle">
+                </label>
+                <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary); cursor: pointer;">
+                  <span>🧲 Magnetic Center Snapping</span>
+                  <input type="checkbox" id="sidebarSnappingToggle" checked>
+                </label>
+              </div>
             </div>
           </div>
         </aside>
@@ -601,7 +828,41 @@
 
             <!-- Tab 3: Appearance (Colors, Stroke, Shadow, Glow) -->
             <div class="inspector-tab-group" id="tabAppearance" style="display: none;">
-              <div class="inspector-section-title">🎨 Fill Color</div>
+              <div class="inspector-section-title">🎨 Fill Color & Themes</div>
+              <div class="inspector-group">
+                <label class="inspector-label">One-Click Color Themes</label>
+                <div class="preset-options-grid" style="margin-bottom: 12px;">
+                  <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#f4ead5" data-highlight="#ffffff" style="padding: 6px 8px;">
+                    <span style="font-size: 0.72rem; font-weight: 700; color: #fff;">Gana Hero</span>
+                    <div class="palette-dots">
+                      <span class="palette-dot" style="background:#f4ead5; width:10px; height:10px;"></span>
+                      <span class="palette-dot" style="background:#ffffff; width:10px; height:10px;"></span>
+                    </div>
+                  </div>
+                  <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#ffffff" data-highlight="#ffe600" style="padding: 6px 8px;">
+                    <span style="font-size: 0.72rem; font-weight: 700; color: #fff;">Smett Viral</span>
+                    <div class="palette-dots">
+                      <span class="palette-dot" style="background:#ffffff; width:10px; height:10px;"></span>
+                      <span class="palette-dot" style="background:#ffe600; width:10px; height:10px;"></span>
+                    </div>
+                  </div>
+                  <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#f4ead5" data-highlight="#5fe3ee" style="padding: 6px 8px;">
+                    <span style="font-size: 0.72rem; font-weight: 700; color: #fff;">Tech Cyan</span>
+                    <div class="palette-dots">
+                      <span class="palette-dot" style="background:#f4ead5; width:10px; height:10px;"></span>
+                      <span class="palette-dot" style="background:#5fe3ee; width:10px; height:10px;"></span>
+                    </div>
+                  </div>
+                  <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#ffffff" data-highlight="#4ade80" style="padding: 6px 8px;">
+                    <span style="font-size: 0.72rem; font-weight: 700; color: #fff;">Hormozi Lime</span>
+                    <div class="palette-dots">
+                      <span class="palette-dot" style="background:#ffffff; width:10px; height:10px;"></span>
+                      <span class="palette-dot" style="background:#4ade80; width:10px; height:10px;"></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div class="inspector-group">
                 <label class="inspector-label">Base Text Color</label>
                 <div class="color-input-row">
@@ -640,6 +901,15 @@
 
               <div class="inspector-section-title">✏️ Stroke / Outline</div>
               <div class="inspector-group">
+                <label class="inspector-label">Stroke Presets</label>
+                <div class="preset-options-grid-3" style="margin-bottom: 10px;">
+                  <button class="btn btn-ghost btn-sm" data-preset-type="stroke" data-width="0" data-color="transparent" style="font-size:0.72rem; padding: 4px;">None</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="stroke" data-width="1.5" data-color="#000000" style="font-size:0.72rem; padding: 4px;">Thin 1.5px</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="stroke" data-width="3" data-color="#000000" style="font-size:0.72rem; padding: 4px;">Bold 3px</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="stroke" data-width="5" data-color="#000000" style="font-size:0.72rem; padding: 4px;">Sticker 5px</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="stroke" data-width="2" data-color="#5fe3ee" style="font-size:0.72rem; padding: 4px; color:#5fe3ee;">Neon Cyan</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="stroke" data-width="2.5" data-color="#ffe600" style="font-size:0.72rem; padding: 4px; color:#ffe600;">Neon Gold</button>
+                </div>
                 <div class="inspector-label">
                   <span>Stroke Thickness</span>
                   <span id="strokeWidthValueLabel" style="color: var(--accent-cyan);">2px</span>
@@ -664,6 +934,15 @@
 
               <div class="inspector-section-title">🌫️ Shadow & Glow</div>
               <div class="inspector-group">
+                <label class="inspector-label">Shadow Presets</label>
+                <div class="preset-options-grid-3" style="margin-bottom: 10px;">
+                  <button class="btn btn-ghost btn-sm" data-preset-type="shadow" data-blur="0" data-color="transparent" data-x="0" data-y="0" style="font-size:0.72rem; padding: 4px;">None</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="shadow" data-blur="14" data-color="rgba(0,0,0,0.7)" data-x="0" data-y="3" style="font-size:0.72rem; padding: 4px;">Cinema</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="shadow" data-blur="20" data-color="rgba(0,0,0,0.95)" data-x="0" data-y="6" style="font-size:0.72rem; padding: 4px;">Deep Drop</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="shadow" data-blur="8" data-color="rgba(0,0,0,0.9)" data-x="4" data-y="4" style="font-size:0.72rem; padding: 4px;">3D Comic</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="shadow" data-blur="18" data-color="#ffe600" data-x="0" data-y="0" style="font-size:0.72rem; padding: 4px; color:#ffe600;">Yellow Glow</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="shadow" data-blur="20" data-color="#5fe3ee" data-x="0" data-y="0" style="font-size:0.72rem; padding: 4px; color:#5fe3ee;">Cyan Aura</button>
+                </div>
                 <div class="inspector-label">
                   <span>Shadow / Glow Intensity</span>
                   <span id="shadowBlurValueLabel" style="color: var(--accent-cyan);">10px</span>
@@ -706,9 +985,22 @@
 
             <!-- Tab 4: Effects & Animation -->
             <div class="inspector-tab-group" id="tabEffects" style="display: none;">
-              <div class="inspector-section-title">🎬 Entrance Animation</div>
+              <div class="inspector-section-title">🎬 Entrance Animation Presets</div>
               <div class="inspector-group">
-                <label class="inspector-label">Entrance Style</label>
+                <label class="inspector-label">One-Click Motion Styles</label>
+                <div class="preset-options-grid-3" style="margin-bottom: 12px;">
+                  <button class="btn btn-ghost btn-sm" data-preset-type="animation" data-value="ovpsr" style="font-size:0.72rem; padding: 6px 4px; text-align:center;">💫 Overshoot</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="animation" data-value="ovps" style="font-size:0.72rem; padding: 6px 4px; text-align:center;">🚀 Pop Scale</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="animation" data-value="pop" style="font-size:0.72rem; padding: 6px 4px; text-align:center;">💥 Fast Pop</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="animation" data-value="bounce" style="font-size:0.72rem; padding: 6px 4px; text-align:center;">⚡ Bounce</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="animation" data-value="posscale" style="font-size:0.72rem; padding: 6px 4px; text-align:center;">🌊 Slide Up</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="animation" data-value="karaoke" style="font-size:0.72rem; padding: 6px 4px; text-align:center;">🎤 Karaoke</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="animation" data-value="fade" style="font-size:0.72rem; padding: 6px 4px; text-align:center;">🌫️ Fade</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="animation" data-value="posrot" style="font-size:0.72rem; padding: 6px 4px; text-align:center;">📐 Tilt Rise</button>
+                  <button class="btn btn-ghost btn-sm" data-preset-type="animation" data-value="none" style="font-size:0.72rem; padding: 6px 4px; text-align:center;">⏹️ None</button>
+                </div>
+
+                <label class="inspector-label">Entrance Style (Detailed)</label>
                 <select id="animationSelect" class="form-select">
                   <option value="ovpsr">Cinematic Overshoot & Rotate</option>
                   <option value="ovps">Overshoot Pop & Scale</option>

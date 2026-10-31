@@ -683,6 +683,154 @@ class EditorController {
       this.deleteCaption(caption.id);
     });
     capEl.appendChild(deleteBtn);
+
+    // Floating Quick Style Toolbar (CapCut-grade direct action bar)
+    const toolbar = document.createElement('div');
+    toolbar.className = 'caption-floating-toolbar';
+    toolbar.innerHTML = `
+      <button class="cft-btn" data-cft="color" title="Cycle Color Theme">🎨 Color</button>
+      <button class="cft-btn" data-cft="stroke" title="Cycle Stroke Outline">✏️ Stroke</button>
+      <button class="cft-btn" data-cft="shadow" title="Cycle Shadow & Glow">🌫️ Glow</button>
+      <button class="cft-btn" data-cft="anim" title="Cycle Entrance Motion">🎬 Motion</button>
+      <div class="cft-divider"></div>
+      <button class="cft-btn" data-cft="split" title="Split at Playhead (S)">✂️ Split</button>
+      <button class="cft-btn" data-cft="delete" style="color: #ef4444;" title="Delete Layer">🗑️</button>
+    `;
+
+    // Prevent toolbar click from initiating drag
+    toolbar.addEventListener('pointerdown', (e) => e.stopPropagation());
+    toolbar.addEventListener('mousedown', (e) => e.stopPropagation());
+
+    toolbar.querySelector('[data-cft="color"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.cycleColorTheme(caption);
+    });
+
+    toolbar.querySelector('[data-cft="stroke"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.cycleStroke(caption);
+    });
+
+    toolbar.querySelector('[data-cft="shadow"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.cycleShadow(caption);
+    });
+
+    toolbar.querySelector('[data-cft="anim"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.cycleAnimation(caption);
+    });
+
+    toolbar.querySelector('[data-cft="split"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.splitActiveCaptionAtPlayhead();
+    });
+
+    toolbar.querySelector('[data-cft="delete"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.deleteCaption(caption.id);
+    });
+
+    capEl.appendChild(toolbar);
+  }
+
+  /**
+   * Apply a style preset directly to selected caption (or all captions if none selected)
+   */
+  applyCaptionPreset(styleObj, toastMsg) {
+    const project = window.appStore.currentProject;
+    if (!project || !project.captions) return;
+
+    if (this.selectedCaptionId) {
+      const caption = project.captions.find(c => c.id === this.selectedCaptionId);
+      if (caption) {
+        Object.assign(caption, styleObj);
+        window.appStore.updateCurrentProject({ captions: project.captions });
+        this.currentRenderedCaptionId = null;
+        this.renderCaptionOverlay();
+        this.syncInspectorValues();
+        this.renderSidebarList();
+        if (toastMsg) window.showToast(toastMsg);
+      }
+    } else {
+      project.captions.forEach(c => Object.assign(c, styleObj));
+      window.appStore.updateCurrentProject({ captions: project.captions });
+      this.currentRenderedCaptionId = null;
+      this.renderCaptionOverlay();
+      this.renderSidebarList();
+      if (toastMsg) window.showToast(`${toastMsg} (All Captions)`);
+    }
+  }
+
+  cycleStroke(caption) {
+    const strokePresets = [
+      { strokeWidth: 0, strokeColor: 'transparent', name: 'No Stroke' },
+      { strokeWidth: 1.5, strokeColor: '#000000', name: 'Thin 1.5px' },
+      { strokeWidth: 3, strokeColor: '#000000', name: 'Viral Bold 3px' },
+      { strokeWidth: 5, strokeColor: '#000000', name: 'Sticker 5px' },
+      { strokeWidth: 2, strokeColor: '#5fe3ee', name: 'Neon Cyan' },
+      { strokeWidth: 2.5, strokeColor: '#ffe600', name: 'Neon Yellow' }
+    ];
+
+    const currentWidth = caption.strokeWidth || 0;
+    let nextIdx = (strokePresets.findIndex(p => Math.abs(p.strokeWidth - currentWidth) < 0.5) + 1) % strokePresets.length;
+    const next = strokePresets[nextIdx];
+
+    this.applyCaptionPreset({ strokeWidth: next.strokeWidth, strokeColor: next.strokeColor }, `Stroke: ${next.name}`);
+  }
+
+  cycleShadow(caption) {
+    const shadowPresets = [
+      { shadowBlur: 0, shadowColor: 'transparent', shadowX: 0, shadowY: 0, name: 'No Shadow' },
+      { shadowBlur: 14, shadowColor: 'rgba(0,0,0,0.7)', shadowX: 0, shadowY: 3, name: 'Cinema Diffuse' },
+      { shadowBlur: 20, shadowColor: 'rgba(0,0,0,0.95)', shadowX: 0, shadowY: 6, name: 'Deep Drop' },
+      { shadowBlur: 18, shadowColor: '#ffe600', shadowX: 0, shadowY: 0, name: 'Yellow Glow' },
+      { shadowBlur: 20, shadowColor: '#5fe3ee', shadowX: 0, shadowY: 0, name: 'Cyan Aura' },
+      { shadowBlur: 8, shadowColor: 'rgba(0,0,0,0.9)', shadowX: 4, shadowY: 4, name: '3D Offset' }
+    ];
+
+    const currentBlur = caption.shadowBlur || 0;
+    let nextIdx = (shadowPresets.findIndex(p => Math.abs(p.shadowBlur - currentBlur) < 3) + 1) % shadowPresets.length;
+    const next = shadowPresets[nextIdx];
+
+    this.applyCaptionPreset({
+      shadowBlur: next.shadowBlur,
+      shadowColor: next.shadowColor,
+      shadowX: next.shadowX,
+      shadowY: next.shadowY
+    }, `Shadow: ${next.name}`);
+  }
+
+  cycleAnimation(caption) {
+    const animPresets = ['ovpsr', 'ovps', 'pop', 'bounce', 'posscale', 'karaoke', 'fade'];
+    const current = caption.animation || 'ovpsr';
+    let nextIdx = (animPresets.indexOf(current) + 1) % animPresets.length;
+    const next = animPresets[nextIdx];
+
+    this.applyCaptionPreset({ animation: next }, `Motion: ${next.toUpperCase()}`);
+
+    // Trigger entrance preview
+    const ent = GANA_MOTION.getEntrance(next);
+    if (ent && this.currentRenderedElement) {
+      this.currentRenderedElement.animate(ent.k, { duration: ent.d, easing: ent.e, fill: 'both' });
+    }
+  }
+
+  cycleColorTheme(caption) {
+    const colorThemes = [
+      { color: '#f4ead5', highlightColor: '#ffffff', name: 'Gana Hero (Cream + White)' },
+      { color: '#ffffff', highlightColor: '#ffe600', name: 'Smett Viral (White + Yellow)' },
+      { color: '#f4ead5', highlightColor: '#5fe3ee', name: 'Tech Cyan (Cream + Cyan)' },
+      { color: '#ffffff', highlightColor: '#4ade80', name: 'Hormozi Lime (White + Green)' },
+      { color: '#ffffff', highlightColor: '#ff5722', name: 'Action Punch (White + Red)' },
+      { color: '#fef08a', highlightColor: '#facc15', name: 'Luxury Gold (Gold + Yellow)' }
+    ];
+
+    const curHighlight = caption.highlightColor || '#facc15';
+    let nextIdx = (colorThemes.findIndex(t => t.highlightColor.toLowerCase() === curHighlight.toLowerCase()) + 1) % colorThemes.length;
+    const next = colorThemes[nextIdx];
+
+    this.applyCaptionPreset({ color: next.color, highlightColor: next.highlightColor }, `Theme: ${next.name}`);
   }
 
   /**
@@ -1085,6 +1233,24 @@ class EditorController {
       card.appendChild(timeSpan);
       card.appendChild(textInput);
 
+      // Style badges on transcript card
+      const badges = document.createElement('div');
+      badges.className = 'caption-card-badges';
+      const animName = cap.animation || 'karaoke';
+      const strokeLabel = cap.strokeWidth ? `${cap.strokeWidth}px stroke` : 'no stroke';
+      const shadowLabel = cap.shadowBlur ? `${cap.shadowBlur}px glow` : 'no shadow';
+
+      badges.innerHTML = `
+        <span class="caption-tag-pill" style="border-color: rgba(56,189,248,0.3); color: var(--accent-cyan);">🎬 ${animName}</span>
+        <span class="caption-tag-pill">✏️ ${strokeLabel}</span>
+        <span class="caption-tag-pill">🌫️ ${shadowLabel}</span>
+        <span class="caption-tag-pill" style="display:flex; align-items:center; gap:3px;">
+          <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${cap.color || '#fff'};"></span>
+          <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${cap.highlightColor || '#ffe600'};"></span>
+        </span>
+      `;
+      card.appendChild(badges);
+
       card.addEventListener('click', () => {
         this.selectCaption(cap.id);
         this.seek(cap.start);
@@ -1398,6 +1564,60 @@ class EditorController {
       this.currentRenderedCaptionId = null;
       this.renderCaptionOverlay();
       window.showToast('Applied styling to all captions! ✨');
+    });
+
+    // Caption Show Options: One-Click Preset Listeners (Sidebar Effects & Right Inspector)
+    document.querySelectorAll('[data-preset-type]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const type = btn.dataset.presetType;
+
+        if (type === 'animation') {
+          const val = btn.dataset.value;
+          this.applyCaptionPreset({ animation: val }, `Motion: ${btn.textContent.trim()}`);
+          const select = document.getElementById('animationSelect');
+          if (select) select.value = val;
+
+          // Play visual entrance preview immediately on the caption
+          const ent = GANA_MOTION.getEntrance(val);
+          if (ent && this.currentRenderedElement) {
+            this.currentRenderedElement.animate(ent.k, { duration: ent.d, easing: ent.e, fill: 'both' });
+          }
+        } else if (type === 'stroke') {
+          const width = Number(btn.dataset.width);
+          const color = btn.dataset.color;
+          this.applyCaptionPreset({ strokeWidth: width, strokeColor: color }, `Stroke: ${width}px outline`);
+        } else if (type === 'shadow') {
+          const blur = Number(btn.dataset.blur);
+          const color = btn.dataset.color;
+          const x = Number(btn.dataset.x || 0);
+          const y = Number(btn.dataset.y !== undefined ? btn.dataset.y : 2);
+          this.applyCaptionPreset({ shadowBlur: blur, shadowColor: color, shadowX: x, shadowY: y }, `Shadow: ${blur ? blur + 'px glow' : 'none'}`);
+        } else if (type === 'colorTheme') {
+          const base = btn.dataset.base;
+          const highlight = btn.dataset.highlight;
+          this.applyCaptionPreset({ color: base, highlightColor: highlight }, 'Color Palette Applied ✨');
+        }
+      });
+    });
+
+    // Sidebar Effects Sub-Tabs Switching
+    document.querySelectorAll('.effects-sub-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.effects-sub-tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.effects-subtab-pane').forEach(p => {
+          p.classList.remove('active');
+          p.style.display = 'none';
+        });
+
+        btn.classList.add('active');
+        const target = document.getElementById(btn.dataset.subtab);
+        if (target) {
+          target.classList.add('active');
+          target.style.display = 'block';
+        }
+      });
     });
   }
 
