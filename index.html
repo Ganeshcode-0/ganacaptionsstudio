@@ -476,7 +476,7 @@
           <div class="inspector-tabs">
             <button class="inspector-tab-btn active" data-inspector-tab="tabTransform">Transform</button>
             <button class="inspector-tab-btn" data-inspector-tab="tabFont">Font</button>
-            <button class="inspector-tab-btn" data-inspector-tab="tabStyle">Color</button>
+            <button class="inspector-tab-btn" data-inspector-tab="tabAppearance">Appearance</button>
             <button class="inspector-tab-btn" data-inspector-tab="tabEffects">Effects</button>
             <button class="inspector-tab-btn" data-inspector-tab="tabBubble">Bubble</button>
           </div>
@@ -512,6 +512,14 @@
                   <span id="rotationValueLabel" style="color: var(--accent-cyan);">0°</span>
                 </div>
                 <input type="range" id="rotationInput" min="-180" max="180" step="1" value="0" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Opacity</span>
+                  <span id="opacityValueLabel" style="color: var(--accent-cyan);">100%</span>
+                </div>
+                <input type="range" id="opacityInput" min="10" max="100" step="1" value="100" class="slider-input">
               </div>
 
               <div class="inspector-group">
@@ -557,6 +565,7 @@
               <div class="inspector-group">
                 <label class="inspector-label">Font Weight</label>
                 <select id="fontWeightSelect" class="form-select">
+                  <option value="400">Regular (400)</option>
                   <option value="600">Semi Bold (600)</option>
                   <option value="700">Bold (700)</option>
                   <option value="800" selected>Extra Bold (800)</option>
@@ -572,15 +581,42 @@
                   <option value="lowercase">lowercase (Cinematic Minimal)</option>
                 </select>
               </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Letter Spacing</span>
+                  <span id="letterSpacingValueLabel" style="color: var(--accent-cyan);">0em</span>
+                </div>
+                <input type="range" id="letterSpacingInput" min="-0.08" max="0.3" step="0.01" value="0" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Line Height</span>
+                  <span id="lineHeightValueLabel" style="color: var(--accent-cyan);">1.2</span>
+                </div>
+                <input type="range" id="lineHeightInput" min="0.8" max="2.5" step="0.05" value="1.2" class="slider-input">
+              </div>
             </div>
 
-            <!-- Tab 3: Style (Colors & Stroke) -->
-            <div class="inspector-tab-group" id="tabStyle" style="display: none;">
+            <!-- Tab 3: Appearance (Colors, Stroke, Shadow, Glow) -->
+            <div class="inspector-tab-group" id="tabAppearance" style="display: none;">
+              <div class="inspector-section-title">🎨 Fill Color</div>
               <div class="inspector-group">
-                <label class="inspector-label">Text Color</label>
+                <label class="inspector-label">Base Text Color</label>
                 <div class="color-input-row">
                   <input type="color" id="textColorInput" value="#ffffff" class="color-picker">
-                  <span>Base Word Color</span>
+                  <span id="textColorHex" style="font-size:0.75rem; color:var(--text-muted);">#ffffff</span>
+                </div>
+                <div class="color-preset-row">
+                  <button class="color-swatch" data-color-target="textColor" data-color="#ffffff" style="background:#ffffff;" title="White"></button>
+                  <button class="color-swatch" data-color-target="textColor" data-color="#f4ead5" style="background:#f4ead5;" title="Warm Cream"></button>
+                  <button class="color-swatch" data-color-target="textColor" data-color="#ffe600" style="background:#ffe600;" title="Electric Yellow"></button>
+                  <button class="color-swatch" data-color-target="textColor" data-color="#5fe3ee" style="background:#5fe3ee;" title="Cyan"></button>
+                  <button class="color-swatch" data-color-target="textColor" data-color="#ff5722" style="background:#ff5722;" title="Red Orange"></button>
+                  <button class="color-swatch" data-color-target="textColor" data-color="#a855f7" style="background:#a855f7;" title="Purple"></button>
+                  <button class="color-swatch" data-color-target="textColor" data-color="#22c55e" style="background:#22c55e;" title="Green"></button>
+                  <button class="color-swatch" data-color-target="textColor" data-color="#f97316" style="background:#f97316;" title="Orange"></button>
                 </div>
               </div>
 
@@ -588,29 +624,91 @@
                 <label class="inspector-label">Active Word Highlight (Karaoke)</label>
                 <div class="color-input-row">
                   <input type="color" id="highlightColorInput" value="#facc15" class="color-picker">
-                  <span>Highlighted Spoken Word</span>
+                  <span id="highlightColorHex" style="font-size:0.75rem; color:var(--text-muted);">#facc15</span>
+                </div>
+                <div class="color-preset-row">
+                  <button class="color-swatch" data-color-target="highlightColor" data-color="#facc15" style="background:#facc15;" title="Yellow"></button>
+                  <button class="color-swatch" data-color-target="highlightColor" data-color="#ffffff" style="background:#ffffff;" title="White"></button>
+                  <button class="color-swatch" data-color-target="highlightColor" data-color="#5fe3ee" style="background:#5fe3ee;" title="Cyan"></button>
+                  <button class="color-swatch" data-color-target="highlightColor" data-color="#ff5722" style="background:#ff5722;" title="Red"></button>
+                  <button class="color-swatch" data-color-target="highlightColor" data-color="#a855f7" style="background:#a855f7;" title="Purple"></button>
+                  <button class="color-swatch" data-color-target="highlightColor" data-color="#22c55e" style="background:#22c55e;" title="Green"></button>
+                  <button class="color-swatch" data-color-target="highlightColor" data-color="#f97316" style="background:#f97316;" title="Orange"></button>
+                  <button class="color-swatch" data-color-target="highlightColor" data-color="#ec4899" style="background:#ec4899;" title="Pink"></button>
                 </div>
               </div>
 
+              <div class="inspector-section-title">✏️ Stroke / Outline</div>
               <div class="inspector-group">
                 <div class="inspector-label">
                   <span>Stroke Thickness</span>
+                  <span id="strokeWidthValueLabel" style="color: var(--accent-cyan);">2px</span>
                 </div>
-                <input type="range" id="strokeWidthInput" min="0" max="6" value="2" class="slider-input">
+                <input type="range" id="strokeWidthInput" min="0" max="8" value="2" class="slider-input">
               </div>
 
               <div class="inspector-group">
                 <label class="inspector-label">Stroke Color</label>
                 <div class="color-input-row">
                   <input type="color" id="strokeColorInput" value="#000000" class="color-picker">
+                  <span id="strokeColorHex" style="font-size:0.75rem; color:var(--text-muted);">#000000</span>
                 </div>
+                <div class="color-preset-row">
+                  <button class="color-swatch" data-color-target="strokeColor" data-color="#000000" style="background:#000000; border: 1px solid rgba(255,255,255,0.2);" title="Black"></button>
+                  <button class="color-swatch" data-color-target="strokeColor" data-color="#ffffff" style="background:#ffffff;" title="White"></button>
+                  <button class="color-swatch" data-color-target="strokeColor" data-color="#1e293b" style="background:#1e293b;" title="Dark Slate"></button>
+                  <button class="color-swatch" data-color-target="strokeColor" data-color="#ff5722" style="background:#ff5722;" title="Red"></button>
+                  <button class="color-swatch" data-color-target="strokeColor" data-color="#5fe3ee" style="background:#5fe3ee;" title="Cyan"></button>
+                </div>
+              </div>
+
+              <div class="inspector-section-title">🌫️ Shadow & Glow</div>
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Shadow / Glow Intensity</span>
+                  <span id="shadowBlurValueLabel" style="color: var(--accent-cyan);">10px</span>
+                </div>
+                <input type="range" id="shadowBlurInput" min="0" max="40" value="10" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <label class="inspector-label">Shadow Color</label>
+                <div class="color-input-row">
+                  <input type="color" id="shadowColorInput" value="#000000" class="color-picker">
+                  <span id="shadowColorHex" style="font-size:0.75rem; color:var(--text-muted);">rgba(0,0,0,0.8)</span>
+                </div>
+                <div class="color-preset-row">
+                  <button class="color-swatch" data-color-target="shadowColor" data-color="rgba(0,0,0,0.8)" style="background:rgba(0,0,0,0.8); border: 1px solid rgba(255,255,255,0.2);" title="Dark Shadow"></button>
+                  <button class="color-swatch" data-color-target="shadowColor" data-color="rgba(0,0,0,0.5)" style="background:rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2);" title="Soft Shadow"></button>
+                  <button class="color-swatch" data-color-target="shadowColor" data-color="#ffe600" style="background:#ffe600;" title="Yellow Glow"></button>
+                  <button class="color-swatch" data-color-target="shadowColor" data-color="#5fe3ee" style="background:#5fe3ee;" title="Cyan Glow"></button>
+                  <button class="color-swatch" data-color-target="shadowColor" data-color="#ff5722" style="background:#ff5722;" title="Red Glow"></button>
+                  <button class="color-swatch" data-color-target="shadowColor" data-color="#a855f7" style="background:#a855f7;" title="Purple Glow"></button>
+                </div>
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Shadow X Offset</span>
+                  <span id="shadowXValueLabel" style="color: var(--accent-cyan);">0px</span>
+                </div>
+                <input type="range" id="shadowXInput" min="-15" max="15" step="1" value="0" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Shadow Y Offset</span>
+                  <span id="shadowYValueLabel" style="color: var(--accent-cyan);">2px</span>
+                </div>
+                <input type="range" id="shadowYInput" min="-15" max="15" step="1" value="2" class="slider-input">
               </div>
             </div>
 
             <!-- Tab 4: Effects & Animation -->
             <div class="inspector-tab-group" id="tabEffects" style="display: none;">
+              <div class="inspector-section-title">🎬 Entrance Animation</div>
               <div class="inspector-group">
-                <label class="inspector-label">Entrance Animation</label>
+                <label class="inspector-label">Entrance Style</label>
                 <select id="animationSelect" class="form-select">
                   <option value="ovpsr">Cinematic Overshoot & Rotate</option>
                   <option value="ovps">Overshoot Pop & Scale</option>
@@ -625,7 +723,12 @@
               </div>
 
               <div class="inspector-group">
-                <label class="inspector-label">Exit Animation</label>
+                <button class="btn btn-secondary btn-sm" id="previewEntranceBtn" style="width:100%; font-size: 0.78rem;">▶ Preview Entrance Animation</button>
+              </div>
+
+              <div class="inspector-section-title">🚪 Exit Animation</div>
+              <div class="inspector-group">
+                <label class="inspector-label">Exit Style</label>
                 <select id="exitSelect" class="form-select">
                   <option value="blurfade">Gaussian Blur Dissolve</option>
                   <option value="cubic">Cubic Fade</option>
@@ -636,14 +739,20 @@
               </div>
 
               <div class="inspector-group">
+                <button class="btn btn-secondary btn-sm" id="previewExitBtn" style="width:100%; font-size: 0.78rem;">▶ Preview Exit Animation</button>
+              </div>
+
+              <div class="inspector-section-title">⏱️ Duration & Speed</div>
+              <div class="inspector-group">
                 <div class="inspector-label">
-                  <span>Shadow & Glow Blur</span>
+                  <span>Animation Speed</span>
+                  <span id="animSpeedValueLabel" style="color: var(--accent-cyan);">1.0x</span>
                 </div>
-                <input type="range" id="shadowBlurInput" min="0" max="30" value="10" class="slider-input">
+                <input type="range" id="animSpeedInput" min="0.3" max="2.0" step="0.1" value="1.0" class="slider-input">
               </div>
             </div>
 
-            <!-- Tab 5: Background Bubble -->
+            <!-- Tab 5: Background Bubble / Badge -->
             <div class="inspector-tab-group" id="tabBubble" style="display: none;">
               <div class="inspector-group">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
@@ -656,7 +765,47 @@
                 <label class="inspector-label">Bubble Color</label>
                 <div class="color-input-row">
                   <input type="color" id="bubbleColorInput" value="#000000" class="color-picker">
+                  <span id="bubbleColorHex" style="font-size:0.75rem; color:var(--text-muted);">#000000</span>
                 </div>
+                <div class="color-preset-row">
+                  <button class="color-swatch" data-color-target="bubbleColor" data-color="rgba(11,15,25,0.88)" style="background:rgba(11,15,25,0.88); border:1px solid rgba(255,255,255,0.2);" title="Dark Obsidian"></button>
+                  <button class="color-swatch" data-color-target="bubbleColor" data-color="rgba(0,0,0,0.7)" style="background:rgba(0,0,0,0.7); border:1px solid rgba(255,255,255,0.2);" title="Dark Translucent"></button>
+                  <button class="color-swatch" data-color-target="bubbleColor" data-color="rgba(255,255,255,0.15)" style="background:rgba(255,255,255,0.15);" title="Frosted Glass"></button>
+                  <button class="color-swatch" data-color-target="bubbleColor" data-color="rgba(95,227,238,0.2)" style="background:rgba(95,227,238,0.2);" title="Cyan Glass"></button>
+                  <button class="color-swatch" data-color-target="bubbleColor" data-color="rgba(255,230,0,0.18)" style="background:rgba(255,230,0,0.18);" title="Yellow Glass"></button>
+                </div>
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Bubble Opacity</span>
+                  <span id="bubbleOpacityValueLabel" style="color: var(--accent-cyan);">85%</span>
+                </div>
+                <input type="range" id="bubbleOpacityInput" min="10" max="100" step="5" value="85" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Corner Radius</span>
+                  <span id="bubbleRadiusValueLabel" style="color: var(--accent-cyan);">12px</span>
+                </div>
+                <input type="range" id="bubbleRadiusInput" min="0" max="30" step="1" value="12" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Horizontal Padding</span>
+                  <span id="bubblePadXValueLabel" style="color: var(--accent-cyan);">16px</span>
+                </div>
+                <input type="range" id="bubblePadXInput" min="4" max="40" step="2" value="16" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Vertical Padding</span>
+                  <span id="bubblePadYValueLabel" style="color: var(--accent-cyan);">8px</span>
+                </div>
+                <input type="range" id="bubblePadYInput" min="2" max="24" step="2" value="8" class="slider-input">
               </div>
             </div>
           </div>

@@ -536,18 +536,37 @@ class EditorController {
     capEl.style.color = captionToShow.color || '#ffffff';
     capEl.style.textTransform = captionToShow.textTransform || 'none';
     if (captionToShow.letterSpacing) capEl.style.letterSpacing = captionToShow.letterSpacing;
+    if (captionToShow.lineHeight) capEl.style.lineHeight = captionToShow.lineHeight;
+    if (captionToShow.opacity !== undefined) capEl.style.opacity = captionToShow.opacity;
 
-    // Appearance
+    // Appearance: Stroke
     if (captionToShow.strokeWidth > 0) {
       capEl.style.webkitTextStroke = `${captionToShow.strokeWidth}px ${captionToShow.strokeColor || '#000000'}`;
     }
+
+    // Appearance: Shadow & Glow
     if (captionToShow.shadowBlur > 0) {
-      capEl.style.textShadow = `0 2px ${captionToShow.shadowBlur}px ${captionToShow.shadowColor || 'rgba(0,0,0,0.8)'}`;
+      const sx = captionToShow.shadowX || 0;
+      const sy = captionToShow.shadowY !== undefined ? captionToShow.shadowY : 2;
+      capEl.style.textShadow = `${sx}px ${sy}px ${captionToShow.shadowBlur}px ${captionToShow.shadowColor || 'rgba(0,0,0,0.8)'}`;
     }
+
+    // Background Bubble
     if (captionToShow.hasBubble) {
-      capEl.style.background = captionToShow.bubbleColor || 'rgba(0,0,0,0.7)';
-      capEl.style.borderRadius = `${captionToShow.bubbleRadius || 8}px`;
-      capEl.style.padding = '8px 16px';
+      const bOpacity = captionToShow.bubbleOpacity !== undefined ? captionToShow.bubbleOpacity : 0.85;
+      const bColor = captionToShow.bubbleColor || 'rgba(0,0,0,0.7)';
+      capEl.style.background = bColor;
+      if (bOpacity < 1 && bColor.startsWith('#')) {
+        // Convert hex to rgba with opacity
+        const r = parseInt(bColor.slice(1, 3), 16);
+        const g = parseInt(bColor.slice(3, 5), 16);
+        const b = parseInt(bColor.slice(5, 7), 16);
+        capEl.style.background = `rgba(${r},${g},${b},${bOpacity})`;
+      }
+      capEl.style.borderRadius = `${captionToShow.bubbleRadius || 12}px`;
+      const padX = captionToShow.bubblePadX || 16;
+      const padY = captionToShow.bubblePadY || 8;
+      capEl.style.padding = `${padY}px ${padX}px`;
     }
 
     // Text content container
@@ -1115,6 +1134,13 @@ class EditorController {
       onStyleChange('rotation', val);
     });
 
+    document.getElementById('opacityInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('opacityValueLabel');
+      if (label) label.textContent = `${val}%`;
+      onStyleChange('opacity', val / 100);
+    });
+
     // Quick Alignment Grid Buttons
     document.querySelectorAll('.align-grid-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1132,18 +1158,219 @@ class EditorController {
       });
     });
 
-    // Typography & Appearance Listeners
-    document.getElementById('fontSizeInput')?.addEventListener('input', (e) => onStyleChange('fontSize', Number(e.target.value)));
+    // Font & Typography Tab Listeners
+    document.getElementById('fontSizeInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('fontSizeValueLabel');
+      if (label) label.textContent = `${val}px`;
+      onStyleChange('fontSize', val);
+    });
+
     document.getElementById('fontFamilySelect')?.addEventListener('change', (e) => onStyleChange('fontFamily', e.target.value));
-    document.getElementById('textColorInput')?.addEventListener('input', (e) => onStyleChange('color', e.target.value));
-    document.getElementById('highlightColorInput')?.addEventListener('input', (e) => onStyleChange('highlightColor', e.target.value));
-    document.getElementById('strokeWidthInput')?.addEventListener('input', (e) => onStyleChange('strokeWidth', Number(e.target.value)));
-    document.getElementById('strokeColorInput')?.addEventListener('input', (e) => onStyleChange('strokeColor', e.target.value));
-    document.getElementById('shadowBlurInput')?.addEventListener('input', (e) => onStyleChange('shadowBlur', Number(e.target.value)));
-    document.getElementById('bubbleToggle')?.addEventListener('change', (e) => onStyleChange('hasBubble', e.target.checked));
-    document.getElementById('bubbleColorInput')?.addEventListener('input', (e) => onStyleChange('bubbleColor', e.target.value));
+
+    document.getElementById('fontWeightSelect')?.addEventListener('change', (e) => onStyleChange('fontWeight', e.target.value));
+
+    document.getElementById('textTransformSelect')?.addEventListener('change', (e) => onStyleChange('textTransform', e.target.value));
+
+    document.getElementById('letterSpacingInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('letterSpacingValueLabel');
+      if (label) label.textContent = `${val}em`;
+      onStyleChange('letterSpacing', `${val}em`);
+    });
+
+    document.getElementById('lineHeightInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('lineHeightValueLabel');
+      if (label) label.textContent = val.toFixed(2);
+      onStyleChange('lineHeight', val);
+    });
+
+    // Appearance Tab Listeners
+    document.getElementById('textColorInput')?.addEventListener('input', (e) => {
+      onStyleChange('color', e.target.value);
+      const hex = document.getElementById('textColorHex');
+      if (hex) hex.textContent = e.target.value;
+    });
+
+    document.getElementById('highlightColorInput')?.addEventListener('input', (e) => {
+      onStyleChange('highlightColor', e.target.value);
+      const hex = document.getElementById('highlightColorHex');
+      if (hex) hex.textContent = e.target.value;
+    });
+
+    document.getElementById('strokeWidthInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('strokeWidthValueLabel');
+      if (label) label.textContent = `${val}px`;
+      onStyleChange('strokeWidth', val);
+    });
+
+    document.getElementById('strokeColorInput')?.addEventListener('input', (e) => {
+      onStyleChange('strokeColor', e.target.value);
+      const hex = document.getElementById('strokeColorHex');
+      if (hex) hex.textContent = e.target.value;
+    });
+
+    document.getElementById('shadowBlurInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('shadowBlurValueLabel');
+      if (label) label.textContent = `${val}px`;
+      onStyleChange('shadowBlur', val);
+    });
+
+    document.getElementById('shadowColorInput')?.addEventListener('input', (e) => {
+      onStyleChange('shadowColor', e.target.value);
+      const hex = document.getElementById('shadowColorHex');
+      if (hex) hex.textContent = e.target.value;
+    });
+
+    document.getElementById('shadowXInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('shadowXValueLabel');
+      if (label) label.textContent = `${val}px`;
+      onStyleChange('shadowX', val);
+    });
+
+    document.getElementById('shadowYInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('shadowYValueLabel');
+      if (label) label.textContent = `${val}px`;
+      onStyleChange('shadowY', val);
+    });
+
+    // Color Swatch Preset Buttons
+    document.querySelectorAll('.color-swatch').forEach(swatch => {
+      swatch.addEventListener('click', () => {
+        const target = swatch.dataset.colorTarget;
+        const color = swatch.dataset.color;
+        if (!target || !color) return;
+
+        if (target === 'textColor') {
+          onStyleChange('color', color);
+          const picker = document.getElementById('textColorInput');
+          const hex = document.getElementById('textColorHex');
+          if (picker && color.startsWith('#')) picker.value = color;
+          if (hex) hex.textContent = color;
+        } else if (target === 'highlightColor') {
+          onStyleChange('highlightColor', color);
+          const picker = document.getElementById('highlightColorInput');
+          const hex = document.getElementById('highlightColorHex');
+          if (picker && color.startsWith('#')) picker.value = color;
+          if (hex) hex.textContent = color;
+        } else if (target === 'strokeColor') {
+          onStyleChange('strokeColor', color);
+          const picker = document.getElementById('strokeColorInput');
+          const hex = document.getElementById('strokeColorHex');
+          if (picker && color.startsWith('#')) picker.value = color;
+          if (hex) hex.textContent = color;
+        } else if (target === 'shadowColor') {
+          onStyleChange('shadowColor', color);
+          const hex = document.getElementById('shadowColorHex');
+          if (hex) hex.textContent = color;
+        } else if (target === 'bubbleColor') {
+          onStyleChange('bubbleColor', color);
+          const hex = document.getElementById('bubbleColorHex');
+          if (hex) hex.textContent = color;
+        }
+      });
+    });
+
+    // Effects & Animation Tab Listeners
     document.getElementById('animationSelect')?.addEventListener('change', (e) => onStyleChange('animation', e.target.value));
     document.getElementById('exitSelect')?.addEventListener('change', (e) => onStyleChange('exitAnimation', e.target.value));
+
+    document.getElementById('animSpeedInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('animSpeedValueLabel');
+      if (label) label.textContent = `${val.toFixed(1)}x`;
+      onStyleChange('animSpeed', val);
+    });
+
+    // Preview Entrance Animation Button
+    document.getElementById('previewEntranceBtn')?.addEventListener('click', () => {
+      if (!this.currentRenderedElement) return;
+      const project = window.appStore.currentProject;
+      if (!project || !this.selectedCaptionId) return;
+      const caption = project.captions.find(c => c.id === this.selectedCaptionId);
+      if (!caption) return;
+
+      const ent = GANA_MOTION.getEntrance(caption.animation || 'ovpsr');
+      if (ent) {
+        this.currentRenderedCaptionId = null;
+        this.renderCaptionOverlay();
+        setTimeout(() => {
+          if (this.currentRenderedElement) {
+            const speed = caption.animSpeed || 1.0;
+            this.currentRenderedElement.animate(ent.k, {
+              duration: ent.d / speed,
+              easing: ent.e,
+              fill: 'both'
+            });
+          }
+        }, 50);
+      }
+    });
+
+    // Preview Exit Animation Button
+    document.getElementById('previewExitBtn')?.addEventListener('click', () => {
+      if (!this.currentRenderedElement) return;
+      const project = window.appStore.currentProject;
+      if (!project || !this.selectedCaptionId) return;
+      const caption = project.captions.find(c => c.id === this.selectedCaptionId);
+      if (!caption) return;
+
+      const ext = GANA_MOTION.getExit(caption.exitAnimation || 'blurfade');
+      if (ext) {
+        const speed = caption.animSpeed || 1.0;
+        const anim = this.currentRenderedElement.animate(ext.k, {
+          duration: ext.d / speed,
+          easing: ext.e,
+          fill: 'forwards'
+        });
+        anim.onfinish = () => {
+          this.currentRenderedCaptionId = null;
+          this.renderCaptionOverlay();
+        };
+      }
+    });
+
+    // Bubble Tab Listeners
+    document.getElementById('bubbleToggle')?.addEventListener('change', (e) => onStyleChange('hasBubble', e.target.checked));
+
+    document.getElementById('bubbleColorInput')?.addEventListener('input', (e) => {
+      onStyleChange('bubbleColor', e.target.value);
+      const hex = document.getElementById('bubbleColorHex');
+      if (hex) hex.textContent = e.target.value;
+    });
+
+    document.getElementById('bubbleOpacityInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('bubbleOpacityValueLabel');
+      if (label) label.textContent = `${val}%`;
+      onStyleChange('bubbleOpacity', val / 100);
+    });
+
+    document.getElementById('bubbleRadiusInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('bubbleRadiusValueLabel');
+      if (label) label.textContent = `${val}px`;
+      onStyleChange('bubbleRadius', val);
+    });
+
+    document.getElementById('bubblePadXInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('bubblePadXValueLabel');
+      if (label) label.textContent = `${val}px`;
+      onStyleChange('bubblePadX', val);
+    });
+
+    document.getElementById('bubblePadYInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('bubblePadYValueLabel');
+      if (label) label.textContent = `${val}px`;
+      onStyleChange('bubblePadY', val);
+    });
 
     // Apply to All Button
     document.getElementById('applyAllBtn')?.addEventListener('click', () => {
@@ -1152,26 +1379,19 @@ class EditorController {
       const selected = project.captions.find(c => c.id === this.selectedCaptionId);
       if (!selected) return;
 
+      const styleKeys = [
+        'fontFamily', 'fontSize', 'fontWeight', 'color', 'highlightColor',
+        'strokeColor', 'strokeWidth', 'shadowBlur', 'shadowColor', 'shadowX', 'shadowY',
+        'hasBubble', 'bubbleColor', 'bubbleRadius', 'bubbleOpacity', 'bubblePadX', 'bubblePadY',
+        'animation', 'exitAnimation', 'animSpeed',
+        'textTransform', 'letterSpacing', 'lineHeight', 'opacity',
+        'y', 'scale', 'rotation'
+      ];
+
       project.captions.forEach(c => {
-        c.fontFamily = selected.fontFamily;
-        c.fontSize = selected.fontSize;
-        c.fontWeight = selected.fontWeight;
-        c.color = selected.color;
-        c.highlightColor = selected.highlightColor;
-        c.strokeColor = selected.strokeColor;
-        c.strokeWidth = selected.strokeWidth;
-        c.shadowBlur = selected.shadowBlur;
-        c.shadowColor = selected.shadowColor;
-        c.hasBubble = selected.hasBubble;
-        c.bubbleColor = selected.bubbleColor;
-        c.bubbleRadius = selected.bubbleRadius;
-        c.animation = selected.animation;
-        c.exitAnimation = selected.exitAnimation;
-        c.textTransform = selected.textTransform;
-        c.letterSpacing = selected.letterSpacing;
-        c.y = selected.y;
-        c.scale = selected.scale;
-        c.rotation = selected.rotation;
+        styleKeys.forEach(key => {
+          if (selected[key] !== undefined) c[key] = selected[key];
+        });
       });
 
       window.appStore.updateCurrentProject({ captions: project.captions });
@@ -1209,29 +1429,81 @@ class EditorController {
       if (el) el.value = val;
     };
 
+    const setLabel = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+
+    // Transform Tab
     setVal('posXInput', caption.x !== undefined ? Math.round(caption.x) : 50);
     setVal('posYInput', caption.y !== undefined ? Math.round(caption.y) : 78);
     setVal('scaleInput', caption.scale || 1.0);
-    const scaleLbl = document.getElementById('scaleValueLabel');
-    if (scaleLbl) scaleLbl.textContent = `${(caption.scale || 1.0).toFixed(2)}x`;
-
+    setLabel('scaleValueLabel', `${(caption.scale || 1.0).toFixed(2)}x`);
     setVal('rotationInput', caption.rotation || 0);
-    const rotLbl = document.getElementById('rotationValueLabel');
-    if (rotLbl) rotLbl.textContent = `${caption.rotation || 0}°`;
+    setLabel('rotationValueLabel', `${caption.rotation || 0}°`);
 
+    const opacityPct = Math.round((caption.opacity !== undefined ? caption.opacity : 1) * 100);
+    setVal('opacityInput', opacityPct);
+    setLabel('opacityValueLabel', `${opacityPct}%`);
+
+    // Font Tab
     setVal('fontSizeInput', caption.fontSize || 28);
+    setLabel('fontSizeValueLabel', `${caption.fontSize || 28}px`);
     setVal('fontFamilySelect', caption.fontFamily || "'Plus Jakarta Sans', sans-serif");
+    setVal('fontWeightSelect', caption.fontWeight || '800');
+    setVal('textTransformSelect', caption.textTransform || 'none');
+
+    const lsVal = caption.letterSpacing ? parseFloat(caption.letterSpacing) : 0;
+    setVal('letterSpacingInput', lsVal);
+    setLabel('letterSpacingValueLabel', `${lsVal}em`);
+
+    setVal('lineHeightInput', caption.lineHeight || 1.2);
+    setLabel('lineHeightValueLabel', (caption.lineHeight || 1.2).toFixed(2));
+
+    // Appearance Tab
     setVal('textColorInput', caption.color || '#ffffff');
+    setLabel('textColorHex', caption.color || '#ffffff');
     setVal('highlightColorInput', caption.highlightColor || '#facc15');
+    setLabel('highlightColorHex', caption.highlightColor || '#facc15');
+
     setVal('strokeWidthInput', caption.strokeWidth || 0);
+    setLabel('strokeWidthValueLabel', `${caption.strokeWidth || 0}px`);
     setVal('strokeColorInput', caption.strokeColor || '#000000');
+    setLabel('strokeColorHex', caption.strokeColor || '#000000');
+
     setVal('shadowBlurInput', caption.shadowBlur || 0);
-    setVal('bubbleColorInput', caption.bubbleColor || '#000000');
+    setLabel('shadowBlurValueLabel', `${caption.shadowBlur || 0}px`);
+    setLabel('shadowColorHex', caption.shadowColor || 'rgba(0,0,0,0.8)');
+
+    setVal('shadowXInput', caption.shadowX || 0);
+    setLabel('shadowXValueLabel', `${caption.shadowX || 0}px`);
+    setVal('shadowYInput', caption.shadowY !== undefined ? caption.shadowY : 2);
+    setLabel('shadowYValueLabel', `${caption.shadowY !== undefined ? caption.shadowY : 2}px`);
+
+    // Effects Tab
     setVal('animationSelect', caption.animation || 'karaoke');
     setVal('exitSelect', caption.exitAnimation || 'blurfade');
+    setVal('animSpeedInput', caption.animSpeed || 1.0);
+    setLabel('animSpeedValueLabel', `${(caption.animSpeed || 1.0).toFixed(1)}x`);
 
+    // Bubble Tab
     const bubbleToggle = document.getElementById('bubbleToggle');
     if (bubbleToggle) bubbleToggle.checked = !!caption.hasBubble;
+    setVal('bubbleColorInput', caption.bubbleColor || '#000000');
+    setLabel('bubbleColorHex', caption.bubbleColor || '#000000');
+
+    const bOpacity = Math.round((caption.bubbleOpacity !== undefined ? caption.bubbleOpacity : 0.85) * 100);
+    setVal('bubbleOpacityInput', bOpacity);
+    setLabel('bubbleOpacityValueLabel', `${bOpacity}%`);
+
+    setVal('bubbleRadiusInput', caption.bubbleRadius || 12);
+    setLabel('bubbleRadiusValueLabel', `${caption.bubbleRadius || 12}px`);
+
+    setVal('bubblePadXInput', caption.bubblePadX || 16);
+    setLabel('bubblePadXValueLabel', `${caption.bubblePadX || 16}px`);
+
+    setVal('bubblePadYInput', caption.bubblePadY || 8);
+    setLabel('bubblePadYValueLabel', `${caption.bubblePadY || 8}px`);
   }
 }
 

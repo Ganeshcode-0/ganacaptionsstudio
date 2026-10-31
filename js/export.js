@@ -416,8 +416,8 @@ class VideoExporter {
       if (caption.shadowBlur > 0) {
         ctx.shadowColor = caption.shadowColor || 'rgba(0,0,0,0.8)';
         ctx.shadowBlur = caption.shadowBlur * scaleFactor;
-        ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = 2 * scaleFactor;
+        ctx.shadowOffsetX = (caption.shadowX || 0) * scaleFactor;
+        ctx.shadowOffsetY = (caption.shadowY !== undefined ? caption.shadowY : 2) * scaleFactor;
       } else {
         ctx.shadowColor = 'transparent';
       }
