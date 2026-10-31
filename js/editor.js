@@ -4,6 +4,107 @@
  * timeline scrubbing, word highlighting, and styling inspector.
  */
 
+const GANA_MOTION = {
+  ease: {
+    c3: 'cubic-bezier(.215, .61, .355, 1)',
+    io3: 'cubic-bezier(.645, .045, .355, 1)',
+    ov: 'cubic-bezier(.34, 1.56, .64, 1)',
+    in3: 'cubic-bezier(.55, .055, .675, .19)'
+  },
+  getEntrance(preset) {
+    switch (preset) {
+      case 'fade':
+        return { k: [{ opacity: 0 }, { opacity: 1 }], e: this.ease.c3, d: 420 };
+      case 'pop':
+        return { k: [{ opacity: 0, transform: 'translate(-50%, -50%) scale(0.6)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }], e: this.ease.ov, d: 450 };
+      case 'bounce':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0)', offset: 0 },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1.15)', offset: 0.55 },
+            { transform: 'translate(-50%, -50%) scale(0.95)', offset: 0.78 },
+            { transform: 'translate(-50%, -50%) scale(1)', offset: 1 }
+          ],
+          e: 'ease-out',
+          d: 520
+        };
+      case 'posscale':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 40px)) scale(0.9)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: this.ease.c3,
+          d: 480
+        };
+      case 'posrot':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 35px)) rotate(-8deg)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) rotate(0deg)' }
+          ],
+          e: this.ease.c3,
+          d: 500
+        };
+      case 'ovps':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 55px)) scale(0.85)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 500
+        };
+      case 'ovpsr':
+      default:
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 55px)) rotate(-10deg) scale(0.85)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) rotate(0deg) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 520
+        };
+    }
+  },
+  getExit(preset, blurPx = 14) {
+    switch (preset) {
+      case 'blurfade':
+        return {
+          k: [
+            { opacity: 1, filter: 'blur(0px)' },
+            { opacity: 0, filter: `blur(${blurPx}px)` }
+          ],
+          e: this.ease.io3,
+          d: 300
+        };
+      case 'cubic':
+        return { k: [{ opacity: 1 }, { opacity: 0 }], e: this.ease.in3, d: 280 };
+      case 'scaledown':
+        return {
+          k: [
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' },
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.7)' }
+          ],
+          e: this.ease.io3,
+          d: 280
+        };
+      case 'pos':
+        return {
+          k: [
+            { opacity: 1, transform: 'translate(-50%, -50%)' },
+            { opacity: 0, transform: 'translate(-50%, calc(-50% - 40px))' }
+          ],
+          e: this.ease.io3,
+          d: 280
+        };
+      case 'smooth':
+      default:
+        return { k: [{ opacity: 1 }, { opacity: 0 }], e: 'ease-in-out', d: 260 };
+    }
+  }
+};
+
 class EditorController {
   constructor() {
     this.videoEl = document.getElementById('mainVideoPlayer');
@@ -16,6 +117,10 @@ class EditorController {
     this.currentTime = 0;
     this.isPlaying = false;
     this.isDraggingCaption = false;
+
+    this.currentRenderedCaptionId = null;
+    this.currentRenderedElement = null;
+    this.hasTriggeredExit = false;
 
     this.initEvents();
   }
@@ -213,10 +318,14 @@ class EditorController {
 
   renderCaptionOverlay() {
     if (!this.overlayLayer) return;
-    this.overlayLayer.innerHTML = '';
 
     const project = window.appStore.currentProject;
-    if (!project || !project.captions) return;
+    if (!project || !project.captions) {
+      this.overlayLayer.innerHTML = '';
+      this.currentRenderedCaptionId = null;
+      this.currentRenderedElement = null;
+      return;
+    }
 
     // When paused, if a caption is selected, show it even if playhead is slightly off
     let captionToShow = this.getActiveCaptionAtCurrentTime();
@@ -224,9 +333,58 @@ class EditorController {
       captionToShow = project.captions.find(c => c.id === this.selectedCaptionId);
     }
 
-    if (!captionToShow) return;
+    if (!captionToShow) {
+      if (this.currentRenderedCaptionId) {
+        this.overlayLayer.innerHTML = '';
+        this.currentRenderedCaptionId = null;
+        this.currentRenderedElement = null;
+        this.hasTriggeredExit = false;
+      }
+      return;
+    }
+
+    const isSameCaption = this.currentRenderedCaptionId === captionToShow.id && this.currentRenderedElement;
+
+    if (isSameCaption) {
+      // Just update word highlighting
+      if (captionToShow.words && captionToShow.words.length > 0) {
+        const spans = this.currentRenderedElement.querySelectorAll('span.word-span');
+        captionToShow.words.forEach((w, idx) => {
+          const span = spans[idx];
+          if (!span) return;
+          const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
+          if (isWordActive) {
+            span.style.color = captionToShow.highlightColor || '#ffe600';
+            span.style.transform = (captionToShow.animation === 'pop' || captionToShow.animation === 'bounce') ? 'scale(1.22)' : 'scale(1.12)';
+            span.style.textShadow = `0 0 14px ${captionToShow.highlightColor || '#ffe600'}`;
+            span.className = 'word-span word-highlight active-pop';
+          } else {
+            span.style.color = '';
+            span.style.transform = 'scale(1)';
+            span.style.textShadow = '';
+            span.className = 'word-span';
+          }
+        });
+      }
+
+      // Check if exit animation needs to trigger
+      if (this.isPlaying && !this.hasTriggeredExit && captionToShow.exitAnimation && (this.currentTime >= captionToShow.end - 0.32)) {
+        const ext = GANA_MOTION.getExit(captionToShow.exitAnimation || 'blurfade');
+        if (ext) {
+          this.currentRenderedElement.animate(ext.k, { duration: ext.d, easing: ext.e, fill: 'forwards' });
+          this.hasTriggeredExit = true;
+        }
+      }
+      return;
+    }
+
+    // New caption being rendered
+    this.overlayLayer.innerHTML = '';
+    this.currentRenderedCaptionId = captionToShow.id;
+    this.hasTriggeredExit = false;
 
     const capEl = document.createElement('div');
+    this.currentRenderedElement = capEl;
     capEl.className = `interactive-caption ${captionToShow.id === this.selectedCaptionId && !this.isPlaying ? 'selected' : ''}`;
     
     // Position
@@ -239,6 +397,9 @@ class EditorController {
     capEl.style.fontWeight = captionToShow.fontWeight || '800';
     capEl.style.color = captionToShow.color || '#ffffff';
     capEl.style.textTransform = captionToShow.textTransform || 'none';
+    if (captionToShow.letterSpacing) {
+      capEl.style.letterSpacing = captionToShow.letterSpacing;
+    }
 
     if (captionToShow.strokeWidth > 0) {
       capEl.style.webkitTextStroke = `${captionToShow.strokeWidth}px ${captionToShow.strokeColor}`;
@@ -261,6 +422,7 @@ class EditorController {
       capEl.innerHTML = '';
       captionToShow.words.forEach(w => {
         const span = document.createElement('span');
+        span.className = 'word-span';
         span.style.margin = '0 4px';
         span.style.display = 'inline-block';
 
@@ -270,7 +432,7 @@ class EditorController {
           span.style.transform = captionToShow.animation === 'pop' || captionToShow.animation === 'bounce' ? 'scale(1.22)' : 'scale(1.12)';
           span.style.textShadow = `0 0 14px ${captionToShow.highlightColor || '#ffe600'}`;
           span.style.transition = 'transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.1s ease';
-          span.className = 'word-highlight active-pop';
+          span.className = 'word-span word-highlight active-pop';
         }
 
         span.textContent = project.scriptMode === 'telugu' ? w.text : window.transliterationEngine.toTenglish(w.text);
@@ -305,6 +467,14 @@ class EditorController {
     capEl.appendChild(deleteHandle);
 
     this.overlayLayer.appendChild(capEl);
+
+    // Entrance Animation (WAAPI)
+    if (this.isPlaying && captionToShow.animation && captionToShow.animation !== 'none' && captionToShow.animation !== 'karaoke') {
+      const ent = GANA_MOTION.getEntrance(captionToShow.animation);
+      if (ent) {
+        capEl.animate(ent.k, { duration: ent.d, easing: ent.e, fill: 'both' });
+      }
+    }
   }
 
   startDrag(e, captionId) {
@@ -496,6 +666,7 @@ class EditorController {
         if (caption) {
           caption[key] = value;
           window.appStore.updateCurrentProject({ captions: project.captions });
+          this.currentRenderedCaptionId = null;
           this.renderCaptionOverlay();
         }
       }
@@ -511,6 +682,7 @@ class EditorController {
     document.getElementById('bubbleToggle')?.addEventListener('change', (e) => onStyleChange('hasBubble', e.target.checked));
     document.getElementById('bubbleColorInput')?.addEventListener('input', (e) => onStyleChange('bubbleColor', e.target.value));
     document.getElementById('animationSelect')?.addEventListener('change', (e) => onStyleChange('animation', e.target.value));
+    document.getElementById('exitSelect')?.addEventListener('change', (e) => onStyleChange('exitAnimation', e.target.value));
 
     // Apply to All Button
     document.getElementById('applyAllBtn')?.addEventListener('click', () => {
@@ -533,10 +705,14 @@ class EditorController {
         c.bubbleColor = selected.bubbleColor;
         c.bubbleRadius = selected.bubbleRadius;
         c.animation = selected.animation;
+        c.exitAnimation = selected.exitAnimation;
+        c.textTransform = selected.textTransform;
+        c.letterSpacing = selected.letterSpacing;
         c.y = selected.y;
       });
 
       window.appStore.updateCurrentProject({ captions: project.captions });
+      this.currentRenderedCaptionId = null;
       this.renderCaptionOverlay();
       window.showToast('Applied styling to all captions! ✨');
     });
@@ -563,6 +739,7 @@ class EditorController {
     setVal('shadowBlurInput', caption.shadowBlur || 0);
     setVal('bubbleColorInput', caption.bubbleColor || '#000000');
     setVal('animationSelect', caption.animation || 'karaoke');
+    setVal('exitSelect', caption.exitAnimation || 'blurfade');
 
     const bubbleToggle = document.getElementById('bubbleToggle');
     if (bubbleToggle) bubbleToggle.checked = !!caption.hasBubble;

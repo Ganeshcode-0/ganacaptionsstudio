@@ -6,6 +6,54 @@
 
 const CAPTION_TEMPLATES = [
   {
+    id: 'tpl_gana_cinematic_hero',
+    name: 'Gana Cinematic Overshoot',
+    category: 'Cinematic',
+    desc: 'Signature lowercase kinetic typography: warm cream & pure white hero punch, overshoot rotate entrance, Gaussian blur dissolve exit',
+    style: {
+      fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
+      fontSize: 34,
+      fontWeight: '900',
+      color: '#f4ead5', // Warm Cream
+      highlightColor: '#ffffff', // Crisp White Hero Word
+      strokeColor: 'transparent',
+      strokeWidth: 0,
+      shadowBlur: 14,
+      shadowColor: 'rgba(0, 0, 0, 0.65)',
+      hasBubble: false,
+      bubbleColor: 'transparent',
+      bubbleRadius: 0,
+      animation: 'ovpsr',
+      exitAnimation: 'blurfade',
+      textTransform: 'lowercase',
+      letterSpacing: '-0.04em'
+    }
+  },
+  {
+    id: 'tpl_gana_cinematic_cyan',
+    name: 'Gana Cinematic Cyan Punch',
+    category: 'Cinematic',
+    desc: 'High-retention documentary aesthetic: lowercase Poppins with electric cyan keyword hit and eased Gaussian blur exit',
+    style: {
+      fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
+      fontSize: 34,
+      fontWeight: '900',
+      color: '#f4ead5',
+      highlightColor: '#5fe3ee', // Electric Cyan
+      strokeColor: 'transparent',
+      strokeWidth: 0,
+      shadowBlur: 16,
+      shadowColor: 'rgba(0, 0, 0, 0.7)',
+      hasBubble: false,
+      bubbleColor: 'transparent',
+      bubbleRadius: 0,
+      animation: 'ovps',
+      exitAnimation: 'blurfade',
+      textTransform: 'lowercase',
+      letterSpacing: '-0.03em'
+    }
+  },
+  {
     id: 'tpl_smett_kinetic_pop',
     name: 'Smett Dynamic Pop (AE Pro)',
     category: 'Viral & Pop',

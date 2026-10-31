@@ -9,7 +9,7 @@
   <!-- Google Fonts for Telugu & Modern Creator Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Mandali&family=Noto+Sans+Telugu:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Mandali&family=Noto+Sans+Telugu:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Poppins:wght@800;900&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
 
   <!-- CSS Stylesheets -->
   <link rel="stylesheet" href="css/main.css">
@@ -417,6 +417,7 @@
               <div class="inspector-group">
                 <label class="inspector-label">Font Family</label>
                 <select id="fontFamilySelect" class="form-select">
+                  <option value="'Poppins', 'Noto Sans Telugu', sans-serif">Poppins (Cinematic Bold)</option>
                   <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
                   <option value="'Noto Sans Telugu', sans-serif">Noto Sans Telugu</option>
                   <option value="system-ui, sans-serif">System Sans</option>
@@ -471,11 +472,26 @@
               <div class="inspector-group">
                 <label class="inspector-label">Animation Preset</label>
                 <select id="animationSelect" class="form-select">
-                  <option value="karaoke">Karaoke Word-by-Word</option>
+                  <option value="ovpsr">Cinematic Overshoot & Rotate</option>
+                  <option value="ovps">Overshoot Pop & Scale</option>
+                  <option value="posrot">Ease Position & Rotate</option>
+                  <option value="posscale">Cinematic Slide Up</option>
                   <option value="pop">Pop & Glow</option>
                   <option value="bounce">Bouncy Accent</option>
+                  <option value="karaoke">Karaoke Word-by-Word</option>
                   <option value="fade">Smooth Fade</option>
                   <option value="none">Static Subtitle</option>
+                </select>
+              </div>
+
+              <div class="inspector-group">
+                <label class="inspector-label">Exit Animation</label>
+                <select id="exitSelect" class="form-select">
+                  <option value="blurfade">Gaussian Blur Dissolve</option>
+                  <option value="cubic">Cubic Fade</option>
+                  <option value="scaledown">Scale-Down Exit</option>
+                  <option value="pos">Slide-Up Exit</option>
+                  <option value="smooth">Smooth Fade</option>
                 </select>
               </div>
 

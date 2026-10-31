@@ -279,6 +279,8 @@ class VideoExporter {
 
     if (caption.textTransform === 'uppercase') {
       displayText = displayText.toUpperCase();
+    } else if (caption.textTransform === 'lowercase') {
+      displayText = displayText.toLowerCase();
     }
 
     // Scale font relative to standard 720p width
@@ -291,10 +293,73 @@ class VideoExporter {
     ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    if (caption.letterSpacing && 'letterSpacing' in ctx) {
+      ctx.letterSpacing = caption.letterSpacing;
+    }
 
     // Position coordinates
     const posX = (caption.x !== undefined ? caption.x / 100 : 0.5) * canvasWidth;
     const posY = (caption.y !== undefined ? caption.y / 100 : 0.8) * canvasHeight;
+
+    // Kinetic Entrance & Exit motion calculations
+    let animOffsetY = 0;
+    let animRotation = 0;
+    let animScale = 1.0;
+    let animAlpha = 1.0;
+
+    const entDur = 0.45;
+    const timeSinceStart = curTime - caption.start;
+    if (timeSinceStart >= 0 && timeSinceStart < entDur && caption.animation) {
+      const p = Math.max(0, Math.min(1, timeSinceStart / entDur));
+      const easeOutCubic = 1 - Math.pow(1 - p, 3);
+      const easeOvershoot = 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2);
+
+      if (caption.animation === 'ovpsr') {
+        animOffsetY = (1 - easeOutCubic) * 55 * scaleFactor;
+        animRotation = (1 - easeOutCubic) * -10 * (Math.PI / 180);
+        animScale = 0.85 + (0.15 * easeOvershoot);
+        animAlpha = Math.min(1, p * 2.2);
+      } else if (caption.animation === 'ovps') {
+        animOffsetY = (1 - easeOutCubic) * 55 * scaleFactor;
+        animScale = 0.85 + (0.15 * easeOvershoot);
+        animAlpha = Math.min(1, p * 2.2);
+      } else if (caption.animation === 'posrot') {
+        animOffsetY = (1 - easeOutCubic) * 35 * scaleFactor;
+        animRotation = (1 - easeOutCubic) * -8 * (Math.PI / 180);
+        animAlpha = Math.min(1, p * 2.0);
+      } else if (caption.animation === 'posscale') {
+        animOffsetY = (1 - easeOutCubic) * 40 * scaleFactor;
+        animScale = 0.90 + (0.10 * easeOutCubic);
+        animAlpha = Math.min(1, p * 2.0);
+      } else if (caption.animation === 'pop') {
+        animScale = 0.6 + (0.4 * easeOvershoot);
+        animAlpha = Math.min(1, p * 2.5);
+      } else if (caption.animation === 'fade') {
+        animAlpha = easeOutCubic;
+      }
+    }
+
+    // Exit Transition
+    const exitDur = 0.30;
+    const timeUntilEnd = caption.end - curTime;
+    if (timeUntilEnd >= 0 && timeUntilEnd < exitDur && caption.exitAnimation) {
+      const pExit = Math.max(0, Math.min(1, timeUntilEnd / exitDur));
+      animAlpha *= pExit;
+      if (caption.exitAnimation === 'blurfade' && 'filter' in ctx) {
+        const blurPx = ((1 - pExit) * 14 * scaleFactor).toFixed(1);
+        ctx.filter = `blur(${blurPx}px)`;
+      } else if (caption.exitAnimation === 'scaledown') {
+        animScale *= (0.7 + (0.3 * pExit));
+      } else if (caption.exitAnimation === 'pos') {
+        animOffsetY -= (1 - pExit) * 40 * scaleFactor;
+      }
+    }
+
+    ctx.globalAlpha = animAlpha;
+    ctx.translate(posX, posY + animOffsetY);
+    if (animRotation !== 0) ctx.rotate(animRotation);
+    if (animScale !== 1.0) ctx.scale(animScale, animScale);
+    ctx.translate(-posX, -posY);
 
     // Word wrapping
     const maxTextWidth = canvasWidth * 0.85;
