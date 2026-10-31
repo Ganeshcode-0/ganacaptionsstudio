@@ -1,18 +1,92 @@
 /* ==========================================================================
-   VIDEO EDITOR & STUDIO WORKSPACE STYLES
+   GANA CAPTION STUDIO - DESKTOP APPLICATION WORKSPACE
    ========================================================================== */
 
 .editor-view {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--navbar-height));
+  height: 100vh;
+  width: 100vw;
   background: #080a11;
   overflow: hidden;
 }
 
+/* Application Top Menu Bar */
+.app-header {
+  height: 52px;
+  background: #0b0e17;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-shrink: 0;
+  z-index: 30;
+}
+
+.app-header-left, .app-header-center, .app-header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+}
+
+.app-brand-logo {
+  width: 24px;
+  height: 24px;
+}
+
+.app-title {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.app-badge {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--accent-cyan);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  margin-left: 4px;
+}
+
+.header-divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  margin: 0 4px;
+}
+
+.save-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.save-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
 /* Editor Top Toolbar */
 .editor-toolbar {
-  height: 56px;
+  height: 52px;
   background: var(--bg-surface-elevated);
   border-bottom: 1px solid var(--border-subtle);
   padding: 0 16px;
@@ -196,8 +270,9 @@
 
 .preview-frame {
   position: relative;
-  background: #000;
-  box-shadow: var(--shadow-lg), 0 0 40px rgba(0, 0, 0, 0.8);
+  background: radial-gradient(circle at 50% 35%, #1e1b4b 0%, #0d1117 65%, #05070d 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: var(--shadow-lg), 0 0 50px rgba(0, 0, 0, 0.9);
   border-radius: var(--radius-md);
   overflow: hidden;
   user-select: none;

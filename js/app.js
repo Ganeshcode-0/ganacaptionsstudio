@@ -25,62 +25,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.timelineController = new window.TimelineController();
   window.videoExporter = new window.VideoExporter();
 
-  // Navigation & View Switching
-  const views = {
-    landing: document.getElementById('viewLanding'),
-    dashboard: document.getElementById('viewDashboard'),
-    editor: document.getElementById('viewEditor')
-  };
-
-  function switchView(viewName) {
-    Object.keys(views).forEach(v => {
-      if (views[v]) {
-        views[v].classList.toggle('active', v === viewName);
-      }
-    });
-
-    document.querySelectorAll('.nav-link').forEach(link => {
-      link.classList.toggle('active', link.dataset.targetView === viewName);
-    });
-
-    if (viewName === 'dashboard') {
-      renderDashboardProjects();
-    }
-
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  // Bind view links
-  document.querySelectorAll('[data-target-view]').forEach(el => {
-    el.addEventListener('click', (e) => {
-      e.preventDefault();
-      switchView(el.dataset.targetView);
-    });
-  });
-
-  document.getElementById('brandLogoBtn')?.addEventListener('click', () => switchView('landing'));
-
-  // Mobile menu toggle
-  document.getElementById('mobileMenuToggle')?.addEventListener('click', () => {
-    document.getElementById('navLinks')?.classList.toggle('mobile-open');
-  });
-
-  // FAQ Accordion
-  document.querySelectorAll('.faq-question').forEach(btn => {
-    btn.addEventListener('click', () => {
-      btn.parentElement.classList.toggle('active');
-    });
-  });
-
   // ==========================================
   // REAL VIDEO UPLOAD & PROJECT CREATION
   // ==========================================
   const uploadModal = document.getElementById('uploadModal');
   const openUploadBtns = [
     document.getElementById('navCreateBtn'),
-    document.getElementById('heroCreateBtn'),
-    document.getElementById('dashNewProjectBtn'),
-    document.getElementById('ctaLaunchBtn')
+    document.getElementById('mediaReplaceVideoBtn')
   ];
 
   openUploadBtns.forEach(btn => {
@@ -97,6 +48,76 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.getElementById('cancelUploadModalBtn')?.addEventListener('click', () => {
     uploadModal.classList.remove('active');
   });
+
+  // Direct Drag & Drop of Video files onto the Preview Frame
+  const previewFrame = document.getElementById('previewFrame');
+  previewFrame?.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    previewFrame.style.outline = '2px dashed var(--accent-cyan)';
+    previewFrame.style.outlineOffset = '-4px';
+  });
+  previewFrame?.addEventListener('dragleave', () => {
+    previewFrame.style.outline = '';
+    previewFrame.style.outlineOffset = '';
+  });
+  previewFrame?.addEventListener('drop', (e) => {
+    e.preventDefault();
+    previewFrame.style.outline = '';
+    previewFrame.style.outlineOffset = '';
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      const file = e.dataTransfer.files[0];
+      if (file.type.startsWith('video/')) {
+        const url = URL.createObjectURL(file);
+        const project = window.appStore.currentProject;
+        if (project) {
+          project.videoSrc = url;
+          project.videoFileName = file.name;
+          window.appStore.updateCurrentProject({ videoSrc: url, videoFileName: file.name });
+          window.editorController.loadProject(project);
+          window.showToast(`Loaded video: ${file.name} 🎬`);
+        }
+      } else {
+        window.showToast('Please drop a valid MP4 or WebM video file', 'error');
+      }
+    }
+  });
+
+  // SubRip (.SRT) Export Functionality
+  function exportSRTFile() {
+    const project = window.appStore.currentProject;
+    if (!project || !project.captions || project.captions.length === 0) {
+      window.showToast('No captions to export', 'error');
+      return;
+    }
+
+    const formatSRTTime = (seconds) => {
+      const pad = (n, w = 2) => n.toString().padStart(w, '0');
+      const hrs = Math.floor(seconds / 3600);
+      const mins = Math.floor((seconds % 3600) / 60);
+      const secs = Math.floor(seconds % 60);
+      const ms = Math.floor((seconds % 1) * 1000);
+      return `${pad(hrs)}:${pad(mins)}:${pad(secs)},${pad(ms, 3)}`;
+    };
+
+    let srtContent = '';
+    project.captions.forEach((cap, idx) => {
+      const text = window.transliterationEngine.getCaptionText(cap, project.scriptMode);
+      srtContent += `${idx + 1}\n${formatSRTTime(cap.start)} --> ${formatSRTTime(cap.end)}\n${text}\n\n`;
+    });
+
+    const blob = new Blob([srtContent], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(project.title || 'captions').replace(/[^a-z0-9_-]/gi, '_')}.srt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    window.showToast('Exported .SRT subtitle file! 📥');
+  }
+
+  document.getElementById('toolbarExportSrtBtn')?.addEventListener('click', exportSRTFile);
 
   // Aspect ratio option buttons
   let selectedModalRatio = '9:16';
@@ -687,4 +708,203 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Check initial config
   checkApiConfig();
+
+  // ==========================================
+  // DEFAULT DEMO SHOWCASE PROJECT INITIALIZATION
+  // Boots directly into an active, interactive desktop studio
+  // ==========================================
+  async function initializeDefaultProject() {
+    let activeProject = window.appStore.currentProject;
+
+    if (!activeProject || !activeProject.captions || activeProject.captions.length === 0) {
+      const allProjects = window.appStore.getAllProjects();
+      if (allProjects.length > 0 && allProjects[0].captions && allProjects[0].captions.length > 0) {
+        activeProject = allProjects[0];
+        await window.appStore.setCurrentProject(activeProject);
+      } else {
+        // Build rich showcase project with synchronized Telugu & Tenglish word timestamps
+        const defaultDemoProject = {
+          id: 'proj_demo_creator',
+          title: 'Gana Creator Masterclass Reel',
+          aspectRatio: '9:16',
+          videoSrc: null,
+          videoFileName: 'studio_demo_canvas.mp4',
+          duration: 12.0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          scriptMode: 'tenglish',
+          captions: [
+            {
+              id: 'cap_demo_1',
+              start: 0.0,
+              end: 2.8,
+              text: 'ఈ వీడియో చూసిన తర్వాత',
+              textTenglish: 'Ee video choosina tarvaatha',
+              words: [
+                { text: 'ఈ', textTenglish: 'Ee', start: 0.0, end: 0.6 },
+                { text: 'వీడియో', textTenglish: 'video', start: 0.6, end: 1.2 },
+                { text: 'చూసిన', textTenglish: 'choosina', start: 1.2, end: 2.0 },
+                { text: 'తర్వాత', textTenglish: 'tarvaatha', start: 2.0, end: 2.8 }
+              ],
+              x: 50,
+              y: 75,
+              scale: 1.0,
+              rotation: 0,
+              opacity: 100,
+              fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
+              fontSize: 34,
+              fontWeight: '900',
+              textTransform: 'lowercase',
+              letterSpacing: -0.04,
+              lineHeight: 1.2,
+              color: '#f4ead5',
+              highlightColor: '#ffffff',
+              strokeWidth: 0,
+              strokeColor: 'transparent',
+              shadowBlur: 14,
+              shadowColor: 'rgba(0, 0, 0, 0.7)',
+              shadowX: 0,
+              shadowY: 3,
+              animation: 'ovpsr',
+              exitAnimation: 'blurfade',
+              hasBubble: false,
+              bubbleColor: 'transparent',
+              bubbleRadius: 0
+            },
+            {
+              id: 'cap_demo_2',
+              start: 2.9,
+              end: 5.7,
+              text: 'మీరు ప్రో క్రియేటర్ అవుతారు',
+              textTenglish: 'Meeru pro creator avuthaaru',
+              words: [
+                { text: 'మీరు', textTenglish: 'Meeru', start: 2.9, end: 3.5 },
+                { text: 'ప్రో', textTenglish: 'pro', start: 3.5, end: 4.2 },
+                { text: 'క్రియేటర్', textTenglish: 'creator', start: 4.2, end: 5.0 },
+                { text: 'అవుతారు', textTenglish: 'avuthaaru', start: 5.0, end: 5.7 }
+              ],
+              x: 50,
+              y: 75,
+              scale: 1.0,
+              rotation: 0,
+              opacity: 100,
+              fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+              fontSize: 32,
+              fontWeight: '900',
+              textTransform: 'uppercase',
+              letterSpacing: 0,
+              lineHeight: 1.2,
+              color: '#ffffff',
+              highlightColor: '#ffe600',
+              strokeWidth: 3,
+              strokeColor: '#000000',
+              shadowBlur: 16,
+              shadowColor: 'rgba(0, 0, 0, 0.9)',
+              shadowX: 0,
+              shadowY: 4,
+              animation: 'pop',
+              exitAnimation: 'scaledown',
+              hasBubble: true,
+              bubbleColor: 'rgba(11, 15, 25, 0.88)',
+              bubbleRadius: 14,
+              bubblePadX: 16,
+              bubblePadY: 8
+            },
+            {
+              id: 'cap_demo_3',
+              start: 5.8,
+              end: 8.6,
+              text: 'ప్రతి ఒక్క పదానికి పర్ఫెక్ట్ టైమింగ్',
+              textTenglish: 'Prathi okka padaaniki perfect timing',
+              words: [
+                { text: 'ప్రతి', textTenglish: 'Prathi', start: 5.8, end: 6.3 },
+                { text: 'ఒక్క', textTenglish: 'okka', start: 6.3, end: 6.9 },
+                { text: 'పదానికి', textTenglish: 'padaaniki', start: 6.9, end: 7.6 },
+                { text: 'పర్ఫెక్ట్', textTenglish: 'perfect', start: 7.6, end: 8.1 },
+                { text: 'టైమింగ్', textTenglish: 'timing', start: 8.1, end: 8.6 }
+              ],
+              x: 50,
+              y: 75,
+              scale: 1.0,
+              rotation: 0,
+              opacity: 100,
+              fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
+              fontSize: 33,
+              fontWeight: '900',
+              textTransform: 'lowercase',
+              letterSpacing: -0.03,
+              lineHeight: 1.2,
+              color: '#f4ead5',
+              highlightColor: '#5fe3ee',
+              strokeWidth: 0,
+              strokeColor: 'transparent',
+              shadowBlur: 16,
+              shadowColor: 'rgba(0, 0, 0, 0.7)',
+              shadowX: 0,
+              shadowY: 3,
+              animation: 'ovps',
+              exitAnimation: 'blurfade',
+              hasBubble: false,
+              bubbleColor: 'transparent',
+              bubbleRadius: 0
+            },
+            {
+              id: 'cap_demo_4',
+              start: 8.7,
+              end: 11.8,
+              text: 'వైరల్ రీల్స్ ఇప్పుడు చాలా సులువు!',
+              textTenglish: 'Viral reels ippudu chaalaa suluvu!',
+              words: [
+                { text: 'వైరల్', textTenglish: 'Viral', start: 8.7, end: 9.3 },
+                { text: 'రీల్స్', textTenglish: 'reels', start: 9.3, end: 10.0 },
+                { text: 'ఇప్పుడు', textTenglish: 'ippudu', start: 10.0, end: 10.6 },
+                { text: 'చాలా', textTenglish: 'chaalaa', start: 10.6, end: 11.2 },
+                { text: 'సులువు!', textTenglish: 'suluvu!', start: 11.2, end: 11.8 }
+              ],
+              x: 50,
+              y: 75,
+              scale: 1.0,
+              rotation: 0,
+              opacity: 100,
+              fontFamily: "'Anton', sans-serif",
+              fontSize: 36,
+              fontWeight: '900',
+              textTransform: 'uppercase',
+              letterSpacing: 0.02,
+              lineHeight: 1.2,
+              color: '#ffffff',
+              highlightColor: '#4ade80',
+              strokeWidth: 2,
+              strokeColor: '#000000',
+              shadowBlur: 16,
+              shadowColor: 'rgba(74, 222, 128, 0.4)',
+              shadowX: 0,
+              shadowY: 4,
+              animation: 'bounce',
+              exitAnimation: 'smooth',
+              hasBubble: true,
+              bubbleColor: 'rgba(0, 0, 0, 0.75)',
+              bubbleRadius: 10,
+              bubblePadX: 18,
+              bubblePadY: 8
+            }
+          ]
+        };
+        window.appStore.projects.unshift(defaultDemoProject);
+        window.appStore.saveToStorage();
+        await window.appStore.setCurrentProject(defaultDemoProject);
+        activeProject = defaultDemoProject;
+      }
+    }
+
+    if (activeProject) {
+      window.editorController.loadProject(activeProject);
+      const nameEl = document.getElementById('mediaFileName');
+      const metaEl = document.getElementById('mediaFileMeta');
+      if (nameEl) nameEl.textContent = activeProject.videoFileName || 'Studio Virtual Canvas (1080x1920)';
+      if (metaEl) metaEl.textContent = `Duration: ${(activeProject.duration || 12).toFixed(1)}s | Ratio: ${activeProject.aspectRatio || '9:16'}`;
+    }
+  }
+
+  await initializeDefaultProject();
 });

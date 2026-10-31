@@ -288,12 +288,61 @@ class EditorController {
   }
 
   togglePlay() {
-    if (!this.videoEl || !this.videoEl.src) return;
-    if (this.videoEl.paused) {
-      this.videoEl.play().catch(e => console.warn('Play interrupted:', e));
-    } else {
-      this.videoEl.pause();
+    if (this.videoEl && this.videoEl.src) {
+      if (this.videoEl.paused) {
+        this.videoEl.play().catch(e => console.warn('Play interrupted:', e));
+      } else {
+        this.videoEl.pause();
+      }
+      return;
     }
+
+    // Virtual / Synthetic Playback Clock (for demo projects & blank canvas)
+    if (this.isPlaying) {
+      this.pauseVirtualPlayback();
+    } else {
+      this.startVirtualPlayback();
+    }
+  }
+
+  startVirtualPlayback() {
+    this.isPlaying = true;
+    if (this.playPauseBtn) this.playPauseBtn.innerHTML = '⏸';
+    const project = window.appStore.currentProject;
+    const duration = project ? (project.duration || 12) : 12;
+
+    let lastTime = performance.now();
+    const tick = (now) => {
+      if (!this.isPlaying) return;
+      const delta = (now - lastTime) / 1000;
+      lastTime = now;
+
+      let next = this.currentTime + delta;
+      if (next >= duration) {
+        next = 0; // loop seamlessly
+      }
+      this.currentTime = next;
+      this.updateTimeDisplay();
+      this.renderCaptionOverlay();
+      if (window.timelineController) {
+        window.timelineController.updatePlayhead(this.currentTime);
+      }
+      this.virtualPlayRaf = requestAnimationFrame(tick);
+    };
+
+    if (this.virtualPlayRaf) cancelAnimationFrame(this.virtualPlayRaf);
+    this.virtualPlayRaf = requestAnimationFrame(tick);
+    this.renderCaptionOverlay();
+  }
+
+  pauseVirtualPlayback() {
+    this.isPlaying = false;
+    if (this.virtualPlayRaf) {
+      cancelAnimationFrame(this.virtualPlayRaf);
+      this.virtualPlayRaf = null;
+    }
+    if (this.playPauseBtn) this.playPauseBtn.innerHTML = '▶';
+    this.renderCaptionOverlay();
   }
 
   stepFrame(direction = 1) {
@@ -302,11 +351,14 @@ class EditorController {
   }
 
   seek(time) {
-    if (!this.videoEl) return;
     const project = window.appStore.currentProject;
-    const duration = project ? project.duration : (this.videoEl.duration || 10);
+    const duration = project ? (project.duration || 12) : (this.videoEl?.duration || 12);
     this.currentTime = Math.max(0, Math.min(duration, time));
-    this.videoEl.currentTime = this.currentTime;
+
+    if (this.videoEl && this.videoEl.src) {
+      this.videoEl.currentTime = this.currentTime;
+    }
+
     this.updateTimeDisplay();
     this.renderCaptionOverlay();
     if (window.timelineController) {
@@ -589,7 +641,9 @@ class EditorController {
           span.style.textShadow = `0 0 14px ${captionToShow.highlightColor || '#ffe600'}`;
           span.className = 'word-span word-highlight active-pop';
         }
-        span.textContent = project.scriptMode === 'telugu' ? w.text : window.transliterationEngine.toTenglish(w.text);
+        span.textContent = project.scriptMode === 'telugu'
+          ? (w.text || w.word || '')
+          : (w.textTenglish || (w.text && !/[a-zA-Z]/.test(w.text) ? window.transliterationEngine.toTenglish(w.text) : (w.text || w.word || '')));
         textContainer.appendChild(span);
       });
     } else {
