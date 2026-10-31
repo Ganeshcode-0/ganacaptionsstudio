@@ -1,6 +1,11 @@
 /**
- * Gana Caption Studio - Synchronized Interactive Timeline
- * Coordinates playhead scrubbing, caption block positioning, and timing trimming.
+ * Gana Caption Studio - Synchronized Multitrack Interactive Timeline
+ * CapCut-grade desktop timeline interactions:
+ * - Free clip sliding/movement along the time axis (with rAF preview & single-history commit)
+ * - Sub-pixel edge trimming (left/right) with minimum duration protection
+ * - Playhead scrubbing with live time ruler
+ * - Smooth zooming and horizontal scrolling
+ * - Multi-track rendering (Video track, Audio track, Caption tracks)
  */
 
 class TimelineController {
@@ -11,10 +16,11 @@ class TimelineController {
     this.videoTrackBar = document.getElementById('timelineVideoTrackBar');
     this.playhead = document.getElementById('timelinePlayhead');
     this.scrollArea = document.getElementById('timelineScrollArea');
-    this.zoomLevel = 1.0; // 1 second = 50px at zoom 1.0
+    this.zoomLevel = 1.0;
     this.pixelsPerSecond = 60;
     this.isScrubbing = false;
-    this.trimmingState = null; // { captionId, edge: 'left' | 'right', startX, initialStart, initialEnd }
+    this.trimmingState = null;
+    this.slidingState = null;
 
     this.initEvents();
   }
@@ -24,8 +30,8 @@ class TimelineController {
 
     // Timeline Click to Seek / Scrub
     this.scrollArea.addEventListener('mousedown', (e) => {
-      // Don't scrub if clicking directly on a trim handle
-      if (e.target.classList.contains('block-trim-handle')) return;
+      // Don't scrub if clicking on trim handle or initiating block slide
+      if (e.target.classList.contains('block-trim-handle') || e.target.classList.contains('caption-block')) return;
 
       this.isScrubbing = true;
       this.handleSeekFromEvent(e);
@@ -50,16 +56,23 @@ class TimelineController {
     document.getElementById('zoomInBtn')?.addEventListener('click', () => this.setZoom(this.zoomLevel * 1.25));
     document.getElementById('zoomOutBtn')?.addEventListener('click', () => this.setZoom(this.zoomLevel / 1.25));
 
-    // Add caption at current time
+    // Timeline toolbar Add Caption button
     document.getElementById('timelineAddCaptionBtn')?.addEventListener('click', () => {
       if (window.editorController) {
         window.editorController.addCaptionAtCurrentTime();
       }
     });
+
+    // Timeline toolbar Split button
+    document.getElementById('timelineSplitBtn')?.addEventListener('click', () => {
+      if (window.editorController) {
+        window.editorController.splitActiveCaptionAtPlayhead();
+      }
+    });
   }
 
   setZoom(newZoom) {
-    this.zoomLevel = Math.max(0.5, Math.min(3.0, newZoom));
+    this.zoomLevel = Math.max(0.4, Math.min(3.5, newZoom));
     this.pixelsPerSecond = 60 * this.zoomLevel;
     this.render();
   }
@@ -68,7 +81,7 @@ class TimelineController {
     const rect = this.captionTrack.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const time = Math.max(0, clickX / this.pixelsPerSecond);
-    
+
     if (window.editorController) {
       window.editorController.seek(time);
     }
@@ -85,18 +98,20 @@ class TimelineController {
     if (!project || !this.captionTrack || !this.ruler) return;
 
     const duration = project.duration || 10;
-    const totalWidth = Math.max(duration * this.pixelsPerSecond + 100, this.scrollArea.clientWidth);
+    const totalWidth = Math.max(duration * this.pixelsPerSecond + 120, this.scrollArea.clientWidth);
 
-    // Update widths
-    document.getElementById('timelineCanvasContainer').style.width = `${totalWidth}px`;
+    // Update container widths
+    const canvasContainer = document.getElementById('timelineCanvasContainer');
+    if (canvasContainer) canvasContainer.style.width = `${totalWidth}px`;
+
     if (this.videoTrackBar) {
       this.videoTrackBar.style.width = `${duration * this.pixelsPerSecond}px`;
       this.videoTrackBar.textContent = `Original Video (${duration.toFixed(1)}s)`;
     }
 
-    // Render Ruler
+    // Render Ruler Marks
     this.ruler.innerHTML = '';
-    const step = this.zoomLevel < 0.8 ? 2 : 1;
+    const step = this.zoomLevel < 0.7 ? 2 : (this.zoomLevel > 1.8 ? 0.5 : 1);
     for (let sec = 0; sec <= duration; sec += step) {
       const mark = document.createElement('div');
       mark.className = 'ruler-mark';
@@ -105,42 +120,46 @@ class TimelineController {
       this.ruler.appendChild(mark);
     }
 
-    // Render Caption Blocks
+    // Render Draggable Caption Blocks
     this.captionTrack.innerHTML = '';
     const selectedId = window.editorController ? window.editorController.selectedCaptionId : null;
 
     project.captions.forEach(cap => {
       const block = document.createElement('div');
       block.className = `caption-block ${cap.id === selectedId ? 'selected' : ''}`;
-      
+      block.dataset.captionId = cap.id;
+
       const left = cap.start * this.pixelsPerSecond;
-      const width = Math.max(20, (cap.end - cap.start) * this.pixelsPerSecond);
-      
+      const width = Math.max(24, (cap.end - cap.start) * this.pixelsPerSecond);
+
       block.style.left = `${left}px`;
       block.style.width = `${width}px`;
 
       const displayText = window.transliterationEngine.getCaptionText(cap, project.scriptMode);
-      block.textContent = displayText || 'Caption';
+      
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'caption-block-label';
+      labelSpan.textContent = displayText || 'Caption';
+      block.appendChild(labelSpan);
 
-      // Left trim handle
+      // Left Trim Handle
       const leftHandle = document.createElement('div');
       leftHandle.className = 'block-trim-handle trim-left';
+      leftHandle.title = 'Drag to trim start time';
       leftHandle.addEventListener('mousedown', (e) => this.startTrim(e, cap.id, 'left'));
       block.appendChild(leftHandle);
 
-      // Right trim handle
+      // Right Trim Handle
       const rightHandle = document.createElement('div');
       rightHandle.className = 'block-trim-handle trim-right';
+      rightHandle.title = 'Drag to trim end time';
       rightHandle.addEventListener('mousedown', (e) => this.startTrim(e, cap.id, 'right'));
       block.appendChild(rightHandle);
 
-      // Click to select & seek
-      block.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (window.editorController) {
-          window.editorController.selectCaption(cap.id);
-          window.editorController.seek(cap.start);
-        }
+      // Body Drag / Slide Interaction
+      block.addEventListener('mousedown', (e) => {
+        if (e.target.classList.contains('block-trim-handle')) return;
+        this.startSlide(e, cap.id, block);
       });
 
       this.captionTrack.appendChild(block);
@@ -151,6 +170,80 @@ class TimelineController {
     }
   }
 
+  /**
+   * Free clip sliding/movement along the time axis
+   */
+  startSlide(e, captionId, blockEl) {
+    e.stopPropagation();
+    e.preventDefault();
+
+    const project = window.appStore.currentProject;
+    const caption = project.captions.find(c => c.id === captionId);
+    if (!caption) return;
+
+    if (window.editorController) {
+      window.editorController.selectCaption(caption.id);
+    }
+
+    const duration = caption.end - caption.start;
+    const projectDuration = project.duration || 60;
+    const startX = e.clientX;
+    const initialStart = caption.start;
+
+    let finalStart = initialStart;
+    let finalEnd = caption.end;
+    let rafPending = false;
+
+    blockEl.classList.add('is-sliding');
+
+    const onMouseMove = (moveEvent) => {
+      const deltaX = moveEvent.clientX - startX;
+      const deltaTime = deltaX / this.pixelsPerSecond;
+
+      finalStart = Math.max(0, Math.min(projectDuration - duration, initialStart + deltaTime));
+      finalEnd = finalStart + duration;
+
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(() => {
+          rafPending = false;
+          blockEl.style.left = `${finalStart * this.pixelsPerSecond}px`;
+        });
+      }
+    };
+
+    const onMouseUp = () => {
+      blockEl.classList.remove('is-sliding');
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+
+      const delta = finalStart - caption.start;
+      caption.start = Number(finalStart.toFixed(2));
+      caption.end = Number(finalEnd.toFixed(2));
+
+      // Shift word timings synchronously if present
+      if (caption.words && caption.words.length > 0) {
+        caption.words.forEach(w => {
+          w.start = Number((w.start + delta).toFixed(2));
+          w.end = Number((w.end + delta).toFixed(2));
+        });
+      }
+
+      window.appStore.updateCurrentProject({ captions: project.captions });
+      this.render();
+      if (window.editorController) {
+        window.editorController.seek(caption.start);
+        window.editorController.renderCaptionOverlay();
+      }
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  }
+
+  /**
+   * Sub-pixel edge trimming (left/right)
+   */
   startTrim(e, captionId, edge) {
     e.stopPropagation();
     e.preventDefault();
@@ -179,7 +272,8 @@ class TimelineController {
         const newStart = Math.max(0, Math.min(currentCap.end - 0.2, this.trimmingState.initialStart + deltaTime));
         currentCap.start = Number(newStart.toFixed(2));
       } else {
-        const newEnd = Math.max(currentCap.start + 0.2, Math.min(project.duration, this.trimmingState.initialEnd + deltaTime));
+        const projectDur = project.duration || 60;
+        const newEnd = Math.max(currentCap.start + 0.2, Math.min(projectDur, this.trimmingState.initialEnd + deltaTime));
         currentCap.end = Number(newEnd.toFixed(2));
       }
 

@@ -111,10 +111,10 @@
   position: absolute;
   top: 2px;
   bottom: 2px;
-  background: rgba(139, 92, 246, 0.25);
+  background: rgba(139, 92, 246, 0.28);
   border: 1px solid var(--primary-purple);
   border-radius: var(--radius-sm);
-  padding: 4px 8px;
+  padding: 4px 10px;
   font-size: 0.78rem;
   font-weight: 600;
   color: #ffffff;
@@ -123,19 +123,31 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  cursor: pointer;
+  cursor: grab;
+  user-select: none;
   transition: background var(--transition-fast), border-color var(--transition-fast);
 }
 
+.caption-block:active {
+  cursor: grabbing;
+}
+
 .caption-block:hover {
-  background: rgba(139, 92, 246, 0.4);
+  background: rgba(139, 92, 246, 0.45);
 }
 
 .caption-block.selected {
-  background: rgba(139, 92, 246, 0.6);
+  background: rgba(139, 92, 246, 0.65);
   border-color: #ffffff;
-  box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
-  z-index: 4;
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.6);
+  z-index: 5;
+}
+
+.caption-block.is-sliding {
+  opacity: 0.85;
+  box-shadow: 0 4px 16px rgba(56, 189, 248, 0.6);
+  border-color: var(--accent-cyan);
+  z-index: 10;
 }
 
 /* Resize Trim Handles on Timeline Block */
@@ -143,16 +155,20 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 6px;
-  background: rgba(255, 255, 255, 0.4);
+  width: 8px;
+  background: rgba(255, 255, 255, 0.5);
   cursor: ew-resize;
   opacity: 0;
-  transition: opacity var(--transition-fast);
+  transition: opacity var(--transition-fast), background var(--transition-fast);
 }
 
 .caption-block:hover .block-trim-handle,
 .caption-block.selected .block-trim-handle {
   opacity: 1;
+}
+
+.caption-block .block-trim-handle:hover {
+  background: var(--accent-cyan);
 }
 
 .caption-block .trim-left {
@@ -163,6 +179,13 @@
 .caption-block .trim-right {
   right: 0;
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+/* Timeline Frame Stepping & Split Controls */
+.timeline-frame-step-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* Playhead Needle */

@@ -1,7 +1,13 @@
 /**
- * Gana Caption Studio - Editor Controller
- * Coordinates real video playback, direct caption dragging/resizing,
- * timeline scrubbing, word highlighting, and styling inspector.
+ * Gana Caption Studio - Desktop Editor Controller
+ * CapCut-grade direct manipulation engine:
+ * - 8-point transform box (corners, edges, rotation handle with stalk, center pivot)
+ * - Pointer Events with setPointerCapture & 60 FPS rAF loop
+ * - Magnetic center axis snapping (±1.5%) with visual alignment guides
+ * - 9:16 vertical Reels/Shorts safe area HUD overlay
+ * - Inline double-click text editing with auto-transliteration
+ * - Multitrack playhead splitting (S shortcut) and frame stepping (1/30s)
+ * - Full two-way synchronized inspector (Transform, Typography, Appearance, Motion)
  */
 
 const GANA_MOTION = {
@@ -16,7 +22,14 @@ const GANA_MOTION = {
       case 'fade':
         return { k: [{ opacity: 0 }, { opacity: 1 }], e: this.ease.c3, d: 420 };
       case 'pop':
-        return { k: [{ opacity: 0, transform: 'translate(-50%, -50%) scale(0.6)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }], e: this.ease.ov, d: 450 };
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.6)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 450
+        };
       case 'bounce':
         return {
           k: [
@@ -112,15 +125,31 @@ class EditorController {
     this.previewFrame = document.getElementById('previewFrame');
     this.playPauseBtn = document.getElementById('playPauseBtn');
     this.timeDisplay = document.getElementById('timeDisplay');
-    
+
+    // Guidelines and HUD elements
+    this.guideCenterX = document.getElementById('guideCenterX');
+    this.guideCenterY = document.getElementById('guideCenterY');
+    this.safeAreaOverlay = document.getElementById('safeAreaOverlay');
+    this.hudSafeZoneBtn = document.getElementById('hudSafeZoneBtn');
+    this.hudSnappingBtn = document.getElementById('hudSnappingBtn');
+    this.hudFullscreenBtn = document.getElementById('hudFullscreenBtn');
+    this.sidebarSafeZoneToggle = document.getElementById('sidebarSafeZoneToggle');
+    this.sidebarSnappingToggle = document.getElementById('sidebarSnappingToggle');
+
+    // Transform state
     this.selectedCaptionId = null;
     this.currentTime = 0;
     this.isPlaying = false;
-    this.isDraggingCaption = false;
+    this.snappingEnabled = true;
+    this.safeZoneVisible = false;
 
+    // Direct manipulation & rAF interaction cache
     this.currentRenderedCaptionId = null;
     this.currentRenderedElement = null;
     this.hasTriggeredExit = false;
+    this.activePointerId = null;
+    this.rafPending = false;
+    this.manipulationState = null;
 
     this.initEvents();
   }
@@ -168,44 +197,89 @@ class EditorController {
       this.updateTimeDisplay();
     });
 
+    // Transport buttons
     this.playPauseBtn?.addEventListener('click', () => this.togglePlay());
     document.getElementById('rewindBtn')?.addEventListener('click', () => this.seek(this.currentTime - 2));
     document.getElementById('forwardBtn')?.addEventListener('click', () => this.seek(this.currentTime + 2));
 
-    // Deselect caption when clicking on blank video area
-    this.previewFrame?.addEventListener('mousedown', (e) => {
-      if (e.target === this.videoEl || e.target === this.overlayLayer) {
+    // Frame stepping (1 frame @ 30fps = 0.0333s)
+    document.getElementById('stepBackBtn')?.addEventListener('click', () => this.stepFrame(-1));
+    document.getElementById('stepForwardBtn')?.addEventListener('click', () => this.stepFrame(1));
+
+    // Timeline split button
+    document.getElementById('timelineSplitBtn')?.addEventListener('click', () => this.splitActiveCaptionAtPlayhead());
+
+    // Viewport HUD Controls
+    this.hudSafeZoneBtn?.addEventListener('click', () => this.toggleSafeZone());
+    this.hudSnappingBtn?.addEventListener('click', () => this.toggleSnapping());
+    this.hudFullscreenBtn?.addEventListener('click', () => this.toggleFullscreen());
+
+    // Sidebar Toggles
+    this.sidebarSafeZoneToggle?.addEventListener('change', (e) => this.setSafeZone(e.target.checked));
+    this.sidebarSnappingToggle?.addEventListener('change', (e) => this.setSnapping(e.target.checked));
+
+    // Deselect caption when clicking on blank video stage
+    this.previewFrame?.addEventListener('pointerdown', (e) => {
+      if (e.target === this.videoEl || e.target === this.overlayLayer || e.target.id === 'editorGuidesLayer') {
         this.selectCaption(null);
       }
     });
 
-    // Keyboard Shortcuts
+    // Global Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {
-      // Don't trigger shortcuts when typing in inputs
+      // Don't trigger shortcuts when typing in inputs or contentEditable
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
         this.togglePlay();
+      } else if (e.code === 'KeyS' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        this.splitActiveCaptionAtPlayhead();
+      } else if (e.code === 'KeyM') {
+        e.preventDefault();
+        this.toggleSnapping();
+      } else if (e.key === ',' || e.code === 'Comma') {
+        e.preventDefault();
+        this.stepFrame(-1);
+      } else if (e.key === '.' || e.code === 'Period') {
+        e.preventDefault();
+        this.stepFrame(1);
       } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
-        this.seek(this.currentTime - (e.shiftKey ? 5 : 1));
+        if (this.selectedCaptionId && e.altKey) {
+          this.nudgeSelectedCaption(-1 * (e.shiftKey ? 5 : 1), 0);
+        } else {
+          this.seek(this.currentTime - (e.shiftKey ? 5 : 1));
+        }
       } else if (e.code === 'ArrowRight') {
         e.preventDefault();
-        this.seek(this.currentTime + (e.shiftKey ? 5 : 1));
+        if (this.selectedCaptionId && e.altKey) {
+          this.nudgeSelectedCaption(1 * (e.shiftKey ? 5 : 1), 0);
+        } else {
+          this.seek(this.currentTime + (e.shiftKey ? 5 : 1));
+        }
+      } else if (e.code === 'ArrowUp' && this.selectedCaptionId) {
+        e.preventDefault();
+        this.nudgeSelectedCaption(0, -1 * (e.shiftKey ? 5 : 1));
+      } else if (e.code === 'ArrowDown' && this.selectedCaptionId) {
+        e.preventDefault();
+        this.nudgeSelectedCaption(0, 1 * (e.shiftKey ? 5 : 1));
       } else if (e.code === 'Delete' || e.code === 'Backspace') {
         if (this.selectedCaptionId) {
           e.preventDefault();
           this.deleteCaption(this.selectedCaptionId);
         }
-      } else if (e.ctrlKey && e.code === 'KeyZ') {
+      } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
         e.preventDefault();
-        window.appStore.undo();
-        this.loadProject(window.appStore.currentProject);
-      } else if (e.ctrlKey && e.code === 'KeyY') {
+        if (e.shiftKey) {
+          if (window.appStore.redo()) this.loadProject(window.appStore.currentProject);
+        } else {
+          if (window.appStore.undo()) this.loadProject(window.appStore.currentProject);
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') {
         e.preventDefault();
-        window.appStore.redo();
-        this.loadProject(window.appStore.currentProject);
+        if (window.appStore.redo()) this.loadProject(window.appStore.currentProject);
       }
     });
 
@@ -220,6 +294,11 @@ class EditorController {
     } else {
       this.videoEl.pause();
     }
+  }
+
+  stepFrame(direction = 1) {
+    const frameDuration = 1 / 30; // 30 FPS standard
+    this.seek(this.currentTime + direction * frameDuration);
   }
 
   seek(time) {
@@ -250,6 +329,57 @@ class EditorController {
     this.timeDisplay.textContent = `${format(this.currentTime)} / ${format(total)}`;
   }
 
+  toggleSafeZone() {
+    this.setSafeZone(!this.safeZoneVisible);
+  }
+
+  setSafeZone(visible) {
+    this.safeZoneVisible = visible;
+    if (this.safeAreaOverlay) {
+      this.safeAreaOverlay.classList.toggle('active', visible);
+    }
+    if (this.hudSafeZoneBtn) {
+      this.hudSafeZoneBtn.classList.toggle('active', visible);
+    }
+    if (this.sidebarSafeZoneToggle) {
+      this.sidebarSafeZoneToggle.checked = visible;
+    }
+  }
+
+  toggleSnapping() {
+    this.setSnapping(!this.snappingEnabled);
+  }
+
+  setSnapping(enabled) {
+    this.snappingEnabled = enabled;
+    if (this.hudSnappingBtn) {
+      this.hudSnappingBtn.classList.toggle('active', enabled);
+    }
+    if (this.sidebarSnappingToggle) {
+      this.sidebarSnappingToggle.checked = enabled;
+    }
+    if (!enabled) {
+      this.hideGuides();
+    }
+    window.showToast(`Magnetic Snapping: ${enabled ? 'ON' : 'OFF'} (Key: M)`);
+  }
+
+  toggleFullscreen() {
+    if (!this.previewFrame) return;
+    if (!document.fullscreenElement) {
+      this.previewFrame.requestFullscreen().catch(err => {
+        window.showToast(`Fullscreen failed: ${err.message}`, 'error');
+      });
+    } else {
+      document.exitFullscreen();
+    }
+  }
+
+  hideGuides() {
+    if (this.guideCenterX) this.guideCenterX.classList.remove('active');
+    if (this.guideCenterY) this.guideCenterY.classList.remove('active');
+  }
+
   loadProject(project) {
     if (!project) return;
 
@@ -260,7 +390,6 @@ class EditorController {
       this.videoEl.src = project.videoSrc;
       this.videoEl.load();
     } else {
-      // Clear video
       this.videoEl.removeAttribute('src');
       this.videoEl.load();
     }
@@ -316,6 +445,9 @@ class EditorController {
     return project.captions.find(c => this.currentTime >= c.start && this.currentTime <= c.end);
   }
 
+  /**
+   * Render the interactive caption overlay in the video preview frame
+   */
   renderCaptionOverlay() {
     if (!this.overlayLayer) return;
 
@@ -339,14 +471,16 @@ class EditorController {
         this.currentRenderedCaptionId = null;
         this.currentRenderedElement = null;
         this.hasTriggeredExit = false;
+        this.hideGuides();
       }
       return;
     }
 
+    const isSelected = captionToShow.id === this.selectedCaptionId && !this.isPlaying;
     const isSameCaption = this.currentRenderedCaptionId === captionToShow.id && this.currentRenderedElement;
 
-    if (isSameCaption) {
-      // Just update word highlighting
+    // Fast-path word highlighting during playback without rebuilding DOM
+    if (isSameCaption && !isSelected) {
       if (captionToShow.words && captionToShow.words.length > 0) {
         const spans = this.currentRenderedElement.querySelectorAll('span.word-span');
         captionToShow.words.forEach((w, idx) => {
@@ -367,7 +501,7 @@ class EditorController {
         });
       }
 
-      // Check if exit animation needs to trigger
+      // Exit animation trigger
       if (this.isPlaying && !this.hasTriggeredExit && captionToShow.exitAnimation && (this.currentTime >= captionToShow.end - 0.32)) {
         const ext = GANA_MOTION.getExit(captionToShow.exitAnimation || 'blurfade');
         if (ext) {
@@ -378,48 +512,51 @@ class EditorController {
       return;
     }
 
-    // New caption being rendered
+    // Build fresh caption element
     this.overlayLayer.innerHTML = '';
     this.currentRenderedCaptionId = captionToShow.id;
     this.hasTriggeredExit = false;
 
     const capEl = document.createElement('div');
     this.currentRenderedElement = capEl;
-    capEl.className = `interactive-caption ${captionToShow.id === this.selectedCaptionId && !this.isPlaying ? 'selected' : ''}`;
-    
-    // Position
-    capEl.style.left = `${captionToShow.x || 50}%`;
-    capEl.style.top = `${captionToShow.y || 80}%`;
+    capEl.className = `interactive-caption ${isSelected ? 'selected' : ''}`;
+    capEl.dataset.captionId = captionToShow.id;
 
-    // Styling
+    // Position & Transform
+    capEl.style.left = `${captionToShow.x || 50}%`;
+    capEl.style.top = `${captionToShow.y || 78}%`;
+    const rot = captionToShow.rotation || 0;
+    const scale = captionToShow.scale || 1.0;
+    capEl.style.transform = `translate(-50%, -50%) rotate(${rot}deg) scale(${scale})`;
+
+    // Typography
     capEl.style.fontFamily = captionToShow.fontFamily || "'Plus Jakarta Sans', sans-serif";
     capEl.style.fontSize = `${captionToShow.fontSize || 28}px`;
     capEl.style.fontWeight = captionToShow.fontWeight || '800';
     capEl.style.color = captionToShow.color || '#ffffff';
     capEl.style.textTransform = captionToShow.textTransform || 'none';
-    if (captionToShow.letterSpacing) {
-      capEl.style.letterSpacing = captionToShow.letterSpacing;
-    }
+    if (captionToShow.letterSpacing) capEl.style.letterSpacing = captionToShow.letterSpacing;
 
+    // Appearance
     if (captionToShow.strokeWidth > 0) {
-      capEl.style.webkitTextStroke = `${captionToShow.strokeWidth}px ${captionToShow.strokeColor}`;
+      capEl.style.webkitTextStroke = `${captionToShow.strokeWidth}px ${captionToShow.strokeColor || '#000000'}`;
     }
-
     if (captionToShow.shadowBlur > 0) {
       capEl.style.textShadow = `0 2px ${captionToShow.shadowBlur}px ${captionToShow.shadowColor || 'rgba(0,0,0,0.8)'}`;
     }
-
     if (captionToShow.hasBubble) {
       capEl.style.background = captionToShow.bubbleColor || 'rgba(0,0,0,0.7)';
       capEl.style.borderRadius = `${captionToShow.bubbleRadius || 8}px`;
       capEl.style.padding = '8px 16px';
     }
 
-    // Word highlighting / Karaoke rendering
+    // Text content container
+    const textContainer = document.createElement('div');
+    textContainer.className = 'caption-text-content';
+
     const displayText = window.transliterationEngine.getCaptionText(captionToShow, project.scriptMode);
-    
+
     if (captionToShow.words && captionToShow.words.length > 0) {
-      capEl.innerHTML = '';
       captionToShow.words.forEach(w => {
         const span = document.createElement('span');
         span.className = 'word-span';
@@ -429,42 +566,40 @@ class EditorController {
         const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
         if (isWordActive) {
           span.style.color = captionToShow.highlightColor || '#ffe600';
-          span.style.transform = captionToShow.animation === 'pop' || captionToShow.animation === 'bounce' ? 'scale(1.22)' : 'scale(1.12)';
+          span.style.transform = (captionToShow.animation === 'pop' || captionToShow.animation === 'bounce') ? 'scale(1.22)' : 'scale(1.12)';
           span.style.textShadow = `0 0 14px ${captionToShow.highlightColor || '#ffe600'}`;
-          span.style.transition = 'transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.1s ease';
           span.className = 'word-span word-highlight active-pop';
         }
-
         span.textContent = project.scriptMode === 'telugu' ? w.text : window.transliterationEngine.toTenglish(w.text);
-        capEl.appendChild(span);
+        textContainer.appendChild(span);
       });
     } else {
-      capEl.textContent = displayText;
+      textContainer.textContent = displayText;
     }
+    capEl.appendChild(textContainer);
 
-    // Direct Manipulation: Dragging
-    capEl.addEventListener('mousedown', (e) => {
-      if (e.target.classList.contains('resize-handle') || e.target.classList.contains('delete-handle')) return;
-      this.startDrag(e, captionToShow.id);
+    // Direct Manipulation Engine: Body Pointer Drag
+    capEl.addEventListener('pointerdown', (e) => {
+      // Don't drag if clicking transform handles or delete button
+      if (e.target.classList.contains('transform-handle') ||
+          e.target.classList.contains('handle-rot') ||
+          e.target.classList.contains('delete-handle') ||
+          e.target.isContentEditable) {
+        return;
+      }
+      this.startPointerManipulation(e, captionToShow.id, 'drag', null, capEl);
     });
 
-    // Resize Handle
-    const resizeHandle = document.createElement('div');
-    resizeHandle.className = 'resize-handle';
-    resizeHandle.title = 'Drag up/down to resize caption font';
-    resizeHandle.addEventListener('mousedown', (e) => this.startResize(e, captionToShow.id));
-    capEl.appendChild(resizeHandle);
-
-    // Delete Handle
-    const deleteHandle = document.createElement('div');
-    deleteHandle.className = 'delete-handle';
-    deleteHandle.innerHTML = '✕';
-    deleteHandle.title = 'Delete caption';
-    deleteHandle.addEventListener('click', (e) => {
+    // Double-click inline text editing
+    textContainer.addEventListener('dblclick', (e) => {
       e.stopPropagation();
-      this.deleteCaption(captionToShow.id);
+      this.startInlineEditing(textContainer, captionToShow, capEl);
     });
-    capEl.appendChild(deleteHandle);
+
+    // If selected, mount CapCut-style 8-point transform handles, rotation handle, and center pivot
+    if (isSelected) {
+      this.mountTransformControls(capEl, captionToShow);
+    }
 
     this.overlayLayer.appendChild(capEl);
 
@@ -477,9 +612,69 @@ class EditorController {
     }
   }
 
-  startDrag(e, captionId) {
+  /**
+   * Mount 8-point transform handles, rotation handle with stalk, center pivot, and delete badge
+   */
+  mountTransformControls(capEl, caption) {
+    // 4 Corner Handles
+    const corners = ['nw', 'ne', 'se', 'sw'];
+    corners.forEach(pos => {
+      const h = document.createElement('div');
+      h.className = `transform-handle handle-${pos}`;
+      h.title = `Scale caption (${pos.toUpperCase()})`;
+      h.addEventListener('pointerdown', (e) => {
+        this.startPointerManipulation(e, caption.id, 'scale-corner', pos, capEl);
+      });
+      capEl.appendChild(h);
+    });
+
+    // 4 Edge Handles
+    const edges = ['n', 's', 'e', 'w'];
+    edges.forEach(pos => {
+      const h = document.createElement('div');
+      h.className = `transform-handle handle-${pos}`;
+      h.title = `Adjust dimension (${pos.toUpperCase()})`;
+      h.addEventListener('pointerdown', (e) => {
+        this.startPointerManipulation(e, caption.id, 'scale-edge', pos, capEl);
+      });
+      capEl.appendChild(h);
+    });
+
+    // Rotation Handle with Stalk
+    const rotHandle = document.createElement('div');
+    rotHandle.className = 'handle-rot';
+    rotHandle.title = 'Drag to rotate caption (Snap to 0° near center)';
+    rotHandle.addEventListener('pointerdown', (e) => {
+      this.startPointerManipulation(e, caption.id, 'rotate', 'rot', capEl);
+    });
+    capEl.appendChild(rotHandle);
+
+    // Center Pivot Indicator
+    const pivot = document.createElement('div');
+    pivot.className = 'handle-pivot';
+    capEl.appendChild(pivot);
+
+    // Delete Badge
+    const deleteBtn = document.createElement('div');
+    deleteBtn.className = 'delete-handle';
+    deleteBtn.innerHTML = '✕';
+    deleteBtn.title = 'Delete caption';
+    deleteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.deleteCaption(caption.id);
+    });
+    capEl.appendChild(deleteBtn);
+  }
+
+  /**
+   * High-Performance Pointer Manipulation Engine
+   * Utilizes setPointerCapture, rAF-isolated style updates, and single-history commit
+   */
+  startPointerManipulation(e, captionId, mode, handleType, capEl) {
     e.stopPropagation();
     e.preventDefault();
+
+    if (this.activePointerId !== null) return;
     this.selectCaption(captionId);
 
     const project = window.appStore.currentProject;
@@ -487,62 +682,284 @@ class EditorController {
     if (!caption) return;
 
     const frameRect = this.previewFrame.getBoundingClientRect();
-    const startX = e.clientX;
-    const startY = e.clientY;
-    const initialPercentX = caption.x;
-    const initialPercentY = caption.y;
+    const capRect = capEl.getBoundingClientRect();
 
-    const onMouseMove = (moveEvent) => {
-      const deltaX = moveEvent.clientX - startX;
-      const deltaY = moveEvent.clientY - startY;
+    // Center coordinate in screen space
+    const centerX = capRect.left + capRect.width / 2;
+    const centerY = capRect.top + capRect.height / 2;
 
-      const deltaPercentX = (deltaX / frameRect.width) * 100;
-      const deltaPercentY = (deltaY / frameRect.height) * 100;
+    this.activePointerId = e.pointerId;
+    e.target.setPointerCapture(e.pointerId);
 
-      caption.x = Math.max(10, Math.min(90, Math.round(initialPercentX + deltaPercentX)));
-      caption.y = Math.max(10, Math.min(90, Math.round(initialPercentY + deltaPercentY)));
-
-      this.renderCaptionOverlay();
+    this.manipulationState = {
+      pointerId: e.pointerId,
+      targetEl: e.target,
+      capEl,
+      captionId,
+      mode,
+      handleType,
+      startX: e.clientX,
+      startY: e.clientY,
+      initialX: caption.x !== undefined ? caption.x : 50,
+      initialY: caption.y !== undefined ? caption.y : 78,
+      initialScale: caption.scale || 1.0,
+      initialRotation: caption.rotation || 0,
+      initialFontSize: caption.fontSize || 28,
+      frameWidth: frameRect.width,
+      frameHeight: frameRect.height,
+      centerX,
+      centerY,
+      currentX: caption.x !== undefined ? caption.x : 50,
+      currentY: caption.y !== undefined ? caption.y : 78,
+      currentScale: caption.scale || 1.0,
+      currentRotation: caption.rotation || 0
     };
 
-    const onMouseUp = () => {
+    const onPointerMove = (moveEvent) => {
+      if (this.activePointerId !== moveEvent.pointerId || !this.manipulationState) return;
+
+      const state = this.manipulationState;
+      const dx = moveEvent.clientX - state.startX;
+      const dy = moveEvent.clientY - state.startY;
+
+      if (state.mode === 'drag') {
+        let pctX = state.initialX + (dx / state.frameWidth) * 100;
+        let pctY = state.initialY + (dy / state.frameHeight) * 100;
+
+        // Shift key: constrain to horizontal or vertical movement
+        if (moveEvent.shiftKey) {
+          if (Math.abs(dx) > Math.abs(dy)) {
+            pctY = state.initialY;
+          } else {
+            pctX = state.initialX;
+          }
+        }
+
+        // Magnetic Snapping (±1.5% threshold to 50% axes)
+        if (this.snappingEnabled) {
+          if (Math.abs(pctX - 50) < 1.6) {
+            pctX = 50;
+            if (this.guideCenterX) this.guideCenterX.classList.add('active');
+          } else {
+            if (this.guideCenterX) this.guideCenterX.classList.remove('active');
+          }
+
+          if (Math.abs(pctY - 50) < 1.6) {
+            pctY = 50;
+            if (this.guideCenterY) this.guideCenterY.classList.add('active');
+          } else {
+            if (this.guideCenterY) this.guideCenterY.classList.remove('active');
+          }
+        }
+
+        state.currentX = Math.max(5, Math.min(95, Number(pctX.toFixed(1))));
+        state.currentY = Math.max(5, Math.min(95, Number(pctY.toFixed(1))));
+
+      } else if (state.mode === 'rotate') {
+        const startAngle = Math.atan2(state.startY - state.centerY, state.startX - state.centerX) * (180 / Math.PI);
+        const currentAngle = Math.atan2(moveEvent.clientY - state.centerY, moveEvent.clientX - state.centerX) * (180 / Math.PI);
+        let rot = Math.round(state.initialRotation + (currentAngle - startAngle));
+
+        // Normalize between -180 and 180
+        while (rot > 180) rot -= 360;
+        while (rot < -180) rot += 360;
+
+        // Snap near 0° or 90° if snapping enabled
+        if (this.snappingEnabled) {
+          if (Math.abs(rot) < 3) rot = 0;
+          if (Math.abs(rot - 90) < 3) rot = 90;
+          if (Math.abs(rot + 90) < 3) rot = -90;
+        }
+
+        state.currentRotation = rot;
+
+      } else if (state.mode === 'scale-corner' || state.mode === 'scale-edge') {
+        // Distance-based proportional scaling around center
+        const initDist = Math.hypot(state.startX - state.centerX, state.startY - state.centerY);
+        const currDist = Math.hypot(moveEvent.clientX - state.centerX, moveEvent.clientY - state.centerY);
+        const ratio = currDist / Math.max(10, initDist);
+
+        let newScale = state.initialScale * ratio;
+        newScale = Math.max(0.4, Math.min(3.0, Number(newScale.toFixed(2))));
+        state.currentScale = newScale;
+      }
+
+      // Schedule fast rAF style update
+      if (!this.rafPending) {
+        this.rafPending = true;
+        requestAnimationFrame(() => {
+          this.rafPending = false;
+          if (!this.manipulationState) return;
+
+          const s = this.manipulationState;
+          s.capEl.style.left = `${s.currentX}%`;
+          s.capEl.style.top = `${s.currentY}%`;
+          s.capEl.style.transform = `translate(-50%, -50%) rotate(${s.currentRotation}deg) scale(${s.currentScale})`;
+
+          // Real-time synchronization with inspector numeric controls
+          this.syncInspectorDirect(s.currentX, s.currentY, s.currentScale, s.currentRotation);
+        });
+      }
+    };
+
+    const onPointerUp = (upEvent) => {
+      if (this.activePointerId !== upEvent.pointerId) return;
+
+      try {
+        state.targetEl.releasePointerCapture(upEvent.pointerId);
+      } catch (err) {}
+
+      this.activePointerId = null;
+      this.hideGuides();
+
+      const finalState = this.manipulationState;
+      this.manipulationState = null;
+
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+
+      if (!finalState) return;
+
+      // Commit finalized values to store (creates exactly 1 undo entry)
+      caption.x = finalState.currentX;
+      caption.y = finalState.currentY;
+      caption.scale = finalState.currentScale;
+      caption.rotation = finalState.currentRotation;
+
       window.appStore.updateCurrentProject({ captions: project.captions });
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-  }
-
-  startResize(e, captionId) {
-    e.stopPropagation();
-    e.preventDefault();
-
-    const project = window.appStore.currentProject;
-    const caption = project.captions.find(c => c.id === captionId);
-    if (!caption) return;
-
-    const startY = e.clientY;
-    const initialSize = caption.fontSize || 28;
-
-    const onMouseMove = (moveEvent) => {
-      const deltaY = moveEvent.clientY - startY;
-      const newSize = Math.max(14, Math.min(64, Math.round(initialSize + deltaY * 0.4)));
-      caption.fontSize = newSize;
-
-      this.renderCaptionOverlay();
       this.syncInspectorValues();
     };
 
-    const onMouseUp = () => {
-      window.appStore.updateCurrentProject({ captions: project.captions });
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+  }
+
+  /**
+   * Inline Double-Click Text Editing
+   */
+  startInlineEditing(textContainer, caption, capEl) {
+    textContainer.contentEditable = 'true';
+    capEl.classList.add('inline-editing');
+
+    // Select text content
+    const range = document.createRange();
+    range.selectNodeContents(textContainer);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    textContainer.focus();
+
+    const commitText = () => {
+      textContainer.contentEditable = 'false';
+      capEl.classList.remove('inline-editing');
+
+      const project = window.appStore.currentProject;
+      if (!project) return;
+
+      const newText = textContainer.textContent.trim();
+      if (newText) {
+        if (project.scriptMode === 'telugu') {
+          caption.text = newText;
+          caption.textTenglish = window.transliterationEngine.toTenglish(newText);
+        } else {
+          caption.textTenglish = newText;
+        }
+
+        // Re-generate word segments if available
+        if (caption.words && caption.words.length > 0) {
+          const splitWords = newText.split(/\s+/);
+          const totalDur = caption.end - caption.start;
+          const wordDur = totalDur / splitWords.length;
+          caption.words = splitWords.map((w, i) => ({
+            text: w,
+            start: Number((caption.start + i * wordDur).toFixed(2)),
+            end: Number((caption.start + (i + 1) * wordDur).toFixed(2))
+          }));
+        }
+
+        window.appStore.updateCurrentProject({ captions: project.captions });
+        this.renderSidebarList();
+        if (window.timelineController) window.timelineController.render();
+      }
+      this.renderCaptionOverlay();
     };
 
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
+    textContainer.addEventListener('blur', commitText, { once: true });
+    textContainer.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        textContainer.blur();
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.renderCaptionOverlay();
+      }
+    });
+  }
+
+  /**
+   * Split active caption at current playhead position (Shortcut: S)
+   */
+  splitActiveCaptionAtPlayhead() {
+    const project = window.appStore.currentProject;
+    if (!project || !project.captions) return;
+
+    // Find caption spanning current playhead
+    const target = project.captions.find(c => this.currentTime > c.start + 0.15 && this.currentTime < c.end - 0.15);
+    if (!target) {
+      window.showToast('Position playhead inside a caption block to split (Shortcut: S)', 'info');
+      return;
+    }
+
+    const splitTime = Number(this.currentTime.toFixed(2));
+    const originalEnd = target.end;
+
+    // First half keeps target
+    target.end = splitTime;
+
+    // Second half gets clone of style & attributes
+    const clone = {
+      ...JSON.parse(JSON.stringify(target)),
+      id: `c_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
+      start: splitTime,
+      end: originalEnd
+    };
+
+    // Split words proportionally
+    if (target.words && target.words.length > 0) {
+      const wordsA = target.words.filter(w => w.end <= splitTime);
+      const wordsB = target.words.filter(w => w.start >= splitTime);
+
+      target.words = wordsA;
+      clone.words = wordsB;
+    }
+
+    const updated = [...project.captions, clone].sort((a, b) => a.start - b.start);
+    window.appStore.updateCurrentProject({ captions: updated });
+    this.selectCaption(clone.id);
+    this.renderSidebarList();
+    if (window.timelineController) window.timelineController.render();
+    window.showToast('Caption split at playhead ✂️');
+  }
+
+  /**
+   * Keyboard arrow nudge selected caption position
+   */
+  nudgeSelectedCaption(dx, dy) {
+    const project = window.appStore.currentProject;
+    if (!project || !this.selectedCaptionId) return;
+
+    const caption = project.captions.find(c => c.id === this.selectedCaptionId);
+    if (!caption) return;
+
+    caption.x = Math.max(5, Math.min(95, (caption.x !== undefined ? caption.x : 50) + dx));
+    caption.y = Math.max(5, Math.min(95, (caption.y !== undefined ? caption.y : 78) + dy));
+
+    window.appStore.updateCurrentProject({ captions: project.captions });
+    this.renderCaptionOverlay();
+    this.syncInspectorValues();
   }
 
   deleteCaption(captionId) {
@@ -580,6 +997,8 @@ class EditorController {
         newCap.hasBubble = selected.hasBubble;
         newCap.bubbleColor = selected.bubbleColor;
         newCap.y = selected.y;
+        newCap.scale = selected.scale;
+        newCap.rotation = selected.rotation;
       }
     }
 
@@ -616,7 +1035,7 @@ class EditorController {
     project.captions.forEach(cap => {
       const card = document.createElement('div');
       card.className = `caption-card-item ${cap.id === this.selectedCaptionId ? 'selected' : ''}`;
-      
+
       const timeSpan = document.createElement('div');
       timeSpan.className = 'caption-card-time';
       timeSpan.innerHTML = `<span>${cap.start.toFixed(1)}s - ${cap.end.toFixed(1)}s</span> <span style="cursor:pointer;" title="Delete">✕</span>`;
@@ -656,22 +1075,64 @@ class EditorController {
     });
   }
 
+  /**
+   * Inspector Controls Synchronization
+   */
   initInspectorListeners() {
     const onStyleChange = (key, value) => {
       const project = window.appStore.currentProject;
-      if (!project) return;
+      if (!project || !this.selectedCaptionId) return;
 
-      if (this.selectedCaptionId) {
-        const caption = project.captions.find(c => c.id === this.selectedCaptionId);
-        if (caption) {
-          caption[key] = value;
-          window.appStore.updateCurrentProject({ captions: project.captions });
-          this.currentRenderedCaptionId = null;
-          this.renderCaptionOverlay();
-        }
+      const caption = project.captions.find(c => c.id === this.selectedCaptionId);
+      if (caption) {
+        caption[key] = value;
+        window.appStore.updateCurrentProject({ captions: project.captions });
+        this.currentRenderedCaptionId = null;
+        this.renderCaptionOverlay();
       }
     };
 
+    // Transform Tab Listeners
+    document.getElementById('posXInput')?.addEventListener('input', (e) => {
+      onStyleChange('x', Number(e.target.value));
+    });
+
+    document.getElementById('posYInput')?.addEventListener('input', (e) => {
+      onStyleChange('y', Number(e.target.value));
+    });
+
+    document.getElementById('scaleInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('scaleValueLabel');
+      if (label) label.textContent = `${val.toFixed(2)}x`;
+      onStyleChange('scale', val);
+    });
+
+    document.getElementById('rotationInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('rotationValueLabel');
+      if (label) label.textContent = `${val}°`;
+      onStyleChange('rotation', val);
+    });
+
+    // Quick Alignment Grid Buttons
+    document.querySelectorAll('.align-grid-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.alignX !== undefined) {
+          const val = Number(btn.dataset.alignX);
+          const input = document.getElementById('posXInput');
+          if (input) input.value = val;
+          onStyleChange('x', val);
+        } else if (btn.dataset.alignY !== undefined) {
+          const val = Number(btn.dataset.alignY);
+          const input = document.getElementById('posYInput');
+          if (input) input.value = val;
+          onStyleChange('y', val);
+        }
+      });
+    });
+
+    // Typography & Appearance Listeners
     document.getElementById('fontSizeInput')?.addEventListener('input', (e) => onStyleChange('fontSize', Number(e.target.value)));
     document.getElementById('fontFamilySelect')?.addEventListener('change', (e) => onStyleChange('fontFamily', e.target.value));
     document.getElementById('textColorInput')?.addEventListener('input', (e) => onStyleChange('color', e.target.value));
@@ -709,6 +1170,8 @@ class EditorController {
         c.textTransform = selected.textTransform;
         c.letterSpacing = selected.letterSpacing;
         c.y = selected.y;
+        c.scale = selected.scale;
+        c.rotation = selected.rotation;
       });
 
       window.appStore.updateCurrentProject({ captions: project.captions });
@@ -716,6 +1179,22 @@ class EditorController {
       this.renderCaptionOverlay();
       window.showToast('Applied styling to all captions! ✨');
     });
+  }
+
+  syncInspectorDirect(x, y, scale, rotation) {
+    const posX = document.getElementById('posXInput');
+    const posY = document.getElementById('posYInput');
+    const scaleIn = document.getElementById('scaleInput');
+    const scaleLbl = document.getElementById('scaleValueLabel');
+    const rotIn = document.getElementById('rotationInput');
+    const rotLbl = document.getElementById('rotationValueLabel');
+
+    if (posX) posX.value = Math.round(x);
+    if (posY) posY.value = Math.round(y);
+    if (scaleIn) scaleIn.value = scale;
+    if (scaleLbl) scaleLbl.textContent = `${Number(scale).toFixed(2)}x`;
+    if (rotIn) rotIn.value = rotation;
+    if (rotLbl) rotLbl.textContent = `${rotation}°`;
   }
 
   syncInspectorValues() {
@@ -729,6 +1208,16 @@ class EditorController {
       const el = document.getElementById(id);
       if (el) el.value = val;
     };
+
+    setVal('posXInput', caption.x !== undefined ? Math.round(caption.x) : 50);
+    setVal('posYInput', caption.y !== undefined ? Math.round(caption.y) : 78);
+    setVal('scaleInput', caption.scale || 1.0);
+    const scaleLbl = document.getElementById('scaleValueLabel');
+    if (scaleLbl) scaleLbl.textContent = `${(caption.scale || 1.0).toFixed(2)}x`;
+
+    setVal('rotationInput', caption.rotation || 0);
+    const rotLbl = document.getElementById('rotationValueLabel');
+    if (rotLbl) rotLbl.textContent = `${caption.rotation || 0}°`;
 
     setVal('fontSizeInput', caption.fontSize || 28);
     setVal('fontFamilySelect', caption.fontFamily || "'Plus Jakarta Sans', sans-serif");

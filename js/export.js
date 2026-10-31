@@ -303,8 +303,8 @@ class VideoExporter {
 
     // Kinetic Entrance & Exit motion calculations
     let animOffsetY = 0;
-    let animRotation = 0;
-    let animScale = 1.0;
+    let animRotation = (caption.rotation || 0) * (Math.PI / 180);
+    let animScale = (caption.scale || 1.0);
     let animAlpha = 1.0;
 
     const entDur = 0.45;
@@ -316,23 +316,23 @@ class VideoExporter {
 
       if (caption.animation === 'ovpsr') {
         animOffsetY = (1 - easeOutCubic) * 55 * scaleFactor;
-        animRotation = (1 - easeOutCubic) * -10 * (Math.PI / 180);
-        animScale = 0.85 + (0.15 * easeOvershoot);
+        animRotation += (1 - easeOutCubic) * -10 * (Math.PI / 180);
+        animScale *= (0.85 + (0.15 * easeOvershoot));
         animAlpha = Math.min(1, p * 2.2);
       } else if (caption.animation === 'ovps') {
         animOffsetY = (1 - easeOutCubic) * 55 * scaleFactor;
-        animScale = 0.85 + (0.15 * easeOvershoot);
+        animScale *= (0.85 + (0.15 * easeOvershoot));
         animAlpha = Math.min(1, p * 2.2);
       } else if (caption.animation === 'posrot') {
         animOffsetY = (1 - easeOutCubic) * 35 * scaleFactor;
-        animRotation = (1 - easeOutCubic) * -8 * (Math.PI / 180);
+        animRotation += (1 - easeOutCubic) * -8 * (Math.PI / 180);
         animAlpha = Math.min(1, p * 2.0);
       } else if (caption.animation === 'posscale') {
         animOffsetY = (1 - easeOutCubic) * 40 * scaleFactor;
-        animScale = 0.90 + (0.10 * easeOutCubic);
+        animScale *= (0.90 + (0.10 * easeOutCubic));
         animAlpha = Math.min(1, p * 2.0);
       } else if (caption.animation === 'pop') {
-        animScale = 0.6 + (0.4 * easeOvershoot);
+        animScale *= (0.6 + (0.4 * easeOvershoot));
         animAlpha = Math.min(1, p * 2.5);
       } else if (caption.animation === 'fade') {
         animAlpha = easeOutCubic;

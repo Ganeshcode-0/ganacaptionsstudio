@@ -9,7 +9,7 @@
   <!-- Google Fonts for Telugu & Modern Creator Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Mandali&family=Noto+Sans+Telugu:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Poppins:wght@800;900&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700;800;900&family=Mandali&family=Noto+Sans+Telugu:wght@400;600;700;800;900&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Poppins:wght@800;900&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
 
   <!-- CSS Stylesheets -->
   <link rel="stylesheet" href="css/main.css">
@@ -359,39 +359,108 @@
       <!-- Main Editor Body -->
       <div class="editor-body">
         
-        <!-- Left Sidebar: Templates & Captions List -->
+        <!-- Left Sidebar: Organized CapCut-Style Tool Panels -->
         <aside class="editor-sidebar-left">
           <div class="sidebar-tabs">
-            <button class="sidebar-tab-btn active" data-tab="tabTemplates">Templates</button>
-            <button class="sidebar-tab-btn" data-tab="tabCaptions">Captions</button>
+            <button class="sidebar-tab-btn active" data-tab="tabTemplates" title="Caption Templates">Templates</button>
+            <button class="sidebar-tab-btn" data-tab="tabCaptions" title="Transcript & Word Timing">Captions</button>
+            <button class="sidebar-tab-btn" data-tab="tabMedia" title="Video Media Info">Media</button>
+            <button class="sidebar-tab-btn" data-tab="tabText" title="Add Text Layers">Text</button>
+            <button class="sidebar-tab-btn" data-tab="tabEffectsSidebar" title="Motion & Safe Areas">Effects</button>
           </div>
 
-          <!-- Templates Tab Content -->
+          <!-- 1. Templates Tab Content -->
           <div class="sidebar-tab-content active" id="tabTemplates">
             <div id="sidebarTemplateGrid"></div>
           </div>
 
-          <!-- Captions List Tab Content -->
+          <!-- 2. Captions List Tab Content -->
           <div class="sidebar-tab-content" id="tabCaptions">
+            <div style="padding: 10px 14px 6px; border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+              <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Transcript</span>
+              <button class="btn btn-secondary btn-sm" id="sidebarAddCaptionHeaderBtn" style="padding: 3px 8px; font-size: 0.75rem;">+ Add Line</button>
+            </div>
             <div id="sidebarCaptionList"></div>
+          </div>
+
+          <!-- 3. Media Tab Content -->
+          <div class="sidebar-tab-content" id="tabMedia" style="padding: 16px;">
+            <div style="font-size: 0.85rem; font-weight: 700; color: #fff; margin-bottom: 12px;">Active Project Video</div>
+            <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
+              <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 6px;" id="mediaFileName">No video loaded</div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.6;" id="mediaFileMeta">Duration: 0.0s | Format: MP4</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="mediaReplaceVideoBtn" style="width: 100%; margin-bottom: 8px;">📂 Replace Video File</button>
+            <button class="btn btn-ghost btn-sm" id="mediaImportSrtBtn" style="width: 100%;">📥 Import Subtitles (.SRT/.VTT)</button>
+            <input type="file" id="mediaReplaceFileInput" accept="video/*" style="display: none;">
+          </div>
+
+          <!-- 4. Text Layers Tab Content -->
+          <div class="sidebar-tab-content" id="tabText" style="padding: 16px;">
+            <div style="font-size: 0.85rem; font-weight: 700; color: #fff; margin-bottom: 12px;">Quick Text Presets</div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <button class="btn btn-secondary btn-sm" id="quickAddHeadlineBtn" style="justify-content: flex-start; padding: 10px; font-size: 1rem; font-weight: 900;">
+                + Add Headline (48px)
+              </button>
+              <button class="btn btn-secondary btn-sm" id="quickAddSubtitleBtn" style="justify-content: flex-start; padding: 8px 10px; font-size: 0.88rem; font-weight: 700;">
+                + Add Subtitle (28px)
+              </button>
+              <button class="btn btn-secondary btn-sm" id="quickAddBurstBtn" style="justify-content: flex-start; padding: 8px 10px; font-size: 0.82rem; font-weight: 800; color: var(--accent-cyan);">
+                + Add Punch Word (Burst)
+              </button>
+            </div>
+          </div>
+
+          <!-- 5. Effects & Tools Tab Content -->
+          <div class="sidebar-tab-content" id="tabEffectsSidebar" style="padding: 16px;">
+            <div style="font-size: 0.85rem; font-weight: 700; color: #fff; margin-bottom: 12px;">Editor Viewport Tools</div>
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+              <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; color: #fff; cursor: pointer;">
+                <span>📱 Reels / Shorts Safe Zone</span>
+                <input type="checkbox" id="sidebarSafeZoneToggle">
+              </label>
+              <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; color: #fff; cursor: pointer;">
+                <span>🧲 Magnetic Center Snapping</span>
+                <input type="checkbox" id="sidebarSnappingToggle" checked>
+              </label>
+            </div>
           </div>
         </aside>
 
         <!-- Center Stage: Video Preview Frame -->
         <section class="editor-stage">
           <div class="preview-viewport">
+            <!-- Viewport Top HUD Controls -->
+            <div class="viewport-hud">
+              <button class="hud-btn" id="hudSafeZoneBtn" title="Toggle Reels/Shorts Safe Area">📱 Safe Zone</button>
+              <button class="hud-btn active" id="hudSnappingBtn" title="Toggle Magnetic Snap Guides">🧲 Snap</button>
+              <button class="hud-btn" id="hudFullscreenBtn" title="Full Screen View">⛶</button>
+            </div>
+
             <div class="preview-frame ratio-9-16" id="previewFrame">
               <video id="mainVideoPlayer" class="video-player" playsinline></video>
               <div id="captionOverlayLayer" class="caption-overlay-layer"></div>
+              
+              <!-- Magnetic Alignment & Safe Area Guides Layer -->
+              <div id="editorGuidesLayer" class="editor-guides-layer">
+                <div id="guideCenterX" class="alignment-guide guide-v"></div>
+                <div id="guideCenterY" class="alignment-guide guide-h"></div>
+                <div id="safeAreaOverlay" class="safe-area-overlay">
+                  <div class="safe-zone-box"></div>
+                  <span class="safe-zone-label">Reels / Shorts Safe Area</span>
+                </div>
+              </div>
             </div>
           </div>
 
           <!-- Transport Bar -->
           <div class="transport-bar">
             <div class="playback-controls">
-              <button class="btn btn-icon btn-ghost" id="rewindBtn" title="Rewind 2 seconds">⏪</button>
-              <button class="btn btn-icon btn-primary" id="playPauseBtn" title="Play / Pause">▶</button>
-              <button class="btn btn-icon btn-ghost" id="forwardBtn" title="Forward 2 seconds">⏩</button>
+              <button class="btn btn-icon btn-ghost" id="stepBackBtn" title="Step Back 1 Frame (,)" style="font-size: 0.72rem; font-weight: 700;">◀ 1f</button>
+              <button class="btn btn-icon btn-ghost" id="rewindBtn" title="Rewind 2 seconds (J)">⏪</button>
+              <button class="btn btn-icon btn-primary" id="playPauseBtn" title="Play / Pause (Space)">▶</button>
+              <button class="btn btn-icon btn-ghost" id="forwardBtn" title="Forward 2 seconds (L)">⏩</button>
+              <button class="btn btn-icon btn-ghost" id="stepForwardBtn" title="Step Forward 1 Frame (.)" style="font-size: 0.72rem; font-weight: 700;">1f ▶</button>
             </div>
             <div class="time-display" id="timeDisplay">00:00.0 / 00:10.0</div>
           </div>
@@ -405,21 +474,72 @@
           </div>
 
           <div class="inspector-tabs">
-            <button class="inspector-tab-btn active" data-inspector-tab="tabFont">Font</button>
+            <button class="inspector-tab-btn active" data-inspector-tab="tabTransform">Transform</button>
+            <button class="inspector-tab-btn" data-inspector-tab="tabFont">Font</button>
             <button class="inspector-tab-btn" data-inspector-tab="tabStyle">Color</button>
             <button class="inspector-tab-btn" data-inspector-tab="tabEffects">Effects</button>
             <button class="inspector-tab-btn" data-inspector-tab="tabBubble">Bubble</button>
           </div>
 
           <div class="inspector-body">
-            <!-- Tab: Font -->
-            <div class="inspector-tab-group" id="tabFont">
+            <!-- Tab 1: Transform (X, Y, Scale, Rotation & Alignment) -->
+            <div class="inspector-tab-group" id="tabTransform">
+              <div class="inspector-group">
+                <label class="inspector-label">Position (%)</label>
+                <div class="property-row-dual">
+                  <div>
+                    <span style="font-size: 0.72rem; color: var(--text-muted);">X Position</span>
+                    <input type="number" id="posXInput" min="0" max="100" value="50" class="property-input-number">
+                  </div>
+                  <div>
+                    <span style="font-size: 0.72rem; color: var(--text-muted);">Y Position</span>
+                    <input type="number" id="posYInput" min="0" max="100" value="78" class="property-input-number">
+                  </div>
+                </div>
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Scale Multiplier</span>
+                  <span id="scaleValueLabel" style="color: var(--accent-cyan);">1.0x</span>
+                </div>
+                <input type="range" id="scaleInput" min="0.5" max="2.5" step="0.05" value="1.0" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Rotation (Degrees)</span>
+                  <span id="rotationValueLabel" style="color: var(--accent-cyan);">0°</span>
+                </div>
+                <input type="range" id="rotationInput" min="-180" max="180" step="1" value="0" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <label class="inspector-label">Quick Alignment</label>
+                <div class="alignment-grid">
+                  <button class="align-grid-btn" data-align-x="20">Align Left</button>
+                  <button class="align-grid-btn" data-align-x="50">Center X</button>
+                  <button class="align-grid-btn" data-align-x="80">Align Right</button>
+                  <button class="align-grid-btn" data-align-y="20">Top</button>
+                  <button class="align-grid-btn" data-align-y="50">Middle</button>
+                  <button class="align-grid-btn" data-align-y="78">Lower 3rd</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 2: Font & Typography -->
+            <div class="inspector-tab-group" id="tabFont" style="display: none;">
               <div class="inspector-group">
                 <label class="inspector-label">Font Family</label>
                 <select id="fontFamilySelect" class="form-select">
                   <option value="'Poppins', 'Noto Sans Telugu', sans-serif">Poppins (Cinematic Bold)</option>
                   <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
+                  <option value="'Anton', sans-serif">Anton (Tall Viral Punch)</option>
+                  <option value="'Inter', sans-serif">Inter (Modern Clean)</option>
+                  <option value="'Playfair Display', serif">Playfair Display (Luxury Editorial)</option>
                   <option value="'Noto Sans Telugu', sans-serif">Noto Sans Telugu</option>
+                  <option value="'Mandali', 'Noto Sans Telugu', serif">Mandali (Telugu Classic)</option>
+                  <option value="'Space Grotesk', sans-serif">Space Grotesk (Tech)</option>
                   <option value="system-ui, sans-serif">System Sans</option>
                   <option value="Impact, sans-serif">Impact (Bold Meme)</option>
                   <option value="Georgia, serif">Georgia (Cinematic)</option>
@@ -429,12 +549,32 @@
               <div class="inspector-group">
                 <div class="inspector-label">
                   <span>Font Size</span>
+                  <span id="fontSizeValueLabel">28px</span>
                 </div>
-                <input type="range" id="fontSizeInput" min="16" max="64" value="28" class="slider-input">
+                <input type="range" id="fontSizeInput" min="16" max="72" value="28" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <label class="inspector-label">Font Weight</label>
+                <select id="fontWeightSelect" class="form-select">
+                  <option value="600">Semi Bold (600)</option>
+                  <option value="700">Bold (700)</option>
+                  <option value="800" selected>Extra Bold (800)</option>
+                  <option value="900">Black Heavy (900)</option>
+                </select>
+              </div>
+
+              <div class="inspector-group">
+                <label class="inspector-label">Text Case</label>
+                <select id="textTransformSelect" class="form-select">
+                  <option value="none">As Typed (Original)</option>
+                  <option value="uppercase">UPPERCASE (Hormozi / Smett)</option>
+                  <option value="lowercase">lowercase (Cinematic Minimal)</option>
+                </select>
               </div>
             </div>
 
-            <!-- Tab: Style (Colors & Stroke) -->
+            <!-- Tab 3: Style (Colors & Stroke) -->
             <div class="inspector-tab-group" id="tabStyle" style="display: none;">
               <div class="inspector-group">
                 <label class="inspector-label">Text Color</label>
@@ -467,10 +607,10 @@
               </div>
             </div>
 
-            <!-- Tab: Effects & Animation -->
+            <!-- Tab 4: Effects & Animation -->
             <div class="inspector-tab-group" id="tabEffects" style="display: none;">
               <div class="inspector-group">
-                <label class="inspector-label">Animation Preset</label>
+                <label class="inspector-label">Entrance Animation</label>
                 <select id="animationSelect" class="form-select">
                   <option value="ovpsr">Cinematic Overshoot & Rotate</option>
                   <option value="ovps">Overshoot Pop & Scale</option>
@@ -503,7 +643,7 @@
               </div>
             </div>
 
-            <!-- Tab: Background Bubble -->
+            <!-- Tab 5: Background Bubble -->
             <div class="inspector-tab-group" id="tabBubble" style="display: none;">
               <div class="inspector-group">
                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
@@ -527,8 +667,9 @@
       <footer class="editor-timeline-wrapper" id="timelineContainer">
         <div class="timeline-header">
           <div class="timeline-tools">
-            <span style="font-size:0.8rem; font-weight:700; color:var(--accent-cyan);">SYNCED TIMELINE</span>
+            <span style="font-size:0.8rem; font-weight:700; color:var(--accent-cyan); margin-right: 8px;">SYNCED TIMELINE</span>
             <button class="btn btn-secondary btn-sm" id="timelineAddCaptionBtn" style="padding: 2px 8px; font-size: 0.78rem;">+ Add Caption</button>
+            <button class="btn btn-secondary btn-sm" id="timelineSplitBtn" title="Split selected caption at playhead (Shortcut: S)" style="padding: 2px 8px; font-size: 0.78rem;">✂ Split (S)</button>
           </div>
           <div class="timeline-zoom">
             <span>Zoom:</span>

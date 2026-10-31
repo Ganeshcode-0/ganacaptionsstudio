@@ -435,6 +435,105 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
+  // Sidebar Header Add Line
+  document.getElementById('sidebarAddCaptionHeaderBtn')?.addEventListener('click', () => {
+    window.editorController?.addCaptionAtCurrentTime();
+  });
+
+  // Quick Text Presets
+  document.getElementById('quickAddHeadlineBtn')?.addEventListener('click', () => {
+    const project = window.appStore.currentProject;
+    if (!project) return;
+    const start = window.editorController ? window.editorController.currentTime : 0;
+    const newCap = window.transcriptionService.createBlankCaption(start, 2.0);
+    newCap.text = 'HEADLINE TEXT';
+    newCap.textTenglish = 'HEADLINE TEXT';
+    newCap.fontSize = 48;
+    newCap.fontWeight = '900';
+    newCap.y = 30;
+    newCap.color = '#ffffff';
+    newCap.strokeWidth = 2;
+    newCap.strokeColor = '#000000';
+    newCap.shadowBlur = 10;
+    newCap.animation = 'pop';
+
+    const updated = [...project.captions, newCap].sort((a, b) => a.start - b.start);
+    window.appStore.updateCurrentProject({ captions: updated });
+    window.editorController?.selectCaption(newCap.id);
+    window.showToast('Added Headline Layer! ✨');
+  });
+
+  document.getElementById('quickAddSubtitleBtn')?.addEventListener('click', () => {
+    const project = window.appStore.currentProject;
+    if (!project) return;
+    const start = window.editorController ? window.editorController.currentTime : 0;
+    const newCap = window.transcriptionService.createBlankCaption(start, 2.5);
+    newCap.text = 'Subtitle text goes here';
+    newCap.textTenglish = 'Subtitle text goes here';
+    newCap.fontSize = 28;
+    newCap.fontWeight = '700';
+    newCap.y = 78;
+    newCap.color = '#f1f5f9';
+    newCap.strokeWidth = 1;
+    newCap.strokeColor = '#000000';
+    newCap.hasBubble = true;
+    newCap.bubbleColor = 'rgba(0,0,0,0.7)';
+
+    const updated = [...project.captions, newCap].sort((a, b) => a.start - b.start);
+    window.appStore.updateCurrentProject({ captions: updated });
+    window.editorController?.selectCaption(newCap.id);
+    window.showToast('Added Subtitle Layer! ✨');
+  });
+
+  document.getElementById('quickAddBurstBtn')?.addEventListener('click', () => {
+    const project = window.appStore.currentProject;
+    if (!project) return;
+    const start = window.editorController ? window.editorController.currentTime : 0;
+    const newCap = window.transcriptionService.createBlankCaption(start, 1.2);
+    newCap.text = 'BANG! 💥';
+    newCap.textTenglish = 'BANG! 💥';
+    newCap.fontSize = 42;
+    newCap.fontWeight = '900';
+    newCap.y = 50;
+    newCap.color = '#ffe600';
+    newCap.highlightColor = '#ffe600';
+    newCap.strokeWidth = 3;
+    newCap.strokeColor = '#000000';
+    newCap.animation = 'ovpsr';
+    newCap.exitAnimation = 'blurfade';
+
+    const updated = [...project.captions, newCap].sort((a, b) => a.start - b.start);
+    window.appStore.updateCurrentProject({ captions: updated });
+    window.editorController?.selectCaption(newCap.id);
+    window.showToast('Added Kinetic Burst Word! 💥');
+  });
+
+  // Media Tab Actions
+  const mediaReplaceBtn = document.getElementById('mediaReplaceVideoBtn');
+  const mediaReplaceInput = document.getElementById('mediaReplaceFileInput');
+  mediaReplaceBtn?.addEventListener('click', () => mediaReplaceInput?.click());
+  mediaReplaceInput?.addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const project = window.appStore.currentProject;
+    if (!project) return;
+
+    const newUrl = URL.createObjectURL(file);
+    project.videoSrc = newUrl;
+    window.appStore.updateCurrentProject({ videoSrc: newUrl });
+    window.editorController?.loadProject(project);
+
+    const nameEl = document.getElementById('mediaFileName');
+    const metaEl = document.getElementById('mediaFileMeta');
+    if (nameEl) nameEl.textContent = file.name;
+    if (metaEl) metaEl.textContent = `Size: ${(file.size / (1024 * 1024)).toFixed(1)} MB | Format: ${file.type || 'video'}`;
+    window.showToast(`Replaced video source with ${file.name}`);
+  });
+
+  document.getElementById('mediaImportSrtBtn')?.addEventListener('click', () => {
+    document.getElementById('subtitlesFileInput')?.click();
+  });
+
   // Inspector Tabs
   document.querySelectorAll('.inspector-tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -557,16 +656,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('saveSettingsBtn')?.addEventListener('click', async () => {
-    const elevenKey = document.getElementById('settingsElevenLabsKey').value.trim();
-    const sarvamKey = document.getElementById('settingsSarvamKey').value.trim();
+    const geminiKey = document.getElementById('settingsGeminiKey')?.value.trim();
+    const sarvamKey = document.getElementById('settingsSarvamKey')?.value.trim();
+    const groqKey = document.getElementById('settingsGroqKey')?.value.trim();
+    const elevenKey = document.getElementById('settingsElevenLabsKey')?.value.trim();
 
     try {
       const res = await fetch('/api/save-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          elevenlabsApiKey: elevenKey || undefined,
-          sarvamApiKey: sarvamKey || undefined
+          geminiApiKey: geminiKey || undefined,
+          sarvamApiKey: sarvamKey || undefined,
+          groqApiKey: groqKey || undefined,
+          elevenlabsApiKey: elevenKey || undefined
         })
       });
 
