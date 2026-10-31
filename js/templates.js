@@ -6,6 +6,28 @@
 
 const CAPTION_TEMPLATES = [
   {
+    id: 'tpl_smett_kinetic_pop',
+    name: 'Smett Dynamic Pop (AE Pro)',
+    category: 'Viral & Pop',
+    desc: 'Samad Smett After Effects kinetic pop: heavy 3px stroke, electric yellow word punch & obsidian pill',
+    style: {
+      fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+      fontSize: 32,
+      fontWeight: '900',
+      color: '#ffffff',
+      highlightColor: '#ffe600', // Saturated Electric AE Yellow
+      strokeColor: '#000000',
+      strokeWidth: 3,
+      shadowBlur: 16,
+      shadowColor: 'rgba(0, 0, 0, 0.9)',
+      hasBubble: true,
+      bubbleColor: 'rgba(11, 15, 25, 0.88)',
+      bubbleRadius: 14,
+      animation: 'pop',
+      textTransform: 'uppercase'
+    }
+  },
+  {
     id: 'tpl_karaoke_pop',
     name: 'Karaoke Pop',
     category: 'Viral & Pop',

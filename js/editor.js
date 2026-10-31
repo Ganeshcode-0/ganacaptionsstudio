@@ -266,10 +266,11 @@ class EditorController {
 
         const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
         if (isWordActive) {
-          span.style.color = captionToShow.highlightColor || '#facc15';
-          span.style.transform = 'scale(1.1)';
-          span.style.transition = 'transform 0.1s ease, color 0.1s ease';
-          span.className = 'word-highlight';
+          span.style.color = captionToShow.highlightColor || '#ffe600';
+          span.style.transform = captionToShow.animation === 'pop' || captionToShow.animation === 'bounce' ? 'scale(1.22)' : 'scale(1.12)';
+          span.style.textShadow = `0 0 14px ${captionToShow.highlightColor || '#ffe600'}`;
+          span.style.transition = 'transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.1s ease';
+          span.className = 'word-highlight active-pop';
         }
 
         span.textContent = project.scriptMode === 'telugu' ? w.text : window.transliterationEngine.toTenglish(w.text);

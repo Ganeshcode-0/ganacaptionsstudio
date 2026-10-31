@@ -340,6 +340,10 @@ class VideoExporter {
     }
 
     // Render Text Lines
+    let wordIdxCounter = 0;
+    const hasWordTiming = caption.words && caption.words.length > 0 && 
+      (caption.animation === 'karaoke' || caption.animation === 'pop' || caption.animation === 'bounce');
+
     lines.forEach((line, lineIdx) => {
       const lineY = startY + (lineIdx * lineHeight);
 
@@ -353,17 +357,55 @@ class VideoExporter {
         ctx.shadowColor = 'transparent';
       }
 
-      // Stroke
-      if (caption.strokeWidth > 0 && caption.strokeColor && caption.strokeColor !== 'transparent') {
-        ctx.strokeStyle = caption.strokeColor;
-        ctx.lineWidth = caption.strokeWidth * scaleFactor * 2;
-        ctx.lineJoin = 'round';
-        ctx.strokeText(line, posX, lineY);
-      }
+      if (hasWordTiming) {
+        const lineWords = line.split(' ');
+        const spaceWidth = ctx.measureText(' ').width;
+        let totalLineWidth = 0;
+        const wordWidths = lineWords.map(w => {
+          const wWidth = ctx.measureText(w).width;
+          totalLineWidth += wWidth;
+          return wWidth;
+        });
+        totalLineWidth += Math.max(0, lineWords.length - 1) * spaceWidth;
 
-      // Fill
-      ctx.fillStyle = caption.color || '#ffffff';
-      ctx.fillText(line, posX, lineY);
+        let curX = posX - (totalLineWidth / 2);
+        const prevAlign = ctx.textAlign;
+        ctx.textAlign = 'left';
+
+        lineWords.forEach((word, wIdx) => {
+          const wordObj = caption.words[wordIdxCounter];
+          wordIdxCounter++;
+
+          const isWordActive = wordObj && curTime >= wordObj.start && curTime <= wordObj.end;
+
+          // Stroke
+          if (caption.strokeWidth > 0 && caption.strokeColor && caption.strokeColor !== 'transparent') {
+            ctx.strokeStyle = caption.strokeColor;
+            ctx.lineWidth = caption.strokeWidth * scaleFactor * 2;
+            ctx.lineJoin = 'round';
+            ctx.strokeText(word, curX, lineY);
+          }
+
+          // Fill (highlight active word)
+          ctx.fillStyle = isWordActive ? (caption.highlightColor || '#ffe600') : (caption.color || '#ffffff');
+          ctx.fillText(word, curX, lineY);
+
+          curX += wordWidths[wIdx] + spaceWidth;
+        });
+
+        ctx.textAlign = prevAlign;
+      } else {
+        // Full Line Rendering
+        if (caption.strokeWidth > 0 && caption.strokeColor && caption.strokeColor !== 'transparent') {
+          ctx.strokeStyle = caption.strokeColor;
+          ctx.lineWidth = caption.strokeWidth * scaleFactor * 2;
+          ctx.lineJoin = 'round';
+          ctx.strokeText(line, posX, lineY);
+        }
+
+        ctx.fillStyle = caption.color || '#ffffff';
+        ctx.fillText(line, posX, lineY);
+      }
     });
 
     ctx.restore();
