@@ -1,0 +1,417 @@
+/**
+ * Gana Caption Studio - Production Video Renderer & Exporter
+ * Renders user's actual video frame-by-frame on HTML5 Canvas,
+ * burns styled captions and optional watermark, synchronizes real original audio,
+ * and encodes video via MediaRecorder into a real downloadable file.
+ */
+
+class VideoExporter {
+  constructor() {
+    this.modal = document.getElementById('exportModal');
+    this.progressBar = document.getElementById('exportProgressBar');
+    this.statusText = document.getElementById('exportStatusText');
+    this.downloadBtn = document.getElementById('exportDownloadBtn');
+    this.closeBtn = document.getElementById('closeExportModalBtn');
+    this.cancelBtn = document.getElementById('cancelExportBtn');
+    this.watermarkToggle = document.getElementById('exportWatermarkToggle');
+
+    this.isExporting = false;
+    this.mediaRecorder = null;
+    this.recordedChunks = [];
+    this.exportUrl = null;
+
+    this.initEvents();
+  }
+
+  initEvents() {
+    this.closeBtn?.addEventListener('click', () => {
+      if (this.isExporting) {
+        if (!confirm('Export is currently in progress. Cancel rendering?')) return;
+        this.cancelExport();
+      }
+      this.modal.classList.remove('active');
+    });
+
+    this.cancelBtn?.addEventListener('click', () => {
+      this.cancelExport();
+    });
+
+    document.getElementById('exportProjectBtn')?.addEventListener('click', () => {
+      this.startExport();
+    });
+  }
+
+  cancelExport() {
+    this.isExporting = false;
+    if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+      try { this.mediaRecorder.stop(); } catch (e) {}
+    }
+    const video = document.getElementById('mainVideoPlayer');
+    if (video) video.pause();
+    if (this.statusText) this.statusText.textContent = 'Export cancelled.';
+    if (this.modal) this.modal.classList.remove('active');
+  }
+
+  async startExport() {
+    const project = window.appStore.currentProject;
+    const video = document.getElementById('mainVideoPlayer');
+
+    if (!project) {
+      window.showToast('No active project to export', 'error');
+      return;
+    }
+
+    if (!video || !video.src) {
+      window.showToast('Please upload or select a video first', 'error');
+      return;
+    }
+
+    this.modal.classList.add('active');
+    this.downloadBtn.style.display = 'none';
+    if (this.cancelBtn) this.cancelBtn.style.display = 'inline-flex';
+    this.progressBar.style.width = '0%';
+    this.statusText.textContent = 'Initializing rendering pipeline and audio destination...';
+    this.isExporting = true;
+    this.recordedChunks = [];
+
+    // Clean up any old download URL
+    if (this.exportUrl) {
+      URL.revokeObjectURL(this.exportUrl);
+      this.exportUrl = null;
+    }
+
+    // Determine dimensions based on project aspect ratio
+    let width = 720;
+    let height = 1280; // 9:16 default
+    if (project.aspectRatio === '16:9') {
+      width = 1280;
+      height = 720;
+    } else if (project.aspectRatio === '1:1') {
+      width = 1080;
+      height = 1080;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d', { alpha: false });
+
+    // Stream capture
+    const canvasStream = canvas.captureStream(30);
+    const combinedTracks = [...canvasStream.getVideoTracks()];
+
+    // Capture original audio from video element via Web Audio API Destination
+    let audioCtx = null;
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const sourceNode = audioCtx.createMediaElementSource(video);
+      const destNode = audioCtx.createMediaStreamDestination();
+      sourceNode.connect(destNode);
+      sourceNode.connect(audioCtx.destination); // Keep audible during rendering
+
+      const audioTrack = destNode.stream.getAudioTracks()[0];
+      if (audioTrack) {
+        combinedTracks.push(audioTrack);
+      }
+    } catch (audioErr) {
+      console.warn('Audio capture notice:', audioErr);
+      try {
+        const stream = video.captureStream ? video.captureStream() : (video.mozCaptureStream ? video.mozCaptureStream() : null);
+        if (stream && stream.getAudioTracks().length > 0) {
+          combinedTracks.push(stream.getAudioTracks()[0]);
+        }
+      } catch (e) {}
+    }
+
+    const outputStream = new MediaStream(combinedTracks);
+
+    // Pick best supported MIME type
+    const mimeTypes = [
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+      'video/mp4'
+    ];
+    let selectedMime = 'video/webm';
+    for (const m of mimeTypes) {
+      if (MediaRecorder.isTypeSupported(m)) {
+        selectedMime = m;
+        break;
+      }
+    }
+
+    try {
+      this.mediaRecorder = new MediaRecorder(outputStream, {
+        mimeType: selectedMime,
+        videoBitsPerSecond: 6000000 // 6 Mbps high quality
+      });
+    } catch (e) {
+      this.statusText.textContent = `MediaRecorder error: ${e.message}`;
+      this.isExporting = false;
+      return;
+    }
+
+    this.mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) {
+        this.recordedChunks.push(e.data);
+      }
+    };
+
+    this.mediaRecorder.onstop = () => {
+      if (!this.isExporting) return;
+      this.isExporting = false;
+
+      const blob = new Blob(this.recordedChunks, { type: selectedMime });
+      this.exportUrl = URL.createObjectURL(blob);
+      const sizeMB = (blob.size / (1024 * 1024)).toFixed(1);
+
+      this.progressBar.style.width = '100%';
+      this.statusText.textContent = `Export Finished! Video ready (${sizeMB} MB).`;
+      this.downloadBtn.style.display = 'inline-flex';
+      if (this.cancelBtn) this.cancelBtn.style.display = 'none';
+
+      const fileExt = selectedMime.includes('mp4') ? 'mp4' : 'webm';
+      this.downloadBtn.onclick = () => {
+        const a = document.createElement('a');
+        a.href = this.exportUrl;
+        const cleanTitle = (project.title || 'captioned_video').replace(/[^a-zA-Z0-9_-]/g, '_');
+        a.download = `${cleanTitle}.${fileExt}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.showToast('Downloaded finished captioned video! 🎉');
+      };
+    };
+
+    // Check watermark preference
+    const showWatermark = this.watermarkToggle ? this.watermarkToggle.checked : true;
+
+    // Start Recording
+    this.mediaRecorder.start(250);
+    video.currentTime = 0;
+
+    try {
+      await video.play();
+    } catch (playErr) {
+      this.statusText.textContent = `Playback error: ${playErr.message}`;
+      this.cancelExport();
+      return;
+    }
+
+    // Frame render loop
+    const renderFrame = () => {
+      if (!this.isExporting) return;
+
+      const curTime = video.currentTime;
+      const duration = video.duration || project.duration || 10;
+
+      // 1. Draw video frame
+      this.drawVideoToCanvas(ctx, video, width, height);
+
+      // 2. Find active caption at current time
+      const activeCaption = project.captions.find(c => curTime >= c.start && curTime <= c.end);
+      if (activeCaption) {
+        this.renderCaptionToCanvas(ctx, activeCaption, curTime, project.scriptMode, width, height);
+      }
+
+      // 3. Optional Watermark
+      if (showWatermark) {
+        this.renderWatermark(ctx, width, height);
+      }
+
+      // Update progress
+      const percent = Math.min(99, Math.round((curTime / duration) * 100));
+      this.progressBar.style.width = `${percent}%`;
+      this.statusText.textContent = `Rendering frame at ${curTime.toFixed(1)}s / ${duration.toFixed(1)}s (${percent}%)...`;
+
+      if (!video.ended && curTime < duration && this.isExporting) {
+        requestAnimationFrame(renderFrame);
+      } else {
+        video.pause();
+        setTimeout(() => {
+          if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+            this.mediaRecorder.stop();
+          }
+        }, 300);
+      }
+    };
+
+    requestAnimationFrame(renderFrame);
+  }
+
+  drawVideoToCanvas(ctx, video, canvasWidth, canvasHeight) {
+    const vWidth = video.videoWidth || canvasWidth;
+    const vHeight = video.videoHeight || canvasHeight;
+
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+
+    const canvasRatio = canvasWidth / canvasHeight;
+    const videoRatio = vWidth / vHeight;
+
+    let dWidth = canvasWidth;
+    let dHeight = canvasHeight;
+    let dx = 0;
+    let dy = 0;
+
+    if (videoRatio > canvasRatio) {
+      dHeight = canvasHeight;
+      dWidth = dHeight * videoRatio;
+      dx = (canvasWidth - dWidth) / 2;
+    } else {
+      dWidth = canvasWidth;
+      dHeight = dWidth / videoRatio;
+      dy = (canvasHeight - dHeight) / 2;
+    }
+
+    ctx.drawImage(video, dx, dy, dWidth, dHeight);
+  }
+
+  renderCaptionToCanvas(ctx, caption, curTime, scriptMode, canvasWidth, canvasHeight) {
+    let displayText = caption.text || '';
+    if (scriptMode === 'tenglish') {
+      displayText = caption.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(caption.text) : caption.text);
+    } else if (scriptMode === 'english') {
+      displayText = caption.text;
+    }
+
+    if (!displayText.trim()) return;
+
+    if (caption.textTransform === 'uppercase') {
+      displayText = displayText.toUpperCase();
+    }
+
+    // Scale font relative to standard 720p width
+    const scaleFactor = canvasWidth / 720;
+    const fontSize = Math.round((caption.fontSize || 28) * scaleFactor);
+    const fontWeight = caption.fontWeight || '800';
+    const fontFamily = caption.fontFamily || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif";
+
+    ctx.save();
+    ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Position coordinates
+    const posX = (caption.x !== undefined ? caption.x / 100 : 0.5) * canvasWidth;
+    const posY = (caption.y !== undefined ? caption.y / 100 : 0.8) * canvasHeight;
+
+    // Word wrapping
+    const maxTextWidth = canvasWidth * 0.85;
+    const words = displayText.split(' ');
+    const lines = [];
+    let currentLine = words[0] || '';
+
+    for (let i = 1; i < words.length; i++) {
+      const testLine = currentLine + ' ' + words[i];
+      const metrics = ctx.measureText(testLine);
+      if (metrics.width > maxTextWidth) {
+        lines.push(currentLine);
+        currentLine = words[i];
+      } else {
+        currentLine = testLine;
+      }
+    }
+    lines.push(currentLine);
+
+    const lineHeight = fontSize * 1.35;
+    const totalBlockHeight = lines.length * lineHeight;
+    const startY = posY - (totalBlockHeight / 2) + (lineHeight / 2);
+
+    // Draw background bubble if enabled
+    if (caption.hasBubble && caption.bubbleColor && caption.bubbleColor !== 'transparent') {
+      let maxLineWidth = 0;
+      lines.forEach(l => {
+        const w = ctx.measureText(l).width;
+        if (w > maxLineWidth) maxLineWidth = w;
+      });
+
+      const padX = 20 * scaleFactor;
+      const padY = 12 * scaleFactor;
+      const bWidth = maxLineWidth + (padX * 2);
+      const bHeight = totalBlockHeight + (padY * 2);
+      const bX = posX - (bWidth / 2);
+      const bY = posY - (bHeight / 2);
+      const bRadius = (caption.bubbleRadius || 12) * scaleFactor;
+
+      ctx.fillStyle = caption.bubbleColor;
+      this.drawRoundedRect(ctx, bX, bY, bWidth, bHeight, bRadius);
+      ctx.fill();
+    }
+
+    // Render Text Lines
+    lines.forEach((line, lineIdx) => {
+      const lineY = startY + (lineIdx * lineHeight);
+
+      // Shadow
+      if (caption.shadowBlur > 0) {
+        ctx.shadowColor = caption.shadowColor || 'rgba(0,0,0,0.8)';
+        ctx.shadowBlur = caption.shadowBlur * scaleFactor;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 2 * scaleFactor;
+      } else {
+        ctx.shadowColor = 'transparent';
+      }
+
+      // Stroke
+      if (caption.strokeWidth > 0 && caption.strokeColor && caption.strokeColor !== 'transparent') {
+        ctx.strokeStyle = caption.strokeColor;
+        ctx.lineWidth = caption.strokeWidth * scaleFactor * 2;
+        ctx.lineJoin = 'round';
+        ctx.strokeText(line, posX, lineY);
+      }
+
+      // Fill
+      ctx.fillStyle = caption.color || '#ffffff';
+      ctx.fillText(line, posX, lineY);
+    });
+
+    ctx.restore();
+  }
+
+  renderWatermark(ctx, canvasWidth, canvasHeight) {
+    ctx.save();
+    const scaleFactor = canvasWidth / 720;
+    const padding = 18 * scaleFactor;
+    const text = 'Gana Studio ✨';
+    const fontSize = Math.round(13 * scaleFactor);
+
+    ctx.font = `700 ${fontSize}px 'Plus Jakarta Sans', sans-serif`;
+    const textWidth = ctx.measureText(text).width;
+    const boxWidth = textWidth + 24 * scaleFactor;
+    const boxHeight = 26 * scaleFactor;
+
+    const x = canvasWidth - boxWidth - padding;
+    const y = padding;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+    this.drawRoundedRect(ctx, x, y, boxWidth, boxHeight, 13 * scaleFactor);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, x + boxWidth / 2, y + boxHeight / 2);
+    ctx.restore();
+  }
+
+  drawRoundedRect(ctx, x, y, width, height, radius) {
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + width - radius, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+    ctx.lineTo(x + width, y + height - radius);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+    ctx.lineTo(x + radius, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+}
+
+window.VideoExporter = VideoExporter;

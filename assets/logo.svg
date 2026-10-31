@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" fill="none">
+  <defs>
+    <linearGradient id="ganaGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8B5CF6" />
+      <stop offset="50%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#8B5CF6" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+  <rect width="40" height="40" rx="10" fill="#0F172A" stroke="url(#ganaGrad)" stroke-width="1.5"/>
+  <!-- Stylized G and Caption Icon -->
+  <path d="M26 14H15C12.7909 14 11 15.7909 11 18V22C11 24.2091 12.7909 26 15 26H25C26.1046 26 27 25.1046 27 24V20H19" 
+        stroke="url(#ganaGrad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+  <!-- Subtitle soundwave dot -->
+  <circle cx="21" cy="20" r="1.5" fill="#38BDF8" />
+  <circle cx="28" cy="14" r="2" fill="#8B5CF6" />
+</svg>

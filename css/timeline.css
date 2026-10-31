@@ -1,0 +1,191 @@
+/* ==========================================================================
+   SYNCHRONIZED CAPTION TIMELINE STYLES
+   ========================================================================== */
+
+.editor-timeline-wrapper {
+  height: 200px;
+  background: var(--bg-surface-elevated);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+/* Timeline Header Controls */
+.timeline-header {
+  height: 36px;
+  background: rgba(0, 0, 0, 0.3);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.timeline-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.timeline-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* Timeline Scroll Area */
+.timeline-scroll-area {
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
+  background: #090c14;
+}
+
+.timeline-canvas-container {
+  min-width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+/* Time Ruler */
+.timeline-ruler {
+  height: 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.02);
+  position: relative;
+}
+
+.ruler-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 10px;
+  font-family: monospace;
+  color: var(--text-muted);
+  padding-left: 4px;
+}
+
+/* Tracks */
+.timeline-tracks {
+  padding: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+  height: calc(100% - 24px);
+}
+
+.timeline-track {
+  height: 44px;
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: var(--radius-sm);
+  position: relative;
+  margin: 0 8px;
+}
+
+.video-track-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.15), rgba(99, 102, 241, 0.2));
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  font-size: 0.75rem;
+  color: var(--accent-cyan);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* Caption Segment Blocks */
+.caption-block {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  background: rgba(139, 92, 246, 0.25);
+  border: 1px solid var(--primary-purple);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.caption-block:hover {
+  background: rgba(139, 92, 246, 0.4);
+}
+
+.caption-block.selected {
+  background: rgba(139, 92, 246, 0.6);
+  border-color: #ffffff;
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
+  z-index: 4;
+}
+
+/* Resize Trim Handles on Timeline Block */
+.caption-block .block-trim-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: rgba(255, 255, 255, 0.4);
+  cursor: ew-resize;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.caption-block:hover .block-trim-handle,
+.caption-block.selected .block-trim-handle {
+  opacity: 1;
+}
+
+.caption-block .trim-left {
+  left: 0;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.caption-block .trim-right {
+  right: 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+/* Playhead Needle */
+.playhead-needle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent-cyan);
+  box-shadow: 0 0 8px var(--accent-cyan);
+  z-index: 20;
+  pointer-events: none;
+  left: 0;
+}
+
+.playhead-handle {
+  position: absolute;
+  top: 0;
+  left: -6px;
+  width: 14px;
+  height: 16px;
+  background: var(--accent-cyan);
+  clip-path: polygon(0% 0%, 100% 0%, 100% 65%, 50% 100%, 0% 65%);
+  cursor: ew-resize;
+  pointer-events: all;
+}

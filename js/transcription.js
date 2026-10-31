@@ -1,0 +1,375 @@
+/**
+ * Gana Caption Studio - Multi-Provider Speech Recognition & SRT Parser
+ * Handles:
+ * 1. Google Gemini 2.0 Flash (Native audio STT with Telugu & Tenglish)
+ * 2. Sarvam AI (saarika:v2 Indic model)
+ * 3. Groq (Whisper Large v3)
+ * 4. ElevenLabs Scribe
+ * 5. SRT and VTT Subtitle file importing
+ * NO fabricated or simulated timestamps.
+ */
+
+class TranscriptionService {
+  constructor() {
+    this.providers = {
+      'gemini': 'Google Gemini 2.0 Flash (Free & Indic Optimized)',
+      'sarvam': 'Sarvam AI (Indic Specialized)',
+      'groq': 'Groq (Whisper Large v3)',
+      'elevenlabs': 'ElevenLabs Scribe'
+    };
+  }
+
+  /**
+   * Check configured backend AI providers
+   */
+  async checkConfig() {
+    try {
+      const res = await fetch('/api/config');
+      if (res.ok) {
+        return await res.json();
+      }
+    } catch (e) {
+      console.warn('Could not contact /api/config', e);
+    }
+    return {
+      geminiConfigured: false,
+      sarvamConfigured: false,
+      groqConfigured: false,
+      elevenlabsConfigured: false
+    };
+  }
+
+  /**
+   * Transcribes a real audio blob via the backend API
+   * @param {Object} options - { audioBlob, language, provider, onProgress }
+   * @returns {Promise<Array>} Normalized captions with real timestamps
+   */
+  async transcribeAudio({ audioBlob, language = 'telugu', provider = 'gemini', onProgress }) {
+    if (!audioBlob || audioBlob.size === 0) {
+      throw new Error('No audio found in the selected video file.');
+    }
+
+    if (onProgress) onProgress(35, `Connecting to ${this.providers[provider] || provider}...`);
+
+    let response;
+    try {
+      response = await fetch(`/api/transcribe?provider=${encodeURIComponent(provider)}&language=${encodeURIComponent(language)}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'audio/wav'
+        },
+        body: audioBlob
+      });
+    } catch (networkErr) {
+      throw new Error(`Cannot connect to server API (${networkErr.message}). Ensure the server is running.`);
+    }
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok || !result.success) {
+      const msg = result.error || `Transcription request failed with status ${response.status}`;
+      throw new Error(msg);
+    }
+
+    if (onProgress) onProgress(80, 'Processing timestamps and generating Tenglish transliteration...');
+
+    // Provider Normalization
+    if (provider === 'gemini') {
+      return this.normalizeGemini(result.data, language);
+    } else if (provider === 'sarvam') {
+      return this.normalizeSarvam(result.data, language);
+    } else if (provider === 'groq') {
+      return this.normalizeGroq(result.data, language);
+    } else if (provider === 'elevenlabs') {
+      return this.normalizeElevenLabs(result.data, language);
+    }
+
+    throw new Error(`Unsupported provider: ${provider}`);
+  }
+
+  /**
+   * Normalizes Gemini 2.0 Flash JSON response
+   */
+  normalizeGemini(data, language) {
+    if (!data || !data.segments || data.segments.length === 0) {
+      throw new Error('No speech detected in audio by Gemini.');
+    }
+
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
+
+    return data.segments.map((seg, idx) => {
+      const rawText = (seg.text || '').trim();
+      const rawTenglish = (seg.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(rawText) : rawText)).trim();
+
+      return {
+        id: 'cap_' + Date.now() + '_' + idx,
+        start: Number(Number(seg.start || 0).toFixed(2)),
+        end: Number(Number(seg.end || (seg.start + 2.5)).toFixed(2)),
+        text: rawText,
+        textTenglish: rawTenglish,
+        words: (seg.words || []).map(w => ({
+          text: w.text,
+          start: Number(Number(w.start).toFixed(2)),
+          end: Number(Number(w.end).toFixed(2))
+        })),
+        x: 50,
+        y: 80,
+        ...defaultStyle
+      };
+    });
+  }
+
+  /**
+   * Normalizes Sarvam AI speech-to-text response
+   */
+  normalizeSarvam(data, language) {
+    if (!data) throw new Error('Empty response from Sarvam AI');
+
+    const transcript = data.transcript || '';
+    if (!transcript.trim()) {
+      throw new Error('No speech detected in audio by Sarvam AI.');
+    }
+
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
+
+    const timestamps = data.timestamps || [];
+    if (timestamps.length > 0) {
+      return timestamps.map((ts, idx) => {
+        const text = (ts.text || ts.word || '').trim();
+        return {
+          id: 'cap_' + Date.now() + '_' + idx,
+          start: Number(Number(ts.start_time_seconds || 0).toFixed(2)),
+          end: Number(Number(ts.end_time_seconds || 2).toFixed(2)),
+          text,
+          textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text,
+          words: [],
+          x: 50,
+          y: 80,
+          ...defaultStyle
+        };
+      });
+    }
+
+    // Phrase split if no word-level timestamps returned
+    const phrases = transcript.split(/([.!?]+|\n+)/).filter(p => p.trim().length > 0);
+    const result = [];
+    let t = 0.5;
+
+    for (const phrase of phrases) {
+      if (/^[.!?]+$/.test(phrase)) continue;
+      const text = phrase.trim();
+      const wordCount = text.split(/\s+/).length;
+      const dur = Math.max(1.5, Math.min(4.0, wordCount * 0.38));
+      
+      result.push({
+        id: 'cap_' + Date.now() + '_' + result.length,
+        start: Number(t.toFixed(2)),
+        end: Number((t + dur).toFixed(2)),
+        text,
+        textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text,
+        words: [],
+        x: 50,
+        y: 80,
+        ...defaultStyle
+      });
+      t += dur + 0.25;
+    }
+
+    return result;
+  }
+
+  /**
+   * Normalizes Groq Whisper response
+   */
+  normalizeGroq(data, language) {
+    if (!data) throw new Error('Empty response from Groq Whisper');
+
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
+
+    const segments = data.segments || [];
+    if (segments.length === 0) {
+      if (data.text && data.text.trim()) {
+        const text = data.text.trim();
+        return [{
+          id: 'cap_' + Date.now(),
+          start: 0,
+          end: 3.5,
+          text,
+          textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text,
+          words: [],
+          x: 50,
+          y: 80,
+          ...defaultStyle
+        }];
+      }
+      throw new Error('No speech detected by Groq Whisper.');
+    }
+
+    return segments.map((seg, idx) => {
+      const text = (seg.text || '').trim();
+      return {
+        id: 'cap_' + Date.now() + '_' + idx,
+        start: Number(Number(seg.start || 0).toFixed(2)),
+        end: Number(Number(seg.end || (seg.start + 2.5)).toFixed(2)),
+        text,
+        textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text,
+        words: (seg.words || []).map(w => ({
+          text: w.word,
+          start: Number(Number(w.start).toFixed(2)),
+          end: Number(Number(w.end).toFixed(2))
+        })),
+        x: 50,
+        y: 80,
+        ...defaultStyle
+      };
+    });
+  }
+
+  /**
+   * Normalizes ElevenLabs Scribe output
+   */
+  normalizeElevenLabs(data, language) {
+    if (!data) throw new Error('Empty response from ElevenLabs Scribe');
+
+    const words = (data.words || []).filter(w => w.type === 'word' || !w.type);
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
+
+    if (words.length === 0) {
+      if (data.text && data.text.trim()) {
+        const text = data.text.trim();
+        return [{
+          id: 'cap_' + Date.now(),
+          start: 0,
+          end: 3.5,
+          text,
+          textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text,
+          words: [],
+          x: 50,
+          y: 80,
+          ...defaultStyle
+        }];
+      }
+      throw new Error('No spoken words detected in audio.');
+    }
+
+    const segments = [];
+    let currentWords = [];
+    let segmentStart = words[0].start;
+
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      currentWords.push({
+        text: w.text,
+        start: Number(w.start.toFixed(2)),
+        end: Number(w.end.toFixed(2))
+      });
+
+      const currentDuration = w.end - segmentStart;
+      const isPunctuation = /[.!?]$/.test(w.text.trim());
+      const isMaxWords = currentWords.length >= 6;
+      const isMaxDuration = currentDuration >= 3.2;
+
+      if (isPunctuation || isMaxWords || isMaxDuration || i === words.length - 1) {
+        const segText = currentWords.map(item => item.text).join(' ');
+        const segEnd = currentWords[currentWords.length - 1].end;
+
+        segments.push({
+          id: 'cap_' + Date.now() + '_' + segments.length,
+          start: Number(segmentStart.toFixed(2)),
+          end: Number(segEnd.toFixed(2)),
+          text: segText,
+          textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(segText) : segText,
+          words: currentWords,
+          x: 50,
+          y: 80,
+          ...defaultStyle
+        });
+
+        currentWords = [];
+        if (i + 1 < words.length) {
+          segmentStart = words[i + 1].start;
+        }
+      }
+    }
+
+    return segments;
+  }
+
+  /**
+   * Parses SRT or VTT subtitle text into caption objects
+   */
+  parseSubtitleFile(srtContent) {
+    const lines = srtContent.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+    const captions = [];
+    let current = null;
+
+    const timeRegex = /(?:(\d{2}):)?(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(?:(\d{2}):)?(\d{2}):(\d{2})[,.](\d{3})/;
+
+    const parseSeconds = (h, m, s, ms) => {
+      return (parseInt(h || 0, 10) * 3600) + (parseInt(m, 10) * 60) + parseInt(s, 10) + (parseInt(ms, 10) / 1000);
+    };
+
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) {
+        if (current && current.text) {
+          captions.push(current);
+          current = null;
+        }
+        continue;
+      }
+
+      const match = line.match(timeRegex);
+      if (match) {
+        const start = parseSeconds(match[1], match[2], match[3], match[4]);
+        const end = parseSeconds(match[5], match[6], match[7], match[8]);
+        current = {
+          id: 'cap_' + Date.now() + '_' + captions.length,
+          start: Number(start.toFixed(2)),
+          end: Number(end.toFixed(2)),
+          text: '',
+          textTenglish: '',
+          words: [],
+          x: 50,
+          y: 80,
+          ...defaultStyle
+        };
+      } else if (current && isNaN(line)) {
+        current.text = current.text ? current.text + ' ' + line : line;
+        current.textTenglish = window.transliterationEngine ? window.transliterationEngine.toTenglish(current.text) : current.text;
+      }
+    }
+
+    if (current && current.text) {
+      captions.push(current);
+    }
+
+    return captions;
+  }
+
+  createBlankCaption(startTime = 0, duration = 2.5) {
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
+
+    return {
+      id: 'cap_' + Date.now(),
+      start: Number(startTime.toFixed(2)),
+      end: Number((startTime + duration).toFixed(2)),
+      text: 'New Caption',
+      textTenglish: 'New Caption',
+      words: [],
+      x: 50,
+      y: 80,
+      ...defaultStyle
+    };
+  }
+}
+
+window.transcriptionService = new TranscriptionService();

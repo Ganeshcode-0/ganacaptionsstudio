@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gana Studio — Create Videos That Stand Out</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  
+  <!-- Google Fonts for Telugu & Modern Creator Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mandali&family=Noto+Sans+Telugu:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/landing.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/editor.css">
+  <link rel="stylesheet" href="css/timeline.css">
+</head>
+<body>
+
+  <!-- Top Sticky Navigation Bar -->
+  <header class="site-header">
+    <div class="container navbar">
+      <div class="brand-logo" id="brandLogoBtn">
+        <img src="assets/logo.svg" alt="Gana Caption Studio Logo">
+        <span>Gana <span class="gradient-text">Studio</span></span>
+      </div>
+
+      <ul class="nav-links" id="navLinks">
+        <li><a class="nav-link active" data-target-view="landing" href="#home">Home</a></li>
+        <li><a class="nav-link" href="#features">Features</a></li>
+        <li><a class="nav-link" href="#templates">Templates</a></li>
+        <li><a class="nav-link" data-target-view="dashboard" href="#dashboard">Dashboard</a></li>
+      </ul>
+
+      <div class="nav-actions">
+        <button class="btn btn-secondary btn-sm" data-target-view="dashboard">My Projects</button>
+        <button class="btn btn-ghost btn-sm" id="navSettingsBtn" title="Configure API Keys">⚙️ Settings</button>
+        <button class="btn btn-primary btn-sm" id="navCreateBtn">Upload Video</button>
+        <button class="mobile-menu-btn" id="mobileMenuToggle" aria-label="Toggle Navigation">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       VIEW 1: PUBLIC LANDING PAGE
+       ========================================================================= -->
+  <main id="viewLanding" class="view-container active">
+    
+    <!-- Hero Section -->
+    <section class="hero-section" id="home">
+      <div class="container hero-content">
+        <div class="hero-badge">
+          <span class="badge">✨ Next-Gen AI Video Captioning Suite</span>
+        </div>
+
+        <h1 class="hero-title">
+          Create Videos <span class="gradient-text">That Stand Out.</span>
+        </h1>
+
+        <p class="hero-subtitle">
+          Your Videos. Your Voice. Captions That Stand Out. Create beautifully synchronized captions, customize every word directly on your video, and effortlessly switch between Telugu and Tenglish transliteration.
+        </p>
+
+        <div class="hero-actions">
+          <button class="btn btn-primary btn-lg" id="heroCreateBtn">Create Captions ✨</button>
+          <a class="btn btn-secondary btn-lg" href="#templates">Explore Templates</a>
+        </div>
+
+        <!-- Hero Preview Mockup -->
+        <div class="hero-preview-wrapper">
+          <div class="hero-preview-inner">
+            <div class="hero-video-mockup">
+              <div class="hero-floating-badge">
+                <span class="pulse-dot"></span>
+                <span>Active Karaoke Sync</span>
+              </div>
+              <div class="hero-caption-demo">
+                <span>AI</span>
+                <span class="word-highlight">FREE</span>
+                <span>ANTUNNAVA?</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-header">
+          <span class="badge section-badge">Core Capabilities</span>
+          <h2 class="section-title">Powerful Tools Built for Creators</h2>
+          <p class="section-desc">Everything you need to turn raw video footage into high-retention, viral content without complicated software.</p>
+        </div>
+
+        <div class="features-grid">
+          <!-- Card 1: AI Captions -->
+          <div class="feature-card">
+            <div class="feature-icon-box">⚡</div>
+            <h3 class="feature-title">AI Auto Captions</h3>
+            <p class="feature-desc">Generate accurate word-level synchronized subtitles in seconds. Automatically detect speech boundaries and highlight words as you speak.</p>
+          </div>
+
+          <!-- Card 2: Telugu & Tenglish -->
+          <div class="feature-card">
+            <div class="feature-icon-box">🌐</div>
+            <h3 class="feature-title">Telugu & Tenglish Mode</h3>
+            <p class="feature-desc">Convert native Telugu script into natural Romanized Tenglish with zero pronunciation loss. Keep viewers hooked with effortless readability.</p>
+          </div>
+
+          <!-- Card 3: Caption Templates -->
+          <div class="feature-card">
+            <div class="feature-icon-box">🎨</div>
+            <h3 class="feature-title">Caption Templates</h3>
+            <p class="feature-desc">Choose from viral creator styles, dynamic karaoke pops, neon glow, and cinematic subtitles. Apply styles globally in one click.</p>
+          </div>
+
+          <!-- Card 4: Video Editing -->
+          <div class="feature-card">
+            <div class="feature-icon-box">✂️</div>
+            <h3 class="feature-title">Interactive Video Editing</h3>
+            <p class="feature-desc">Drag and reposition captions directly on the video frame. Trim timing on the synchronized timeline and export clean videos with burnt-in captions.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Telugu & Tenglish Showcase -->
+    <section class="section" style="background: rgba(15, 19, 31, 0.4);">
+      <div class="container">
+        <div class="section-header">
+          <span class="badge badge-cyan section-badge">Multilingual Innovation</span>
+          <h2 class="section-title">Telugu Script to Roman Tenglish</h2>
+          <p class="section-desc">Creators love writing Telugu in English characters. Gana Studio provides seamless real-time transliteration.</p>
+        </div>
+
+        <div class="telugu-showcase-box">
+          <div class="showcase-column">
+            <h4>Original Telugu Script (తెలుగు)</h4>
+            <div class="showcase-text-card telugu-font">
+              "AI ఉచితం అంటున్నావా? అసలు దాని వెనుక ఎంత ఖర్చుందో తెలుసా?"
+            </div>
+          </div>
+          <div class="showcase-column">
+            <h4>Converted Tenglish (Conversational)</h4>
+            <div class="showcase-text-card tenglish-font">
+              "AI free antunnava? Asalu daani venuka entha kharchundo telusaa?"
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Templates Section -->
+    <section class="section" id="templates">
+      <div class="container">
+        <div class="section-header">
+          <span class="badge section-badge">Style Library</span>
+          <h2 class="section-title">Trending Caption Templates</h2>
+          <p class="section-desc">Engineered for maximum audience engagement on Instagram Reels, YouTube Shorts, and TikTok.</p>
+        </div>
+
+        <div class="templates-grid" id="landingTemplatesGrid">
+          <!-- Populated dynamically by templates.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Workflow Section -->
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="badge section-badge">Simple 4-Step Process</span>
+          <h2 class="section-title">How Gana Studio Works</h2>
+          <p class="section-desc">From raw footage to published viral video in less than 2 minutes.</p>
+        </div>
+
+        <div class="workflow-steps">
+          <div class="workflow-card">
+            <div class="step-number">1</div>
+            <h3>Upload Video</h3>
+            <p>Select MP4 or WebM video in 9:16, 16:9, or 1:1 format.</p>
+          </div>
+          <div class="workflow-card">
+            <div class="step-number">2</div>
+            <h3>AI Transcribe</h3>
+            <p>Get instant word-synced timestamps and optional Tenglish conversion.</p>
+          </div>
+          <div class="workflow-card">
+            <div class="step-number">3</div>
+            <h3>Style & Drag</h3>
+            <p>Pick templates, drag text on video, and customize typography.</p>
+          </div>
+          <div class="workflow-card">
+            <div class="step-number">4</div>
+            <h3>Export Video</h3>
+            <p>Download your final video with captions permanently burnt in.</p>
+          </div>
+        </div>
+
+        <div class="cta-banner">
+          <h2 style="font-size: 2rem; margin-bottom: 12px;">Ready to create videos that captivate?</h2>
+          <p style="color: var(--text-secondary); margin-bottom: 24px;">Start with our interactive studio — no credit card or account needed.</p>
+          <button class="btn btn-primary btn-lg" id="ctaLaunchBtn">Launch Studio Now ✨</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ Section -->
+    <section class="section" style="padding-top: 20px;">
+      <div class="container">
+        <div class="section-header">
+          <span class="badge section-badge">Got Questions?</span>
+          <h2 class="section-title">Frequently Asked Questions</h2>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item active">
+            <button class="faq-question">
+              <span>What is Tenglish mode and how does it help creators?</span>
+              <span class="faq-icon">+</span>
+            </button>
+            <div class="faq-answer">
+              Tenglish is Telugu written using the English alphabet (Roman script). It allows Gen-Z and social media viewers across Andhra Pradesh and Telangana to read dialogue effortlessly while watching fast-paced Reels and Shorts.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-question">
+              <span>Can I adjust the timing and position of individual words?</span>
+              <span class="faq-icon">+</span>
+            </button>
+            <div class="faq-answer">
+              Yes! Gana Studio features an interactive video canvas where you can click and drag captions anywhere in the frame. You can also adjust start and end times on the timeline.
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-question">
+              <span>Do I need to install any heavy software or pay for an API?</span>
+              <span class="faq-icon">+</span>
+            </button>
+            <div class="faq-answer">
+              No. Gana Studio is engineered to run directly in your browser. All speech recognition, styling, and video rendering happen right on your device.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-top">
+          <div class="footer-brand">
+            <div class="brand-logo">
+              <img src="assets/logo.svg" alt="Gana Caption Studio Logo">
+              <span>Gana <span class="gradient-text">Studio</span></span>
+            </div>
+            <p>Empowering creators, podcasters, and editors with professional, animated, multilingual video captions.</p>
+          </div>
+          <div class="footer-links-group">
+            <div class="footer-col">
+              <h5>Product</h5>
+              <ul>
+                <li><a href="#features">AI Auto Captions</a></li>
+                <li><a href="#templates">Template Gallery</a></li>
+                <li><a href="#features">Telugu & Tenglish</a></li>
+                <li><a data-target-view="dashboard" href="#dashboard">Workspace</a></li>
+              </ul>
+            </div>
+            <div class="footer-col">
+              <h5>Resources</h5>
+              <ul>
+                <li><a href="#home">Creator Handbook</a></li>
+                <li><a href="#home">Documentation</a></li>
+                <li><a href="#home">Community</a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          &copy; 2026 Gana Caption Studio. All rights reserved.
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- =========================================================================
+       VIEW 2: CREATOR DASHBOARD & PROJECTS WORKSPACE
+       ========================================================================= -->
+  <main id="viewDashboard" class="view-container">
+    <div class="container dashboard-section">
+      <div class="dashboard-header">
+        <div class="dashboard-title-group">
+          <h1>My Caption Projects</h1>
+          <p>Manage, reopen, and create video captioning projects.</p>
+        </div>
+        <div class="dashboard-actions">
+          <button class="btn btn-primary" id="dashNewProjectBtn">+ New Project</button>
+        </div>
+      </div>
+
+      <!-- Projects Grid -->
+      <div class="projects-grid" id="projectsGrid">
+        <!-- Rendered dynamically by app.js -->
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       VIEW 3: VIDEO EDITOR & STUDIO WORKSPACE
+       ========================================================================= -->
+  <main id="viewEditor" class="view-container">
+    <div class="editor-view">
+      
+      <!-- Top Toolbar -->
+      <div class="editor-toolbar">
+        <div class="toolbar-left">
+          <button class="btn btn-ghost btn-sm" id="backToProjectsBtn">← Projects</button>
+          <input type="text" id="projectTitleInput" class="project-title-input" value="Untitled Project" title="Click to rename project">
+          
+          <button class="btn btn-icon btn-ghost btn-sm" id="undoBtn" title="Undo (Ctrl+Z)">↩</button>
+          <button class="btn btn-icon btn-ghost btn-sm" id="redoBtn" title="Redo (Ctrl+Y)">↪</button>
+          <button class="btn btn-secondary btn-sm" id="toolbarAddCaptionBtn">+ Add Caption</button>
+          <button class="btn btn-ghost btn-sm" id="toolbarImportSubtitlesBtn" title="Import existing .SRT or .VTT subtitles">📥 Import SRT</button>
+          <input type="file" id="subtitlesFileInput" accept=".srt,.vtt" style="display: none;">
+        </div>
+
+        <div class="toolbar-center">
+          <!-- Aspect ratio selector -->
+          <select id="toolbarAspectRatioSelect" class="form-select" style="width: auto; padding: 4px 10px; font-size: 0.85rem;">
+            <option value="9:16">📱 9:16 (Reels/Shorts)</option>
+            <option value="16:9">💻 16:9 (YouTube)</option>
+            <option value="1:1">⬛ 1:1 (Square)</option>
+          </select>
+
+          <!-- Script Mode Selector -->
+          <div class="script-mode-selector">
+            <button class="script-btn" data-script="telugu">తెలుగు</button>
+            <button class="script-btn active" data-script="tenglish">Tenglish</button>
+            <button class="script-btn" data-script="english">English</button>
+          </div>
+        </div>
+
+        <div class="toolbar-right">
+          <div class="save-indicator">
+            <span class="save-dot"></span>
+            <span>Saved</span>
+          </div>
+          <button class="btn btn-primary btn-sm" id="exportProjectBtn">Export Video ✨</button>
+        </div>
+      </div>
+
+      <!-- Main Editor Body -->
+      <div class="editor-body">
+        
+        <!-- Left Sidebar: Templates & Captions List -->
+        <aside class="editor-sidebar-left">
+          <div class="sidebar-tabs">
+            <button class="sidebar-tab-btn active" data-tab="tabTemplates">Templates</button>
+            <button class="sidebar-tab-btn" data-tab="tabCaptions">Captions</button>
+          </div>
+
+          <!-- Templates Tab Content -->
+          <div class="sidebar-tab-content active" id="tabTemplates">
+            <div id="sidebarTemplateGrid"></div>
+          </div>
+
+          <!-- Captions List Tab Content -->
+          <div class="sidebar-tab-content" id="tabCaptions">
+            <div id="sidebarCaptionList"></div>
+          </div>
+        </aside>
+
+        <!-- Center Stage: Video Preview Frame -->
+        <section class="editor-stage">
+          <div class="preview-viewport">
+            <div class="preview-frame ratio-9-16" id="previewFrame">
+              <video id="mainVideoPlayer" class="video-player" playsinline></video>
+              <div id="captionOverlayLayer" class="caption-overlay-layer"></div>
+            </div>
+          </div>
+
+          <!-- Transport Bar -->
+          <div class="transport-bar">
+            <div class="playback-controls">
+              <button class="btn btn-icon btn-ghost" id="rewindBtn" title="Rewind 2 seconds">⏪</button>
+              <button class="btn btn-icon btn-primary" id="playPauseBtn" title="Play / Pause">▶</button>
+              <button class="btn btn-icon btn-ghost" id="forwardBtn" title="Forward 2 seconds">⏩</button>
+            </div>
+            <div class="time-display" id="timeDisplay">00:00.0 / 00:10.0</div>
+          </div>
+        </section>
+
+        <!-- Right Sidebar: Properties Inspector -->
+        <aside class="editor-sidebar-right">
+          <div class="inspector-header">
+            <h3>Caption Style</h3>
+            <button class="btn btn-secondary btn-sm" id="applyAllBtn">Apply to All</button>
+          </div>
+
+          <div class="inspector-tabs">
+            <button class="inspector-tab-btn active" data-inspector-tab="tabFont">Font</button>
+            <button class="inspector-tab-btn" data-inspector-tab="tabStyle">Color</button>
+            <button class="inspector-tab-btn" data-inspector-tab="tabEffects">Effects</button>
+            <button class="inspector-tab-btn" data-inspector-tab="tabBubble">Bubble</button>
+          </div>
+
+          <div class="inspector-body">
+            <!-- Tab: Font -->
+            <div class="inspector-tab-group" id="tabFont">
+              <div class="inspector-group">
+                <label class="inspector-label">Font Family</label>
+                <select id="fontFamilySelect" class="form-select">
+                  <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
+                  <option value="'Noto Sans Telugu', sans-serif">Noto Sans Telugu</option>
+                  <option value="system-ui, sans-serif">System Sans</option>
+                  <option value="Impact, sans-serif">Impact (Bold Meme)</option>
+                  <option value="Georgia, serif">Georgia (Cinematic)</option>
+                </select>
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Font Size</span>
+                </div>
+                <input type="range" id="fontSizeInput" min="16" max="64" value="28" class="slider-input">
+              </div>
+            </div>
+
+            <!-- Tab: Style (Colors & Stroke) -->
+            <div class="inspector-tab-group" id="tabStyle" style="display: none;">
+              <div class="inspector-group">
+                <label class="inspector-label">Text Color</label>
+                <div class="color-input-row">
+                  <input type="color" id="textColorInput" value="#ffffff" class="color-picker">
+                  <span>Base Word Color</span>
+                </div>
+              </div>
+
+              <div class="inspector-group">
+                <label class="inspector-label">Active Word Highlight (Karaoke)</label>
+                <div class="color-input-row">
+                  <input type="color" id="highlightColorInput" value="#facc15" class="color-picker">
+                  <span>Highlighted Spoken Word</span>
+                </div>
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Stroke Thickness</span>
+                </div>
+                <input type="range" id="strokeWidthInput" min="0" max="6" value="2" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <label class="inspector-label">Stroke Color</label>
+                <div class="color-input-row">
+                  <input type="color" id="strokeColorInput" value="#000000" class="color-picker">
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab: Effects & Animation -->
+            <div class="inspector-tab-group" id="tabEffects" style="display: none;">
+              <div class="inspector-group">
+                <label class="inspector-label">Animation Preset</label>
+                <select id="animationSelect" class="form-select">
+                  <option value="karaoke">Karaoke Word-by-Word</option>
+                  <option value="pop">Pop & Glow</option>
+                  <option value="bounce">Bouncy Accent</option>
+                  <option value="fade">Smooth Fade</option>
+                  <option value="none">Static Subtitle</option>
+                </select>
+              </div>
+
+              <div class="inspector-group">
+                <div class="inspector-label">
+                  <span>Shadow & Glow Blur</span>
+                </div>
+                <input type="range" id="shadowBlurInput" min="0" max="30" value="10" class="slider-input">
+              </div>
+            </div>
+
+            <!-- Tab: Background Bubble -->
+            <div class="inspector-tab-group" id="tabBubble" style="display: none;">
+              <div class="inspector-group">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                  <input type="checkbox" id="bubbleToggle" checked>
+                  <span class="inspector-label" style="margin: 0;">Enable Background Bubble</span>
+                </label>
+              </div>
+
+              <div class="inspector-group">
+                <label class="inspector-label">Bubble Color</label>
+                <div class="color-input-row">
+                  <input type="color" id="bubbleColorInput" value="#000000" class="color-picker">
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Bottom Synchronized Timeline -->
+      <footer class="editor-timeline-wrapper" id="timelineContainer">
+        <div class="timeline-header">
+          <div class="timeline-tools">
+            <span style="font-size:0.8rem; font-weight:700; color:var(--accent-cyan);">SYNCED TIMELINE</span>
+            <button class="btn btn-secondary btn-sm" id="timelineAddCaptionBtn" style="padding: 2px 8px; font-size: 0.78rem;">+ Add Caption</button>
+          </div>
+          <div class="timeline-zoom">
+            <span>Zoom:</span>
+            <button class="btn btn-secondary btn-sm" id="zoomOutBtn">−</button>
+            <button class="btn btn-secondary btn-sm" id="zoomInBtn">+</button>
+          </div>
+        </div>
+
+        <div class="timeline-scroll-area" id="timelineScrollArea">
+          <div class="timeline-canvas-container" id="timelineCanvasContainer">
+            <!-- Time Ruler -->
+            <div class="timeline-ruler" id="timelineRuler"></div>
+            
+            <!-- Tracks Area -->
+            <div class="timeline-tracks">
+              <div class="timeline-track">
+                <div class="video-track-bar" id="timelineVideoTrackBar">Original Video</div>
+              </div>
+              <div class="timeline-track" id="timelineCaptionTrack"></div>
+            </div>
+
+            <!-- Playhead -->
+            <div class="playhead-needle" id="timelinePlayhead">
+              <div class="playhead-handle"></div>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       MODAL 1: NEW PROJECT & VIDEO UPLOAD
+       ========================================================================= -->
+  <div class="modal-overlay" id="uploadModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Start New Caption Project</h2>
+        <button class="modal-close-btn" id="closeUploadModalBtn">✕</button>
+      </div>
+
+      <!-- Video File Dropzone -->
+      <div class="dropzone" id="videoDropzone">
+        <div class="dropzone-icon">📁</div>
+        <p><strong>Click to choose video</strong> or drag and drop MP4 / WebM</p>
+        <p style="font-size:0.8rem; color:var(--text-muted); margin-top:6px;">Up to 4K resolution supported</p>
+        <input type="file" id="videoFileInput" accept="video/mp4,video/webm" style="display: none;">
+      </div>
+
+      <div class="file-info-bar" id="fileInfoBar"></div>
+
+      <div class="form-group">
+        <label class="form-label">Project Title</label>
+        <input type="text" id="newProjectTitle" class="form-input" placeholder="e.g. My Viral Reel #1">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Target Aspect Ratio</label>
+        <div class="aspect-ratio-selector">
+          <div class="aspect-option selected" data-ratio="9:16">
+            <span class="aspect-ratio-name">9:16</span>
+            <span class="aspect-ratio-desc">Reels / Shorts</span>
+          </div>
+          <div class="aspect-option" data-ratio="16:9">
+            <span class="aspect-ratio-name">16:9</span>
+            <span class="aspect-ratio-desc">YouTube / Film</span>
+          </div>
+          <div class="aspect-option" data-ratio="1:1">
+            <span class="aspect-ratio-name">1:1</span>
+            <span class="aspect-ratio-desc">Instagram Square</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+        <div class="form-group">
+          <label class="form-label">Spoken Language</label>
+          <select id="uploadLanguageSelect" class="form-select">
+            <option value="telugu" selected>Telugu (తెలుగు / Tenglish)</option>
+            <option value="hindi">Hindi (हिंदी / Hinglish)</option>
+            <option value="tamil">Tamil (தமிழ்)</option>
+            <option value="malayalam">Malayalam (മലയാളം)</option>
+            <option value="kannada">Kannada (ಕನ್ನಡ)</option>
+            <option value="english">English</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Transcription Provider</label>
+          <select id="uploadProviderSelect" class="form-select">
+            <option value="gemini" selected>Google Gemini 2.0 Flash (Free & Recommended)</option>
+            <option value="sarvam">Sarvam AI (saarika:v2 Indic)</option>
+            <option value="groq">Groq (Whisper Large v3)</option>
+            <option value="elevenlabs">ElevenLabs Scribe</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-top: 10px;">
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; color: var(--text-secondary);">
+          <input type="checkbox" id="autoTranscribeCheck" checked>
+          <span>Automatically generate synchronized AI captions upon upload</span>
+        </label>
+        <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; margin-left: 24px;">
+          Requires API key in .env.local or Settings. If unconfigured, you can add manual captions or import SRT.
+        </p>
+      </div>
+
+      <div style="display: flex; gap: 12px; margin-top: 24px;">
+        <button class="btn btn-secondary" style="flex: 1;" id="cancelUploadModalBtn">Cancel</button>
+        <button class="btn btn-primary" style="flex: 2;" id="startProjectBtn">Start Project 🚀</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 2: VIDEO EXPORT PROGRESS & DOWNLOAD
+       ========================================================================= -->
+  <div class="modal-overlay" id="exportModal">
+    <div class="modal-card" style="max-width: 480px; text-align: center;">
+      <div class="modal-header">
+        <h2>Exporting Captioned Video</h2>
+        <button class="modal-close-btn" id="closeExportModalBtn">✕</button>
+      </div>
+
+      <div class="export-progress-box">
+        <p id="exportStatusText" style="color:var(--text-secondary); font-size:0.95rem;">Rendering captions into video frames...</p>
+        
+        <div class="progress-bar-container">
+          <div class="progress-bar-fill" id="exportProgressBar"></div>
+        </div>
+
+        <div style="margin: 14px auto; max-width: 340px; text-align: left; background: rgba(255,255,255,0.04); padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.85rem; color:var(--text-secondary);">
+            <input type="checkbox" id="exportWatermarkToggle" checked>
+            <span>Include "Gana Studio ✨" corner watermark</span>
+          </label>
+        </div>
+
+        <div style="display: flex; gap: 12px; justify-content: center; margin-top: 20px;">
+          <button class="btn btn-secondary" id="cancelExportBtn">Cancel</button>
+          <button class="btn btn-primary btn-lg" id="exportDownloadBtn" style="display: none;">
+            ⬇ Download Captioned Video
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 3: API CREDENTIALS & SETTINGS
+       ========================================================================= -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-header">
+        <h2>Speech-to-Text API Settings</h2>
+        <button class="modal-close-btn" id="closeSettingsModalBtn">✕</button>
+      </div>
+
+      <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 20px;">
+        Gana Caption Studio keeps your credentials secure. Keys are saved locally in <code>.env.local</code> and proxied server-side through <code>server.js</code> with zero browser exposure.
+      </p>
+
+      <!-- 1. Google Gemini (100% Free) -->
+      <div class="form-group">
+        <label class="form-label">
+          Google Gemini API Key <span style="color:#22c55e; font-weight:700;">(100% Free Tier)</span>
+          <span id="geminiStatusBadge" class="badge" style="float: right; font-size: 0.72rem;">Checking...</span>
+        </label>
+        <input type="password" id="settingsGeminiKey" class="form-input" placeholder="AIzaSy...">
+        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
+          Best for Telugu & Tenglish word timing. Get a free key at <a href="https://aistudio.google.com" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">aistudio.google.com</a>.
+        </p>
+      </div>
+
+      <!-- 2. Sarvam AI (Indic Specialized) -->
+      <div class="form-group">
+        <label class="form-label">
+          Sarvam AI API Key
+          <span id="sarvamStatusBadge" class="badge" style="float: right; font-size: 0.72rem;">Checking...</span>
+        </label>
+        <input type="password" id="settingsSarvamKey" class="form-input" placeholder="api-subscription-key...">
+        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
+          Specialized for Indian accents and regional dialects (₹0.15/min). Get credits at <a href="https://dashboard.sarvam.ai" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">sarvam.ai</a>.
+        </p>
+      </div>
+
+      <!-- 3. Groq (Whisper Large v3) -->
+      <div class="form-group">
+        <label class="form-label">
+          Groq API Key <span style="color:#22c55e; font-weight:700;">(Free Tier Available)</span>
+          <span id="groqStatusBadge" class="badge" style="float: right; font-size: 0.72rem;">Checking...</span>
+        </label>
+        <input type="password" id="settingsGroqKey" class="form-input" placeholder="gsk_...">
+        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
+          Ultra-fast Whisper Large v3 speech transcription. Free key at <a href="https://console.groq.com" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">console.groq.com</a>.
+        </p>
+      </div>
+
+      <!-- 4. ElevenLabs Scribe -->
+      <div class="form-group">
+        <label class="form-label">
+          ElevenLabs API Key
+          <span id="elevenLabsStatusBadge" class="badge" style="float: right; font-size: 0.72rem;">Checking...</span>
+        </label>
+        <input type="password" id="settingsElevenLabsKey" class="form-input" placeholder="xi-api-key...">
+        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Used for ElevenLabs Scribe ASR.</p>
+      </div>
+
+      <div style="display: flex; gap: 12px; margin-top: 24px;">
+        <button class="btn btn-secondary" style="flex: 1;" id="closeSettingsBtn">Close</button>
+        <button class="btn btn-primary" style="flex: 1;" id="saveSettingsBtn">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- JavaScript Modules -->
+  <script src="js/db.js"></script>
+  <script src="js/audio-extractor.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/transliteration.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="js/transcription.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/timeline.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
