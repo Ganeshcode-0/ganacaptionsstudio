@@ -1211,4 +1211,210 @@
   text-shadow: 0 4px 14px rgba(74, 222, 128, 0.6) !important;
 }
 
+/* ==========================================
+   GLOW BUTTON & HEADER ENHANCEMENTS
+   ========================================== */
+.glow-btn {
+  background: linear-gradient(135deg, #8b5cf6, #3b82f6) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.45) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.glow-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 24px rgba(139, 92, 246, 0.7) !important;
+}
+
+.api-status-pill {
+  font-size: 0.72rem !important;
+  padding: 3px 8px !important;
+  border-radius: 20px !important;
+  background: rgba(34, 197, 94, 0.12) !important;
+  color: #22c55e !important;
+  border: 1px solid rgba(34, 197, 94, 0.25) !important;
+  font-weight: 700 !important;
+}
+
+.api-status-pill.unconfigured {
+  background: rgba(234, 179, 8, 0.12) !important;
+  color: #eab308 !important;
+  border-color: rgba(234, 179, 8, 0.25) !important;
+}
+
+.sidebar-tab-btn.auto-tab-highlight {
+  background: linear-gradient(180deg, rgba(139, 92, 246, 0.12), transparent);
+  color: var(--accent-cyan);
+  font-weight: 800;
+  border-bottom: 2px solid transparent;
+}
+
+.sidebar-tab-btn.auto-tab-highlight.active {
+  color: #ffffff;
+  border-bottom-color: var(--accent-cyan);
+  background: rgba(95, 227, 238, 0.12);
+}
+
+/* ==========================================
+   QUICK TEMPLATES HORIZONTAL STRIP
+   ========================================== */
+.quick-template-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: rgba(11, 14, 23, 0.95);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  overflow-x: auto;
+  scrollbar-width: none;
+  z-index: 15;
+}
+
+.quick-template-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.quick-bar-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--accent-cyan);
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.quick-template-chips-scroll {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.quick-tpl-chip {
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.quick-tpl-chip:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.25);
+  transform: translateY(-1px);
+}
+
+.quick-tpl-chip.active {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: var(--primary-purple);
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.35);
+}
+
+.quick-tpl-chip.browse-all-chip {
+  background: rgba(95, 227, 238, 0.1);
+  border-color: rgba(95, 227, 238, 0.3);
+  color: var(--accent-cyan);
+}
+
+.quick-tpl-chip.browse-all-chip:hover {
+  background: rgba(95, 227, 238, 0.2);
+  color: #ffffff;
+}
+
+/* ==========================================
+   AI AUTO CAPTIONS SIDEBAR PANEL STYLING
+   ========================================== */
+.auto-captions-banner {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.15), rgba(95, 227, 238, 0.08));
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.auto-caption-source-card {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.auto-caption-tpl-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.auto-tpl-card {
+  border: 1px solid var(--border-subtle);
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 6px;
+  padding: 8px 6px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.auto-tpl-card:hover {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.auto-tpl-card.active {
+  border-color: var(--primary-purple);
+  background: rgba(139, 92, 246, 0.15);
+  box-shadow: 0 0 10px rgba(139, 92, 246, 0.3);
+}
+
+.auto-tpl-name {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.auto-tpl-preview {
+  padding: 2px 4px;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 4px;
+  display: inline-block;
+}
+
+/* Template Card Apply Button */
+.studio-template-apply-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 5px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: #ffffff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.studio-template-card:hover .studio-template-apply-btn {
+  background: var(--primary-purple);
+  border-color: var(--primary-purple);
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.4);
+}
+
 

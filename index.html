@@ -63,6 +63,9 @@
     </div>
 
     <div class="app-header-right">
+      <button class="btn btn-primary btn-sm glow-btn header-auto-caption-btn" id="toolbarAutoCaptionsBtn" title="Generate AI Captions with Google Gemini 2.0 or Sarvam">✨ Auto Captions</button>
+      <button class="btn btn-secondary btn-sm" id="toolbarTemplatesBtn" title="Browse 15+ creator caption presets">🎨 Templates <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 1px 4px; margin-left: 2px;">15+</span></button>
+      <button class="btn btn-ghost btn-sm api-status-pill" id="headerAiStatusBtn" title="Speech AI Status (Gemini & Sarvam)">🟢 AI: Ready</button>
       <button class="btn btn-secondary btn-sm" id="navCreateBtn" title="Upload a new video file">📂 Upload Video</button>
       <button class="btn btn-ghost btn-sm" id="toolbarImportSubtitlesBtn" title="Import subtitle file (.SRT or .VTT)">📥 Import SRT</button>
       <input type="file" id="subtitlesFileInput" accept=".srt,.vtt" style="display: none;">
@@ -84,11 +87,136 @@
         <!-- Left Sidebar: Organized CapCut-Style Tool Panels -->
         <aside class="editor-sidebar-left">
           <div class="sidebar-tabs">
+            <button class="sidebar-tab-btn auto-tab-highlight" data-tab="tabAutoCaptions" title="Automated AI Captions">✨ Auto Captions</button>
             <button class="sidebar-tab-btn active" data-tab="tabCaptions" title="Transcript & Word Timing">📝 Captions</button>
             <button class="sidebar-tab-btn" data-tab="tabTemplates" title="15+ Creator Styles">🎨 Templates</button>
             <button class="sidebar-tab-btn" data-tab="tabEffectsSidebar" title="Motion, Stroke, Shadow & Colors">⚡ Show Options</button>
             <button class="sidebar-tab-btn" data-tab="tabText" title="Add Text Layers">🔤 Text</button>
             <button class="sidebar-tab-btn" data-tab="tabMedia" title="Video File & Details">🎬 Media</button>
+          </div>
+
+          <!-- 0. AI Auto Captions Tab Content (Hero Feature) -->
+          <div class="sidebar-tab-content" id="tabAutoCaptions" style="padding: 14px; overflow-y: auto;">
+            <!-- Header Banner -->
+            <div class="auto-captions-banner">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                <span style="font-size: 0.88rem; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 0.03em;">✨ AI Auto Captions</span>
+                <span class="badge badge-purple" style="font-size: 0.65rem; font-weight: 800;">Gemini 2.0 & Sarvam</span>
+              </div>
+              <p style="font-size: 0.74rem; color: var(--text-muted); line-height: 1.4; margin: 0;">
+                Generate synchronized word-by-word animated captions automatically using AI speech recognition.
+              </p>
+            </div>
+
+            <!-- 1. Video / Audio Source State Card -->
+            <div class="auto-caption-source-card" id="autoCaptionSourceCard">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                <span style="font-size: 0.74rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase;">Audio Source</span>
+                <span class="badge" id="autoCaptionSourceBadge" style="background: rgba(34,197,94,0.15); color: #22c55e; font-size: 0.65rem; border: 1px solid rgba(34,197,94,0.3);">Video Ready</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="font-size: 1.4rem;">🎬</div>
+                <div style="flex: 1; overflow: hidden;">
+                  <div style="font-size: 0.8rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" id="autoCaptionVideoName">Gana Creator Reel</div>
+                  <div style="font-size: 0.7rem; color: var(--text-muted);" id="autoCaptionVideoMeta">12.0s • High Fidelity Audio</div>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="autoCaptionChangeVideoBtn" style="font-size: 0.7rem; padding: 2px 6px;">Change</button>
+              </div>
+            </div>
+
+            <!-- 2. Language Selection -->
+            <div class="form-group" style="margin-bottom: 12px;">
+              <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px;">Spoken Language</label>
+              <select id="autoCaptionLangSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
+                <option value="telugu" selected>Telugu (తెలుగు / Tenglish)</option>
+                <option value="hindi">Hindi (हिंदी / Hinglish)</option>
+                <option value="english">English (Global / Indian Accent)</option>
+                <option value="tamil">Tamil (தமிழ்)</option>
+                <option value="kannada">Kannada (ಕನ್ನಡ)</option>
+                <option value="malayalam">Malayalam (മലയാളം)</option>
+              </select>
+              <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 3px;">
+                Outputs in native script or phonetic Romanized Tenglish automatically.
+              </div>
+            </div>
+
+            <!-- 3. AI Speech-to-Text Model -->
+            <div class="form-group" style="margin-bottom: 12px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin: 0;">AI Engine</label>
+                <a href="#" id="autoCaptionConfigureKeysLink" style="font-size: 0.7rem; color: var(--accent-cyan); text-decoration: underline;">Configure API Keys</a>
+              </div>
+              <select id="autoCaptionProviderSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
+                <option value="gemini" selected>⚡ Google Gemini 2.0 Flash (Free & Recommended)</option>
+                <option value="sarvam">🇮🇳 Sarvam AI (saarika:v2 Indic Specialized)</option>
+                <option value="groq">🚀 Groq Whisper Large v3</option>
+              </select>
+              <div id="autoCaptionProviderStatus" style="font-size: 0.7rem; color: #22c55e; margin-top: 3px; display: flex; align-items: center; gap: 4px;">
+                <span>●</span> <span>Gemini 2.0 Flash Ready</span>
+              </div>
+            </div>
+
+            <!-- 4. Starting Template Preset -->
+            <div class="form-group" style="margin-bottom: 12px;">
+              <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px;">Choose Caption Template</label>
+              <div class="auto-caption-tpl-grid">
+                <div class="auto-tpl-card active" data-tpl-id="tpl_creator_smett">
+                  <div class="auto-tpl-name">🔥 Smett Pop</div>
+                  <div class="auto-tpl-preview" style="font-family: 'Plus Jakarta Sans'; -webkit-text-stroke: 1.5px #000; color: #fff; font-size: 11px; font-weight: 900;">VIRAL <span style="color:#ffe600;">POP</span></div>
+                </div>
+                <div class="auto-tpl-card" data-tpl-id="tpl_creator_gana">
+                  <div class="auto-tpl-name">✨ Gana Hero</div>
+                  <div class="auto-tpl-preview" style="font-family: 'Poppins'; color: #f4ead5; font-size: 11px; font-weight: 900; text-transform: lowercase;">gana <span style="color:#fff;">hero</span></div>
+                </div>
+                <div class="auto-tpl-card" data-tpl-id="tpl_creator_hormozi">
+                  <div class="auto-tpl-name">🔲 Hormozi Box</div>
+                  <div class="auto-tpl-preview" style="font-family: 'Plus Jakarta Sans'; color: #fff; font-size: 11px; font-weight: 900;"><span style="background: #facc15; color:#000; padding:1px 3px; border-radius:3px;">BOX</span> HIGHLIGHT</div>
+                </div>
+                <div class="auto-tpl-card" data-tpl-id="tpl_creator_cyber">
+                  <div class="auto-tpl-name">🚀 Cyber Cyan</div>
+                  <div class="auto-tpl-preview" style="font-family: 'Space Grotesk'; color: #5fe3ee; font-size: 11px; font-weight: 800; text-shadow: 0 0 6px #5fe3ee;">NEON <span style="color:#fff;">AURA</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. Words Per Screen Pacing -->
+            <div class="form-group" style="margin-bottom: 12px;">
+              <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px;">Pacing / Words Per Screen</label>
+              <div class="preset-options-grid-3">
+                <button class="btn btn-ghost btn-sm auto-pacing-btn active" data-pacing="single" style="font-size: 0.72rem; padding: 5px 2px;">⚡ 1 Word (Viral)</button>
+                <button class="btn btn-ghost btn-sm auto-pacing-btn" data-pacing="pair" style="font-size: 0.72rem; padding: 5px 2px;">🎯 2-3 Words</button>
+                <button class="btn btn-ghost btn-sm auto-pacing-btn" data-pacing="full" style="font-size: 0.72rem; padding: 5px 2px;">📜 Full Line</button>
+              </div>
+            </div>
+
+            <!-- 6. Viral Toggles -->
+            <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px;">
+              <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 8px; cursor: pointer;">
+                <span>🔥 Auto-insert viral emojis (AI detector)</span>
+                <input type="checkbox" id="autoCaptionEmojiCheck" checked>
+              </label>
+              <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.76rem; color: var(--text-secondary); cursor: pointer;">
+                <span>🔲 Active word highlighter box (Alex Hormozi)</span>
+                <input type="checkbox" id="autoCaptionHormoziCheck" checked>
+              </label>
+            </div>
+
+            <!-- 7. Primary Action Button -->
+            <button class="btn btn-primary btn-lg glow-btn" id="generateAutoCaptionsBtn" style="width: 100%; font-size: 0.92rem; font-weight: 800; padding: 12px; margin-bottom: 10px;">
+              ⚡ Generate Auto Captions
+            </button>
+
+            <!-- 8. Progress Box (Hidden until generation starts) -->
+            <div id="autoCaptionProgressBox" style="display: none; background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 8px; padding: 12px;">
+              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                <div class="spinner-small" style="width: 16px; height: 16px; border: 2px solid var(--accent-cyan); border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+                <span style="font-size: 0.78rem; font-weight: 700; color: #fff;" id="autoCaptionProgressTitle">Extracting Audio Track...</span>
+              </div>
+              <div class="progress-bar-container" style="height: 6px; margin-bottom: 8px;">
+                <div class="progress-bar-fill" id="autoCaptionProgressBar" style="width: 20%; background: linear-gradient(90deg, var(--accent-cyan), var(--primary-purple));"></div>
+              </div>
+              <div style="font-size: 0.72rem; color: var(--text-muted);" id="autoCaptionProgressStatus">Extracting audio track from loaded video...</div>
+            </div>
           </div>
 
           <!-- 1. Captions List Tab Content (Default Active) -->
@@ -453,6 +581,21 @@
               <button class="btn btn-icon btn-ghost" id="stepForwardBtn" title="Step Forward 1 Frame (.)" style="font-size: 0.72rem; font-weight: 700;">1f ▶</button>
             </div>
             <div class="time-display" id="timeDisplay">00:00.0 / 00:10.0</div>
+          </div>
+
+          <!-- Quick Template Bar: Instant 1-Click Creator Styles -->
+          <div class="quick-template-bar" id="quickTemplateBar">
+            <span class="quick-bar-label">🎨 QUICK TEMPLATES:</span>
+            <div class="quick-template-chips-scroll">
+              <button class="quick-tpl-chip active" data-tpl-id="tpl_creator_smett">🔥 Smett Pop</button>
+              <button class="quick-tpl-chip" data-tpl-id="tpl_creator_gana">✨ Gana Hero</button>
+              <button class="quick-tpl-chip" data-tpl-id="tpl_creator_hormozi">🔲 Hormozi Box</button>
+              <button class="quick-tpl-chip" data-tpl-id="tpl_karaoke_pop">🎤 Karaoke</button>
+              <button class="quick-tpl-chip" data-tpl-id="tpl_creator_mrbeast">💥 3D Beast</button>
+              <button class="quick-tpl-chip" data-tpl-id="tpl_creator_cyber">🚀 Cyber Cyan</button>
+              <button class="quick-tpl-chip" data-tpl-id="tpl_creator_luxury">💎 Luxury Gold</button>
+              <button class="quick-tpl-chip browse-all-chip" id="quickBarBrowseAllBtn">View All 15+ ➔</button>
+            </div>
           </div>
         </section>
 
@@ -1075,22 +1218,32 @@
 
       <!-- 1. Google Gemini (100% Free) -->
       <div class="form-group">
-        <label class="form-label">
-          Google Gemini API Key <span style="color:#22c55e; font-weight:700;">(100% Free Tier)</span>
-          <span id="geminiStatusBadge" class="badge" style="float: right; font-size: 0.72rem;">Checking...</span>
-        </label>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+          <label class="form-label" style="margin: 0;">
+            Google Gemini API Key <span style="color:#22c55e; font-weight:700;">(100% Free Tier)</span>
+          </label>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button class="btn btn-ghost btn-sm" id="testGeminiConnectionBtn" style="font-size: 0.72rem; padding: 2px 8px; border: 1px solid rgba(255,255,255,0.15);">⚡ Test Gemini</button>
+            <span id="geminiStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
+          </div>
+        </div>
         <input type="password" id="settingsGeminiKey" class="form-input" placeholder="AIzaSy...">
         <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
-          Best for Telugu & Tenglish word timing. Get a free key at <a href="https://aistudio.google.com" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">aistudio.google.com</a>.
+          Best for Telugu & Tenglish word timing. Get a free key in 30s at <a href="https://aistudio.google.com" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">aistudio.google.com</a>.
         </p>
       </div>
 
       <!-- 2. Sarvam AI (Indic Specialized) -->
       <div class="form-group">
-        <label class="form-label">
-          Sarvam AI API Key
-          <span id="sarvamStatusBadge" class="badge" style="float: right; font-size: 0.72rem;">Checking...</span>
-        </label>
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+          <label class="form-label" style="margin: 0;">
+            Sarvam AI API Key
+          </label>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button class="btn btn-ghost btn-sm" id="testSarvamConnectionBtn" style="font-size: 0.72rem; padding: 2px 8px; border: 1px solid rgba(255,255,255,0.15);">⚡ Test Sarvam</button>
+            <span id="sarvamStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
+          </div>
+        </div>
         <input type="password" id="settingsSarvamKey" class="form-input" placeholder="api-subscription-key...">
         <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
           Specialized for Indian accents and regional dialects (₹0.15/min). Get credits at <a href="https://dashboard.sarvam.ai" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">sarvam.ai</a>.

@@ -407,6 +407,174 @@ const CAPTION_TEMPLATES = [
   }
 ];
 
+const DEFAULT_CREATOR_TEMPLATES = [
+  {
+    id: 'tpl_creator_smett',
+    name: '🔥 Smett Kinetic Pop (AE Pro)',
+    category: 'Custom',
+    desc: 'Samad Smett After Effects viral pop: 3px heavy black stroke, electric yellow word hit, dark obsidian pill',
+    style: {
+      fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+      fontSize: 34,
+      fontWeight: '900',
+      color: '#ffffff',
+      highlightColor: '#ffe600',
+      highlightStyle: 'color',
+      strokeWidth: 3,
+      strokeColor: '#000000',
+      shadowBlur: 16,
+      shadowColor: 'rgba(0,0,0,0.9)',
+      shadowX: 0,
+      shadowY: 3,
+      animation: 'pop',
+      exitAnimation: 'scaledown',
+      hasBubble: true,
+      bubbleColor: 'rgba(11, 15, 25, 0.88)',
+      bubbleRadius: 14,
+      bubblePadX: 16,
+      bubblePadY: 8,
+      textTransform: 'uppercase'
+    }
+  },
+  {
+    id: 'tpl_creator_gana',
+    name: '✨ Gana Cinematic Hero',
+    category: 'Custom',
+    desc: 'Signature lowercase kinetic typography: warm cream & crisp white hero punch, overshoot dynamic tilt, Gaussian blur dissolve exit',
+    style: {
+      fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
+      fontSize: 34,
+      fontWeight: '900',
+      color: '#f4ead5',
+      highlightColor: '#ffffff',
+      highlightStyle: 'color',
+      strokeWidth: 0,
+      strokeColor: 'transparent',
+      shadowBlur: 14,
+      shadowColor: 'rgba(0,0,0,0.65)',
+      shadowX: 0,
+      shadowY: 3,
+      animation: 'ovpsr',
+      exitAnimation: 'blurfade',
+      hasBubble: false,
+      bubbleColor: 'transparent',
+      bubbleRadius: 0,
+      textTransform: 'lowercase',
+      letterSpacing: '-0.04em'
+    }
+  },
+  {
+    id: 'tpl_creator_hormozi',
+    name: '🔲 Hormozi Highlighter Box',
+    category: 'Custom',
+    desc: 'Alex Hormozi / Submagic active word box highlighter: bright yellow pill behind active spoken word with dark text',
+    style: {
+      fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+      fontSize: 32,
+      fontWeight: '900',
+      color: '#ffffff',
+      highlightColor: '#facc15',
+      highlightStyle: 'box',
+      strokeWidth: 2.5,
+      strokeColor: '#000000',
+      shadowBlur: 14,
+      shadowColor: 'rgba(0,0,0,0.85)',
+      shadowX: 0,
+      shadowY: 3,
+      animation: 'karaoke',
+      exitAnimation: 'smooth',
+      hasBubble: false,
+      bubbleColor: 'transparent',
+      bubbleRadius: 0,
+      textTransform: 'uppercase'
+    }
+  },
+  {
+    id: 'tpl_creator_mrbeast',
+    name: '💥 MrBeast 3D Comic Depth',
+    category: 'Custom',
+    desc: 'Multi-layer stepped 3D black extrusion depth with Anton tall font and electric yellow keyword punch',
+    style: {
+      fontFamily: "'Anton', sans-serif",
+      fontSize: 36,
+      fontWeight: '900',
+      color: '#ffffff',
+      highlightColor: '#ffe600',
+      highlightStyle: 'glow',
+      threeDExtrusion: true,
+      threeDDepth: 5,
+      strokeWidth: 3,
+      strokeColor: '#000000',
+      shadowBlur: 10,
+      shadowColor: 'rgba(0,0,0,0.9)',
+      shadowX: 4,
+      shadowY: 4,
+      animation: 'bounce',
+      exitAnimation: 'scaledown',
+      hasBubble: false,
+      bubbleColor: 'transparent',
+      bubbleRadius: 0,
+      textTransform: 'uppercase'
+    }
+  },
+  {
+    id: 'tpl_creator_cyber',
+    name: '🚀 Cyber Cyan Neon Aura',
+    category: 'Custom',
+    desc: 'Electric cyan glow aura (20px) with crisp 2px outline and kinetic overshoot pop',
+    style: {
+      fontFamily: "'Space Grotesk', 'Noto Sans Telugu', sans-serif",
+      fontSize: 32,
+      fontWeight: '800',
+      color: '#ffffff',
+      highlightColor: '#5fe3ee',
+      highlightStyle: 'glow',
+      strokeWidth: 2,
+      strokeColor: '#5fe3ee',
+      shadowBlur: 20,
+      shadowColor: '#5fe3ee',
+      shadowX: 0,
+      shadowY: 0,
+      animation: 'ovps',
+      exitAnimation: 'blurfade',
+      hasBubble: true,
+      bubbleColor: 'rgba(9, 14, 26, 0.88)',
+      bubbleRadius: 10,
+      bubblePadX: 14,
+      bubblePadY: 6,
+      textTransform: 'uppercase'
+    }
+  },
+  {
+    id: 'tpl_creator_luxury',
+    name: '💎 Luxury Gold Editorial',
+    category: 'Custom',
+    desc: 'Playfair Display serif italic with champagne base and radiant gold punch, perfect for high-ticket podcasts & storytelling',
+    style: {
+      fontFamily: "'Playfair Display', serif",
+      fontSize: 32,
+      fontWeight: '700',
+      color: '#fef08a',
+      highlightColor: '#f59e0b',
+      highlightStyle: 'color',
+      strokeWidth: 0,
+      strokeColor: 'transparent',
+      shadowBlur: 14,
+      shadowColor: 'rgba(0,0,0,0.85)',
+      shadowX: 0,
+      shadowY: 3,
+      animation: 'posscale',
+      exitAnimation: 'smooth',
+      hasBubble: true,
+      bubbleColor: 'rgba(18, 14, 10, 0.85)',
+      bubbleRadius: 8,
+      bubblePadX: 16,
+      bubblePadY: 8,
+      textTransform: 'none'
+    }
+  }
+];
+
 class TemplateManager {
   constructor() {
     this.customTemplates = [];
@@ -416,9 +584,22 @@ class TemplateManager {
   loadCustomTemplates() {
     try {
       const data = localStorage.getItem('gana_custom_caption_templates');
-      this.customTemplates = data ? JSON.parse(data) : [];
+      const parsed = data ? JSON.parse(data) : [];
+      if (!parsed || parsed.length === 0) {
+        this.customTemplates = [...DEFAULT_CREATOR_TEMPLATES];
+        this.saveCustomTemplates();
+      } else {
+        // Ensure default creator templates exist
+        DEFAULT_CREATOR_TEMPLATES.forEach(dt => {
+          if (!parsed.some(p => p.id === dt.id)) {
+            parsed.push(dt);
+          }
+        });
+        this.customTemplates = parsed;
+        this.saveCustomTemplates();
+      }
     } catch (e) {
-      this.customTemplates = [];
+      this.customTemplates = [...DEFAULT_CREATOR_TEMPLATES];
     }
   }
 

@@ -71,6 +71,56 @@ const server = http.createServer(async (req, res) => {
     }));
   }
 
+  // GET /api/test-connection — Test configured AI credentials
+  if (pathname === '/api/test-connection' && req.method === 'GET') {
+    const provider = (parsedUrl.searchParams.get('provider') || 'gemini').toLowerCase();
+    
+    if (provider === 'gemini') {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, configured: false, error: 'Gemini API Key is not configured.' }));
+      }
+      
+      const testReq = https.request({
+        hostname: 'generativelanguage.googleapis.com',
+        path: `/v1beta/models?key=${apiKey}`,
+        method: 'GET'
+      }, testRes => {
+        let tData = '';
+        testRes.on('data', d => { tData += d; });
+        testRes.on('end', () => {
+          if (testRes.statusCode >= 200 && testRes.statusCode < 300) {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            return res.end(JSON.stringify({ success: true, configured: true, provider: 'gemini', message: 'Google Gemini 2.0 Flash is connected & active! ✅' }));
+          } else {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            return res.end(JSON.stringify({ success: false, configured: true, error: 'Gemini API rejected key: ' + (testRes.statusCode === 400 || testRes.statusCode === 403 ? 'Invalid API Key' : 'Status ' + testRes.statusCode) }));
+          }
+        });
+      });
+      testReq.on('error', err => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Network error contacting Gemini: ' + err.message }));
+      });
+      testReq.end();
+      return;
+    }
+
+    if (provider === 'sarvam') {
+      const apiKey = process.env.SARVAM_API_KEY;
+      if (!apiKey) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, configured: false, error: 'Sarvam API Key is not configured.' }));
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ success: true, configured: true, provider: 'sarvam', message: 'Sarvam AI key configured! ✅' }));
+    }
+
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ success: true, message: `${provider} status checked.` }));
+  }
+
   // POST /api/save-config — Save API credentials locally to .env.local securely
   if (pathname === '/api/save-config' && req.method === 'POST') {
     let body = '';

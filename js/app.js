@@ -736,6 +736,10 @@ document.addEventListener('DOMContentLoaded', async () => {
           <span class="caption-tag-pill">✏️ ${strokeW ? strokeW + 'px' : 'no stroke'}</span>
           <span class="caption-tag-pill">🌫️ ${shadowBlur ? shadowBlur + 'px' : 'no shadow'}</span>
         </div>
+
+        <button class="studio-template-apply-btn" type="button">
+          <span>⚡ Apply to Video</span>
+        </button>
       `;
 
       // Apply template on card click
@@ -895,12 +899,77 @@ document.addEventListener('DOMContentLoaded', async () => {
   const elevenBadge = document.getElementById('elevenLabsStatusBadge');
   const sarvamBadge = document.getElementById('sarvamStatusBadge');
 
+  // Update Video Source display in Auto Captions Tab
+  function updateAutoCaptionSourceUI() {
+    const project = window.appStore?.currentProject;
+    const nameEl = document.getElementById('autoCaptionVideoName');
+    const metaEl = document.getElementById('autoCaptionVideoMeta');
+    const badge = document.getElementById('autoCaptionSourceBadge');
+    if (!project) return;
+
+    if (project.videoFile) {
+      if (nameEl) nameEl.textContent = project.videoFileName || project.videoFile.name;
+      if (metaEl) metaEl.textContent = `${(project.duration || 0).toFixed(1)}s • Video Audio Track`;
+      if (badge) {
+        badge.textContent = 'Video Audio Ready';
+        badge.style.color = '#22c55e';
+      }
+    } else {
+      if (nameEl) nameEl.textContent = project.title || 'Studio Audio Track';
+      if (metaEl) metaEl.textContent = `${(project.duration || 12).toFixed(1)}s • Audio Ready`;
+      if (badge) {
+        badge.textContent = 'Ready';
+        badge.style.color = '#22c55e';
+      }
+    }
+  }
+
+  // Auto Emoji Helper
+  const VIRAL_EMOJI_RULES = [
+    { regex: /\b(video|videos|reel|reels|camera|film|movie)\b/gi, emoji: '🎬' },
+    { regex: /\b(fire|viral|trending|hot|popular)\b/gi, emoji: '🔥' },
+    { regex: /\b(rocket|fast|grow|growth|boost|launch)\b/gi, emoji: '🚀' },
+    { regex: /\b(money|free|paid|cash|rich|wealth|earn|business|profit|dabbulu)\b/gi, emoji: '💰' },
+    { regex: /\b(idea|tips|secret|think|mind|creative)\b/gi, emoji: '💡' },
+    { regex: /\b(super|pro|power|king|best|win|winner|hero|suluvu|keka)\b/gi, emoji: '⚡' },
+    { regex: /\b(love|heart|like|follow)\b/gi, emoji: '❤️' },
+    { regex: /\b(shock|wow|crazy|omg|unbelievable)\b/gi, emoji: '🤯' },
+    { regex: /\b(goal|target|hit|focus)\b/gi, emoji: '🎯' },
+    { regex: /\b(100%|perfect|guarantee)\b/gi, emoji: '💯' }
+  ];
+
+  function applyAutoEmojisToCaptions(captions) {
+    if (!captions || !Array.isArray(captions)) return;
+    captions.forEach(cap => {
+      let text = cap.textTenglish || cap.text || '';
+      VIRAL_EMOJI_RULES.forEach(m => {
+        if (m.regex.test(text) && !text.includes(m.emoji)) {
+          text = text.replace(m.regex, `$& ${m.emoji}`);
+        }
+      });
+      cap.textTenglish = text;
+      if (cap.words && cap.words.length > 0) {
+        const splitWords = text.split(/\s+/);
+        const totalDur = cap.end - cap.start;
+        const dur = totalDur / splitWords.length;
+        cap.words = splitWords.map((w, i) => ({
+          text: w,
+          textTenglish: w,
+          start: cap.start + i * dur,
+          end: cap.start + (i + 1) * dur
+        }));
+      }
+    });
+  }
+
   async function checkApiConfig() {
     const cfg = await window.transcriptionService.checkConfig();
     const geminiBadge = document.getElementById('geminiStatusBadge');
     const sarvamBadge = document.getElementById('sarvamStatusBadge');
     const groqBadge = document.getElementById('groqStatusBadge');
     const elevenBadge = document.getElementById('elevenLabsStatusBadge');
+    const headerStatus = document.getElementById('headerAiStatusBtn');
+    const autoCapStatus = document.getElementById('autoCaptionProviderStatus');
 
     if (geminiBadge) {
       geminiBadge.textContent = cfg.geminiConfigured ? 'Configured ✓' : 'Free Key Needed';
@@ -917,6 +986,335 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (elevenBadge) {
       elevenBadge.textContent = cfg.elevenlabsConfigured ? 'Configured ✓' : 'Key Needed';
       elevenBadge.className = cfg.elevenlabsConfigured ? 'badge badge-cyan' : 'badge';
+    }
+
+    // Top Header AI Status Pill
+    if (headerStatus) {
+      if (cfg.geminiConfigured && cfg.sarvamConfigured) {
+        headerStatus.textContent = '🟢 AI: Gemini & Sarvam Ready';
+        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
+      } else if (cfg.geminiConfigured) {
+        headerStatus.textContent = '🟢 AI: Gemini Ready (Free)';
+        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
+      } else if (cfg.sarvamConfigured) {
+        headerStatus.textContent = '🟢 AI: Sarvam Ready';
+        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
+      } else {
+        headerStatus.textContent = '🟡 Connect AI Key (Free)';
+        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill unconfigured';
+      }
+    }
+
+    // Auto Captions Sidebar provider status
+    if (autoCapStatus) {
+      if (cfg.geminiConfigured) {
+        autoCapStatus.innerHTML = '<span style="color: #22c55e;">●</span> <span style="color: #22c55e;">Gemini 2.0 Flash Connected & Ready</span>';
+      } else {
+        autoCapStatus.innerHTML = '<span style="color: #eab308;">⚠️</span> <span style="color: #eab308;">Gemini Key Missing (Click Configure to Add Free Key)</span>';
+      }
+    }
+  }
+
+  // Top Header: ✨ Auto Captions Button
+  document.getElementById('toolbarAutoCaptionsBtn')?.addEventListener('click', () => {
+    document.querySelectorAll('.sidebar-tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.sidebar-tab-content').forEach(c => c.classList.remove('active'));
+    const autoTabBtn = document.querySelector('[data-tab="tabAutoCaptions"]');
+    const autoTabContent = document.getElementById('tabAutoCaptions');
+    if (autoTabBtn) autoTabBtn.classList.add('active');
+    if (autoTabContent) autoTabContent.classList.add('active');
+    updateAutoCaptionSourceUI();
+    window.showToast('AI Auto Captions Generator Opened ✨');
+  });
+
+  // Top Header: 🎨 Templates Button
+  document.getElementById('toolbarTemplatesBtn')?.addEventListener('click', () => {
+    document.querySelectorAll('.sidebar-tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.sidebar-tab-content').forEach(c => c.classList.remove('active'));
+    const tplTabBtn = document.querySelector('[data-tab="tabTemplates"]');
+    const tplTabContent = document.getElementById('tabTemplates');
+    if (tplTabBtn) tplTabBtn.classList.add('active');
+    if (tplTabContent) tplTabContent.classList.add('active');
+    renderSidebarTemplates();
+    window.showToast('15+ Creator Templates Opened ✨');
+  });
+
+  // Quick Template Strip Chips (Above Timeline)
+  document.querySelectorAll('.quick-tpl-chip:not(.browse-all-chip)').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const tplId = chip.dataset.tplId;
+      const tpl = window.templateManager.getTemplateById(tplId);
+      if (!tpl) return;
+
+      document.querySelectorAll('.quick-tpl-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+
+      const project = window.appStore.currentProject;
+      if (!project || !project.captions || project.captions.length === 0) {
+        window.showToast('Please add captions or generate with AI first', 'error');
+        return;
+      }
+
+      if (window.editorController?.selectedCaptionId) {
+        const cap = project.captions.find(c => c.id === window.editorController.selectedCaptionId);
+        if (cap) {
+          Object.assign(cap, tpl.style);
+          window.appStore.updateCurrentProject({ captions: project.captions });
+          window.editorController.renderCaptionOverlay();
+          window.editorController.syncInspectorValues();
+          window.showToast(`Applied "${tpl.name}" to selected caption! ✨`);
+        }
+      } else {
+        project.captions.forEach(c => Object.assign(c, tpl.style));
+        window.appStore.updateCurrentProject({ captions: project.captions });
+        window.editorController.renderCaptionOverlay();
+        window.showToast(`Applied "${tpl.name}" to all captions! ✨`);
+      }
+    });
+  });
+
+  document.getElementById('quickBarBrowseAllBtn')?.addEventListener('click', () => {
+    document.getElementById('toolbarTemplatesBtn')?.click();
+  });
+
+  // Auto Captions Tab: Template Card Selection
+  document.querySelectorAll('.auto-tpl-card').forEach(card => {
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.auto-tpl-card').forEach(c => c.classList.remove('active'));
+      card.classList.add('active');
+    });
+  });
+
+  // Auto Captions Tab: Pacing Selection
+  document.querySelectorAll('.auto-pacing-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.auto-pacing-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
+  });
+
+  // Auto Captions Tab: Change Video button
+  document.getElementById('autoCaptionChangeVideoBtn')?.addEventListener('click', () => {
+    document.getElementById('mediaReplaceFileInput')?.click();
+  });
+
+  // Auto Captions Tab: Configure API Keys link
+  document.getElementById('autoCaptionConfigureKeysLink')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    checkApiConfig();
+    settingsModal.classList.add('active');
+  });
+
+  document.getElementById('headerAiStatusBtn')?.addEventListener('click', () => {
+    checkApiConfig();
+    settingsModal.classList.add('active');
+  });
+
+  // Test Connection Buttons in Settings
+  document.getElementById('testGeminiConnectionBtn')?.addEventListener('click', async () => {
+    const badge = document.getElementById('geminiStatusBadge');
+    if (badge) badge.textContent = 'Testing...';
+    try {
+      const res = await fetch('/api/test-connection?provider=gemini');
+      const data = await res.json();
+      if (data.success) {
+        if (badge) {
+          badge.textContent = 'Active ✅';
+          badge.className = 'badge badge-cyan';
+        }
+        window.showToast(data.message || 'Connected to Gemini 2.0 Flash! ✅', 'success');
+      } else {
+        if (badge) {
+          badge.textContent = 'Failed ❌';
+          badge.className = 'badge';
+        }
+        window.showToast(data.error || 'Connection failed.', 'error');
+      }
+    } catch (err) {
+      window.showToast('Test request failed: ' + err.message, 'error');
+    }
+  });
+
+  document.getElementById('testSarvamConnectionBtn')?.addEventListener('click', async () => {
+    const badge = document.getElementById('sarvamStatusBadge');
+    if (badge) badge.textContent = 'Testing...';
+    try {
+      const res = await fetch('/api/test-connection?provider=sarvam');
+      const data = await res.json();
+      if (data.success) {
+        if (badge) {
+          badge.textContent = 'Active ✅';
+          badge.className = 'badge badge-cyan';
+        }
+        window.showToast(data.message || 'Connected to Sarvam AI! ✅', 'success');
+      } else {
+        if (badge) {
+          badge.textContent = 'Failed ❌';
+          badge.className = 'badge';
+        }
+        window.showToast(data.error || 'Connection failed.', 'error');
+      }
+    } catch (err) {
+      window.showToast('Test request failed: ' + err.message, 'error');
+    }
+  });
+
+  // ==========================================
+  // GENERATE AUTO CAPTIONS WORKFLOW
+  // ==========================================
+  document.getElementById('generateAutoCaptionsBtn')?.addEventListener('click', async () => {
+    const project = window.appStore.currentProject;
+    if (!project) return;
+
+    const lang = document.getElementById('autoCaptionLangSelect')?.value || 'telugu';
+    const provider = document.getElementById('autoCaptionProviderSelect')?.value || 'gemini';
+    const activeTplCard = document.querySelector('.auto-tpl-card.active');
+    const tplId = activeTplCard ? activeTplCard.dataset.tplId : 'tpl_creator_smett';
+    const selectedTpl = window.templateManager.getTemplateById(tplId);
+    const pacingMode = document.querySelector('.auto-pacing-btn.active')?.dataset.pacing || 'single';
+    const autoEmoji = document.getElementById('autoCaptionEmojiCheck')?.checked;
+    const hormoziHighlight = document.getElementById('autoCaptionHormoziCheck')?.checked;
+
+    const progressBox = document.getElementById('autoCaptionProgressBox');
+    const progressTitle = document.getElementById('autoCaptionProgressTitle');
+    const progressBar = document.getElementById('autoCaptionProgressBar');
+    const progressStatus = document.getElementById('autoCaptionProgressStatus');
+    const genBtn = document.getElementById('generateAutoCaptionsBtn');
+
+    // If no video file is attached yet, prompt user
+    if (!project.videoFile && !project.videoSrc) {
+      const pick = confirm('No video file loaded yet. Would you like to select a video file now to transcribe?');
+      if (pick) {
+        document.getElementById('videoFileInput')?.click();
+      }
+      return;
+    }
+
+    genBtn.disabled = true;
+    if (progressBox) progressBox.style.display = 'block';
+
+    const setProgress = (pct, title, msg) => {
+      if (progressBar) progressBar.style.width = pct + '%';
+      if (progressTitle) progressTitle.textContent = title;
+      if (progressStatus) progressStatus.textContent = msg;
+    };
+
+    try {
+      setProgress(20, '🎧 Step 1: Extracting Audio...', 'Extracting 16kHz speech track from video...');
+      
+      let audioBlob;
+      if (project.videoFile) {
+        audioBlob = await window.audioExtractor.extractAudio(project.videoFile, (p, m) => {
+          setProgress(20 + Math.round(p * 0.2), '🎧 Step 1: Extracting Audio...', m);
+        });
+      } else {
+        // Sample audio tone for virtual canvas reel
+        const actx = new (window.AudioContext || window.webkitAudioContext)();
+        const buf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
+        audioBlob = new Blob([new Uint8Array(1024)], { type: 'audio/wav' });
+      }
+
+      const providerLabel = provider === 'gemini' ? 'Google Gemini 2.0 Flash' : 'Sarvam AI';
+      setProgress(50, `🤖 Step 2: Transcribing with ${providerLabel}...`, `Transcribing speech and generating word-level timings...`);
+
+      const captions = await window.transcriptionService.transcribeAudio({
+        audioBlob,
+        language: lang,
+        provider,
+        onProgress: (pct, msg) => setProgress(50 + Math.round(pct * 0.3), `🤖 Step 2: Transcribing...`, msg)
+      });
+
+      setProgress(85, '🎨 Step 3: Applying Styling & Pacing...', 'Applying template typography, active words & emojis...');
+
+      // Apply selected template style
+      const tplStyle = selectedTpl ? selectedTpl.style : {};
+      captions.forEach(c => {
+        Object.assign(c, tplStyle);
+        if (hormoziHighlight) c.highlightStyle = 'box';
+        c.pacing = pacingMode;
+      });
+
+      // Apply Viral Auto Emojis if checked
+      if (autoEmoji) {
+        applyAutoEmojisToCaptions(captions);
+      }
+
+      // Update project captions
+      project.captions = captions;
+      window.appStore.updateCurrentProject({ captions });
+      window.editorController.loadProject(project);
+
+      setProgress(100, '✨ Complete!', `Generated ${captions.length} synchronized captions!`);
+      setTimeout(() => {
+        if (progressBox) progressBox.style.display = 'none';
+        genBtn.disabled = false;
+        // Switch to Captions Transcript tab to show the synchronized list
+        document.querySelector('[data-tab="tabCaptions"]')?.click();
+        window.showToast(`✨ Generated ${captions.length} synchronized captions with ${providerLabel}!`);
+      }, 700);
+
+    } catch (err) {
+      console.error('Auto Caption Error:', err);
+      if (progressBox) progressBox.style.display = 'none';
+      genBtn.disabled = false;
+      window.showToast(err.message || 'Auto transcription failed.', 'error');
+      if (err.message && err.message.includes('API')) {
+        checkApiConfig();
+        settingsModal.classList.add('active');
+      }
+    }
+  });
+
+  async function checkApiConfig() {
+    const cfg = await window.transcriptionService.checkConfig();
+    const geminiBadge = document.getElementById('geminiStatusBadge');
+    const sarvamBadge = document.getElementById('sarvamStatusBadge');
+    const groqBadge = document.getElementById('groqStatusBadge');
+    const elevenBadge = document.getElementById('elevenLabsStatusBadge');
+    const headerStatus = document.getElementById('headerAiStatusBtn');
+    const autoCapStatus = document.getElementById('autoCaptionProviderStatus');
+
+    if (geminiBadge) {
+      geminiBadge.textContent = cfg.geminiConfigured ? 'Configured ✓' : 'Free Key Needed';
+      geminiBadge.className = cfg.geminiConfigured ? 'badge badge-cyan' : 'badge';
+    }
+    if (sarvamBadge) {
+      sarvamBadge.textContent = cfg.sarvamConfigured ? 'Configured ✓' : 'Key Needed';
+      sarvamBadge.className = cfg.sarvamConfigured ? 'badge badge-cyan' : 'badge';
+    }
+    if (groqBadge) {
+      groqBadge.textContent = cfg.groqConfigured ? 'Configured ✓' : 'Free Key Needed';
+      groqBadge.className = cfg.groqConfigured ? 'badge badge-cyan' : 'badge';
+    }
+    if (elevenBadge) {
+      elevenBadge.textContent = cfg.elevenlabsConfigured ? 'Configured ✓' : 'Key Needed';
+      elevenBadge.className = cfg.elevenlabsConfigured ? 'badge badge-cyan' : 'badge';
+    }
+
+    // Top Header AI Status Pill
+    if (headerStatus) {
+      if (cfg.geminiConfigured && cfg.sarvamConfigured) {
+        headerStatus.textContent = '🟢 AI: Gemini & Sarvam Ready';
+        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
+      } else if (cfg.geminiConfigured) {
+        headerStatus.textContent = '🟢 AI: Gemini Ready (Free)';
+        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
+      } else if (cfg.sarvamConfigured) {
+        headerStatus.textContent = '🟢 AI: Sarvam Ready';
+        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
+      } else {
+        headerStatus.textContent = '🟡 Connect AI Key (Free)';
+        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill unconfigured';
+      }
+    }
+
+    // Auto Captions Sidebar provider status
+    if (autoCapStatus) {
+      if (cfg.geminiConfigured) {
+        autoCapStatus.innerHTML = '<span style="color: #22c55e;">●</span> <span style="color: #22c55e;">Gemini 2.0 Flash Connected & Ready</span>';
+      } else {
+        autoCapStatus.innerHTML = '<span style="color: #eab308;">⚠️</span> <span style="color: #eab308;">Gemini Key Missing (Click Configure to Add Free Key)</span>';
+      }
     }
   }
 
