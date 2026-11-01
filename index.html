@@ -92,7 +92,7 @@
           </div>
 
           <!-- 1. Captions List Tab Content (Default Active) -->
-          <div class="sidebar-tab-content active" id="tabCaptions">
+          <div class="sidebar-tab-content active" id="tabCaptions" style="padding: 0;">
             <div style="padding: 10px 14px 8px; border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; gap: 8px;">
               <div>
                 <span style="font-size: 0.8rem; font-weight: 800; color: #fff; text-transform: uppercase;">Transcript</span>
@@ -100,7 +100,25 @@
               </div>
               <button class="btn btn-secondary btn-sm" id="sidebarAddCaptionHeaderBtn" style="padding: 3px 8px; font-size: 0.75rem;">+ Add Line</button>
             </div>
-            <div id="sidebarCaptionList"></div>
+
+            <!-- Quick Caption Tools Toolbar -->
+            <div class="transcript-quick-tools">
+              <button class="btn btn-ghost btn-sm" id="quickAutoEmojiBtn" style="font-size: 0.7rem; padding: 3px 8px;" title="Automatically add viral emojis to matching keywords">✨ Auto Emojis</button>
+              <button class="btn btn-ghost btn-sm" id="toggleSearchReplaceBtn" style="font-size: 0.7rem; padding: 3px 8px;" title="Find and replace words across all captions">🔍 Find & Replace</button>
+            </div>
+
+            <!-- Expandable Search & Replace Box -->
+            <div id="searchReplacePanel" style="display: none; padding: 8px 12px; background: rgba(0,0,0,0.4); border-bottom: 1px solid var(--border-subtle);">
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px;">
+                <input type="text" id="findTextInput" class="form-input" style="font-size: 0.75rem; padding: 4px 6px;" placeholder="Find word...">
+                <input type="text" id="replaceTextInput" class="form-input" style="font-size: 0.75rem; padding: 4px 6px;" placeholder="Replace with...">
+              </div>
+              <div style="display: flex; justify-content: flex-end; gap: 6px;">
+                <button class="btn btn-secondary btn-sm" id="executeReplaceBtn" style="font-size: 0.72rem; padding: 3px 8px;">Replace All</button>
+              </div>
+            </div>
+
+            <div id="sidebarCaptionList" style="padding: 12px;"></div>
           </div>
 
           <!-- 2. Templates Tab Content -->
@@ -569,6 +587,15 @@
                 </div>
                 <input type="range" id="lineHeightInput" min="0.8" max="2.5" step="0.05" value="1.2" class="slider-input">
               </div>
+
+              <div class="inspector-group">
+                <label class="inspector-label">Words Per Screen (Pacing)</label>
+                <div class="preset-options-grid-3" id="pacingButtonsGroup" style="margin-bottom: 6px;">
+                  <button class="btn btn-ghost btn-sm active" data-pacing="full" style="font-size:0.72rem; padding: 5px 2px; text-align: center;">📜 Full Line</button>
+                  <button class="btn btn-ghost btn-sm" data-pacing="single" style="font-size:0.72rem; padding: 5px 2px; text-align: center;">⚡ 1 Word</button>
+                  <button class="btn btn-ghost btn-sm" data-pacing="pair" style="font-size:0.72rem; padding: 5px 2px; text-align: center;">🎯 2-3 Words</button>
+                </div>
+              </div>
             </div>
 
             <!-- Tab 3: Appearance (Colors, Stroke, Shadow, Glow) -->
@@ -644,7 +671,32 @@
                 </div>
               </div>
 
-              <div class="inspector-section-title">✏️ Stroke / Outline</div>
+              <div class="inspector-group">
+                <label class="inspector-label">Highlight Effect Style</label>
+                <div class="preset-options-grid" id="highlightStyleGroup" style="margin-bottom: 8px;">
+                  <button class="btn btn-ghost btn-sm active" data-highlight-style="color" style="font-size:0.72rem; padding: 5px 4px; text-align: center;">🎨 Text Color</button>
+                  <button class="btn btn-ghost btn-sm" data-highlight-style="box" style="font-size:0.72rem; padding: 5px 4px; text-align: center;">🔲 Box Marker</button>
+                  <button class="btn btn-ghost btn-sm" data-highlight-style="glow" style="font-size:0.72rem; padding: 5px 4px; text-align: center;">⚡ Cyber Glow</button>
+                  <button class="btn btn-ghost btn-sm" data-highlight-style="bounce" style="font-size:0.72rem; padding: 5px 4px; text-align: center;">🚀 Elastic Pop</button>
+                </div>
+              </div>
+
+              <div class="inspector-section-title">✏️ Stroke & 3D Extrusion</div>
+              
+              <!-- 3D Comic Extrusion Depth -->
+              <div class="inspector-group">
+                <label style="display: flex; align-items: center; justify-content: space-between; cursor: pointer;">
+                  <span class="inspector-label" style="margin: 0;">💥 3D Comic Text Depth</span>
+                  <input type="checkbox" id="threeDExtrusionToggle">
+                </label>
+                <div id="threeDControlsRow" style="display: none; margin-top: 8px;">
+                  <div class="inspector-label">
+                    <span>3D Extrusion Layers</span>
+                    <span id="threeDDepthLabel" style="color: var(--accent-cyan);">4px</span>
+                  </div>
+                  <input type="range" id="threeDDepthInput" min="2" max="8" value="4" class="slider-input">
+                </div>
+              </div>
               <div class="inspector-group">
                 <label class="inspector-label">Stroke Presets</label>
                 <div class="preset-options-grid-3" style="margin-bottom: 10px;">
@@ -871,8 +923,11 @@
             
             <!-- Tracks Area -->
             <div class="timeline-tracks">
-              <div class="timeline-track">
-                <div class="video-track-bar" id="timelineVideoTrackBar">Original Video</div>
+              <div class="timeline-track" style="position: relative; overflow: hidden;">
+                <div class="video-track-bar" id="timelineVideoTrackBar">
+                  <span id="timelineVideoLabel" style="z-index: 2; position: relative; font-weight: 700;">Original Video</span>
+                  <canvas id="timelineWaveformCanvas" class="timeline-waveform-canvas"></canvas>
+                </div>
               </div>
               <div class="timeline-track" id="timelineCaptionTrack"></div>
             </div>

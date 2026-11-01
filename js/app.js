@@ -461,6 +461,100 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.editorController?.addCaptionAtCurrentTime();
   });
 
+  // Transcript Quick Tools: Auto Emojis
+  document.getElementById('quickAutoEmojiBtn')?.addEventListener('click', () => {
+    const project = window.appStore.currentProject;
+    if (!project || !project.captions || project.captions.length === 0) {
+      window.showToast('No captions to add emojis to', 'error');
+      return;
+    }
+
+    const emojiMap = [
+      { regex: /\b(video|videos|reel|reels|camera|film|movie)\b/gi, emoji: '🎬' },
+      { regex: /\b(fire|viral|trending|hot|popular)\b/gi, emoji: '🔥' },
+      { regex: /\b(rocket|fast|grow|growth|boost|launch)\b/gi, emoji: '🚀' },
+      { regex: /\b(money|free|paid|cash|rich|wealth|earn|business|profit|dabbulu)\b/gi, emoji: '💰' },
+      { regex: /\b(idea|tips|secret|think|mind|creative)\b/gi, emoji: '💡' },
+      { regex: /\b(super|pro|power|king|best|win|winner|hero|suluvu|keka)\b/gi, emoji: '⚡' },
+      { regex: /\b(love|heart|like|follow)\b/gi, emoji: '❤️' },
+      { regex: /\b(shock|wow|crazy|omg|unbelievable)\b/gi, emoji: '🤯' },
+      { regex: /\b(goal|target|hit|focus)\b/gi, emoji: '🎯' },
+      { regex: /\b(100%|perfect|guarantee)\b/gi, emoji: '💯' }
+    ];
+
+    let count = 0;
+    project.captions.forEach(cap => {
+      let text = cap.textTenglish || cap.text || '';
+      emojiMap.forEach(m => {
+        if (m.regex.test(text) && !text.includes(m.emoji)) {
+          text = text.replace(m.regex, `$& ${m.emoji}`);
+          count++;
+        }
+      });
+      cap.textTenglish = text;
+      if (cap.words && cap.words.length > 0) {
+        const splitWords = text.split(/\s+/);
+        const totalDur = cap.end - cap.start;
+        const dur = totalDur / splitWords.length;
+        cap.words = splitWords.map((w, i) => ({
+          text: w,
+          textTenglish: w,
+          start: Number((cap.start + i * dur).toFixed(2)),
+          end: Number((cap.start + (i + 1) * dur).toFixed(2))
+        }));
+      }
+    });
+
+    window.appStore.updateCurrentProject({ captions: project.captions });
+    window.editorController.renderCaptionOverlay();
+    window.editorController.renderSidebarList();
+    if (window.timelineController) window.timelineController.render();
+    window.showToast(`Auto-inserted viral emojis into captions! ✨ (${count} matched)`);
+  });
+
+  // Transcript Quick Tools: Search & Replace Toggle
+  const searchReplacePanel = document.getElementById('searchReplacePanel');
+  document.getElementById('toggleSearchReplaceBtn')?.addEventListener('click', () => {
+    if (!searchReplacePanel) return;
+    const isVisible = searchReplacePanel.style.display !== 'none';
+    searchReplacePanel.style.display = isVisible ? 'none' : 'block';
+    if (!isVisible) document.getElementById('findTextInput')?.focus();
+  });
+
+  document.getElementById('executeReplaceBtn')?.addEventListener('click', () => {
+    const findStr = document.getElementById('findTextInput')?.value.trim();
+    const replaceStr = document.getElementById('replaceTextInput')?.value.trim();
+    if (!findStr) {
+      window.showToast('Please enter text to find', 'error');
+      return;
+    }
+
+    const project = window.appStore.currentProject;
+    if (!project || !project.captions) return;
+
+    let count = 0;
+    project.captions.forEach(cap => {
+      ['text', 'textTenglish'].forEach(prop => {
+        if (cap[prop] && cap[prop].includes(findStr)) {
+          cap[prop] = cap[prop].replaceAll(findStr, replaceStr);
+          count++;
+        }
+      });
+      if (cap.words) {
+        cap.words.forEach(w => {
+          if (w.text && w.text.includes(findStr)) w.text = w.text.replaceAll(findStr, replaceStr);
+          if (w.textTenglish && w.textTenglish.includes(findStr)) w.textTenglish = w.textTenglish.replaceAll(findStr, replaceStr);
+        });
+      }
+    });
+
+    window.appStore.updateCurrentProject({ captions: project.captions });
+    window.editorController.renderCaptionOverlay();
+    window.editorController.renderSidebarList();
+    if (window.timelineController) window.timelineController.render();
+    window.showToast(`Replaced ${count} occurrence(s) of "${findStr}"! ✨`);
+  });
+
   // Quick Text Presets
   document.getElementById('quickAddHeadlineBtn')?.addEventListener('click', () => {
     const project = window.appStore.currentProject;

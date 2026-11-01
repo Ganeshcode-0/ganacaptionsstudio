@@ -61,16 +61,15 @@ class VideoExporter {
       return;
     }
 
-    if (!video || !video.src) {
-      window.showToast('Please upload or select a video first', 'error');
-      return;
-    }
+    const hasRealVideo = Boolean(video && video.src);
 
     this.modal.classList.add('active');
     this.downloadBtn.style.display = 'none';
     if (this.cancelBtn) this.cancelBtn.style.display = 'inline-flex';
     this.progressBar.style.width = '0%';
-    this.statusText.textContent = 'Initializing rendering pipeline and audio destination...';
+    this.statusText.textContent = hasRealVideo
+      ? 'Initializing rendering pipeline and audio destination...'
+      : 'Rendering animated studio canvas reel...';
     this.isExporting = true;
     this.recordedChunks = [];
 
@@ -100,27 +99,22 @@ class VideoExporter {
     const canvasStream = canvas.captureStream(30);
     const combinedTracks = [...canvasStream.getVideoTracks()];
 
-    // Capture original audio from video element via Web Audio API Destination
-    let audioCtx = null;
-    try {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const sourceNode = audioCtx.createMediaElementSource(video);
-      const destNode = audioCtx.createMediaStreamDestination();
-      sourceNode.connect(destNode);
-      sourceNode.connect(audioCtx.destination); // Keep audible during rendering
-
-      const audioTrack = destNode.stream.getAudioTracks()[0];
-      if (audioTrack) {
-        combinedTracks.push(audioTrack);
-      }
-    } catch (audioErr) {
-      console.warn('Audio capture notice:', audioErr);
+    // Capture original audio from video element if present
+    if (hasRealVideo) {
       try {
-        const stream = video.captureStream ? video.captureStream() : (video.mozCaptureStream ? video.mozCaptureStream() : null);
-        if (stream && stream.getAudioTracks().length > 0) {
-          combinedTracks.push(stream.getAudioTracks()[0]);
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const sourceNode = audioCtx.createMediaElementSource(video);
+        const destNode = audioCtx.createMediaStreamDestination();
+        sourceNode.connect(destNode);
+        sourceNode.connect(audioCtx.destination);
+
+        const audioTrack = destNode.stream.getAudioTracks()[0];
+        if (audioTrack) {
+          combinedTracks.push(audioTrack);
         }
-      } catch (e) {}
+      } catch (audioErr) {
+        console.warn('Audio capture notice:', audioErr);
+      }
     }
 
     const outputStream = new MediaStream(combinedTracks);
@@ -188,24 +182,30 @@ class VideoExporter {
 
     // Start Recording
     this.mediaRecorder.start(250);
-    video.currentTime = 0;
 
-    try {
-      await video.play();
-    } catch (playErr) {
-      this.statusText.textContent = `Playback error: ${playErr.message}`;
-      this.cancelExport();
-      return;
+    const totalDuration = hasRealVideo ? (video.duration || project.duration || 12) : (project.duration || 12);
+    const startExportTime = performance.now();
+
+    if (hasRealVideo) {
+      video.currentTime = 0;
+      try {
+        await video.play();
+      } catch (playErr) {
+        this.statusText.textContent = `Playback error: ${playErr.message}`;
+        this.cancelExport();
+        return;
+      }
     }
 
     // Frame render loop
     const renderFrame = () => {
       if (!this.isExporting) return;
 
-      const curTime = video.currentTime;
-      const duration = video.duration || project.duration || 10;
+      const curTime = hasRealVideo
+        ? video.currentTime
+        : (performance.now() - startExportTime) / 1000;
 
-      // 1. Draw video frame
+      // 1. Draw video frame (or sleek studio backdrop)
       this.drawVideoToCanvas(ctx, video, width, height);
 
       // 2. Find active caption at current time
@@ -220,14 +220,18 @@ class VideoExporter {
       }
 
       // Update progress
-      const percent = Math.min(99, Math.round((curTime / duration) * 100));
+      const percent = Math.min(99, Math.round((curTime / totalDuration) * 100));
       this.progressBar.style.width = `${percent}%`;
-      this.statusText.textContent = `Rendering frame at ${curTime.toFixed(1)}s / ${duration.toFixed(1)}s (${percent}%)...`;
+      this.statusText.textContent = `Rendering frame at ${curTime.toFixed(1)}s / ${totalDuration.toFixed(1)}s (${percent}%)...`;
 
-      if (!video.ended && curTime < duration && this.isExporting) {
+      const shouldContinue = hasRealVideo
+        ? (!video.ended && curTime < totalDuration && this.isExporting)
+        : (curTime < totalDuration && this.isExporting);
+
+      if (shouldContinue) {
         requestAnimationFrame(renderFrame);
       } else {
-        video.pause();
+        if (hasRealVideo) video.pause();
         setTimeout(() => {
           if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
             this.mediaRecorder.stop();
@@ -240,6 +244,16 @@ class VideoExporter {
   }
 
   drawVideoToCanvas(ctx, video, canvasWidth, canvasHeight) {
+    if (!video || !video.src) {
+      const grad = ctx.createRadialGradient(canvasWidth / 2, canvasHeight * 0.35, 10, canvasWidth / 2, canvasHeight * 0.35, canvasHeight);
+      grad.addColorStop(0, '#1e1b4b');
+      grad.addColorStop(0.65, '#0d1117');
+      grad.addColorStop(1, '#05070d');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+      return;
+    }
+
     const vWidth = video.videoWidth || canvasWidth;
     const vHeight = video.videoHeight || canvasHeight;
 
@@ -443,6 +457,16 @@ class VideoExporter {
 
           const isWordActive = wordObj && curTime >= wordObj.start && curTime <= wordObj.end;
 
+          // Box Marker Highlight behind active word
+          if (isWordActive && caption.highlightStyle === 'box') {
+            const wWidth = wordWidths[wIdx];
+            ctx.save();
+            ctx.fillStyle = caption.highlightColor || '#ffe600';
+            this.drawRoundedRect(ctx, curX - 4 * scaleFactor, lineY - fontSize * 0.55, wWidth + 8 * scaleFactor, fontSize * 1.1, 4 * scaleFactor);
+            ctx.fill();
+            ctx.restore();
+          }
+
           // Stroke
           if (caption.strokeWidth > 0 && caption.strokeColor && caption.strokeColor !== 'transparent') {
             ctx.strokeStyle = caption.strokeColor;
@@ -452,7 +476,11 @@ class VideoExporter {
           }
 
           // Fill (highlight active word)
-          ctx.fillStyle = isWordActive ? (caption.highlightColor || '#ffe600') : (caption.color || '#ffffff');
+          if (isWordActive) {
+            ctx.fillStyle = caption.highlightStyle === 'box' ? '#05070d' : (caption.highlightColor || '#ffe600');
+          } else {
+            ctx.fillStyle = caption.color || '#ffffff';
+          }
           ctx.fillText(word, curX, lineY);
 
           curX += wordWidths[wIdx] + spaceWidth;

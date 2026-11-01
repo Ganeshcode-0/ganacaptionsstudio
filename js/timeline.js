@@ -106,7 +106,9 @@ class TimelineController {
 
     if (this.videoTrackBar) {
       this.videoTrackBar.style.width = `${duration * this.pixelsPerSecond}px`;
-      this.videoTrackBar.textContent = `Original Video (${duration.toFixed(1)}s)`;
+      const label = document.getElementById('timelineVideoLabel');
+      if (label) label.textContent = `Original Video (${duration.toFixed(1)}s)`;
+      this.renderAudioWaveform(duration, duration * this.pixelsPerSecond);
     }
 
     // Render Ruler Marks
@@ -146,14 +148,14 @@ class TimelineController {
       const leftHandle = document.createElement('div');
       leftHandle.className = 'block-trim-handle trim-left';
       leftHandle.title = 'Drag to trim start time';
-      leftHandle.addEventListener('mousedown', (e) => this.startTrim(e, cap.id, 'left'));
+      leftHandle.addEventListener('mousedown', (e) => this.startTrim(e, cap.id, 'left', block));
       block.appendChild(leftHandle);
 
       // Right Trim Handle
       const rightHandle = document.createElement('div');
       rightHandle.className = 'block-trim-handle trim-right';
       rightHandle.title = 'Drag to trim end time';
-      rightHandle.addEventListener('mousedown', (e) => this.startTrim(e, cap.id, 'right'));
+      rightHandle.addEventListener('mousedown', (e) => this.startTrim(e, cap.id, 'right', block));
       block.appendChild(rightHandle);
 
       // Body Drag / Slide Interaction
@@ -171,7 +173,71 @@ class TimelineController {
   }
 
   /**
-   * Free clip sliding/movement along the time axis
+   * High-Performance Canvas Audio Waveform Rendering
+   * Draws synced audio energy bars across the video timeline track
+   */
+  renderAudioWaveform(duration, trackWidthPx) {
+    const canvas = document.getElementById('timelineWaveformCanvas');
+    if (!canvas) return;
+
+    const width = Math.max(200, Math.floor(trackWidthPx));
+    const height = 40;
+    canvas.width = width;
+    canvas.height = height;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, width, height);
+
+    // Dynamic gradient for audio bars
+    const gradient = ctx.createLinearGradient(0, 0, 0, height);
+    gradient.addColorStop(0, 'rgba(95, 227, 238, 0.85)');
+    gradient.addColorStop(0.5, 'rgba(139, 92, 246, 0.65)');
+    gradient.addColorStop(1, 'rgba(56, 189, 248, 0.4)');
+
+    ctx.fillStyle = gradient;
+
+    const project = window.appStore.currentProject;
+    const captions = project ? (project.captions || []) : [];
+
+    const barWidth = 3;
+    const barGap = 2;
+    const totalBars = Math.floor(width / (barWidth + barGap));
+    const centerY = height / 2;
+
+    for (let i = 0; i < totalBars; i++) {
+      const x = i * (barWidth + barGap);
+      const timeAtBar = (x / width) * duration;
+
+      // Check if time coincides with an active caption/word
+      const inSpeech = captions.some(c => {
+        if (timeAtBar >= c.start && timeAtBar <= c.end) {
+          if (c.words && c.words.length > 0) {
+            return c.words.some(w => timeAtBar >= w.start && timeAtBar <= w.end);
+          }
+          return true;
+        }
+        return false;
+      });
+
+      // Pseudo-random speech amplitude waveform
+      const seed = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+      const noise = seed - Math.floor(seed);
+      let amp = inSpeech ? (0.45 + noise * 0.5) : (0.08 + noise * 0.12);
+
+      const barHeight = Math.max(3, amp * (height - 6));
+      const y = centerY - barHeight / 2;
+
+      // Draw rounded vertical bar
+      ctx.beginPath();
+      ctx.roundRect(x, y, barWidth, barHeight, 1.5);
+      ctx.fill();
+    }
+  }
+
+  /**
+   * Free clip sliding/movement along the time axis (rAF throttled)
    */
   startSlide(e, captionId, blockEl) {
     e.stopPropagation();
@@ -242,54 +308,69 @@ class TimelineController {
   }
 
   /**
-   * Sub-pixel edge trimming (left/right)
+   * High-Performance Sub-pixel Edge Trimming (rAF geometry updates without DOM recreation)
    */
-  startTrim(e, captionId, edge) {
+  startTrim(e, captionId, edge, blockEl) {
     e.stopPropagation();
     e.preventDefault();
 
     const project = window.appStore.currentProject;
     const caption = project.captions.find(c => c.id === captionId);
-    if (!caption) return;
+    if (!caption || !blockEl) return;
 
     this.trimmingState = {
       captionId,
       edge,
       startX: e.clientX,
       initialStart: caption.start,
-      initialEnd: caption.end
+      initialEnd: caption.end,
+      blockEl
     };
+
+    let rafPending = false;
+    let finalStart = caption.start;
+    let finalEnd = caption.end;
+    const projectDur = project.duration || 60;
 
     const onMouseMove = (moveEvent) => {
       if (!this.trimmingState) return;
       const deltaX = moveEvent.clientX - this.trimmingState.startX;
       const deltaTime = deltaX / this.pixelsPerSecond;
 
-      const currentCap = project.captions.find(c => c.id === this.trimmingState.captionId);
-      if (!currentCap) return;
-
       if (this.trimmingState.edge === 'left') {
-        const newStart = Math.max(0, Math.min(currentCap.end - 0.2, this.trimmingState.initialStart + deltaTime));
-        currentCap.start = Number(newStart.toFixed(2));
+        finalStart = Math.max(0, Math.min(this.trimmingState.initialEnd - 0.25, this.trimmingState.initialStart + deltaTime));
       } else {
-        const projectDur = project.duration || 60;
-        const newEnd = Math.max(currentCap.start + 0.2, Math.min(projectDur, this.trimmingState.initialEnd + deltaTime));
-        currentCap.end = Number(newEnd.toFixed(2));
+        finalEnd = Math.max(this.trimmingState.initialStart + 0.25, Math.min(projectDur, this.trimmingState.initialEnd + deltaTime));
       }
 
-      this.render();
-      if (window.editorController) {
-        window.editorController.renderCaptionOverlay();
+      if (!rafPending) {
+        rafPending = true;
+        requestAnimationFrame(() => {
+          rafPending = false;
+          if (blockEl) {
+            const leftPx = finalStart * this.pixelsPerSecond;
+            const widthPx = Math.max(20, (finalEnd - finalStart) * this.pixelsPerSecond);
+            blockEl.style.left = `${leftPx}px`;
+            blockEl.style.width = `${widthPx}px`;
+          }
+        });
       }
     };
 
     const onMouseUp = () => {
-      if (this.trimmingState) {
-        window.appStore.updateCurrentProject({ captions: project.captions });
-        this.trimmingState = null;
-      }
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
+
+      if (this.trimmingState) {
+        caption.start = Number(finalStart.toFixed(2));
+        caption.end = Number(finalEnd.toFixed(2));
+        window.appStore.updateCurrentProject({ captions: project.captions });
+        this.trimmingState = null;
+        this.render();
+        if (window.editorController) {
+          window.editorController.renderCaptionOverlay();
+        }
+      }
     };
 
     window.addEventListener('mousemove', onMouseMove);

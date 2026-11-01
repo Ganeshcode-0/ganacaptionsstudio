@@ -498,6 +498,65 @@ class EditorController {
   }
 
   /**
+   * Applies active word karaoke and highlighter styles
+   * Supports: 'color' (karaoke), 'box' (highlighter marker pill), 'glow' (neon aura), 'bounce' (elastic pop)
+   */
+  applyWordHighlight(span, isWordActive, captionToShow) {
+    if (!span) return;
+    const style = captionToShow.highlightStyle || 'color';
+    const highlight = captionToShow.highlightColor || '#ffe600';
+
+    if (isWordActive) {
+      if (style === 'box') {
+        span.className = 'word-span highlight-box active-pop';
+        span.style.background = highlight;
+        span.style.color = '#05070d';
+        span.style.borderRadius = '4px';
+        span.style.padding = '2px 7px';
+        span.style.webkitTextStroke = '0';
+        span.style.textShadow = 'none';
+        span.style.boxShadow = `0 0 14px ${highlight}`;
+        span.style.transform = 'scale(1.08)';
+      } else if (style === 'glow') {
+        span.className = 'word-span highlight-glow active-pop';
+        span.style.color = highlight;
+        span.style.background = '';
+        span.style.padding = '';
+        span.style.textShadow = `0 0 16px ${highlight}, 0 0 32px ${highlight}`;
+        span.style.transform = 'scale(1.15)';
+      } else if (style === 'bounce') {
+        span.className = 'word-span highlight-bounce active-pop';
+        span.style.color = highlight;
+        span.style.background = '';
+        span.style.padding = '';
+        span.style.textShadow = `0 4px 14px rgba(74, 222, 128, 0.6)`;
+        span.style.transform = 'scale(1.28) translateY(-3px)';
+      } else {
+        // default 'color'
+        span.className = 'word-span word-highlight active-pop';
+        span.style.color = highlight;
+        span.style.background = '';
+        span.style.padding = '';
+        span.style.textShadow = `0 0 14px ${highlight}`;
+        span.style.transform = (captionToShow.animation === 'pop' || captionToShow.animation === 'bounce') ? 'scale(1.22)' : 'scale(1.12)';
+      }
+    } else {
+      span.className = 'word-span';
+      span.style.color = '';
+      span.style.background = '';
+      span.style.padding = '';
+      span.style.transform = 'scale(1)';
+      span.style.textShadow = '';
+      span.style.boxShadow = '';
+      if (captionToShow.strokeWidth > 0) {
+        span.style.webkitTextStroke = `${captionToShow.strokeWidth}px ${captionToShow.strokeColor || '#000000'}`;
+      } else {
+        span.style.webkitTextStroke = '';
+      }
+    }
+  }
+
+  /**
    * Render the interactive caption overlay in the video preview frame
    */
   renderCaptionOverlay() {
@@ -539,17 +598,7 @@ class EditorController {
           const span = spans[idx];
           if (!span) return;
           const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
-          if (isWordActive) {
-            span.style.color = captionToShow.highlightColor || '#ffe600';
-            span.style.transform = (captionToShow.animation === 'pop' || captionToShow.animation === 'bounce') ? 'scale(1.22)' : 'scale(1.12)';
-            span.style.textShadow = `0 0 14px ${captionToShow.highlightColor || '#ffe600'}`;
-            span.className = 'word-span word-highlight active-pop';
-          } else {
-            span.style.color = '';
-            span.style.transform = 'scale(1)';
-            span.style.textShadow = '';
-            span.className = 'word-span';
-          }
+          this.applyWordHighlight(span, isWordActive, captionToShow);
         });
       }
 
@@ -596,11 +645,21 @@ class EditorController {
       capEl.style.webkitTextStroke = `${captionToShow.strokeWidth}px ${captionToShow.strokeColor || '#000000'}`;
     }
 
-    // Appearance: Shadow & Glow
-    if (captionToShow.shadowBlur > 0) {
+    // Appearance: 3D Comic Extrusion Depth or Standard Shadow
+    if (captionToShow.has3D) {
+      const depth = captionToShow.threeDDepth || 4;
+      const shadows = [];
+      for (let d = 1; d <= depth; d++) {
+        shadows.push(`${d}px ${d}px 0 #000000`);
+      }
+      shadows.push(`${depth + 2}px ${depth + 2}px 14px rgba(0,0,0,0.85)`);
+      capEl.style.textShadow = shadows.join(', ');
+    } else if (captionToShow.shadowBlur > 0) {
       const sx = captionToShow.shadowX || 0;
       const sy = captionToShow.shadowY !== undefined ? captionToShow.shadowY : 2;
       capEl.style.textShadow = `${sx}px ${sy}px ${captionToShow.shadowBlur}px ${captionToShow.shadowColor || 'rgba(0,0,0,0.8)'}`;
+    } else {
+      capEl.style.textShadow = 'none';
     }
 
     // Background Bubble
@@ -635,12 +694,8 @@ class EditorController {
         span.style.display = 'inline-block';
 
         const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
-        if (isWordActive) {
-          span.style.color = captionToShow.highlightColor || '#ffe600';
-          span.style.transform = (captionToShow.animation === 'pop' || captionToShow.animation === 'bounce') ? 'scale(1.22)' : 'scale(1.12)';
-          span.style.textShadow = `0 0 14px ${captionToShow.highlightColor || '#ffe600'}`;
-          span.className = 'word-span word-highlight active-pop';
-        }
+        this.applyWordHighlight(span, isWordActive, captionToShow);
+
         span.textContent = project.scriptMode === 'telugu'
           ? (w.text || w.word || '')
           : (w.textTenglish || (w.text && !/[a-zA-Z]/.test(w.text) ? window.transliterationEngine.toTenglish(w.text) : (w.text || w.word || '')));
@@ -1406,6 +1461,39 @@ class EditorController {
       onStyleChange('lineHeight', val);
     });
 
+    // Words-per-screen (Pacing) Buttons
+    document.querySelectorAll('[data-pacing]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-pacing]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        onStyleChange('pacing', btn.dataset.pacing);
+      });
+    });
+
+    // Highlight Effect Style Buttons
+    document.querySelectorAll('[data-highlight-style]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-highlight-style]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        onStyleChange('highlightStyle', btn.dataset.highlightStyle);
+      });
+    });
+
+    // 3D Comic Extrusion Depth Listeners
+    const threeDToggle = document.getElementById('threeDExtrusionToggle');
+    const threeDRow = document.getElementById('threeDControlsRow');
+    threeDToggle?.addEventListener('change', (e) => {
+      if (threeDRow) threeDRow.style.display = e.target.checked ? 'block' : 'none';
+      onStyleChange('has3D', e.target.checked);
+    });
+
+    document.getElementById('threeDDepthInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('threeDDepthLabel');
+      if (label) label.textContent = `${val}px`;
+      onStyleChange('threeDDepth', val);
+    });
+
     // Appearance Tab Listeners
     document.getElementById('textColorInput')?.addEventListener('input', (e) => {
       onStyleChange('color', e.target.value);
@@ -1734,11 +1822,31 @@ class EditorController {
     setVal('lineHeightInput', caption.lineHeight || 1.2);
     setLabel('lineHeightValueLabel', (caption.lineHeight || 1.2).toFixed(2));
 
+    // Pacing Buttons Active State
+    const pacingVal = caption.pacing || 'full';
+    document.querySelectorAll('[data-pacing]').forEach(b => {
+      b.classList.toggle('active', b.dataset.pacing === pacingVal);
+    });
+
     // Appearance Tab
     setVal('textColorInput', caption.color || '#ffffff');
     setLabel('textColorHex', caption.color || '#ffffff');
     setVal('highlightColorInput', caption.highlightColor || '#facc15');
     setLabel('highlightColorHex', caption.highlightColor || '#facc15');
+
+    // Highlight Style Buttons Active State
+    const hlStyle = caption.highlightStyle || 'color';
+    document.querySelectorAll('[data-highlight-style]').forEach(b => {
+      b.classList.toggle('active', b.dataset.highlightStyle === hlStyle);
+    });
+
+    // 3D Extrusion
+    const threeDToggle = document.getElementById('threeDExtrusionToggle');
+    const threeDRow = document.getElementById('threeDControlsRow');
+    if (threeDToggle) threeDToggle.checked = Boolean(caption.has3D);
+    if (threeDRow) threeDRow.style.display = caption.has3D ? 'block' : 'none';
+    setVal('threeDDepthInput', caption.threeDDepth || 4);
+    setLabel('threeDDepthLabel', `${caption.threeDDepth || 4}px`);
 
     setVal('strokeWidthInput', caption.strokeWidth || 0);
     setLabel('strokeWidthValueLabel', `${caption.strokeWidth || 0}px`);
