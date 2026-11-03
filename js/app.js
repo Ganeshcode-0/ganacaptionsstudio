@@ -711,6 +711,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const bubbleBg = s.hasBubble ? (s.bubbleColor || 'rgba(11, 15, 25, 0.88)') : 'transparent';
       const bubbleRad = s.hasBubble ? (s.bubbleRadius || 8) : 0;
       const bubblePad = s.hasBubble ? '4px 10px' : '0';
+      const hasGrad = !!s.textGradient;
+      const gradStyle = hasGrad ? `background: ${s.textGradient}; -webkit-background-clip: text; -webkit-text-fill-color: transparent;` : '';
+      const shineClass = s.shineEffect === 'jitter' ? 'caption-jitter-shine' : (s.shineEffect === 'static' ? 'caption-static-shine' : '');
 
       card.innerHTML = `
         <div class="studio-template-header">
@@ -723,8 +726,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         <div class="studio-template-preview-canvas">
           <div style="background: ${bubbleBg}; border-radius: ${bubbleRad}px; padding: ${bubblePad}; display: inline-block;">
-            <span style="font-family: ${font}; font-size: 15px; font-weight: ${weight}; color: ${color}; text-transform: ${transform}; ${strokeStyle} ${shadowStyle}">
-              Ee video <span style="color: ${highlight}; text-shadow: 0 0 10px ${highlight};">VIRAL</span>
+            <span class="${shineClass}" style="font-family: ${font}; font-size: 15px; font-weight: ${weight}; color: ${color}; text-transform: ${transform}; ${strokeStyle} ${shadowStyle} ${gradStyle}">
+              Ee video <span style="${hasGrad ? '' : `color: ${highlight}; text-shadow: 0 0 10px ${highlight};`}">VIRAL</span>
             </span>
           </div>
         </div>

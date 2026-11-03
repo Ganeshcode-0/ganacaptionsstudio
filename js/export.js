@@ -478,6 +478,18 @@ class VideoExporter {
           // Fill (highlight active word)
           if (isWordActive) {
             ctx.fillStyle = caption.highlightStyle === 'box' ? '#05070d' : (caption.highlightColor || '#ffe600');
+          } else if (caption.textGradient) {
+            const grad = ctx.createLinearGradient(0, lineY - fontSize * 0.8, 0, lineY + fontSize * 0.2);
+            if (caption.textGradient.includes('1e40af')) {
+              grad.addColorStop(0, '#ffffff');
+              grad.addColorStop(0.55, '#38bdf8');
+              grad.addColorStop(1, '#1e40af');
+            } else {
+              grad.addColorStop(0, '#ffffff');
+              grad.addColorStop(0.45, '#f97316');
+              grad.addColorStop(1, '#dc2626');
+            }
+            ctx.fillStyle = grad;
           } else {
             ctx.fillStyle = caption.color || '#ffffff';
           }
@@ -488,6 +500,17 @@ class VideoExporter {
 
         ctx.textAlign = prevAlign;
       } else {
+        // 3D Comic Depth Underlay
+        if (caption.has3D || caption.threeDExtrusion) {
+          const depth = (caption.threeDDepth || 4) * scaleFactor;
+          ctx.save();
+          ctx.fillStyle = '#000000';
+          for (let d = 1; d <= depth; d++) {
+            ctx.fillText(line, posX + d, lineY + d);
+          }
+          ctx.restore();
+        }
+
         // Full Line Rendering
         if (caption.strokeWidth > 0 && caption.strokeColor && caption.strokeColor !== 'transparent') {
           ctx.strokeStyle = caption.strokeColor;
@@ -496,7 +519,21 @@ class VideoExporter {
           ctx.strokeText(line, posX, lineY);
         }
 
-        ctx.fillStyle = caption.color || '#ffffff';
+        if (caption.textGradient) {
+          const grad = ctx.createLinearGradient(0, lineY - fontSize * 0.8, 0, lineY + fontSize * 0.2);
+          if (caption.textGradient.includes('1e40af')) {
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.55, '#38bdf8');
+            grad.addColorStop(1, '#1e40af');
+          } else {
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.45, '#f97316');
+            grad.addColorStop(1, '#dc2626');
+          }
+          ctx.fillStyle = grad;
+        } else {
+          ctx.fillStyle = caption.color || '#ffffff';
+        }
         ctx.fillText(line, posX, lineY);
       }
     });

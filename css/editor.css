@@ -1417,4 +1417,45 @@
   box-shadow: 0 0 12px rgba(139, 92, 246, 0.4);
 }
 
+/* ==========================================================================
+   PREMIERE PRO MOGRT & TXTFX SPECIAL EFFECTS (Shine, Gradients & Glint)
+   ========================================================================== */
+@keyframes premiereShineSweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.caption-jitter-shine {
+  background: linear-gradient(110deg, #ffffff 15%, #ffe600 35%, #ffffff 50%, #5fe3ee 70%, #ffffff 85%) !important;
+  background-size: 250% auto !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  animation: premiereShineSweep 2.2s linear infinite !important;
+  filter: drop-shadow(0 0 8px rgba(255, 230, 0, 0.5));
+}
+
+.caption-static-shine {
+  background: linear-gradient(135deg, #ffffff 25%, #f1f5f9 50%, #94a3b8 75%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  filter: drop-shadow(0 0 14px rgba(255, 255, 255, 0.7));
+}
+
+.caption-gradient-blue {
+  background: linear-gradient(180deg, #ffffff 0%, #38bdf8 55%, #1e40af 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+.caption-gradient-red {
+  background: linear-gradient(180deg, #ffffff 0%, #f97316 45%, #dc2626 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+
 

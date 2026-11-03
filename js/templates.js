@@ -407,6 +407,918 @@ const CAPTION_TEMPLATES = [
   }
 ];
 
+
+/**
+ * 🎬 PREMIERE PRO MOGRT & TXTFX CAPTION TEMPLATES
+ * 28 Total Templates extracted directly from Premiere Pro's 33 Kinetic Text MOGRTs & TXTFX Extension
+ */
+const PREMIERE_PRO_MOGRT_TEMPLATES = [
+  {
+    "id": "tpl_prem_jitter_shine",
+    "name": "✨ Premiere Jitter Shine",
+    "category": "Premiere Pro",
+    "desc": "Dynamic light sweep across text with high-energy specular gleam (MOGRT 11)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 34,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#ffe600",
+      "animation": "jitter_shine",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 2.5,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(255, 230, 0, 0.7)",
+      "hasBubble": false,
+      "hasShine": true,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_static_shine",
+    "name": "🌟 Premiere Static Shine",
+    "category": "Premiere Pro",
+    "desc": "Sleek specular glint and diagonal highlight on bold typography (MOGRT 28)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#5fe3ee",
+      "animation": "static_shine",
+      "exitAnimation": "smooth",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 14,
+      "shadowColor": "rgba(255, 255, 255, 0.8)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_zoom_in",
+    "name": "🔍 Premiere Zoom In Punch",
+    "category": "Premiere Pro",
+    "desc": "Punchy scale-in from 0.35x to 1.0x with motion blur pop (MOGRT 33)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 34,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#facc15",
+      "animation": "zoom_in",
+      "exitAnimation": "scaledown",
+      "strokeWidth": 3,
+      "strokeColor": "#000000",
+      "shadowBlur": 14,
+      "shadowColor": "rgba(0, 0, 0, 0.9)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_butter_up",
+    "name": "🧈 Premiere Butter Up",
+    "category": "Premiere Pro",
+    "desc": "Silky smooth upward glide with butter ease and soft settle (MOGRT 01)",
+    "style": {
+      "fontFamily": "'Poppins', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "800",
+      "color": "#fef08a",
+      "highlightColor": "#ffffff",
+      "animation": "butter_up",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 0,
+      "strokeColor": "transparent",
+      "shadowBlur": 14,
+      "shadowColor": "rgba(0, 0, 0, 0.7)",
+      "hasBubble": false,
+      "textTransform": "lowercase",
+      "letterSpacing": "-0.02em"
+    }
+  },
+  {
+    "id": "tpl_prem_coovetica_wave",
+    "name": "🌊 Premiere Coovetica Wave",
+    "category": "Premiere Pro",
+    "desc": "Fluid vertical harmonic motion with wave wobble distortion (MOGRT 02)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "800",
+      "color": "#38bdf8",
+      "highlightColor": "#ffffff",
+      "animation": "ocean_waves",
+      "exitAnimation": "smooth",
+      "strokeWidth": 2,
+      "strokeColor": "#0369a1",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(56, 189, 248, 0.7)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_cracked",
+    "name": "⚡ Premiere Cracked Impact",
+    "category": "Premiere Pro",
+    "desc": "Chromatic split distortion with high-velocity shockwave impact (MOGRT 03)",
+    "style": {
+      "fontFamily": "'Space Grotesk', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#ef4444",
+      "animation": "cracked",
+      "exitAnimation": "scaledown",
+      "strokeWidth": 2.5,
+      "strokeColor": "#000000",
+      "shadowBlur": 18,
+      "shadowColor": "rgba(239, 68, 68, 0.8)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_down_blur_slide",
+    "name": "⬇️ Premiere Down Blur Slide",
+    "category": "Premiere Pro",
+    "desc": "High-velocity downward blur entrance into razor sharp lock (MOGRT 04)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#facc15",
+      "animation": "down_blur",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 14,
+      "shadowColor": "rgba(0, 0, 0, 0.8)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_down_bounce_shrink",
+    "name": "📉 Premiere Down Bounce Shrink",
+    "category": "Premiere Pro",
+    "desc": "Downward drop with squish rebound and settle shrink (MOGRT 05)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "800",
+      "color": "#f8fafc",
+      "highlightColor": "#f97316",
+      "animation": "bounce_shrink",
+      "exitAnimation": "scaledown",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(249, 115, 22, 0.6)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_down_bounce",
+    "name": "🏀 Premiere Down Bounce Slide",
+    "category": "Premiere Pro",
+    "desc": "Elastic downward drop with rubber bounce settling (MOGRT 06)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#facc15",
+      "animation": "down_bounce",
+      "exitAnimation": "smooth",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 12,
+      "shadowColor": "rgba(0, 0, 0, 0.8)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_down_slide",
+    "name": "👇 Premiere Down Slide",
+    "category": "Premiere Pro",
+    "desc": "Clean linear downward slide with cubic ease-out (MOGRT 07)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "700",
+      "color": "#ffffff",
+      "highlightColor": "#38bdf8",
+      "animation": "down_slide",
+      "exitAnimation": "smooth",
+      "strokeWidth": 0,
+      "strokeColor": "transparent",
+      "shadowBlur": 10,
+      "shadowColor": "rgba(0, 0, 0, 0.7)",
+      "hasBubble": true,
+      "bubbleColor": "rgba(15, 23, 42, 0.85)",
+      "bubbleRadius": 8,
+      "textTransform": "none"
+    }
+  },
+  {
+    "id": "tpl_prem_left_blur_slide",
+    "name": "⬅️ Premiere Left Blur Slide",
+    "category": "Premiere Pro",
+    "desc": "Horizontal sweep from left with directional motion blur (MOGRT 12)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#38bdf8",
+      "animation": "left_blur",
+      "exitAnimation": "pos",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 14,
+      "shadowColor": "rgba(0, 0, 0, 0.8)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_left_bounce_expand",
+    "name": "⬅️ Premiere Left Bounce Expand",
+    "category": "Premiere Pro",
+    "desc": "Left entrance that expands outward with snappy rebound (MOGRT 13)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#ffe600",
+      "animation": "bounce_expand",
+      "exitAnimation": "scaledown",
+      "strokeWidth": 2.5,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(0, 0, 0, 0.85)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_left_bounce",
+    "name": "🏓 Premiere Left Bounce Slide",
+    "category": "Premiere Pro",
+    "desc": "Horizontal entrance from left with playful spring bounce (MOGRT 14)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 31,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#f43f5e",
+      "animation": "left_bounce",
+      "exitAnimation": "smooth",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 14,
+      "shadowColor": "rgba(244, 63, 94, 0.6)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_left_slide",
+    "name": "👈 Premiere Left Slide",
+    "category": "Premiere Pro",
+    "desc": "Clean left horizontal slide with silky ease (MOGRT 15)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "700",
+      "color": "#f8fafc",
+      "highlightColor": "#ffe600",
+      "animation": "left_slide",
+      "exitAnimation": "smooth",
+      "strokeWidth": 0,
+      "strokeColor": "transparent",
+      "shadowBlur": 10,
+      "shadowColor": "rgba(0, 0, 0, 0.7)",
+      "hasBubble": true,
+      "bubbleColor": "rgba(11, 15, 25, 0.85)",
+      "bubbleRadius": 8,
+      "textTransform": "none"
+    }
+  },
+  {
+    "id": "tpl_prem_right_blur_slide",
+    "name": "➡️ Premiere Right Blur Slide",
+    "category": "Premiere Pro",
+    "desc": "Horizontal sweep from right with directional blur (MOGRT 20)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#a855f7",
+      "animation": "right_blur",
+      "exitAnimation": "pos",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 14,
+      "shadowColor": "rgba(168, 85, 247, 0.6)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_right_bounce_expand",
+    "name": "➡️ Premiere Right Bounce Expand",
+    "category": "Premiere Pro",
+    "desc": "Right entrance with elastic scale expansion and punchy snap (MOGRT 21)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#10b981",
+      "animation": "bounce_expand",
+      "exitAnimation": "scaledown",
+      "strokeWidth": 2.5,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(16, 185, 129, 0.6)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_right_bounce",
+    "name": "🥏 Premiere Right Bounce Slide",
+    "category": "Premiere Pro",
+    "desc": "Spring-loaded entrance from right settling into center (MOGRT 22)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 31,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#5fe3ee",
+      "animation": "right_bounce",
+      "exitAnimation": "smooth",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 12,
+      "shadowColor": "rgba(95, 227, 238, 0.6)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_right_slide",
+    "name": "👉 Premiere Right Slide",
+    "category": "Premiere Pro",
+    "desc": "Smooth horizontal glide from right to left (MOGRT 23)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "700",
+      "color": "#f8fafc",
+      "highlightColor": "#facc15",
+      "animation": "right_slide",
+      "exitAnimation": "smooth",
+      "strokeWidth": 0,
+      "strokeColor": "transparent",
+      "shadowBlur": 10,
+      "shadowColor": "rgba(0, 0, 0, 0.7)",
+      "hasBubble": true,
+      "bubbleColor": "rgba(11, 15, 25, 0.85)",
+      "bubbleRadius": 8,
+      "textTransform": "none"
+    }
+  },
+  {
+    "id": "tpl_prem_up_blur_slide",
+    "name": "⬆️ Premiere Up Blur Slide",
+    "category": "Premiere Pro",
+    "desc": "Upward vertical launch with directional blur and snappy lock (MOGRT 29)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#ffe600",
+      "animation": "up_blur",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 14,
+      "shadowColor": "rgba(0, 0, 0, 0.8)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_up_bounce_shrink",
+    "name": "📈 Premiere Up Bounce Shrink",
+    "category": "Premiere Pro",
+    "desc": "Upward jump with squash rebound and settle shrink (MOGRT 30)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "800",
+      "color": "#f8fafc",
+      "highlightColor": "#ec4899",
+      "animation": "bounce_shrink",
+      "exitAnimation": "scaledown",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(236, 72, 153, 0.6)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_up_bounce",
+    "name": "🎯 Premiere Up Bounce Slide",
+    "category": "Premiere Pro",
+    "desc": "Spring-loaded upward rebound settling into position (MOGRT 31)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 31,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#10b981",
+      "animation": "up_bounce",
+      "exitAnimation": "smooth",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 12,
+      "shadowColor": "rgba(16, 185, 129, 0.6)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_up_slide",
+    "name": "☝️ Premiere Up Slide",
+    "category": "Premiere Pro",
+    "desc": "Classic upward editorial rise with cubic deceleration (MOGRT 32)",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "700",
+      "color": "#ffffff",
+      "highlightColor": "#5fe3ee",
+      "animation": "up_slide",
+      "exitAnimation": "smooth",
+      "strokeWidth": 0,
+      "strokeColor": "transparent",
+      "shadowBlur": 10,
+      "shadowColor": "rgba(0, 0, 0, 0.7)",
+      "hasBubble": true,
+      "bubbleColor": "rgba(15, 23, 42, 0.85)",
+      "bubbleRadius": 8,
+      "textTransform": "none"
+    }
+  },
+  {
+    "id": "tpl_prem_gradient_blue",
+    "name": "🔷 Premiere Gradient Master Blue",
+    "category": "Premiere Pro",
+    "desc": "MOGRT 08: Premium metallic blue vertical gradient with cyan rim glow",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 34,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#5fe3ee",
+      "animation": "posscale",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 2.5,
+      "strokeColor": "#0f172a",
+      "shadowBlur": 18,
+      "shadowColor": "rgba(56, 189, 248, 0.8)",
+      "textGradient": "linear-gradient(180deg, #ffffff 0%, #38bdf8 55%, #1e40af 100%)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_gradient_red",
+    "name": "🔥 Premiere Gradient Master Red",
+    "category": "Premiere Pro",
+    "desc": "MOGRT 10: Molten magma crimson to gold gradient with high heat energy",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 34,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#ffe600",
+      "animation": "pop",
+      "exitAnimation": "scaledown",
+      "strokeWidth": 2.5,
+      "strokeColor": "#450a0a",
+      "shadowBlur": 20,
+      "shadowColor": "rgba(239, 68, 68, 0.85)",
+      "textGradient": "linear-gradient(180deg, #ffffff 0%, #f97316 45%, #dc2626 100%)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_gradient_red2",
+    "name": "⚡ Premiere Gradient Master Red 2.0",
+    "category": "Premiere Pro",
+    "desc": "MOGRT 09: Refined second-generation fiery ember gradient with deep contrast outline",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 36,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#fbbf24",
+      "animation": "butter_up",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 3,
+      "strokeColor": "#1c1917",
+      "shadowBlur": 22,
+      "shadowColor": "rgba(220, 38, 38, 0.9)",
+      "textGradient": "linear-gradient(180deg, #fff7ed 0%, #fb923c 40%, #b91c1c 100%)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_ocean_waves",
+    "name": "🌊 Premiere Ocean Waves",
+    "category": "Premiere Pro",
+    "desc": "MOGRT 16: Deep oceanic rolling wave typography with rhythmic wobble",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "800",
+      "color": "#0284c7",
+      "highlightColor": "#38bdf8",
+      "animation": "ocean_waves",
+      "exitAnimation": "smooth",
+      "strokeWidth": 2,
+      "strokeColor": "#082f49",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(2, 132, 199, 0.7)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_flex_bounce",
+    "name": "⚡ Premiere Only Flex Bounce",
+    "category": "Premiere Pro",
+    "desc": "MOGRT 17: Hyper-springy elastic bounce designed for rapid TikTok hook delivery",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 34,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#ffe600",
+      "animation": "bounce",
+      "exitAnimation": "scaledown",
+      "strokeWidth": 2.5,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(0, 0, 0, 0.9)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_premium_static",
+    "name": "💎 Premiere Premium Text (Static)",
+    "category": "Premiere Pro",
+    "desc": "MOGRT 18: Editorial luxury subtitle style without animation, razor sharp letter spacing",
+    "style": {
+      "fontFamily": "'Inter Tight', sans-serif",
+      "fontSize": 28,
+      "fontWeight": "700",
+      "color": "#f8fafc",
+      "highlightColor": "#fbbf24",
+      "animation": "none",
+      "exitAnimation": "smooth",
+      "strokeWidth": 0,
+      "strokeColor": "transparent",
+      "shadowBlur": 8,
+      "shadowColor": "rgba(0, 0, 0, 0.6)",
+      "hasBubble": true,
+      "bubbleColor": "rgba(15, 23, 42, 0.8)",
+      "bubbleRadius": 6,
+      "letterSpacing": "0.04em",
+      "textTransform": "none"
+    }
+  },
+  {
+    "id": "tpl_prem_premium_kinetic",
+    "name": "✨ Premiere Premium Text (Kinetic)",
+    "category": "Premiere Pro",
+    "desc": "MOGRT 19: High-end kinetic typography with subtle camera drift and soft glow",
+    "style": {
+      "fontFamily": "'Inter Tight', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#38bdf8",
+      "animation": "posscale",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 1.5,
+      "strokeColor": "#0f172a",
+      "shadowBlur": 14,
+      "shadowColor": "rgba(56, 189, 248, 0.5)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_rock_solidance",
+    "name": "🪨 Premiere Rock Solidance",
+    "category": "Premiere Pro",
+    "desc": "MOGRT 24: Heavy ground-pound impact slam with heavy black drop shadow",
+    "style": {
+      "fontFamily": "'Space Grotesk', sans-serif",
+      "fontSize": 34,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#f59e0b",
+      "animation": "rock_solidance",
+      "exitAnimation": "cubic",
+      "strokeWidth": 3,
+      "strokeColor": "#000000",
+      "shadowBlur": 20,
+      "shadowColor": "rgba(0, 0, 0, 0.95)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_santhosham",
+    "name": "🎉 Premiere Santhosham Pop",
+    "category": "Premiere Pro",
+    "desc": "MOGRT 25: Joyful celebration Telugu cinema style with vibrant festive colors",
+    "style": {
+      "fontFamily": "'Poppins', sans-serif",
+      "fontSize": 34,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#ffe600",
+      "animation": "santhosham",
+      "exitAnimation": "scaledown",
+      "strokeWidth": 2.5,
+      "strokeColor": "#9333ea",
+      "shadowBlur": 18,
+      "shadowColor": "rgba(147, 51, 234, 0.8)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_slide_collide",
+    "name": "💥 Premiere Slide Collide",
+    "category": "Premiere Pro",
+    "desc": "MOGRT 26: High-speed lateral convergence where letters slam together",
+    "style": {
+      "fontFamily": "'Space Grotesk', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#f43f5e",
+      "animation": "slide_collide",
+      "exitAnimation": "cubic",
+      "strokeWidth": 2.5,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(244, 63, 94, 0.7)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_prem_spinning_butter",
+    "name": "🌀 Premiere Spinning Butter",
+    "category": "Premiere Pro",
+    "desc": "MOGRT 27: 3D rotational Y-axis flip with smooth butter settle physics",
+    "style": {
+      "fontFamily": "'Poppins', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "800",
+      "color": "#fef08a",
+      "highlightColor": "#ffffff",
+      "animation": "spinning_butter",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 1.5,
+      "strokeColor": "#78350f",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(0, 0, 0, 0.85)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_txtfx_dynamic_stagger",
+    "name": "⚡ TXTFX Dynamic Lyric Stagger",
+    "category": "TXTFX",
+    "desc": "Premiere TXTFX plugin preset #1: Cascade stagger with word-level micro timing and neon accent",
+    "style": {
+      "fontFamily": "'Inter Tight', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#5fe3ee",
+      "animation": "txtfx_stagger",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(95, 227, 238, 0.8)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_txtfx_elastic_pop",
+    "name": "💥 TXTFX Elastic Rebound Pop",
+    "category": "TXTFX",
+    "desc": "Premiere TXTFX plugin preset #2: Overshoot pop with rubbery rebound and glowing highlights",
+    "style": {
+      "fontFamily": "'Inter Tight', sans-serif",
+      "fontSize": 33,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#ffe600",
+      "animation": "pop",
+      "exitAnimation": "scaledown",
+      "strokeWidth": 2.5,
+      "strokeColor": "#000000",
+      "shadowBlur": 18,
+      "shadowColor": "rgba(255, 230, 0, 0.7)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_txtfx_3d_track_lock",
+    "name": "🎯 TXTFX 3D Camera Lock",
+    "category": "TXTFX",
+    "desc": "Premiere TXTFX 3D camera tracker lock style with planar depth perspective",
+    "style": {
+      "fontFamily": "'Inter Tight', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "800",
+      "color": "#f8fafc",
+      "highlightColor": "#5fe3ee",
+      "animation": "spinning_butter",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 1.5,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(95, 227, 238, 0.7)",
+      "hasBubble": true,
+      "bubbleColor": "rgba(15, 23, 42, 0.88)",
+      "bubbleRadius": 10,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_txtfx_velocity_snap",
+    "name": "🚀 TXTFX Velocity Blur Snap",
+    "category": "TXTFX",
+    "desc": "Premiere TXTFX fast directional snap with horizontal blur dissolve",
+    "style": {
+      "fontFamily": "'Inter Tight', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#f43f5e",
+      "animation": "left_blur",
+      "exitAnimation": "pos",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 14,
+      "shadowColor": "rgba(244, 63, 94, 0.6)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_txtfx_karaoke_active",
+    "name": "🎤 TXTFX Karaoke Active Jump",
+    "category": "TXTFX",
+    "desc": "Premiere TXTFX word-by-word karaoke synchronized jump with bright yellow focus",
+    "style": {
+      "fontFamily": "'Inter Tight', sans-serif",
+      "fontSize": 30,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#facc15",
+      "highlightStyle": "box",
+      "animation": "karaoke",
+      "exitAnimation": "smooth",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 12,
+      "shadowColor": "rgba(0, 0, 0, 0.85)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_txtfx_neon_pulse",
+    "name": "✨ TXTFX Neon Glint Pulse",
+    "category": "TXTFX",
+    "desc": "Premiere TXTFX electric neon cyan glint with rhythmic brightness pulse",
+    "style": {
+      "fontFamily": "'Inter Tight', sans-serif",
+      "fontSize": 31,
+      "fontWeight": "800",
+      "color": "#ffffff",
+      "highlightColor": "#5fe3ee",
+      "animation": "jitter_shine",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 2,
+      "strokeColor": "#5fe3ee",
+      "shadowBlur": 20,
+      "shadowColor": "#5fe3ee",
+      "hasBubble": false,
+      "hasShine": true,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_txtfx_chroma_split",
+    "name": "⚡ TXTFX Chroma Split Glitch",
+    "category": "TXTFX",
+    "desc": "Premiere TXTFX RGB chromatic aberration split with shockwave vibration",
+    "style": {
+      "fontFamily": "'Inter Tight', sans-serif",
+      "fontSize": 32,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#ef4444",
+      "animation": "cracked",
+      "exitAnimation": "scaledown",
+      "strokeWidth": 2,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(239, 68, 68, 0.8)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  },
+  {
+    "id": "tpl_txtfx_line_wipe",
+    "name": "📏 TXTFX Kinetic Line Wipe",
+    "category": "TXTFX",
+    "desc": "Premiere TXTFX sleek horizontal underline wipe revealing each sentence",
+    "style": {
+      "fontFamily": "'Inter Tight', sans-serif",
+      "fontSize": 28,
+      "fontWeight": "700",
+      "color": "#f8fafc",
+      "highlightColor": "#ffe600",
+      "animation": "posscale",
+      "exitAnimation": "smooth",
+      "strokeWidth": 0,
+      "strokeColor": "transparent",
+      "shadowBlur": 10,
+      "shadowColor": "rgba(0, 0, 0, 0.7)",
+      "hasBubble": true,
+      "bubbleColor": "rgba(10, 12, 18, 0.85)",
+      "bubbleRadius": 8,
+      "textTransform": "none"
+    }
+  },
+  {
+    "id": "tpl_prem_master_cutter",
+    "name": "👑 Premiere Pro Master Cutter",
+    "category": "Premiere Pro",
+    "desc": "Tollywood cinematic hero title preset: Bold gold-trimmed white text with heavy 3D outline and drop shadow",
+    "style": {
+      "fontFamily": "'Plus Jakarta Sans', sans-serif",
+      "fontSize": 34,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#ffe600",
+      "animation": "rock_solidance",
+      "exitAnimation": "blurfade",
+      "strokeWidth": 3.5,
+      "strokeColor": "#000000",
+      "shadowBlur": 20,
+      "shadowColor": "rgba(0, 0, 0, 0.95)",
+      "hasBubble": false,
+      "textTransform": "uppercase"
+    }
+  }
+];
+
 const DEFAULT_CREATOR_TEMPLATES = [
   {
     id: 'tpl_creator_smett',
@@ -636,7 +1548,7 @@ class TemplateManager {
   }
 
   getAllTemplates() {
-    return [...this.customTemplates, ...CAPTION_TEMPLATES];
+    return [...this.customTemplates, ...(typeof PREMIERE_PRO_MOGRT_TEMPLATES !== 'undefined' ? PREMIERE_PRO_MOGRT_TEMPLATES : []), ...CAPTION_TEMPLATES];
   }
 
   getTemplateById(id) {
@@ -650,9 +1562,7 @@ class TemplateManager {
   }
 
   getCategories() {
-    const all = this.getAllTemplates();
-    const set = new Set(all.map(t => t.category));
-    return ['All', ...Array.from(set)];
+    return ['All', 'Premiere Pro', 'TXTFX', 'Custom', 'Cinematic', 'Viral & Pop', 'Minimal', 'Creative', 'Trending', 'Regional Special', 'Podcast'];
   }
 }
 

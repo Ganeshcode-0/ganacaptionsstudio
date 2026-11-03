@@ -68,6 +68,253 @@ const GANA_MOTION = {
           e: this.ease.ov,
           d: 500
         };
+      // --- PREMIERE PRO MOGRT & TXTFX ANIMATIONS ---
+      case 'butter_up':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 45px)) scale(0.92)' },
+            { opacity: 0.85, transform: 'translate(-50%, calc(-50% - 4px)) scale(1.02)', offset: 0.7 },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          d: 480
+        };
+      case 'jitter_shine':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 20px)) scale(0.85)', filter: 'brightness(1.8) drop-shadow(0 0 16px #fff)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1.05)', filter: 'brightness(1.3) drop-shadow(0 0 12px #ffe600)', offset: 0.6 },
+            { transform: 'translate(-50%, -50%) scale(1)', filter: 'brightness(1)' }
+          ],
+          e: this.ease.ov,
+          d: 520
+        };
+      case 'static_shine':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.9)', filter: 'drop-shadow(0 0 20px rgba(255,255,255,0.9))' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', filter: 'drop-shadow(0 0 4px rgba(255,255,255,0.3))' }
+          ],
+          e: this.ease.c3,
+          d: 450
+        };
+      case 'zoom_in':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.35)', filter: 'blur(8px)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1.08)', filter: 'blur(0px)', offset: 0.65 },
+            { transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 460
+        };
+      case 'down_blur':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% - 60px))', filter: 'blur(10px)' },
+            { opacity: 1, transform: 'translate(-50%, -50%)', filter: 'blur(0px)' }
+          ],
+          e: this.ease.c3,
+          d: 440
+        };
+      case 'up_blur':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 60px))', filter: 'blur(10px)' },
+            { opacity: 1, transform: 'translate(-50%, -50%)', filter: 'blur(0px)' }
+          ],
+          e: this.ease.c3,
+          d: 440
+        };
+      case 'left_blur':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(calc(-50% - 70px), -50%)', filter: 'blur(10px)' },
+            { opacity: 1, transform: 'translate(-50%, -50%)', filter: 'blur(0px)' }
+          ],
+          e: this.ease.c3,
+          d: 440
+        };
+      case 'right_blur':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(calc(-50% + 70px), -50%)', filter: 'blur(10px)' },
+            { opacity: 1, transform: 'translate(-50%, -50%)', filter: 'blur(0px)' }
+          ],
+          e: this.ease.c3,
+          d: 440
+        };
+      case 'bounce_shrink':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% - 50px)) scale(1.3)' },
+            { opacity: 1, transform: 'translate(-50%, calc(-50% + 8px)) scale(0.92)', offset: 0.6 },
+            { transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 500
+        };
+      case 'bounce_expand':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 40px)) scale(0.7)' },
+            { opacity: 1, transform: 'translate(-50%, calc(-50% - 8px)) scale(1.15)', offset: 0.6 },
+            { transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 500
+        };
+      case 'ocean_waves':
+      case 'wave':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 30px)) rotate(-4deg)' },
+            { opacity: 0.85, transform: 'translate(-50%, calc(-50% - 10px)) rotate(3deg)', offset: 0.45 },
+            { transform: 'translate(-50%, calc(-50% + 5px)) rotate(-2deg)', offset: 0.75 },
+            { opacity: 1, transform: 'translate(-50%, -50%) rotate(0deg)' }
+          ],
+          e: 'ease-out',
+          d: 580
+        };
+      case 'spinning_butter':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 40px)) perspective(600px) rotateY(-45deg) scale(0.8)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) perspective(600px) rotateY(0deg) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 520
+        };
+      case 'rock_solidance':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% - 90px)) scale(1.4)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 0.6 },
+            { transform: 'translate(-50%, calc(-50% - 6px)) scale(1.03)', offset: 0.75 },
+            { transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          d: 480
+        };
+      case 'cracked':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.7) skewX(-15deg)', filter: 'drop-shadow(-4px 0 #ef4444) drop-shadow(4px 0 #38bdf8)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1.08) skewX(8deg)', offset: 0.5 },
+            { transform: 'translate(-50%, -50%) scale(1) skewX(0deg)', filter: 'none' }
+          ],
+          e: 'ease-out',
+          d: 460
+        };
+      case 'slide_collide':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(1.3) letter-spacing(0.2em)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(0.95) letter-spacing(-0.04em)', offset: 0.65 },
+            { transform: 'translate(-50%, -50%) scale(1) letter-spacing(normal)' }
+          ],
+          e: this.ease.ov,
+          d: 520
+        };
+      case 'santhosham':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 50px)) scale(0.6)' },
+            { opacity: 1, transform: 'translate(-50%, calc(-50% - 15px)) scale(1.2)', offset: 0.55 },
+            { transform: 'translate(-50%, calc(-50% + 5px)) scale(0.95)', offset: 0.8 },
+            { transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 540
+        };
+      case 'txtfx_stagger':
+      case 'txtfx_elastic':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 35px)) scale(0.85)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+          d: 450
+        };
+      case 'none':
+        return null;
+      case 'down_slide':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% - 50px))' },
+            { opacity: 1, transform: 'translate(-50%, -50%)' }
+          ],
+          e: this.ease.c3,
+          d: 420
+        };
+      case 'up_slide':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 50px))' },
+            { opacity: 1, transform: 'translate(-50%, -50%)' }
+          ],
+          e: this.ease.c3,
+          d: 420
+        };
+      case 'left_slide':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(calc(-50% - 60px), -50%)' },
+            { opacity: 1, transform: 'translate(-50%, -50%)' }
+          ],
+          e: this.ease.c3,
+          d: 420
+        };
+      case 'right_slide':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(calc(-50% + 60px), -50%)' },
+            { opacity: 1, transform: 'translate(-50%, -50%)' }
+          ],
+          e: this.ease.c3,
+          d: 420
+        };
+      case 'down_bounce':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% - 60px)) scale(1.15)' },
+            { opacity: 1, transform: 'translate(-50%, calc(-50% + 8px)) scale(0.95)', offset: 0.65 },
+            { transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 500
+        };
+      case 'up_bounce':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 60px)) scale(0.85)' },
+            { opacity: 1, transform: 'translate(-50%, calc(-50% - 10px)) scale(1.1)', offset: 0.65 },
+            { transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 500
+        };
+      case 'left_bounce':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(calc(-50% - 60px), -50%) scale(0.85)' },
+            { opacity: 1, transform: 'translate(calc(-50% + 10px), -50%) scale(1.08)', offset: 0.65 },
+            { transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 500
+        };
+      case 'right_bounce':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(calc(-50% + 60px), -50%) scale(0.85)' },
+            { opacity: 1, transform: 'translate(calc(-50% - 10px), -50%) scale(1.08)', offset: 0.65 },
+            { transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: this.ease.ov,
+          d: 500
+        };
       case 'ovpsr':
       default:
         return {
@@ -634,11 +881,29 @@ class EditorController {
     capEl.style.fontFamily = captionToShow.fontFamily || "'Plus Jakarta Sans', sans-serif";
     capEl.style.fontSize = `${captionToShow.fontSize || 28}px`;
     capEl.style.fontWeight = captionToShow.fontWeight || '800';
-    capEl.style.color = captionToShow.color || '#ffffff';
     capEl.style.textTransform = captionToShow.textTransform || 'none';
     if (captionToShow.letterSpacing) capEl.style.letterSpacing = captionToShow.letterSpacing;
     if (captionToShow.lineHeight) capEl.style.lineHeight = captionToShow.lineHeight;
     if (captionToShow.opacity !== undefined) capEl.style.opacity = captionToShow.opacity;
+
+    // Fill: Gradient or Solid Color
+    if (captionToShow.textGradient) {
+      capEl.style.background = captionToShow.textGradient;
+      capEl.style.webkitBackgroundClip = 'text';
+      capEl.style.webkitTextFillColor = 'transparent';
+    } else {
+      capEl.style.background = 'transparent';
+      capEl.style.webkitBackgroundClip = 'unset';
+      capEl.style.webkitTextFillColor = 'unset';
+      capEl.style.color = captionToShow.color || '#ffffff';
+    }
+
+    // Specular Gleam & Shine FX
+    if (captionToShow.hasShine || captionToShow.animation === 'jitter_shine') {
+      capEl.classList.add('caption-jitter-shine');
+    } else if (captionToShow.animation === 'static_shine') {
+      capEl.classList.add('caption-static-shine');
+    }
 
     // Appearance: Stroke
     if (captionToShow.strokeWidth > 0) {
@@ -876,7 +1141,9 @@ class EditorController {
       { strokeWidth: 0, strokeColor: 'transparent', name: 'No Stroke' },
       { strokeWidth: 1.5, strokeColor: '#000000', name: 'Thin 1.5px' },
       { strokeWidth: 3, strokeColor: '#000000', name: 'Viral Bold 3px' },
+      { strokeWidth: 3.5, strokeColor: '#000000', name: 'Premiere Pro MOGRT 3.5px' },
       { strokeWidth: 5, strokeColor: '#000000', name: 'Sticker 5px' },
+      { strokeWidth: 2, strokeColor: '#fbbf24', name: 'Gold Bronze 2px' },
       { strokeWidth: 2, strokeColor: '#5fe3ee', name: 'Neon Cyan' },
       { strokeWidth: 2.5, strokeColor: '#ffe600', name: 'Neon Yellow' }
     ];
@@ -893,9 +1160,11 @@ class EditorController {
       { shadowBlur: 0, shadowColor: 'transparent', shadowX: 0, shadowY: 0, name: 'No Shadow' },
       { shadowBlur: 14, shadowColor: 'rgba(0,0,0,0.7)', shadowX: 0, shadowY: 3, name: 'Cinema Diffuse' },
       { shadowBlur: 20, shadowColor: 'rgba(0,0,0,0.95)', shadowX: 0, shadowY: 6, name: 'Deep Drop' },
+      { shadowBlur: 16, shadowColor: 'rgba(0,0,0,0.9)', shadowX: 0, shadowY: 5, name: 'Premiere Drop 16px' },
       { shadowBlur: 18, shadowColor: '#ffe600', shadowX: 0, shadowY: 0, name: 'Yellow Glow' },
       { shadowBlur: 20, shadowColor: '#5fe3ee', shadowX: 0, shadowY: 0, name: 'Cyan Aura' },
-      { shadowBlur: 8, shadowColor: 'rgba(0,0,0,0.9)', shadowX: 4, shadowY: 4, name: '3D Offset' }
+      { shadowBlur: 20, shadowColor: '#10b981', shadowX: 0, shadowY: 0, name: 'Emerald Wealth Glow' },
+      { shadowBlur: 8, shadowColor: 'rgba(0,0,0,0.9)', shadowX: 4, shadowY: 4, has3D: true, name: '3D Comic Extrusion' }
     ];
 
     const currentBlur = caption.shadowBlur || 0;
@@ -906,12 +1175,13 @@ class EditorController {
       shadowBlur: next.shadowBlur,
       shadowColor: next.shadowColor,
       shadowX: next.shadowX,
-      shadowY: next.shadowY
+      shadowY: next.shadowY,
+      has3D: !!next.has3D
     }, `Shadow: ${next.name}`);
   }
 
   cycleAnimation(caption) {
-    const animPresets = ['ovpsr', 'ovps', 'pop', 'bounce', 'posscale', 'karaoke', 'fade'];
+    const animPresets = ['ovpsr', 'ovps', 'butter_up', 'jitter_shine', 'static_shine', 'zoom_in', 'down_blur', 'up_blur', 'left_blur', 'bounce_shrink', 'ocean_waves', 'spinning_butter', 'rock_solidance', 'cracked', 'slide_collide', 'santhosham', 'txtfx_stagger', 'pop', 'bounce', 'posscale', 'karaoke', 'fade'];
     const current = caption.animation || 'ovpsr';
     let nextIdx = (animPresets.indexOf(current) + 1) % animPresets.length;
     const next = animPresets[nextIdx];
@@ -1731,15 +2001,18 @@ class EditorController {
           const color = btn.dataset.color;
           this.applyCaptionPreset({ strokeWidth: width, strokeColor: color }, `Stroke: ${width}px outline`);
         } else if (type === 'shadow') {
-          const blur = Number(btn.dataset.blur);
-          const color = btn.dataset.color;
+          const blur = Number(btn.dataset.blur || 0);
+          const color = btn.dataset.color || 'rgba(0,0,0,0.8)';
           const x = Number(btn.dataset.x || 0);
           const y = Number(btn.dataset.y !== undefined ? btn.dataset.y : 2);
-          this.applyCaptionPreset({ shadowBlur: blur, shadowColor: color, shadowX: x, shadowY: y }, `Shadow: ${blur ? blur + 'px glow' : 'none'}`);
+          const is3D = btn.dataset.is3d === 'true';
+          const hasShine = btn.dataset.shine === 'true';
+          this.applyCaptionPreset({ shadowBlur: blur, shadowColor: color, shadowX: x, shadowY: y, has3D: is3D, hasShine: hasShine }, `Shadow: ${blur ? blur + 'px glow' : (is3D ? '3D Comic' : (hasShine ? 'Specular Shine' : 'none'))}`);
         } else if (type === 'colorTheme') {
           const base = btn.dataset.base;
           const highlight = btn.dataset.highlight;
-          this.applyCaptionPreset({ color: base, highlightColor: highlight }, 'Color Palette Applied ✨');
+          const gradient = btn.dataset.gradient || null;
+          this.applyCaptionPreset({ color: base, highlightColor: highlight, textGradient: gradient }, 'Color Palette Applied ✨');
         }
       });
     });
