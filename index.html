@@ -64,7 +64,7 @@
 
     <div class="app-header-right">
       <button class="btn btn-primary btn-sm glow-btn header-auto-caption-btn" id="toolbarAutoCaptionsBtn" title="Generate AI Captions with Google Gemini 2.0 or Sarvam">✨ Auto Captions</button>
-      <button class="btn btn-secondary btn-sm" id="toolbarTemplatesBtn" title="Browse 15+ creator caption presets">🎨 Templates <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 1px 4px; margin-left: 2px;">15+</span></button>
+      <button class="btn btn-secondary btn-sm" id="toolbarTemplatesBtn" title="Browse 66+ creator caption presets">🎨 Templates <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 1px 4px; margin-left: 2px;">66+</span></button>
       <button class="btn btn-ghost btn-sm api-status-pill" id="headerAiStatusBtn" title="Speech AI Status (Gemini & Sarvam)">🟢 AI: Ready</button>
       <button class="btn btn-secondary btn-sm" id="navCreateBtn" title="Upload a new video file">📂 Upload Video</button>
       <button class="btn btn-ghost btn-sm" id="toolbarImportSubtitlesBtn" title="Import subtitle file (.SRT or .VTT)">📥 Import SRT</button>
@@ -89,7 +89,7 @@
           <div class="sidebar-tabs">
             <button class="sidebar-tab-btn auto-tab-highlight" data-tab="tabAutoCaptions" title="Automated AI Captions">✨ Auto Captions</button>
             <button class="sidebar-tab-btn active" data-tab="tabCaptions" title="Transcript & Word Timing">📝 Captions</button>
-            <button class="sidebar-tab-btn" data-tab="tabTemplates" title="15+ Creator Styles">🎨 Templates</button>
+            <button class="sidebar-tab-btn" data-tab="tabTemplates" title="66+ Creator & Premiere MOGRT Styles">🎨 Templates</button>
             <button class="sidebar-tab-btn" data-tab="tabEffectsSidebar" title="Motion, Stroke, Shadow & Colors">⚡ Show Options</button>
             <button class="sidebar-tab-btn" data-tab="tabText" title="Add Text Layers">🔤 Text</button>
             <button class="sidebar-tab-btn" data-tab="tabMedia" title="Video File & Details">🎬 Media</button>
@@ -254,11 +254,11 @@
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
               <div>
                 <span style="font-size: 0.8rem; font-weight: 800; color: #fff; text-transform: uppercase;">Templates</span>
-                <span class="badge badge-cyan" style="font-size: 0.65rem; margin-left: 4px;" id="templateCountBadge">15+</span>
+                <span class="badge badge-cyan" style="font-size: 0.65rem; margin-left: 4px;" id="templateCountBadge">66+</span>
               </div>
               <div style="display: flex; gap: 4px;">
                 <button class="btn btn-secondary btn-sm" id="saveActiveAsTemplateBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Save selected caption style as a reusable template">+ Save Style</button>
-                <button class="btn btn-ghost btn-sm" id="openImportTemplatesModalBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Import or paste your 6 caption templates">📥 Import</button>
+                <button class="btn btn-ghost btn-sm" id="openImportTemplatesModalBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Import or paste your caption templates">📥 Import</button>
               </div>
             </div>
 
@@ -271,6 +271,10 @@
               <button class="template-pill-btn" data-filter="Cinematic">Cinematic</button>
               <button class="template-pill-btn" data-filter="Viral & Pop">Viral & Pop</button>
               <button class="template-pill-btn" data-filter="Minimal">Minimal</button>
+              <button class="template-pill-btn" data-filter="Creative">Creative</button>
+              <button class="template-pill-btn" data-filter="Trending">Trending</button>
+              <button class="template-pill-btn" data-filter="Regional Special">Regional</button>
+              <button class="template-pill-btn" data-filter="Podcast">Podcast</button>
             </div>
 
             <div id="sidebarTemplateGrid"></div>
