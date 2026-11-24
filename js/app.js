@@ -49,6 +49,94 @@ document.addEventListener('DOMContentLoaded', async () => {
     uploadModal.classList.remove('active');
   });
 
+  // ==========================================
+  // DIRECT VIDEO UPLOAD SYSTEM (In-Frame, HUD, Toolbar & Auto-Captions)
+  // ==========================================
+  const directVideoInput = document.getElementById('directVideoFileInput');
+  const previewEmptyDropzone = document.getElementById('previewEmptyDropzone');
+
+  window.loadVideoFileDirectly = function(file) {
+    if (!file || !file.type.startsWith('video/')) {
+      window.showToast('Please select a valid video file (.mp4, .webm, .mov)', 'error');
+      return;
+    }
+
+    const url = URL.createObjectURL(file);
+    let project = window.appStore.currentProject;
+    if (!project) {
+      project = {
+        id: 'proj_' + Date.now(),
+        title: file.name.replace(/\.[^/.]+$/, ""),
+        aspectRatio: '9:16',
+        captions: []
+      };
+      window.appStore.projects.unshift(project);
+    }
+
+    project.videoSrc = url;
+    project.videoFile = file;
+    project.videoBlob = file;
+    project.videoFileName = file.name;
+    project.title = file.name.replace(/\.[^/.]+$/, "");
+
+    const tempVid = document.createElement('video');
+    tempVid.preload = 'metadata';
+    tempVid.src = url;
+    tempVid.onloadedmetadata = () => {
+      const duration = tempVid.duration || 12;
+      project.duration = duration;
+      window.appStore.updateCurrentProject({
+        videoSrc: url,
+        videoFile: file,
+        videoBlob: file,
+        videoFileName: file.name,
+        duration: duration
+      });
+
+      // Update UI elements in Auto Captions panel
+      const nameEl = document.getElementById('autoCaptionVideoName');
+      const metaEl = document.getElementById('autoCaptionVideoMeta');
+      const badgeEl = document.getElementById('autoCaptionSourceBadge');
+      if (nameEl) nameEl.textContent = file.name;
+      if (metaEl) metaEl.textContent = `${duration.toFixed(1)}s • ${(file.size / (1024*1024)).toFixed(1)} MB`;
+      if (badgeEl) {
+        badgeEl.textContent = '🟢 Ready to Transcribe';
+        badgeEl.style.background = 'rgba(34,197,94,0.15)';
+        badgeEl.style.color = '#22c55e';
+      }
+
+      const mediaNameEl = document.getElementById('mediaFileName');
+      const mediaMetaEl = document.getElementById('mediaFileMeta');
+      if (mediaNameEl) mediaNameEl.textContent = file.name;
+      if (mediaMetaEl) mediaMetaEl.textContent = `Size: ${(file.size / (1024 * 1024)).toFixed(1)} MB | Format: ${file.type || 'video'}`;
+
+      // Hide in-frame empty dropzone
+      const dropzoneOverlay = document.getElementById('previewEmptyDropzone');
+      if (dropzoneOverlay) dropzoneOverlay.style.display = 'none';
+
+      window.editorController.loadProject(project);
+      window.showToast(`Loaded video: "${file.name}" 🎬 Click "✨ Generate Auto Captions" to transcribe!`);
+    };
+  };
+
+  directVideoInput?.addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) {
+      window.loadVideoFileDirectly(e.target.files[0]);
+    }
+  });
+
+  previewEmptyDropzone?.addEventListener('click', () => {
+    directVideoInput?.click();
+  });
+
+  document.getElementById('hudUploadVideoBtn')?.addEventListener('click', () => {
+    directVideoInput?.click();
+  });
+
+  document.getElementById('autoCaptionUploadDirectBtn')?.addEventListener('click', () => {
+    directVideoInput?.click();
+  });
+
   // Direct Drag & Drop of Video files onto the Preview Frame
   const previewFrame = document.getElementById('previewFrame');
   previewFrame?.addEventListener('dragover', (e) => {
@@ -67,15 +155,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
       if (file.type.startsWith('video/')) {
-        const url = URL.createObjectURL(file);
-        const project = window.appStore.currentProject;
-        if (project) {
-          project.videoSrc = url;
-          project.videoFileName = file.name;
-          window.appStore.updateCurrentProject({ videoSrc: url, videoFileName: file.name });
-          window.editorController.loadProject(project);
-          window.showToast(`Loaded video: ${file.name} 🎬`);
-        }
+        window.loadVideoFileDirectly(file);
       } else {
         window.showToast('Please drop a valid MP4 or WebM video file', 'error');
       }
@@ -715,6 +795,69 @@ document.addEventListener('DOMContentLoaded', async () => {
       const gradStyle = hasGrad ? `background: ${s.textGradient}; -webkit-background-clip: text; -webkit-text-fill-color: transparent;` : '';
       const shineClass = s.shineEffect === 'jitter' ? 'caption-jitter-shine' : (s.shineEffect === 'static' ? 'caption-static-shine' : '');
 
+      let previewHtml = '';
+      if (tpl.id === 'gana_editorial_italic') {
+        previewHtml = `
+          <div style="display:flex; flex-direction:column; align-items:center; line-height:1.1;">
+            <span style="font-family:'Inter',sans-serif; font-size:11px; font-weight:500; color:#f3ede2; letter-spacing:0.04em;">you are not</span>
+            <span style="font-family:'Instrument Serif',serif; font-style:italic; font-size:26px; font-weight:400; color:#ffffff; line-height:0.95; letter-spacing:-0.02em; text-shadow:0 4px 18px rgba(0,0,0,0.5);">late</span>
+          </div>
+        `;
+      } else if (tpl.id === 'gana_cinematic_kinetic') {
+        previewHtml = `
+          <div style="display:flex; flex-direction:column; align-items:center; line-height:1.02;">
+            <span style="font-family:'Poppins',sans-serif; font-size:11px; font-weight:800; color:#f3ede2; text-transform:lowercase;">you are not</span>
+            <span style="font-family:'Poppins',sans-serif; font-size:22px; font-weight:900; color:#ffffff; text-transform:lowercase; letter-spacing:-0.05em; text-shadow:0 2px 14px rgba(0,0,0,0.5);">late</span>
+          </div>
+        `;
+      } else if (tpl.id === 'gana_mask_rise') {
+        previewHtml = `
+          <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:0 8px;">
+            <span style="font-family:'JetBrains Mono',monospace; font-size:9px; font-weight:500; color:rgba(255,255,255,0.85); background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.22); border-radius:9999px; padding:2px 6px; display:inline-flex; align-items:center; gap:4px;">
+              <span style="width:5px; height:5px; border-radius:50%; background:#6366f1; box-shadow:0 0 6px #6366f1;"></span>
+              01 · HIGHLIGHT
+            </span>
+            <span style="font-family:'Inter',sans-serif; font-size:14px; font-weight:800; color:#ffffff; letter-spacing:-0.05em;">
+              STOPPING <span style="background:linear-gradient(90deg,#6366f1,#22d3ee); -webkit-background-clip:text; -webkit-text-fill-color:transparent; border-bottom:2px solid #6366f1;">YOU</span>
+            </span>
+          </div>
+        `;
+      } else if (tpl.id === 'gana_command_bar') {
+        previewHtml = `
+          <div style="background:rgba(16,18,26,0.85); border:1px solid rgba(255,255,255,0.15); border-radius:10px; padding:6px 10px; box-shadow:0 4px 14px rgba(0,0,0,0.4); width:85%; margin:0 auto;">
+            <div style="display:flex; justify-content:space-between; font-family:'JetBrains Mono',monospace; font-size:8px; color:rgba(255,255,255,0.5); margin-bottom:4px;">
+              <span>⌘ K</span><span>captions</span>
+            </div>
+            <div style="font-family:'Inter',sans-serif; font-size:12px; font-weight:600; color:#fff; display:flex; align-items:center; gap:4px;">
+              <span>the</span>
+              <span style="background:rgba(99,102,241,0.25); border:1px solid rgba(99,102,241,0.6); padding:1px 5px; border-radius:4px; color:#fff; font-size:11px;">secret</span>
+              <span style="width:2px; height:12px; background:#6366f1; display:inline-block; animation:cmdCaretBlink 1s infinite;"></span>
+            </div>
+          </div>
+        `;
+      } else if (tpl.id === 'gana_metric_counter') {
+        previewHtml = `
+          <div style="display:flex; flex-direction:column; align-items:center; gap:3px;">
+            <span style="font-family:'JetBrains Mono',monospace; font-size:8px; font-weight:500; color:rgba(255,255,255,0.65); letter-spacing:0.08em;">GROWTH METRIC</span>
+            <div style="display:flex; align-items:baseline; gap:2px;">
+              <span style="font-family:'Inter',sans-serif; font-size:22px; font-weight:800; color:#fff; line-height:1;">+120%</span>
+            </div>
+            <svg width="60" height="12" viewBox="0 0 100 30" style="overflow:visible;">
+              <path d="M0 26 C12 24 18 20 28 21 S44 12 56 13 S76 6 100 3" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round"/>
+              <circle cx="100" cy="3" r="4" fill="#a3e635"/>
+            </svg>
+          </div>
+        `;
+      } else {
+        previewHtml = `
+          <div style="background: ${bubbleBg}; border-radius: ${bubbleRad}px; padding: ${bubblePad}; display: inline-block;">
+            <span class="${shineClass}" style="font-family: ${font}; font-size: 15px; font-weight: ${weight}; color: ${color}; text-transform: ${transform}; ${strokeStyle} ${shadowStyle} ${gradStyle}">
+              Ee video <span style="${hasGrad ? '' : `color: ${highlight}; text-shadow: 0 0 10px ${highlight};`}">VIRAL</span>
+            </span>
+          </div>
+        `;
+      }
+
       card.innerHTML = `
         <div class="studio-template-header">
           <span class="studio-template-name">${tpl.name}</span>
@@ -725,11 +868,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         </div>
 
         <div class="studio-template-preview-canvas">
-          <div style="background: ${bubbleBg}; border-radius: ${bubbleRad}px; padding: ${bubblePad}; display: inline-block;">
-            <span class="${shineClass}" style="font-family: ${font}; font-size: 15px; font-weight: ${weight}; color: ${color}; text-transform: ${transform}; ${strokeStyle} ${shadowStyle} ${gradStyle}">
-              Ee video <span style="${hasGrad ? '' : `color: ${highlight}; text-shadow: 0 0 10px ${highlight};`}">VIRAL</span>
-            </span>
-          </div>
+          ${previewHtml}
         </div>
 
         <div class="studio-template-desc">${tpl.desc || 'High-retention creator caption aesthetic'}</div>
@@ -944,23 +1083,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   function applyAutoEmojisToCaptions(captions) {
     if (!captions || !Array.isArray(captions)) return;
     captions.forEach(cap => {
-      let text = cap.textTenglish || cap.text || '';
+      let text = cap.text || '';
+      let matchedEmoji = null;
       VIRAL_EMOJI_RULES.forEach(m => {
         if (m.regex.test(text) && !text.includes(m.emoji)) {
           text = text.replace(m.regex, `$& ${m.emoji}`);
+          matchedEmoji = m.emoji;
         }
       });
-      cap.textTenglish = text;
-      if (cap.words && cap.words.length > 0) {
-        const splitWords = text.split(/\s+/);
-        const totalDur = cap.end - cap.start;
-        const dur = totalDur / splitWords.length;
-        cap.words = splitWords.map((w, i) => ({
-          text: w,
-          textTenglish: w,
-          start: cap.start + i * dur,
-          end: cap.start + (i + 1) * dur
-        }));
+      cap.text = text;
+      if (cap.textTenglish) {
+        VIRAL_EMOJI_RULES.forEach(m => {
+          if (m.regex.test(cap.textTenglish) && !cap.textTenglish.includes(m.emoji)) {
+            cap.textTenglish = cap.textTenglish.replace(m.regex, `$& ${m.emoji}`);
+          }
+        });
+      }
+      // Preserve AI word timestamps! Append emoji to the matching word or last word without erasing timestamps
+      if (matchedEmoji && cap.words && cap.words.length > 0) {
+        const lastWord = cap.words[cap.words.length - 1];
+        if (lastWord && !lastWord.text.includes(matchedEmoji)) {
+          lastWord.text += ` ${matchedEmoji}`;
+          if (lastWord.textTenglish) lastWord.textTenglish += ` ${matchedEmoji}`;
+        }
       }
     });
   }
@@ -1172,7 +1317,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const lang = document.getElementById('autoCaptionLangSelect')?.value || 'telugu';
     const provider = document.getElementById('autoCaptionProviderSelect')?.value || 'gemini';
     const activeTplCard = document.querySelector('.auto-tpl-card.active');
-    const tplId = activeTplCard ? activeTplCard.dataset.tplId : 'tpl_creator_smett';
+    const tplId = activeTplCard ? activeTplCard.dataset.tplId : 'gana_editorial_italic';
     const selectedTpl = window.templateManager.getTemplateById(tplId);
     const pacingMode = document.querySelector('.auto-pacing-btn.active')?.dataset.pacing || 'single';
     const autoEmoji = document.getElementById('autoCaptionEmojiCheck')?.checked;
@@ -1185,7 +1330,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const genBtn = document.getElementById('generateAutoCaptionsBtn');
 
     // If no video file is attached yet, prompt user
-    if (!project.videoFile && !project.videoSrc) {
+    const mediaSource = project.videoFile || project.videoBlob;
+    if (!mediaSource && (!project.videoSrc || !project.videoSrc.startsWith('blob:'))) {
+      window.showToast('Please upload a video file first to transcribe real audio!', 'warning');
       const pick = confirm('No video file loaded yet. Would you like to select a video file now to transcribe?');
       if (pick) {
         document.getElementById('videoFileInput')?.click();
@@ -1203,21 +1350,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
 
     try {
-      setProgress(20, '🎧 Step 1: Extracting Audio...', 'Extracting 16kHz speech track from video...');
+      setProgress(20, '🎧 Step 1: Extracting Audio...', 'Preparing media audio track...');
       
       let audioBlob;
-      if (project.videoFile) {
-        audioBlob = await window.audioExtractor.extractAudio(project.videoFile, (p, m) => {
+      if (mediaSource) {
+        audioBlob = await window.audioExtractor.extractAudio(mediaSource, (p, m) => {
           setProgress(20 + Math.round(p * 0.2), '🎧 Step 1: Extracting Audio...', m);
         });
-      } else {
-        // Sample audio tone for virtual canvas reel
-        const actx = new (window.AudioContext || window.webkitAudioContext)();
-        const buf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
-        audioBlob = new Blob([new Uint8Array(1024)], { type: 'audio/wav' });
+      } else if (project.videoSrc && project.videoSrc.startsWith('blob:')) {
+        try {
+          const blobResp = await fetch(project.videoSrc);
+          const blobData = await blobResp.blob();
+          audioBlob = await window.audioExtractor.extractAudio(blobData, (p, m) => {
+            setProgress(20 + Math.round(p * 0.2), '🎧 Step 1: Extracting Audio...', m);
+          });
+        } catch (blobErr) {
+          console.warn('Fetch videoSrc blob failed:', blobErr);
+        }
       }
 
-      const providerLabel = provider === 'gemini' ? 'Google Gemini 2.0 Flash' : 'Sarvam AI';
+      if (!audioBlob) {
+        throw new Error('No video file loaded. Please click "Upload Video" to select your video file first.');
+      }
+
+      const providerLabel = provider === 'gemini' ? 'Google Gemini 3.5 Flash' : 'Sarvam AI';
       setProgress(50, `🤖 Step 2: Transcribing with ${providerLabel}...`, `Transcribing speech and generating word-level timings...`);
 
       const captions = await window.transcriptionService.transcribeAudio({
@@ -1390,7 +1546,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           duration: 12.0,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
-          scriptMode: 'tenglish',
+          scriptMode: 'original',
           captions: [
             {
               id: 'cap_demo_1',

@@ -58,6 +58,8 @@ class ProjectStore {
         const blob = await window.localDatabase.getVideoBlob(this.currentProject.id);
         if (blob) {
           this.currentProject.videoSrc = URL.createObjectURL(blob);
+          this.currentProject.videoFile = blob;
+          this.currentProject.videoBlob = blob;
         }
       } catch (err) {
         console.warn('Error loading video blob from IndexedDB:', err);
@@ -83,13 +85,15 @@ class ProjectStore {
       id: projectId,
       title: title || 'Untitled Caption Project',
       aspectRatio: aspectRatio || '9:16',
+      videoFile: videoFile || null,
+      videoBlob: videoFile || null,
       videoSrc: videoSrc || null,
       videoFileName: videoFile ? videoFile.name : null,
       videoFileSize: videoFile ? videoFile.size : null,
       duration: duration || 0,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      scriptMode: language === 'telugu' ? 'telugu' : 'tenglish',
+      scriptMode: 'original',
       captions: [] // Starts empty for real user editing
     };
 

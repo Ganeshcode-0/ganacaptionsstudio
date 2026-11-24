@@ -67,7 +67,7 @@
       <button class="btn btn-primary btn-sm glow-btn header-auto-caption-btn" id="toolbarAutoCaptionsBtn" title="Generate AI Captions with Google Gemini 3.5 or Sarvam">✨ Auto Captions</button>
       <button class="btn btn-secondary btn-sm" id="toolbarTemplatesBtn" title="Browse 66+ Creator &amp; Premiere MOGRT Styles">🎨 Templates <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 1px 4px; margin-left: 2px;">66+</span></button>
       <button class="btn btn-ghost btn-sm api-status-pill" id="headerAiStatusBtn" title="Speech AI Status (Gemini & Sarvam)">🟢 AI: Ready</button>
-      <button class="btn btn-secondary btn-sm" id="navCreateBtn" title="Upload a new video file">📂 Upload Video</button>
+      <button class="btn btn-primary btn-sm glow-btn" id="navCreateBtn" style="background: var(--accent-cyan); color: #000; font-weight: 800; border: none; box-shadow: 0 0 16px rgba(95,227,238,0.4);" title="Upload a new video file from your computer">📂 Upload Video</button>
       <button class="btn btn-ghost btn-sm" id="toolbarImportSubtitlesBtn" title="Import subtitle file (.SRT or .VTT)">📥 Import SRT</button>
       <input type="file" id="subtitlesFileInput" accept=".srt,.vtt" style="display: none;">
       <button class="btn btn-ghost btn-sm" id="toolbarExportSrtBtn" title="Download SubRip .SRT subtitle file">📤 Export SRT</button>
@@ -118,11 +118,14 @@
               <div style="display: flex; align-items: center; gap: 8px;">
                 <div style="font-size: 1.4rem;">🎬</div>
                 <div style="flex: 1; overflow: hidden;">
-                  <div style="font-size: 0.8rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" id="autoCaptionVideoName">Gana Creator Reel</div>
-                  <div style="font-size: 0.7rem; color: var(--text-muted);" id="autoCaptionVideoMeta">12.0s • High Fidelity Audio</div>
+                  <div style="font-size: 0.8rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" id="autoCaptionVideoName">No Video Loaded Yet</div>
+                  <div style="font-size: 0.7rem; color: var(--text-muted);" id="autoCaptionVideoMeta">Upload a video to transcribe</div>
                 </div>
                 <button class="btn btn-ghost btn-sm" id="autoCaptionChangeVideoBtn" style="font-size: 0.7rem; padding: 2px 6px;">Change</button>
               </div>
+              <button type="button" class="btn btn-primary btn-sm glow-btn" id="autoCaptionUploadDirectBtn" style="width: 100%; margin-top: 10px; font-weight: 800; background: var(--accent-cyan); color: #000; border: none; padding: 8px; font-size: 0.78rem;">
+                📂 Upload Video (MP4 / WebM)
+              </button>
             </div>
 
             <!-- 2. Language Selection -->
@@ -723,6 +726,8 @@
           <div class="preview-viewport">
             <!-- Viewport Top HUD Controls -->
             <div class="viewport-hud">
+              <button class="hud-btn" id="hudUploadVideoBtn" style="background: rgba(95,227,238,0.18); border-color: rgba(95,227,238,0.5); color: var(--accent-cyan); font-weight: 800;" title="Upload or Replace Video File">📂 Upload Video</button>
+              <input type="file" id="directVideoFileInput" accept="video/*,.mp4,.webm,.mov" style="display: none;">
               <button class="hud-btn" id="hudMuteBtn" title="Toggle Sound / Mute (M)">🔊 Sound: ON</button>
               <button class="hud-btn" id="hudAttachAudioBtn" title="Attach / Replace separate Audio Track (.mp3, .m4a, .wav)">🎵 Add Audio</button>
               <input type="file" id="audioTrackFileInput" accept="audio/*,.mp3,.m4a,.wav,.aac" style="display: none;">
@@ -734,6 +739,20 @@
             <div class="preview-frame ratio-9-16" id="previewFrame">
               <video id="mainVideoPlayer" class="video-player" playsinline></video>
               <div id="captionOverlayLayer" class="caption-overlay-layer"></div>
+
+              <!-- In-Frame Upload Video Dropzone & CTA (Visible when no video is loaded or to replace) -->
+              <div id="previewEmptyDropzone" class="preview-empty-dropzone" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: radial-gradient(circle at center, rgba(30,30,42,0.95), rgba(12,12,18,0.98)); border: 2px dashed rgba(95,227,238,0.45); border-radius: 12px; padding: 24px; text-align: center; cursor: pointer; z-index: 25; transition: all 0.25s;">
+                <div style="width: 72px; height: 72px; border-radius: 50%; background: rgba(95,227,238,0.12); border: 1.5px solid rgba(95,227,238,0.35); color: var(--accent-cyan); display: flex; align-items: center; justify-content: center; font-size: 32px; box-shadow: 0 0 24px rgba(95,227,238,0.25);">
+                  🎬
+                </div>
+                <div>
+                  <h3 style="font-size: 1.05rem; font-weight: 800; color: #ffffff; margin: 0 0 6px;">Upload Video to Caption</h3>
+                  <p style="font-size: 0.76rem; color: #a1a1aa; margin: 0; line-height: 1.5;">Click anywhere here or drag &amp; drop your<br><strong style="color: #5fe3ee;">MP4, WebM, or MOV</strong> file</p>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm glow-btn" style="pointer-events: none; padding: 9px 22px; font-weight: 800; font-size: 0.82rem; background: var(--accent-cyan); color: #000; border: none; box-shadow: 0 0 16px rgba(95,227,238,0.4);">
+                  + Select Video File ➔
+                </button>
+              </div>
               
               <!-- Magnetic Alignment & Safe Area Guides Layer -->
               <div id="editorGuidesLayer" class="editor-guides-layer">

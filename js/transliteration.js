@@ -170,18 +170,22 @@ class TransliterationEngine {
   }
 
   /**
-   * Returns text matching the current script mode: 'telugu', 'tenglish', or 'english'
+   * Returns text matching the current script mode: 'original', 'telugu', 'english', or 'tenglish'
    */
-  getCaptionText(caption, scriptMode = 'tenglish') {
+  getCaptionText(caption, scriptMode = 'original') {
     if (!caption) return '';
-    if (scriptMode === 'telugu') {
+    if (scriptMode === 'original') {
+      // 100% original verbatim text as transcribed
       return caption.text || caption.textTenglish || '';
-    } else if (scriptMode === 'english' && caption.textEnglish) {
-      return caption.textEnglish;
-    } else {
-      // Tenglish default
+    } else if (scriptMode === 'telugu') {
+      return caption.text || caption.textTenglish || '';
+    } else if (scriptMode === 'english') {
+      return caption.textEnglish || caption.text || '';
+    } else if (scriptMode === 'tenglish') {
+      // Romanized Tenglish
       return caption.textTenglish || this.toTenglish(caption.text) || caption.text;
     }
+    return caption.text || caption.textTenglish || '';
   }
 }
 

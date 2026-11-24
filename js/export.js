@@ -99,21 +99,30 @@ class VideoExporter {
     const canvasStream = canvas.captureStream(30);
     const combinedTracks = [...canvasStream.getVideoTracks()];
 
-    // Capture original audio from video element if present
+    // Capture original audio from video element if present (cached to prevent InvalidStateError on repeated exports)
     if (hasRealVideo) {
       try {
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        const sourceNode = audioCtx.createMediaElementSource(video);
-        const destNode = audioCtx.createMediaStreamDestination();
-        sourceNode.connect(destNode);
-        sourceNode.connect(audioCtx.destination);
-
-        const audioTrack = destNode.stream.getAudioTracks()[0];
+        if (!video._exportAudioNode) {
+          const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const sourceNode = audioCtx.createMediaElementSource(video);
+          const destNode = audioCtx.createMediaStreamDestination();
+          sourceNode.connect(destNode);
+          sourceNode.connect(audioCtx.destination);
+          video._exportAudioNode = { audioCtx, sourceNode, destNode };
+        }
+        if (video._exportAudioNode.audioCtx.state === 'suspended') {
+          await video._exportAudioNode.audioCtx.resume();
+        }
+        const audioTrack = video._exportAudioNode.destNode.stream.getAudioTracks()[0];
         if (audioTrack) {
           combinedTracks.push(audioTrack);
         }
       } catch (audioErr) {
-        console.warn('Audio capture notice:', audioErr);
+        console.warn('Audio node capture notice, attempting fallback capture:', audioErr);
+        if (video.captureStream) {
+          const directTrack = video.captureStream().getAudioTracks()[0];
+          if (directTrack) combinedTracks.push(directTrack);
+        }
       }
     }
 
@@ -282,11 +291,27 @@ class VideoExporter {
   }
 
   renderCaptionToCanvas(ctx, caption, curTime, scriptMode, canvasWidth, canvasHeight) {
+    const templateId = window.templateManager ? window.templateManager.resolveTemplateId(caption) : 'gana_editorial_italic';
+    const isPremium = [
+      'gana_editorial_italic',
+      'gana_cinematic_kinetic',
+      'gana_mask_rise',
+      'gana_command_bar',
+      'gana_metric_counter'
+    ].includes(templateId);
+
+    if (isPremium) {
+      this.renderPremiumTemplateToCanvas(ctx, caption, templateId, curTime, scriptMode, canvasWidth, canvasHeight);
+      return;
+    }
+
     let displayText = caption.text || '';
-    if (scriptMode === 'tenglish') {
-      displayText = caption.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(caption.text) : caption.text);
+    if (scriptMode === 'original' || scriptMode === 'telugu') {
+      displayText = caption.text || caption.textTenglish || '';
     } else if (scriptMode === 'english') {
-      displayText = caption.text;
+      displayText = caption.textEnglish || caption.text || '';
+    } else if (scriptMode === 'tenglish') {
+      displayText = caption.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(caption.text) : caption.text);
     }
 
     if (!displayText.trim()) return;
@@ -421,7 +446,7 @@ class VideoExporter {
     // Render Text Lines
     let wordIdxCounter = 0;
     const hasWordTiming = caption.words && caption.words.length > 0 && 
-      (caption.animation === 'karaoke' || caption.animation === 'pop' || caption.animation === 'bounce');
+      (caption.animation === 'karaoke' || caption.animation === 'pop' || caption.animation === 'bounce' || Boolean(caption.highlightColor) || Boolean(caption.highlightStyle));
 
     lines.forEach((line, lineIdx) => {
       const lineY = startY + (lineIdx * lineHeight);
@@ -569,6 +594,548 @@ class VideoExporter {
     ctx.textBaseline = 'middle';
     ctx.fillText(text, x + boxWidth / 2, y + boxHeight / 2);
     ctx.restore();
+  }
+
+  /**
+   * Render the 5 Official Premium Caption Templates on HTML5 Canvas
+   */
+  renderPremiumTemplateToCanvas(ctx, caption, templateId, curTime, scriptMode, canvasWidth, canvasHeight) {
+    if (!caption) return;
+    const cqw = canvasWidth / 100;
+    const phrase = window.templateManager.splitCaptionIntoPhrase(caption, scriptMode);
+    const isTelugu = phrase.isTelugu;
+
+    // Motion calculations (Entrance & Exit)
+    let animAlpha = 1.0;
+    let animOffsetY = 0;
+
+    const timeSinceStart = curTime - caption.start;
+    const entDur = 0.50;
+    if (timeSinceStart >= 0 && timeSinceStart < entDur) {
+      const p = Math.max(0, Math.min(1, timeSinceStart / entDur));
+      const easeOut = 1 - Math.pow(1 - p, 3);
+      animAlpha = easeOut;
+      animOffsetY = (1 - easeOut) * 10 * (cqw / 7.2);
+    }
+
+    const timeUntilEnd = caption.end - curTime;
+    const exitDur = 0.35;
+    if (timeUntilEnd >= 0 && timeUntilEnd < exitDur) {
+      const pExit = Math.max(0, Math.min(1, timeUntilEnd / exitDur));
+      animAlpha *= pExit;
+      if ('filter' in ctx) {
+        ctx.filter = `blur(${((1 - pExit) * 3).toFixed(1)}px)`;
+      }
+    }
+
+    ctx.save();
+    ctx.globalAlpha = animAlpha;
+
+    if (templateId === 'gana_editorial_italic') {
+      this.renderEditorialItalicToCanvas(ctx, caption, phrase, isTelugu, curTime, cqw, canvasWidth, canvasHeight, animOffsetY);
+    } else if (templateId === 'gana_cinematic_kinetic') {
+      this.renderCinematicKineticToCanvas(ctx, caption, phrase, isTelugu, curTime, cqw, canvasWidth, canvasHeight, animOffsetY);
+    } else if (templateId === 'gana_mask_rise') {
+      this.renderMaskRiseToCanvas(ctx, caption, phrase, isTelugu, curTime, cqw, canvasWidth, canvasHeight, animOffsetY);
+    } else if (templateId === 'gana_command_bar') {
+      this.renderCommandBarToCanvas(ctx, caption, phrase, isTelugu, curTime, cqw, canvasWidth, canvasHeight, animOffsetY);
+    } else if (templateId === 'gana_metric_counter') {
+      this.renderMetricCounterToCanvas(ctx, caption, phrase, isTelugu, curTime, cqw, canvasWidth, canvasHeight, animOffsetY);
+    }
+
+    ctx.restore();
+  }
+
+  renderEditorialItalicToCanvas(ctx, caption, phrase, isTelugu, curTime, cqw, canvasWidth, canvasHeight, animOffsetY) {
+    const centerX = (caption.x !== undefined ? caption.x / 100 : 0.5) * canvasWidth;
+    const centerY = (caption.y !== undefined ? caption.y / 100 : 0.5) * canvasHeight + animOffsetY;
+    const gap = 1.0 * cqw;
+
+    const beforeFontSize = 4.8 * cqw;
+    const keywordFontSize = isTelugu ? 16 * cqw : 25 * cqw;
+    const afterFontSize = 4.8 * cqw;
+
+    const beforeH = phrase.beforeText ? beforeFontSize * 1.3 : 0;
+    const kwH = keywordFontSize * 0.95;
+    const afterH = phrase.afterText ? afterFontSize * 1.3 : 0;
+    const totalH = beforeH + (beforeH ? gap : 0) + kwH + (afterH ? gap : 0);
+
+    let curY = centerY - (totalH / 2);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+
+    // Before Line
+    if (phrase.beforeText) {
+      ctx.font = `500 ${beforeFontSize}px ${isTelugu ? "'Noto Sans Telugu'" : "'Inter'"}, sans-serif`;
+      ctx.fillStyle = '#f3ede2';
+      ctx.shadowColor = 'rgba(0,0,0,0.35)';
+      ctx.shadowBlur = 14 * (cqw / 7.2);
+      ctx.shadowOffsetY = 1 * (cqw / 7.2);
+      ctx.fillText(phrase.beforeText, centerX, curY);
+      curY += beforeH + gap;
+    }
+
+    // Keyword
+    ctx.font = `${isTelugu ? '800' : 'italic 400'} ${keywordFontSize}px ${isTelugu ? "'Noto Sans Telugu'" : "'Instrument Serif'"}, ${isTelugu ? 'sans-serif' : 'serif'}`;
+    ctx.fillStyle = caption.keywordColor || '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur = 30 * (cqw / 7.2);
+    ctx.shadowOffsetY = 4 * (cqw / 7.2);
+    ctx.fillText(phrase.keywordText, centerX, curY);
+    curY += kwH + gap;
+
+    // After Line
+    if (phrase.afterText) {
+      ctx.font = `500 ${afterFontSize}px ${isTelugu ? "'Noto Sans Telugu'" : "'Inter'"}, sans-serif`;
+      ctx.fillStyle = '#f3ede2';
+      ctx.shadowColor = 'rgba(0,0,0,0.35)';
+      ctx.shadowBlur = 14 * (cqw / 7.2);
+      ctx.shadowOffsetY = 1 * (cqw / 7.2);
+      ctx.fillText(phrase.afterText, centerX, curY);
+    }
+  }
+
+  renderCinematicKineticToCanvas(ctx, caption, phrase, isTelugu, curTime, cqw, canvasWidth, canvasHeight, animOffsetY) {
+    const allCaps = (window.appStore.currentProject && window.appStore.currentProject.captions) || [];
+    const phraseIndex = allCaps.findIndex(c => c.id === caption.id);
+    const cycle = (phraseIndex >= 0 ? phraseIndex : 0) % 4;
+
+    let anchorX = 0.5 * canvasWidth;
+    let anchorY = 0.36 * canvasHeight;
+    let align = 'center';
+
+    if (cycle === 0) {
+      anchorX = 0.5 * canvasWidth;
+      anchorY = 0.36 * canvasHeight;
+      align = 'center';
+    } else if (cycle === 1) {
+      anchorX = 7 * cqw;
+      anchorY = canvasHeight - (0.20 * canvasHeight);
+      align = 'left';
+    } else if (cycle === 2) {
+      anchorX = canvasWidth - (7 * cqw);
+      anchorY = 0.18 * canvasHeight;
+      align = 'right';
+    } else if (cycle === 3) {
+      anchorX = 0.5 * canvasWidth;
+      anchorY = 0.46 * canvasHeight;
+      align = 'center';
+    }
+
+    const beforeFontSize = 5.2 * cqw;
+    const keywordFontSize = 15 * cqw;
+    const afterFontSize = 5.2 * cqw;
+    const gap = 0.8 * cqw;
+
+    const beforeStr = isTelugu ? phrase.beforeText : phrase.beforeText.toLowerCase();
+    const kwStr = isTelugu ? phrase.keywordText : phrase.keywordText.toLowerCase();
+    const afterStr = isTelugu ? phrase.afterText : phrase.afterText.toLowerCase();
+
+    const beforeH = beforeStr ? beforeFontSize * 1.1 : 0;
+    const kwH = keywordFontSize * 1.02;
+    const afterH = afterStr ? afterFontSize * 1.1 : 0;
+    const totalH = beforeH + (beforeH ? gap : 0) + kwH + (afterH ? gap : 0);
+
+    let curY = (cycle === 1) ? (anchorY - totalH + animOffsetY) : (anchorY - (totalH / 2) + animOffsetY);
+
+    ctx.textAlign = align;
+    ctx.textBaseline = 'top';
+
+    // Before Line
+    if (beforeStr) {
+      ctx.font = `800 ${beforeFontSize}px ${isTelugu ? "'Noto Sans Telugu'" : "'Poppins'"}, sans-serif`;
+      ctx.fillStyle = '#f3ede2';
+      ctx.shadowColor = 'rgba(0,0,0,0.35)';
+      ctx.shadowBlur = 12 * (cqw / 7.2);
+      ctx.shadowOffsetY = 2 * (cqw / 7.2);
+      ctx.fillText(beforeStr, anchorX, curY);
+      curY += beforeH + gap;
+    }
+
+    // Keyword
+    ctx.font = `${isTelugu ? '800' : '900'} ${keywordFontSize}px ${isTelugu ? "'Noto Sans Telugu'" : "'Poppins'"}, sans-serif`;
+    ctx.fillStyle = caption.keywordColor || '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+    ctx.shadowBlur = 14 * (cqw / 7.2);
+    ctx.shadowOffsetY = 2 * (cqw / 7.2);
+    ctx.fillText(kwStr, anchorX, curY);
+    curY += kwH + gap;
+
+    // After Line
+    if (afterStr) {
+      ctx.font = `800 ${afterFontSize}px ${isTelugu ? "'Noto Sans Telugu'" : "'Poppins'"}, sans-serif`;
+      ctx.fillStyle = '#f3ede2';
+      ctx.shadowColor = 'rgba(0,0,0,0.35)';
+      ctx.shadowBlur = 12 * (cqw / 7.2);
+      ctx.shadowOffsetY = 2 * (cqw / 7.2);
+      ctx.fillText(afterStr, anchorX, curY);
+    }
+  }
+
+  renderMaskRiseToCanvas(ctx, caption, phrase, isTelugu, curTime, cqw, canvasWidth, canvasHeight, animOffsetY) {
+    const { accent0, accent1 } = window.templateManager.getPaletteColors(caption.accent || 'indigo');
+    const leftX = 8 * cqw;
+    const topY = (caption.y !== undefined ? caption.y / 100 : 0.48) * canvasHeight - (10 * cqw) + animOffsetY;
+
+    // Eyebrow Pill
+    const allCaps = (window.appStore.currentProject && window.appStore.currentProject.captions) || [];
+    const capIdx = allCaps.findIndex(c => c.id === caption.id);
+    const label = caption.eyebrowText || `${String(capIdx >= 0 ? capIdx + 1 : 1).padStart(2, '0')} · INSIGHT`;
+
+    const eyebrowFont = `500 ${2.5 * cqw}px 'JetBrains Mono', monospace`;
+    ctx.font = eyebrowFont;
+    const textW = ctx.measureText(label).width;
+    const dotSize = 1.5 * cqw;
+    const pillPadX = 2.8 * cqw;
+    const pillPadY = 1.1 * cqw;
+    const gap = 1.2 * cqw;
+    const pillW = pillPadX * 2 + dotSize + gap + textW;
+    const pillH = 2.5 * cqw + pillPadY * 2;
+
+    // Pill background
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    this.drawRoundedRect(ctx, leftX, topY, pillW, pillH, pillH / 2);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Dot
+    const dotCenterX = leftX + pillPadX + (dotSize / 2);
+    const dotCenterY = topY + (pillH / 2);
+    ctx.beginPath();
+    ctx.arc(dotCenterX, dotCenterY, dotSize / 2, 0, Math.PI * 2);
+    ctx.fillStyle = accent0;
+    ctx.shadowColor = accent0;
+    ctx.shadowBlur = 1.6 * cqw;
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+
+    // Label
+    ctx.font = eyebrowFont;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, dotCenterX + (dotSize / 2) + gap, dotCenterY);
+
+    // Headline
+    const headlineY = topY + pillH + (3.4 * cqw);
+    const fontSize = 10.5 * cqw;
+    const font = `800 ${fontSize}px ${isTelugu ? "'Noto Sans Telugu'" : "'Inter'"}, sans-serif`;
+    ctx.font = font;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+
+    const maxW = canvasWidth - (16 * cqw);
+    const spaceW = ctx.measureText(' ').width;
+    let curX = leftX;
+    let curLineY = headlineY;
+
+    phrase.words.forEach(w => {
+      const isKw = (w === phrase.keyword || (phrase.keyword && w.text === phrase.keyword.text));
+      const wordW = ctx.measureText(w.text).width;
+
+      if (curX + wordW > leftX + maxW && curX > leftX) {
+        curX = leftX;
+        curLineY += fontSize * 1.08;
+      }
+
+      if (isKw) {
+        const grad = ctx.createLinearGradient(curX, curLineY, curX + wordW, curLineY);
+        grad.addColorStop(0, accent0);
+        grad.addColorStop(1, accent1);
+
+        ctx.fillStyle = grad;
+        ctx.shadowColor = 'rgba(0,0,0,0.4)';
+        ctx.shadowBlur = 1.6 * cqw;
+        ctx.shadowOffsetY = 0.6 * cqw;
+        ctx.fillText(w.text, curX, curLineY);
+
+        // Underline
+        const lineH = Math.max(3, 0.07 * fontSize);
+        const lineY = curLineY + fontSize * 1.02;
+        ctx.fillStyle = grad;
+        this.drawRoundedRect(ctx, curX, lineY, wordW, lineH, lineH / 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0,0,0,0.4)';
+        ctx.shadowBlur = 1.6 * cqw;
+        ctx.shadowOffsetY = 0.6 * cqw;
+        ctx.fillText(w.text, curX, curLineY);
+      }
+
+      curX += wordW + spaceW;
+    });
+  }
+
+  renderCommandBarToCanvas(ctx, caption, phrase, isTelugu, curTime, cqw, canvasWidth, canvasHeight, animOffsetY) {
+    const { accent0, accent1 } = window.templateManager.getPaletteColors(caption.accent || 'indigo');
+    const rgb = window.templateManager.hexToRgb(accent0);
+
+    const barX = 6 * cqw;
+    const barW = canvasWidth - (12 * cqw);
+    const barRadius = 4.4 * cqw;
+    const padX = 4 * cqw;
+    const padY = 3.6 * cqw;
+
+    const headerH = 2.4 * cqw + 2.8 * cqw;
+    const fontSize = 6.4 * cqw;
+    const lineH = fontSize * 1.45;
+
+    // Measure text lines
+    ctx.font = `600 ${fontSize}px ${isTelugu ? "'Noto Sans Telugu'" : "'Inter'"}, sans-serif`;
+    const spaceW = ctx.measureText(' ').width;
+    const maxTextW = barW - (padX * 2);
+
+    const lines = [];
+    let curLine = [];
+    let curLineWidth = 0;
+
+    phrase.words.forEach(w => {
+      const isKw = (w === phrase.keyword || (phrase.keyword && w.text === phrase.keyword.text));
+      let wordW = ctx.measureText(w.text).width;
+      if (isKw) wordW += (0.8 * fontSize); // chip padding + dot
+
+      if (curLineWidth + wordW > maxTextW && curLine.length > 0) {
+        lines.push(curLine);
+        curLine = [{ ...w, isKw, wordW }];
+        curLineWidth = wordW;
+      } else {
+        curLine.push({ ...w, isKw, wordW });
+        curLineWidth += wordW + spaceW;
+      }
+    });
+    if (curLine.length > 0) lines.push(curLine);
+
+    const textBlockH = Math.max(9 * cqw, lines.length * lineH);
+    const footerH = 3 * cqw + 2.4 * cqw + 2.4 * cqw;
+    const barH = padY + headerH + textBlockH + footerH + padY;
+    const barY = (caption.y !== undefined ? caption.y / 100 : 0.5) * canvasHeight - (barH / 2) + animOffsetY;
+
+    // Draw Bar
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 9 * cqw;
+    ctx.shadowOffsetY = 3 * cqw;
+    ctx.fillStyle = 'rgba(16, 18, 26, 0.88)';
+    this.drawRoundedRect(ctx, barX, barY, barW, barH, barRadius);
+    ctx.fill();
+    ctx.shadowColor = 'transparent';
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Header
+    const kbdFont = `500 ${2.4 * cqw}px 'JetBrains Mono', monospace`;
+    ctx.font = kbdFont;
+    const kbdText = '⌘ K';
+    const kbdTextW = ctx.measureText(kbdText).width;
+    const kbdW = kbdTextW + (3.2 * cqw);
+    const kbdH = 2.4 * cqw + (1.2 * cqw);
+    const kbdX = barX + padX;
+    const kbdY = barY + padY;
+
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    this.drawRoundedRect(ctx, kbdX, kbdY, kbdW, kbdH, 1.2 * cqw);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(kbdText, kbdX + kbdW / 2, kbdY + kbdH / 2);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillText('captions', barX + barW - padX, kbdY + kbdH / 2);
+
+    // Text Lines
+    let textY = barY + padY + headerH;
+    ctx.font = `600 ${fontSize}px ${isTelugu ? "'Noto Sans Telugu'" : "'Inter'"}, sans-serif`;
+    ctx.textBaseline = 'middle';
+
+    let lastX = barX + padX;
+    let lastY = textY;
+
+    lines.forEach((lineItems, lIdx) => {
+      let lineX = barX + padX;
+      const lineCenterY = textY + (lIdx * lineH) + (lineH / 2);
+
+      lineItems.forEach(item => {
+        if (item.isKw) {
+          const chipPadX = 0.4 * fontSize;
+          const chipW = item.wordW;
+          const chipH = fontSize * 1.25;
+          const chipY = lineCenterY - (chipH / 2);
+
+          ctx.fillStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.22)`;
+          this.drawRoundedRect(ctx, lineX, chipY, chipW, chipH, 0.36 * fontSize);
+          ctx.fill();
+
+          ctx.strokeStyle = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.65)`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          // Dot
+          const dotRadius = 0.17 * fontSize;
+          const dotCenterX = lineX + chipPadX + dotRadius;
+          ctx.beginPath();
+          ctx.arc(dotCenterX, lineCenterY, dotRadius, 0, Math.PI * 2);
+          ctx.fillStyle = accent0;
+          ctx.fill();
+
+          // Text
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(item.text, dotCenterX + dotRadius + (0.25 * fontSize), lineCenterY);
+
+          lineX += chipW + spaceW;
+        } else {
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(item.text, lineX, lineCenterY);
+          lineX += item.wordW + spaceW;
+        }
+        lastX = lineX;
+        lastY = lineCenterY;
+      });
+    });
+
+    // Blinking Caret
+    if (Math.floor(curTime * 2) % 2 === 0) {
+      ctx.fillStyle = accent0;
+      ctx.fillRect(lastX, lastY - fontSize * 0.45, Math.max(2, 0.1 * fontSize), fontSize * 0.9);
+    }
+
+    // Footer
+    const footY = barY + barH - padY - (2.4 * cqw);
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.beginPath();
+    ctx.moveTo(barX + padX, footY - (2.4 * cqw));
+    ctx.lineTo(barX + barW - padX, footY - (2.4 * cqw));
+    ctx.stroke();
+
+    ctx.font = kbdFont;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillText('press enter to run', barX + padX, footY);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillText('↵', barX + barW - padX, footY);
+  }
+
+  renderMetricCounterToCanvas(ctx, caption, phrase, isTelugu, curTime, cqw, canvasWidth, canvasHeight, animOffsetY) {
+    const { accent0, accent1 } = window.templateManager.getPaletteColors(caption.accent || 'emerald');
+    const centerX = 0.5 * canvasWidth;
+    const centerY = (caption.y !== undefined ? caption.y / 100 : 0.48) * canvasHeight + animOffsetY;
+
+    // Eyebrow
+    const eyebrowFont = `500 ${2.8 * cqw}px 'JetBrains Mono', monospace`;
+    ctx.font = eyebrowFont;
+    ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText((phrase.beforeText || 'GROWTH METRIC').toUpperCase(), centerX, centerY - (10 * cqw));
+
+    // Metric Number & Suffix
+    const kw = phrase.keywordText || '10x';
+    const numMatch = kw.match(/^([+$€₹#]?)(\d+(?:[.,]\d+)?)([%xXkKmMbB+]?)$/);
+
+    if (numMatch) {
+      const prefix = numMatch[1];
+      const num = numMatch[2];
+      const suffix = numMatch[3];
+
+      const numFont = `800 ${22 * cqw}px 'Inter', sans-serif`;
+      const sufFont = `800 ${14 * cqw}px 'Inter', sans-serif`;
+
+      ctx.font = numFont;
+      const numW = ctx.measureText(`${prefix}${num}`).width;
+      ctx.font = sufFont;
+      const sufW = ctx.measureText(suffix).width;
+      const totalMetricW = numW + sufW + (0.05 * 22 * cqw);
+
+      const metricStartX = centerX - (totalMetricW / 2);
+
+      // Number
+      ctx.font = numFont;
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${prefix}${num}`, metricStartX, centerY);
+
+      // Suffix
+      const sufGrad = ctx.createLinearGradient(metricStartX + numW, centerY, metricStartX + totalMetricW, centerY);
+      sufGrad.addColorStop(0, accent0);
+      sufGrad.addColorStop(1, accent1);
+
+      ctx.font = sufFont;
+      ctx.fillStyle = sufGrad;
+      ctx.fillText(suffix, metricStartX + numW + (0.05 * 22 * cqw), centerY + (2 * cqw));
+    } else {
+      const kwFont = `800 ${17 * cqw}px 'Inter', sans-serif`;
+      ctx.font = kwFont;
+      const kwW = ctx.measureText(kw).width;
+      const grad = ctx.createLinearGradient(centerX - kwW / 2, centerY, centerX + kwW / 2, centerY);
+      grad.addColorStop(0, accent0);
+      grad.addColorStop(1, accent1);
+
+      ctx.fillStyle = grad;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(kw, centerX, centerY);
+    }
+
+    // Sparkline SVG Path mapped to Canvas
+    // M0 26 C12 24 18 20 28 21 S44 12 56 13 S76 6 100 3
+    const sparkW = 58 * cqw;
+    const sparkH = 11 * cqw;
+    const sparkX = centerX - (sparkW / 2);
+    const sparkY = centerY + (6 * cqw);
+
+    const mapX = (x) => sparkX + (x * (sparkW / 100));
+    const mapY = (y) => sparkY + (y * (sparkH / 30));
+
+    const sparkGrad = ctx.createLinearGradient(sparkX, sparkY, sparkX + sparkW, sparkY);
+    sparkGrad.addColorStop(0, accent0);
+    sparkGrad.addColorStop(1, accent1);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(mapX(0), mapY(26));
+    ctx.bezierCurveTo(mapX(12), mapY(24), mapX(18), mapY(20), mapX(28), mapY(21));
+    ctx.bezierCurveTo(mapX(38), mapY(22), mapX(44), mapY(12), mapX(56), mapY(13));
+    ctx.bezierCurveTo(mapX(68), mapY(14), mapX(76), mapY(6), mapX(100), mapY(3));
+
+    ctx.strokeStyle = sparkGrad;
+    ctx.lineWidth = Math.max(2, 3 * (cqw / 7.2));
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // End Dot
+    ctx.beginPath();
+    ctx.arc(mapX(100), mapY(3), 2.2 * (cqw / 7.2), 0, Math.PI * 2);
+    ctx.fillStyle = accent1;
+    ctx.shadowColor = accent1;
+    ctx.shadowBlur = 2 * cqw;
+    ctx.fill();
+    ctx.restore();
+
+    // Sublabel
+    if (phrase.afterText) {
+      ctx.font = `600 ${4.2 * cqw}px ${isTelugu ? "'Noto Sans Telugu'" : "'Inter'"}, sans-serif`;
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(phrase.afterText, centerX, sparkY + sparkH + (1.5 * cqw));
+    }
   }
 
   drawRoundedRect(ctx, x, y, width, height, radius) {

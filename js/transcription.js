@@ -12,8 +12,8 @@
 class TranscriptionService {
   constructor() {
     this.providers = {
-      'gemini': 'Google Gemini 2.0 Flash (Free & Indic Optimized)',
-      'sarvam': 'Sarvam AI (Indic Specialized)',
+      'gemini': 'Google Gemini 3.5 Flash (Free & Indic Optimized)',
+      'sarvam': 'Sarvam AI (saarika:v2 Indic Specialized)',
       'groq': 'Groq (Whisper Large v3)',
       'elevenlabs': 'ElevenLabs Scribe'
     };
@@ -88,31 +88,39 @@ class TranscriptionService {
   }
 
   /**
-   * Normalizes Gemini 2.0 Flash JSON response
+   * Normalizes Gemini 3.5 Flash JSON response
    */
   normalizeGemini(data, language) {
     if (!data || !data.segments || data.segments.length === 0) {
       throw new Error('No speech detected in audio by Gemini.');
     }
 
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     return data.segments.map((seg, idx) => {
       const rawText = (seg.text || '').trim();
       const rawTenglish = (seg.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(rawText) : rawText)).trim();
 
+      const segStart = Number(Number(seg.start || 0).toFixed(2));
+      const segEnd = Number(Number(seg.end || (segStart + 2.2)).toFixed(2));
+
       return {
         id: 'cap_' + Date.now() + '_' + idx,
-        start: Number(Number(seg.start || 0).toFixed(2)),
-        end: Number(Number(seg.end || (seg.start + 2.5)).toFixed(2)),
+        start: segStart,
+        end: segEnd,
         text: rawText,
         textTenglish: rawTenglish,
-        words: (seg.words || []).map(w => ({
-          text: w.text,
-          start: Number(Number(w.start).toFixed(2)),
-          end: Number(Number(w.end).toFixed(2))
-        })),
+        words: (seg.words || []).map(w => {
+          const wText = w.text || w.word || '';
+          const wTeng = w.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(wText) : wText);
+          return {
+            text: wText,
+            textTenglish: wTeng,
+            start: Number(Number(w.start !== undefined ? w.start : segStart).toFixed(2)),
+            end: Number(Number(w.end !== undefined ? w.end : segEnd).toFixed(2))
+          };
+        }),
         x: 50,
         y: 80,
         ...defaultStyle
@@ -131,28 +139,72 @@ class TranscriptionService {
       throw new Error('No speech detected in audio by Sarvam AI.');
     }
 
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
-    const timestamps = data.timestamps || [];
-    if (timestamps.length > 0) {
-      return timestamps.map((ts, idx) => {
-        const text = (ts.text || ts.word || '').trim();
-        return {
-          id: 'cap_' + Date.now() + '_' + idx,
-          start: Number(Number(ts.start_time_seconds || 0).toFixed(2)),
-          end: Number(Number(ts.end_time_seconds || 2).toFixed(2)),
-          text,
-          textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text,
-          words: [],
-          x: 50,
-          y: 80,
-          ...defaultStyle
-        };
-      });
+    // Extract word-level timestamps from various Sarvam return shapes
+    let rawWords = [];
+    if (Array.isArray(data.timestamps)) {
+      rawWords = data.timestamps;
+    } else if (data.timestamps && Array.isArray(data.timestamps.words)) {
+      rawWords = data.timestamps.words;
+    } else if (Array.isArray(data.words)) {
+      rawWords = data.words;
     }
 
-    // Phrase split if no word-level timestamps returned
+    if (rawWords && rawWords.length > 0) {
+      // Normalize words into clean items
+      const cleanWords = rawWords.map(w => {
+        const text = (w.word || w.text || '').trim();
+        const start = Number(Number(w.start_time_seconds !== undefined ? w.start_time_seconds : (w.start || 0)).toFixed(2));
+        const end = Number(Number(w.end_time_seconds !== undefined ? w.end_time_seconds : (w.end || (start + 0.35))).toFixed(2));
+        const tenglish = window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text;
+        return { text, textTenglish: tenglish, start, end };
+      }).filter(w => w.text.length > 0);
+
+      // Group into punchy subtitle segments (3 to 5 words each or max 2.2s duration)
+      const segments = [];
+      let currentChunk = [];
+
+      for (let i = 0; i < cleanWords.length; i++) {
+        const word = cleanWords[i];
+        currentChunk.push(word);
+
+        const chunkDuration = word.end - currentChunk[0].start;
+        const reachedWordLimit = currentChunk.length >= 4;
+        const reachedTimeLimit = chunkDuration >= 2.2;
+        const isPunctuationBreak = /[.!?]$/.test(word.text);
+
+        if (reachedWordLimit || reachedTimeLimit || isPunctuationBreak || i === cleanWords.length - 1) {
+          const segStart = currentChunk[0].start;
+          const segEnd = currentChunk[currentChunk.length - 1].end;
+          const segText = currentChunk.map(w => w.text).join(' ');
+          const segTenglish = currentChunk.map(w => w.textTenglish || w.text).join(' ');
+
+          segments.push({
+            id: 'cap_' + Date.now() + '_' + segments.length,
+            start: segStart,
+            end: Number(Math.max(segEnd, segStart + 0.8).toFixed(2)),
+            text: segText,
+            textTenglish: segTenglish,
+            words: currentChunk.map(w => ({
+              text: w.text,
+              textTenglish: w.textTenglish,
+              start: w.start,
+              end: w.end
+            })),
+            x: 50,
+            y: 80,
+            ...defaultStyle
+          });
+          currentChunk = [];
+        }
+      }
+
+      if (segments.length > 0) return segments;
+    }
+
+    // Phrase split fallback if no word-level timestamps returned
     const phrases = transcript.split(/([.!?]+|\n+)/).filter(p => p.trim().length > 0);
     const result = [];
     let t = 0.5;
@@ -186,7 +238,7 @@ class TranscriptionService {
   normalizeGroq(data, language) {
     if (!data) throw new Error('Empty response from Groq Whisper');
 
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     const segments = data.segments || [];
@@ -235,7 +287,7 @@ class TranscriptionService {
     if (!data) throw new Error('Empty response from ElevenLabs Scribe');
 
     const words = (data.words || []).filter(w => w.type === 'word' || !w.type);
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     if (words.length === 0) {
@@ -313,7 +365,7 @@ class TranscriptionService {
       return (parseInt(h || 0, 10) * 3600) + (parseInt(m, 10) * 60) + parseInt(s, 10) + (parseInt(ms, 10) / 1000);
     };
 
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     for (let i = 0; i < lines.length; i++) {
@@ -355,7 +407,7 @@ class TranscriptionService {
   }
 
   createBlankCaption(startTime = 0, duration = 2.5) {
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('tpl_karaoke_pop') : null;
+    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     return {

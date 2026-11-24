@@ -19,6 +19,63 @@ const GANA_MOTION = {
   },
   getEntrance(preset) {
     switch (preset) {
+      case 'fadeCubicIn':
+      case 'editorial_italic':
+        return { k: [{ opacity: 0 }, { opacity: 1 }], e: 'cubic-bezier(.215, .61, .355, 1)', d: 600 };
+      case 'scalePop':
+        return {
+          k: [
+            { opacity: 0, transform: 'scale(0.6)' },
+            { opacity: 1, transform: 'scale(1)' }
+          ],
+          e: 'cubic-bezier(.34, 1.56, .64, 1)',
+          d: 600
+        };
+      case 'overshootPositionScale':
+        return {
+          k: [
+            { opacity: 0, transform: 'translateY(5cqw) scale(0.85)' },
+            { opacity: 1, transform: 'translateY(0) scale(1)' }
+          ],
+          e: 'cubic-bezier(.34, 1.56, .64, 1)',
+          d: 600
+        };
+      case 'cinematic_kinetic':
+        return {
+          k: [
+            { opacity: 0, transform: 'translateY(8px)' },
+            { opacity: 1, transform: 'translateY(0)' }
+          ],
+          e: 'cubic-bezier(.215, .61, .355, 1)',
+          d: 550
+        };
+      case 'mask_rise':
+        return {
+          k: [
+            { opacity: 0, transform: 'translateY(12px)' },
+            { opacity: 1, transform: 'translateY(0)' }
+          ],
+          e: 'cubic-bezier(.16, 1, .3, 1)',
+          d: 600
+        };
+      case 'command_bar':
+        return {
+          k: [
+            { opacity: 0, transform: 'translateY(14px)' },
+            { opacity: 1, transform: 'translateY(0)' }
+          ],
+          e: 'cubic-bezier(.16, 1, .3, 1)',
+          d: 500
+        };
+      case 'metric_counter':
+        return {
+          k: [
+            { opacity: 0, transform: 'translateY(8px)' },
+            { opacity: 1, transform: 'translateY(0)' }
+          ],
+          e: 'cubic-bezier(.16, 1, .3, 1)',
+          d: 500
+        };
       case 'fade':
         return { k: [{ opacity: 0 }, { opacity: 1 }], e: this.ease.c3, d: 420 };
       case 'pop':
@@ -329,6 +386,30 @@ const GANA_MOTION = {
   },
   getExit(preset, blurPx = 14) {
     switch (preset) {
+      case 'gaussianBlurFadeEased':
+        return {
+          k: [
+            { opacity: 1, filter: 'blur(0px)' },
+            { opacity: 0, filter: 'blur(3px)' }
+          ],
+          e: 'cubic-bezier(.645, .045, .355, 1)',
+          d: 400
+        };
+      case 'cubicFade':
+        return {
+          k: [{ opacity: 1 }, { opacity: 0 }],
+          e: 'cubic-bezier(.55, .055, .675, .19)',
+          d: 350
+        };
+      case 'scaleDownExit':
+        return {
+          k: [
+            { opacity: 1, transform: 'scale(1)' },
+            { opacity: 0, transform: 'scale(0.8)' }
+          ],
+          e: 'cubic-bezier(.645, .045, .355, 1)',
+          d: 350
+        };
       case 'blurfade':
         return {
           k: [
@@ -377,6 +458,10 @@ class EditorController {
     this.guideCenterX = document.getElementById('guideCenterX');
     this.guideCenterY = document.getElementById('guideCenterY');
     this.safeAreaOverlay = document.getElementById('safeAreaOverlay');
+    this.hudMuteBtn = document.getElementById('hudMuteBtn');
+    this.hudAttachAudioBtn = document.getElementById('hudAttachAudioBtn');
+    this.audioTrackFileInput = document.getElementById('audioTrackFileInput');
+    this.attachedAudioEl = null;
     this.hudSafeZoneBtn = document.getElementById('hudSafeZoneBtn');
     this.hudSnappingBtn = document.getElementById('hudSnappingBtn');
     this.hudFullscreenBtn = document.getElementById('hudFullscreenBtn');
@@ -417,18 +502,31 @@ class EditorController {
     this.videoEl.addEventListener('play', () => {
       this.isPlaying = true;
       if (this.playPauseBtn) this.playPauseBtn.innerHTML = '⏸';
+      this.startVideoPlaybackLoop();
       this.renderCaptionOverlay();
     });
 
     this.videoEl.addEventListener('pause', () => {
       this.isPlaying = false;
       if (this.playPauseBtn) this.playPauseBtn.innerHTML = '▶';
+      this.stopVideoPlaybackLoop();
       this.renderCaptionOverlay();
     });
 
     this.videoEl.addEventListener('ended', () => {
       this.isPlaying = false;
       if (this.playPauseBtn) this.playPauseBtn.innerHTML = '▶';
+      this.stopVideoPlaybackLoop();
+      this.renderCaptionOverlay();
+    });
+
+    this.videoEl.addEventListener('seeked', () => {
+      this.currentTime = this.videoEl.currentTime;
+      this.updateTimeDisplay();
+      this.renderCaptionOverlay();
+      if (window.timelineController) {
+        window.timelineController.updatePlayhead(this.currentTime);
+      }
     });
 
     this.videoEl.addEventListener('loadedmetadata', () => {
@@ -457,6 +555,15 @@ class EditorController {
     document.getElementById('timelineSplitBtn')?.addEventListener('click', () => this.splitActiveCaptionAtPlayhead());
 
     // Viewport HUD Controls
+    this.hudMuteBtn?.addEventListener('click', () => this.toggleMute());
+    this.hudAttachAudioBtn?.addEventListener('click', () => {
+      this.audioTrackFileInput?.click();
+    });
+    this.audioTrackFileInput?.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        this.attachSeparateAudioTrack(e.target.files[0]);
+      }
+    });
     this.hudSafeZoneBtn?.addEventListener('click', () => this.toggleSafeZone());
     this.hudSnappingBtn?.addEventListener('click', () => this.toggleSnapping());
     this.hudFullscreenBtn?.addEventListener('click', () => this.toggleFullscreen());
@@ -534,12 +641,42 @@ class EditorController {
     this.initInspectorListeners();
   }
 
+  startVideoPlaybackLoop() {
+    this.stopVideoPlaybackLoop();
+    const tick = () => {
+      if (!this.isPlaying || !this.videoEl || this.videoEl.paused) {
+        this.stopVideoPlaybackLoop();
+        return;
+      }
+      this.currentTime = this.videoEl.currentTime;
+      this.updateTimeDisplay();
+      this.renderCaptionOverlay();
+      if (window.timelineController) {
+        window.timelineController.updatePlayhead(this.currentTime);
+      }
+      this.videoPlayRaf = requestAnimationFrame(tick);
+    };
+    this.videoPlayRaf = requestAnimationFrame(tick);
+  }
+
+  stopVideoPlaybackLoop() {
+    if (this.videoPlayRaf) {
+      cancelAnimationFrame(this.videoPlayRaf);
+      this.videoPlayRaf = null;
+    }
+  }
+
   togglePlay() {
     if (this.videoEl && this.videoEl.src) {
       if (this.videoEl.paused) {
         this.videoEl.play().catch(e => console.warn('Play interrupted:', e));
+        if (this.attachedAudioEl) {
+          this.attachedAudioEl.currentTime = this.videoEl.currentTime;
+          this.attachedAudioEl.play().catch(() => {});
+        }
       } else {
         this.videoEl.pause();
+        if (this.attachedAudioEl) this.attachedAudioEl.pause();
       }
       return;
     }
@@ -547,8 +684,13 @@ class EditorController {
     // Virtual / Synthetic Playback Clock (for demo projects & blank canvas)
     if (this.isPlaying) {
       this.pauseVirtualPlayback();
+      if (this.attachedAudioEl) this.attachedAudioEl.pause();
     } else {
       this.startVirtualPlayback();
+      if (this.attachedAudioEl) {
+        this.attachedAudioEl.currentTime = this.currentTime;
+        this.attachedAudioEl.play().catch(() => {});
+      }
     }
   }
 
@@ -605,12 +747,57 @@ class EditorController {
     if (this.videoEl && this.videoEl.src) {
       this.videoEl.currentTime = this.currentTime;
     }
+    if (this.attachedAudioEl) {
+      this.attachedAudioEl.currentTime = this.currentTime;
+    }
 
     this.updateTimeDisplay();
     this.renderCaptionOverlay();
     if (window.timelineController) {
       window.timelineController.updatePlayhead(this.currentTime);
     }
+  }
+
+  toggleMute() {
+    this.videoEl.muted = !this.videoEl.muted;
+    if (this.attachedAudioEl) {
+      this.attachedAudioEl.muted = this.videoEl.muted;
+    }
+    const isMuted = this.videoEl.muted;
+    if (this.hudMuteBtn) {
+      this.hudMuteBtn.innerHTML = isMuted ? '🔇 Sound: OFF' : '🔊 Sound: ON';
+      this.hudMuteBtn.classList.toggle('active', !isMuted);
+    }
+    window.showToast(isMuted ? 'Audio Muted 🔇' : 'Audio Unmuted 🔊');
+  }
+
+  attachSeparateAudioTrack(audioFile) {
+    if (!audioFile) return;
+    const project = window.appStore.currentProject;
+    if (!project) return;
+
+    if (!this.attachedAudioEl) {
+      this.attachedAudioEl = new Audio();
+      document.body.appendChild(this.attachedAudioEl);
+      this.attachedAudioEl.style.display = 'none';
+    }
+
+    const audioUrl = URL.createObjectURL(audioFile);
+    this.attachedAudioEl.src = audioUrl;
+    this.attachedAudioEl.currentTime = this.currentTime;
+
+    // Attach to project state for auto-captioning!
+    project.videoFile = audioFile;
+    project.videoBlob = audioFile;
+    project.audioFile = audioFile;
+    window.appStore.updateCurrentProject({ videoFile: audioFile, audioFile: audioFile }, false);
+
+    if (this.hudAttachAudioBtn) {
+      this.hudAttachAudioBtn.innerHTML = `🎵 ${audioFile.name.substring(0, 10)}...`;
+      this.hudAttachAudioBtn.classList.add('active');
+    }
+
+    window.showToast(`Attached audio track: ${audioFile.name}! 🎵 Click "Auto Captions" to transcribe it!`, 'success');
   }
 
   updateTimeDisplay() {
@@ -685,12 +872,15 @@ class EditorController {
     this.setAspectRatio(project.aspectRatio || '9:16');
 
     // Load actual video source
+    const emptyDropzone = document.getElementById('previewEmptyDropzone');
     if (project.videoSrc) {
       this.videoEl.src = project.videoSrc;
       this.videoEl.load();
+      if (emptyDropzone) emptyDropzone.style.display = 'none';
     } else {
       this.videoEl.removeAttribute('src');
       this.videoEl.load();
+      if (emptyDropzone) emptyDropzone.style.display = 'flex';
     }
 
     // Set title input
@@ -703,6 +893,12 @@ class EditorController {
     } else {
       this.selectCaption(null);
     }
+
+    // Sync script buttons
+    const activeScript = project.scriptMode || 'original';
+    document.querySelectorAll('.script-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.script === activeScript);
+    });
 
     this.seek(0);
     this.renderCaptionOverlay();
@@ -865,6 +1061,20 @@ class EditorController {
     this.currentRenderedCaptionId = captionToShow.id;
     this.hasTriggeredExit = false;
 
+    const templateId = window.templateManager ? window.templateManager.resolveTemplateId(captionToShow) : 'gana_editorial_italic';
+    const isPremium = [
+      'gana_editorial_italic',
+      'gana_cinematic_kinetic',
+      'gana_mask_rise',
+      'gana_command_bar',
+      'gana_metric_counter'
+    ].includes(templateId);
+
+    if (isPremium) {
+      this.renderPremiumTemplateOverlay(captionToShow, templateId, isSelected, project);
+      return;
+    }
+
     const capEl = document.createElement('div');
     this.currentRenderedElement = capEl;
     capEl.className = `interactive-caption ${isSelected ? 'selected' : ''}`;
@@ -961,9 +1171,13 @@ class EditorController {
         const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
         this.applyWordHighlight(span, isWordActive, captionToShow);
 
-        span.textContent = project.scriptMode === 'telugu'
-          ? (w.text || w.word || '')
-          : (w.textTenglish || (w.text && !/[a-zA-Z]/.test(w.text) ? window.transliterationEngine.toTenglish(w.text) : (w.text || w.word || '')));
+        if (project.scriptMode === 'original' || project.scriptMode === 'telugu') {
+          span.textContent = w.text || w.word || '';
+        } else if (project.scriptMode === 'english') {
+          span.textContent = w.textEnglish || w.text || w.word || '';
+        } else {
+          span.textContent = w.textTenglish || (w.text && !/[a-zA-Z]/.test(w.text) ? window.transliterationEngine.toTenglish(w.text) : (w.text || w.word || ''));
+        }
         textContainer.appendChild(span);
       });
     } else {
@@ -999,6 +1213,487 @@ class EditorController {
     // Entrance Animation (WAAPI)
     if (this.isPlaying && captionToShow.animation && captionToShow.animation !== 'none' && captionToShow.animation !== 'karaoke') {
       const ent = GANA_MOTION.getEntrance(captionToShow.animation);
+      if (ent) {
+        capEl.animate(ent.k, { duration: ent.d, easing: ent.e, fill: 'both' });
+      }
+    }
+  }
+
+  /**
+   * Render the 5 Official Premium Caption Templates Overlay
+   */
+  renderPremiumTemplateOverlay(captionToShow, templateId, isSelected, project) {
+    const capEl = document.createElement('div');
+    this.currentRenderedElement = capEl;
+    capEl.dataset.captionId = captionToShow.id;
+    capEl.dataset.templateId = templateId;
+
+    const phrase = window.templateManager.splitCaptionIntoPhrase(captionToShow, project.scriptMode);
+    const isTelugu = phrase.isTelugu;
+
+    if (templateId === 'gana_editorial_italic') {
+      capEl.className = `interactive-caption tpl-container-editorial ${isSelected ? 'selected' : ''}`;
+      capEl.style.left = '0';
+      capEl.style.right = '0';
+      capEl.style.top = `${captionToShow.y !== undefined ? captionToShow.y : 50}%`;
+      capEl.style.transform = 'translateY(-50%)';
+      capEl.style.display = 'flex';
+      capEl.style.flexDirection = 'column';
+      capEl.style.alignItems = 'center';
+      capEl.style.justifyContent = 'center';
+      capEl.style.gap = '1cqw';
+      capEl.style.padding = '0 6cqw';
+      capEl.style.textAlign = 'center';
+      capEl.style.width = '100%';
+      capEl.style.boxSizing = 'border-box';
+
+      // Before Line
+      if (phrase.beforeWords.length > 0) {
+        const beforeEl = document.createElement('div');
+        beforeEl.className = 'editorial-before-line';
+        beforeEl.style.fontFamily = isTelugu ? "'Noto Sans Telugu', sans-serif" : "'Inter', sans-serif";
+        beforeEl.style.fontWeight = '500';
+        beforeEl.style.fontSize = '4.8cqw';
+        beforeEl.style.letterSpacing = isTelugu ? '0' : '.04em';
+        beforeEl.style.color = '#f3ede2';
+        beforeEl.style.textShadow = '0 1px 14px rgba(0,0,0,.35)';
+        beforeEl.style.lineHeight = '1.3em';
+        phrase.beforeWords.forEach(w => {
+          const span = document.createElement('span');
+          span.className = 'word-span';
+          span.style.margin = '0 0.22em';
+          span.textContent = w.text;
+          const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
+          this.applyWordHighlight(span, isWordActive, captionToShow);
+          beforeEl.appendChild(span);
+        });
+        capEl.appendChild(beforeEl);
+      }
+
+      // Keyword Line
+      const kwEl = document.createElement('div');
+      kwEl.className = 'editorial-keyword-line';
+      kwEl.style.fontFamily = isTelugu ? "'Noto Sans Telugu', sans-serif" : "'Instrument Serif', serif";
+      kwEl.style.fontStyle = isTelugu ? 'normal' : 'italic';
+      kwEl.style.fontWeight = isTelugu ? '800' : '400';
+      kwEl.style.fontSize = isTelugu ? '16cqw' : '25cqw';
+      kwEl.style.lineHeight = '0.95';
+      kwEl.style.letterSpacing = isTelugu ? '0' : '-.02em';
+      kwEl.style.color = captionToShow.keywordColor || '#ffffff';
+      kwEl.style.textShadow = '0 4px 30px rgba(0,0,0,.35)';
+      const kwSpan = document.createElement('span');
+      kwSpan.className = 'word-span keyword-span';
+      kwSpan.textContent = phrase.keywordText;
+      const isKwActive = phrase.keyword && this.currentTime >= phrase.keyword.start && this.currentTime <= phrase.keyword.end;
+      this.applyWordHighlight(kwSpan, isKwActive, captionToShow);
+      kwEl.appendChild(kwSpan);
+      capEl.appendChild(kwEl);
+
+      // After Line
+      if (phrase.afterWords.length > 0) {
+        const afterEl = document.createElement('div');
+        afterEl.className = 'editorial-after-line';
+        afterEl.style.fontFamily = isTelugu ? "'Noto Sans Telugu', sans-serif" : "'Inter', sans-serif";
+        afterEl.style.fontWeight = '500';
+        afterEl.style.fontSize = '4.8cqw';
+        afterEl.style.letterSpacing = isTelugu ? '0' : '.04em';
+        afterEl.style.color = '#f3ede2';
+        afterEl.style.textShadow = '0 1px 14px rgba(0,0,0,.35)';
+        afterEl.style.lineHeight = '1.3em';
+        phrase.afterWords.forEach(w => {
+          const span = document.createElement('span');
+          span.className = 'word-span';
+          span.style.margin = '0 0.22em';
+          span.textContent = w.text;
+          const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
+          this.applyWordHighlight(span, isWordActive, captionToShow);
+          afterEl.appendChild(span);
+        });
+        capEl.appendChild(afterEl);
+      }
+    } else if (templateId === 'gana_cinematic_kinetic') {
+      const allCaps = project.captions || [];
+      const phraseIndex = allCaps.findIndex(c => c.id === captionToShow.id);
+      const cycleIndex = (phraseIndex >= 0 ? phraseIndex : 0) % 4;
+      const positions = [
+        { top: '36%', left: '0', right: '0', align: 'center', textAlign: 'center', transform: 'translateY(-50%)' },
+        { bottom: '20%', left: '7cqw', right: '7cqw', align: 'flex-start', textAlign: 'left', transform: 'none' },
+        { top: '18%', left: '7cqw', right: '7cqw', align: 'flex-end', textAlign: 'right', transform: 'none' },
+        { top: '46%', left: '0', right: '0', align: 'center', textAlign: 'center', transform: 'translateY(-50%)' }
+      ];
+      const pos = positions[cycleIndex];
+      capEl.className = `interactive-caption tpl-container-cinematic ${isSelected ? 'selected' : ''}`;
+      capEl.style.position = 'absolute';
+      if (pos.top) capEl.style.top = pos.top;
+      if (pos.bottom) { capEl.style.bottom = pos.bottom; capEl.style.top = 'unset'; }
+      capEl.style.left = pos.left;
+      capEl.style.right = pos.right;
+      capEl.style.transform = pos.transform;
+      capEl.style.display = 'flex';
+      capEl.style.flexDirection = 'column';
+      capEl.style.alignItems = pos.align;
+      capEl.style.textAlign = pos.textAlign;
+      capEl.style.width = '100%';
+      capEl.style.boxSizing = 'border-box';
+
+      // Before Line
+      if (phrase.beforeWords.length > 0) {
+        const beforeEl = document.createElement('div');
+        beforeEl.style.fontFamily = isTelugu ? "'Noto Sans Telugu', sans-serif" : "'Poppins', sans-serif";
+        beforeEl.style.fontWeight = '800';
+        beforeEl.style.fontSize = '5.2cqw';
+        beforeEl.style.letterSpacing = isTelugu ? '0' : '-.01em';
+        beforeEl.style.color = '#f3ede2';
+        beforeEl.style.textShadow = '0 2px 12px rgba(0,0,0,.35)';
+        phrase.beforeWords.forEach(w => {
+          const span = document.createElement('span');
+          span.className = 'word-span';
+          span.style.margin = '0 0.2em';
+          span.textContent = isTelugu ? w.text : w.text.toLowerCase();
+          const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
+          this.applyWordHighlight(span, isWordActive, captionToShow);
+          beforeEl.appendChild(span);
+        });
+        capEl.appendChild(beforeEl);
+      }
+
+      // Keyword
+      const kwEl = document.createElement('div');
+      kwEl.style.fontFamily = isTelugu ? "'Noto Sans Telugu', sans-serif" : "'Poppins', sans-serif";
+      kwEl.style.fontWeight = isTelugu ? '800' : '900';
+      kwEl.style.fontSize = '15cqw';
+      kwEl.style.lineHeight = '1.02';
+      kwEl.style.letterSpacing = isTelugu ? '0' : '-.05em';
+      kwEl.style.color = captionToShow.keywordColor || '#ffffff';
+      kwEl.style.whiteSpace = 'nowrap';
+      kwEl.style.textShadow = '0 2px 14px rgba(0,0,0,.35)';
+      const kwSpan = document.createElement('span');
+      kwSpan.className = 'word-span keyword-span';
+      kwSpan.textContent = isTelugu ? phrase.keywordText : phrase.keywordText.toLowerCase();
+      const isKwActive = phrase.keyword && this.currentTime >= phrase.keyword.start && this.currentTime <= phrase.keyword.end;
+      this.applyWordHighlight(kwSpan, isKwActive, captionToShow);
+      kwEl.appendChild(kwSpan);
+      capEl.appendChild(kwEl);
+
+      // After Line
+      if (phrase.afterWords.length > 0) {
+        const afterEl = document.createElement('div');
+        afterEl.style.fontFamily = isTelugu ? "'Noto Sans Telugu', sans-serif" : "'Poppins', sans-serif";
+        afterEl.style.fontWeight = '800';
+        afterEl.style.fontSize = '5.2cqw';
+        afterEl.style.letterSpacing = isTelugu ? '0' : '-.01em';
+        afterEl.style.color = '#f3ede2';
+        afterEl.style.textShadow = '0 2px 12px rgba(0,0,0,.35)';
+        phrase.afterWords.forEach(w => {
+          const span = document.createElement('span');
+          span.className = 'word-span';
+          span.style.margin = '0 0.2em';
+          span.textContent = isTelugu ? w.text : w.text.toLowerCase();
+          const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
+          this.applyWordHighlight(span, isWordActive, captionToShow);
+          afterEl.appendChild(span);
+        });
+        capEl.appendChild(afterEl);
+      }
+    } else if (templateId === 'gana_mask_rise') {
+      const { accent0, accent1, gradient } = window.templateManager.getPaletteColors(captionToShow.accent || 'indigo');
+      capEl.className = `interactive-caption tpl-container-maskrise ${isSelected ? 'selected' : ''}`;
+      capEl.style.left = '8cqw';
+      capEl.style.right = '8cqw';
+      capEl.style.top = `${captionToShow.y !== undefined ? captionToShow.y : 48}%`;
+      capEl.style.transform = 'translateY(-50%)';
+      capEl.style.display = 'flex';
+      capEl.style.flexDirection = 'column';
+      capEl.style.alignItems = 'flex-start';
+      capEl.style.textAlign = 'left';
+      capEl.style.gap = '3.4cqw';
+      capEl.style.boxSizing = 'border-box';
+
+      // Eyebrow Pill
+      const eyebrowEl = document.createElement('div');
+      eyebrowEl.className = 'maskrise-eyebrow';
+      eyebrowEl.style.fontFamily = "'JetBrains Mono', monospace";
+      eyebrowEl.style.fontWeight = '500';
+      eyebrowEl.style.fontSize = '2.5cqw';
+      eyebrowEl.style.letterSpacing = '.12em';
+      eyebrowEl.style.color = 'rgba(255,255,255,.85)';
+      eyebrowEl.style.background = 'rgba(255,255,255,.08)';
+      eyebrowEl.style.border = '1px solid rgba(255,255,255,.22)';
+      eyebrowEl.style.borderRadius = '9999px';
+      eyebrowEl.style.padding = '1.1cqw 2.8cqw';
+      eyebrowEl.style.display = 'inline-flex';
+      eyebrowEl.style.alignItems = 'center';
+      eyebrowEl.style.gap = '1.2cqw';
+
+      const dot = document.createElement('span');
+      dot.style.width = '1.5cqw';
+      dot.style.height = '1.5cqw';
+      dot.style.borderRadius = '50%';
+      dot.style.background = accent0;
+      dot.style.boxShadow = `0 0 1.6cqw ${accent0}`;
+
+      const eyebrowLabel = document.createElement('span');
+      const allCaps = project.captions || [];
+      const capIdx = allCaps.findIndex(c => c.id === captionToShow.id);
+      eyebrowLabel.textContent = captionToShow.eyebrowText || `${String(capIdx >= 0 ? capIdx + 1 : 1).padStart(2, '0')} · INSIGHT`;
+
+      eyebrowEl.appendChild(dot);
+      eyebrowEl.appendChild(eyebrowLabel);
+      capEl.appendChild(eyebrowEl);
+
+      // Headline
+      const headlineEl = document.createElement('div');
+      headlineEl.className = 'maskrise-headline';
+      headlineEl.style.fontFamily = isTelugu ? "'Noto Sans Telugu', sans-serif" : "'Inter', sans-serif";
+      headlineEl.style.fontWeight = '800';
+      headlineEl.style.fontSize = '10.5cqw';
+      headlineEl.style.letterSpacing = isTelugu ? '0' : '-.05em';
+      headlineEl.style.lineHeight = '1.08';
+      headlineEl.style.color = '#ffffff';
+      headlineEl.style.filter = 'drop-shadow(0 .6cqw 1.6cqw rgba(0,0,0,.4))';
+      headlineEl.style.display = 'flex';
+      headlineEl.style.flexWrap = 'wrap';
+      headlineEl.style.gap = '.24em';
+
+      phrase.words.forEach(w => {
+        const isKw = (w === phrase.keyword || (phrase.keyword && w.text === phrase.keyword.text));
+        const maskWrap = document.createElement('span');
+        maskWrap.style.overflow = 'hidden';
+        maskWrap.style.display = 'inline-block';
+        maskWrap.style.padding = '.06em .04em .2em';
+        maskWrap.style.margin = '-.06em -.04em -.2em';
+        maskWrap.style.verticalAlign = 'top';
+
+        const wordInner = document.createElement('span');
+        wordInner.className = 'word-span';
+        wordInner.style.display = 'inline-block';
+
+        if (isKw) {
+          wordInner.style.position = 'relative';
+          wordInner.innerHTML = `
+            <span class="mask-keyword-shine" style="background: ${gradient}; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">${w.text}</span>
+            <span class="mask-underline" style="position: absolute; bottom: 0.06em; left: 0.04em; right: 0.04em; height: 0.07em; background: ${gradient}; border-radius: 9px; animation: keywordUnderlineGrow 0.6s cubic-bezier(.16,1,.3,1) both;"></span>
+          `;
+        } else {
+          wordInner.textContent = w.text;
+        }
+        maskWrap.appendChild(wordInner);
+        headlineEl.appendChild(maskWrap);
+      });
+      capEl.appendChild(headlineEl);
+    } else if (templateId === 'gana_command_bar') {
+      const { accent0, accent1 } = window.templateManager.getPaletteColors(captionToShow.accent || 'indigo');
+      const rgb = window.templateManager.hexToRgb(accent0);
+      capEl.className = `interactive-caption tpl-container-commandbar ${isSelected ? 'selected' : ''}`;
+      capEl.style.left = '6cqw';
+      capEl.style.right = '6cqw';
+      capEl.style.top = `${captionToShow.y !== undefined ? captionToShow.y : 50}%`;
+      capEl.style.transform = 'translateY(-50%)';
+      capEl.style.padding = '3.6cqw 4cqw 3cqw';
+      capEl.style.borderRadius = '4.4cqw';
+      capEl.style.background = 'rgba(16,18,26,.82)';
+      capEl.style.backdropFilter = 'blur(18px) saturate(1.5)';
+      capEl.style.webkitBackdropFilter = 'blur(18px) saturate(1.5)';
+      capEl.style.border = '1px solid rgba(255,255,255,.14)';
+      capEl.style.boxShadow = '0 3cqw 9cqw rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.12)';
+      capEl.style.display = 'flex';
+      capEl.style.flexDirection = 'column';
+      capEl.style.boxSizing = 'border-box';
+
+      // Header
+      const headerEl = document.createElement('div');
+      headerEl.style.display = 'flex';
+      headerEl.style.justifyContent = 'space-between';
+      headerEl.style.alignItems = 'center';
+      headerEl.style.marginBottom = '2.8cqw';
+      headerEl.style.fontFamily = "'JetBrains Mono', monospace";
+      headerEl.style.fontWeight = '500';
+      headerEl.style.fontSize = '2.4cqw';
+      headerEl.style.color = 'rgba(255,255,255,.55)';
+      headerEl.innerHTML = `
+        <span style="padding: .6cqw 1.6cqw; border-radius: 1.2cqw; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: rgba(255,255,255,.85);">⌘ K</span>
+        <span>captions</span>
+      `;
+      capEl.appendChild(headerEl);
+
+      // Text
+      const textEl = document.createElement('div');
+      textEl.style.fontFamily = isTelugu ? "'Noto Sans Telugu', sans-serif" : "'Inter', sans-serif";
+      textEl.style.fontWeight = '600';
+      textEl.style.fontSize = '6.4cqw';
+      textEl.style.letterSpacing = isTelugu ? '0' : '-.02em';
+      textEl.style.lineHeight = '1.45';
+      textEl.style.color = '#ffffff';
+      textEl.style.minHeight = '9cqw';
+      textEl.style.display = 'flex';
+      textEl.style.flexWrap = 'wrap';
+      textEl.style.alignItems = 'center';
+      textEl.style.gap = '.6cqw .28em';
+
+      phrase.words.forEach(w => {
+        const isKw = (w === phrase.keyword || (phrase.keyword && w.text === phrase.keyword.text));
+        if (isKw) {
+          const chip = document.createElement('span');
+          chip.className = 'word-span cmd-keyword-chip';
+          chip.style.padding = '.02em .4em';
+          chip.style.borderRadius = '.36em';
+          chip.style.color = '#ffffff';
+          chip.style.background = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, .22)`;
+          chip.style.border = `1px solid rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, .65)`;
+          chip.style.boxShadow = `0 0 3cqw rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, .3)`;
+          chip.style.display = 'inline-flex';
+          chip.style.alignItems = 'center';
+          chip.style.gap = '.25em';
+          chip.innerHTML = `<span style="width: .34em; height: .34em; border-radius: 50%; background: ${accent0}; display: inline-block;"></span>${w.text}`;
+          textEl.appendChild(chip);
+        } else {
+          const span = document.createElement('span');
+          span.className = 'word-span';
+          span.textContent = w.text;
+          textEl.appendChild(span);
+        }
+      });
+
+      // Caret
+      const caret = document.createElement('span');
+      caret.className = 'cmd-caret';
+      caret.style.display = 'inline-block';
+      caret.style.width = '.1em';
+      caret.style.height = '1em';
+      caret.style.background = accent0;
+      caret.style.verticalAlign = 'middle';
+      caret.style.marginLeft = '2px';
+      caret.style.animation = 'cmdCaretBlink 1s infinite steps(1)';
+      textEl.appendChild(caret);
+      capEl.appendChild(textEl);
+
+      // Footer
+      const footerEl = document.createElement('div');
+      footerEl.style.display = 'flex';
+      footerEl.style.justifyContent = 'space-between';
+      footerEl.style.alignItems = 'center';
+      footerEl.style.marginTop = '3cqw';
+      footerEl.style.paddingTop = '2.4cqw';
+      footerEl.style.borderTop = '1px solid rgba(255,255,255,.1)';
+      footerEl.style.fontFamily = "'JetBrains Mono', monospace";
+      footerEl.style.fontWeight = '500';
+      footerEl.style.fontSize = '2.4cqw';
+      footerEl.style.color = 'rgba(255,255,255,.55)';
+      footerEl.innerHTML = `
+        <span>press enter to run</span>
+        <span style="padding: .4cqw 1.2cqw; border-radius: 1cqw; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: rgba(255,255,255,.8);">↵</span>
+      `;
+      capEl.appendChild(footerEl);
+    } else if (templateId === 'gana_metric_counter') {
+      const { accent0, accent1, gradient } = window.templateManager.getPaletteColors(captionToShow.accent || 'emerald');
+      capEl.className = `interactive-caption tpl-container-metric ${isSelected ? 'selected' : ''}`;
+      capEl.style.left = '8cqw';
+      capEl.style.right = '8cqw';
+      capEl.style.top = `${captionToShow.y !== undefined ? captionToShow.y : 48}%`;
+      capEl.style.transform = 'translateY(-50%)';
+      capEl.style.display = 'flex';
+      capEl.style.flexDirection = 'column';
+      capEl.style.alignItems = 'center';
+      capEl.style.textAlign = 'center';
+      capEl.style.gap = '2cqw';
+      capEl.style.boxSizing = 'border-box';
+
+      // Eyebrow
+      const eyebrowEl = document.createElement('div');
+      eyebrowEl.style.fontFamily = "'JetBrains Mono', monospace";
+      eyebrowEl.style.fontWeight = '500';
+      eyebrowEl.style.fontSize = '2.8cqw';
+      eyebrowEl.style.color = 'rgba(255,255,255,.7)';
+      eyebrowEl.style.letterSpacing = '.08em';
+      eyebrowEl.style.textTransform = 'uppercase';
+      eyebrowEl.textContent = phrase.beforeText || 'GROWTH METRIC';
+      capEl.appendChild(eyebrowEl);
+
+      // Metric
+      const metricEl = document.createElement('div');
+      metricEl.style.display = 'flex';
+      metricEl.style.alignItems = 'baseline';
+      metricEl.style.justifyContent = 'center';
+      metricEl.style.gap = '0.05em';
+
+      const kw = phrase.keywordText || '10x';
+      const numMatch = kw.match(/^([+$€₹#]?)(\d+(?:[.,]\d+)?)([%xXkKmMbB+]?)$/);
+      if (numMatch) {
+        const prefix = numMatch[1];
+        const num = numMatch[2];
+        const suffix = numMatch[3];
+        metricEl.innerHTML = `
+          <span style="font-family: 'Inter', sans-serif; font-weight: 800; font-size: 22cqw; color: #ffffff; line-height: 1; letter-spacing: -0.04em;">${prefix}${num}</span>
+          <span style="font-family: 'Inter', sans-serif; font-weight: 800; font-size: 14cqw; margin-top: 5cqw; background: ${gradient}; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">${suffix}</span>
+        `;
+      } else {
+        metricEl.innerHTML = `
+          <span style="font-family: 'Inter', sans-serif; font-weight: 800; font-size: 17cqw; padding: 0 3cqw; background: ${gradient}; -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1.05;">${kw}</span>
+        `;
+      }
+      capEl.appendChild(metricEl);
+
+      // Sparkline SVG
+      const svgEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svgEl.setAttribute('width', '58cqw');
+      svgEl.setAttribute('height', '11cqw');
+      svgEl.setAttribute('viewBox', '0 0 100 30');
+      svgEl.setAttribute('preserveAspectRatio', 'none');
+      svgEl.style.overflow = 'visible';
+      svgEl.style.width = '58cqw';
+      svgEl.style.height = '11cqw';
+      svgEl.innerHTML = `
+        <defs>
+          <linearGradient id="metricSparkGrad_${captionToShow.id}" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="${accent0}" stop-opacity="0.25"/>
+            <stop offset="100%" stop-color="${accent1}" stop-opacity="1"/>
+          </linearGradient>
+        </defs>
+        <path d="M0 26 C12 24 18 20 28 21 S44 12 56 13 S76 6 100 3" fill="none" stroke="url(#metricSparkGrad_${captionToShow.id})" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="100" cy="3" r="2.2" fill="${accent1}" style="filter: drop-shadow(0 0 2cqw ${accent1});"/>
+      `;
+      capEl.appendChild(svgEl);
+
+      // Sublabel
+      if (phrase.afterWords.length > 0) {
+        const sublabel = document.createElement('div');
+        sublabel.style.fontFamily = isTelugu ? "'Noto Sans Telugu', sans-serif" : "'Inter', sans-serif";
+        sublabel.style.fontWeight = '600';
+        sublabel.style.fontSize = '4.2cqw';
+        sublabel.style.color = 'rgba(255,255,255,0.75)';
+        sublabel.style.marginTop = '1cqw';
+        sublabel.textContent = phrase.afterText;
+        capEl.appendChild(sublabel);
+      }
+    }
+
+    // Direct Manipulation Engine: Body Pointer Drag
+    capEl.addEventListener('pointerdown', (e) => {
+      if (e.target.classList.contains('transform-handle') ||
+          e.target.classList.contains('handle-rot') ||
+          e.target.classList.contains('delete-handle') ||
+          e.target.isContentEditable) {
+        return;
+      }
+      this.startPointerManipulation(e, captionToShow.id, 'drag', null, capEl);
+    });
+
+    // Double-click inline editing
+    capEl.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      this.startInlineEditing(capEl, captionToShow, capEl);
+    });
+
+    if (isSelected) {
+      this.mountTransformControls(capEl, captionToShow);
+    }
+
+    this.overlayLayer.appendChild(capEl);
+
+    // Entrance animation
+    if (this.isPlaying) {
+      const entName = captionToShow.entrancePreset || captionToShow.animation || templateId;
+      const ent = GANA_MOTION.getEntrance(entName);
       if (ent) {
         capEl.animate(ent.k, { duration: ent.d, easing: ent.e, fill: 'both' });
       }
@@ -1406,9 +2101,12 @@ class EditorController {
 
       const newText = textContainer.textContent.trim();
       if (newText) {
-        if (project.scriptMode === 'telugu') {
+        if (project.scriptMode === 'original' || project.scriptMode === 'telugu') {
           caption.text = newText;
-          caption.textTenglish = window.transliterationEngine.toTenglish(newText);
+          if (!caption.textTenglish) caption.textTenglish = newText;
+        } else if (project.scriptMode === 'english') {
+          caption.textEnglish = newText;
+          caption.text = newText;
         } else {
           caption.textTenglish = newText;
         }
@@ -1598,9 +2296,12 @@ class EditorController {
 
       textInput.addEventListener('blur', () => {
         const val = textInput.textContent.trim();
-        if (project.scriptMode === 'telugu') {
+        if (project.scriptMode === 'original' || project.scriptMode === 'telugu') {
           cap.text = val;
-          cap.textTenglish = window.transliterationEngine.toTenglish(val);
+          if (!cap.textTenglish) cap.textTenglish = val;
+        } else if (project.scriptMode === 'english') {
+          cap.textEnglish = val;
+          cap.text = val;
         } else {
           cap.textTenglish = val;
         }
