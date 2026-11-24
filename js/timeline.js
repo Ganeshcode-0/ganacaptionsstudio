@@ -52,6 +52,26 @@ class TimelineController {
       window.addEventListener('mouseup', onMouseUp);
     });
 
+    // Touch Seek & Scrub for Mobile & CapCut Mode (Smooth Touch Scrubbing)
+    this.scrollArea.addEventListener('touchstart', (e) => {
+      if (e.target.classList.contains('block-trim-handle')) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      this.isScrubbing = true;
+      this.handleSeekFromEvent(touch);
+    }, { passive: true });
+
+    this.scrollArea.addEventListener('touchmove', (e) => {
+      if (!this.isScrubbing) return;
+      const touch = e.touches[0];
+      if (!touch) return;
+      this.handleSeekFromEvent(touch);
+    }, { passive: true });
+
+    this.scrollArea.addEventListener('touchend', () => {
+      this.isScrubbing = false;
+    }, { passive: true });
+
     // Zoom buttons
     document.getElementById('zoomInBtn')?.addEventListener('click', () => this.setZoom(this.zoomLevel * 1.25));
     document.getElementById('zoomOutBtn')?.addEventListener('click', () => this.setZoom(this.zoomLevel / 1.25));

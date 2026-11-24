@@ -39,6 +39,16 @@
     </div>
 
     <div class="app-header-center">
+      <!-- CapCut Mobile vs PC View Switcher -->
+      <div class="capcut-view-switcher" id="capcutViewSwitcher" title="Switch between CapCut Mobile layout and PC Studio layout">
+        <button type="button" class="view-switch-btn active" id="btnViewPc" onclick="switchStudioViewMode('pc')">
+          <span>💻 PC View</span>
+        </button>
+        <button type="button" class="view-switch-btn" id="btnViewMobile" onclick="switchStudioViewMode('mobile')">
+          <span>📱 Mobile Preview</span>
+        </button>
+      </div>
+
       <!-- Aspect Ratio Dropdown -->
       <div class="tool-group">
         <select id="toolbarAspectRatioSelect" class="form-select" style="width: auto; padding: 4px 10px; font-size: 0.8rem; background: #131722; border-color: rgba(255,255,255,0.12);" title="Change video canvas aspect ratio">
@@ -65,9 +75,9 @@
 
     <div class="app-header-right">
       <button class="btn btn-primary btn-sm glow-btn header-auto-caption-btn" id="toolbarAutoCaptionsBtn" title="Generate AI Captions with Google Gemini 3.5 or Sarvam">✨ Auto Captions</button>
-      <button class="btn btn-secondary btn-sm" id="toolbarTemplatesBtn" title="Browse 66+ Creator &amp; Premiere MOGRT Styles">🎨 Templates <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 1px 4px; margin-left: 2px;">66+</span></button>
+      <button class="btn btn-secondary btn-sm" id="toolbarTemplatesBtn" title="Browse 5 Premium caption templates">🎨 Templates <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 1px 4px; margin-left: 2px;">5</span></button>
       <button class="btn btn-ghost btn-sm api-status-pill" id="headerAiStatusBtn" title="Speech AI Status (Gemini & Sarvam)">🟢 AI: Ready</button>
-      <button class="btn btn-primary btn-sm glow-btn" id="navCreateBtn" style="background: var(--accent-cyan); color: #000; font-weight: 800; border: none; box-shadow: 0 0 16px rgba(95,227,238,0.4);" title="Upload a new video file from your computer">📂 Upload Video</button>
+      <button class="btn btn-secondary btn-sm" id="navCreateBtn" title="Upload a new video file">📂 Upload Video</button>
       <button class="btn btn-ghost btn-sm" id="toolbarImportSubtitlesBtn" title="Import subtitle file (.SRT or .VTT)">📥 Import SRT</button>
       <input type="file" id="subtitlesFileInput" accept=".srt,.vtt" style="display: none;">
       <button class="btn btn-ghost btn-sm" id="toolbarExportSrtBtn" title="Download SubRip .SRT subtitle file">📤 Export SRT</button>
@@ -90,7 +100,7 @@
           <div class="sidebar-tabs">
             <button class="sidebar-tab-btn auto-tab-highlight" data-tab="tabAutoCaptions" title="Automated AI Captions">✨ Auto Captions</button>
             <button class="sidebar-tab-btn active" data-tab="tabCaptions" title="Transcript & Word Timing">📝 Captions</button>
-            <button class="sidebar-tab-btn" data-tab="tabTemplates" title="66+ Creator &amp; Premiere MOGRT Styles">🎨 Templates</button>
+            <button class="sidebar-tab-btn" data-tab="tabTemplates" title="66+ Creator & Premiere MOGRT Styles">🎨 Templates</button>
             <button class="sidebar-tab-btn" data-tab="tabEffectsSidebar" title="Motion, Stroke, Shadow & Colors">⚡ Show Options</button>
             <button class="sidebar-tab-btn" data-tab="tabText" title="Add Text Layers">🔤 Text</button>
             <button class="sidebar-tab-btn" data-tab="tabMedia" title="Video File & Details">🎬 Media</button>
@@ -118,14 +128,11 @@
               <div style="display: flex; align-items: center; gap: 8px;">
                 <div style="font-size: 1.4rem;">🎬</div>
                 <div style="flex: 1; overflow: hidden;">
-                  <div style="font-size: 0.8rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" id="autoCaptionVideoName">No Video Loaded Yet</div>
-                  <div style="font-size: 0.7rem; color: var(--text-muted);" id="autoCaptionVideoMeta">Upload a video to transcribe</div>
+                  <div style="font-size: 0.8rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" id="autoCaptionVideoName">Gana Creator Reel</div>
+                  <div style="font-size: 0.7rem; color: var(--text-muted);" id="autoCaptionVideoMeta">12.0s • High Fidelity Audio</div>
                 </div>
                 <button class="btn btn-ghost btn-sm" id="autoCaptionChangeVideoBtn" style="font-size: 0.7rem; padding: 2px 6px;">Change</button>
               </div>
-              <button type="button" class="btn btn-primary btn-sm glow-btn" id="autoCaptionUploadDirectBtn" style="width: 100%; margin-top: 10px; font-weight: 800; background: var(--accent-cyan); color: #000; border: none; padding: 8px; font-size: 0.78rem;">
-                📂 Upload Video (MP4 / WebM)
-              </button>
             </div>
 
             <!-- 2. Language Selection -->
@@ -262,8 +269,8 @@
           <div class="sidebar-tab-content" id="tabTemplates" style="padding: 12px 14px;">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
               <div>
-                <span style="font-size: 0.8rem; font-weight: 800; color: #fff; text-transform: uppercase;">Templates</span>
-                <span class="badge badge-cyan" style="font-size: 0.65rem; margin-left: 4px;" id="templateCountBadge">66+</span>
+                <span style="font-size: 0.8rem; font-weight: 800; color: #fff; text-transform: uppercase;">Creator Templates</span>
+                <span class="badge badge-cyan" style="font-size: 0.65rem; margin-left: 4px;" id="templateCountBadge">6 Templates</span>
               </div>
               <div style="display: flex; gap: 4px;">
                 <button class="btn btn-secondary btn-sm" id="saveActiveAsTemplateBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Save selected caption style as a reusable template">+ Save Style</button>
@@ -273,17 +280,13 @@
 
             <!-- Category Filter Pills -->
             <div class="template-filter-pills" id="templateFilterPills" style="display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; scrollbar-width: none;">
-              <button class="template-pill-btn active" data-filter="All">All</button>
-              <button class="template-pill-btn" data-filter="Premiere Pro" style="border-color: rgba(147, 51, 234, 0.4); color: #c084fc;">🎬 Premiere Pro</button>
-              <button class="template-pill-btn" data-filter="TXTFX" style="border-color: rgba(95, 227, 238, 0.4); color: var(--accent-cyan);">⚡ TXTFX</button>
-              <button class="template-pill-btn" data-filter="Custom">⭐ Custom</button>
-              <button class="template-pill-btn" data-filter="Cinematic">Cinematic</button>
-              <button class="template-pill-btn" data-filter="Viral & Pop">Viral & Pop</button>
-              <button class="template-pill-btn" data-filter="Minimal">Minimal</button>
-              <button class="template-pill-btn" data-filter="Creative">Creative</button>
-              <button class="template-pill-btn" data-filter="Trending">Trending</button>
-              <button class="template-pill-btn" data-filter="Regional Special">Regional</button>
-              <button class="template-pill-btn" data-filter="Podcast">Podcast</button>
+              <button class="template-pill-btn active" data-filter="All">All (6)</button>
+              <button class="template-pill-btn" data-filter="Editorial">✒️ Editorial</button>
+              <button class="template-pill-btn" data-filter="Cinematic">🎬 Kinetic</button>
+              <button class="template-pill-btn" data-filter="Mask FX">🎭 Mask FX</button>
+              <button class="template-pill-btn" data-filter="Command UI">⌘ Command</button>
+              <button class="template-pill-btn" data-filter="Metric Data">📈 Metrics</button>
+              <button class="template-pill-btn" data-filter="Viral Pop">⚡ Hormozi</button>
             </div>
 
             <div id="sidebarTemplateGrid"></div>
@@ -726,8 +729,6 @@
           <div class="preview-viewport">
             <!-- Viewport Top HUD Controls -->
             <div class="viewport-hud">
-              <button class="hud-btn" id="hudUploadVideoBtn" style="background: rgba(95,227,238,0.18); border-color: rgba(95,227,238,0.5); color: var(--accent-cyan); font-weight: 800;" title="Upload or Replace Video File">📂 Upload Video</button>
-              <input type="file" id="directVideoFileInput" accept="video/*,.mp4,.webm,.mov" style="display: none;">
               <button class="hud-btn" id="hudMuteBtn" title="Toggle Sound / Mute (M)">🔊 Sound: ON</button>
               <button class="hud-btn" id="hudAttachAudioBtn" title="Attach / Replace separate Audio Track (.mp3, .m4a, .wav)">🎵 Add Audio</button>
               <input type="file" id="audioTrackFileInput" accept="audio/*,.mp3,.m4a,.wav,.aac" style="display: none;">
@@ -739,21 +740,14 @@
             <div class="preview-frame ratio-9-16" id="previewFrame">
               <video id="mainVideoPlayer" class="video-player" playsinline></video>
               <div id="captionOverlayLayer" class="caption-overlay-layer"></div>
-
-              <!-- In-Frame Upload Video Dropzone & CTA (Visible when no video is loaded or to replace) -->
-              <div id="previewEmptyDropzone" class="preview-empty-dropzone" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: radial-gradient(circle at center, rgba(30,30,42,0.95), rgba(12,12,18,0.98)); border: 2px dashed rgba(95,227,238,0.45); border-radius: 12px; padding: 24px; text-align: center; cursor: pointer; z-index: 25; transition: all 0.25s;">
-                <div style="width: 72px; height: 72px; border-radius: 50%; background: rgba(95,227,238,0.12); border: 1.5px solid rgba(95,227,238,0.35); color: var(--accent-cyan); display: flex; align-items: center; justify-content: center; font-size: 32px; box-shadow: 0 0 24px rgba(95,227,238,0.25);">
-                  🎬
-                </div>
-                <div>
-                  <h3 style="font-size: 1.05rem; font-weight: 800; color: #ffffff; margin: 0 0 6px;">Upload Video to Caption</h3>
-                  <p style="font-size: 0.76rem; color: #a1a1aa; margin: 0; line-height: 1.5;">Click anywhere here or drag &amp; drop your<br><strong style="color: #5fe3ee;">MP4, WebM, or MOV</strong> file</p>
-                </div>
-                <button type="button" class="btn btn-primary btn-sm glow-btn" style="pointer-events: none; padding: 9px 22px; font-weight: 800; font-size: 0.82rem; background: var(--accent-cyan); color: #000; border: none; box-shadow: 0 0 16px rgba(95,227,238,0.4);">
-                  + Select Video File ➔
-                </button>
-              </div>
               
+              <!-- Quick Video Upload Overlay (Click or Drop Video Anytime) -->
+              <div class="canvas-empty-upload-card" id="canvasEmptyUploadCard" onclick="triggerVideoUpload()" style="display: none;">
+                <div style="font-size:32px; margin-bottom:8px;">📁</div>
+                <strong style="color:#ffffff; font-size:15px; margin-bottom:4px; display:block;">Click or Drop Video Here</strong>
+                <span style="font-size:12px; color:var(--text-muted);">Upload MP4, WebM, MOV for Reels &amp; Shorts</span>
+              </div>
+
               <!-- Magnetic Alignment & Safe Area Guides Layer -->
               <div id="editorGuidesLayer" class="editor-guides-layer">
                 <div id="guideCenterX" class="alignment-guide guide-v"></div>
@@ -780,14 +774,59 @@
 
           <!-- Quick Template Bar: Instant 1-Click Creator Styles -->
           <div class="quick-template-bar" id="quickTemplateBar">
-            <span class="quick-bar-label">🎨 PREMIUM TEMPLATES:</span>
+            <span class="quick-bar-label">🎨 CREATOR TEMPLATES:</span>
             <div class="quick-template-chips-scroll">
               <button class="quick-tpl-chip active" data-tpl-id="gana_editorial_italic">✒️ Editorial Italic</button>
               <button class="quick-tpl-chip" data-tpl-id="gana_cinematic_kinetic">🎬 Cinematic Kinetic</button>
               <button class="quick-tpl-chip" data-tpl-id="gana_mask_rise">🎭 Mask Rise</button>
               <button class="quick-tpl-chip" data-tpl-id="gana_command_bar">⌘ Command Bar</button>
               <button class="quick-tpl-chip" data-tpl-id="gana_metric_counter">📈 Metric Counter</button>
-              <button class="quick-tpl-chip browse-all-chip" id="quickBarBrowseAllBtn">View All 5 ➔</button>
+              <button class="quick-tpl-chip" data-tpl-id="gana_hormozi_bold">⚡ Hormozi Viral</button>
+            </div>
+          </div>
+
+          <!-- CapCut Mobile Bottom Action Dock (Visible in Mobile Preview & Phone Mode) -->
+          <div class="capcut-mobile-dock" id="capcutMobileDock">
+            <button type="button" class="capcut-dock-btn" id="capcutDockTemplatesBtn" onclick="toggleCapcutMobileDrawer()">
+              <span class="dock-icon">🎨</span>
+              <span class="dock-label">Templates</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockTextBtn" onclick="openCapcutTextModal()">
+              <span class="dock-icon">📝</span>
+              <span class="dock-label">Text</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockAutoAiBtn" onclick="openAutoCaptionsSidebar()">
+              <span class="dock-icon">✨</span>
+              <span class="dock-label">Auto AI</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockSplitBtn" onclick="splitActiveCaptionAtPlayhead()">
+              <span class="dock-icon">✂️</span>
+              <span class="dock-label">Split</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockDeleteBtn" onclick="deleteActiveCaption()">
+              <span class="dock-icon">🗑️</span>
+              <span class="dock-label">Delete</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockUploadBtn" onclick="triggerVideoUpload()">
+              <span class="dock-icon">📂</span>
+              <span class="dock-label">Upload</span>
+            </button>
+          </div>
+
+          <!-- CapCut Mobile Bottom Sheet Drawer for Templates -->
+          <div class="capcut-mobile-drawer" id="capcutMobileDrawer">
+            <div class="drawer-drag-handle" onclick="toggleCapcutMobileDrawer()"></div>
+            <div class="drawer-header">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:16px;">🎨</span>
+                <strong style="font-size:14px; color:#ffffff;">Creator Templates (6)</strong>
+              </div>
+              <button type="button" class="drawer-close-btn" onclick="toggleCapcutMobileDrawer()">✕</button>
+            </div>
+            <div class="drawer-body">
+              <div class="capcut-mobile-tpl-grid" id="capcutMobileTplGrid">
+                <!-- Rendered dynamically with the 6 clean creator templates -->
+              </div>
             </div>
           </div>
         </section>
@@ -864,20 +903,12 @@
             <!-- Tab 2: Font & Typography -->
             <div class="inspector-tab-group" id="tabFont" style="display: none;">
               <div class="inspector-group">
-                <label class="inspector-label">Font Family</label>
-                <select id="fontFamilySelect" class="form-select">
-                  <option value="'Poppins', 'Noto Sans Telugu', sans-serif">Poppins (Cinematic Bold)</option>
-                  <option value="'Plus Jakarta Sans', sans-serif">Plus Jakarta Sans</option>
-                  <option value="'Anton', sans-serif">Anton (Tall Viral Punch)</option>
-                  <option value="'Inter', sans-serif">Inter (Modern Clean)</option>
-                  <option value="'Playfair Display', serif">Playfair Display (Luxury Editorial)</option>
-                  <option value="'Noto Sans Telugu', sans-serif">Noto Sans Telugu</option>
-                  <option value="'Mandali', 'Noto Sans Telugu', serif">Mandali (Telugu Classic)</option>
-                  <option value="'Space Grotesk', sans-serif">Space Grotesk (Tech)</option>
-                  <option value="system-ui, sans-serif">System Sans</option>
-                  <option value="Impact, sans-serif">Impact (Bold Meme)</option>
-                  <option value="Georgia, serif">Georgia (Cinematic)</option>
-                </select>
+                <div style="background: rgba(255,255,255,0.04); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px;">
+                  <div style="font-size: 0.76rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; margin-bottom: 3px;">✨ Automatic Creator Typography</div>
+                  <div style="font-size: 0.72rem; color: var(--text-muted); line-height: 1.5;">
+                    Fonts are automatically styled to match your chosen template (Instrument Serif Italic, Poppins 900, Inter 800, JetBrains Mono &amp; Noto Sans Telugu).
+                  </div>
+                </div>
               </div>
 
               <div class="inspector-group">

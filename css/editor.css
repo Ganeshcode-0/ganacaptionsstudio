@@ -1534,3 +1534,310 @@
   gap: 2cqw;
   pointer-events: auto;
 }
+
+/* ==========================================================================
+   CAPCUT-STYLE MOBILE PREVIEW & VIEW SWITCHER SYSTEM
+   ========================================================================== */
+
+/* View Mode Pill Switcher in Header */
+.capcut-view-switcher {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  padding: 3px;
+  gap: 2px;
+}
+
+.view-switch-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted, #94a3b8);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 9999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.view-switch-btn:hover {
+  color: #ffffff;
+}
+
+.view-switch-btn.active {
+  background: var(--accent-cyan, #5fe3ee);
+  color: #0b0e17;
+  font-weight: 800;
+  box-shadow: 0 2px 10px rgba(95, 227, 238, 0.35);
+}
+
+/* Empty Video Canvas Upload Card */
+.canvas-empty-upload-card {
+  position: absolute;
+  inset: 24px;
+  border: 2px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 16px;
+  background: rgba(11, 14, 23, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  z-index: 8;
+  backdrop-filter: blur(8px);
+}
+
+.canvas-empty-upload-card:hover {
+  border-color: var(--accent-cyan, #5fe3ee);
+  background: rgba(11, 14, 23, 0.95);
+  transform: scale(0.99);
+}
+
+/* CapCut Mobile Dock (hidden on desktop PC mode, visible in mobile mode) */
+.capcut-mobile-dock {
+  display: none;
+  background: #0f121d;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 8px 12px;
+  justify-content: space-around;
+  align-items: center;
+  flex-shrink: 0;
+  z-index: 25;
+}
+
+.capcut-dock-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 8px;
+  transition: all 0.15s ease;
+  font-size: 0.7rem;
+  font-weight: 600;
+  user-select: none;
+}
+
+.capcut-dock-btn .dock-icon {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.capcut-dock-btn:hover, .capcut-dock-btn:active {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.capcut-dock-btn.active {
+  color: var(--accent-cyan, #5fe3ee);
+}
+
+/* CapCut Mobile Bottom Sheet Drawer */
+.capcut-mobile-drawer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 64%;
+  max-height: 480px;
+  background: #111420;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 20px 20px 0 0;
+  z-index: 100;
+  transform: translateY(105%);
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.8);
+  display: flex;
+  flex-direction: column;
+}
+
+.capcut-mobile-drawer.open,
+.capcut-mobile-drawer.active {
+  transform: translateY(0);
+}
+
+.drawer-drag-handle {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.3);
+  margin: 8px auto 4px;
+  cursor: pointer;
+}
+
+.drawer-header {
+  padding: 8px 16px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.drawer-close-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  color: #cbd5e1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+.capcut-mobile-tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.capcut-mobile-tpl-card,
+.capcut-drawer-card {
+  background: #181d2d;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  user-select: none;
+}
+
+.capcut-mobile-tpl-card:hover, .capcut-mobile-tpl-card:active,
+.capcut-drawer-card:hover, .capcut-drawer-card:active {
+  border-color: var(--accent-cyan, #5fe3ee);
+  background: #1e2438;
+  transform: scale(0.98);
+}
+
+.capcut-mobile-tpl-card.active,
+.capcut-drawer-card.active {
+  border-color: var(--accent-cyan, #5fe3ee);
+  box-shadow: 0 0 16px rgba(95, 227, 238, 0.4);
+}
+
+/* ==========================================================================
+   CAPCUT MOBILE MODE STYLING (engages when #viewEditor has .mode-capcut-mobile)
+   ========================================================================== */
+
+#viewEditor.mode-capcut-mobile {
+  background: #05070c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#viewEditor.mode-capcut-mobile .editor-sidebar-left,
+#viewEditor.mode-capcut-mobile .editor-sidebar-right {
+  display: none !important;
+}
+
+#viewEditor.mode-capcut-mobile .editor-stage {
+  max-width: 440px;
+  width: 100%;
+  height: calc(100vh - 58px);
+  margin: 0 auto;
+  background: #000000;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+#viewEditor.mode-capcut-mobile .preview-viewport {
+  flex: 1;
+  max-height: 54%;
+  padding: 8px 12px 4px;
+}
+
+#viewEditor.mode-capcut-mobile .preview-frame {
+  max-height: 100%;
+  border-radius: 14px;
+}
+
+#viewEditor.mode-capcut-mobile .viewport-hud {
+  top: 12px;
+  left: 16px;
+  right: 16px;
+  justify-content: space-between;
+}
+
+#viewEditor.mode-capcut-mobile .transport-bar {
+  background: #0c0f18;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 6px 14px;
+  flex-shrink: 0;
+}
+
+#viewEditor.mode-capcut-mobile #playPauseBtn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 15px;
+  box-shadow: 0 4px 14px rgba(95, 227, 238, 0.45);
+}
+
+#viewEditor.mode-capcut-mobile .editor-timeline-wrapper {
+  height: 120px;
+  background: #090c14;
+  border-top: none;
+  flex-shrink: 0;
+}
+
+#viewEditor.mode-capcut-mobile .timeline-header {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.72rem;
+}
+
+#viewEditor.mode-capcut-mobile .quick-template-bar {
+  display: none;
+}
+
+#viewEditor.mode-capcut-mobile .capcut-mobile-dock {
+  display: flex;
+}
+
+/* Automatic responsive activation on small/mobile screens */
+@media (max-width: 868px) {
+  .editor-sidebar-left,
+  .editor-sidebar-right {
+    display: none !important;
+  }
+  .capcut-mobile-dock {
+    display: flex !important;
+  }
+  .editor-stage {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 0 !important;
+    border: none !important;
+  }
+}

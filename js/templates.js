@@ -512,6 +512,63 @@ const CAPTION_TEMPLATES = [
         }
       }
     }
+  },
+
+  // =========================================================================
+  // TEMPLATE 6: Hormozi Viral Box
+  // =========================================================================
+  {
+    id: 'gana_hormozi_bold',
+    name: 'Hormozi Viral Box',
+    category: 'Viral Pop',
+    order: 6,
+    desc: 'High-retention viral reel caption: bold uppercase Poppins with electric yellow/lime active word highlight box',
+    style: {
+      templateId: 'gana_hormozi_bold',
+      fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
+      fontSize: 34,
+      fontWeight: '900',
+      color: '#ffffff',
+      highlightColor: '#ffe600',
+      strokeColor: '#000000',
+      strokeWidth: 2,
+      shadowBlur: 14,
+      shadowColor: 'rgba(0, 0, 0, 0.6)',
+      hasBubble: true,
+      bubbleColor: 'rgba(0, 0, 0, 0.75)',
+      bubbleRadius: 8,
+      bubblePadX: 14,
+      bubblePadY: 6,
+      animation: 'pop',
+      exitAnimation: 'smooth',
+      textTransform: 'uppercase',
+      letterSpacing: '0.02em',
+      y: 75,
+      x: 50
+    },
+    spec: {
+      layout: {
+        anchor: { top: "75%", left: "6cqw", right: "6cqw" },
+        direction: "row",
+        align: "center",
+        textAlign: "center"
+      },
+      layers: {
+        text: {
+          font: "Poppins",
+          weight: 900,
+          size: "9cqw",
+          color: "#ffffff",
+          textTransform: "uppercase"
+        },
+        highlightBox: {
+          background: "#ffe600",
+          color: "#000000",
+          radius: "6px",
+          padding: "2px 8px"
+        }
+      }
+    }
   }
 ];
 
@@ -544,6 +601,7 @@ class TemplateManager {
     if (caption.animation === 'mask_rise') return 'gana_mask_rise';
     if (caption.animation === 'command_bar') return 'gana_command_bar';
     if (caption.animation === 'metric_counter') return 'gana_metric_counter';
+    if (caption.templateId === 'gana_hormozi_bold' || caption.animation === 'pop') return 'gana_hormozi_bold';
     return 'gana_editorial_italic';
   }
 
@@ -554,7 +612,7 @@ class TemplateManager {
   }
 
   getCategories() {
-    return ['All', 'Editorial', 'Cinematic', 'Mask FX', 'Command UI', 'Metric Data'];
+    return ['All', 'Editorial', 'Cinematic', 'Mask FX', 'Command UI', 'Metric Data', 'Viral Pop'];
   }
 
   addCustomTemplate(template) {

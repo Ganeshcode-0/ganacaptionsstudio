@@ -872,15 +872,18 @@ class EditorController {
     this.setAspectRatio(project.aspectRatio || '9:16');
 
     // Load actual video source
-    const emptyDropzone = document.getElementById('previewEmptyDropzone');
     if (project.videoSrc) {
       this.videoEl.src = project.videoSrc;
       this.videoEl.load();
-      if (emptyDropzone) emptyDropzone.style.display = 'none';
     } else {
       this.videoEl.removeAttribute('src');
       this.videoEl.load();
-      if (emptyDropzone) emptyDropzone.style.display = 'flex';
+    }
+
+    // Toggle Empty Canvas Upload Card
+    const emptyUploadCard = document.getElementById('canvasEmptyUploadCard');
+    if (emptyUploadCard) {
+      emptyUploadCard.style.display = project.videoSrc ? 'none' : 'flex';
     }
 
     // Set title input

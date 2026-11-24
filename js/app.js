@@ -49,94 +49,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     uploadModal.classList.remove('active');
   });
 
-  // ==========================================
-  // DIRECT VIDEO UPLOAD SYSTEM (In-Frame, HUD, Toolbar & Auto-Captions)
-  // ==========================================
-  const directVideoInput = document.getElementById('directVideoFileInput');
-  const previewEmptyDropzone = document.getElementById('previewEmptyDropzone');
-
-  window.loadVideoFileDirectly = function(file) {
-    if (!file || !file.type.startsWith('video/')) {
-      window.showToast('Please select a valid video file (.mp4, .webm, .mov)', 'error');
-      return;
-    }
-
-    const url = URL.createObjectURL(file);
-    let project = window.appStore.currentProject;
-    if (!project) {
-      project = {
-        id: 'proj_' + Date.now(),
-        title: file.name.replace(/\.[^/.]+$/, ""),
-        aspectRatio: '9:16',
-        captions: []
-      };
-      window.appStore.projects.unshift(project);
-    }
-
-    project.videoSrc = url;
-    project.videoFile = file;
-    project.videoBlob = file;
-    project.videoFileName = file.name;
-    project.title = file.name.replace(/\.[^/.]+$/, "");
-
-    const tempVid = document.createElement('video');
-    tempVid.preload = 'metadata';
-    tempVid.src = url;
-    tempVid.onloadedmetadata = () => {
-      const duration = tempVid.duration || 12;
-      project.duration = duration;
-      window.appStore.updateCurrentProject({
-        videoSrc: url,
-        videoFile: file,
-        videoBlob: file,
-        videoFileName: file.name,
-        duration: duration
-      });
-
-      // Update UI elements in Auto Captions panel
-      const nameEl = document.getElementById('autoCaptionVideoName');
-      const metaEl = document.getElementById('autoCaptionVideoMeta');
-      const badgeEl = document.getElementById('autoCaptionSourceBadge');
-      if (nameEl) nameEl.textContent = file.name;
-      if (metaEl) metaEl.textContent = `${duration.toFixed(1)}s • ${(file.size / (1024*1024)).toFixed(1)} MB`;
-      if (badgeEl) {
-        badgeEl.textContent = '🟢 Ready to Transcribe';
-        badgeEl.style.background = 'rgba(34,197,94,0.15)';
-        badgeEl.style.color = '#22c55e';
-      }
-
-      const mediaNameEl = document.getElementById('mediaFileName');
-      const mediaMetaEl = document.getElementById('mediaFileMeta');
-      if (mediaNameEl) mediaNameEl.textContent = file.name;
-      if (mediaMetaEl) mediaMetaEl.textContent = `Size: ${(file.size / (1024 * 1024)).toFixed(1)} MB | Format: ${file.type || 'video'}`;
-
-      // Hide in-frame empty dropzone
-      const dropzoneOverlay = document.getElementById('previewEmptyDropzone');
-      if (dropzoneOverlay) dropzoneOverlay.style.display = 'none';
-
-      window.editorController.loadProject(project);
-      window.showToast(`Loaded video: "${file.name}" 🎬 Click "✨ Generate Auto Captions" to transcribe!`);
-    };
-  };
-
-  directVideoInput?.addEventListener('change', (e) => {
-    if (e.target.files && e.target.files[0]) {
-      window.loadVideoFileDirectly(e.target.files[0]);
-    }
-  });
-
-  previewEmptyDropzone?.addEventListener('click', () => {
-    directVideoInput?.click();
-  });
-
-  document.getElementById('hudUploadVideoBtn')?.addEventListener('click', () => {
-    directVideoInput?.click();
-  });
-
-  document.getElementById('autoCaptionUploadDirectBtn')?.addEventListener('click', () => {
-    directVideoInput?.click();
-  });
-
   // Direct Drag & Drop of Video files onto the Preview Frame
   const previewFrame = document.getElementById('previewFrame');
   previewFrame?.addEventListener('dragover', (e) => {
@@ -155,7 +67,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0];
       if (file.type.startsWith('video/')) {
-        window.loadVideoFileDirectly(file);
+        const url = URL.createObjectURL(file);
+        const project = window.appStore.currentProject;
+        if (project) {
+          project.videoSrc = url;
+          project.videoFileName = file.name;
+          window.appStore.updateCurrentProject({ videoSrc: url, videoFileName: file.name });
+          window.editorController.loadProject(project);
+          window.showToast(`Loaded video: ${file.name} 🎬`);
+        }
       } else {
         window.showToast('Please drop a valid MP4 or WebM video file', 'error');
       }
@@ -848,6 +768,14 @@ document.addEventListener('DOMContentLoaded', async () => {
             </svg>
           </div>
         `;
+      } else if (tpl.id === 'gana_hormozi_bold') {
+        previewHtml = `
+          <div style="background: rgba(0,0,0,0.85); border-radius: 8px; padding: 4px 10px; display: inline-block;">
+            <span style="font-family:'Poppins',sans-serif; font-size:15px; font-weight:900; color:#ffffff; text-transform:uppercase; letter-spacing:0.02em;">
+              MAKE IT <span style="background:#ffe600; color:#000000; padding:1px 6px; border-radius:4px; box-shadow:0 0 10px rgba(255,230,0,0.5);">VIRAL</span>
+            </span>
+          </div>
+        `;
       } else {
         previewHtml = `
           <div style="background: ${bubbleBg}; border-radius: ${bubbleRad}px; padding: ${bubblePad}; display: inline-block;">
@@ -1184,7 +1112,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (tplTabBtn) tplTabBtn.classList.add('active');
     if (tplTabContent) tplTabContent.classList.add('active');
     renderSidebarTemplates();
-    window.showToast('15+ Creator Templates Opened ✨');
+    window.showToast('Creator Templates Opened ✨');
   });
 
   // Quick Template Strip Chips (Above Timeline)
@@ -1719,6 +1647,225 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (metaEl) metaEl.textContent = `Duration: ${(activeProject.duration || 12).toFixed(1)}s | Ratio: ${activeProject.aspectRatio || '9:16'}`;
     }
   }
+
+  // ==========================================
+  // CAPCUT MOBILE CONTROLLER & VIEW SWITCHER
+  // ==========================================
+  window.switchStudioViewMode = function(mode, isSilent = false) {
+    const editorView = document.getElementById('viewEditor');
+    const btnPc = document.getElementById('btnViewPc');
+    const btnMobile = document.getElementById('btnViewMobile');
+    const isMobile = mode === 'mobile';
+
+    if (btnPc) btnPc.classList.toggle('active', !isMobile);
+    if (btnMobile) btnMobile.classList.toggle('active', isMobile);
+
+    if (editorView) {
+      editorView.classList.toggle('mode-capcut-mobile', isMobile);
+    }
+
+    try {
+      localStorage.setItem('gana_studio_view_mode', mode);
+    } catch (e) {}
+
+    if (isMobile) {
+      window.renderCapcutMobileTemplates();
+      if (!isSilent) window.showToast('📱 Switched to CapCut Mobile Preview Mode', 'info');
+    } else {
+      window.closeCapcutMobileDrawer();
+      if (!isSilent) window.showToast('💻 Switched to PC Studio Mode', 'info');
+    }
+
+    // Refresh overlay and timeline positions
+    if (window.timelineController) {
+      setTimeout(() => window.timelineController.render(), 120);
+    }
+    if (window.editorController) {
+      setTimeout(() => window.editorController.renderCaptionOverlay(), 120);
+    }
+  };
+
+  window.toggleCapcutMobileDrawer = function() {
+    const drawer = document.getElementById('capcutMobileDrawer');
+    if (!drawer) return;
+    const isOpen = drawer.classList.contains('active') || drawer.classList.contains('open');
+    if (isOpen) {
+      window.closeCapcutMobileDrawer();
+    } else {
+      window.renderCapcutMobileTemplates();
+      drawer.classList.add('active');
+      drawer.classList.add('open');
+    }
+  };
+
+  window.closeCapcutMobileDrawer = function() {
+    const drawer = document.getElementById('capcutMobileDrawer');
+    if (drawer) {
+      drawer.classList.remove('active');
+      drawer.classList.remove('open');
+    }
+  };
+
+  window.triggerVideoUpload = function() {
+    const uploadModal = document.getElementById('uploadModal');
+    if (uploadModal) {
+      if (typeof resetUploadModal === 'function') resetUploadModal();
+      uploadModal.classList.add('active');
+    } else {
+      document.getElementById('videoFileInput')?.click();
+    }
+  };
+
+  window.renderCapcutMobileTemplates = function() {
+    const grid = document.getElementById('capcutMobileTplGrid');
+    if (!grid) return;
+
+    const templates = window.templateManager ? window.templateManager.getAllTemplates() : [];
+    grid.innerHTML = '';
+
+    templates.forEach(tpl => {
+      const card = document.createElement('div');
+      card.className = 'capcut-mobile-tpl-card';
+      card.dataset.tplId = tpl.id;
+
+      let previewMini = '';
+      if (tpl.id === 'gana_editorial_italic') {
+        previewMini = `<span style="font-family:'Instrument Serif',serif; font-style:italic; font-size:16px; color:#ffffff;">Editorial Italic</span>`;
+      } else if (tpl.id === 'gana_cinematic_kinetic') {
+        previewMini = `<span style="font-family:'Poppins',sans-serif; font-size:13px; font-weight:900; color:#ffffff; text-transform:lowercase;">cinematic</span>`;
+      } else if (tpl.id === 'gana_mask_rise') {
+        previewMini = `<span style="font-family:'Inter',sans-serif; font-size:12px; font-weight:800; color:#fff; background:linear-gradient(90deg,#6366f1,#22d3ee); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">Mask Rise</span>`;
+      } else if (tpl.id === 'gana_command_bar') {
+        previewMini = `<span style="font-family:'JetBrains Mono',monospace; font-size:11px; background:rgba(99,102,241,0.25); border:1px solid rgba(99,102,241,0.6); padding:2px 6px; border-radius:4px; color:#fff;">⌘ Command</span>`;
+      } else if (tpl.id === 'gana_metric_counter') {
+        previewMini = `<span style="font-family:'Inter',sans-serif; font-size:13px; font-weight:800; color:#a3e635;">+120% Metric</span>`;
+      } else if (tpl.id === 'gana_hormozi_bold') {
+        previewMini = `<span style="font-family:'Poppins',sans-serif; font-size:12px; font-weight:900; color:#fff; text-transform:uppercase;">VIRAL <span style="background:#ffe600; color:#000; padding:1px 4px; border-radius:3px;">POP</span></span>`;
+      } else {
+        previewMini = `<span style="font-size:12px; font-weight:700; color:#fff;">${tpl.name}</span>`;
+      }
+
+      card.innerHTML = `
+        <div style="height: 42px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.5); border-radius: 8px; border: 1px solid rgba(255,255,255,0.08); padding: 4px;">
+          ${previewMini}
+        </div>
+        <div style="font-size: 11px; font-weight: 700; color: #ffffff; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+          ${tpl.name}
+        </div>
+      `;
+
+      card.addEventListener('click', () => {
+        const project = window.appStore.currentProject;
+        if (!project || !project.captions || project.captions.length === 0) {
+          window.showToast('Please add captions or load video first', 'error');
+          return;
+        }
+
+        if (window.editorController?.selectedCaptionId) {
+          const cap = project.captions.find(c => c.id === window.editorController.selectedCaptionId);
+          if (cap) {
+            Object.assign(cap, tpl.style);
+            window.appStore.updateCurrentProject({ captions: project.captions });
+            window.editorController.renderCaptionOverlay();
+            window.editorController.syncInspectorValues();
+            window.showToast(`Applied "${tpl.name}"! ✨`);
+          }
+        } else {
+          project.captions.forEach(c => Object.assign(c, tpl.style));
+          window.appStore.updateCurrentProject({ captions: project.captions });
+          window.editorController.renderCaptionOverlay();
+          window.showToast(`Applied "${tpl.name}" to all captions! ✨`);
+        }
+
+        window.closeCapcutMobileDrawer();
+      });
+
+      grid.appendChild(card);
+    });
+  };
+
+  window.splitActiveCaptionAtPlayhead = function() {
+    if (window.editorController) {
+      window.editorController.splitActiveCaptionAtPlayhead();
+    }
+  };
+
+  window.deleteActiveCaption = function() {
+    if (!window.editorController) return;
+    const selectedId = window.editorController.selectedCaptionId;
+    if (selectedId) {
+      window.editorController.deleteCaption(selectedId);
+      return;
+    }
+    const currentCap = window.editorController.getActiveCaptionAtCurrentTime();
+    if (currentCap) {
+      window.editorController.deleteCaption(currentCap.id);
+      return;
+    }
+    window.showToast('Select a caption block on the timeline to delete', 'info');
+  };
+
+  window.openCapcutTextModal = function() {
+    if (!window.editorController) return;
+    const project = window.appStore.currentProject;
+    if (!project) return;
+
+    const selectedId = window.editorController.selectedCaptionId;
+    if (selectedId) {
+      const cap = project.captions.find(c => c.id === selectedId);
+      if (cap) {
+        const currentText = window.transliterationEngine ? window.transliterationEngine.getCaptionText(cap, project.scriptMode) : cap.text;
+        const newText = prompt('Edit caption text:', currentText);
+        if (newText !== null && newText.trim() !== '') {
+          cap.text = newText.trim();
+          if (project.scriptMode === 'tenglish') {
+            cap.textTenglish = newText.trim();
+          }
+          window.appStore.updateCurrentProject({ captions: project.captions });
+          window.editorController.renderCaptionOverlay();
+          window.editorController.renderSidebarList();
+          window.showToast('Caption text updated! ✍️');
+        }
+        return;
+      }
+    }
+
+    // If no caption selected, add new caption block at current playhead
+    window.editorController.addCaptionAtCurrentTime();
+    window.showToast('Added caption block at playhead! 📝');
+  };
+
+  window.openAutoCaptionsSidebar = function() {
+    document.querySelectorAll('.sidebar-tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.sidebar-tab-content').forEach(c => c.classList.remove('active'));
+    const autoTabBtn = document.querySelector('[data-tab="tabAutoCaptions"]');
+    const autoTabContent = document.getElementById('tabAutoCaptions');
+    if (autoTabBtn) autoTabBtn.classList.add('active');
+    if (autoTabContent) autoTabContent.classList.add('active');
+    window.showToast('AI Auto-Captions tab opened ✨', 'info');
+  };
+
+  // Auto-initialize view mode based on screen size or user preference
+  let initialMode = 'pc';
+  try {
+    const saved = localStorage.getItem('gana_studio_view_mode');
+    if (saved) {
+      initialMode = saved;
+    } else if (window.innerWidth <= 868) {
+      initialMode = 'mobile';
+    }
+  } catch (e) {}
+
+  window.switchStudioViewMode(initialMode, true);
+
+  window.addEventListener('resize', () => {
+    try {
+      if (!localStorage.getItem('gana_studio_view_mode')) {
+        const mode = window.innerWidth <= 868 ? 'mobile' : 'pc';
+        window.switchStudioViewMode(mode, true);
+      }
+    } catch (e) {}
+  });
 
   await initializeDefaultProject();
 });
