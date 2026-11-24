@@ -9,7 +9,7 @@
   <!-- Google Fonts for Telugu & Modern Creator Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700;800;900&family=Mandali&family=Noto+Sans+Telugu:wght@400;600;700;800;900&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Poppins:wght@800;900&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;800&family=Instrument+Serif:ital@0;1&family=Poppins:wght@800;900&family=JetBrains+Mono:wght@500&family=Noto+Sans+Telugu:wght@600;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 
   <!-- CSS Stylesheets -->
   <link rel="stylesheet" href="css/main.css">
@@ -48,11 +48,12 @@
         </select>
       </div>
 
-      <!-- Script Mode Transliteration (Telugu / Tenglish / English) -->
+      <!-- Script Mode (Original / Telugu / English / Tenglish) -->
       <div class="script-mode-selector" title="Switch subtitle language script">
+        <button class="script-btn active" data-script="original" title="Original spoken words verbatim">Original</button>
         <button class="script-btn" data-script="telugu" title="Native Telugu script">తెలుగు</button>
-        <button class="script-btn active" data-script="tenglish" title="Romanized Tenglish">Tenglish</button>
-        <button class="script-btn" data-script="english" title="Pure English">English</button>
+        <button class="script-btn" data-script="english" title="English">English</button>
+        <button class="script-btn" data-script="tenglish" title="Romanized Tenglish">Tenglish</button>
       </div>
 
       <!-- History Controls -->
@@ -63,14 +64,14 @@
     </div>
 
     <div class="app-header-right">
-      <button class="btn btn-primary btn-sm glow-btn header-auto-caption-btn" id="toolbarAutoCaptionsBtn" title="Generate AI Captions with Google Gemini 2.0 or Sarvam">✨ Auto Captions</button>
-      <button class="btn btn-secondary btn-sm" id="toolbarTemplatesBtn" title="Browse 66+ creator caption presets">🎨 Templates <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 1px 4px; margin-left: 2px;">66+</span></button>
+      <button class="btn btn-primary btn-sm glow-btn header-auto-caption-btn" id="toolbarAutoCaptionsBtn" title="Generate AI Captions with Google Gemini 3.5 or Sarvam">✨ Auto Captions</button>
+      <button class="btn btn-secondary btn-sm" id="toolbarTemplatesBtn" title="Browse 66+ Creator &amp; Premiere MOGRT Styles">🎨 Templates <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 1px 4px; margin-left: 2px;">66+</span></button>
       <button class="btn btn-ghost btn-sm api-status-pill" id="headerAiStatusBtn" title="Speech AI Status (Gemini & Sarvam)">🟢 AI: Ready</button>
       <button class="btn btn-secondary btn-sm" id="navCreateBtn" title="Upload a new video file">📂 Upload Video</button>
       <button class="btn btn-ghost btn-sm" id="toolbarImportSubtitlesBtn" title="Import subtitle file (.SRT or .VTT)">📥 Import SRT</button>
       <input type="file" id="subtitlesFileInput" accept=".srt,.vtt" style="display: none;">
       <button class="btn btn-ghost btn-sm" id="toolbarExportSrtBtn" title="Download SubRip .SRT subtitle file">📤 Export SRT</button>
-      <button class="btn btn-ghost btn-sm" id="navSettingsBtn" title="Configure Gemini 2.0 & Sarvam AI API Keys">⚙️ AI Keys</button>
+      <button class="btn btn-ghost btn-sm" id="navSettingsBtn" title="Configure Gemini 3.5 & Sarvam AI API Keys">⚙️ AI Keys</button>
       <button class="btn btn-primary btn-sm" id="exportProjectBtn">🚀 Export MP4</button>
     </div>
   </header>
@@ -89,7 +90,7 @@
           <div class="sidebar-tabs">
             <button class="sidebar-tab-btn auto-tab-highlight" data-tab="tabAutoCaptions" title="Automated AI Captions">✨ Auto Captions</button>
             <button class="sidebar-tab-btn active" data-tab="tabCaptions" title="Transcript & Word Timing">📝 Captions</button>
-            <button class="sidebar-tab-btn" data-tab="tabTemplates" title="66+ Creator & Premiere MOGRT Styles">🎨 Templates</button>
+            <button class="sidebar-tab-btn" data-tab="tabTemplates" title="66+ Creator &amp; Premiere MOGRT Styles">🎨 Templates</button>
             <button class="sidebar-tab-btn" data-tab="tabEffectsSidebar" title="Motion, Stroke, Shadow & Colors">⚡ Show Options</button>
             <button class="sidebar-tab-btn" data-tab="tabText" title="Add Text Layers">🔤 Text</button>
             <button class="sidebar-tab-btn" data-tab="tabMedia" title="Video File & Details">🎬 Media</button>
@@ -101,7 +102,7 @@
             <div class="auto-captions-banner">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
                 <span style="font-size: 0.88rem; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 0.03em;">✨ AI Auto Captions</span>
-                <span class="badge badge-purple" style="font-size: 0.65rem; font-weight: 800;">Gemini 2.0 & Sarvam</span>
+                <span class="badge badge-purple" style="font-size: 0.65rem; font-weight: 800;">Gemini 3.5 & Sarvam</span>
               </div>
               <p style="font-size: 0.74rem; color: var(--text-muted); line-height: 1.4; margin: 0;">
                 Generate synchronized word-by-word animated captions automatically using AI speech recognition.
@@ -128,15 +129,16 @@
             <div class="form-group" style="margin-bottom: 12px;">
               <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px;">Spoken Language</label>
               <select id="autoCaptionLangSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
-                <option value="telugu" selected>Telugu (తెలుగు / Tenglish)</option>
-                <option value="hindi">Hindi (हिंदी / Hinglish)</option>
+                <option value="auto" selected>🌐 Auto-Detect Spoken Language (Original)</option>
+                <option value="telugu">Telugu (తెలుగు / Code-mixed)</option>
                 <option value="english">English (Global / Indian Accent)</option>
+                <option value="hindi">Hindi (हिंदी / Hinglish)</option>
                 <option value="tamil">Tamil (தமிழ்)</option>
                 <option value="kannada">Kannada (ಕನ್ನಡ)</option>
                 <option value="malayalam">Malayalam (മലയാളം)</option>
               </select>
               <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 3px;">
-                Outputs in native script or phonetic Romanized Tenglish automatically.
+                Transcribes authentic original spoken words without spelling distortions.
               </div>
             </div>
 
@@ -147,12 +149,12 @@
                 <a href="#" id="autoCaptionConfigureKeysLink" style="font-size: 0.7rem; color: var(--accent-cyan); text-decoration: underline;">Configure API Keys</a>
               </div>
               <select id="autoCaptionProviderSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
-                <option value="gemini" selected>⚡ Google Gemini 2.0 Flash (Free & Recommended)</option>
+                <option value="gemini" selected>⚡ Google Gemini 3.5 Flash (Free & Recommended)</option>
                 <option value="sarvam">🇮🇳 Sarvam AI (saarika:v2 Indic Specialized)</option>
                 <option value="groq">🚀 Groq Whisper Large v3</option>
               </select>
               <div id="autoCaptionProviderStatus" style="font-size: 0.7rem; color: #22c55e; margin-top: 3px; display: flex; align-items: center; gap: 4px;">
-                <span>●</span> <span>Gemini 2.0 Flash Ready</span>
+                <span>●</span> <span>Gemini 3.5 Flash Ready</span>
               </div>
             </div>
 
@@ -160,21 +162,25 @@
             <div class="form-group" style="margin-bottom: 12px;">
               <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px;">Choose Caption Template</label>
               <div class="auto-caption-tpl-grid">
-                <div class="auto-tpl-card active" data-tpl-id="tpl_creator_smett">
-                  <div class="auto-tpl-name">🔥 Smett Pop</div>
-                  <div class="auto-tpl-preview" style="font-family: 'Plus Jakarta Sans'; -webkit-text-stroke: 1.5px #000; color: #fff; font-size: 11px; font-weight: 900;">VIRAL <span style="color:#ffe600;">POP</span></div>
+                <div class="auto-tpl-card active" data-tpl-id="gana_editorial_italic">
+                  <div class="auto-tpl-name">✒️ Editorial Italic</div>
+                  <div class="auto-tpl-preview" style="font-family: 'Instrument Serif', serif; font-style: italic; color: #ffffff; font-size: 13px; font-weight: 400;">editorial <span style="font-family: 'Inter', sans-serif; font-style: normal; font-size: 9px; color: #f3ede2;">STYLE</span></div>
                 </div>
-                <div class="auto-tpl-card" data-tpl-id="tpl_creator_gana">
-                  <div class="auto-tpl-name">✨ Gana Hero</div>
-                  <div class="auto-tpl-preview" style="font-family: 'Poppins'; color: #f4ead5; font-size: 11px; font-weight: 900; text-transform: lowercase;">gana <span style="color:#fff;">hero</span></div>
+                <div class="auto-tpl-card" data-tpl-id="gana_cinematic_kinetic">
+                  <div class="auto-tpl-name">🎬 Cinematic Kinetic</div>
+                  <div class="auto-tpl-preview" style="font-family: 'Poppins'; color: #f3ede2; font-size: 11px; font-weight: 900; text-transform: lowercase;">kinetic <span style="color:#fff;">punch</span></div>
                 </div>
-                <div class="auto-tpl-card" data-tpl-id="tpl_creator_hormozi">
-                  <div class="auto-tpl-name">🔲 Hormozi Box</div>
-                  <div class="auto-tpl-preview" style="font-family: 'Plus Jakarta Sans'; color: #fff; font-size: 11px; font-weight: 900;"><span style="background: #facc15; color:#000; padding:1px 3px; border-radius:3px;">BOX</span> HIGHLIGHT</div>
+                <div class="auto-tpl-card" data-tpl-id="gana_mask_rise">
+                  <div class="auto-tpl-name">🎭 Mask Rise</div>
+                  <div class="auto-tpl-preview" style="font-family: 'Inter'; color: #6366f1; font-size: 11px; font-weight: 800;"><span style="color:#fff;">MASK</span> RISE</div>
                 </div>
-                <div class="auto-tpl-card" data-tpl-id="tpl_creator_cyber">
-                  <div class="auto-tpl-name">🚀 Cyber Cyan</div>
-                  <div class="auto-tpl-preview" style="font-family: 'Space Grotesk'; color: #5fe3ee; font-size: 11px; font-weight: 800; text-shadow: 0 0 6px #5fe3ee;">NEON <span style="color:#fff;">AURA</span></div>
+                <div class="auto-tpl-card" data-tpl-id="gana_command_bar">
+                  <div class="auto-tpl-name">⌨️ Command Bar</div>
+                  <div class="auto-tpl-preview" style="font-family: 'JetBrains Mono'; color: #22d3ee; font-size: 10px; font-weight: 500;">⌘ K spotlight</div>
+                </div>
+                <div class="auto-tpl-card" data-tpl-id="gana_metric_counter">
+                  <div class="auto-tpl-name">📈 Metric Counter</div>
+                  <div class="auto-tpl-preview" style="font-family: 'Inter'; color: #10b981; font-size: 11px; font-weight: 800;">+120% GROWTH</div>
                 </div>
               </div>
             </div>
@@ -193,7 +199,7 @@
             <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px;">
               <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 8px; cursor: pointer;">
                 <span>🔥 Auto-insert viral emojis (AI detector)</span>
-                <input type="checkbox" id="autoCaptionEmojiCheck" checked>
+                <input type="checkbox" id="autoCaptionEmojiCheck">
               </label>
               <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.76rem; color: var(--text-secondary); cursor: pointer;">
                 <span>🔲 Active word highlighter box (Alex Hormozi)</span>
@@ -717,6 +723,9 @@
           <div class="preview-viewport">
             <!-- Viewport Top HUD Controls -->
             <div class="viewport-hud">
+              <button class="hud-btn" id="hudMuteBtn" title="Toggle Sound / Mute (M)">🔊 Sound: ON</button>
+              <button class="hud-btn" id="hudAttachAudioBtn" title="Attach / Replace separate Audio Track (.mp3, .m4a, .wav)">🎵 Add Audio</button>
+              <input type="file" id="audioTrackFileInput" accept="audio/*,.mp3,.m4a,.wav,.aac" style="display: none;">
               <button class="hud-btn" id="hudSafeZoneBtn" title="Toggle Reels/Shorts Safe Area">📱 Safe Zone</button>
               <button class="hud-btn active" id="hudSnappingBtn" title="Toggle Magnetic Snap Guides">🧲 Snap</button>
               <button class="hud-btn" id="hudFullscreenBtn" title="Full Screen View">⛶</button>
@@ -752,16 +761,14 @@
 
           <!-- Quick Template Bar: Instant 1-Click Creator Styles -->
           <div class="quick-template-bar" id="quickTemplateBar">
-            <span class="quick-bar-label">🎨 QUICK TEMPLATES:</span>
+            <span class="quick-bar-label">🎨 PREMIUM TEMPLATES:</span>
             <div class="quick-template-chips-scroll">
-              <button class="quick-tpl-chip active" data-tpl-id="tpl_creator_smett">🔥 Smett Pop</button>
-              <button class="quick-tpl-chip" data-tpl-id="tpl_creator_gana">✨ Gana Hero</button>
-              <button class="quick-tpl-chip" data-tpl-id="tpl_creator_hormozi">🔲 Hormozi Box</button>
-              <button class="quick-tpl-chip" data-tpl-id="tpl_karaoke_pop">🎤 Karaoke</button>
-              <button class="quick-tpl-chip" data-tpl-id="tpl_creator_mrbeast">💥 3D Beast</button>
-              <button class="quick-tpl-chip" data-tpl-id="tpl_creator_cyber">🚀 Cyber Cyan</button>
-              <button class="quick-tpl-chip" data-tpl-id="tpl_creator_luxury">💎 Luxury Gold</button>
-              <button class="quick-tpl-chip browse-all-chip" id="quickBarBrowseAllBtn">View All 15+ ➔</button>
+              <button class="quick-tpl-chip active" data-tpl-id="gana_editorial_italic">✒️ Editorial Italic</button>
+              <button class="quick-tpl-chip" data-tpl-id="gana_cinematic_kinetic">🎬 Cinematic Kinetic</button>
+              <button class="quick-tpl-chip" data-tpl-id="gana_mask_rise">🎭 Mask Rise</button>
+              <button class="quick-tpl-chip" data-tpl-id="gana_command_bar">⌘ Command Bar</button>
+              <button class="quick-tpl-chip" data-tpl-id="gana_metric_counter">📈 Metric Counter</button>
+              <button class="quick-tpl-chip browse-all-chip" id="quickBarBrowseAllBtn">View All 5 ➔</button>
             </div>
           </div>
         </section>
@@ -1288,9 +1295,9 @@
       <!-- Video File Dropzone -->
       <div class="dropzone" id="videoDropzone">
         <div class="dropzone-icon">📁</div>
-        <p><strong>Click to choose video</strong> or drag and drop MP4 / WebM</p>
-        <p style="font-size:0.8rem; color:var(--text-muted); margin-top:6px;">Up to 4K resolution supported</p>
-        <input type="file" id="videoFileInput" accept="video/mp4,video/webm" style="display: none;">
+        <p><strong>Click to choose video or audio</strong> or drag and drop MP4, MOV, WebM, M4A, or MP3</p>
+        <p style="font-size:0.8rem; color:var(--text-muted); margin-top:6px;">All video resolutions and audio formats supported</p>
+        <input type="file" id="videoFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.m4a,.mp3,.wav" style="display: none;">
       </div>
 
       <div class="file-info-bar" id="fileInfoBar"></div>
@@ -1334,7 +1341,7 @@
         <div class="form-group">
           <label class="form-label">Transcription Provider</label>
           <select id="uploadProviderSelect" class="form-select">
-            <option value="gemini" selected>Google Gemini 2.0 Flash (Free & Recommended)</option>
+            <option value="gemini" selected>Google Gemini 3.5 Flash (Free & Recommended)</option>
             <option value="sarvam">Sarvam AI (saarika:v2 Indic)</option>
             <option value="groq">Groq (Whisper Large v3)</option>
             <option value="elevenlabs">ElevenLabs Scribe</option>
@@ -1517,15 +1524,15 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- JavaScript Modules -->
-  <script src="js/db.js"></script>
-  <script src="js/audio-extractor.js"></script>
-  <script src="js/store.js"></script>
-  <script src="js/transliteration.js"></script>
-  <script src="js/templates.js"></script>
-  <script src="js/transcription.js"></script>
-  <script src="js/editor.js"></script>
-  <script src="js/timeline.js"></script>
-  <script src="js/export.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/db.js?v=2.3"></script>
+  <script src="js/audio-extractor.js?v=2.3"></script>
+  <script src="js/store.js?v=2.3"></script>
+  <script src="js/transliteration.js?v=2.3"></script>
+  <script src="js/templates.js?v=2.3"></script>
+  <script src="js/transcription.js?v=2.3"></script>
+  <script src="js/editor.js?v=2.3"></script>
+  <script src="js/timeline.js?v=2.3"></script>
+  <script src="js/export.js?v=2.3"></script>
+  <script src="js/app.js?v=2.3"></script>
 </body>
 </html>

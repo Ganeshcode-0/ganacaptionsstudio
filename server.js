@@ -11,6 +11,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
+const { execFile } = require('child_process');
+const os = require('os');
 
 // Load .env.local if present
 const envPath = path.join(__dirname, '.env.local');
@@ -27,6 +29,74 @@ function loadEnv() {
   }
 }
 loadEnv();
+
+// Global crash prevention handlers
+process.on('uncaughtException', (err) => {
+  console.error('[Gana Server Uncaught Exception]:', err.message);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[Gana Server Unhandled Rejection]:', reason);
+});
+
+/**
+ * Extracts a pristine 16,000 Hz 16-bit Mono PCM WAV from ANY video or audio buffer using FFmpeg.
+ * If input is already 16kHz mono WAV, it returns it directly.
+ */
+function extractAudioWithFFmpeg(inputBuffer) {
+  return new Promise((resolve, reject) => {
+    // If it's already a valid 16kHz mono WAV, return it directly
+    if (inputBuffer.length > 44 &&
+        inputBuffer.toString('ascii', 0, 4) === 'RIFF' &&
+        inputBuffer.toString('ascii', 8, 12) === 'WAVE') {
+      const sampleRate = inputBuffer.readUInt32LE(24);
+      const numChannels = inputBuffer.readUInt16LE(22);
+      if (sampleRate === 16000 && numChannels === 1) {
+        return resolve(inputBuffer);
+      }
+    }
+
+    const tmpIn = path.join(os.tmpdir(), `gana_in_${Date.now()}_${Math.random().toString(36).substring(2)}.tmp`);
+    const tmpOut = path.join(os.tmpdir(), `gana_out_${Date.now()}_${Math.random().toString(36).substring(2)}.wav`);
+
+    fs.writeFile(tmpIn, inputBuffer, (writeErr) => {
+      if (writeErr) return reject(writeErr);
+
+      // Extract 16kHz mono PCM 16-bit WAV
+      execFile('ffmpeg', ['-y', '-i', tmpIn, '-vn', '-acodec', 'pcm_s16le', '-ar', '16000', '-ac', '1', tmpOut], (err, stdout, stderr) => {
+        fs.unlink(tmpIn, () => {});
+        if (err) {
+          fs.unlink(tmpOut, () => {});
+          const combined = ((stderr || '') + ' ' + (err.message || '')).toLowerCase();
+          if (combined.includes('does not contain any stream') || combined.includes('matches no streams')) {
+            return reject(new Error('⚠️ This video file has NO audio track (video-only stream with no sound). To generate captions, please upload a video that has recorded sound/speech or attach an audio file (.mp3, .m4a, .wav).'));
+          }
+          return reject(new Error('FFmpeg audio extraction error: ' + (stderr || err.message)));
+        }
+
+        fs.readFile(tmpOut, (readErr, wavBuf) => {
+          fs.unlink(tmpOut, () => {});
+          if (readErr) return reject(readErr);
+          resolve(wavBuf);
+        });
+      });
+    });
+  });
+}
+
+function isAudioSilent(wavBuffer) {
+  if (!wavBuffer || wavBuffer.length <= 44) return true;
+  let totalEnergy = 0;
+  const sampleCount = Math.floor((wavBuffer.length - 44) / 2);
+  const step = Math.max(1, Math.floor(sampleCount / 5000));
+  let checked = 0;
+  for (let i = 44; i < wavBuffer.length - 1; i += step * 2) {
+    const sample = wavBuffer.readInt16LE(i);
+    totalEnergy += Math.abs(sample);
+    checked++;
+  }
+  const avgEnergy = checked > 0 ? totalEnergy / checked : 0;
+  return avgEnergy < 10;
+}
 
 const PORT = process.env.PORT || 3000;
 
@@ -92,7 +162,7 @@ const server = http.createServer(async (req, res) => {
         testRes.on('end', () => {
           if (testRes.statusCode >= 200 && testRes.statusCode < 300) {
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            return res.end(JSON.stringify({ success: true, configured: true, provider: 'gemini', message: 'Google Gemini 2.0 Flash is connected & active! ✅' }));
+            return res.end(JSON.stringify({ success: true, configured: true, provider: 'gemini', message: 'Google Gemini 3.5 Flash is connected & active! ✅' }));
           } else {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             return res.end(JSON.stringify({ success: false, configured: true, error: 'Gemini API rejected key: ' + (testRes.statusCode === 400 || testRes.statusCode === 403 ? 'Invalid API Key' : 'Status ' + testRes.statusCode) }));
@@ -155,19 +225,42 @@ const server = http.createServer(async (req, res) => {
   // POST /api/transcribe — Multi-Provider Speech-to-Text Gateway
   if (pathname === '/api/transcribe' && req.method === 'POST') {
     const provider = (parsedUrl.searchParams.get('provider') || 'gemini').toLowerCase();
-    const language = (parsedUrl.searchParams.get('language') || 'telugu').toLowerCase();
+    const language = (parsedUrl.searchParams.get('language') || 'auto').toLowerCase();
 
     const chunks = [];
     req.on('data', c => chunks.push(c));
     req.on('end', async () => {
-      const audioBuffer = Buffer.concat(chunks);
-      if (audioBuffer.length === 0) {
+      const inputBuffer = Buffer.concat(chunks);
+      if (inputBuffer.length === 0) {
         res.writeHead(400, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ success: false, error: 'Empty audio buffer received.' }));
+        return res.end(JSON.stringify({ success: false, error: 'Empty media buffer received.' }));
       }
 
+      console.log(`[Transcribe] Received payload: ${inputBuffer.length} bytes, provider: ${provider}, language: ${language}`);
+
+      let cleanWavBuffer;
+      try {
+        cleanWavBuffer = await extractAudioWithFFmpeg(inputBuffer);
+      } catch (ffErr) {
+        console.error('[Transcribe Error] Audio extraction failed:', ffErr.message);
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, error: 'Failed to extract audio track: ' + ffErr.message }));
+      }
+
+      if (isAudioSilent(cleanWavBuffer)) {
+        console.warn('[Transcribe Warning] Audio track is silent (no speech detected).');
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({
+          success: false,
+          error: 'No audio or spoken voice detected in this file. Please verify that your video has sound.'
+        }));
+      }
+
+      const audioDurationSec = (cleanWavBuffer.length - 44) / (16000 * 2);
+      console.log(`[Transcribe] Extracted pristine 16kHz WAV: ${cleanWavBuffer.length} bytes (~${audioDurationSec.toFixed(1)}s speech)`);
+
       // ==========================================
-      // PROVIDER 1: GOOGLE GEMINI 2.0 FLASH (FREE)
+      // PROVIDER 1: GOOGLE GEMINI (3.5 FLASH)
       // Best for Telugu, Tenglish, Hindi, Code-mixing with timed captions
       // ==========================================
       if (provider === 'gemini') {
@@ -182,22 +275,43 @@ const server = http.createServer(async (req, res) => {
         }
 
         try {
-          const audioBase64 = audioBuffer.toString('base64');
-          const prompt = `You are an expert audio transcription system specializing in Indian languages.
-Language: ${language}.
-Analyze the provided audio speech.
-Transcribe every spoken line verbatim with precise start and end timestamps in seconds.
-Return STRICTLY valid JSON with no markdown formatting or backticks, matching this exact schema:
+          const audioBase64 = cleanWavBuffer.toString('base64');
+          let langHint = '';
+          if (language === 'telugu') {
+            langHint = 'The speaker is speaking in Telugu (often mixed with English words). Transcribe Telugu speech in authentic Telugu script (తెలుగు లిపి). Any spoken English words (like video, reels, AI, edit, camera, subscriber) must be spelled in standard English.';
+          } else if (language === 'hindi') {
+            langHint = 'The speaker is speaking in Hindi. Transcribe in Hindi Devanagari script (हिंदी) and keep spoken English words in standard English.';
+          } else if (language === 'english') {
+            langHint = 'The speaker is speaking in English. Transcribe in standard English.';
+          } else {
+            langHint = 'Detect the spoken language from the audio track. Transcribe in the original spoken language/script. Preserve standard English spelling for loanwords and technical terms.';
+          }
+
+          const prompt = `You are a professional audio speech recognition model. Transcribe the spoken speech from the attached audio file verbatim.
+
+RULES:
+1. ${langHint}
+2. VERBATIM SPEECH ONLY: Listen carefully to the voice in the audio track. Transcribe ONLY the words actually spoken by the person in the audio. Do NOT invent, assume, summarize, or produce unrelated text.
+3. If there is no discernible speech or only music/silence, return an empty segments array: {"detected_language": "none", "segments": []}.
+4. Break the spoken sentences into short video subtitle segments (2 to 5 words per segment, max 2.5 seconds each) optimal for mobile short-form video (Reels/Shorts).
+5. Provide precise word-level start and end timestamps in seconds matching the audio.
+6. Provide:
+   - 'text': Original spoken words in authentic script.
+   - 'textTenglish': Phonetic Romanized transliteration in English letters.
+   - 'words': Array of {"text": "word", "start": 0.00, "end": 0.40}.
+
+Return ONLY valid JSON matching this schema:
 {
   "detected_language": "${language}",
   "segments": [
     {
       "start": 0.0,
-      "end": 2.5,
-      "text": "Native script text (or English text if English speech)",
-      "textTenglish": "Phonetic Romanized script in English letters (e.g. Nuvvu ela unnavu? / Ye video bahut accha hai)",
+      "end": 2.2,
+      "text": "spoken words",
+      "textTenglish": "romanized words",
       "words": [
-        { "text": "word", "start": 0.0, "end": 0.6 }
+        { "text": "spoken", "start": 0.0, "end": 0.5 },
+        { "text": "words", "start": 0.5, "end": 1.1 }
       ]
     }
   ]
@@ -210,7 +324,7 @@ Return STRICTLY valid JSON with no markdown formatting or backticks, matching th
                   { text: prompt },
                   {
                     inline_data: {
-                      mime_type: "audio/wav",
+                      mime_type: 'audio/wav',
                       data: audioBase64
                     }
                   }
@@ -219,47 +333,91 @@ Return STRICTLY valid JSON with no markdown formatting or backticks, matching th
             ],
             generationConfig: {
               response_mime_type: "application/json",
-              temperature: 0.1
+              temperature: 0.0
             }
           });
 
-          const geminiReq = https.request({
-            hostname: 'generativelanguage.googleapis.com',
-            path: `/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Content-Length': Buffer.byteLength(payload)
-            }
-          }, geminiRes => {
-            let resData = '';
-            geminiRes.on('data', d => { resData += d; });
-            geminiRes.on('end', () => {
-              if (geminiRes.statusCode >= 200 && geminiRes.statusCode < 300) {
-                try {
-                  const parsed = JSON.parse(resData);
-                  const textContent = parsed.candidates?.[0]?.content?.parts?.[0]?.text;
-                  const jsonResult = JSON.parse(textContent);
-                  res.writeHead(200, { 'Content-Type': 'application/json' });
-                  res.end(JSON.stringify({ success: true, provider: 'gemini', data: jsonResult }));
-                } catch (pe) {
-                  res.writeHead(500, { 'Content-Type': 'application/json' });
-                  res.end(JSON.stringify({ success: false, error: 'Failed to parse Gemini JSON: ' + pe.message }));
-                }
-              } else {
-                res.writeHead(geminiRes.statusCode, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ success: false, error: resData }));
+          // Multi-model fallback list (tested active models)
+          const candidateModels = ['gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.5-flash-lite'];
+
+          const tryModel = (modelIndex) => {
+            if (modelIndex >= candidateModels.length) {
+              if (!res.headersSent) {
+                res.writeHead(503, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ success: false, error: 'All Gemini models are currently busy or unavailable. Please retry in a few moments.' }));
               }
+              return;
+            }
+
+            const modelName = candidateModels[modelIndex];
+            let attemptHandled = false;
+
+            const nextFallback = (reason) => {
+              if (attemptHandled) return;
+              attemptHandled = true;
+              console.warn(`[Gemini STT] ${modelName} fallback triggered: ${reason}`);
+              tryModel(modelIndex + 1);
+            };
+
+            const geminiReq = https.request({
+              hostname: 'generativelanguage.googleapis.com',
+              path: `/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(payload)
+              },
+              timeout: 120000 // 120s timeout for complete video audio transcription
+            }, geminiRes => {
+              let resData = '';
+              geminiRes.on('data', d => { resData += d; });
+              geminiRes.on('end', () => {
+                if (attemptHandled) return;
+
+                if (geminiRes.statusCode >= 200 && geminiRes.statusCode < 300) {
+                  attemptHandled = true;
+                  try {
+                    const parsed = JSON.parse(resData);
+                    let rawText = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                    // Clean any markdown code blocks if model wrapped JSON
+                    rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+                    const jsonResult = JSON.parse(rawText);
+                    if (!res.headersSent) {
+                      res.writeHead(200, { 'Content-Type': 'application/json' });
+                      res.end(JSON.stringify({ success: true, provider: 'gemini', model: modelName, data: jsonResult }));
+                    }
+                  } catch (pe) {
+                    if (!res.headersSent) {
+                      res.writeHead(500, { 'Content-Type': 'application/json' });
+                      res.end(JSON.stringify({ success: false, error: 'Failed to parse Gemini JSON: ' + pe.message }));
+                    }
+                  }
+                } else if (geminiRes.statusCode === 503 || geminiRes.statusCode === 404 || geminiRes.statusCode === 429) {
+                  nextFallback(`HTTP status ${geminiRes.statusCode}`);
+                } else {
+                  attemptHandled = true;
+                  if (!res.headersSent) {
+                    res.writeHead(geminiRes.statusCode, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ success: false, error: resData }));
+                  }
+                }
+              });
             });
-          });
 
-          geminiReq.on('error', err => {
-            res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ success: false, error: err.message }));
-          });
+            geminiReq.on('timeout', () => {
+              geminiReq.destroy();
+              nextFallback('Request timed out (120s limit)');
+            });
 
-          geminiReq.write(payload);
-          geminiReq.end();
+            geminiReq.on('error', err => {
+              nextFallback(`Network error: ${err.message}`);
+            });
+
+            geminiReq.write(payload);
+            geminiReq.end();
+          };
+
+          tryModel(0);
           return;
         } catch (geminiErr) {
           res.writeHead(500, { 'Content-Type': 'application/json' });
@@ -277,7 +435,7 @@ Return STRICTLY valid JSON with no markdown formatting or backticks, matching th
           return res.end(JSON.stringify({
             success: false,
             configured: false,
-            error: 'SARVAM_API_KEY is not configured in .env.local. (Get a key with free credits from https://dashboard.sarvam.ai)'
+            error: 'SARVAM_API_KEY is not configured in .env.local. (Enter your key in AI Keys settings)'
           }));
         }
 
@@ -287,19 +445,21 @@ Return STRICTLY valid JSON with no markdown formatting or backticks, matching th
           'tamil': 'ta-IN',
           'malayalam': 'ml-IN',
           'kannada': 'kn-IN',
-          'english': 'en-IN'
+          'english': 'en-IN',
+          'auto': 'unknown'
         };
-        const langCode = langMap[language] || 'te-IN';
+        const langCode = langMap[language] || (language === 'auto' ? 'unknown' : 'te-IN');
 
         const boundary = '----WebKitFormBoundary' + Math.random().toString(36).substring(2);
         let formFields = '';
         formFields += `--${boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\nsaarika:v2\r\n`;
         formFields += `--${boundary}\r\nContent-Disposition: form-data; name="language_code"\r\n\r\n${langCode}\r\n`;
         formFields += `--${boundary}\r\nContent-Disposition: form-data; name="with_diacritics"\r\n\r\nfalse\r\n`;
+        formFields += `--${boundary}\r\nContent-Disposition: form-data; name="with_timestamps"\r\n\r\ntrue\r\n`;
 
         const preBuffer = Buffer.from(formFields + `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\nContent-Type: audio/wav\r\n\r\n`);
         const postBuffer = Buffer.from(`\r\n--${boundary}--\r\n`);
-        const payload = Buffer.concat([preBuffer, audioBuffer, postBuffer]);
+        const payload = Buffer.concat([preBuffer, cleanWavBuffer, postBuffer]);
 
         const sarvamReq = https.request({
           hostname: 'api.sarvam.ai',
@@ -309,7 +469,8 @@ Return STRICTLY valid JSON with no markdown formatting or backticks, matching th
             'api-subscription-key': apiKey,
             'Content-Type': `multipart/form-data; boundary=${boundary}`,
             'Content-Length': payload.length
-          }
+          },
+          timeout: 45000
         }, sarvamRes => {
           let sData = '';
           sarvamRes.on('data', d => { sData += d; });
@@ -326,6 +487,12 @@ Return STRICTLY valid JSON with no markdown formatting or backticks, matching th
               res.end(JSON.stringify({ success: false, error: sData }));
             }
           });
+        });
+
+        sarvamReq.on('timeout', () => {
+          sarvamReq.destroy();
+          res.writeHead(504, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Sarvam AI request timed out.' }));
         });
 
         sarvamReq.on('error', err => {
@@ -363,7 +530,7 @@ Return STRICTLY valid JSON with no markdown formatting or backticks, matching th
 
         const preBuffer = Buffer.from(formFields + `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\nContent-Type: audio/wav\r\n\r\n`);
         const postBuffer = Buffer.from(`\r\n--${boundary}--\r\n`);
-        const payload = Buffer.concat([preBuffer, audioBuffer, postBuffer]);
+        const payload = Buffer.concat([preBuffer, cleanWavBuffer, postBuffer]);
 
         const groqReq = https.request({
           hostname: 'api.groq.com',
@@ -427,7 +594,7 @@ Return STRICTLY valid JSON with no markdown formatting or backticks, matching th
 
         const preBuffer = Buffer.from(formFields + `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.wav"\r\nContent-Type: audio/wav\r\n\r\n`);
         const postBuffer = Buffer.from(`\r\n--${boundary}--\r\n`);
-        const payload = Buffer.concat([preBuffer, audioBuffer, postBuffer]);
+        const payload = Buffer.concat([preBuffer, cleanWavBuffer, postBuffer]);
 
         const proxyReq = https.request({
           hostname: 'api.elevenlabs.io',
@@ -480,7 +647,10 @@ Return STRICTLY valid JSON with no markdown formatting or backticks, matching th
 
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    res.writeHead(200, { 'Content-Type': contentType });
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Cache-Control': 'no-cache, no-store, must-revalidate'
+    });
     fs.createReadStream(filePath).pipe(res);
   });
 });
