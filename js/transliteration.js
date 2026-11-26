@@ -180,7 +180,7 @@ class TransliterationEngine {
     } else if (scriptMode === 'telugu') {
       return caption.text || caption.textTenglish || '';
     } else if (scriptMode === 'english') {
-      return caption.textEnglish || caption.text || '';
+      return caption.textEnglish || caption.textTenglish || caption.text || '';
     } else if (scriptMode === 'tenglish') {
       // Romanized Tenglish
       return caption.textTenglish || this.toTenglish(caption.text) || caption.text;

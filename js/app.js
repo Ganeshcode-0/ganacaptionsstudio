@@ -418,7 +418,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Script Mode Switcher (Telugu / Tenglish / English)
   document.querySelectorAll('.script-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', async () => {
       document.querySelectorAll('.script-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       const mode = btn.dataset.script;
@@ -427,6 +427,37 @@ document.addEventListener('DOMContentLoaded', async () => {
       window.editorController.renderSidebarList();
       if (window.timelineController) window.timelineController.render();
       window.showToast(`Switched to ${mode.toUpperCase()} mode ✨`);
+
+      // If switching to English and captions lack English translation, translate automatically via Gemini!
+      if (mode === 'english') {
+        const curProj = window.appStore.currentProject;
+        const needsTrans = curProj && curProj.captions && curProj.captions.some(c => !c.textEnglish && c.text);
+        if (needsTrans && window.transcriptionService) {
+          window.showToast('Translating captions to English with AI... 🌐');
+          try {
+            const translations = await window.transcriptionService.translateCaptions(curProj.captions, 'english');
+            const map = new Map(translations.map(t => [t.id, t]));
+            const updated = curProj.captions.map(c => {
+              const tr = map.get(c.id);
+              if (tr && tr.textEnglish) {
+                return {
+                  ...c,
+                  textEnglish: tr.textEnglish,
+                  textTenglish: c.textTenglish || tr.textTenglish
+                };
+              }
+              return c;
+            });
+            window.appStore.updateCurrentProject({ captions: updated });
+            window.editorController.renderCaptionOverlay();
+            window.editorController.renderSidebarList();
+            if (window.timelineController) window.timelineController.render();
+            window.showToast('English translation complete! ✨');
+          } catch (tErr) {
+            console.warn('Auto translation warning:', tErr);
+          }
+        }
+      }
     });
   });
 

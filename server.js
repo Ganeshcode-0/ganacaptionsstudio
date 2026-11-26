@@ -287,7 +287,7 @@ const server = http.createServer(async (req, res) => {
             langHint = 'Detect the spoken language from the audio track. Transcribe in the original spoken language/script. Preserve standard English spelling for loanwords and technical terms.';
           }
 
-          const prompt = `You are a professional audio speech recognition model. Transcribe the spoken speech from the attached audio file verbatim.
+          const prompt = `You are a professional audio speech recognition and translation model. Transcribe and translate the spoken speech from the attached audio file verbatim.
 
 RULES:
 1. ${langHint}
@@ -296,9 +296,10 @@ RULES:
 4. Break the spoken sentences into short video subtitle segments (2 to 5 words per segment, max 2.5 seconds each) optimal for mobile short-form video (Reels/Shorts).
 5. Provide precise word-level start and end timestamps in seconds matching the audio.
 6. Provide:
-   - 'text': Original spoken words in authentic script.
-   - 'textTenglish': Phonetic Romanized transliteration in English letters.
-   - 'words': Array of {"text": "word", "start": 0.00, "end": 0.40}.
+   - 'text': Original spoken words in authentic native script (e.g. Telugu script if Telugu).
+   - 'textTenglish': Phonetic Romanized transliteration in English letters (e.g. "wedding teaser ki...").
+   - 'textEnglish': Accurate and natural English translation (e.g. "To get a cinematic look for a wedding teaser...").
+   - 'words': Array of {"text": "word", "textTenglish": "word", "textEnglish": "word", "start": 0.00, "end": 0.40}.
 
 Return ONLY valid JSON matching this schema:
 {
@@ -307,11 +308,12 @@ Return ONLY valid JSON matching this schema:
     {
       "start": 0.0,
       "end": 2.2,
-      "text": "spoken words",
-      "textTenglish": "romanized words",
+      "text": "spoken words in native script",
+      "textTenglish": "spoken words in romanized english letters",
+      "textEnglish": "fluent english translation",
       "words": [
-        { "text": "spoken", "start": 0.0, "end": 0.5 },
-        { "text": "words", "start": 0.5, "end": 1.1 }
+        { "text": "spoken", "textTenglish": "spoken", "textEnglish": "spoken", "start": 0.0, "end": 0.5 },
+        { "text": "words", "textTenglish": "words", "textEnglish": "words", "start": 0.5, "end": 1.1 }
       ]
     }
   ]
@@ -323,8 +325,8 @@ Return ONLY valid JSON matching this schema:
                 parts: [
                   { text: prompt },
                   {
-                    inline_data: {
-                      mime_type: 'audio/wav',
+                    inlineData: {
+                      mimeType: 'audio/wav',
                       data: audioBase64
                     }
                   }
@@ -332,13 +334,20 @@ Return ONLY valid JSON matching this schema:
               }
             ],
             generationConfig: {
-              response_mime_type: "application/json",
+              responseMimeType: "application/json",
               temperature: 0.0
             }
           });
 
-          // Multi-model fallback list (tested active models)
-          const candidateModels = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+          // Multi-model fallback list (tested active models, resilient against 503/429 spikes)
+          const candidateModels = [
+            'gemini-3.5-flash-lite',
+            'gemini-3.7-flash',
+            'gemini-3.1-flash-lite',
+            'gemini-flash-lite-latest',
+            'gemini-3.8-flash',
+            'gemini-3.5-flash'
+          ];
 
           const tryModel = (modelIndex) => {
             if (modelIndex >= candidateModels.length) {
@@ -630,6 +639,123 @@ Return ONLY valid JSON matching this schema:
 
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: false, error: `Unsupported provider: ${provider}` }));
+    });
+    return;
+  }
+
+  // POST /api/translate — AI Text Translation for Captions (Telugu/Indic -> English/Tenglish)
+  if (pathname === '/api/translate' && req.method === 'POST') {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ success: false, error: 'GEMINI_API_KEY is not configured.' }));
+    }
+
+    let body = '';
+    req.on('data', chunk => { body += chunk; });
+    req.on('end', async () => {
+      try {
+        const { captions, targetLanguage = 'english' } = JSON.parse(body || '{}');
+        if (!Array.isArray(captions) || captions.length === 0) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ success: false, error: 'No captions provided for translation.' }));
+        }
+
+        const simplified = captions.map((c, i) => ({
+          id: c.id || `cap_${i}`,
+          text: c.text || c.textTenglish || ''
+        }));
+
+        const prompt = `You are an expert subtitle translator specializing in Indian languages (Telugu, Hindi, Tamil) and English.
+Translate each video subtitle segment into natural, conversational, fluent ${targetLanguage}.
+Also provide conversational Romanized Tenglish ('textTenglish') if original is Telugu.
+
+Input segments:
+${JSON.stringify(simplified, null, 2)}
+
+Return ONLY valid JSON matching this schema:
+{
+  "translations": [
+    {
+      "id": "segment id",
+      "textEnglish": "fluent english translation",
+      "textTenglish": "romanized english letters"
+    }
+  ]
+}`;
+
+        const payload = JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.1
+          }
+        });
+
+        const candidateModels = [
+          'gemini-3.5-flash-lite',
+          'gemini-3.7-flash',
+          'gemini-3.1-flash-lite',
+          'gemini-flash-lite-latest',
+          'gemini-3.8-flash',
+          'gemini-3.5-flash'
+        ];
+
+        const tryTranslate = (idx) => {
+          if (idx >= candidateModels.length) {
+            if (!res.headersSent) {
+              res.writeHead(503, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ success: false, error: 'Translation service currently busy. Please retry.' }));
+            }
+            return;
+          }
+
+          const modelName = candidateModels[idx];
+          const reqT = https.request({
+            hostname: 'generativelanguage.googleapis.com',
+            path: `/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Content-Length': Buffer.byteLength(payload)
+            },
+            timeout: 30000
+          }, resT => {
+            let dataT = '';
+            resT.on('data', d => { dataT += d; });
+            resT.on('end', () => {
+              if (resT.statusCode >= 200 && resT.statusCode < 300) {
+                try {
+                  const parsed = JSON.parse(dataT);
+                  let rawText = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+                  rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+                  const jsonResult = JSON.parse(rawText);
+                  if (!res.headersSent) {
+                    res.writeHead(200, { 'Content-Type': 'application/json' });
+                    res.end(JSON.stringify({ success: true, model: modelName, translations: jsonResult.translations || [] }));
+                  }
+                } catch(pe) {
+                  tryTranslate(idx + 1);
+                }
+              } else {
+                tryTranslate(idx + 1);
+              }
+            });
+          });
+
+          reqT.on('timeout', () => { reqT.destroy(); tryTranslate(idx + 1); });
+          reqT.on('error', () => { tryTranslate(idx + 1); });
+          reqT.write(payload);
+          reqT.end();
+        };
+
+        tryTranslate(0);
+      } catch (err) {
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: err.message }));
+        }
+      }
     });
     return;
   }

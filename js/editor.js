@@ -1177,7 +1177,7 @@ class EditorController {
         if (project.scriptMode === 'original' || project.scriptMode === 'telugu') {
           span.textContent = w.text || w.word || '';
         } else if (project.scriptMode === 'english') {
-          span.textContent = w.textEnglish || w.text || w.word || '';
+          span.textContent = w.textEnglish || w.textTenglish || w.text || w.word || '';
         } else {
           span.textContent = w.textTenglish || (w.text && !/[a-zA-Z]/.test(w.text) ? window.transliterationEngine.toTenglish(w.text) : (w.text || w.word || ''));
         }

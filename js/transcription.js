@@ -88,6 +88,22 @@ class TranscriptionService {
   }
 
   /**
+   * Translates project captions via AI (/api/translate)
+   */
+  async translateCaptions(captions, targetLanguage = 'english') {
+    if (!captions || captions.length === 0) return [];
+    const res = await fetch('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ captions, targetLanguage })
+    });
+    if (!res.ok) throw new Error('Translation request failed');
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Failed to translate');
+    return data.translations || [];
+  }
+
+  /**
    * Normalizes Gemini 3.5 Flash JSON response
    */
   normalizeGemini(data, language) {
@@ -101,6 +117,7 @@ class TranscriptionService {
     return data.segments.map((seg, idx) => {
       const rawText = (seg.text || '').trim();
       const rawTenglish = (seg.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(rawText) : rawText)).trim();
+      const rawEnglish = (seg.textEnglish || '').trim();
 
       const segStart = Number(Number(seg.start || 0).toFixed(2));
       const segEnd = Number(Number(seg.end || (segStart + 2.2)).toFixed(2));
@@ -111,12 +128,15 @@ class TranscriptionService {
         end: segEnd,
         text: rawText,
         textTenglish: rawTenglish,
+        textEnglish: rawEnglish,
         words: (seg.words || []).map(w => {
           const wText = w.text || w.word || '';
           const wTeng = w.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(wText) : wText);
+          const wEng = w.textEnglish || '';
           return {
             text: wText,
             textTenglish: wTeng,
+            textEnglish: wEng,
             start: Number(Number(w.start !== undefined ? w.start : segStart).toFixed(2)),
             end: Number(Number(w.end !== undefined ? w.end : segEnd).toFixed(2))
           };
