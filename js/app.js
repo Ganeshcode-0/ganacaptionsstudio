@@ -513,7 +513,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     const rechunked = window.transliterationEngine.rechunkCaptions(project.captions, wordsPerChunk);
     window.appStore.updateCurrentProject({ captions: rechunked });
-    window.editorController.loadProject(window.appStore.currentProject);
+    window.editorController.selectCaption(rechunked[0]?.id || null);
+    window.editorController.renderCaptionOverlay();
+    window.editorController.renderSidebarList();
+    if (window.timelineController) window.timelineController.render();
     window.showToast(`Formatted into ${rechunked.length} ${wordsPerChunk === 1 ? '1-word viral' : '2-3 word Reels'} captions ⚡`);
   }
 
