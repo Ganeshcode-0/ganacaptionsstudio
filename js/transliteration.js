@@ -77,7 +77,7 @@ const TELUGU_CONSONANTS = {
 
 const VIRAMA = '\u0C4D'; // ్ (Halant / Pollu)
 
-// Common creator colloquialisms for high-fidelity Tenglish
+// Common creator colloquialisms & English loanwords for high-fidelity Tenglish
 const POPULAR_TENGLISH_PHRASES = {
   "ఉచితం": "free",
   "అంటున్నావా": "antunnava",
@@ -91,16 +91,77 @@ const POPULAR_TENGLISH_PHRASES = {
   "స్టూడియో": "Studio",
   "స్టూడియోతో": "Studio tho",
   "మీ": "mee",
+  "మీరు": "meeru",
+  "మన": "mana",
+  "నేను": "nenu",
+  "నువ్వు": "nuvvu",
+  "వీడియో": "video",
   "వీడియోలు": "videolu",
   "వీడియోలను": "videolanu",
   "వైరల్": "viral",
   "చేయండి": "cheyandi",
+  "చెయ్యండి": "cheyandi",
+  "చేసుకోండి": "chesukondi",
+  "చేస్తే": "chesthe",
+  "చేయకండి": "cheyakandi",
+  "చేయడం": "cheyadam",
+  "మర్చిపోకండి": "marchipokandi",
+  "సరిపోదు": "saripodu",
+  "రావాలంటే": "raavaalante",
   "నమస్కారం": "namaskaram",
   "బాగున్నారా": "baagunnara",
+  "ఎలా": "ela",
+  "ఉన్నారు": "unnaru",
+  "ఫ్రెండ్స్": "friends",
   "సబ్‌స్క్రైబ్": "subscribe",
   "లైక్": "like",
   "షేర్": "share",
-  "కామెంట్": "comment"
+  "కామెంట్": "comment",
+  "ఫాలో": "follow",
+  "పేజ్": "page",
+  "పేజీ": "page",
+  "పేజీని": "page ni",
+  "టిప్స్": "tips",
+  "ట్రిక్స్": "tricks",
+  "వెడ్డింగ్": "wedding",
+  "టీజర్": "teaser",
+  "సినిమాటిక్": "cinematic",
+  "లుక్": "look",
+  "జస్ట్": "just",
+  "కలర్": "color",
+  "గ్రేడ్": "grade",
+  "గ్రేడింగ్": "grading",
+  "క్లిప్": "clip",
+  "క్లిప్స్": "clips",
+  "సెలెక్షన్": "selection",
+  "సెలక్షన్": "selection",
+  "సౌండ్": "sound",
+  "డిజైన్": "design",
+  "అవుట్పుట్": "output",
+  "నెక్స్ట్": "next",
+  "లెవెల్": "level",
+  "ఇంపార్టెంట్": "important",
+  "చాలా": "chaala",
+  "ఇప్పుడు": "ippudu",
+  "తర్వాత": "tarvaatha",
+  "చూసిన": "choosina",
+  "అవుతారు": "avuthaaru",
+  "కనిపిస్తుంది": "kanipisthundi",
+  "ఇలాంటి": "ilanti",
+  "కోసం": "kosam",
+  "కి": "ki",
+  "లో": "lo",
+  "ని": "ni",
+  "ఈ": "ee",
+  "ఆ": "aa",
+  "ప్రతి": "prathi",
+  "ఒక్క": "okka",
+  "అండ్": "and",
+  "నెంబర్": "number",
+  "వన్": "one",
+  "టూ": "two",
+  "టు": "two",
+  "త్రీ": "three"
 };
 
 class TransliterationEngine {
@@ -186,6 +247,94 @@ class TransliterationEngine {
       return caption.textTenglish || this.toTenglish(caption.textTelugu || caption.text) || caption.text;
     }
     return caption.text || caption.textTenglish || '';
+  }
+
+  /**
+   * Re-chunks existing captions into punchy N-word segments (1 = viral, 3 = reels) while preserving style & timings
+   */
+  rechunkCaptions(captions, wordsPerChunk = 3) {
+    if (!Array.isArray(captions) || captions.length === 0) return [];
+
+    // First, if grouping (> 1 word), merge consecutive tiny/1-word segments within 0.8s gap
+    let sourceCaps = captions;
+    if (wordsPerChunk > 1) {
+      const merged = [];
+      for (const cap of captions) {
+        const capWords = (cap.text || '').trim().split(/\s+/).filter(Boolean);
+        const prev = merged[merged.length - 1];
+        const prevWords = prev ? (prev.text || '').trim().split(/\s+/).filter(Boolean) : [];
+        const gap = prev ? (cap.start || 0) - (prev.end || 0) : 99;
+        const prevEndsSentence = prev && /[.!?]$/.test((prev.text || '').trim());
+
+        if (prev && !prevEndsSentence && gap <= 0.8 && (prevWords.length + capWords.length) <= wordsPerChunk) {
+          prev.end = Math.max(prev.end || 0, cap.end || 0);
+          prev.text = [prev.text, cap.text].filter(Boolean).join(' ').trim();
+          prev.textTenglish = [prev.textTenglish, cap.textTenglish].filter(Boolean).join(' ').trim();
+          prev.textEnglish = [prev.textEnglish, cap.textEnglish].filter(Boolean).join(' ').trim();
+          prev.textTelugu = [prev.textTelugu, cap.textTelugu].filter(Boolean).join(' ').trim();
+          prev.words = [...(prev.words || []), ...(cap.words || [])];
+        } else {
+          merged.push({ ...cap, words: Array.isArray(cap.words) ? [...cap.words] : [] });
+        }
+      }
+      sourceCaps = merged;
+    }
+
+    const result = [];
+    let counter = 0;
+
+    for (const cap of sourceCaps) {
+      const origWords = Array.isArray(cap.words) && cap.words.length > 0
+        ? cap.words
+        : (cap.text || '').trim().split(/\s+/).filter(Boolean).map((w, i, arr) => {
+            const dur = Math.max(0.2, (cap.end || 0) - (cap.start || 0));
+            const step = dur / arr.length;
+            return {
+              text: w,
+              textTenglish: this.toTenglish(w),
+              start: Number(((cap.start || 0) + i * step).toFixed(2)),
+              end: Number(((cap.start || 0) + (i + 1) * step).toFixed(2))
+            };
+          });
+
+      if (origWords.length <= wordsPerChunk || wordsPerChunk >= 12) {
+        result.push(cap);
+        continue;
+      }
+
+      const tengList = (cap.textTenglish || '').trim().split(/\s+/).filter(Boolean);
+      const engList = (cap.textEnglish || '').trim().split(/\s+/).filter(Boolean);
+      const numChunks = Math.ceil(origWords.length / wordsPerChunk);
+
+      for (let c = 0; c < numChunks; c++) {
+        const startIdx = c * wordsPerChunk;
+        const endIdx = Math.min(origWords.length, (c + 1) * wordsPerChunk);
+        const subWords = origWords.slice(startIdx, endIdx);
+        const subStart = subWords[0].start !== undefined ? subWords[0].start : cap.start;
+        const subEnd = subWords[subWords.length - 1].end !== undefined ? subWords[subWords.length - 1].end : cap.end;
+        const subText = subWords.map(w => w.text || w.word || '').join(' ').trim();
+        const subTeng = tengList.length === origWords.length
+          ? tengList.slice(startIdx, endIdx).join(' ')
+          : subWords.map(w => w.textTenglish || this.toTenglish(w.text || '')).join(' ').trim();
+
+        const engStart = Math.floor((c / numChunks) * engList.length);
+        const engEnd = c === numChunks - 1 ? engList.length : Math.floor(((c + 1) / numChunks) * engList.length);
+        const subEng = engList.slice(engStart, engEnd).join(' ');
+
+        result.push({
+          ...cap,
+          id: `cap_rechunk_${Date.now()}_${counter++}`,
+          start: Number(Number(subStart).toFixed(2)),
+          end: Number(Math.max(Number(subStart) + 0.25, Number(subEnd)).toFixed(2)),
+          text: subText,
+          textTenglish: subTeng,
+          textEnglish: subEng,
+          textTelugu: '',
+          words: subWords
+        });
+      }
+    }
+    return result;
   }
 }
 

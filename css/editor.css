@@ -16,19 +16,29 @@
   height: 52px;
   background: #0b0e17;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 0 16px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px;
   flex-shrink: 0;
+  overflow: hidden;
   z-index: 30;
 }
 
 .app-header-left, .app-header-center, .app-header-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.app-header-right .btn {
+  white-space: nowrap;
+  padding: 4px 8px;
+  font-size: 0.75rem;
 }
 
 .app-brand {

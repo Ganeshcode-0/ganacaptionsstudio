@@ -574,10 +574,20 @@ const CAPTION_TEMPLATES = [
 
 class TemplateManager {
   constructor() {
+    this.storageKey = 'gana_custom_caption_templates_v2';
     this.customTemplates = [];
-    // Clear out any old demo templates saved in localStorage
     try {
-      localStorage.removeItem('gana_custom_caption_templates');
+      const saved = localStorage.getItem(this.storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) this.customTemplates = parsed;
+      }
+    } catch (e) {}
+  }
+
+  persistCustomTemplates() {
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(this.customTemplates));
     } catch (e) {}
   }
 
@@ -593,6 +603,9 @@ class TemplateManager {
 
   resolveTemplateId(caption) {
     if (!caption) return 'gana_editorial_italic';
+    if (caption.templateId && String(caption.templateId).startsWith('tpl_custom_')) {
+      return caption.templateId;
+    }
     if (caption.templateId && CAPTION_TEMPLATES.some(t => t.id === caption.templateId)) {
       return caption.templateId;
     }
@@ -612,18 +625,30 @@ class TemplateManager {
   }
 
   getCategories() {
-    return ['All', 'Editorial', 'Cinematic', 'Mask FX', 'Command UI', 'Metric Data', 'Viral Pop'];
+    return ['All', 'Custom', 'Editorial', 'Cinematic', 'Mask FX', 'Command UI', 'Metric Data', 'Viral Pop'];
   }
 
   addCustomTemplate(template) {
     if (!template.id) template.id = 'tpl_custom_' + Date.now();
     if (!template.category) template.category = 'Custom';
     this.customTemplates.unshift(template);
+    this.persistCustomTemplates();
     return template;
+  }
+
+  addCustomTemplates(list) {
+    if (!Array.isArray(list)) return;
+    list.forEach((tpl, i) => {
+      if (!tpl.id) tpl.id = 'tpl_custom_' + Date.now() + '_' + i;
+      if (!tpl.category) tpl.category = 'Custom';
+      this.customTemplates.unshift(tpl);
+    });
+    this.persistCustomTemplates();
   }
 
   deleteCustomTemplate(id) {
     this.customTemplates = this.customTemplates.filter(t => t.id !== id);
+    this.persistCustomTemplates();
   }
 
   getPaletteColors(accentName = 'indigo') {

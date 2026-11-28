@@ -51,10 +51,10 @@
 
       <!-- Aspect Ratio Dropdown -->
       <div class="tool-group">
-        <select id="toolbarAspectRatioSelect" class="form-select" style="width: auto; padding: 4px 10px; font-size: 0.8rem; background: #131722; border-color: rgba(255,255,255,0.12);" title="Change video canvas aspect ratio">
-          <option value="9:16">📱 9:16 (Reels / Shorts / TikTok)</option>
-          <option value="16:9">💻 16:9 (YouTube / Desktop)</option>
-          <option value="1:1">🔲 1:1 (Square Post)</option>
+        <select id="toolbarAspectRatioSelect" class="form-select" style="width: auto; max-width: 112px; white-space: nowrap; padding: 4px 8px; font-size: 0.78rem; background: #131722; border-color: rgba(255,255,255,0.12);" title="Change video canvas aspect ratio">
+          <option value="9:16">📱 9:16</option>
+          <option value="16:9">💻 16:9</option>
+          <option value="1:1">🔲 1:1</option>
         </select>
       </div>
 
@@ -248,7 +248,9 @@
             <!-- Quick Caption Tools Toolbar -->
             <div class="transcript-quick-tools">
               <button class="btn btn-ghost btn-sm" id="quickAutoEmojiBtn" style="font-size: 0.7rem; padding: 3px 8px;" title="Automatically add viral emojis to matching keywords">✨ Auto Emojis</button>
-              <button class="btn btn-ghost btn-sm" id="toggleSearchReplaceBtn" style="font-size: 0.7rem; padding: 3px 8px;" title="Find and replace words across all captions">🔍 Find & Replace</button>
+              <button class="btn btn-ghost btn-sm" id="quickRechunk3Btn" style="font-size: 0.7rem; padding: 3px 8px;" title="Split long lines into punchy 3-word Reels chunks">⚡ 2-3 Words</button>
+              <button class="btn btn-ghost btn-sm" id="quickRechunk1Btn" style="font-size: 0.7rem; padding: 3px 8px;" title="Split into 1-word rapid viral punches">🔥 1-Word</button>
+              <button class="btn btn-ghost btn-sm" id="toggleSearchReplaceBtn" style="font-size: 0.7rem; padding: 3px 8px;" title="Find and replace words across all captions">🔍 Find</button>
             </div>
 
             <!-- Expandable Search & Replace Box -->
@@ -273,14 +275,16 @@
                 <span class="badge badge-cyan" style="font-size: 0.65rem; margin-left: 4px;" id="templateCountBadge">6 Templates</span>
               </div>
               <div style="display: flex; gap: 4px;">
-                <button class="btn btn-secondary btn-sm" id="saveActiveAsTemplateBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Save selected caption style as a reusable template">+ Save Style</button>
-                <button class="btn btn-ghost btn-sm" id="openImportTemplatesModalBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Import or paste your caption templates">📥 Import</button>
+                <button class="btn btn-primary btn-sm" id="openCustomTemplateBuilderBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Design a brand-new custom template">🎨 Custom</button>
+                <button class="btn btn-secondary btn-sm" id="saveActiveAsTemplateBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Save selected caption style as a reusable template">+ Save</button>
+                <button class="btn btn-ghost btn-sm" id="openImportTemplatesModalBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Import or paste your caption templates">📥</button>
               </div>
             </div>
 
             <!-- Category Filter Pills -->
             <div class="template-filter-pills" id="templateFilterPills" style="display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; scrollbar-width: none;">
-              <button class="template-pill-btn active" data-filter="All">All (6)</button>
+              <button class="template-pill-btn active" data-filter="All">All</button>
+              <button class="template-pill-btn" data-filter="Custom">⭐ Custom</button>
               <button class="template-pill-btn" data-filter="Editorial">✒️ Editorial</button>
               <button class="template-pill-btn" data-filter="Cinematic">🎬 Kinetic</button>
               <button class="template-pill-btn" data-filter="Mask FX">🎭 Mask FX</button>
@@ -732,6 +736,7 @@
               <button class="hud-btn" id="hudMuteBtn" title="Toggle Sound / Mute (M)">🔊 Sound: ON</button>
               <button class="hud-btn" id="hudAttachAudioBtn" title="Attach / Replace separate Audio Track (.mp3, .m4a, .wav)">🎵 Add Audio</button>
               <input type="file" id="audioTrackFileInput" accept="audio/*,.mp3,.m4a,.wav,.aac" style="display: none;">
+              <button class="hud-btn" id="hudPersonMaskBtn" title="Cut out speaker so captions sit behind them (AI Subject Mask)">🎭 Mask: OFF</button>
               <button class="hud-btn" id="hudSafeZoneBtn" title="Toggle Reels/Shorts Safe Area">📱 Safe Zone</button>
               <button class="hud-btn active" id="hudSnappingBtn" title="Toggle Magnetic Snap Guides">🧲 Snap</button>
               <button class="hud-btn" id="hudFullscreenBtn" title="Full Screen View">⛶</button>
@@ -739,7 +744,8 @@
 
             <div class="preview-frame ratio-9-16" id="previewFrame">
               <video id="mainVideoPlayer" class="video-player" playsinline></video>
-              <div id="captionOverlayLayer" class="caption-overlay-layer"></div>
+              <div id="captionOverlayLayer" class="caption-overlay-layer" style="z-index: 5;"></div>
+              <canvas id="personForegroundCanvas" class="person-foreground-canvas" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; z-index: 12; display: none;"></canvas>
               
               <!-- Quick Video Upload Overlay (Click or Drop Video Anytime) -->
               <div class="canvas-empty-upload-card" id="canvasEmptyUploadCard" onclick="triggerVideoUpload()" style="display: none;">
@@ -1570,19 +1576,120 @@
     </div>
   </div>
 
+  <!-- =========================================================================
+       MODAL 5: VISUAL CUSTOM TEMPLATE BUILDER
+       ========================================================================= -->
+  <div class="modal-overlay" id="customTemplateModal">
+    <div class="modal-card" style="max-width: 540px;">
+      <div class="modal-header">
+        <h2>🎨 Custom Template Builder</h2>
+        <button class="modal-close-btn" id="closeCustomTemplateModalBtn">✕</button>
+      </div>
+
+      <div style="background: linear-gradient(135deg, #111827, #1e1b4b); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 20px; text-align: center; margin-bottom: 16px; min-height: 82px; display: flex; align-items: center; justify-content: center;">
+        <div id="customTplLivePreview" style="font-family: 'Poppins', 'Noto Sans Telugu', sans-serif; font-size: 28px; font-weight: 900; color: #ffffff;">
+          Meeru <span id="customTplLivePreviewKw" style="color: #ffe600;">PRO CREATOR</span> అవుతారు
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Template Name</label>
+        <input type="text" id="customTplNameInput" class="form-input" placeholder="e.g. Gana Viral Gold" value="My Creator Style">
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label class="form-label">Font Family</label>
+          <select id="customTplFontSelect" class="form-select">
+            <option value="'Poppins', 'Noto Sans Telugu', sans-serif">Poppins + Telugu</option>
+            <option value="'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif">Jakarta Sans + Telugu</option>
+            <option value="'Anton', 'Noto Sans Telugu', sans-serif">Anton Impact</option>
+            <option value="'Montserrat', 'Noto Sans Telugu', sans-serif">Montserrat Bold</option>
+            <option value="'Noto Sans Telugu', sans-serif">Noto Sans Telugu</option>
+            <option value="'Instrument Serif', serif">Instrument Serif</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Animation</label>
+          <select id="customTplAnimSelect" class="form-select">
+            <option value="pop">⚡ Dynamic Pop</option>
+            <option value="ovpsr">🎬 Overshoot Rotate</option>
+            <option value="karaoke">🎤 Karaoke Word Glow</option>
+            <option value="bounce">🏀 Elastic Bounce</option>
+            <option value="fade">✨ Smooth Fade</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label class="form-label">Base Color</label>
+          <input type="color" id="customTplColorInput" value="#ffffff" style="width: 100%; height: 36px; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; background: transparent; cursor: pointer;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Active Word Color</label>
+          <input type="color" id="customTplHighlightInput" value="#ffe600" style="width: 100%; height: 36px; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; background: transparent; cursor: pointer;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Highlight Style</label>
+          <select id="customTplHighlightStyleSelect" class="form-select">
+            <option value="color">Word Color</option>
+            <option value="box">Hormozi Box</option>
+            <option value="glow">Neon Glow</option>
+            <option value="bounce">Word Bounce</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+        <div class="form-group">
+          <label class="form-label">Font Size (px)</label>
+          <input type="number" id="customTplSizeInput" class="form-input" value="34" min="16" max="80">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Outline Stroke (px)</label>
+          <input type="number" id="customTplStrokeInput" class="form-input" value="3" min="0" max="10">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Text Case</label>
+          <select id="customTplCaseSelect" class="form-select">
+            <option value="none">Original Case</option>
+            <option value="uppercase">UPPERCASE</option>
+            <option value="lowercase">lowercase</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.04); padding: 10px 12px; border-radius: 8px; margin-bottom: 16px;">
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--text-secondary); cursor: pointer;">
+          <input type="checkbox" id="customTplBubbleCheck">
+          <span>Background Pill Bubble</span>
+        </label>
+        <input type="color" id="customTplBubbleColorInput" value="#0b0f19" style="width: 44px; height: 28px; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; background: transparent; cursor: pointer;">
+      </div>
+
+      <div style="display: flex; gap: 10px;">
+        <button class="btn btn-secondary" style="flex: 1;" id="cancelCustomTemplateBtn">Cancel</button>
+        <button class="btn btn-secondary" style="flex: 1;" id="saveCustomTemplateOnlyBtn">Save Template</button>
+        <button class="btn btn-primary" style="flex: 1.5;" id="saveAndApplyCustomTemplateBtn">Save & Apply to All ✨</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification Container -->
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- JavaScript Modules -->
-  <script src="js/db.js?v=2.3"></script>
-  <script src="js/audio-extractor.js?v=2.3"></script>
-  <script src="js/store.js?v=2.3"></script>
-  <script src="js/transliteration.js?v=2.3"></script>
-  <script src="js/templates.js?v=2.3"></script>
-  <script src="js/transcription.js?v=2.3"></script>
-  <script src="js/editor.js?v=2.3"></script>
-  <script src="js/timeline.js?v=2.3"></script>
-  <script src="js/export.js?v=2.3"></script>
-  <script src="js/app.js?v=2.3"></script>
+  <script src="js/db.js?v=2.4"></script>
+  <script src="js/audio-extractor.js?v=2.4"></script>
+  <script src="js/store.js?v=2.4"></script>
+  <script src="js/transliteration.js?v=2.4"></script>
+  <script src="js/templates.js?v=2.4"></script>
+  <script src="js/transcription.js?v=2.4"></script>
+  <script src="js/masking.js?v=2.4"></script>
+  <script src="js/editor.js?v=2.4"></script>
+  <script src="js/timeline.js?v=2.4"></script>
+  <script src="js/export.js?v=2.4"></script>
+  <script src="js/app.js?v=2.4"></script>
 </body>
 </html>

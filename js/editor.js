@@ -464,6 +464,8 @@ class EditorController {
     this.attachedAudioEl = null;
     this.hudSafeZoneBtn = document.getElementById('hudSafeZoneBtn');
     this.hudSnappingBtn = document.getElementById('hudSnappingBtn');
+    this.hudPersonMaskBtn = document.getElementById('hudPersonMaskBtn');
+    this.personFgCanvas = document.getElementById('personForegroundCanvas');
     this.hudFullscreenBtn = document.getElementById('hudFullscreenBtn');
     this.sidebarSafeZoneToggle = document.getElementById('sidebarSafeZoneToggle');
     this.sidebarSnappingToggle = document.getElementById('sidebarSnappingToggle');
@@ -474,6 +476,7 @@ class EditorController {
     this.isPlaying = false;
     this.snappingEnabled = true;
     this.safeZoneVisible = false;
+    this.personMaskEnabled = false;
 
     // Direct manipulation & rAF interaction cache
     this.currentRenderedCaptionId = null;
@@ -494,6 +497,7 @@ class EditorController {
       this.currentTime = this.videoEl.currentTime;
       this.updateTimeDisplay();
       this.renderCaptionOverlay();
+      this.renderPersonMaskFrame();
       if (window.timelineController) {
         window.timelineController.updatePlayhead(this.currentTime);
       }
@@ -524,9 +528,14 @@ class EditorController {
       this.currentTime = this.videoEl.currentTime;
       this.updateTimeDisplay();
       this.renderCaptionOverlay();
+      this.renderPersonMaskFrame();
       if (window.timelineController) {
         window.timelineController.updatePlayhead(this.currentTime);
       }
+    });
+
+    this.videoEl.addEventListener('loadeddata', () => {
+      this.renderPersonMaskFrame(true);
     });
 
     this.videoEl.addEventListener('loadedmetadata', () => {
@@ -564,6 +573,7 @@ class EditorController {
         this.attachSeparateAudioTrack(e.target.files[0]);
       }
     });
+    this.hudPersonMaskBtn?.addEventListener('click', () => this.togglePersonMask());
     this.hudSafeZoneBtn?.addEventListener('click', () => this.toggleSafeZone());
     this.hudSnappingBtn?.addEventListener('click', () => this.toggleSnapping());
     this.hudFullscreenBtn?.addEventListener('click', () => this.toggleFullscreen());
@@ -651,6 +661,7 @@ class EditorController {
       this.currentTime = this.videoEl.currentTime;
       this.updateTimeDisplay();
       this.renderCaptionOverlay();
+      this.renderPersonMaskFrame();
       if (window.timelineController) {
         window.timelineController.updatePlayhead(this.currentTime);
       }
@@ -861,6 +872,97 @@ class EditorController {
     }
   }
 
+  async togglePersonMask() {
+    await this.setPersonMask(!this.personMaskEnabled);
+  }
+
+  async setPersonMask(enabled, silent = false) {
+    this.personMaskEnabled = Boolean(enabled);
+    if (window.appStore.currentProject) {
+      window.appStore.updateCurrentProject({ personMaskEnabled: this.personMaskEnabled }, false);
+    }
+
+    if (!this.personMaskEnabled) {
+      if (this.hudPersonMaskBtn) {
+        this.hudPersonMaskBtn.classList.remove('active');
+        this.hudPersonMaskBtn.textContent = '🎭 Mask: OFF';
+      }
+      if (this.personFgCanvas) {
+        this.personFgCanvas.style.display = 'none';
+      }
+      if (!silent) window.showToast('Person Masking: OFF');
+      return;
+    }
+
+    if (!window.personMaskEngine) {
+      this.personMaskEnabled = false;
+      return;
+    }
+
+    if (this.hudPersonMaskBtn) {
+      this.hudPersonMaskBtn.classList.add('active');
+      this.hudPersonMaskBtn.textContent = '🎭 Mask: Loading...';
+    }
+
+    const ok = await window.personMaskEngine.ensureLoaded((state, msg) => {
+      if (state === 'loading' && !silent) window.showToast(msg);
+      if (state === 'error' && !silent) window.showToast(msg, 'error');
+    });
+
+    if (!ok) {
+      this.personMaskEnabled = false;
+      if (window.appStore.currentProject) {
+        window.appStore.updateCurrentProject({ personMaskEnabled: false }, false);
+      }
+      if (this.hudPersonMaskBtn) {
+        this.hudPersonMaskBtn.classList.remove('active');
+        this.hudPersonMaskBtn.textContent = '🎭 Mask: OFF';
+      }
+      if (this.personFgCanvas) this.personFgCanvas.style.display = 'none';
+      return;
+    }
+
+    if (this.hudPersonMaskBtn) {
+      this.hudPersonMaskBtn.classList.add('active');
+      this.hudPersonMaskBtn.textContent = '🎭 Mask: ON';
+    }
+
+    window.personMaskEngine.resetCache();
+    this.renderPersonMaskFrame(true);
+    if (!silent) {
+      const hasVideo = Boolean(this.videoEl && this.videoEl.src && this.videoEl.videoWidth > 0);
+      window.showToast(hasVideo
+        ? 'Subject Mask ON ✨ Captions now sit behind the speaker!'
+        : 'Subject Mask armed ✨ Upload a video to cut out the speaker.');
+    }
+  }
+
+  renderPersonMaskFrame(force = false) {
+    if (!this.personFgCanvas) return;
+    if (!this.personMaskEnabled || !window.personMaskEngine || !window.personMaskEngine.isReady()) {
+      this.personFgCanvas.style.display = 'none';
+      return;
+    }
+    if (!this.videoEl || !this.videoEl.src || this.videoEl.readyState < 2 || this.videoEl.videoWidth === 0) {
+      this.personFgCanvas.style.display = 'none';
+      return;
+    }
+
+    const vw = this.videoEl.videoWidth;
+    const vh = this.videoEl.videoHeight;
+    const fgCanvas = window.personMaskEngine.extractForeground(this.videoEl, vw, vh, force);
+    if (!fgCanvas) return;
+
+    if (this.personFgCanvas.width !== vw || this.personFgCanvas.height !== vh) {
+      this.personFgCanvas.width = vw;
+      this.personFgCanvas.height = vh;
+    }
+    const ctx = this.personFgCanvas.getContext('2d');
+    ctx.clearRect(0, 0, vw, vh);
+    ctx.drawImage(fgCanvas, 0, 0, vw, vh);
+    this.personFgCanvas.style.display = 'block';
+  }
+
   hideGuides() {
     if (this.guideCenterX) this.guideCenterX.classList.remove('active');
     if (this.guideCenterY) this.guideCenterY.classList.remove('active');
@@ -879,6 +981,9 @@ class EditorController {
       this.videoEl.removeAttribute('src');
       this.videoEl.load();
     }
+
+    // Restore Subject Mask state
+    this.setPersonMask(Boolean(project.personMaskEnabled), true);
 
     // Toggle Empty Canvas Upload Card
     const emptyUploadCard = document.getElementById('canvasEmptyUploadCard');

@@ -98,6 +98,160 @@ function isAudioSilent(wavBuffer) {
   return avgEnergy < 10;
 }
 
+function parseTimestampSeconds(val, fallback = 0) {
+  if (typeof val === 'number' && !Number.isNaN(val)) return val;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (/^\d+(\.\d+)?$/.test(trimmed)) return parseFloat(trimmed);
+    const parts = trimmed.split(':').map(Number);
+    if (parts.every(n => !Number.isNaN(n))) {
+      if (parts.length === 2) return parts[0] * 60 + parts[1];
+      if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    }
+  }
+  return fallback;
+}
+
+function buildWeightedWords(text, tenglishText, englishText, start, end) {
+  const words = (text || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const tengWords = (tenglishText || '').trim().split(/\s+/).filter(Boolean);
+  const engWords = (englishText || '').trim().split(/\s+/).filter(Boolean);
+  const totalChars = words.reduce((sum, w) => sum + Math.max(2, w.length), 0);
+  const dur = Math.max(0.2, end - start);
+  let cursor = start;
+
+  return words.map((w, i) => {
+    const share = (Math.max(2, w.length) / totalChars) * dur;
+    const wStart = Number(cursor.toFixed(2));
+    cursor += share;
+    const wEnd = i === words.length - 1 ? Number(end.toFixed(2)) : Number(cursor.toFixed(2));
+    return {
+      text: w,
+      textTenglish: tengWords.length === words.length ? tengWords[i] : '',
+      textEnglish: engWords.length === words.length ? engWords[i] : '',
+      start: wStart,
+      end: Math.max(wStart + 0.05, wEnd)
+    };
+  });
+}
+
+function sanitizeAndChunkSegments(rawSegments, audioDurationSec) {
+  if (!Array.isArray(rawSegments)) return [];
+  const maxDur = audioDurationSec > 0 ? audioDurationSec : 3600;
+  const cleaned = [];
+
+  for (let i = 0; i < rawSegments.length; i++) {
+    const seg = rawSegments[i];
+    const text = (seg.text || '').replace(/[\u0B00-\u0B7F]/g, '').replace(/\s+/g, ' ').trim();
+    if (!text) continue;
+    const textTenglish = (seg.textTenglish || '').replace(/\s+/g, ' ').trim();
+    const textEnglish = (seg.textEnglish || '').replace(/\s+/g, ' ').trim();
+
+    let sStart = parseTimestampSeconds(seg.start, i * 1.5);
+    let sEnd = parseTimestampSeconds(seg.end, sStart + 1.8);
+    sStart = Math.max(0, Math.min(maxDur, sStart));
+    sEnd = Math.max(sStart + 0.25, Math.min(maxDur + 0.5, sEnd));
+
+    const words = text.split(/\s+/).filter(Boolean);
+    // Split oversized segments (> 6 words) into punchy 3-4 word Reels chunks
+    if (words.length > 6) {
+      const chunkSize = 4;
+      const numChunks = Math.ceil(words.length / chunkSize);
+      const tengWords = textTenglish ? textTenglish.split(/\s+/).filter(Boolean) : [];
+      const engWords = textEnglish ? textEnglish.split(/\s+/).filter(Boolean) : [];
+      const existingWordObjs = Array.isArray(seg.words) && seg.words.length === words.length ? seg.words : null;
+      const totalDur = sEnd - sStart;
+      const chunkDur = totalDur / numChunks;
+
+      for (let c = 0; c < numChunks; c++) {
+        const startIdx = c * chunkSize;
+        const endIdx = Math.min(words.length, (c + 1) * chunkSize);
+        const subWords = words.slice(startIdx, endIdx);
+        let subStart = Number((sStart + c * chunkDur).toFixed(2));
+        let subEnd = Number((sStart + (c + 1) * chunkDur).toFixed(2));
+
+        if (existingWordObjs) {
+          subStart = parseTimestampSeconds(existingWordObjs[startIdx]?.start, subStart);
+          subEnd = parseTimestampSeconds(existingWordObjs[endIdx - 1]?.end, subEnd);
+          subEnd = Math.max(subStart + 0.25, subEnd);
+        }
+
+        const subText = subWords.join(' ');
+        const subTeng = tengWords.length === words.length
+          ? tengWords.slice(startIdx, endIdx).join(' ')
+          : '';
+        const engStart = Math.floor((c / numChunks) * engWords.length);
+        const engEnd = c === numChunks - 1 ? engWords.length : Math.floor(((c + 1) / numChunks) * engWords.length);
+        const subEng = engWords.slice(engStart, engEnd).join(' ');
+
+        const subWordObjs = existingWordObjs
+          ? existingWordObjs.slice(startIdx, endIdx).map(w => ({
+              text: (w.text || w.word || '').replace(/[\u0B00-\u0B7F]/g, '').trim(),
+              textTenglish: (w.textTenglish || '').trim(),
+              textEnglish: (w.textEnglish || '').trim(),
+              start: parseTimestampSeconds(w.start, subStart),
+              end: parseTimestampSeconds(w.end, subEnd)
+            })).filter(w => w.text)
+          : buildWeightedWords(subText, subTeng, subEng, subStart, subEnd);
+
+        cleaned.push({
+          start: Number(subStart.toFixed(2)),
+          end: Number(subEnd.toFixed(2)),
+          text: subText,
+          textTenglish: subTeng,
+          textEnglish: subEng,
+          words: subWordObjs
+        });
+      }
+    } else {
+      const existingWords = Array.isArray(seg.words) && seg.words.length > 0
+        ? seg.words.map(w => ({
+            text: (w.text || w.word || '').replace(/[\u0B00-\u0B7F]/g, '').trim(),
+            textTenglish: (w.textTenglish || '').trim(),
+            textEnglish: (w.textEnglish || '').trim(),
+            start: parseTimestampSeconds(w.start, sStart),
+            end: parseTimestampSeconds(w.end, sEnd)
+          })).filter(w => w.text)
+        : buildWeightedWords(text, textTenglish, textEnglish, sStart, sEnd);
+
+      cleaned.push({
+        start: Number(sStart.toFixed(2)),
+        end: Number(sEnd.toFixed(2)),
+        text,
+        textTenglish,
+        textEnglish,
+        words: existingWords
+      });
+    }
+  }
+  return cleaned;
+}
+
+function callGeminiAPI(apiKey, modelName, payloadObj, timeoutMs = 60000) {
+  return new Promise((resolve, reject) => {
+    const payload = JSON.stringify(payloadObj);
+    const req = https.request({
+      hostname: 'generativelanguage.googleapis.com',
+      path: `/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(payload)
+      },
+      timeout: timeoutMs
+    }, res => {
+      let data = '';
+      res.on('data', d => { data += d; });
+      res.on('end', () => resolve({ statusCode: res.statusCode, body: data }));
+    });
+    req.on('timeout', () => { req.destroy(); reject(new Error('Request timed out')); });
+    req.on('error', reject);
+    req.write(payload);
+    req.end();
+  });
+}
+
 const PORT = process.env.PORT || 3000;
 
 const MIME_TYPES = {
@@ -277,156 +431,162 @@ const server = http.createServer(async (req, res) => {
         try {
           const audioBase64 = cleanWavBuffer.toString('base64');
           let langHint = '';
+          let enrichScriptInstruction = '';
           if (language === 'telugu') {
-            langHint = 'The speaker is speaking in Telugu (often mixed with English words). Transcribe Telugu speech in authentic Telugu script (తెలుగు లిపి). Any spoken English words (like video, reels, AI, edit, camera, subscriber) must be spelled in standard English.';
+            langHint = 'Transcribe the spoken Telugu and English words verbatim.';
+            enrichScriptInstruction = 'For each segment, convert all Telugu words in `text` into authentic Telugu Unicode script (తెలుగు లిపి, e.g. "wedding teaser కి cinematic look"), keeping spoken English loanwords (wedding, teaser, cinematic, color, grade, clip, sound, design, output, next, level, page, follow, like) in standard English letters. Provide conversational Romanized Telugu in `textTenglish` and fluent English in `textEnglish`.';
           } else if (language === 'hindi') {
-            langHint = 'The speaker is speaking in Hindi. Transcribe in Hindi Devanagari script (हिंदी) and keep spoken English words in standard English.';
+            langHint = 'Transcribe the spoken Hindi and English words verbatim.';
+            enrichScriptInstruction = 'For each segment, convert Hindi words in `text` into Hindi Devanagari script (हिंदी), keeping English loanwords in standard English letters. Provide Romanized Hinglish in `textTenglish` and fluent English in `textEnglish`.';
           } else if (language === 'english') {
-            langHint = 'The speaker is speaking in English. Transcribe in standard English.';
+            langHint = 'Transcribe the spoken English verbatim.';
+            enrichScriptInstruction = 'Keep `text` in clean English, set `textEnglish` to the same English text, and leave `textTenglish` empty or same.';
           } else {
-            langHint = 'Detect the spoken language from the audio track. Transcribe in the original spoken language/script. Preserve standard English spelling for loanwords and technical terms.';
+            langHint = 'Transcribe the spoken speech verbatim in its spoken language.';
+            enrichScriptInstruction = 'Keep `text` in the authentic spoken native script (preserving English loanwords in English), provide conversational Romanized phonetics in `textTenglish`, and fluent English translation in `textEnglish`.';
           }
 
-          const prompt = `You are a professional audio speech recognition and translation model. Transcribe and translate the spoken speech from the attached audio file verbatim.
+          // STAGE 1: Fast Acoustic Alignment & Verbatim Speech (without slow schema constraints)
+          const stage1Prompt = `Listen carefully to the audio (duration ~${audioDurationSec.toFixed(1)}s). ${langHint}
+Break the speech into short 2 to 5 word subtitle segments with accurate start and end timestamps in seconds (e.g. 0.0, 1.7, 3.4) synced to the voice from 0.0 to ${audioDurationSec.toFixed(1)}.
+If there is no speech (only silence or music), return {"detected_language": "none", "segments": []}.
+Output ONLY valid JSON:
+{"detected_language": "${language}", "segments": [{"start": 0.0, "end": 1.7, "text": "spoken words"}]}`;
 
-RULES:
-1. ${langHint}
-2. VERBATIM SPEECH ONLY: Listen carefully to the voice in the audio track. Transcribe ONLY the words actually spoken by the person in the audio. Do NOT invent, assume, summarize, or produce unrelated text.
-3. If there is no discernible speech or only music/silence, return an empty segments array: {"detected_language": "none", "segments": []}.
-4. Break the spoken sentences into short video subtitle segments (2 to 5 words per segment, max 2.5 seconds each) optimal for mobile short-form video (Reels/Shorts).
-5. Provide precise word-level start and end timestamps in seconds matching the audio.
-6. Provide:
-   - 'text': Original spoken words in authentic native script (e.g. Telugu script if Telugu).
-   - 'textTenglish': Phonetic Romanized transliteration in English letters (e.g. "wedding teaser ki...").
-   - 'textEnglish': Accurate and natural English translation (e.g. "To get a cinematic look for a wedding teaser...").
-   - 'words': Array of {"text": "word", "textTenglish": "word", "textEnglish": "word", "start": 0.00, "end": 0.40}.
+          const stage1Payload = {
+            contents: [{
+              parts: [
+                { text: stage1Prompt },
+                { inlineData: { mimeType: 'audio/wav', data: audioBase64 } }
+              ]
+            }],
+            generationConfig: { temperature: 0.0 }
+          };
 
-Return ONLY valid JSON matching this schema:
-{
-  "detected_language": "${language}",
-  "segments": [
-    {
-      "start": 0.0,
-      "end": 2.2,
-      "text": "spoken words in native script",
-      "textTenglish": "spoken words in romanized english letters",
-      "textEnglish": "fluent english translation",
-      "words": [
-        { "text": "spoken", "textTenglish": "spoken", "textEnglish": "spoken", "start": 0.0, "end": 0.5 },
-        { "text": "words", "textTenglish": "words", "textEnglish": "words", "start": 0.5, "end": 1.1 }
-      ]
-    }
-  ]
-}`;
-
-          const payload = JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  {
-                    inlineData: {
-                      mimeType: 'audio/wav',
-                      data: audioBase64
-                    }
-                  }
-                ]
-              }
-            ],
-            generationConfig: {
-              responseMimeType: "application/json",
-              temperature: 0.0
-            }
-          });
-
-          // Multi-model fallback list (tested active models, resilient against 503/429 spikes)
           const candidateModels = [
             'gemini-3.5-flash-lite',
-            'gemini-3.7-flash',
             'gemini-3.1-flash-lite',
+            'gemini-3.7-flash',
             'gemini-flash-lite-latest',
             'gemini-3.8-flash',
             'gemini-3.5-flash'
           ];
 
-          const tryModel = (modelIndex) => {
-            if (modelIndex >= candidateModels.length) {
-              if (!res.headersSent) {
-                res.writeHead(503, { 'Content-Type': 'application/json' });
-                res.end(JSON.stringify({ success: false, error: 'All Gemini models are currently busy or unavailable. Please retry in a few moments.' }));
+          let alignModel = null;
+          let jsonResult = null;
+
+          for (const modelName of candidateModels) {
+            try {
+              const apiRes = await callGeminiAPI(apiKey, modelName, stage1Payload, 30000);
+              if (apiRes.statusCode >= 200 && apiRes.statusCode < 300) {
+                const parsed = JSON.parse(apiRes.body);
+                let rawText = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+                const objMatch = rawText.match(/\{[\s\S]*\}/);
+                if (objMatch) rawText = objMatch[0];
+                jsonResult = JSON.parse(rawText);
+                alignModel = modelName;
+                break;
+              } else if (apiRes.statusCode === 503 || apiRes.statusCode === 404 || apiRes.statusCode === 429) {
+                console.warn(`[Gemini STT Stage 1] ${modelName} fallback triggered: HTTP ${apiRes.statusCode}`);
+                continue;
+              } else {
+                if (!res.headersSent) {
+                  res.writeHead(apiRes.statusCode, { 'Content-Type': 'application/json' });
+                  res.end(JSON.stringify({ success: false, error: apiRes.body }));
+                }
+                return;
               }
-              return;
+            } catch (stepErr) {
+              console.warn(`[Gemini STT Stage 1] ${modelName} error:`, stepErr.message);
             }
+          }
 
-            const modelName = candidateModels[modelIndex];
-            let attemptHandled = false;
+          if (!jsonResult) {
+            if (!res.headersSent) {
+              res.writeHead(503, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ success: false, error: 'All Gemini models are currently busy or unavailable. Please retry in a few moments.' }));
+            }
+            return;
+          }
 
-            const nextFallback = (reason) => {
-              if (attemptHandled) return;
-              attemptHandled = true;
-              console.warn(`[Gemini STT] ${modelName} fallback triggered: ${reason}`);
-              tryModel(modelIndex + 1);
+          // Normalize & split any long lines into punchy 2-4 word segments
+          let segments = sanitizeAndChunkSegments(jsonResult.segments || [], audioDurationSec);
+
+          // STAGE 2: Ultra-fast text-only script, Tenglish & English enrichment (~2-4s)
+          let enriched = false;
+          if (segments.length > 0) {
+            const enrichPrompt = `You are a professional Telugu/Indian subtitle script formatter & translator.
+${enrichScriptInstruction}
+NEVER output Odia/Bengali/unrelated script characters. Keep exact segment count and order.
+
+Input segments:
+${JSON.stringify(segments.map((s, i) => ({ i, text: s.text })))}
+
+Output ONLY valid JSON:
+{"items": [{"i": 0, "text": "...", "textTenglish": "...", "textEnglish": "..."}]}`;
+
+            const enrichPayload = {
+              contents: [{ parts: [{ text: enrichPrompt }] }],
+              generationConfig: { temperature: 0.0 }
             };
 
-            const geminiReq = https.request({
-              hostname: 'generativelanguage.googleapis.com',
-              path: `/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Content-Length': Buffer.byteLength(payload)
-              },
-              timeout: 120000 // 120s timeout for complete video audio transcription
-            }, geminiRes => {
-              let resData = '';
-              geminiRes.on('data', d => { resData += d; });
-              geminiRes.on('end', () => {
-                if (attemptHandled) return;
-
-                if (geminiRes.statusCode >= 200 && geminiRes.statusCode < 300) {
-                  attemptHandled = true;
-                  try {
-                    const parsed = JSON.parse(resData);
-                    let rawText = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                    // Clean any markdown code blocks if model wrapped JSON
-                    rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-                    const jsonResult = JSON.parse(rawText);
-                    if (!res.headersSent) {
-                      res.writeHead(200, { 'Content-Type': 'application/json' });
-                      res.end(JSON.stringify({ success: true, provider: 'gemini', model: modelName, data: jsonResult }));
-                    }
-                  } catch (pe) {
-                    if (!res.headersSent) {
-                      res.writeHead(500, { 'Content-Type': 'application/json' });
-                      res.end(JSON.stringify({ success: false, error: 'Failed to parse Gemini JSON: ' + pe.message }));
-                    }
+            for (const mName of ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-3.7-flash']) {
+              try {
+                const enrichRes = await callGeminiAPI(apiKey, mName, enrichPayload, 18000);
+                if (enrichRes.statusCode >= 200 && enrichRes.statusCode < 300) {
+                  const eParsed = JSON.parse(enrichRes.body);
+                  let eRaw = eParsed.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+                  eRaw = eRaw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+                  const eMatch = eRaw.match(/\{[\s\S]*\}/);
+                  if (eMatch) eRaw = eMatch[0];
+                  const eJson = JSON.parse(eRaw);
+                  const items = eJson.items || [];
+                  if (Array.isArray(items) && items.length > 0) {
+                    const itemMap = new Map(items.map((it, idx) => [it.i !== undefined ? it.i : idx, it]));
+                    segments = segments.map((seg, idx) => {
+                      const it = itemMap.get(idx);
+                      if (!it) return seg;
+                      const cleanText = (it.text || seg.text || '').replace(/[\u0B00-\u0B7F]/g, '').trim();
+                      const cleanTeng = (it.textTenglish || seg.textTenglish || cleanText).trim();
+                      const cleanEng = (it.textEnglish || seg.textEnglish || '').trim();
+                      return {
+                        ...seg,
+                        text: cleanText,
+                        textTenglish: cleanTeng,
+                        textEnglish: cleanEng,
+                        words: buildWeightedWords(cleanText, cleanTeng, cleanEng, seg.start, seg.end)
+                      };
+                    });
+                    enriched = true;
                   }
-                } else if (geminiRes.statusCode === 503 || geminiRes.statusCode === 404 || geminiRes.statusCode === 429) {
-                  nextFallback(`HTTP status ${geminiRes.statusCode}`);
+                  break;
                 } else {
-                  attemptHandled = true;
-                  if (!res.headersSent) {
-                    res.writeHead(geminiRes.statusCode, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ success: false, error: resData }));
-                  }
+                  console.warn(`[Gemini STT Stage 2] ${mName} HTTP ${enrichRes.statusCode}`);
                 }
-              });
-            });
+              } catch (eErr) {
+                console.warn(`[Gemini STT Stage 2] ${mName} warning:`, eErr.message);
+              }
+            }
 
-            geminiReq.on('timeout', () => {
-              geminiReq.destroy();
-              nextFallback('Request timed out (120s limit)');
-            });
+            if (!enriched) {
+              segments = segments.map(seg => ({
+                ...seg,
+                textTenglish: seg.textTenglish || seg.text
+              }));
+            }
+          }
 
-            geminiReq.on('error', err => {
-              nextFallback(`Network error: ${err.message}`);
-            });
-
-            geminiReq.write(payload);
-            geminiReq.end();
-          };
-
-          tryModel(0);
+          jsonResult.segments = segments;
+          if (!res.headersSent) {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({
+              success: true,
+              provider: 'gemini',
+              model: alignModel,
+              data: jsonResult
+            }));
+          }
           return;
         } catch (geminiErr) {
           res.writeHead(500, { 'Content-Type': 'application/json' });
@@ -694,72 +854,48 @@ Return ONLY valid JSON matching this schema:
   ]
 }`;
 
-        const payload = JSON.stringify({
+        const payloadObj = {
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
             responseMimeType: "application/json",
             temperature: 0.1
           }
-        });
+        };
 
         const candidateModels = [
+          'gemini-3.1-flash-lite',
           'gemini-3.5-flash-lite',
           'gemini-3.7-flash',
-          'gemini-3.1-flash-lite',
           'gemini-flash-lite-latest',
           'gemini-3.8-flash',
           'gemini-3.5-flash'
         ];
 
-        const tryTranslate = (idx) => {
-          if (idx >= candidateModels.length) {
-            if (!res.headersSent) {
-              res.writeHead(503, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ success: false, error: 'Translation service currently busy. Please retry.' }));
-            }
-            return;
-          }
-
-          const modelName = candidateModels[idx];
-          const reqT = https.request({
-            hostname: 'generativelanguage.googleapis.com',
-            path: `/v1beta/models/${modelName}:generateContent?key=${apiKey}`,
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Content-Length': Buffer.byteLength(payload)
-            },
-            timeout: 60000
-          }, resT => {
-            let dataT = '';
-            resT.on('data', d => { dataT += d; });
-            resT.on('end', () => {
-              if (resT.statusCode >= 200 && resT.statusCode < 300) {
-                try {
-                  const parsed = JSON.parse(dataT);
-                  let rawText = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-                  rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-                  const jsonResult = JSON.parse(rawText);
-                  if (!res.headersSent) {
-                    res.writeHead(200, { 'Content-Type': 'application/json' });
-                    res.end(JSON.stringify({ success: true, model: modelName, translations: jsonResult.translations || [] }));
-                  }
-                } catch(pe) {
-                  tryTranslate(idx + 1);
-                }
-              } else {
-                tryTranslate(idx + 1);
+        let translated = false;
+        for (const modelName of candidateModels) {
+          try {
+            const resT = await callGeminiAPI(apiKey, modelName, payloadObj, 60000);
+            if (resT.statusCode >= 200 && resT.statusCode < 300) {
+              const parsed = JSON.parse(resT.body);
+              let rawText = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+              rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+              const jsonResult = JSON.parse(rawText);
+              if (!res.headersSent) {
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ success: true, model: modelName, translations: jsonResult.translations || [] }));
               }
-            });
-          });
+              translated = true;
+              break;
+            }
+          } catch (_) {
+            // Try next fallback model
+          }
+        }
 
-          reqT.on('timeout', () => { reqT.destroy(); tryTranslate(idx + 1); });
-          reqT.on('error', () => { tryTranslate(idx + 1); });
-          reqT.write(payload);
-          reqT.end();
-        };
-
-        tryTranslate(0);
+        if (!translated && !res.headersSent) {
+          res.writeHead(503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: 'Translation service currently busy. Please retry.' }));
+        }
       } catch (err) {
         if (!res.headersSent) {
           res.writeHead(500, { 'Content-Type': 'application/json' });

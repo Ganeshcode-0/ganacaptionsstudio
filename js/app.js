@@ -504,6 +504,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.editorController?.addCaptionAtCurrentTime();
   });
 
+  // Transcript Quick Tools: Re-chunk Pacing (2-3 Words or 1 Word)
+  function applyQuickRechunk(wordsPerChunk) {
+    const project = window.appStore.currentProject;
+    if (!project || !project.captions || project.captions.length === 0) {
+      window.showToast('No captions to format', 'error');
+      return;
+    }
+    const rechunked = window.transliterationEngine.rechunkCaptions(project.captions, wordsPerChunk);
+    window.appStore.updateCurrentProject({ captions: rechunked });
+    window.editorController.loadProject(window.appStore.currentProject);
+    window.showToast(`Formatted into ${rechunked.length} ${wordsPerChunk === 1 ? '1-word viral' : '2-3 word Reels'} captions ⚡`);
+  }
+
+  document.getElementById('quickRechunk3Btn')?.addEventListener('click', () => applyQuickRechunk(3));
+  document.getElementById('quickRechunk1Btn')?.addEventListener('click', () => applyQuickRechunk(1));
+
   // Transcript Quick Tools: Auto Emojis
   document.getElementById('quickAutoEmojiBtn')?.addEventListener('click', () => {
     const project = window.appStore.currentProject;
@@ -866,13 +882,17 @@ document.addEventListener('DOMContentLoaded', async () => {
           const cap = project.captions.find(c => c.id === window.editorController.selectedCaptionId);
           if (cap) {
             Object.assign(cap, tpl.style);
+            cap.templateId = tpl.id;
             window.appStore.updateCurrentProject({ captions: project.captions });
             window.editorController.renderCaptionOverlay();
             window.editorController.syncInspectorValues();
             window.showToast(`Applied "${tpl.name}" to selected caption! ✨`);
           }
         } else {
-          project.captions.forEach(c => Object.assign(c, tpl.style));
+          project.captions.forEach(c => {
+            Object.assign(c, tpl.style);
+            c.templateId = tpl.id;
+          });
           window.appStore.updateCurrentProject({ captions: project.captions });
           window.editorController.renderCaptionOverlay();
           window.showToast(`Applied "${tpl.name}" to all captions! ✨`);
@@ -1004,6 +1024,146 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Initial render of templates
   renderSidebarTemplates('All');
+
+  // ==========================================
+  // MODAL 5: VISUAL CUSTOM TEMPLATE BUILDER
+  // ==========================================
+  const customTplModal = document.getElementById('customTemplateModal');
+  const getCustomTplConfig = () => {
+    const name = document.getElementById('customTplNameInput')?.value.trim() || `Creator Style #${window.templateManager.customTemplates.length + 1}`;
+    const fontFamily = document.getElementById('customTplFontSelect')?.value || "'Poppins', 'Noto Sans Telugu', sans-serif";
+    const animation = document.getElementById('customTplAnimSelect')?.value || 'pop';
+    const color = document.getElementById('customTplColorInput')?.value || '#ffffff';
+    const highlightColor = document.getElementById('customTplHighlightInput')?.value || '#ffe600';
+    const highlightStyle = document.getElementById('customTplHighlightStyleSelect')?.value || 'color';
+    const fontSize = Math.max(16, Math.min(80, parseInt(document.getElementById('customTplSizeInput')?.value || '34', 10)));
+    const strokeWidth = Math.max(0, Math.min(10, parseInt(document.getElementById('customTplStrokeInput')?.value || '3', 10)));
+    const textTransform = document.getElementById('customTplCaseSelect')?.value || 'none';
+    const hasBubble = Boolean(document.getElementById('customTplBubbleCheck')?.checked);
+    const bubbleColor = document.getElementById('customTplBubbleColorInput')?.value || '#0b0f19';
+
+    return {
+      name,
+      category: 'Custom',
+      desc: `${fontFamily.split(',')[0].replace(/'/g, '')} • ${animation} • ${highlightStyle}`,
+      style: {
+        templateId: null,
+        fontFamily,
+        fontSize,
+        fontWeight: '900',
+        color,
+        highlightColor,
+        highlightStyle,
+        strokeWidth,
+        strokeColor: '#000000',
+        shadowBlur: 14,
+        shadowColor: 'rgba(0,0,0,0.85)',
+        shadowX: 0,
+        shadowY: 3,
+        hasBubble,
+        bubbleColor: hasBubble ? bubbleColor : 'transparent',
+        bubbleOpacity: 0.88,
+        bubbleRadius: 12,
+        bubblePadX: 16,
+        bubblePadY: 8,
+        animation,
+        exitAnimation: 'blurfade',
+        textTransform
+      }
+    };
+  };
+
+  function refreshCustomTemplatePreview() {
+    const preview = document.getElementById('customTplLivePreview');
+    const kw = document.getElementById('customTplLivePreviewKw');
+    if (!preview || !kw) return;
+    const cfg = getCustomTplConfig().style;
+
+    preview.style.fontFamily = cfg.fontFamily;
+    preview.style.fontSize = `${Math.min(34, cfg.fontSize)}px`;
+    preview.style.color = cfg.color;
+    preview.style.textTransform = cfg.textTransform;
+    preview.style.webkitTextStroke = cfg.strokeWidth > 0 ? `${cfg.strokeWidth}px ${cfg.strokeColor}` : '0';
+    preview.style.background = cfg.hasBubble ? cfg.bubbleColor : 'transparent';
+    preview.style.padding = cfg.hasBubble ? '6px 14px' : '0';
+    preview.style.borderRadius = cfg.hasBubble ? '10px' : '0';
+
+    if (cfg.highlightStyle === 'box') {
+      kw.style.background = cfg.highlightColor;
+      kw.style.color = '#05070d';
+      kw.style.padding = '2px 8px';
+      kw.style.borderRadius = '6px';
+      kw.style.webkitTextStroke = '0';
+      kw.style.textShadow = 'none';
+    } else if (cfg.highlightStyle === 'glow') {
+      kw.style.background = 'transparent';
+      kw.style.color = cfg.highlightColor;
+      kw.style.padding = '0';
+      kw.style.textShadow = `0 0 16px ${cfg.highlightColor}`;
+    } else {
+      kw.style.background = 'transparent';
+      kw.style.color = cfg.highlightColor;
+      kw.style.padding = '0';
+      kw.style.textShadow = 'none';
+    }
+  }
+
+  document.getElementById('openCustomTemplateBuilderBtn')?.addEventListener('click', () => {
+    refreshCustomTemplatePreview();
+    customTplModal?.classList.add('active');
+  });
+
+  [
+    'closeCustomTemplateModalBtn',
+    'cancelCustomTemplateBtn'
+  ].forEach(id => {
+    document.getElementById(id)?.addEventListener('click', () => customTplModal?.classList.remove('active'));
+  });
+
+  [
+    'customTplFontSelect',
+    'customTplAnimSelect',
+    'customTplColorInput',
+    'customTplHighlightInput',
+    'customTplHighlightStyleSelect',
+    'customTplSizeInput',
+    'customTplStrokeInput',
+    'customTplCaseSelect',
+    'customTplBubbleCheck',
+    'customTplBubbleColorInput'
+  ].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', refreshCustomTemplatePreview);
+    document.getElementById(id)?.addEventListener('change', refreshCustomTemplatePreview);
+  });
+
+  function saveBuilderTemplate(applyToAll) {
+    const newTpl = getCustomTplConfig();
+    const saved = window.templateManager.addCustomTemplate(newTpl);
+    customTplModal?.classList.remove('active');
+
+    document.querySelectorAll('.template-pill-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.filter === 'Custom');
+    });
+    renderSidebarTemplates('Custom');
+
+    const project = window.appStore.currentProject;
+    if (applyToAll && project && Array.isArray(project.captions)) {
+      project.captions.forEach(c => {
+        Object.assign(c, saved.style);
+        c.templateId = saved.id;
+      });
+      window.appStore.updateCurrentProject({ captions: project.captions });
+      window.editorController?.renderCaptionOverlay();
+      window.editorController?.syncInspectorValues();
+      window.editorController?.renderSidebarList();
+      window.showToast(`Saved & applied "${saved.name}" to all captions! ✨`);
+    } else {
+      window.showToast(`Saved "${saved.name}" to Custom Templates! ⭐`);
+    }
+  }
+
+  document.getElementById('saveCustomTemplateOnlyBtn')?.addEventListener('click', () => saveBuilderTemplate(false));
+  document.getElementById('saveAndApplyCustomTemplateBtn')?.addEventListener('click', () => saveBuilderTemplate(true));
 
   // ==========================================
   // REAL SETTINGS MODAL & API CONFIGURATION
@@ -1347,7 +1507,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const providerLabel = provider === 'gemini' ? 'Google Gemini 3.5 Flash' : 'Sarvam AI';
       setProgress(50, `🤖 Step 2: Transcribing with ${providerLabel}...`, `Transcribing speech and generating word-level timings...`);
 
-      const captions = await window.transcriptionService.transcribeAudio({
+      let captions = await window.transcriptionService.transcribeAudio({
         audioBlob,
         language: lang,
         provider,
@@ -1355,6 +1515,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
 
       setProgress(85, '🎨 Step 3: Applying Styling & Pacing...', 'Applying template typography, active words & emojis...');
+
+      if (pacingMode === 'single' && window.transliterationEngine) {
+        captions = window.transliterationEngine.rechunkCaptions(captions, 1);
+      } else if (pacingMode === 'pair' && window.transliterationEngine) {
+        captions = window.transliterationEngine.rechunkCaptions(captions, 3);
+      }
 
       // Apply selected template style
       const tplStyle = selectedTpl ? selectedTpl.style : {};

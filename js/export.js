@@ -189,6 +189,12 @@ class VideoExporter {
     // Check watermark preference
     const showWatermark = this.watermarkToggle ? this.watermarkToggle.checked : true;
 
+    // Ensure Person Masking model is loaded if enabled on this project
+    if (hasRealVideo && project.personMaskEnabled && window.personMaskEngine) {
+      this.statusText.textContent = 'Preparing AI Subject Mask for export...';
+      await window.personMaskEngine.ensureLoaded();
+    }
+
     // Start Recording
     this.mediaRecorder.start(250);
 
@@ -223,7 +229,18 @@ class VideoExporter {
         this.renderCaptionToCanvas(ctx, activeCaption, curTime, project.scriptMode, width, height);
       }
 
-      // 3. Optional Watermark
+      // 3. Draw person cutout over caption if Subject Masking is active
+      if (hasRealVideo && project.personMaskEnabled && window.personMaskEngine && window.personMaskEngine.isReady()) {
+        const vw = video.videoWidth || width;
+        const vh = video.videoHeight || height;
+        const fgCanvas = window.personMaskEngine.extractForeground(video, vw, vh);
+        if (fgCanvas) {
+          const { dx, dy, dWidth, dHeight } = this.computeVideoPlacement(vw, vh, width, height);
+          ctx.drawImage(fgCanvas, dx, dy, dWidth, dHeight);
+        }
+      }
+
+      // 4. Optional Watermark
       if (showWatermark) {
         this.renderWatermark(ctx, width, height);
       }
@@ -252,6 +269,26 @@ class VideoExporter {
     requestAnimationFrame(renderFrame);
   }
 
+  computeVideoPlacement(vWidth, vHeight, canvasWidth, canvasHeight) {
+    const canvasRatio = canvasWidth / canvasHeight;
+    const videoRatio = vWidth / vHeight;
+    let dWidth = canvasWidth;
+    let dHeight = canvasHeight;
+    let dx = 0;
+    let dy = 0;
+
+    if (videoRatio > canvasRatio) {
+      dHeight = canvasHeight;
+      dWidth = dHeight * videoRatio;
+      dx = (canvasWidth - dWidth) / 2;
+    } else {
+      dWidth = canvasWidth;
+      dHeight = dWidth / videoRatio;
+      dy = (canvasHeight - dHeight) / 2;
+    }
+    return { dx, dy, dWidth, dHeight };
+  }
+
   drawVideoToCanvas(ctx, video, canvasWidth, canvasHeight) {
     if (!video || !video.src) {
       const grad = ctx.createRadialGradient(canvasWidth / 2, canvasHeight * 0.35, 10, canvasWidth / 2, canvasHeight * 0.35, canvasHeight);
@@ -269,24 +306,7 @@ class VideoExporter {
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-    const canvasRatio = canvasWidth / canvasHeight;
-    const videoRatio = vWidth / vHeight;
-
-    let dWidth = canvasWidth;
-    let dHeight = canvasHeight;
-    let dx = 0;
-    let dy = 0;
-
-    if (videoRatio > canvasRatio) {
-      dHeight = canvasHeight;
-      dWidth = dHeight * videoRatio;
-      dx = (canvasWidth - dWidth) / 2;
-    } else {
-      dWidth = canvasWidth;
-      dHeight = dWidth / videoRatio;
-      dy = (canvasHeight - dHeight) / 2;
-    }
-
+    const { dx, dy, dWidth, dHeight } = this.computeVideoPlacement(vWidth, vHeight, canvasWidth, canvasHeight);
     ctx.drawImage(video, dx, dy, dWidth, dHeight);
   }
 
