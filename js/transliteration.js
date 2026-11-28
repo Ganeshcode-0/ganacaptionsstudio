@@ -178,12 +178,12 @@ class TransliterationEngine {
       // 100% original verbatim text as transcribed
       return caption.text || caption.textTenglish || '';
     } else if (scriptMode === 'telugu') {
-      return caption.text || caption.textTenglish || '';
+      return caption.textTelugu || caption.text || caption.textTenglish || '';
     } else if (scriptMode === 'english') {
       return caption.textEnglish || caption.textTenglish || caption.text || '';
     } else if (scriptMode === 'tenglish') {
       // Romanized Tenglish
-      return caption.textTenglish || this.toTenglish(caption.text) || caption.text;
+      return caption.textTenglish || this.toTenglish(caption.textTelugu || caption.text) || caption.text;
     }
     return caption.text || caption.textTenglish || '';
   }

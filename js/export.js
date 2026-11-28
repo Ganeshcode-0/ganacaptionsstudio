@@ -305,14 +305,9 @@ class VideoExporter {
       return;
     }
 
-    let displayText = caption.text || '';
-    if (scriptMode === 'original' || scriptMode === 'telugu') {
-      displayText = caption.text || caption.textTenglish || '';
-    } else if (scriptMode === 'english') {
-      displayText = caption.textEnglish || caption.text || '';
-    } else if (scriptMode === 'tenglish') {
-      displayText = caption.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(caption.text) : caption.text);
-    }
+    let displayText = window.transliterationEngine
+      ? window.transliterationEngine.getCaptionText(caption, scriptMode)
+      : (caption.text || '');
 
     if (!displayText.trim()) return;
 
@@ -445,7 +440,19 @@ class VideoExporter {
 
     // Render Text Lines
     let wordIdxCounter = 0;
-    const hasWordTiming = caption.words && caption.words.length > 0 && 
+    const isTranslatedMode = (scriptMode === 'english' && caption.textEnglish) || (scriptMode === 'telugu' && caption.textTelugu);
+    const totalDisplayWords = words.length;
+    const exportDur = Math.max(0.1, (caption.end || 0) - (caption.start || 0));
+    const exportPerWord = totalDisplayWords > 0 ? exportDur / totalDisplayWords : exportDur;
+    const exportWords = (isTranslatedMode || !caption.words || caption.words.length !== totalDisplayWords)
+      ? words.map((w, i) => ({
+          text: w,
+          start: (caption.start || 0) + (i * exportPerWord),
+          end: (caption.start || 0) + ((i + 1) * exportPerWord)
+        }))
+      : caption.words;
+
+    const hasWordTiming = exportWords.length > 0 && 
       (caption.animation === 'karaoke' || caption.animation === 'pop' || caption.animation === 'bounce' || Boolean(caption.highlightColor) || Boolean(caption.highlightStyle));
 
     lines.forEach((line, lineIdx) => {
@@ -477,7 +484,7 @@ class VideoExporter {
         ctx.textAlign = 'left';
 
         lineWords.forEach((word, wIdx) => {
-          const wordObj = caption.words[wordIdxCounter];
+          const wordObj = exportWords[wordIdxCounter];
           wordIdxCounter++;
 
           const isWordActive = wordObj && curTime >= wordObj.start && curTime <= wordObj.end;

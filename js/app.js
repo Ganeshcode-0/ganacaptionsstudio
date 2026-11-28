@@ -416,7 +416,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.editorController.setAspectRatio(e.target.value);
   });
 
-  // Script Mode Switcher (Telugu / Tenglish / English)
+  // Script Mode Switcher (Original / Telugu / English / Tenglish)
+  let isTranslatingScripts = false;
   document.querySelectorAll('.script-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
       document.querySelectorAll('.script-btn').forEach(b => b.classList.remove('active'));
@@ -428,34 +429,45 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (window.timelineController) window.timelineController.render();
       window.showToast(`Switched to ${mode.toUpperCase()} mode ✨`);
 
-      // If switching to English and captions lack English translation, translate automatically via Gemini!
-      if (mode === 'english') {
-        const curProj = window.appStore.currentProject;
-        const needsTrans = curProj && curProj.captions && curProj.captions.some(c => !c.textEnglish && c.text);
-        if (needsTrans && window.transcriptionService) {
-          window.showToast('Translating captions to English with AI... 🌐');
-          try {
-            const translations = await window.transcriptionService.translateCaptions(curProj.captions, 'english');
-            const map = new Map(translations.map(t => [t.id, t]));
-            const updated = curProj.captions.map(c => {
-              const tr = map.get(c.id);
-              if (tr && tr.textEnglish) {
-                return {
-                  ...c,
-                  textEnglish: tr.textEnglish,
-                  textTenglish: c.textTenglish || tr.textTenglish
-                };
-              }
-              return c;
-            });
-            window.appStore.updateCurrentProject({ captions: updated });
-            window.editorController.renderCaptionOverlay();
-            window.editorController.renderSidebarList();
-            if (window.timelineController) window.timelineController.render();
-            window.showToast('English translation complete! ✨');
-          } catch (tErr) {
-            console.warn('Auto translation warning:', tErr);
-          }
+      const curProj = window.appStore.currentProject;
+      if (isTranslatingScripts || !curProj || !curProj.captions || curProj.captions.length === 0 || !window.transcriptionService) return;
+
+      let targetLang = null;
+      if (mode === 'english' && curProj.captions.some(c => !c.textEnglish && (c.text || c.textTenglish))) {
+        targetLang = 'english';
+      } else if (mode === 'telugu' && curProj.captions.some(c => !c.textTelugu && !/[\u0C00-\u0C7F]/.test(c.text || '') && (c.text || c.textTenglish))) {
+        targetLang = 'telugu';
+      } else if (mode === 'tenglish' && curProj.captions.some(c => !c.textTenglish && !/[\u0C00-\u0C7F]/.test(c.text || '') && c.text)) {
+        targetLang = 'tenglish';
+      }
+
+      if (targetLang) {
+        isTranslatingScripts = true;
+        const label = targetLang === 'telugu' ? 'Telugu (తెలుగు)' : targetLang === 'tenglish' ? 'Tenglish' : 'English';
+        window.showToast(`Translating captions to ${label} with AI... 🌐`);
+        try {
+          const translations = await window.transcriptionService.translateCaptions(curProj.captions, targetLang);
+          const map = new Map(translations.map(t => [t.id, t]));
+          const updated = curProj.captions.map((c, idx) => {
+            const tr = map.get(c.id) || translations[idx];
+            if (!tr) return c;
+            return {
+              ...c,
+              textEnglish: tr.textEnglish || c.textEnglish || '',
+              textTelugu: tr.textTelugu || c.textTelugu || '',
+              textTenglish: tr.textTenglish || c.textTenglish || ''
+            };
+          });
+          window.appStore.updateCurrentProject({ captions: updated });
+          window.editorController.renderCaptionOverlay();
+          window.editorController.renderSidebarList();
+          if (window.timelineController) window.timelineController.render();
+          window.showToast(`${label} translation complete! ✨`);
+        } catch (tErr) {
+          console.warn('Auto translation warning:', tErr);
+          window.showToast(`Translation failed: ${tErr.message}`, 'error');
+        } finally {
+          isTranslatingScripts = false;
         }
       }
     });
@@ -1513,6 +1525,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               end: 2.8,
               text: 'ఈ వీడియో చూసిన తర్వాత',
               textTenglish: 'Ee video choosina tarvaatha',
+              textEnglish: 'After watching this video',
               words: [
                 { text: 'ఈ', textTenglish: 'Ee', start: 0.0, end: 0.6 },
                 { text: 'వీడియో', textTenglish: 'video', start: 0.6, end: 1.2 },
@@ -1550,6 +1563,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               end: 5.7,
               text: 'మీరు ప్రో క్రియేటర్ అవుతారు',
               textTenglish: 'Meeru pro creator avuthaaru',
+              textEnglish: 'You will become a pro creator',
               words: [
                 { text: 'మీరు', textTenglish: 'Meeru', start: 2.9, end: 3.5 },
                 { text: 'ప్రో', textTenglish: 'pro', start: 3.5, end: 4.2 },
@@ -1589,6 +1603,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               end: 8.6,
               text: 'ప్రతి ఒక్క పదానికి పర్ఫెక్ట్ టైమింగ్',
               textTenglish: 'Prathi okka padaaniki perfect timing',
+              textEnglish: 'Perfect timing for every single word',
               words: [
                 { text: 'ప్రతి', textTenglish: 'Prathi', start: 5.8, end: 6.3 },
                 { text: 'ఒక్క', textTenglish: 'okka', start: 6.3, end: 6.9 },
@@ -1627,6 +1642,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               end: 11.8,
               text: 'వైరల్ రీల్స్ ఇప్పుడు చాలా సులువు!',
               textTenglish: 'Viral reels ippudu chaalaa suluvu!',
+              textEnglish: 'Viral reels are super easy now!',
               words: [
                 { text: 'వైరల్', textTenglish: 'Viral', start: 8.7, end: 9.3 },
                 { text: 'రీల్స్', textTenglish: 'reels', start: 9.3, end: 10.0 },

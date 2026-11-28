@@ -647,16 +647,36 @@ class TemplateManager {
   splitCaptionIntoPhrase(caption, scriptMode = 'original') {
     if (!caption) return { beforeWords: [], keyword: null, afterWords: [], words: [], isTelugu: false, beforeText: '', keywordText: '', afterText: '' };
 
+    const splitTextEvenly = (textStr) => {
+      const parts = (textStr || '').trim().split(/\s+/).filter(Boolean);
+      const durPerWord = parts.length > 0 ? ((caption.end || 0) - (caption.start || 0)) / parts.length : 0;
+      return parts.map((pt, i) => ({
+        text: pt,
+        start: (caption.start || 0) + (i * durPerWord),
+        end: (caption.start || 0) + ((i + 1) * durPerWord)
+      }));
+    };
+
     let rawWords = [];
-    if (Array.isArray(caption.words) && caption.words.length > 0) {
+    const hasOriginalWords = Array.isArray(caption.words) && caption.words.length > 0;
+
+    if (scriptMode === 'english' && caption.textEnglish) {
+      // Use full translated English sentence so word order & grammar are natural
+      rawWords = splitTextEvenly(caption.textEnglish);
+    } else if (scriptMode === 'telugu' && caption.textTelugu) {
+      // Use full translated Telugu sentence when original audio wasn't Telugu
+      rawWords = splitTextEvenly(caption.textTelugu);
+    } else if (scriptMode === 'tenglish' && caption.textTenglish && (!hasOriginalWords || !caption.words.every(w => w.textTenglish))) {
+      rawWords = splitTextEvenly(caption.textTenglish);
+    } else if (hasOriginalWords) {
       rawWords = caption.words.map(w => {
         let t = w.text || w.word || '';
         if (scriptMode === 'original') {
           t = w.text || w.word || '';
         } else if (scriptMode === 'telugu') {
-          t = w.text || w.word || '';
+          t = w.textTelugu || w.text || w.word || '';
         } else if (scriptMode === 'english') {
-          t = w.textEnglish || w.text || w.word || '';
+          t = w.textEnglish || w.textTenglish || w.text || w.word || '';
         } else if (scriptMode === 'tenglish') {
           t = w.textTenglish || (w.text && !/[a-zA-Z]/.test(w.text) && window.transliterationEngine ? window.transliterationEngine.toTenglish(w.text) : (w.text || w.word || ''));
         }
@@ -668,26 +688,14 @@ class TemplateManager {
         };
       });
     } else {
-      let fullText = caption.text || '';
-      if (scriptMode === 'original') {
-        fullText = caption.text || '';
-      } else if (scriptMode === 'telugu') {
-        fullText = caption.text || '';
-      } else if (scriptMode === 'english') {
-        fullText = caption.textEnglish || caption.text || '';
-      } else if (scriptMode === 'tenglish') {
-        fullText = caption.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(fullText) : fullText);
-      }
-      const parts = (fullText || '').trim().split(/\s+/).filter(Boolean);
-      const durPerWord = parts.length > 0 ? ((caption.end || 0) - (caption.start || 0)) / parts.length : 0;
-      rawWords = parts.map((pt, i) => ({
-        text: pt,
-        start: (caption.start || 0) + (i * durPerWord),
-        end: (caption.start || 0) + ((i + 1) * durPerWord)
-      }));
+      const fullText = window.transliterationEngine
+        ? window.transliterationEngine.getCaptionText(caption, scriptMode)
+        : (caption.text || '');
+      rawWords = splitTextEvenly(fullText);
     }
 
-    const isTelugu = /[\u0C00-\u0C7F]/.test(caption.text || '') || (scriptMode === 'telugu');
+    const activeStr = rawWords.map(w => w.text).join(' ');
+    const isTelugu = /[\u0C00-\u0C7F]/.test(activeStr);
 
     if (rawWords.length === 0) {
       return { beforeWords: [], keyword: { text: '', start: caption.start || 0, end: caption.end || 0 }, afterWords: [], words: [], isTelugu, beforeText: '', keywordText: '', afterText: '' };

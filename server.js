@@ -666,9 +666,18 @@ Return ONLY valid JSON matching this schema:
           text: c.text || c.textTenglish || ''
         }));
 
+        const target = String(targetLanguage || 'english').toLowerCase();
+        let targetInstruction = '';
+        if (target === 'telugu') {
+          targetInstruction = `Translate each subtitle segment into natural, idiomatic Telugu script (తెలుగు లిపి) in 'textTelugu', and also provide conversational Romanized Tenglish in 'textTenglish'.`;
+        } else if (target === 'tenglish') {
+          targetInstruction = `Convert/translate each subtitle segment into natural, conversational Romanized Telugu (Tenglish in English letters) in 'textTenglish'.`;
+        } else {
+          targetInstruction = `Translate each subtitle segment into natural, fluent English in 'textEnglish', and also provide conversational Romanized Tenglish in 'textTenglish' if applicable.`;
+        }
+
         const prompt = `You are an expert subtitle translator specializing in Indian languages (Telugu, Hindi, Tamil) and English.
-Translate each video subtitle segment into natural, conversational, fluent ${targetLanguage}.
-Also provide conversational Romanized Tenglish ('textTenglish') if original is Telugu.
+${targetInstruction}
 
 Input segments:
 ${JSON.stringify(simplified, null, 2)}
@@ -678,7 +687,8 @@ Return ONLY valid JSON matching this schema:
   "translations": [
     {
       "id": "segment id",
-      "textEnglish": "fluent english translation",
+      "textEnglish": "fluent english translation (if requested or known)",
+      "textTelugu": "natural telugu script (if requested or known)",
       "textTenglish": "romanized english letters"
     }
   ]
@@ -719,7 +729,7 @@ Return ONLY valid JSON matching this schema:
               'Content-Type': 'application/json',
               'Content-Length': Buffer.byteLength(payload)
             },
-            timeout: 30000
+            timeout: 60000
           }, resT => {
             let dataT = '';
             resT.on('data', d => { dataT += d; });

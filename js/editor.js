@@ -1033,18 +1033,36 @@ class EditorController {
       return;
     }
 
+    const activeScriptMode = project.scriptMode || 'original';
+    const activeDisplayText = window.transliterationEngine
+      ? window.transliterationEngine.getCaptionText(captionToShow, activeScriptMode)
+      : (captionToShow.text || '');
+    const templateId = window.templateManager ? window.templateManager.resolveTemplateId(captionToShow) : 'gana_editorial_italic';
+
     const isSelected = captionToShow.id === this.selectedCaptionId && !this.isPlaying;
-    const isSameCaption = this.currentRenderedCaptionId === captionToShow.id && this.currentRenderedElement;
+    const isSameCaption = this.currentRenderedCaptionId === captionToShow.id
+      && this.currentRenderedElement
+      && this.currentRenderedScriptMode === activeScriptMode
+      && this.currentRenderedText === activeDisplayText
+      && this.currentRenderedTemplateId === templateId;
 
     // Fast-path word highlighting during playback without rebuilding DOM
     if (isSameCaption && !isSelected) {
-      if (captionToShow.words && captionToShow.words.length > 0) {
-        const spans = this.currentRenderedElement.querySelectorAll('span.word-span');
-        captionToShow.words.forEach((w, idx) => {
-          const span = spans[idx];
-          if (!span) return;
-          const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
-          this.applyWordHighlight(span, isWordActive, captionToShow);
+      const spans = this.currentRenderedElement.querySelectorAll('span.word-span');
+      if (spans.length > 0) {
+        spans.forEach((span, idx) => {
+          let wStart, wEnd;
+          if (span.dataset.start !== undefined && span.dataset.end !== undefined) {
+            wStart = parseFloat(span.dataset.start);
+            wEnd = parseFloat(span.dataset.end);
+          } else if (captionToShow.words && captionToShow.words[idx]) {
+            wStart = captionToShow.words[idx].start;
+            wEnd = captionToShow.words[idx].end;
+          }
+          if (wStart !== undefined && wEnd !== undefined) {
+            const isWordActive = this.currentTime >= wStart && this.currentTime <= wEnd;
+            this.applyWordHighlight(span, isWordActive, captionToShow);
+          }
         });
       }
 
@@ -1062,9 +1080,11 @@ class EditorController {
     // Build fresh caption element
     this.overlayLayer.innerHTML = '';
     this.currentRenderedCaptionId = captionToShow.id;
+    this.currentRenderedScriptMode = activeScriptMode;
+    this.currentRenderedText = activeDisplayText;
+    this.currentRenderedTemplateId = templateId;
     this.hasTriggeredExit = false;
 
-    const templateId = window.templateManager ? window.templateManager.resolveTemplateId(captionToShow) : 'gana_editorial_italic';
     const isPremium = [
       'gana_editorial_italic',
       'gana_cinematic_kinetic',
@@ -1163,11 +1183,37 @@ class EditorController {
     textContainer.className = 'caption-text-content';
 
     const displayText = window.transliterationEngine.getCaptionText(captionToShow, project.scriptMode);
+    const useTranslatedWords = (
+      (project.scriptMode === 'english' && captionToShow.textEnglish) ||
+      (project.scriptMode === 'telugu' && captionToShow.textTelugu) ||
+      (project.scriptMode === 'tenglish' && captionToShow.textTenglish && (!captionToShow.words || !captionToShow.words.every(w => w.textTenglish)))
+    );
 
-    if (captionToShow.words && captionToShow.words.length > 0) {
+    if (useTranslatedWords) {
+      const parts = (displayText || '').trim().split(/\s+/).filter(Boolean);
+      const dur = Math.max(0.1, (captionToShow.end || 0) - (captionToShow.start || 0));
+      const perWord = parts.length > 0 ? dur / parts.length : dur;
+      parts.forEach((pt, idx) => {
+        const wStart = (captionToShow.start || 0) + (idx * perWord);
+        const wEnd = (captionToShow.start || 0) + ((idx + 1) * perWord);
+        const span = document.createElement('span');
+        span.className = 'word-span';
+        span.dataset.start = wStart;
+        span.dataset.end = wEnd;
+        span.style.margin = '0 4px';
+        span.style.display = 'inline-block';
+        span.textContent = pt;
+
+        const isWordActive = this.currentTime >= wStart && this.currentTime <= wEnd;
+        this.applyWordHighlight(span, isWordActive, captionToShow);
+        textContainer.appendChild(span);
+      });
+    } else if (captionToShow.words && captionToShow.words.length > 0) {
       captionToShow.words.forEach(w => {
         const span = document.createElement('span');
         span.className = 'word-span';
+        span.dataset.start = w.start !== undefined ? w.start : captionToShow.start;
+        span.dataset.end = w.end !== undefined ? w.end : captionToShow.end;
         span.style.margin = '0 4px';
         span.style.display = 'inline-block';
 
@@ -1175,7 +1221,7 @@ class EditorController {
         this.applyWordHighlight(span, isWordActive, captionToShow);
 
         if (project.scriptMode === 'original' || project.scriptMode === 'telugu') {
-          span.textContent = w.text || w.word || '';
+          span.textContent = w.textTelugu || w.text || w.word || '';
         } else if (project.scriptMode === 'english') {
           span.textContent = w.textEnglish || w.textTenglish || w.text || w.word || '';
         } else {
@@ -1264,6 +1310,8 @@ class EditorController {
         phrase.beforeWords.forEach(w => {
           const span = document.createElement('span');
           span.className = 'word-span';
+          span.dataset.start = w.start;
+          span.dataset.end = w.end;
           span.style.margin = '0 0.22em';
           span.textContent = w.text;
           const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
@@ -1286,6 +1334,10 @@ class EditorController {
       kwEl.style.textShadow = '0 4px 30px rgba(0,0,0,.35)';
       const kwSpan = document.createElement('span');
       kwSpan.className = 'word-span keyword-span';
+      if (phrase.keyword) {
+        kwSpan.dataset.start = phrase.keyword.start;
+        kwSpan.dataset.end = phrase.keyword.end;
+      }
       kwSpan.textContent = phrase.keywordText;
       const isKwActive = phrase.keyword && this.currentTime >= phrase.keyword.start && this.currentTime <= phrase.keyword.end;
       this.applyWordHighlight(kwSpan, isKwActive, captionToShow);
@@ -1306,6 +1358,8 @@ class EditorController {
         phrase.afterWords.forEach(w => {
           const span = document.createElement('span');
           span.className = 'word-span';
+          span.dataset.start = w.start;
+          span.dataset.end = w.end;
           span.style.margin = '0 0.22em';
           span.textContent = w.text;
           const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
@@ -1351,6 +1405,8 @@ class EditorController {
         phrase.beforeWords.forEach(w => {
           const span = document.createElement('span');
           span.className = 'word-span';
+          span.dataset.start = w.start;
+          span.dataset.end = w.end;
           span.style.margin = '0 0.2em';
           span.textContent = isTelugu ? w.text : w.text.toLowerCase();
           const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
@@ -1372,6 +1428,10 @@ class EditorController {
       kwEl.style.textShadow = '0 2px 14px rgba(0,0,0,.35)';
       const kwSpan = document.createElement('span');
       kwSpan.className = 'word-span keyword-span';
+      if (phrase.keyword) {
+        kwSpan.dataset.start = phrase.keyword.start;
+        kwSpan.dataset.end = phrase.keyword.end;
+      }
       kwSpan.textContent = isTelugu ? phrase.keywordText : phrase.keywordText.toLowerCase();
       const isKwActive = phrase.keyword && this.currentTime >= phrase.keyword.start && this.currentTime <= phrase.keyword.end;
       this.applyWordHighlight(kwSpan, isKwActive, captionToShow);
@@ -1390,6 +1450,8 @@ class EditorController {
         phrase.afterWords.forEach(w => {
           const span = document.createElement('span');
           span.className = 'word-span';
+          span.dataset.start = w.start;
+          span.dataset.end = w.end;
           span.style.margin = '0 0.2em';
           span.textContent = isTelugu ? w.text : w.text.toLowerCase();
           const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
@@ -2081,6 +2143,37 @@ class EditorController {
   }
 
   /**
+   * Updates caption text for the active script mode without discarding original transcript unless original text changes
+   */
+  applyEditedCaptionText(caption, newText, scriptMode = 'original') {
+    if (!caption || !newText) return;
+    if (scriptMode === 'original' || (scriptMode === 'telugu' && !caption.textTelugu)) {
+      if (caption.text !== newText) {
+        caption.text = newText;
+        caption.textEnglish = '';
+        caption.textTelugu = '';
+        caption.textTenglish = '';
+        if (caption.words && caption.words.length > 0) {
+          const splitWords = newText.split(/\s+/).filter(Boolean);
+          const totalDur = Math.max(0.1, (caption.end || 0) - (caption.start || 0));
+          const wordDur = splitWords.length > 0 ? totalDur / splitWords.length : totalDur;
+          caption.words = splitWords.map((w, i) => ({
+            text: w,
+            start: Number(((caption.start || 0) + i * wordDur).toFixed(2)),
+            end: Number(((caption.start || 0) + (i + 1) * wordDur).toFixed(2))
+          }));
+        }
+      }
+    } else if (scriptMode === 'telugu') {
+      caption.textTelugu = newText;
+    } else if (scriptMode === 'english') {
+      caption.textEnglish = newText;
+    } else {
+      caption.textTenglish = newText;
+    }
+  }
+
+  /**
    * Inline Double-Click Text Editing
    */
   startInlineEditing(textContainer, caption, capEl) {
@@ -2104,28 +2197,7 @@ class EditorController {
 
       const newText = textContainer.textContent.trim();
       if (newText) {
-        if (project.scriptMode === 'original' || project.scriptMode === 'telugu') {
-          caption.text = newText;
-          if (!caption.textTenglish) caption.textTenglish = newText;
-        } else if (project.scriptMode === 'english') {
-          caption.textEnglish = newText;
-          caption.text = newText;
-        } else {
-          caption.textTenglish = newText;
-        }
-
-        // Re-generate word segments if available
-        if (caption.words && caption.words.length > 0) {
-          const splitWords = newText.split(/\s+/);
-          const totalDur = caption.end - caption.start;
-          const wordDur = totalDur / splitWords.length;
-          caption.words = splitWords.map((w, i) => ({
-            text: w,
-            start: Number((caption.start + i * wordDur).toFixed(2)),
-            end: Number((caption.start + (i + 1) * wordDur).toFixed(2))
-          }));
-        }
-
+        this.applyEditedCaptionText(caption, newText, project.scriptMode);
         window.appStore.updateCurrentProject({ captions: project.captions });
         this.renderSidebarList();
         if (window.timelineController) window.timelineController.render();
@@ -2299,18 +2371,12 @@ class EditorController {
 
       textInput.addEventListener('blur', () => {
         const val = textInput.textContent.trim();
-        if (project.scriptMode === 'original' || project.scriptMode === 'telugu') {
-          cap.text = val;
-          if (!cap.textTenglish) cap.textTenglish = val;
-        } else if (project.scriptMode === 'english') {
-          cap.textEnglish = val;
-          cap.text = val;
-        } else {
-          cap.textTenglish = val;
+        if (val) {
+          this.applyEditedCaptionText(cap, val, project.scriptMode);
+          window.appStore.updateCurrentProject({ captions: project.captions });
+          this.renderCaptionOverlay();
+          if (window.timelineController) window.timelineController.render();
         }
-        window.appStore.updateCurrentProject({ captions: project.captions });
-        this.renderCaptionOverlay();
-        if (window.timelineController) window.timelineController.render();
       });
 
       card.appendChild(timeSpan);
