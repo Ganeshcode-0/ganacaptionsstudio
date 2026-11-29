@@ -350,90 +350,151 @@ class ProjectStore {
     return await this.setCurrentProject(newProjectMeta);
   }
 
-  async replaceProjectMedia(projectId, file, metadata = {}) {
+  async _replaceMediaSlot(projectId, file, { slot, idbKey, buildMeta, missingProjectMsg, invalidFileMsg }) {
     if (!projectId) {
-      throw new Error('No active project selected to replace video.');
+      throw new Error(missingProjectMsg);
     }
     if (!isValidBlob(file)) {
-      throw new Error('Invalid or empty media file selected for replacement.');
+      throw new Error(invalidFileMsg);
     }
     if (!this.database) {
       throw new Error('Local media database (IndexedDB) is unavailable.');
     }
 
-    // Wait for durable IndexedDB commit before mutating memory or revoking previous URL
-    await this.database.saveVideoBlob(projectId, file);
+    const isVideo = slot === 'video';
+    const blobProp = isVideo ? 'videoBlob' : 'audioBlob';
+    const urlProp = isVideo ? 'videoUrl' : 'audioUrl';
 
-    this._setVideoMediaEntry(projectId, file);
+    // Capture full pre-mutation state BEFORE any write or URL revocation
+    const idx = this.projects.findIndex(p => p.id === projectId);
+    const prevListMeta = idx !== -1 ? this.toSerializableProject(this.projects[idx]) : null;
+    const wasCurrent = Boolean(this.currentProject && this.currentProject.id === projectId);
+    const prevCurrentMeta = wasCurrent ? this.toSerializableProject(this.currentProject) : null;
+    const prevEntryRaw = this.mediaRegistry.get(projectId);
+    const prevEntry = prevEntryRaw ? { ...prevEntryRaw } : null;
+    const prevUrl = prevEntry ? prevEntry[urlProp] : null;
 
-    const updatedMeta = {
-      videoFileName: file.name || metadata.videoFileName || 'replaced_video.mp4',
-      videoFileSize: file.size,
-      videoMimeType: file.type || metadata.videoMimeType || null,
-      hasVideoMedia: true,
-      updatedAt: new Date().toISOString()
-    };
-    if (typeof metadata.duration === 'number' && Number.isFinite(metadata.duration) && metadata.duration > 0) {
-      updatedMeta.duration = metadata.duration;
+    let prevBlob = prevEntry ? prevEntry[blobProp] : null;
+    if (!isValidBlob(prevBlob)) {
+      try {
+        const stored = await this.database.getVideoBlob(idbKey);
+        prevBlob = isValidBlob(stored) ? stored : null;
+      } catch (_) {
+        prevBlob = null;
+      }
     }
 
-    const idx = this.projects.findIndex(p => p.id === projectId);
+    // Step 1: Write new Blob to IndexedDB (rejects cleanly before touching memory/URLs)
+    await this.database.saveVideoBlob(idbKey, file);
+
+    // Step 2: Prepare new object URL without revoking prevUrl until metadata commit succeeds
+    const newUrl = this._createObjectUrl(file);
+    const nextEntry = {
+      videoBlob: prevEntry ? prevEntry.videoBlob : null,
+      videoUrl: prevEntry ? prevEntry.videoUrl : null,
+      audioBlob: prevEntry ? prevEntry.audioBlob : null,
+      audioUrl: prevEntry ? prevEntry.audioUrl : null,
+      [blobProp]: file,
+      [urlProp]: newUrl
+    };
+    this.mediaRegistry.set(projectId, nextEntry);
+
+    const updatedMeta = buildMeta(file);
     if (idx !== -1) {
       this.projects[idx] = this.toSerializableProject({
         ...this.projects[idx],
         ...updatedMeta
       });
     }
-
-    if (this.currentProject && this.currentProject.id === projectId) {
+    if (wasCurrent) {
       Object.assign(this.currentProject, updatedMeta);
-      delete this.currentProject.mediaLoadError;
+      if (isVideo) delete this.currentProject.mediaLoadError;
       this._attachRuntimeMedia(this.currentProject);
     }
 
-    this.saveToStorage({ throwOnError: true });
+    // Step 3: Commit metadata to localStorage; roll back all changes on failure
+    try {
+      this.saveToStorage({ throwOnError: true });
+    } catch (storageErr) {
+      if (newUrl && newUrl !== prevUrl) {
+        this._revokeUrl(newUrl);
+      }
+
+      if (prevEntry) {
+        this.mediaRegistry.set(projectId, prevEntry);
+      } else {
+        this.mediaRegistry.delete(projectId);
+      }
+
+      if (idx !== -1 && prevListMeta) {
+        this.projects[idx] = prevListMeta;
+      }
+      if (wasCurrent && prevCurrentMeta) {
+        const restored = this.toSerializableProject(prevCurrentMeta);
+        this._attachRuntimeMedia(restored);
+        this.currentProject = restored;
+      }
+
+      try {
+        if (isValidBlob(prevBlob)) {
+          await this.database.saveVideoBlob(idbKey, prevBlob);
+        } else {
+          await this.database.deleteVideoBlob(idbKey);
+        }
+      } catch (rollbackErr) {
+        storageErr.rollbackError = rollbackErr;
+        console.error('Failed to roll back IndexedDB media after localStorage error:', rollbackErr);
+      }
+
+      this.notify();
+      throw storageErr;
+    }
+
+    // Step 4: Only revoke old URL AFTER both IndexedDB & localStorage have succeeded
+    if (prevUrl && prevUrl !== newUrl) {
+      this._revokeUrl(prevUrl);
+    }
+
     this.notify();
     return this.currentProject;
   }
 
+  async replaceProjectMedia(projectId, file, metadata = {}) {
+    return this._replaceMediaSlot(projectId, file, {
+      slot: 'video',
+      idbKey: projectId,
+      missingProjectMsg: 'No active project selected to replace video.',
+      invalidFileMsg: 'Invalid or empty media file selected for replacement.',
+      buildMeta: (validFile) => {
+        const updated = {
+          videoFileName: validFile.name || metadata.videoFileName || 'replaced_video.mp4',
+          videoFileSize: validFile.size,
+          videoMimeType: validFile.type || metadata.videoMimeType || null,
+          hasVideoMedia: true,
+          updatedAt: new Date().toISOString()
+        };
+        if (typeof metadata.duration === 'number' && Number.isFinite(metadata.duration) && metadata.duration > 0) {
+          updated.duration = metadata.duration;
+        }
+        return updated;
+      }
+    });
+  }
+
   async replaceProjectAudio(projectId, audioFile) {
-    if (!projectId) {
-      throw new Error('No active project selected to attach audio.');
-    }
-    if (!isValidBlob(audioFile)) {
-      throw new Error('Invalid or empty audio file.');
-    }
-    if (!this.database) {
-      throw new Error('Local media database (IndexedDB) is unavailable.');
-    }
-
-    await this.database.saveVideoBlob(`${projectId}__audio`, audioFile);
-    this._setAudioMediaEntry(projectId, audioFile);
-
-    const updatedMeta = {
-      audioFileName: audioFile.name || 'attached_audio.mp3',
-      audioFileSize: audioFile.size,
-      audioMimeType: audioFile.type || null,
-      hasAudioMedia: true,
-      updatedAt: new Date().toISOString()
-    };
-
-    const idx = this.projects.findIndex(p => p.id === projectId);
-    if (idx !== -1) {
-      this.projects[idx] = this.toSerializableProject({
-        ...this.projects[idx],
-        ...updatedMeta
-      });
-    }
-
-    if (this.currentProject && this.currentProject.id === projectId) {
-      Object.assign(this.currentProject, updatedMeta);
-      this._attachRuntimeMedia(this.currentProject);
-    }
-
-    this.saveToStorage({ throwOnError: true });
-    this.notify();
-    return this.currentProject;
+    return this._replaceMediaSlot(projectId, audioFile, {
+      slot: 'audio',
+      idbKey: `${projectId}__audio`,
+      missingProjectMsg: 'No active project selected to attach audio.',
+      invalidFileMsg: 'Invalid or empty audio file.',
+      buildMeta: (validAudio) => ({
+        audioFileName: validAudio.name || 'attached_audio.mp3',
+        audioFileSize: validAudio.size,
+        audioMimeType: validAudio.type || null,
+        hasAudioMedia: true,
+        updatedAt: new Date().toISOString()
+      })
+    });
   }
 
   updateCurrentProject(updates, recordUndo = true) {
@@ -504,18 +565,37 @@ class ProjectStore {
   async deleteProject(id) {
     if (!id) return false;
 
+    const prevProjects = this.projects.map(p => this.toSerializableProject(p));
+    this.projects = this.projects.filter(p => p.id !== id);
+
+    // Step 1: Persist metadata deletion FIRST so a localStorage error leaves IndexedDB & URLs untouched
+    try {
+      this.saveToStorage({ throwOnError: true });
+    } catch (storageErr) {
+      this.projects = prevProjects;
+      throw storageErr;
+    }
+
+    // Step 2: Delete durable IndexedDB records; compensate localStorage if IndexedDB delete fails
     if (this.database) {
-      if (typeof this.database.deleteProjectMedia === 'function') {
-        await this.database.deleteProjectMedia(id);
-      } else {
-        await this.database.deleteVideoBlob(id);
-        await this.database.deleteVideoBlob(`${id}__audio`);
+      try {
+        if (typeof this.database.deleteProjectMedia === 'function') {
+          await this.database.deleteProjectMedia(id);
+        } else {
+          await this.database.deleteVideoBlob(id);
+          await this.database.deleteVideoBlob(`${id}__audio`);
+        }
+      } catch (idbErr) {
+        this.projects = prevProjects;
+        try {
+          this.saveToStorage({ throwOnError: false });
+        } catch (_) {}
+        throw idbErr;
       }
     }
 
+    // Step 3: Revoke active object URLs & clear currentProject only after both stores succeeded
     this.revokeProjectMedia(id);
-    this.projects = this.projects.filter(p => p.id !== id);
-    this.saveToStorage({ throwOnError: true });
 
     if (this.currentProject && this.currentProject.id === id) {
       this.currentProject = null;

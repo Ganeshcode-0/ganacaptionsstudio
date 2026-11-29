@@ -388,6 +388,133 @@ test('ProjectStore.createProject rolls back metadata & IndexedDB if localStorage
   assert.equal(urlApi.revoked.length, 1);
 });
 
+test('ProjectStore.replaceProjectMedia rolls back IndexedDB Blob, URL, and metadata on localStorage QuotaExceededError', async () => {
+  const idbFactory = createMockIdbFactory();
+  const db = new LocalDatabase(idbFactory);
+  const storage = createMockStorage();
+  const urlApi = createMockUrlApi();
+
+  const store = new ProjectStore({ storage, database: db, urlApi });
+  const originalBlob = new Blob(['original-video-v1'], { type: 'video/mp4' });
+  originalBlob.name = 'orig.mp4';
+  const proj = await store.createProject({ title: 'Replace Rollback', videoFile: originalBlob, duration: 15 });
+  const originalUrl = proj.videoSrc;
+
+  // Inject localStorage QuotaExceededError during replacement
+  storage.setError(Object.assign(new Error('LS full on replace'), { name: 'QuotaExceededError' }));
+  const replacementBlob = new Blob(['replacement-video-v2'], { type: 'video/mp4' });
+  replacementBlob.name = 'new_fail.mp4';
+
+  await assert.rejects(
+    () => store.replaceProjectMedia(proj.id, replacementBlob, { duration: 4 }),
+    /quota/i
+  );
+
+  // Old URL must NOT be revoked; speculative new URL must be revoked cleanly
+  assert.equal(urlApi.revoked.includes(originalUrl), false);
+  assert.equal(urlApi.revoked.length, 1);
+
+  // Runtime state, projects list, localStorage JSON, and IndexedDB must all reflect original video
+  assert.equal(store.currentProject.videoFileName, 'orig.mp4');
+  assert.equal(store.currentProject.duration, 15);
+  assert.equal(store.currentProject.videoSrc, originalUrl);
+  assert.equal(store.currentProject.videoFile, originalBlob);
+  assert.equal(store.getProject(proj.id).videoFileName, 'orig.mp4');
+  assert.equal(JSON.parse(storage.dump(STORAGE_KEY))[0].videoFileName, 'orig.mp4');
+  assert.equal(await idbFactory.mediaRecords.get(proj.id).blob.text(), 'original-video-v1');
+
+  // Edge case: project started without video (hasVideoMedia=false) -> rollback removes new IDB blob too
+  storage.setError(null);
+  const blankProj = await store.createProject({ title: 'No Media Yet', videoFile: null, duration: 12 });
+  storage.setError(Object.assign(new Error('LS full blank replace'), { name: 'QuotaExceededError' }));
+  const firstVideo = new Blob(['first-video'], { type: 'video/mp4' });
+  firstVideo.name = 'first.mp4';
+  await assert.rejects(
+    () => store.replaceProjectMedia(blankProj.id, firstVideo, { duration: 6 }),
+    /quota/i
+  );
+  assert.equal(idbFactory.mediaRecords.has(blankProj.id), false);
+  assert.equal(store.currentProject.hasVideoMedia, false);
+  assert.equal(store.currentProject.videoSrc, null);
+});
+
+test('ProjectStore.replaceProjectAudio rolls back IndexedDB audio Blob, URL, and metadata on localStorage QuotaExceededError', async () => {
+  const idbFactory = createMockIdbFactory();
+  const db = new LocalDatabase(idbFactory);
+  const storage = createMockStorage();
+  const urlApi = createMockUrlApi();
+
+  const store = new ProjectStore({ storage, database: db, urlApi });
+  const videoBlob = new Blob(['main-video'], { type: 'video/mp4' });
+  videoBlob.name = 'main.mp4';
+  const audioV1 = new Blob(['audio-track-v1'], { type: 'audio/mp3' });
+  audioV1.name = 'voice_v1.mp3';
+
+  const proj = await store.createProject({ title: 'Audio Rollback', videoFile: videoBlob, duration: 20 });
+  const videoUrl = proj.videoSrc;
+  await store.replaceProjectAudio(proj.id, audioV1);
+  const audioUrlV1 = store.currentProject.audioSrc;
+
+  // Replace audio while localStorage throws QuotaExceededError
+  storage.setError(Object.assign(new Error('LS full on audio'), { name: 'QuotaExceededError' }));
+  const audioV2 = new Blob(['audio-track-v2'], { type: 'audio/mp3' });
+  audioV2.name = 'voice_v2.mp3';
+
+  await assert.rejects(
+    () => store.replaceProjectAudio(proj.id, audioV2),
+    /quota/i
+  );
+
+  // Old video and old audio URLs must remain unrevoked; new speculative audio URL must be revoked
+  assert.equal(urlApi.revoked.includes(videoUrl), false);
+  assert.equal(urlApi.revoked.includes(audioUrlV1), false);
+  assert.equal(urlApi.revoked.length, 1);
+
+  assert.equal(store.currentProject.audioFileName, 'voice_v1.mp3');
+  assert.equal(store.currentProject.audioSrc, audioUrlV1);
+  assert.equal(store.currentProject.audioFile, audioV1);
+  assert.equal(store.currentProject.videoSrc, videoUrl);
+  assert.equal(JSON.parse(storage.dump(STORAGE_KEY))[0].audioFileName, 'voice_v1.mp3');
+  assert.equal(await idbFactory.mediaRecords.get(`${proj.id}__audio`).blob.text(), 'audio-track-v1');
+});
+
+test('ProjectStore.deleteProject keeps IndexedDB, URLs, and state intact if localStorage or IndexedDB fails', async () => {
+  const idbFactory = createMockIdbFactory();
+  const db = new LocalDatabase(idbFactory);
+  const storage = createMockStorage();
+  const urlApi = createMockUrlApi();
+
+  const store = new ProjectStore({ storage, database: db, urlApi });
+  const videoBlob = new Blob(['keep-video'], { type: 'video/mp4' });
+  const audioBlob = new Blob(['keep-audio'], { type: 'audio/mp3' });
+  const proj = await store.createProject({ title: 'Delete Failure Safety', videoFile: videoBlob, duration: 9 });
+  await store.replaceProjectAudio(proj.id, audioBlob);
+  const videoUrl = store.currentProject.videoSrc;
+  const audioUrl = store.currentProject.audioSrc;
+
+  // Case A: localStorage fails during deleteProject -> IndexedDB media, URLs, and metadata must stay intact
+  storage.setError(Object.assign(new Error('LS locked'), { name: 'SecurityError' }));
+  await assert.rejects(() => store.deleteProject(proj.id), /locked|Storage error/i);
+
+  assert.equal(idbFactory.mediaRecords.has(proj.id), true);
+  assert.equal(idbFactory.mediaRecords.has(`${proj.id}__audio`), true);
+  assert.equal(urlApi.revoked.length, 0);
+  assert.equal(store.getAllProjects().length, 1);
+  assert.equal(store.currentProject.id, proj.id);
+
+  // Case B: IndexedDB delete fails -> localStorage metadata restored, URLs unrevoked, currentProject preserved
+  storage.setError(null);
+  idbFactory.setErrorOnNextDelete(Object.assign(new Error('IDB delete blocked'), { name: 'AbortError' }));
+  await assert.rejects(() => store.deleteProject(proj.id), /IDB delete blocked/i);
+
+  assert.equal(urlApi.revoked.length, 0);
+  assert.equal(store.getAllProjects().length, 1);
+  assert.equal(JSON.parse(storage.dump(STORAGE_KEY)).length, 1);
+  assert.equal(store.currentProject.id, proj.id);
+  assert.equal(store.currentProject.videoSrc, videoUrl);
+  assert.equal(store.currentProject.audioSrc, audioUrl);
+});
+
 test('TranscriptionService rejects invalid plain objects and empty Blobs before calling fetch', async () => {
   const originalFetch = global.fetch;
   let fetchCalls = 0;
