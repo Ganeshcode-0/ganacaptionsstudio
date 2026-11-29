@@ -9,7 +9,7 @@ const { AuthenticationError, ValidationError } = require('../errors/app-errors')
 class AuthService {
   constructor(options = {}) {
     this.supabaseUrl = options.supabaseUrl || '';
-    this.anonKey = options.supabaseAnonKey || '';
+    this.anonKey = options.supabasePublishableKey || options.supabaseAnonKey || '';
     this.serviceRoleKey = options.supabaseServiceRoleKey || '';
     this.fetchImpl = options.fetchImpl || globalThis.fetch;
     this.profileStore = options.profileStore || null;

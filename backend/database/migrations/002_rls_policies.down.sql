@@ -21,6 +21,7 @@ DROP POLICY IF EXISTS plans_select_active ON subscription_plans;
 DROP POLICY IF EXISTS templates_select_active ON templates;
 DROP POLICY IF EXISTS profiles_update_own ON profiles;
 DROP POLICY IF EXISTS profiles_select_own ON profiles;
+DROP POLICY IF EXISTS profiles_insert_own ON profiles;
 
 ALTER TABLE profiles DISABLE ROW LEVEL SECURITY;
 ALTER TABLE templates DISABLE ROW LEVEL SECURITY;

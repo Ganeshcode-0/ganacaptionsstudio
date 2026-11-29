@@ -1,0 +1,50 @@
+/* Gana Captions Studio - Cloud Auth & Usage Drawer UI (Additive Module) */
+
+.cloud-session-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.78rem;
+  color: var(--text-primary, #f8fafc);
+}
+
+.cloud-auth-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 12, 22, 0.78);
+  backdrop-filter: blur(8px);
+}
+
+.cloud-auth-modal.active {
+  display: flex;
+}
+
+.cloud-auth-card {
+  width: min(420px, 92vw);
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--bg-secondary, #111827);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-primary, #f8fafc);
+}
+
+.cloud-usage-meter {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.cloud-usage-meter-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6366f1, #22d3ee);
+  transition: width 200ms ease;
+}

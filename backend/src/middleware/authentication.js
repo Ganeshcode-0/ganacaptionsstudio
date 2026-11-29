@@ -1,7 +1,7 @@
 /**
  * Supabase-compatible JWT authentication middleware & verifier using Node crypto
- * (supports HS256 shared secret, RS256/ES256 public keys, or Supabase /auth/v1/user remote check).
- * NEVER trusts client-supplied x-user-id headers or unverified JWT payloads.
+ * (supports ES256/RS256 dynamic JWKS by kid, static publicKey, HS256 secret, or /auth/v1/user remote check).
+ * NEVER trusts client-supplied x-user-id headers, user-editable metadata roles, or unverified JWT payloads.
  */
 
 const crypto = require('crypto');
@@ -15,6 +15,33 @@ function decodeBase64UrlJson(segment) {
 function base64UrlToBuffer(segment) {
   const padded = segment.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((segment.length + 3) % 4);
   return Buffer.from(padded, 'base64');
+}
+
+function createJwksResolver({ jwksUrl, fetchImpl = globalThis.fetch, cacheTtlMs = 300_000 }) {
+  let cachedKeys = [];
+  let cachedAt = 0;
+
+  async function resolveKey(kid) {
+    const now = Date.now();
+    if (cachedKeys.length > 0 && now - cachedAt < cacheTtlMs) {
+      const hit = kid ? cachedKeys.find(k => k.kid === kid) : cachedKeys[0];
+      if (hit) return hit;
+    }
+    const res = await fetchImpl(jwksUrl, { method: 'GET' });
+    if (!res.ok) {
+      throw new AuthenticationError(`Failed to fetch Supabase JWKS (HTTP ${res.status}).`);
+    }
+    const data = await res.json();
+    cachedKeys = Array.isArray(data?.keys) ? data.keys : [];
+    cachedAt = now;
+    const match = kid ? cachedKeys.find(k => k.kid === kid) : cachedKeys[0];
+    if (!match) {
+      throw new AuthenticationError('Matching JWKS signing key not found.');
+    }
+    return match;
+  }
+
+  return { resolveKey };
 }
 
 function verifyJwtToken(token, options = {}) {
@@ -74,16 +101,26 @@ function verifyJwtToken(token, options = {}) {
     throw new AuthenticationError('Token missing subject (sub).');
   }
 
+  // Only trust app_metadata.role (never user_metadata)
+  const role = payload.app_metadata?.role === 'admin' ? 'admin' : 'user';
+
   return {
     id: payload.sub,
     email: payload.email || '',
-    role: payload.app_metadata?.role || payload.user_role || 'user',
+    role,
     claims: payload
   };
 }
 
 function createAuthMiddleware(options = {}) {
   const fetchImpl = options.fetchImpl || globalThis.fetch;
+  const clientKey = options.supabasePublishableKey || options.supabaseAnonKey || '';
+  const jwksResolver = options.jwksUrl || options.supabaseUrl
+    ? createJwksResolver({
+        jwksUrl: options.jwksUrl || `${options.supabaseUrl}/auth/v1/.well-known/jwks.json`,
+        fetchImpl
+      })
+    : null;
 
   async function authenticateRequest(req) {
     const authHeader = req.headers?.authorization || req.headers?.Authorization || '';
@@ -103,11 +140,29 @@ function createAuthMiddleware(options = {}) {
       return user;
     }
 
-    if (options.supabaseUrl && options.supabaseAnonKey && fetchImpl) {
+    // Try JWKS asymmetric signature verification first for Supabase ES256/RS256 tokens
+    if (jwksResolver) {
+      const parts = token.split('.');
+      if (parts.length !== 3) throw new AuthenticationError('Malformed JWT.');
+      let header;
+      try {
+        header = decodeBase64UrlJson(parts[0]);
+      } catch (_) {
+        throw new AuthenticationError('Malformed JWT header.');
+      }
+      if (header.alg === 'ES256' || header.alg === 'RS256') {
+        const jwk = await jwksResolver.resolveKey(header.kid);
+        const user = verifyJwtToken(token, { publicKey: jwk, nowMs: options.nowMs });
+        req.user = user;
+        return user;
+      }
+    }
+
+    if (options.supabaseUrl && clientKey && fetchImpl) {
       const res = await fetchImpl(`${options.supabaseUrl}/auth/v1/user`, {
         method: 'GET',
         headers: {
-          apikey: options.supabaseAnonKey,
+          apikey: clientKey,
           Authorization: `Bearer ${token}`
         }
       });
@@ -121,7 +176,7 @@ function createAuthMiddleware(options = {}) {
       const user = {
         id: data.id,
         email: data.email || '',
-        role: data.app_metadata?.role || 'user',
+        role: data.app_metadata?.role === 'admin' ? 'admin' : 'user',
         claims: data
       };
       req.user = user;
@@ -135,6 +190,7 @@ function createAuthMiddleware(options = {}) {
 }
 
 module.exports = {
+  createJwksResolver,
   verifyJwtToken,
   createAuthMiddleware
 };

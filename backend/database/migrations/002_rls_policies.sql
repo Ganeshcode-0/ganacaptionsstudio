@@ -24,7 +24,8 @@ ALTER TABLE usage_ledger ENABLE ROW LEVEL SECURITY;
 ALTER TABLE monthly_usage_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 
--- Profiles: own record only
+-- Profiles: own record only (INSERT, SELECT, UPDATE)
+CREATE POLICY profiles_insert_own ON profiles FOR INSERT WITH CHECK (auth.uid() = id);
 CREATE POLICY profiles_select_own ON profiles FOR SELECT USING (auth.uid() = id);
 CREATE POLICY profiles_update_own ON profiles FOR UPDATE USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
 

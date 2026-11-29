@@ -92,6 +92,23 @@ test('loadAndValidateEnv validates production requirements and rejects wildcard 
     ValidationError
   );
 
+  const prodCfg = loadAndValidateEnv({
+    NODE_ENV: 'production',
+    SUPABASE_URL: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_fixture',
+    SUPABASE_SERVICE_ROLE_KEY: 'svc_fixture',
+    DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+    R2_ACCOUNT_ID: 'acc',
+    R2_ACCESS_KEY_ID: 'r2id',
+    R2_SECRET_ACCESS_KEY: 'r2sec',
+    R2_BUCKET_MEDIA: 'm',
+    R2_BUCKET_EXPORTS: 'e',
+    R2_ENDPOINT: 'https://acc.r2.cloudflarestorage.com',
+    ALLOWED_FRONTEND_ORIGINS: 'https://ganacaptions.pages.dev'
+  }, { mode: 'production' });
+  assert.equal(prodCfg.supabase.publishableKey, 'sb_publishable_test_fixture');
+  assert.equal(prodCfg.host, '0.0.0.0');
+
   const summary = summarizeConfigForLog(loadAndValidateEnv({ GEMINI_API_KEY: 'secret_val_123' }, { mode: 'local-dev' }));
   assert.equal(summary.providersConfigured.gemini, true);
   assert.ok(!JSON.stringify(summary).includes('secret_val_123'));

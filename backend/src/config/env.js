@@ -208,10 +208,11 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
 
   const allowedFrontendOrigins = parseOriginsList(rawEnv.ALLOWED_FRONTEND_ORIGINS || '');
 
+  const supabaseClientKey = rawEnv.SUPABASE_PUBLISHABLE_KEY || rawEnv.SUPABASE_ANON_KEY || '';
+
   if (mode === 'production') {
     const requiredProd = [
       'SUPABASE_URL',
-      'SUPABASE_ANON_KEY',
       'SUPABASE_SERVICE_ROLE_KEY',
       'DATABASE_URL',
       'R2_ACCOUNT_ID',
@@ -223,6 +224,9 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       'ALLOWED_FRONTEND_ORIGINS'
     ];
     const missing = requiredProd.filter(k => !rawEnv[k] || String(rawEnv[k]).trim() === '');
+    if (!supabaseClientKey) {
+      missing.push('SUPABASE_PUBLISHABLE_KEY (or SUPABASE_ANON_KEY)');
+    }
     if (missing.length > 0) {
       throw new ValidationError(`Missing required production environment variables: ${missing.join(', ')}`);
     }
@@ -253,9 +257,16 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
     allowedFrontendOrigins,
     supabase: {
       url: rawEnv.SUPABASE_URL || '',
-      anonKey: rawEnv.SUPABASE_ANON_KEY || '',
+      publishableKey: supabaseClientKey,
+      anonKey: rawEnv.SUPABASE_ANON_KEY || supabaseClientKey,
       serviceRoleKey: rawEnv.SUPABASE_SERVICE_ROLE_KEY || '',
-      jwtSecret: rawEnv.SUPABASE_JWT_SECRET || ''
+      jwtSecret: rawEnv.SUPABASE_JWT_SECRET || '',
+      buckets: {
+        source: rawEnv.SUPABASE_BUCKET_SOURCE || 'source-media',
+        processed: rawEnv.SUPABASE_BUCKET_PROCESSED || 'processed-media',
+        exports: rawEnv.SUPABASE_BUCKET_EXPORTS || 'exported-videos',
+        assets: rawEnv.SUPABASE_BUCKET_ASSETS || 'user-assets'
+      }
     },
     databaseUrl: rawEnv.DATABASE_URL || '',
     r2: {
@@ -296,7 +307,7 @@ function summarizeConfigForLog(cfg) {
       groq: Boolean(cfg.providers.groqApiKey),
       elevenlabs: Boolean(cfg.providers.elevenlabsApiKey)
     },
-    supabaseConfigured: Boolean(cfg.supabase.url && cfg.supabase.anonKey),
+    supabaseConfigured: Boolean(cfg.supabase.url && (cfg.supabase.publishableKey || cfg.supabase.anonKey)),
     databaseConfigured: Boolean(cfg.databaseUrl),
     r2Configured: Boolean(cfg.r2.endpoint && cfg.r2.accessKeyId && cfg.r2.bucketMedia),
     razorpayConfigured: Boolean(cfg.razorpay.keyId && cfg.razorpay.keySecret)

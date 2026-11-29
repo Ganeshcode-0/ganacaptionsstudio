@@ -34,6 +34,8 @@ test('SQL schema and RLS migrations define all 19 tables, RLS policies, service_
   const downSchema = fs.readFileSync(path.join(root, 'backend/database/migrations/001_initial_schema.down.sql'), 'utf8');
   const upRls = fs.readFileSync(path.join(root, 'backend/database/migrations/002_rls_policies.sql'), 'utf8');
   const downRls = fs.readFileSync(path.join(root, 'backend/database/migrations/002_rls_policies.down.sql'), 'utf8');
+  const up003 = fs.readFileSync(path.join(root, 'backend/database/migrations/003_supabase_auth_and_storage.sql'), 'utf8');
+  const down003 = fs.readFileSync(path.join(root, 'backend/database/migrations/003_supabase_auth_and_storage.down.sql'), 'utf8');
   const seedSql = fs.readFileSync(path.join(root, 'backend/database/seeds/001_default_plans_and_templates.sql'), 'utf8');
 
   for (const tbl of EXPECTED_TABLES) {
@@ -43,7 +45,10 @@ test('SQL schema and RLS migrations define all 19 tables, RLS policies, service_
     assert.ok(downRls.includes(`ALTER TABLE ${tbl} DISABLE ROW LEVEL SECURITY;`), `Missing RLS disable for ${tbl}`);
   }
   assert.ok(upRls.includes('service_role'));
+  assert.ok(upRls.includes('profiles_insert_own'));
   assert.ok(upRls.includes('webhook_inbox_deny_client'));
+  assert.ok(up003.includes('handle_new_auth_user'));
+  assert.ok(down003.includes('DROP FUNCTION IF EXISTS public.handle_new_auth_user'));
   assert.ok(upSchema.includes('WHERE status IN (\'queued\', \'retry_wait\')'));
   assert.ok(seedSql.includes('\'free\'') && seedSql.includes('\'creator\'') && seedSql.includes('\'pro\'') && seedSql.includes('FALSE'));
 });

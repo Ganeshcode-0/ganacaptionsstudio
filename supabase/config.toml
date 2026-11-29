@@ -1,0 +1,15 @@
+# Supabase CLI Project Configuration (Non-Secret Metadata Only)
+project_id = "bjclzgplwieezifzvhkl"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage", "graphql_public"]
+
+[auth]
+enabled = true
+enable_signup = true
+
+[storage]
+enabled = true
+file_size_limit = "200MiB"

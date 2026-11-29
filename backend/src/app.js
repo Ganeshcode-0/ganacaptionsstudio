@@ -1,0 +1,354 @@
+/**
+ * Unified backend HTTP application connecting authentication, authorization,
+ * repositories, storage, provider registry, job queue, entitlements, and Razorpay billing.
+ *
+ * Designed to mount cleanly behind canonical root `server.js` once PR #5 + Batch A complete.
+ */
+
+const crypto = require('crypto');
+const { attachRequestId } = require('./middleware/request-id');
+const { createRateLimiter } = require('./middleware/rate-limit');
+const { readRawBody, readJsonBody } = require('./middleware/validation');
+const { sendJsonError } = require('./middleware/error-handler');
+const { createAuthMiddleware } = require('./middleware/authentication');
+const { requireRole } = require('./middleware/authorization');
+const { createLogger } = require('./utils/logger');
+const { buildOwnedObjectKey } = require('./storage/storage-interface');
+const {
+  validateProjectCreate,
+  validateUploadUrlRequest,
+  validateTranscriptionRequest,
+  validateTranslationRequest,
+  validateCheckoutRequest,
+  validateVerifyPaymentPayload,
+  validatePagination
+} = require('./schemas/api-schemas');
+const { ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
+const { handleRazorpayWebhook, runPaymentReconciliation } = require('./billing/webhook-handler');
+
+function createBackendApp(deps = {}) {
+  const config = deps.config;
+  const logger = deps.logger || createLogger({ service: 'gana-api' });
+  const rateLimiter = deps.rateLimiter || createRateLimiter({ maxRequests: 120, windowMs: 60_000 });
+  const authMiddleware = deps.authMiddleware || createAuthMiddleware({
+    supabaseUrl: config?.supabase?.url,
+    supabasePublishableKey: config?.supabase?.publishableKey,
+    jwtSecret: config?.supabase?.jwtSecret,
+    fetchImpl: deps.fetchImpl
+  });
+
+  const authService = deps.authService;
+  const projectRepo = deps.projectRepo;
+  const storage = deps.storage;
+  const queue = deps.queue;
+  const providerRegistry = deps.providerRegistry;
+  const entitlementService = deps.entitlementService;
+  const planCatalog = deps.planCatalog;
+  const billingService = deps.billingService;
+  const billingStore = deps.billingStore;
+  const gateway = deps.gateway;
+  const maxBodyBytes = (config?.maxUploadSizeMb || 200) * 1024 * 1024;
+  let shuttingDown = false;
+
+  function applyCorsHeaders(req, res) {
+    const origin = req.headers.origin;
+    const allowed = config?.allowedFrontendOrigins || [];
+    if (origin) {
+      if (!allowed.includes(origin)) {
+        throw new ForbiddenError('CORS origin not allowed.');
+      }
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Request-Id');
+    }
+  }
+
+  function sendJson(res, statusCode, payload) {
+    res.writeHead(statusCode, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-store'
+    });
+    res.end(JSON.stringify(payload));
+  }
+
+  async function handleRequest(req, res) {
+    const requestId = attachRequestId(req, res);
+    try {
+      applyCorsHeaders(req, res);
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        return res.end();
+      }
+
+      if (shuttingDown) {
+        return sendJson(res, 503, { success: false, error: { code: 'SHUTTING_DOWN', message: 'Server is draining.' } });
+      }
+
+      const clientIp = req.socket?.remoteAddress || 'unknown';
+      rateLimiter.check(`${clientIp}:${req.url}`);
+
+      const urlObj = new URL(req.url, 'http://localhost');
+      const pathname = urlObj.pathname;
+      const method = req.method.toUpperCase();
+
+      // Health & Readiness Probes
+      if (pathname === '/health' && method === 'GET') {
+        return sendJson(res, 200, { ok: true, status: 'alive', requestId });
+      }
+      if (pathname === '/ready' && method === 'GET') {
+        const readyChecks = {
+          authConfigured: Boolean(config?.supabase?.url || config?.supabase?.jwtSecret),
+          databaseConfigured: Boolean(config?.databaseUrl || projectRepo),
+          storageReady: Boolean(storage),
+          queueReady: Boolean(queue),
+          providersReady: Boolean(providerRegistry)
+        };
+        const isReady = readyChecks.storageReady && readyChecks.queueReady && readyChecks.providersReady;
+        return sendJson(res, isReady ? 200 : 503, { ok: isReady, checks: readyChecks, requestId });
+      }
+
+      // Safe Public Config (NEVER includes service_role or private API keys)
+      if (pathname === '/api/public-config' && method === 'GET') {
+        return sendJson(res, 200, {
+          success: true,
+          supabaseUrl: config?.supabase?.url || '',
+          supabasePublishableKey: config?.supabase?.publishableKey || '',
+          razorpayMode: config?.razorpay?.mode || 'test',
+          providers: providerRegistry ? providerRegistry.listStatus() : {}
+        });
+      }
+
+      // Auth Routes
+      if (pathname === '/api/auth/register' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const data = await authService.register(body);
+        return sendJson(res, 201, { success: true, data });
+      }
+      if (pathname === '/api/auth/login' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const data = await authService.login(body);
+        return sendJson(res, 200, { success: true, data });
+      }
+      if (pathname === '/api/auth/refresh' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const data = await authService.refresh(body.refresh_token || body.refreshToken);
+        return sendJson(res, 200, { success: true, data });
+      }
+      if (pathname === '/api/auth/forgot-password' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const data = await authService.forgotPassword(body.email, body.redirectTo);
+        return sendJson(res, 200, { success: true, data });
+      }
+      if (pathname === '/api/auth/reset-password' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const authHeader = req.headers.authorization || '';
+        const token = authHeader.replace(/^Bearer\s+/i, '').trim() || body.accessToken;
+        const data = await authService.resetPassword(token, body.password || body.newPassword);
+        return sendJson(res, 200, { success: true, data });
+      }
+      if (pathname === '/api/auth/logout' && method === 'POST') {
+        const user = await authMiddleware.authenticateRequest(req);
+        const token = req.headers.authorization.replace(/^Bearer\s+/i, '').trim();
+        await authService.logout(token);
+        return sendJson(res, 200, { success: true, userId: user.id });
+      }
+      if ((pathname === '/api/auth/me' || pathname === '/api/users/me') && method === 'GET') {
+        const user = await authMiddleware.authenticateRequest(req);
+        const profile = await authService.getProfile(user.id);
+        return sendJson(res, 200, { success: true, user: { id: user.id, email: user.email, role: user.role, ...profile } });
+      }
+      if (pathname === '/api/users/me' && method === 'PATCH') {
+        const user = await authMiddleware.authenticateRequest(req);
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const updated = await authService.updateProfile(user.id, body);
+        return sendJson(res, 200, { success: true, profile: updated });
+      }
+      if (pathname === '/api/users/me' && method === 'DELETE') {
+        const user = await authMiddleware.authenticateRequest(req);
+        const resDel = await authService.deleteAccount(user.id);
+        return sendJson(res, 200, { success: true, ...resDel });
+      }
+
+      // Public Plans Catalog
+      if (pathname === '/api/plans' && method === 'GET') {
+        return sendJson(res, 200, { success: true, plans: planCatalog.listPlans() });
+      }
+
+      // Raw-Body Signed Razorpay Webhook (unauthenticated externally; verified via raw Buffer HMAC)
+      if (pathname === '/api/webhooks/razorpay' && method === 'POST') {
+        const rawBodyBuffer = await readRawBody(req, { maxBytes: 512 * 1024 });
+        const result = await handleRazorpayWebhook({
+          rawBodyBuffer,
+          signatureHeader: req.headers['x-razorpay-signature'],
+          eventIdHeader: req.headers['x-razorpay-event-id'],
+          webhookSecret: config?.razorpay?.webhookSecret || '',
+          previousWebhookSecret: config?.razorpay?.webhookSecretPrevious || '',
+          rotationUntilIso: config?.razorpay?.webhookRotationUntil || '',
+          store: billingStore,
+          entitlementStore: entitlementService?.store
+        });
+        return sendJson(res, 200, { success: true, ...result });
+      }
+
+      // Protected Routes Require Valid Authenticated User
+      const user = await authMiddleware.authenticateRequest(req);
+
+      // Projects CRUD
+      if (pathname === '/api/projects' && method === 'GET') {
+        const { limit, offset } = validatePagination(urlObj.searchParams);
+        const projects = await projectRepo.listByUser(user.id, { limit, offset });
+        return sendJson(res, 200, { success: true, projects, pagination: { limit, offset } });
+      }
+      if (pathname === '/api/projects' && method === 'POST') {
+        const existing = await projectRepo.listByUser(user.id, { limit: 100, offset: 0 });
+        entitlementService.assertCanCreateProject(user.id, existing.length);
+        const body = validateProjectCreate(await readJsonBody(req, { maxBytes: 64 * 1024 }));
+        const project = await projectRepo.createProject(user.id, body);
+        return sendJson(res, 201, { success: true, project });
+      }
+
+      const projectMatch = pathname.match(/^\/api\/projects\/([^/]+)$/);
+      if (projectMatch) {
+        const projectId = decodeURIComponent(projectMatch[1]);
+        if (method === 'GET') {
+          const project = await projectRepo.getOwnedProject(user.id, projectId);
+          return sendJson(res, 200, { success: true, project });
+        }
+        if (method === 'PATCH') {
+          const body = await readJsonBody(req, { maxBytes: 64 * 1024 });
+          const updated = await projectRepo.updateOwnedProject(user.id, projectId, body);
+          return sendJson(res, 200, { success: true, project: updated });
+        }
+        if (method === 'DELETE') {
+          const del = await projectRepo.deleteOwnedProject(user.id, projectId);
+          return sendJson(res, 200, { success: true, ...del });
+        }
+      }
+
+      // Media Upload Authorization & Assets
+      if (pathname === '/api/media/upload-url' && method === 'POST') {
+        const body = validateUploadUrlRequest(await readJsonBody(req, { maxBytes: 16 * 1024 }));
+        if (body.sizeBytes > maxBodyBytes) {
+          throw new ValidationError(`File size ${body.sizeBytes} exceeds maximum allowed upload limit.`);
+        }
+        await projectRepo.getOwnedProject(user.id, body.projectId);
+        const assetId = crypto.randomUUID();
+        const objectKey = typeof storage.buildUserObjectPath === 'function'
+          ? storage.buildUserObjectPath({ userId: user.id, projectId: body.projectId, assetId, fileName: body.fileName })
+          : buildOwnedObjectKey({ userId: user.id, projectId: body.projectId, assetRole: body.assetRole, assetId, fileName: body.fileName });
+        const bucket = typeof storage.resolveBucket === 'function' ? storage.resolveBucket(body.assetRole) : undefined;
+        const signed = await storage.createSignedUploadUrl({ bucket, key: objectKey, expiresInSec: 300 });
+        const asset = await projectRepo.registerMediaAsset(user.id, {
+          id: assetId,
+          projectId: body.projectId,
+          assetRole: body.assetRole,
+          r2ObjectKey: objectKey,
+          mimeType: body.mimeType,
+          sizeBytes: body.sizeBytes,
+          status: 'pending'
+        });
+        return sendJson(res, 201, { success: true, asset, upload: signed });
+      }
+
+      if (pathname === '/api/media/complete-upload' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const asset = await projectRepo.getOwnedMediaAsset(user.id, body.assetId);
+        asset.status = 'verified';
+        return sendJson(res, 200, { success: true, asset });
+      }
+
+      const mediaMatch = pathname.match(/^\/api\/media\/([^/]+)$/);
+      if (mediaMatch) {
+        const assetId = decodeURIComponent(mediaMatch[1]);
+        const asset = await projectRepo.getOwnedMediaAsset(user.id, assetId);
+        if (method === 'GET') {
+          return sendJson(res, 200, { success: true, asset });
+        }
+        if (method === 'DELETE') {
+          await storage.deleteObject({ key: asset.r2ObjectKey });
+          return sendJson(res, 200, { success: true, deleted: true, id: assetId });
+        }
+      }
+
+      // Async Transcription & Translation Queue Routes
+      if (pathname === '/api/transcription' && method === 'POST') {
+        const body = validateTranscriptionRequest(await readJsonBody(req, { maxBytes: 64 * 1024 }));
+        providerRegistry.get(body.provider); // Validate provider before queueing
+        if (body.projectId) await projectRepo.getOwnedProject(user.id, body.projectId);
+        const key = req.headers['idempotency-key'] || `tx:${user.id}:${body.projectId || 'none'}:${body.provider}:${crypto.randomUUID()}`;
+        const queued = await Promise.resolve(queue.enqueue({
+          userId: user.id,
+          projectId: body.projectId,
+          jobType: 'transcription',
+          provider: body.provider,
+          payload: body,
+          idempotencyKey: key
+        }));
+        return sendJson(res, 202, { success: true, created: queued.created, job: queued.job });
+      }
+
+      if (pathname === '/api/translation' && method === 'POST') {
+        const body = validateTranslationRequest(await readJsonBody(req, { maxBytes: 256 * 1024 }));
+        const key = req.headers['idempotency-key'] || `tr:${user.id}:${crypto.randomUUID()}`;
+        const queued = await Promise.resolve(queue.enqueue({
+          userId: user.id,
+          projectId: null,
+          jobType: 'translation',
+          provider: 'gemini',
+          payload: body,
+          idempotencyKey: key
+        }));
+        return sendJson(res, 202, { success: true, created: queued.created, job: queued.job });
+      }
+
+      const jobMatch = pathname.match(/^\/api\/jobs\/([^/]+)(?:\/(cancel|progress))?$/);
+      if (jobMatch) {
+        const jobId = decodeURIComponent(jobMatch[1]);
+        const subAction = jobMatch[2];
+        if (subAction === 'cancel' && method === 'POST') {
+          const cancelled = await Promise.resolve(queue.cancelOwnedJob(user.id, jobId));
+          return sendJson(res, 200, { success: true, job: cancelled });
+        }
+        if (method === 'GET') {
+          const job = await Promise.resolve(queue.getOwnedJob(user.id, jobId));
+          return sendJson(res, 200, { success: true, job });
+        }
+      }
+
+      // User Billing & Usage Routes
+      if (pathname === '/api/billing/usage' && method === 'GET') {
+        return sendJson(res, 200, { success: true, entitlements: entitlementService.getUserEntitlements(user.id) });
+      }
+      if (pathname === '/api/billing/checkout' && method === 'POST') {
+        const body = validateCheckoutRequest(await readJsonBody(req, { maxBytes: 16 * 1024 }));
+        const checkout = await billingService.createCheckout(user.id, body);
+        return sendJson(res, 201, { success: true, checkout });
+      }
+      if (pathname === '/api/billing/verify' && method === 'POST') {
+        const body = validateVerifyPaymentPayload(await readJsonBody(req, { maxBytes: 16 * 1024 }));
+        const verified = await billingService.verifyCheckoutPayment(user.id, body);
+        return sendJson(res, 200, { success: true, verified });
+      }
+
+      // Admin / Internal Billing Reconciliation (strictly blocked for regular users)
+      if (pathname === '/api/admin/billing/reconcile' && method === 'POST') {
+        requireRole(req, 'admin');
+        const reconciled = await runPaymentReconciliation({ actor: user, billingStore, gateway });
+        return sendJson(res, 200, { success: true, ...reconciled });
+      }
+
+      throw new NotFoundError(`Endpoint ${method} ${pathname} not found.`);
+    } catch (err) {
+      return sendJsonError(res, err, { requestId, logger });
+    }
+  }
+
+  return {
+    handleRequest,
+    beginShutdown() { shuttingDown = true; }
+  };
+}
+
+module.exports = { createBackendApp };
