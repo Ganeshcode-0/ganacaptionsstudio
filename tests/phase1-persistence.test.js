@@ -55,6 +55,7 @@ function createMockIdbFactory() {
   const projectsRecords = new Map();
   let abortOnNextPut = null;
   let quotaErrorOnNextPut = false;
+  let errorOnNextGet = null;
   let errorOnNextDelete = null;
 
   function makeStore(backingMap, txState) {
@@ -93,6 +94,15 @@ function createMockIdbFactory() {
       get(key) {
         const req = { result: undefined, error: null, onsuccess: null, onerror: null };
         queueMicrotask(() => {
+          if (errorOnNextGet) {
+            const err = errorOnNextGet;
+            errorOnNextGet = null;
+            req.error = err;
+            txState.error = err;
+            if (req.onerror) req.onerror({ target: req });
+            if (txState.onerror) txState.onerror({ target: txState });
+            return;
+          }
           req.result = backingMap.get(key);
           if (req.onsuccess) req.onsuccess({ target: req });
           queueMicrotask(() => {
@@ -133,6 +143,9 @@ function createMockIdbFactory() {
     },
     setQuotaErrorOnNextPut() {
       quotaErrorOnNextPut = true;
+    },
+    setErrorOnNextGet(err) {
+      errorOnNextGet = err;
     },
     setErrorOnNextDelete(err) {
       errorOnNextDelete = err;
@@ -513,6 +526,83 @@ test('ProjectStore.deleteProject keeps IndexedDB, URLs, and state intact if loca
   assert.equal(store.currentProject.id, proj.id);
   assert.equal(store.currentProject.videoSrc, videoUrl);
   assert.equal(store.currentProject.audioSrc, audioUrl);
+});
+
+test('ProjectStore.replaceProjectMedia aborts and preserves old IndexedDB record & state if reading previous Blob fails', async () => {
+  const idbFactory = createMockIdbFactory();
+  const db = new LocalDatabase(idbFactory);
+  const storage = createMockStorage();
+  const urlApi = createMockUrlApi();
+
+  // Seed persisted project and video Blob in IndexedDB, then simulate a store instance without populated mediaRegistry
+  const seedStore = new ProjectStore({ storage, database: db, urlApi });
+  const existingBlob = new Blob(['persisted-video-v1'], { type: 'video/mp4' });
+  existingBlob.name = 'orig_seeded.mp4';
+  const seeded = await seedStore.createProject({ title: 'IDB Read Fail Video', videoFile: existingBlob, duration: 25 });
+
+  const reloadedStore = new ProjectStore({ storage, database: new LocalDatabase(idbFactory), urlApi: createMockUrlApi() });
+  reloadedStore.currentProject = reloadedStore.toSerializableProject(reloadedStore.getProject(seeded.id));
+  assert.equal(reloadedStore.mediaRegistry.has(seeded.id), false);
+
+  // Inject pre-replacement getVideoBlob() read failure (even if localStorage would later fail)
+  idbFactory.setErrorOnNextGet(Object.assign(new Error('IDB read transaction failed'), { name: 'AbortError' }));
+  storage.setError(Object.assign(new Error('LS quota full'), { name: 'QuotaExceededError' }));
+
+  const replacementBlob = new Blob(['replacement-should-abort'], { type: 'video/mp4' });
+  replacementBlob.name = 'new_video.mp4';
+
+  await assert.rejects(
+    () => reloadedStore.replaceProjectMedia(seeded.id, replacementBlob, { duration: 5 }),
+    /reading existing IndexedDB storage failed|IDB read transaction failed/i
+  );
+
+  // Old IndexedDB Blob and project/runtime state must remain untouched
+  assert.equal(idbFactory.mediaRecords.has(seeded.id), true);
+  assert.equal(await idbFactory.mediaRecords.get(seeded.id).blob.text(), 'persisted-video-v1');
+  assert.equal(reloadedStore.getProject(seeded.id).videoFileName, 'orig_seeded.mp4');
+  assert.equal(reloadedStore.getProject(seeded.id).duration, 25);
+  assert.equal(reloadedStore.currentProject.videoFileName, 'orig_seeded.mp4');
+  assert.equal(JSON.parse(storage.dump(STORAGE_KEY))[0].videoFileName, 'orig_seeded.mp4');
+});
+
+test('ProjectStore.replaceProjectAudio aborts and preserves old IndexedDB audio record & state if reading previous Blob fails', async () => {
+  const idbFactory = createMockIdbFactory();
+  const db = new LocalDatabase(idbFactory);
+  const storage = createMockStorage();
+  const urlApi = createMockUrlApi();
+
+  // Seed persisted project, video, and audio Blob in IndexedDB, then use store with empty mediaRegistry
+  const seedStore = new ProjectStore({ storage, database: db, urlApi });
+  const existingVideo = new Blob(['persisted-video'], { type: 'video/mp4' });
+  existingVideo.name = 'video.mp4';
+  const existingAudio = new Blob(['persisted-audio-v1'], { type: 'audio/mp3' });
+  existingAudio.name = 'voice_orig.mp3';
+
+  const seeded = await seedStore.createProject({ title: 'IDB Read Fail Audio', videoFile: existingVideo, duration: 18 });
+  await seedStore.replaceProjectAudio(seeded.id, existingAudio);
+
+  const reloadedStore = new ProjectStore({ storage, database: new LocalDatabase(idbFactory), urlApi: createMockUrlApi() });
+  reloadedStore.currentProject = reloadedStore.toSerializableProject(reloadedStore.getProject(seeded.id));
+  assert.equal(reloadedStore.mediaRegistry.has(seeded.id), false);
+
+  idbFactory.setErrorOnNextGet(Object.assign(new Error('IDB audio read failed'), { name: 'AbortError' }));
+  storage.setError(Object.assign(new Error('LS quota full'), { name: 'QuotaExceededError' }));
+
+  const replacementAudio = new Blob(['replacement-audio-should-abort'], { type: 'audio/mp3' });
+  replacementAudio.name = 'new_voice.mp3';
+
+  await assert.rejects(
+    () => reloadedStore.replaceProjectAudio(seeded.id, replacementAudio),
+    /reading existing IndexedDB storage failed|IDB audio read failed/i
+  );
+
+  // Old audio IndexedDB Blob, video IndexedDB Blob, and project/runtime metadata remain untouched
+  assert.equal(idbFactory.mediaRecords.has(`${seeded.id}__audio`), true);
+  assert.equal(await idbFactory.mediaRecords.get(`${seeded.id}__audio`).blob.text(), 'persisted-audio-v1');
+  assert.equal(idbFactory.mediaRecords.has(seeded.id), true);
+  assert.equal(reloadedStore.getProject(seeded.id).audioFileName, 'voice_orig.mp3');
+  assert.equal(reloadedStore.currentProject.audioFileName, 'voice_orig.mp3');
+  assert.equal(JSON.parse(storage.dump(STORAGE_KEY))[0].audioFileName, 'voice_orig.mp3');
 });
 
 test('TranscriptionService rejects invalid plain objects and empty Blobs before calling fetch', async () => {

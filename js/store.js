@@ -375,12 +375,31 @@ class ProjectStore {
     const prevUrl = prevEntry ? prevEntry[urlProp] : null;
 
     let prevBlob = prevEntry ? prevEntry[blobProp] : null;
-    if (!isValidBlob(prevBlob)) {
+    let hadPrevRecord = isValidBlob(prevBlob);
+    if (!hadPrevRecord) {
+      let stored;
       try {
-        const stored = await this.database.getVideoBlob(idbKey);
-        prevBlob = isValidBlob(stored) ? stored : null;
-      } catch (_) {
+        stored = await this.database.getVideoBlob(idbKey);
+      } catch (readErr) {
+        const abortErr = new Error(
+          `Cannot safely replace ${slot} media because reading existing IndexedDB storage failed: ${readErr && readErr.message ? readErr.message : 'Read error'}`
+        );
+        if (readErr && readErr.name) abortErr.name = readErr.name;
+        abortErr.cause = readErr;
+        throw abortErr;
+      }
+
+      if (stored !== null && stored !== undefined) {
+        if (!isValidBlob(stored)) {
+          throw new Error(
+            `Cannot safely replace ${slot} media: existing IndexedDB record is invalid or unreadable.`
+          );
+        }
+        prevBlob = stored;
+        hadPrevRecord = true;
+      } else {
         prevBlob = null;
+        hadPrevRecord = false;
       }
     }
 
@@ -436,7 +455,7 @@ class ProjectStore {
       }
 
       try {
-        if (isValidBlob(prevBlob)) {
+        if (hadPrevRecord && isValidBlob(prevBlob)) {
           await this.database.saveVideoBlob(idbKey, prevBlob);
         } else {
           await this.database.deleteVideoBlob(idbKey);
