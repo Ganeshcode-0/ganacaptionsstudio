@@ -25,20 +25,114 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.timelineController = new window.TimelineController();
   window.videoExporter = new window.VideoExporter();
 
+  // Safe view switcher for single-view / optional multi-view layouts
+  function switchView(viewName) {
+    const editorEl = document.getElementById('viewEditor');
+    const dashboardEl = document.getElementById('viewDashboard');
+    if (viewName === 'dashboard' && dashboardEl) {
+      dashboardEl.classList.add('active');
+      if (editorEl) editorEl.classList.remove('active');
+      return;
+    }
+    if (dashboardEl) dashboardEl.classList.remove('active');
+    if (editorEl) editorEl.classList.add('active');
+    const modal = document.getElementById('uploadModal');
+    if (modal) modal.classList.remove('active');
+  }
+
+  function isValidVideoFile(file) {
+    if (typeof Blob === 'undefined' || !(file instanceof Blob) || file.size <= 0) return false;
+    if (file.type && file.type.startsWith('video/')) return true;
+    return /\.(mp4|webm|mov|m4v|mkv|avi)$/i.test(file.name || '');
+  }
+
+  function probeMediaDuration(file) {
+    return new Promise((resolve) => {
+      if (typeof Blob === 'undefined' || !(file instanceof Blob)) {
+        resolve(0);
+        return;
+      }
+      const probeUrl = URL.createObjectURL(file);
+      const tempVideo = document.createElement('video');
+      tempVideo.preload = 'metadata';
+      let done = false;
+      const finish = (dur) => {
+        if (done) return;
+        done = true;
+        URL.revokeObjectURL(probeUrl);
+        resolve(Number.isFinite(dur) && dur > 0 ? dur : 0);
+      };
+      tempVideo.onloadedmetadata = () => finish(tempVideo.duration || 0);
+      tempVideo.onerror = () => finish(0);
+      setTimeout(() => finish(0), 5000);
+      tempVideo.src = probeUrl;
+    });
+  }
+
+  function refreshMediaInfoUI(project) {
+    const nameEl = document.getElementById('mediaFileName');
+    const metaEl = document.getElementById('mediaFileMeta');
+    if (!project) {
+      if (nameEl) nameEl.textContent = 'No video loaded';
+      if (metaEl) metaEl.textContent = 'Duration: 0.0s | Format: MP4';
+    } else if (project.hasVideoMedia || (typeof Blob !== 'undefined' && project.videoFile instanceof Blob)) {
+      const sizeMb = project.videoFileSize ? `${(project.videoFileSize / (1024 * 1024)).toFixed(1)} MB` : null;
+      const durText = `${(project.duration || 0).toFixed(1)}s`;
+      if (nameEl) nameEl.textContent = project.videoFileName || project.title || 'Uploaded Video';
+      if (metaEl) metaEl.textContent = sizeMb
+        ? `Duration: ${durText} • ${sizeMb} • Ratio: ${project.aspectRatio || '9:16'}`
+        : `Duration: ${durText} • Ratio: ${project.aspectRatio || '9:16'}`;
+    } else {
+      if (nameEl) nameEl.textContent = project.videoFileName || 'Studio Virtual Canvas (1080x1920)';
+      if (metaEl) metaEl.textContent = `Duration: ${(project.duration || 12).toFixed(1)}s | Ratio: ${project.aspectRatio || '9:16'}`;
+    }
+    if (typeof updateAutoCaptionSourceUI === 'function') {
+      updateAutoCaptionSourceUI();
+    }
+  }
+
+  async function replaceCurrentProjectVideo(file) {
+    if (!isValidVideoFile(file)) {
+      window.showToast('Please select a valid video file (.mp4, .webm, or .mov)', 'error');
+      return null;
+    }
+
+    const duration = await probeMediaDuration(file);
+    try {
+      let project = window.appStore.currentProject;
+      let hydrated;
+      if (!project) {
+        const cleanTitle = (file.name || 'Untitled Project').replace(/\.[^/.]+$/, '');
+        hydrated = await window.appStore.createProject({
+          title: cleanTitle,
+          aspectRatio: '9:16',
+          videoFile: file,
+          duration,
+          language: 'telugu'
+        });
+      } else {
+        hydrated = await window.appStore.replaceProjectMedia(project.id, file, { duration });
+      }
+
+      window.editorController?.loadProject(hydrated);
+      refreshMediaInfoUI(hydrated);
+      window.showToast(`Loaded video: ${file.name} 🎬`);
+      return hydrated;
+    } catch (err) {
+      console.error('Failed to persist replacement video:', err);
+      window.showToast(err.message || 'Failed to save replacement video to IndexedDB.', 'error');
+      return null;
+    }
+  }
+
   // ==========================================
   // REAL VIDEO UPLOAD & PROJECT CREATION
   // ==========================================
   const uploadModal = document.getElementById('uploadModal');
-  const openUploadBtns = [
-    document.getElementById('navCreateBtn'),
-    document.getElementById('mediaReplaceVideoBtn')
-  ];
-
-  openUploadBtns.forEach(btn => {
-    btn?.addEventListener('click', () => {
-      resetUploadModal();
-      uploadModal.classList.add('active');
-    });
+  const navCreateBtn = document.getElementById('navCreateBtn');
+  navCreateBtn?.addEventListener('click', () => {
+    resetUploadModal();
+    uploadModal.classList.add('active');
   });
 
   document.getElementById('closeUploadModalBtn')?.addEventListener('click', () => {
@@ -60,25 +154,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     previewFrame.style.outline = '';
     previewFrame.style.outlineOffset = '';
   });
-  previewFrame?.addEventListener('drop', (e) => {
+  previewFrame?.addEventListener('drop', async (e) => {
     e.preventDefault();
     previewFrame.style.outline = '';
     previewFrame.style.outlineOffset = '';
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const file = e.dataTransfer.files[0];
-      if (file.type.startsWith('video/')) {
-        const url = URL.createObjectURL(file);
-        const project = window.appStore.currentProject;
-        if (project) {
-          project.videoSrc = url;
-          project.videoFileName = file.name;
-          window.appStore.updateCurrentProject({ videoSrc: url, videoFileName: file.name });
-          window.editorController.loadProject(project);
-          window.showToast(`Loaded video: ${file.name} 🎬`);
-        }
-      } else {
-        window.showToast('Please drop a valid MP4 or WebM video file', 'error');
-      }
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+      await replaceCurrentProjectVideo(e.dataTransfer.files[0]);
     }
   });
 
@@ -177,12 +258,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   function handleFileSelected(file) {
-    if (!file.type.startsWith('video/')) {
+    if (!isValidVideoFile(file)) {
       window.showToast('Please select a valid video file (.mp4 or .webm)', 'error');
       return;
     }
 
+    if (pendingVideoSrc) {
+      URL.revokeObjectURL(pendingVideoSrc);
+      pendingVideoSrc = null;
+    }
+
     pendingVideoFile = file;
+    pendingVideoDuration = 0;
     pendingVideoSrc = URL.createObjectURL(file);
 
     // Auto-fill title with filename
@@ -260,29 +347,40 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
 
-    // Persist real project with video blob into IndexedDB & localStorage
-    const project = await window.appStore.createProject({
-      title,
-      aspectRatio: selectedModalRatio,
-      videoFile: pendingVideoFile,
-      videoSrc: pendingVideoSrc,
-      duration: pendingVideoDuration,
-      language
-    });
+    try {
+      const duration = pendingVideoDuration > 0
+        ? pendingVideoDuration
+        : await probeMediaDuration(pendingVideoFile);
 
-    if (generatedCaptions.length > 0) {
-      project.captions = generatedCaptions;
-      window.appStore.updateCurrentProject({ captions: generatedCaptions }, false);
+      // Persist real project binary into IndexedDB & serializable metadata in localStorage
+      const hydratedProject = await window.appStore.createProject({
+        title,
+        aspectRatio: selectedModalRatio,
+        videoFile: pendingVideoFile,
+        duration,
+        language
+      });
+
+      if (generatedCaptions.length > 0) {
+        window.appStore.updateCurrentProject({ captions: generatedCaptions }, false);
+      }
+
+      const activeProject = window.appStore.currentProject || hydratedProject;
+      uploadModal.classList.remove('active');
+      resetUploadModal();
+
+      // Open hydrated project in Editor
+      await window.editorController.loadProject(activeProject);
+      refreshMediaInfoUI(activeProject);
+      switchView('editor');
+      window.showToast(`Loaded "${activeProject.title}" in Studio! ✨`);
+    } catch (storageErr) {
+      console.error('Project creation failed:', storageErr);
+      window.showToast(storageErr.message || 'Could not save project to browser storage.', 'error');
+    } finally {
+      startBtn.disabled = false;
+      startBtn.textContent = 'Start Project 🚀';
     }
-
-    uploadModal.classList.remove('active');
-    startBtn.disabled = false;
-    startBtn.textContent = 'Start Project 🚀';
-
-    // Open real project in Editor
-    await window.editorController.loadProject(project);
-    switchView('editor');
-    window.showToast(`Loaded "${project.title}" in Studio! ✨`);
   });
 
   // ==========================================
@@ -689,22 +787,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const mediaReplaceBtn = document.getElementById('mediaReplaceVideoBtn');
   const mediaReplaceInput = document.getElementById('mediaReplaceFileInput');
   mediaReplaceBtn?.addEventListener('click', () => mediaReplaceInput?.click());
-  mediaReplaceInput?.addEventListener('change', (e) => {
+  mediaReplaceInput?.addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
+    e.target.value = '';
     if (!file) return;
-    const project = window.appStore.currentProject;
-    if (!project) return;
-
-    const newUrl = URL.createObjectURL(file);
-    project.videoSrc = newUrl;
-    window.appStore.updateCurrentProject({ videoSrc: newUrl });
-    window.editorController?.loadProject(project);
-
-    const nameEl = document.getElementById('mediaFileName');
-    const metaEl = document.getElementById('mediaFileMeta');
-    if (nameEl) nameEl.textContent = file.name;
-    if (metaEl) metaEl.textContent = `Size: ${(file.size / (1024 * 1024)).toFixed(1)} MB | Format: ${file.type || 'video'}`;
-    window.showToast(`Replaced video source with ${file.name}`);
+    await replaceCurrentProjectVideo(file);
   });
 
   document.getElementById('mediaImportSrtBtn')?.addEventListener('click', () => {
@@ -1181,10 +1268,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     const nameEl = document.getElementById('autoCaptionVideoName');
     const metaEl = document.getElementById('autoCaptionVideoMeta');
     const badge = document.getElementById('autoCaptionSourceBadge');
-    if (!project) return;
+    if (!project) {
+      if (nameEl) nameEl.textContent = 'No video loaded';
+      if (metaEl) metaEl.textContent = '0.0s • Upload a video';
+      if (badge) {
+        badge.textContent = 'No Media';
+        badge.style.color = '#94a3b8';
+      }
+      return;
+    }
 
-    if (project.videoFile) {
-      if (nameEl) nameEl.textContent = project.videoFileName || project.videoFile.name;
+    const hasMedia = Boolean(
+      project.hasVideoMedia ||
+      project.hasAudioMedia ||
+      (typeof Blob !== 'undefined' && (project.videoFile instanceof Blob || project.audioFile instanceof Blob))
+    );
+
+    if (hasMedia) {
+      const displayName = project.audioFileName || project.videoFileName || (project.videoFile && project.videoFile.name) || project.title || 'Uploaded Video';
+      if (nameEl) nameEl.textContent = displayName;
       if (metaEl) metaEl.textContent = `${(project.duration || 0).toFixed(1)}s • Video Audio Track`;
       if (badge) {
         badge.textContent = 'Video Audio Ready';
@@ -1192,10 +1294,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     } else {
       if (nameEl) nameEl.textContent = project.title || 'Studio Audio Track';
-      if (metaEl) metaEl.textContent = `${(project.duration || 12).toFixed(1)}s • Audio Ready`;
+      if (metaEl) metaEl.textContent = `${(project.duration || 12).toFixed(1)}s • Virtual Demo Canvas`;
       if (badge) {
-        badge.textContent = 'Ready';
-        badge.style.color = '#22c55e';
+        badge.textContent = 'Demo Canvas';
+        badge.style.color = '#38bdf8';
       }
     }
   }
@@ -1463,13 +1565,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     const progressStatus = document.getElementById('autoCaptionProgressStatus');
     const genBtn = document.getElementById('generateAutoCaptionsBtn');
 
-    // If no video file is attached yet, prompt user
-    const mediaSource = project.videoFile || project.videoBlob;
-    if (!mediaSource && (!project.videoSrc || !project.videoSrc.startsWith('blob:'))) {
+    // Resolve durable Blob/File from memory or IndexedDB
+    let mediaSource = null;
+    if (window.appStore && typeof window.appStore.getProjectMediaBlob === 'function') {
+      mediaSource = await window.appStore.getProjectMediaBlob(project.id, { preferAudio: true });
+    }
+    if (!mediaSource && typeof Blob !== 'undefined') {
+      if (project.audioFile instanceof Blob && project.audioFile.size > 0) mediaSource = project.audioFile;
+      else if (project.videoFile instanceof Blob && project.videoFile.size > 0) mediaSource = project.videoFile;
+    }
+
+    if (typeof Blob === 'undefined' || !(mediaSource instanceof Blob) || mediaSource.size <= 0) {
       window.showToast('Please upload a video file first to transcribe real audio!', 'warning');
       const pick = confirm('No video file loaded yet. Would you like to select a video file now to transcribe?');
       if (pick) {
-        document.getElementById('videoFileInput')?.click();
+        window.triggerVideoUpload();
       }
       return;
     }
@@ -1485,26 +1595,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     try {
       setProgress(20, '🎧 Step 1: Extracting Audio...', 'Preparing media audio track...');
-      
-      let audioBlob;
-      if (mediaSource) {
-        audioBlob = await window.audioExtractor.extractAudio(mediaSource, (p, m) => {
-          setProgress(20 + Math.round(p * 0.2), '🎧 Step 1: Extracting Audio...', m);
-        });
-      } else if (project.videoSrc && project.videoSrc.startsWith('blob:')) {
-        try {
-          const blobResp = await fetch(project.videoSrc);
-          const blobData = await blobResp.blob();
-          audioBlob = await window.audioExtractor.extractAudio(blobData, (p, m) => {
-            setProgress(20 + Math.round(p * 0.2), '🎧 Step 1: Extracting Audio...', m);
-          });
-        } catch (blobErr) {
-          console.warn('Fetch videoSrc blob failed:', blobErr);
-        }
-      }
 
-      if (!audioBlob) {
-        throw new Error('No video file loaded. Please click "Upload Video" to select your video file first.');
+      const audioBlob = await window.audioExtractor.extractAudio(mediaSource, (p, m) => {
+        setProgress(20 + Math.round(p * 0.2), '🎧 Step 1: Extracting Audio...', m);
+      });
+
+      if (typeof Blob === 'undefined' || !(audioBlob instanceof Blob) || audioBlob.size <= 0) {
+        throw new Error('No valid video/audio media loaded. Please click "Upload Video" to select your file first.');
       }
 
       const providerLabel = provider === 'gemini' ? 'Google Gemini 3.5 Flash' : 'Sarvam AI';
@@ -1663,6 +1760,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Check initial config
   checkApiConfig();
 
+  // Keep editor & media panel synced when active project is cleared or updated
+  window.appStore.subscribe((proj) => {
+    refreshMediaInfoUI(proj);
+    if (!proj) {
+      window.editorController?.loadProject(null);
+    }
+  });
+
   // ==========================================
   // DEFAULT DEMO SHOWCASE PROJECT INITIALIZATION
   // Boots directly into an active, interactive desktop studio
@@ -1670,19 +1775,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function initializeDefaultProject() {
     let activeProject = window.appStore.currentProject;
 
-    if (!activeProject || !activeProject.captions || activeProject.captions.length === 0) {
+    if (!activeProject) {
       const allProjects = window.appStore.getAllProjects();
-      if (allProjects.length > 0 && allProjects[0].captions && allProjects[0].captions.length > 0) {
-        activeProject = allProjects[0];
-        await window.appStore.setCurrentProject(activeProject);
+      if (allProjects.length > 0) {
+        activeProject = await window.appStore.setCurrentProject(allProjects[0]);
       } else {
         // Build rich showcase project with synchronized Telugu & Tenglish word timestamps
         const defaultDemoProject = {
           id: 'proj_demo_creator',
           title: 'Gana Creator Masterclass Reel',
           aspectRatio: '9:16',
-          videoSrc: null,
           videoFileName: 'studio_demo_canvas.mp4',
+          hasVideoMedia: false,
+          hasAudioMedia: false,
           duration: 12.0,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
@@ -1850,17 +1955,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         };
         window.appStore.projects.unshift(defaultDemoProject);
         window.appStore.saveToStorage();
-        await window.appStore.setCurrentProject(defaultDemoProject);
-        activeProject = defaultDemoProject;
+        activeProject = await window.appStore.setCurrentProject(defaultDemoProject);
       }
     }
 
     if (activeProject) {
       window.editorController.loadProject(activeProject);
-      const nameEl = document.getElementById('mediaFileName');
-      const metaEl = document.getElementById('mediaFileMeta');
-      if (nameEl) nameEl.textContent = activeProject.videoFileName || 'Studio Virtual Canvas (1080x1920)';
-      if (metaEl) metaEl.textContent = `Duration: ${(activeProject.duration || 12).toFixed(1)}s | Ratio: ${activeProject.aspectRatio || '9:16'}`;
+      refreshMediaInfoUI(activeProject);
     }
   }
 

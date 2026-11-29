@@ -782,33 +782,38 @@ class EditorController {
     window.showToast(isMuted ? 'Audio Muted 🔇' : 'Audio Unmuted 🔊');
   }
 
-  attachSeparateAudioTrack(audioFile) {
-    if (!audioFile) return;
+  async attachSeparateAudioTrack(audioFile) {
+    if (typeof Blob === 'undefined' || !(audioFile instanceof Blob) || audioFile.size <= 0) {
+      window.showToast('Please select a valid non-empty audio file.', 'error');
+      return;
+    }
     const project = window.appStore.currentProject;
     if (!project) return;
 
-    if (!this.attachedAudioEl) {
-      this.attachedAudioEl = new Audio();
-      document.body.appendChild(this.attachedAudioEl);
-      this.attachedAudioEl.style.display = 'none';
+    try {
+      const hydrated = await window.appStore.replaceProjectAudio(project.id, audioFile);
+      if (!this.attachedAudioEl) {
+        this.attachedAudioEl = new Audio();
+        document.body.appendChild(this.attachedAudioEl);
+        this.attachedAudioEl.style.display = 'none';
+      }
+
+      if (hydrated && hydrated.audioSrc) {
+        this.attachedAudioEl.src = hydrated.audioSrc;
+        this.attachedAudioEl.currentTime = this.currentTime;
+      }
+
+      if (this.hudAttachAudioBtn) {
+        const displayName = audioFile.name || 'audio';
+        this.hudAttachAudioBtn.innerHTML = `🎵 ${displayName.substring(0, 10)}...`;
+        this.hudAttachAudioBtn.classList.add('active');
+      }
+
+      window.showToast(`Attached audio track: ${audioFile.name || 'audio'}! 🎵 Click "Auto Captions" to transcribe it!`, 'success');
+    } catch (err) {
+      console.error('Audio attach error:', err);
+      window.showToast(err.message || 'Failed to save audio track to browser storage.', 'error');
     }
-
-    const audioUrl = URL.createObjectURL(audioFile);
-    this.attachedAudioEl.src = audioUrl;
-    this.attachedAudioEl.currentTime = this.currentTime;
-
-    // Attach to project state for auto-captioning!
-    project.videoFile = audioFile;
-    project.videoBlob = audioFile;
-    project.audioFile = audioFile;
-    window.appStore.updateCurrentProject({ videoFile: audioFile, audioFile: audioFile }, false);
-
-    if (this.hudAttachAudioBtn) {
-      this.hudAttachAudioBtn.innerHTML = `🎵 ${audioFile.name.substring(0, 10)}...`;
-      this.hudAttachAudioBtn.classList.add('active');
-    }
-
-    window.showToast(`Attached audio track: ${audioFile.name}! 🎵 Click "Auto Captions" to transcribe it!`, 'success');
   }
 
   updateTimeDisplay() {
@@ -969,17 +974,47 @@ class EditorController {
   }
 
   loadProject(project) {
-    if (!project) return;
+    if (!project) {
+      if (this.videoEl && this.videoEl.getAttribute('src')) {
+        this.videoEl.pause();
+        this.videoEl.removeAttribute('src');
+        this.videoEl.load();
+      }
+      if (this.attachedAudioEl && this.attachedAudioEl.getAttribute('src')) {
+        this.attachedAudioEl.pause();
+        this.attachedAudioEl.removeAttribute('src');
+      }
+      const emptyUploadCard = document.getElementById('canvasEmptyUploadCard');
+      if (emptyUploadCard) emptyUploadCard.style.display = 'flex';
+      this.selectCaption(null);
+      this.renderCaptionOverlay();
+      this.renderSidebarList();
+      if (window.timelineController) window.timelineController.render();
+      return;
+    }
 
     this.setAspectRatio(project.aspectRatio || '9:16');
 
-    // Load actual video source
+    // Load actual video source only if changed so Undo/Redo never interrupts active media
     if (project.videoSrc) {
-      this.videoEl.src = project.videoSrc;
-      this.videoEl.load();
-    } else {
+      if (this.videoEl.src !== project.videoSrc) {
+        this.videoEl.src = project.videoSrc;
+        this.videoEl.load();
+      }
+    } else if (this.videoEl.getAttribute('src')) {
       this.videoEl.removeAttribute('src');
       this.videoEl.load();
+    }
+
+    if (project.audioSrc) {
+      if (!this.attachedAudioEl) {
+        this.attachedAudioEl = new Audio();
+        document.body.appendChild(this.attachedAudioEl);
+        this.attachedAudioEl.style.display = 'none';
+      }
+      if (this.attachedAudioEl.src !== project.audioSrc) {
+        this.attachedAudioEl.src = project.audioSrc;
+      }
     }
 
     // Restore Subject Mask state

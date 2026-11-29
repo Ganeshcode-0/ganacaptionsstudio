@@ -45,8 +45,8 @@ class TranscriptionService {
    * @returns {Promise<Array>} Normalized captions with real timestamps
    */
   async transcribeAudio({ audioBlob, language = 'telugu', provider = 'gemini', onProgress }) {
-    if (!audioBlob || audioBlob.size === 0) {
-      throw new Error('No audio found in the selected video file.');
+    if (typeof Blob === 'undefined' || !(audioBlob instanceof Blob) || typeof audioBlob.size !== 'number' || audioBlob.size <= 0) {
+      throw new Error('Invalid or empty media object: expected a non-empty File or Blob.');
     }
 
     if (onProgress) onProgress(35, `Connecting to ${this.providers[provider] || provider}...`);
@@ -111,12 +111,14 @@ class TranscriptionService {
       throw new Error('No speech detected in audio by Gemini.');
     }
 
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const tplMgr = typeof window !== 'undefined' ? window.templateManager : null;
+    const translit = typeof window !== 'undefined' ? window.transliterationEngine : null;
+    const defaultTemplate = tplMgr ? tplMgr.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     return data.segments.map((seg, idx) => {
       const rawText = (seg.text || '').trim();
-      const rawTenglish = (seg.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(rawText) : rawText)).trim();
+      const rawTenglish = (seg.textTenglish || (translit ? translit.toTenglish(rawText) : rawText)).trim();
       const rawEnglish = (seg.textEnglish || '').trim();
 
       const segStart = Number(Number(seg.start || 0).toFixed(2));
@@ -131,7 +133,7 @@ class TranscriptionService {
         textEnglish: rawEnglish,
         words: (seg.words || []).map(w => {
           const wText = w.text || w.word || '';
-          const wTeng = w.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(wText) : wText);
+          const wTeng = w.textTenglish || (translit ? translit.toTenglish(wText) : wText);
           const wEng = w.textEnglish || '';
           return {
             text: wText,
@@ -444,4 +446,10 @@ class TranscriptionService {
   }
 }
 
-window.transcriptionService = new TranscriptionService();
+if (typeof window !== 'undefined') {
+  window.transcriptionService = new TranscriptionService();
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { TranscriptionService };
+}
