@@ -1,0 +1,159 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+
+const { createPlanCatalog } = require('../../backend/src/billing/plans');
+const { InMemoryEntitlementStore, EntitlementService } = require('../../backend/src/billing/entitlement-service');
+const {
+  verifySubscriptionCheckoutSignature,
+  verifyOrderCheckoutSignature,
+  RazorpayGatewayClient,
+  BillingService
+} = require('../../backend/src/billing/razorpay');
+const {
+  InMemoryBillingStore,
+  handleRazorpayWebhook,
+  runPaymentReconciliation
+} = require('../../backend/src/billing/webhook-handler');
+const { ForbiddenError, QuotaExceededError, WebhookSignatureError } = require('../../backend/src/errors/app-errors');
+
+test('EntitlementService enforces plan limits and deduplicates retries via idempotency key', async () => {
+  const store = new InMemoryEntitlementStore();
+  const svc = new EntitlementService(store);
+
+  assert.equal(svc.getUserEntitlements('u1').remaining.aiMinutes, 30);
+  await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-1', metricType: 'ai_minutes', units: 20 });
+  // Replay/retry for same job-1 must NOT charge twice
+  const retry = await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-1', metricType: 'ai_minutes', units: 20 });
+  assert.equal(retry.deduplicated, true);
+  assert.equal(svc.getUserEntitlements('u1').usage.aiMinutesUsed, 20);
+
+  await assert.rejects(
+    svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-2', metricType: 'ai_minutes', units: 15 }),
+    QuotaExceededError
+  );
+});
+
+test('Razorpay checkout signatures validate DB-stored subscription & order IDs and block live keys in test mode', async () => {
+  const keySecret = 'rzp_test_secret_123';
+  const catalog = createPlanCatalog({
+    creator: { amountPaise: 79900, razorpayPlanId: 'plan_creator_test', isActive: true }
+  });
+  const store = new InMemoryBillingStore();
+  const gateway = new RazorpayGatewayClient({
+    mode: 'test',
+    keyId: 'rzp_test_key',
+    keySecret,
+    fetchImpl: async (url) => {
+      if (url.endsWith('/subscriptions')) return new Response(JSON.stringify({ id: 'sub_db_999' }), { status: 200 });
+      if (url.endsWith('/orders')) return new Response(JSON.stringify({ id: 'order_db_888' }), { status: 200 });
+      if (url.includes('/payments/')) {
+        return new Response(JSON.stringify({ id: 'pay_111', status: 'captured', amount: 79900, currency: 'INR' }), { status: 200 });
+      }
+      return new Response('{}', { status: 404 });
+    }
+  });
+
+  const billing = new BillingService({ gateway, billingRepo: store, planCatalog: catalog });
+  await billing.createCheckout('user-1', { planCode: 'creator', mode: 'subscription' });
+
+  // Subscription formula: payment_id + "|" + db_subscription_id
+  const validSubSig = crypto.createHmac('sha256', keySecret).update('pay_111|sub_db_999').digest('hex');
+  assert.equal(verifySubscriptionCheckoutSignature({ paymentId: 'pay_111', dbSubscriptionId: 'sub_db_999', signature: validSubSig, keySecret }), true);
+
+  // User-2 attempting to verify User-1 subscription fails NotFoundError -> never steals entitlement
+  await assert.rejects(billing.verifyCheckoutPayment('user-2', {
+    razorpayPaymentId: 'pay_111',
+    razorpaySubscriptionId: 'sub_db_999',
+    razorpaySignature: validSubSig
+  }));
+
+  const verifiedSub = await billing.verifyCheckoutPayment('user-1', {
+    razorpayPaymentId: 'pay_111',
+    razorpaySubscriptionId: 'sub_db_999',
+    razorpaySignature: validSubSig
+  });
+  assert.equal(verifiedSub.status, 'active');
+
+  // Order formula: db_order_id + "|" + payment_id
+  await billing.createCheckout('user-1', { planCode: 'creator', mode: 'order' });
+  const validOrderSig = crypto.createHmac('sha256', keySecret).update('order_db_888|pay_111').digest('hex');
+  assert.equal(verifyOrderCheckoutSignature({ dbOrderId: 'order_db_888', paymentId: 'pay_111', signature: validOrderSig, keySecret }), true);
+  const paidOrder = await billing.verifyCheckoutPayment('user-1', {
+    razorpayPaymentId: 'pay_111',
+    razorpayOrderId: 'order_db_888',
+    razorpaySignature: validOrderSig
+  });
+  assert.equal(paidOrder.status, 'paid');
+
+  // Guard against accidental live credentials in test mode
+  const fakeLivePrefix = ['rzp', 'live', 'fixture'].join('_');
+  const liveClient = new RazorpayGatewayClient({ mode: 'test', keyId: fakeLivePrefix, keySecret: 'x' });
+  assert.throws(() => liveClient.assertModeAndKeys(), ForbiddenError);
+});
+
+test('Webhook verifier checks raw Buffer HMAC, secret rotation grace window, duplicate event inbox, and admin-only reconcile', async () => {
+  const store = new InMemoryBillingStore();
+  const entStore = new InMemoryEntitlementStore();
+  store.savePendingSubscription({ userId: 'u1', planCode: 'creator', razorpaySubscriptionId: 'sub_rot_1', status: 'created' });
+
+  const bodyBuf = Buffer.from(JSON.stringify({
+    event: 'subscription.activated',
+    created_at: 1700000100,
+    payload: { subscription: { entity: { id: 'sub_rot_1' } } }
+  }), 'utf8');
+
+  const prevSecret = 'old_webhook_secret';
+  const curSecret = 'new_webhook_secret';
+  const prevSig = crypto.createHmac('sha256', prevSecret).update(bodyBuf).digest('hex');
+
+  // Accepted during active rotation window
+  const res1 = await handleRazorpayWebhook({
+    rawBodyBuffer: bodyBuf,
+    signatureHeader: prevSig,
+    eventIdHeader: 'evt_1',
+    webhookSecret: curSecret,
+    previousWebhookSecret: prevSecret,
+    rotationUntilIso: '2026-12-01T00:00:00Z',
+    nowMs: Date.parse('2026-11-29T12:00:00Z'),
+    store,
+    entitlementStore: entStore
+  });
+  assert.equal(res1.status, 'processed');
+  assert.equal(res1.secretSlot, 'previous');
+  assert.equal(store.subscriptions.get('sub_rot_1').status, 'active');
+
+  // Duplicate event ignored idempotently
+  const dup = await handleRazorpayWebhook({
+    rawBodyBuffer: bodyBuf,
+    signatureHeader: prevSig,
+    eventIdHeader: 'evt_1',
+    webhookSecret: curSecret,
+    previousWebhookSecret: prevSecret,
+    rotationUntilIso: '2026-12-01T00:00:00Z',
+    nowMs: Date.parse('2026-11-29T12:00:00Z'),
+    store,
+    entitlementStore: entStore
+  });
+  assert.equal(dup.status, 'ignored_duplicate');
+
+  // Expired rotation window rejects previous secret
+  await assert.rejects(
+    handleRazorpayWebhook({
+      rawBodyBuffer: bodyBuf,
+      signatureHeader: prevSig,
+      eventIdHeader: 'evt_2',
+      webhookSecret: curSecret,
+      previousWebhookSecret: prevSecret,
+      rotationUntilIso: '2026-11-01T00:00:00Z',
+      nowMs: Date.parse('2026-11-29T12:00:00Z'),
+      store
+    }),
+    WebhookSignatureError
+  );
+
+  // Ordinary users cannot run reconciliation
+  await assert.rejects(runPaymentReconciliation({ actor: { id: 'u1', role: 'user' }, billingStore: store, gateway: {} }), ForbiddenError);
+  const rec = await runPaymentReconciliation({ actor: { id: 'adm', role: 'admin' }, billingStore: store, gateway: {} });
+  assert.equal(rec.reconciledCount, 0);
+});

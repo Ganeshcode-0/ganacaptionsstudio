@@ -1,0 +1,197 @@
+/**
+ * Razorpay raw-body HMAC-SHA256 webhook verifier with secret-rotation support,
+ * atomic event deduplication, monotonic subscription lifecycle transitions, and
+ * internal/admin-only reconciliation helpers.
+ */
+
+const crypto = require('crypto');
+const { ForbiddenError, WebhookSignatureError } = require('../errors/app-errors');
+const { timingSafeHexCompare } = require('./razorpay');
+
+const SUBSCRIPTION_STATE_RANK = Object.freeze({
+  created: 1,
+  authenticated: 2,
+  active: 3,
+  past_due: 4,
+  grace_period: 4,
+  halted: 5,
+  cancelled: 6,
+  completed: 6,
+  expired: 6
+});
+
+function verifyWebhookRawSignature({
+  rawBodyBuffer,
+  signatureHeader,
+  webhookSecret,
+  previousWebhookSecret = '',
+  rotationUntilIso = '',
+  nowMs = Date.now()
+}) {
+  if (!Buffer.isBuffer(rawBodyBuffer) || !signatureHeader || !webhookSecret) {
+    throw new WebhookSignatureError('Missing raw payload, signature header, or webhook secret.');
+  }
+
+  const primaryHex = crypto.createHmac('sha256', webhookSecret).update(rawBodyBuffer).digest('hex');
+  if (timingSafeHexCompare(signatureHeader, primaryHex)) {
+    return { valid: true, secretSlot: 'primary' };
+  }
+
+  if (previousWebhookSecret && rotationUntilIso) {
+    const untilMs = Date.parse(rotationUntilIso);
+    if (Number.isFinite(untilMs) && nowMs <= untilMs) {
+      const prevHex = crypto.createHmac('sha256', previousWebhookSecret).update(rawBodyBuffer).digest('hex');
+      if (timingSafeHexCompare(signatureHeader, prevHex)) {
+        return { valid: true, secretSlot: 'previous' };
+      }
+    }
+  }
+
+  throw new WebhookSignatureError('Razorpay webhook HMAC verification failed.');
+}
+
+class InMemoryBillingStore {
+  constructor() {
+    this.subscriptions = new Map();
+    this.orders = new Map();
+    this.inbox = new Map();
+    this.transactions = new Map();
+    this.refunds = new Map();
+  }
+
+  savePendingSubscription({ userId, planCode, razorpaySubscriptionId, status = 'created' }) {
+    const rec = { userId, planCode, razorpaySubscriptionId, status, lastEventAt: 0 };
+    this.subscriptions.set(razorpaySubscriptionId, rec);
+    return { ...rec };
+  }
+
+  savePendingOrder({ userId, planCode, razorpayOrderId, amountPaise, currency, receipt }) {
+    const rec = { userId, planCode, razorpayOrderId, amountPaise, currency, receipt, status: 'created' };
+    this.orders.set(razorpayOrderId, rec);
+    return { ...rec };
+  }
+
+  findOwnedSubscription(userId, razorpaySubscriptionId) {
+    const rec = this.subscriptions.get(razorpaySubscriptionId);
+    if (!rec || rec.userId !== userId) return null;
+    return rec;
+  }
+
+  findOwnedOrder(userId, razorpayOrderId) {
+    const rec = this.orders.get(razorpayOrderId);
+    if (!rec || rec.userId !== userId) return null;
+    return rec;
+  }
+
+  markCheckoutVerified({ razorpaySubscriptionId, razorpayPaymentId, status }) {
+    const rec = this.subscriptions.get(razorpaySubscriptionId);
+    rec.status = status;
+    this.transactions.set(razorpayPaymentId, { userId: rec.userId, status: 'captured', razorpayPaymentId });
+    return { ...rec };
+  }
+
+  markOrderPaid({ razorpayOrderId, razorpayPaymentId }) {
+    const rec = this.orders.get(razorpayOrderId);
+    rec.status = 'paid';
+    this.transactions.set(razorpayPaymentId, { userId: rec.userId, status: 'captured', razorpayPaymentId });
+    return { ...rec };
+  }
+}
+
+async function handleRazorpayWebhook({
+  rawBodyBuffer,
+  signatureHeader,
+  eventIdHeader,
+  webhookSecret,
+  previousWebhookSecret,
+  rotationUntilIso,
+  store,
+  entitlementStore,
+  nowMs = Date.now()
+}) {
+  const { secretSlot } = verifyWebhookRawSignature({
+    rawBodyBuffer,
+    signatureHeader,
+    webhookSecret,
+    previousWebhookSecret,
+    rotationUntilIso,
+    nowMs
+  });
+
+  const payload = JSON.parse(rawBodyBuffer.toString('utf8'));
+  const eventId = eventIdHeader || payload.event_id || crypto.createHash('sha256').update(rawBodyBuffer).digest('hex');
+
+  if (store.inbox.has(eventId)) {
+    return { status: 'ignored_duplicate', eventId, secretSlot };
+  }
+
+  const payloadSha = crypto.createHash('sha256').update(rawBodyBuffer).digest('hex');
+  store.inbox.set(eventId, { eventId, eventType: payload.event, payloadSha, secretSlot, receivedAt: nowMs });
+
+  const subEntity = payload?.payload?.subscription?.entity;
+  const payEntity = payload?.payload?.payment?.entity;
+  const eventTs = Number(payload.created_at || 0);
+
+  if (subEntity?.id && store.subscriptions.has(subEntity.id)) {
+    const rec = store.subscriptions.get(subEntity.id);
+    const eventMap = {
+      'subscription.authenticated': 'authenticated',
+      'subscription.activated': 'active',
+      'subscription.charged': 'active',
+      'subscription.pending': 'grace_period',
+      'subscription.halted': 'halted',
+      'subscription.cancelled': 'cancelled',
+      'subscription.completed': 'completed'
+    };
+    const nextState = eventMap[payload.event];
+    if (nextState) {
+      const currentRank = SUBSCRIPTION_STATE_RANK[rec.status] || 0;
+      const nextRank = SUBSCRIPTION_STATE_RANK[nextState] || 0;
+      const allowsUpdate = eventTs >= rec.lastEventAt && (nextRank >= currentRank || nextState === 'active');
+      if (allowsUpdate) {
+        rec.status = nextState;
+        rec.lastEventAt = eventTs;
+        if (entitlementStore) {
+          entitlementStore.setUserPlan(rec.userId, rec.planCode, nextState);
+        }
+      }
+    }
+  }
+
+  if (payload.event === 'payment.failed' && payEntity?.id) {
+    store.transactions.set(payEntity.id, { status: 'failed', razorpayPaymentId: payEntity.id });
+  } else if (payload.event === 'refund.processed' && payload?.payload?.refund?.entity?.id) {
+    const ref = payload.payload.refund.entity;
+    store.refunds.set(ref.id, { refundId: ref.id, paymentId: ref.payment_id, amountPaise: ref.amount, status: 'processed' });
+  }
+
+  return { status: 'processed', eventId, eventType: payload.event, secretSlot };
+}
+
+/**
+ * Restricted internal/admin reconciliation runner. Ordinary users receive 403 Forbidden.
+ */
+async function runPaymentReconciliation({ actor, billingStore, gateway }) {
+  if (!actor || (actor.role !== 'admin' && actor.role !== 'internal_worker')) {
+    throw new ForbiddenError('Payment reconciliation is restricted to authorized administrators and internal workers.');
+  }
+  const reconciled = [];
+  for (const order of billingStore.orders.values()) {
+    if (order.status === 'created') {
+      const latest = gateway.fetchOrder ? await gateway.fetchOrder(order.razorpayOrderId) : null;
+      if (latest && latest.status === 'paid') {
+        order.status = 'paid';
+        reconciled.push({ kind: 'order', id: order.razorpayOrderId, status: 'paid' });
+      }
+    }
+  }
+  return { reconciledCount: reconciled.length, reconciled };
+}
+
+module.exports = {
+  SUBSCRIPTION_STATE_RANK,
+  verifyWebhookRawSignature,
+  InMemoryBillingStore,
+  handleRazorpayWebhook,
+  runPaymentReconciliation
+};

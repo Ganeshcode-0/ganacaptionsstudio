@@ -1,0 +1,43 @@
+-- Rollback for 002_rls_policies.sql
+
+DROP POLICY IF EXISTS audit_logs_deny_client ON audit_logs;
+DROP POLICY IF EXISTS webhook_inbox_deny_client ON webhook_event_inbox;
+DROP POLICY IF EXISTS monthly_usage_select_own ON monthly_usage_counters;
+DROP POLICY IF EXISTS usage_ledger_select_own ON usage_ledger;
+DROP POLICY IF EXISTS refund_records_select_own ON refund_records;
+DROP POLICY IF EXISTS payment_tx_select_own ON payment_transactions;
+DROP POLICY IF EXISTS payment_orders_select_own ON payment_orders;
+DROP POLICY IF EXISTS customer_subs_select_own ON customer_subscriptions;
+DROP POLICY IF EXISTS notifications_update_own ON notifications;
+DROP POLICY IF EXISTS notifications_select_own ON notifications;
+DROP POLICY IF EXISTS export_jobs_select_own ON export_jobs;
+DROP POLICY IF EXISTS ai_jobs_select_own ON ai_jobs;
+DROP POLICY IF EXISTS project_versions_owner_all ON project_versions;
+DROP POLICY IF EXISTS captions_owner_all ON captions;
+DROP POLICY IF EXISTS media_assets_owner_all ON media_assets;
+DROP POLICY IF EXISTS projects_owner_all ON projects;
+DROP POLICY IF EXISTS brand_kits_owner_all ON brand_kits;
+DROP POLICY IF EXISTS plans_select_active ON subscription_plans;
+DROP POLICY IF EXISTS templates_select_active ON templates;
+DROP POLICY IF EXISTS profiles_update_own ON profiles;
+DROP POLICY IF EXISTS profiles_select_own ON profiles;
+
+ALTER TABLE profiles DISABLE ROW LEVEL SECURITY;
+ALTER TABLE templates DISABLE ROW LEVEL SECURITY;
+ALTER TABLE brand_kits DISABLE ROW LEVEL SECURITY;
+ALTER TABLE projects DISABLE ROW LEVEL SECURITY;
+ALTER TABLE media_assets DISABLE ROW LEVEL SECURITY;
+ALTER TABLE captions DISABLE ROW LEVEL SECURITY;
+ALTER TABLE project_versions DISABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_jobs DISABLE ROW LEVEL SECURITY;
+ALTER TABLE export_jobs DISABLE ROW LEVEL SECURITY;
+ALTER TABLE notifications DISABLE ROW LEVEL SECURITY;
+ALTER TABLE subscription_plans DISABLE ROW LEVEL SECURITY;
+ALTER TABLE customer_subscriptions DISABLE ROW LEVEL SECURITY;
+ALTER TABLE payment_orders DISABLE ROW LEVEL SECURITY;
+ALTER TABLE payment_transactions DISABLE ROW LEVEL SECURITY;
+ALTER TABLE refund_records DISABLE ROW LEVEL SECURITY;
+ALTER TABLE webhook_event_inbox DISABLE ROW LEVEL SECURITY;
+ALTER TABLE usage_ledger DISABLE ROW LEVEL SECURITY;
+ALTER TABLE monthly_usage_counters DISABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_logs DISABLE ROW LEVEL SECURITY;

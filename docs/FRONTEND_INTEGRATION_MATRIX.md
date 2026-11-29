@@ -1,0 +1,15 @@
+# GANA CAPTIONS STUDIO — FRONTEND INTEGRATION MATRIX
+
+Preserves existing browser `IndexedDB` + `localStorage` editor workflow (`js/db.js`, `js/store.js`, `js/editor.js`, `js/export.js`) while incrementally migrating capabilities to backend SaaS APIs across Batches A–M.
+
+| Frontend Module / Feature | Current Client Behavior (`origin/master` + PR #5) | Target Backend Module / Route | Required Frontend Migration Path |
+| :--- | :--- | :--- | :--- |
+| **Projects (`js/store.js`, `js/db.js`)** | Stored locally in `localStorage` + `IndexedDB` | `PostgresProjectRepository` / `GET,POST,PATCH,DELETE /api/projects*` | Keep `IndexedDB` as fast offline cache/recovery; sync snapshots + versions asynchronously once logged in. |
+| **Media Upload (`js/app.js`, `js/audio-extractor.js`)** | Sends raw video bytes directly to `POST /api/transcribe` with hardcoded `audio/wav` header | `R2StorageAdapter` / `POST /api/media/upload-url` + `complete-upload` | Fix `Content-Type` header for dev; in cloud mode, upload chunks directly browser -> R2 signed URL, then call `complete-upload`. |
+| **Transcription (`js/transcription.js`)** | Calls `/api/transcribe`; client normalizer synthesizes missing word timings | `ProviderRegistry` -> `ai_jobs` (`POST /api/transcription`, poll `/api/jobs/:id`) | Surface `timing_source` (`asr_word` vs `estimated`) transparently; move long videos to job polling. |
+| **Translation (`js/transcription.js`)** | Calls synchronous `/api/translate` | `GeminiProvider.translate` -> `POST /api/translation` / async `ai_jobs` | Add quota badge + request validation; preserve `textTelugu`, `textTenglish`, `textEnglish` across edits. |
+| **Caption Edit & Timeline (`js/editor.js`, `js/timeline.js`, `js/transliteration.js`)** | `rechunkCaptions` drops `textTelugu`; `opacity: 100` vs `0..1` bug; synthetic waveform | `/api/projects/:id/captions` | Fix `opacity` scale & Telugu preservation in Batch E; save edited tracks cleanly to PostgreSQL `captions`. |
+| **Templates & Brand Kits (`js/templates.js`)** | `5` JSON spec templates + hardcoded `gana_hormozi_bold` | `/api/templates`, `/api/brand-kits` (`subscription_plans` tier checks) | Fetch server template tiers & brand kits cleanly while keeping built-in presets available offline. |
+| **Export (`js/export.js`)** | Client Canvas + 1x `MediaRecorder` (`webm` preferred) | `BackgroundWorker` export job (`export_jobs`) + R2 signed download | Fix client preview/export template parity first (Batch F); add background server FFmpeg export queue in Batch K/I. |
+| **Settings & Keys (`js/app.js`)** | Settings modal writes keys to `/api/save-config`; only Gemini & Sarvam have test buttons | Local dev only: hardened `/api/save-config`; SaaS mode: `/api/users/me` | Gate settings key modal behind local-dev mode only; replace with Account/Auth modal in SaaS mode. |
+| **Usage & Billing** | Not implemented in frontend | `EntitlementService` + `Razorpay` (`/api/plans`, `/api/billing/*`) | Add Pricing page, Razorpay Checkout modal, `/api/billing/verify` handler, usage meter, and billing history view after Batches J/K. |

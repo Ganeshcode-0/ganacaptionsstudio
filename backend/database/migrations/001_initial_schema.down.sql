@@ -1,0 +1,25 @@
+-- Safe rollback for 001_initial_schema.sql
+
+ALTER TABLE IF EXISTS brand_kits DROP CONSTRAINT IF EXISTS fk_brand_kits_logo_asset;
+
+DROP TABLE IF EXISTS audit_logs CASCADE;
+DROP TABLE IF EXISTS monthly_usage_counters CASCADE;
+DROP TABLE IF EXISTS usage_ledger CASCADE;
+DROP TABLE IF EXISTS webhook_event_inbox CASCADE;
+DROP TABLE IF EXISTS refund_records CASCADE;
+DROP TABLE IF EXISTS payment_transactions CASCADE;
+DROP TABLE IF EXISTS payment_orders CASCADE;
+DROP TABLE IF EXISTS customer_subscriptions CASCADE;
+DROP TABLE IF EXISTS subscription_plans CASCADE;
+DROP TABLE IF EXISTS notifications CASCADE;
+DROP TABLE IF EXISTS export_jobs CASCADE;
+DROP TABLE IF EXISTS ai_jobs CASCADE;
+DROP TABLE IF EXISTS project_versions CASCADE;
+DROP TABLE IF EXISTS captions CASCADE;
+DROP TABLE IF EXISTS media_assets CASCADE;
+DROP TABLE IF EXISTS projects CASCADE;
+DROP TABLE IF EXISTS brand_kits CASCADE;
+DROP TABLE IF EXISTS templates CASCADE;
+DROP TABLE IF EXISTS profiles CASCADE;
+
+DROP FUNCTION IF EXISTS set_updated_at();
