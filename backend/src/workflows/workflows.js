@@ -4,7 +4,7 @@
  * Demonstrates and enforces strict architectural separation between:
  *   1. Workflow A: Caption Studio (Caption editing, styling, multilingual, export; preserves source duration)
  *   2. Workflow B: AI Rough Cut Studio (Independent workspace, silence/filler cut decisions, EDL generation, accept/reject)
- *   3. Workflow C: NLE Bridge (File exchange for external NLEs: FCPXML, CMX3600 EDL, Premiere CSV, SRT, VTT; does not own rough-cut decisions)
+ *   3. Workflow C: NLE Bridge (File exchange for external NLEs: FCPXML, CMX3600 EDL, Premiere Markers CSV, SRT, VTT; does not own rough-cut decisions)
  *
  * ISOLATION GUARANTEE:
  *   - Operations in Workflow A never mutate Workflow B.
@@ -49,19 +49,40 @@ class CaptionStudioService {
 
 class RoughCutStudioService {
   constructor(options = {}) {
-    this.roughCutProjects = new Map(); // Keyed by projectId
+    this.roughCutProjects = new Map(); // In-memory cache keyed by projectId
     this.projectRepo = options.projectRepo;
+    this.mediaTools = options.mediaTools;
   }
 
   /**
-   * Analyzes audio/video timeline non-destructively to identify silence, pauses,
-   * or filler words and creates proposed cut segments.
+   * Creates a new rough-cut project, persisted in the project repository.
    */
   async createRoughCutProject(userId, { sourceMediaId, sourceDurationSec, title = 'Rough Cut Project' }) {
     if (!sourceDurationSec || sourceDurationSec <= 0) {
       throw new ValidationError('Valid sourceDurationSec > 0 is required.');
     }
-    const id = crypto.randomUUID();
+
+    let id = crypto.randomUUID();
+    let createdAt = new Date().toISOString();
+    let updatedAt = createdAt;
+
+    if (this.projectRepo && typeof this.projectRepo.createProject === 'function') {
+      const repoProject = await this.projectRepo.createProject(userId, {
+        title,
+        language: 'auto',
+        editorState: {
+          workflowType: 'rough_cut',
+          sourceMediaId,
+          sourceDurationSec,
+          status: 'analyzed',
+          proposedCuts: []
+        }
+      });
+      id = repoProject.id;
+      createdAt = repoProject.createdAt || createdAt;
+      updatedAt = repoProject.updatedAt || updatedAt;
+    }
+
     const project = {
       id,
       workflowType: 'rough_cut',
@@ -71,46 +92,155 @@ class RoughCutStudioService {
       sourceDurationSec,
       status: 'analyzed',
       proposedCuts: [],
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      createdAt,
+      updatedAt
     };
     this.roughCutProjects.set(id, project);
     return project;
   }
 
   /**
-   * Generates candidate silence cuts based on silence threshold ranges.
+   * Retrieves an owned rough-cut project, resolving from repository if not in memory.
    */
-  async detectSilenceCuts(userId, roughCutId, silenceRanges = []) {
-    const project = this.getOwnedProject(userId, roughCutId);
-    const cuts = silenceRanges.map((range, index) => ({
-      cutId: `cut_${index + 1}_${crypto.randomUUID().slice(0, 6)}`,
-      startSec: Math.max(0, Number(range.startSec) || 0),
-      endSec: Math.min(project.sourceDurationSec, Number(range.endSec) || 0),
-      durationSec: Math.max(0, (Number(range.endSec) || 0) - (Number(range.startSec) || 0)),
-      reason: range.reason || 'silence_pause',
-      accepted: false // Default to unaccepted (user must review & accept/reject)
-    }));
+  async getOwnedProject(userId, roughCutId) {
+    let project = this.roughCutProjects.get(roughCutId);
+    if (!project && this.projectRepo && typeof this.projectRepo.getOwnedProject === 'function') {
+      const repoProject = await this.projectRepo.getOwnedProject(userId, roughCutId);
+      if (repoProject) {
+        const state = repoProject.editorState || {};
+        project = {
+          id: repoProject.id,
+          workflowType: state.workflowType || 'rough_cut',
+          userId: repoProject.userId || userId,
+          title: repoProject.title,
+          sourceMediaId: state.sourceMediaId || null,
+          sourceDurationSec: state.sourceDurationSec || 0,
+          status: state.status || 'analyzed',
+          proposedCuts: state.proposedCuts || [],
+          createdAt: repoProject.createdAt || new Date().toISOString(),
+          updatedAt: repoProject.updatedAt || new Date().toISOString()
+        };
+        this.roughCutProjects.set(repoProject.id, project);
+      }
+    }
 
-    project.proposedCuts = cuts;
-    project.updatedAt = new Date().toISOString();
+    if (!project) throw new NotFoundError('Rough cut project not found.');
+    if (project.userId !== userId) throw new ForbiddenError('Cannot access another user rough cut project.');
     return project;
   }
 
   /**
+   * Synchronous accessor for in-memory / preloaded projects (e.g. for synchronous format calls).
+   */
+  _getProjectSync(userId, roughCutId) {
+    const project = this.roughCutProjects.get(roughCutId);
+    if (!project) throw new NotFoundError('Rough cut project not found in active session.');
+    if (project.userId !== userId) throw new ForbiddenError('Cannot access another user rough cut project.');
+    return project;
+  }
+
+  /**
+   * Generates candidate silence cuts based on silence threshold ranges.
+   * Enforces strict validation: positive start, valid end, bounded by sourceDurationSec.
+   * Cuts remain unaccepted by default until reviewed.
+   */
+  async detectSilenceCuts(userId, roughCutId, silenceRanges = []) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    if (!Array.isArray(silenceRanges)) {
+      throw new ValidationError('silenceRanges must be an array.');
+    }
+
+    const cuts = silenceRanges.map((range, index) => {
+      const startSec = Number(range.startSec);
+      const endSec = Number(range.endSec);
+
+      if (Number.isNaN(startSec) || Number.isNaN(endSec)) {
+        throw new ValidationError(`Cut range at index ${index} must have numeric startSec and endSec.`);
+      }
+      if (startSec < 0) {
+        throw new ValidationError(`Cut startSec (${startSec}) cannot be negative.`);
+      }
+      if (endSec <= startSec) {
+        throw new ValidationError(`Cut endSec (${endSec}) must be greater than startSec (${startSec}).`);
+      }
+      if (endSec > project.sourceDurationSec) {
+        throw new ValidationError(`Cut endSec (${endSec}) cannot exceed sourceDurationSec (${project.sourceDurationSec}).`);
+      }
+
+      const durationSec = Math.round((endSec - startSec) * 1000) / 1000;
+      return {
+        cutId: `cut_${index + 1}_${crypto.randomUUID().slice(0, 6)}`,
+        startSec: Math.round(startSec * 1000) / 1000,
+        endSec: Math.round(endSec * 1000) / 1000,
+        durationSec,
+        reason: range.reason || 'silence_pause',
+        accepted: false // Default to unaccepted (user must review & accept/reject)
+      };
+    });
+
+    project.proposedCuts = cuts;
+    project.updatedAt = new Date().toISOString();
+
+    if (this.projectRepo && typeof this.projectRepo.updateOwnedProject === 'function') {
+      await this.projectRepo.updateOwnedProject(userId, project.id, {
+        editorState: {
+          workflowType: 'rough_cut',
+          sourceMediaId: project.sourceMediaId,
+          sourceDurationSec: project.sourceDurationSec,
+          status: 'analyzed',
+          proposedCuts: project.proposedCuts
+        }
+      });
+    }
+
+    return project;
+  }
+
+  /**
+   * Performs real media silence analysis using FFmpeg silencedetect.
+   * Runs non-destructively against the media input and generates proposed cuts.
+   */
+  async analyzeMediaSilence(userId, roughCutId, mediaInput, options = {}) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    if (!this.mediaTools || typeof this.mediaTools.detectSilence !== 'function') {
+      throw new ValidationError('FFmpeg media pipeline is not configured for rough-cut silence detection.');
+    }
+
+    const detected = await this.mediaTools.detectSilence(mediaInput, {
+      ...options,
+      sourceDurationSec: project.sourceDurationSec
+    });
+
+    return this.detectSilenceCuts(userId, roughCutId, detected);
+  }
+
+  /**
    * Allows user to accept or reject an individual cut.
+   * Persists decision in project repository.
    */
   async reviewCut(userId, roughCutId, cutId, { accepted }) {
     if (typeof accepted !== 'boolean') {
       throw new ValidationError('Decision "accepted" must be a boolean.');
     }
-    const project = this.getOwnedProject(userId, roughCutId);
+    const project = await this.getOwnedProject(userId, roughCutId);
     const cut = project.proposedCuts.find(c => c.cutId === cutId);
     if (!cut) throw new NotFoundError(`Cut "${cutId}" not found in rough cut project.`);
 
     cut.accepted = accepted;
     cut.reviewedAt = new Date().toISOString();
     project.updatedAt = new Date().toISOString();
+
+    if (this.projectRepo && typeof this.projectRepo.updateOwnedProject === 'function') {
+      await this.projectRepo.updateOwnedProject(userId, project.id, {
+        editorState: {
+          workflowType: 'rough_cut',
+          sourceMediaId: project.sourceMediaId,
+          sourceDurationSec: project.sourceDurationSec,
+          status: 'reviewed',
+          proposedCuts: project.proposedCuts
+        }
+      });
+    }
 
     return {
       cutId,
@@ -121,21 +251,49 @@ class RoughCutStudioService {
   }
 
   /**
-   * Calculates the resulting video duration if all currently accepted cuts are applied.
+   * Calculates the resulting video duration using interval union merge.
+   * Prevents double-counting overlapping or duplicate cut ranges.
    */
   calculateEditedDuration(project) {
-    const totalCutSec = project.proposedCuts
+    const acceptedCuts = (project.proposedCuts || [])
       .filter(c => c.accepted)
-      .reduce((sum, c) => sum + c.durationSec, 0);
-    return Math.max(0, project.sourceDurationSec - totalCutSec);
+      .map(c => ({
+        start: Math.max(0, Number(c.startSec) || 0),
+        end: Math.min(project.sourceDurationSec, Number(c.endSec) || 0)
+      }))
+      .filter(c => c.end > c.start)
+      .sort((a, b) => a.start - b.start);
+
+    if (acceptedCuts.length === 0) {
+      return project.sourceDurationSec;
+    }
+
+    // Standard interval union algorithm
+    const merged = [];
+    let current = { start: acceptedCuts[0].start, end: acceptedCuts[0].end };
+
+    for (let i = 1; i < acceptedCuts.length; i++) {
+      const next = acceptedCuts[i];
+      if (next.start <= current.end) {
+        current.end = Math.max(current.end, next.end);
+      } else {
+        merged.push(current);
+        current = { start: next.start, end: next.end };
+      }
+    }
+    merged.push(current);
+
+    const totalCutSec = merged.reduce((sum, int) => sum + (int.end - int.start), 0);
+    const editedDuration = Math.max(0, project.sourceDurationSec - totalCutSec);
+    return Math.round(editedDuration * 1000) / 1000;
   }
 
   /**
    * Generates a non-destructive CMX 3600 / EDL structure representing the accepted cuts.
    */
   generateEdl(userId, roughCutId) {
-    const project = this.getOwnedProject(userId, roughCutId);
-    const acceptedCuts = project.proposedCuts.filter(c => c.accepted);
+    const project = this.roughCutProjects.get(roughCutId) || this._getProjectSync(userId, roughCutId);
+    const acceptedCuts = (project.proposedCuts || []).filter(c => c.accepted);
 
     return {
       edlType: 'CMX_3600_EDL',
@@ -162,7 +320,7 @@ class RoughCutStudioService {
    * Does NOT alter or merge the rough cut project.
    */
   async promoteToCaptionStudioProject(userId, roughCutId, { newTitle } = {}) {
-    const roughProject = this.getOwnedProject(userId, roughCutId);
+    const roughProject = await this.getOwnedProject(userId, roughCutId);
     if (!this.projectRepo) {
       throw new Error('Project repository is required for promotion.');
     }
@@ -187,37 +345,29 @@ class RoughCutStudioService {
       sourceRoughCutId: roughProject.id
     };
   }
-
-  getOwnedProject(userId, roughCutId) {
-    const project = this.roughCutProjects.get(roughCutId);
-    if (!project) throw new NotFoundError('Rough cut project not found.');
-    if (project.userId !== userId) throw new ForbiddenError('Cannot access another user rough cut project.');
-    return project;
-  }
 }
 
 // ─── WORKFLOW C: NLE BRIDGE SERVICE ──────────────────────────────────────────
 
 class NleBridgeService {
   /**
-   * Formats caption cues into standard NLE exchange formats.
-   * NOTE: These are standard interchange files (FCPXML, EDL, CSV, SRT, VTT),
-   * NOT proprietary live desktop plugins.
+   * Formats caption cues into standard NLE caption interchange formats (SRT, VTT, FCPXML, Premiere Marker CSV).
+   * Note: These are standard text interchange files, NOT proprietary desktop plugins.
    */
-  static formatCaptions(format, captions = [], options = {}) {
+  static exportCaptions(format, captions = [], options = {}) {
     const norm = (format || '').toLowerCase().trim();
+
+    if (norm === 'cmx3600' || norm === 'cmx3600_edl' || norm === 'edl') {
+      throw new ValidationError('CMX 3600 EDL is an edit decision format for rough cuts, not a caption format. Use NleBridgeService.exportEdl() instead.');
+    }
 
     switch (norm) {
       case 'fcpxml':
       case 'fcp_xml':
         return NleBridgeService.toFcpxml(captions, options);
 
-      case 'cmx3600':
-      case 'cmx3600_edl':
-      case 'edl':
-        return NleBridgeService.toCmx3600Edl(captions, options);
-
       case 'premiere_csv':
+      case 'premiere_marker_csv':
       case 'premiere_markers':
         return NleBridgeService.toPremiereMarkerCsv(captions, options);
 
@@ -228,8 +378,27 @@ class NleBridgeService {
         return NleBridgeService.toVtt(captions);
 
       default:
-        throw new ValidationError(`Unsupported NLE export format "${format}". Supported: fcpxml, cmx3600_edl, premiere_csv, srt, vtt.`);
+        throw new ValidationError(`Unsupported caption export format "${format}". Supported: fcpxml, premiere_marker_csv, srt, vtt.`);
     }
+  }
+
+  /**
+   * Backward-compatible alias for formatCaptions.
+   * If format is cmx3600, delegates to exportEdl for backwards compatibility.
+   */
+  static formatCaptions(format, data = [], options = {}) {
+    const norm = (format || '').toLowerCase().trim();
+    if (norm === 'cmx3600' || norm === 'cmx3600_edl' || norm === 'edl') {
+      return NleBridgeService.exportEdl(data, options);
+    }
+    return NleBridgeService.exportCaptions(format, data, options);
+  }
+
+  /**
+   * Generates CMX 3600 EDL representing timeline cut decisions.
+   */
+  static exportEdl(cuts = [], options = {}) {
+    return NleBridgeService.toCmx3600Edl(cuts, options);
   }
 
   static toSrt(captions) {
@@ -266,6 +435,10 @@ class NleBridgeService {
     return `WEBVTT\n\n${cues}\n`;
   }
 
+  /**
+   * Generates a Premiere Pro Marker CSV.
+   * NOTE: This produces timeline comment markers (CSV), NOT native closed caption tracks.
+   */
   static toPremiereMarkerCsv(captions) {
     const header = 'Marker Name,Description,In,Out,Duration,Marker Type';
     const rows = captions.map((c, i) => {
@@ -311,9 +484,9 @@ class NleBridgeService {
            `</fcpxml>\n`;
   }
 
-  static toCmx3600Edl(captions, options = {}) {
-    const title = (options.title || 'GANA_CAPTIONS').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 32);
-    const fps = 30;
+  static toCmx3600Edl(events = [], options = {}) {
+    const title = (options.title || 'GANA_CUTS').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 32);
+    const fps = options.fps || 30;
 
     const toTimecode = (sec) => {
       const totalFrames = Math.round((Number(sec) || 0) * fps);
@@ -327,14 +500,14 @@ class NleBridgeService {
 
     const lines = [`TITLE: ${title}`, 'FCM: NON-DROP FRAME', ''];
 
-    captions.forEach((c, idx) => {
+    events.forEach((item, idx) => {
       const eventNum = (idx + 1).toString().padStart(3, '0');
-      const inTc = toTimecode(c.startSec || c.start || 0);
-      const outTc = toTimecode(c.endSec || c.end || 0);
-      const text = c.text || c.content || '';
+      const inTc = toTimecode(item.startSec || item.start || item.sourceIn || 0);
+      const outTc = toTimecode(item.endSec || item.end || item.sourceOut || 0);
+      const comment = item.text || item.reason || item.cutId || '';
       lines.push(`${eventNum}  AX       V     C        ${inTc} ${outTc} ${inTc} ${outTc}`);
-      lines.push(`* FROM CLIP NAME: SUBTITLE`);
-      lines.push(`* COMMENT: ${text}`);
+      lines.push(`* FROM CLIP NAME: ${options.clipName || 'SOURCE'}`);
+      if (comment) lines.push(`* COMMENT: ${comment}`);
       lines.push('');
     });
 

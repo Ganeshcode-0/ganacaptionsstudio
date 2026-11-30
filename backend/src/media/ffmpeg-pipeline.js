@@ -502,6 +502,101 @@ async function renderExport(payload, options = {}) {
   }
 }
 
+// ─── Silence Detection (silencedetect) ────────────────────────────────────────
+
+/**
+ * Detects silence periods in media using FFmpeg's silencedetect audio filter.
+ *
+ * @param {string|Buffer|object} input File path, Buffer, or storage object descriptor
+ * @param {object} options
+ * @param {number} [options.noiseThresholdDb=-30] Silence noise threshold in dB
+ * @param {number} [options.minDurationSec=0.5] Minimum silence duration in seconds
+ * @param {AbortSignal} [options.signal] Abort signal for cancellation
+ * @param {object} [options.storage] Storage adapter for resolving objectKeys
+ * @param {number} [options.sourceDurationSec] Total source duration in seconds
+ * @param {number} [options.timeoutMs=60000] Subprocess timeout in ms
+ * @returns {Promise<Array<{startSec: number, endSec: number, durationSec: number, reason: string, confidence: number}>>}
+ */
+async function detectSilence(input, options = {}) {
+  const {
+    noiseThresholdDb = -30,
+    minDurationSec = 0.5,
+    signal,
+    storage,
+    sourceDurationSec,
+    timeoutMs = 60_000
+  } = options;
+
+  const bins = detectBinaries();
+  let staged = null;
+
+  try {
+    staged = await stageInputToDisk(input, storage);
+
+    // Run ffmpeg silencedetect filter; output to null sink
+    const args = [
+      '-y',
+      '-i', staged.filePath,
+      '-af', `silencedetect=noise=${noiseThresholdDb}dB:d=${minDurationSec}`,
+      '-f', 'null',
+      '-'
+    ];
+
+    const result = await runCommand(bins.ffmpeg, args, { signal, timeoutMs });
+    const stderr = result.stderr || '';
+
+    const lines = stderr.split(/\r?\n/);
+    const cuts = [];
+    let currentStart = null;
+
+    for (const line of lines) {
+      const startMatch = line.match(/silence_start:\s*([0-9]+(?:\.[0-9]+)?)/);
+      if (startMatch) {
+        currentStart = parseFloat(startMatch[1]);
+        continue;
+      }
+
+      const endMatch = line.match(/silence_end:\s*([0-9]+(?:\.[0-9]+)?)(?:\s*\|\s*silence_duration:\s*([0-9]+(?:\.[0-9]+)?))?/);
+      if (endMatch && currentStart !== null) {
+        const endSec = parseFloat(endMatch[1]);
+        const durSec = endMatch[2] ? parseFloat(endMatch[2]) : Math.max(0, endSec - currentStart);
+        const roundedStart = Math.round(currentStart * 1000) / 1000;
+        const roundedEnd = Math.round(endSec * 1000) / 1000;
+        const roundedDur = Math.round(durSec * 1000) / 1000;
+
+        if (roundedEnd > roundedStart) {
+          cuts.push({
+            startSec: roundedStart,
+            endSec: roundedEnd,
+            durationSec: roundedDur,
+            reason: 'silence_pause',
+            confidence: 0.95
+          });
+        }
+        currentStart = null;
+      }
+    }
+
+    if (currentStart !== null && typeof sourceDurationSec === 'number' && sourceDurationSec > currentStart) {
+      const roundedStart = Math.round(currentStart * 1000) / 1000;
+      const roundedEnd = Math.round(sourceDurationSec * 1000) / 1000;
+      cuts.push({
+        startSec: roundedStart,
+        endSec: roundedEnd,
+        durationSec: Math.round((roundedEnd - roundedStart) * 1000) / 1000,
+        reason: 'silence_pause',
+        confidence: 0.95
+      });
+    }
+
+    return cuts;
+  } finally {
+    if (staged && staged.isTemp) {
+      await safeUnlink(staged.filePath);
+    }
+  }
+}
+
 // ─── Module Exports ────────────────────────────────────────────────────────────
 
 module.exports = {
@@ -515,5 +610,6 @@ module.exports = {
   safeUnlink,
   probeMedia,
   extractAudio,
-  renderExport
+  renderExport,
+  detectSilence
 };

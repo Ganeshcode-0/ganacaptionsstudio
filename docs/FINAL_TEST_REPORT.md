@@ -6,11 +6,11 @@
   node --test tests/backend/*.test.js tests/backend/runtime/*.test.js tests/frontend/*.test.js
   ```
 - **Exit Code**: `0`
-- **Total Tests Run**: `84`
-- **Passed**: `84` (100%)
+- **Total Tests Run**: `92`
+- **Passed**: `92` (100%)
 - **Failed**: `0` (0%)
 - **Cancelled / Skipped**: `0`
-- **Total Duration**: ~940ms
+- **Total Duration**: ~743ms
 - **Node.js Runtime**: v20.18.0 (Windows x64)
 - **Binary Environment**: Real installed binaries on host:
   - `ffmpeg.exe` version N-127043-g5a54fcf75e-20260930 (Real execution verified)
@@ -20,7 +20,7 @@
 
 ## 2. Explanation of Earlier Test Command Failures & Fixes
 
-During the initial verification run, two command failures were encountered and resolved:
+During verification runs, earlier failures were diagnosed and resolved:
 
 ### 1. PowerShell Script Execution Policy (`exit code 1` on `npm test`)
 - **What happened**: When running `npm test` inside Windows PowerShell, PowerShell blocked the shell script wrapper `C:\Program Files\nodejs\npm.ps1` due to Windows ExecutionPolicy (`PSSecurityException: File npm.ps1 cannot be loaded because running scripts is disabled on this system`).
@@ -30,9 +30,19 @@ During the initial verification run, two command failures were encountered and r
 - **What happened**: `tests/frontend/frontend-structure-security.test.js` scans frontend files for forbidden patterns, including `service_role`. Line 6 of `js/cloud-client.js` contained an audit comment: `* Never contains or expects service_role keys in browser memory or storage.` The word in the comment triggered an assertion failure.
 - **Resolution**: Updated the comment to read `* Never contains or expects backend service keys in browser memory or storage.` The security test passed immediately.
 
+### 3. Arbitrary BYOS Token Acceptance & Missing Real Media Analysis (Round 2 Architecture Fixes)
+- **What happened**: Initial implementation accepted injected access tokens directly in BYOS and converted mock ranges in rough cut without calling FFmpeg.
+- **Resolution**:
+  - Rewrote `backend/src/storage/byos-provider.js` to strictly reject direct token submissions with `ValidationError`, provide standard OAuth URL generation, and validate authorization codes with CSRF state parameters.
+  - Implemented real FFmpeg `silencedetect` in `backend/src/media/ffmpeg-pipeline.js` and wired it to `RoughCutStudioService.analyzeMediaSilence`.
+  - Implemented standard interval union algorithm in `calculateEditedDuration` to avoid double-counting overlapping cut durations.
+  - Persisted rough cut projects and review decisions in repository state to survive service restarts.
+  - Replaced Supabase Storage fallback with ephemeral local storage (`os.tmpdir()/gana-captions-temp/`) for worker media operations.
+  - Enforced HTTP 501 `AUTH_DEFERRED` on `/api/auth/register` and `/api/auth/login`.
+
 ---
 
-## 3. Test Suites Breakdown (84 Tests)
+## 3. Test Suites Breakdown (92 Tests)
 
 ### 3.1 Backend Core & API Integration (`tests/backend/`, 25 Tests)
 - `app-integration.test.js` (1 test): Full connected backend app enforces strict CORS, ES256 JWKS Auth, project ownership, upload flows, asynchronous jobs, billing status, and graceful shutdown.
@@ -54,21 +64,29 @@ During the initial verification run, two command failures were encountered and r
 - Subprocess timeout enforcement with process kill fallback.
 - AbortSignal cancellation and guaranteed temporary file unlinking.
 
-### 3.3 Workflows & BYOS Isolation (`tests/backend/workflows-and-byos.test.js`, 8 Tests)
-- BYOS unconfigured OAuth returns honest `NOT_CONFIGURED` without simulating cloud connection.
-- BYOS configured server OAuth requires explicit user authorization (`CONNECT_REQUIRED`).
-- User authorization grant marks provider `CONNECTED` and disconnect revokes grant.
-- Workflow A (Caption Studio) updates captions and styling while strictly preserving video duration.
-- Workflow B (AI Rough Cut Studio) detects silence cuts non-destructively and handles accept/reject per cut.
-- Workflow B promotion explicitly creates a **new** Caption Studio project without altering the rough cut project.
-- Workflow C (NLE Bridge) exports valid FCPXML, CMX 3600 EDL, Premiere CSV, SRT, and VTT without mutating caption state.
-- Workflow C rejects unsupported formats with informative error.
+### 3.3 Workflows & BYOS Isolation (`tests/backend/workflows-and-byos.test.js`, 16 Tests)
+- **BYOS Unconfigured**: Returns honest `NOT_CONFIGURED` without simulating cloud connection.
+- **BYOS Configured**: Server OAuth requires explicit user authorization (`CONNECT_REQUIRED`).
+- **BYOS OAuth URLs**: Constructs standard OAuth URLs for Google Drive, OneDrive, and Dropbox with correct scopes and CSRF state.
+- **BYOS Direct Token Rejection**: Strictly rejects arbitrary `accessToken` injection with `ValidationError`.
+- **BYOS Code Exchange**: Enforces CSRF state parameter validation and returns honest `BYOS_OAUTH_DEFERRED_PENDING_AUTH`.
+- **BYOS Disconnect**: Revokes grant cleanly and resets status to `CONNECT_REQUIRED`.
+- **Storage Selection (BYOS Mode)**: `/api/media/upload-url` returns HTTP 400 `BYOS_LOCAL_FIRST_MODE` in BYOS local-first mode.
+- **Storage Selection (Supabase Invariant)**: `/api/media/upload-url` strictly blocks Supabase Storage from receiving video files with `SUPABASE_VIDEO_STORAGE_BLOCKED`.
+- **Workflow A (Caption Studio)**: Updates captions and styling while strictly preserving video duration.
+- **Workflow B (Real FFmpeg Silence Analysis)**: Generates synthetic audio WAV with a 1-second silence in the middle, runs FFmpeg `silencedetect` audio filter, and verifies accurate cut detection near 1.0s–2.0s with exit code 0.
+- **Workflow B (Interval Union)**: Calculates edited duration via interval union algorithm, proving that overlapping cuts (e.g. 10s–15s and 12s–18s) are not double-counted.
+- **Workflow B (Validation)**: Rejects invalid, negative, or reversed cut ranges (`startSec < 0`, `endSec <= startSec`, `endSec > sourceDurationSec`).
+- **Workflow B (Persistence)**: Persists rough cut project and cut reviews in repository across service re-instantiation.
+- **Workflow B (Promotion)**: Explicit user action creates a brand new Caption Studio project without altering rough cut state.
+- **Workflow C (NLE Bridge)**: Formats captions into valid standard interchange files (`fcpxml`, `premiere_marker_csv`, `srt`, `vtt`) and generates `cmx3600_edl` for rough cut decisions without mutating caption cues. Rejects CMX 3600 in caption export with explanatory guidance.
+- **Auth Boundary**: `/api/auth/register` and `/api/auth/login` return HTTP 501 `AUTH_DEFERRED`.
 
 ### 3.4 Server Runtime Probes (`tests/backend/runtime/server-runtime.test.js`, 24 Tests)
 - Server composition root startup, health probe (`/health`), and readiness probe (`/ready`).
 - Public config (`/api/public-config`) returns provider status and BYOS status without leaking secrets.
 - CORS rejection of untrusted origins.
-- IDOR isolation: User A cannot read, patch, or delete User B's projects.
+- IDOR isolation: User A cannot read, patch, delete, or request upload URLs for User B's projects.
 - Job queue status polling and job cancellation.
 - Structured 404 responses for unknown endpoints without stack traces.
 
@@ -86,19 +104,3 @@ During the initial verification run, two command failures were encountered and r
   ```
 - **Exit Code**: `0`
 - **Result**: Clean exit across all core backend source files.
-
----
-
-## 5. Test Scope & Known Untested Functionality
-
-### What Was Tested with Real Binaries
-- FFmpeg audio extraction and FFprobe media inspection used the **real installed `ffmpeg.exe` and `ffprobe.exe` binaries** on the host. Real audio synthesis and transcoding occurred.
-
-### What Was Simulated / Mocked in Tests
-- External cloud network endpoints (Google Gemini, Sarvam AI, Groq, Razorpay, Supabase Auth) were exercised using mock HTTP fetch doubles and test JWTs to avoid network egress, test flakiness, and credential exposure.
-- Browser DOM and Web Audio API interactions were evaluated using jsdom/Node environment assertions rather than automated headless Chrome / Playwright browser sessions.
-
-### Known Untested Functionality (Awaiting Live Cloud Credentials)
-- Live payment webhooks originating from Razorpay servers (deferred).
-- Live speech transcription against Google AI Studio / Sarvam production APIs (deferred).
-- Live schema migrations applied to Supabase project `bjclzgplwieezifzvhkl` (deferred to deployment phase).

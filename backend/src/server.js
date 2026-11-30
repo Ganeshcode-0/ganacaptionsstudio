@@ -18,6 +18,7 @@
 
 const http = require('http');
 const path = require('path');
+const os = require('os');
 const { loadAndValidateEnv, summarizeConfigForLog } = require('./config/env');
 const { createLogger } = require('./utils/logger');
 const { createBackendApp } = require('./app');
@@ -88,11 +89,17 @@ const providerRegistry = createProviderRegistry({
 logger.info({ msg: 'Provider status', status: providerRegistry.listStatus() });
 
 // ─── 5. Storage Adapter ──────────────────────────────────────────────────────
+// Architecture Rule: Supabase Storage is NEVER used for user video archives.
+// Media processing is local-first by default. Ephemeral worker storage is used for temporary transforms.
+// Cloudflare R2 is strictly optional and disabled by default unless explicitly enabled.
+
+const isR2Enabled = process.env.ENABLE_OPTIONAL_R2_ARCHIVE === 'true' &&
+  Boolean(config.r2.endpoint && config.r2.accessKeyId && config.r2.bucketMedia);
 
 let storage;
 
-if (config.r2.endpoint && config.r2.accessKeyId && config.r2.bucketMedia) {
-  logger.info({ msg: 'Using Cloudflare R2 storage', endpoint: config.r2.endpoint });
+if (isR2Enabled) {
+  logger.info({ msg: 'Optional Cloudflare R2 archive enabled', endpoint: config.r2.endpoint });
   storage = new R2StorageAdapter({
     accountId: config.r2.accountId,
     accessKeyId: config.r2.accessKeyId,
@@ -101,17 +108,13 @@ if (config.r2.endpoint && config.r2.accessKeyId && config.r2.bucketMedia) {
     bucketExports: config.r2.bucketExports,
     endpoint: config.r2.endpoint
   });
-} else if (config.supabase.url && config.supabase.serviceRoleKey) {
-  logger.info({ msg: 'Using Supabase Storage adapter', url: config.supabase.url });
-  storage = new SupabaseStorageAdapter({
-    supabaseUrl: config.supabase.url,
-    serviceRoleKey: config.supabase.serviceRoleKey,
-    buckets: config.supabase.buckets
-  });
 } else {
-  const localDir = path.join(process.cwd(), '.local-uploads');
-  logger.warn({ msg: 'No cloud storage configured — using local filesystem adapter', dir: localDir });
-  storage = new LocalStorageAdapter({ baseDir: localDir });
+  const ephemeralDir = path.join(os.tmpdir(), 'gana-captions-temp');
+  logger.info({
+    msg: 'Using ephemeral local storage for media workers (BYOS local-first mode, R2 disabled)',
+    dir: ephemeralDir
+  });
+  storage = new LocalStorageAdapter({ baseDir: ephemeralDir });
 }
 
 // ─── 6. Job Queue ────────────────────────────────────────────────────────────
@@ -198,7 +201,7 @@ const rateLimiter = createRateLimiter({
 // ─── 11. Assemble Application ────────────────────────────────────────────────
 
 const byosManager = new ByosProviderManager({ config: config.byos });
-const roughCutService = new RoughCutStudioService({ projectRepo });
+const roughCutService = new RoughCutStudioService({ projectRepo, mediaTools });
 
 const { handleRequest, beginShutdown } = createBackendApp({
   config,

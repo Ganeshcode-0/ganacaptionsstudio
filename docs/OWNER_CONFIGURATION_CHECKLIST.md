@@ -25,14 +25,15 @@ If you wish to allow creators to connect their personal cloud drives:
 - **OneDrive**: Register an Azure App ID and set `ONEDRIVE_CLIENT_ID`.
 - **Dropbox**: Register a Dropbox App Key and set `DROPBOX_APP_KEY`.
 
-*(If unconfigured, the app operates smoothly in default Local Mode where user files remain strictly on their local machine).*
+*(The server generates standard OAuth 2.0 URLs via `GET /api/storage/byos/auth-url` and validates authorization codes via `POST /api/storage/byos/connect`. Direct access token injection is strictly rejected. If unconfigured, the app operates smoothly in default Local Mode where user files remain strictly on their local machine).*
 
 ---
 
 ## [ ] 3. Optional: Cloudflare R2 Media Storage
-R2 is an **optional enterprise adapter**:
-- Normal operation does **not** require R2.
-- If you choose to enable it, create `gana-media-private` in Cloudflare and set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_ENDPOINT`.
+R2 is an **optional enterprise adapter, disabled by default**:
+- Normal operation does **not** require R2; media is processed local-first.
+- Supabase Storage is strictly restricted to database metadata and will reject video storage.
+- If you choose to enable R2 archive, set `ENABLE_OPTIONAL_R2_ARCHIVE=true`, create `gana-media-private` in Cloudflare, and set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_ENDPOINT`.
 
 ---
 

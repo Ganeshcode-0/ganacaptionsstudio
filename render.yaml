@@ -1,5 +1,12 @@
 # Gana Captions Studio — Render Blueprint
-# Deploys the Web Service (API + Frontend) and Background Worker on Render.com
+# Defines two starter compute services (Web Service + Dedicated Background Worker).
+#
+# ARCHITECTURAL RULES & COST SAFETY:
+#   1. autoDeploy: false (never triggers automatic cloud build/deploy).
+#   2. BYOS (Google Drive, OneDrive, Dropbox) & local-first processing are default.
+#   3. ENABLE_OPTIONAL_R2_ARCHIVE is "false" by default (R2 credentials are not required).
+#   4. Supabase holds relational metadata only — never source video archives.
+#   5. No persistent disks (ephemeral compute only; scratch files cleaned up on exit).
 
 services:
   # ─── 1. Web Service (Unified Node.js API + Static Frontend) ─────────────────
@@ -10,7 +17,7 @@ services:
     plan: starter
     region: singapore # Closest low-latency Render region to Mumbai/India
     healthCheckPath: /health
-    autoDeploy: true
+    autoDeploy: false
     envVars:
       - key: NODE_ENV
         value: production
@@ -20,6 +27,8 @@ services:
         value: 10000
       - key: WORKER_CONCURRENCY
         value: 1 # In-process worker lightweight fallback
+      - key: ENABLE_OPTIONAL_R2_ARCHIVE
+        value: "false" # Optional R2 archive disabled by default; BYOS local-first mode
       - key: DATABASE_URL
         sync: false
       - key: SUPABASE_URL
@@ -30,6 +39,7 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      # Cloudflare R2 Credentials (Optional, disabled by default unless ENABLE_OPTIONAL_R2_ARCHIVE=true)
       - key: R2_ACCOUNT_ID
         sync: false
       - key: R2_ACCESS_KEY_ID
@@ -42,6 +52,7 @@ services:
         value: gana-exports-private
       - key: R2_ENDPOINT
         sync: false
+      # AI Provider Keys (Deferred / Optional)
       - key: GEMINI_API_KEY
         sync: false
       - key: SARVAM_API_KEY
@@ -50,6 +61,7 @@ services:
         sync: false
       - key: ELEVENLABS_API_KEY
         sync: false
+      # Payment Gateway (Deferred / Test Mode Only)
       - key: RAZORPAY_MODE
         value: test
       - key: RAZORPAY_KEY_ID
@@ -67,7 +79,7 @@ services:
     dockerCommand: node backend/src/workers/worker.js
     plan: starter
     region: singapore
-    autoDeploy: true
+    autoDeploy: false
     envVars:
       - key: NODE_ENV
         value: production
@@ -75,12 +87,15 @@ services:
         value: 2
       - key: JOB_TIMEOUT_SECONDS
         value: 600
+      - key: ENABLE_OPTIONAL_R2_ARCHIVE
+        value: "false" # Optional R2 archive disabled by default
       - key: DATABASE_URL
         sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      # Cloudflare R2 Credentials (Optional, disabled by default unless ENABLE_OPTIONAL_R2_ARCHIVE=true)
       - key: R2_ACCOUNT_ID
         sync: false
       - key: R2_ACCESS_KEY_ID
@@ -93,6 +108,7 @@ services:
         value: gana-exports-private
       - key: R2_ENDPOINT
         sync: false
+      # AI Provider Keys (Deferred / Optional)
       - key: GEMINI_API_KEY
         sync: false
       - key: SARVAM_API_KEY

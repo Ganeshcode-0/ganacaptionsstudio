@@ -94,28 +94,42 @@ Returns connection status for user-authorized cloud storage providers.
 }
 ```
 
+### `GET /api/storage/byos/auth-url`
+Constructs standard OAuth 2.0 authorization URL with scopes and CSRF state parameter.
+- **Headers**: `Authorization: Bearer <token>`
+- **Query Params**: `provider` (e.g. `google-drive`), `redirectUri`, `state`
+- **Response `200 OK`**:
+```json
+{
+  "success": true,
+  "provider": "google-drive",
+  "authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth?client_id=...&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file...&state=csrf_123"
+}
+```
+
 ### `POST /api/storage/byos/connect`
-Records explicit user OAuth authorization grant for a BYOS provider.
+Exchanges authorization code with CSRF state verification.
 - **Headers**: `Authorization: Bearer <token>`
 - **Request Body**:
 ```json
 {
   "provider": "google-drive",
-  "accessToken": "user_oauth_token",
-  "accountEmail": "creator@example.com",
-  "expiresInSec": 3600
+  "code": "auth_code_from_provider",
+  "redirectUri": "https://gana.studio/oauth/callback",
+  "state": "csrf_123",
+  "expectedState": "csrf_123"
 }
 ```
+- **Security Rule**: Supplying a direct `accessToken` in the request body is strictly rejected with HTTP `400 ValidationError`.
 - **Response `200 OK`**:
 ```json
 {
   "success": true,
   "status": {
+    "success": false,
     "provider": "google-drive",
-    "configured": true,
-    "connected": true,
-    "status": "CONNECTED",
-    "accountEmail": "creator@example.com"
+    "status": "BYOS_OAUTH_DEFERRED_PENDING_AUTH",
+    "message": "BYOS OAuth authorization code for google-drive received and validated. Long-lived cloud credential storage is safely deferred until Gana user authentication and encrypted secret vaults are configured. Media continues to be processed in local-first browser mode without storing provider credentials."
   }
 }
 ```
@@ -128,7 +142,45 @@ Revokes user authorization grant.
 
 ---
 
-## 3. Workflow A: Caption Studio (`/api/projects`)
+## 3. Media Upload & Storage Invariants (`/api/media`)
+
+### `POST /api/media/upload-url`
+Generates a signed upload URL for optional cloud archiving.
+- **Headers**: `Authorization: Bearer <token>`
+- **Request Body**:
+```json
+{
+  "projectId": "proj-uuid",
+  "fileName": "raw_take.mp4",
+  "mimeType": "video/mp4",
+  "sizeBytes": 1048576,
+  "assetRole": "source_video"
+}
+```
+- **BYOS Local-First Mode (Default)**: If R2 archive is not enabled, returns HTTP `400`:
+```json
+{
+  "success": false,
+  "error": {
+    "code": "BYOS_LOCAL_FIRST_MODE",
+    "message": "Direct cloud upload URL is disabled in BYOS local-first mode. Source media is kept locally or in your personal cloud storage (Google Drive / OneDrive / Dropbox). R2 video archiving is optional and currently disabled."
+  }
+}
+```
+- **Supabase Storage Invariant**: If storage adapter is Supabase Storage, returns HTTP `400`:
+```json
+{
+  "success": false,
+  "error": {
+    "code": "SUPABASE_VIDEO_STORAGE_BLOCKED",
+    "message": "Supabase Storage is restricted to database metadata. Storing source video archives in Supabase is strictly disallowed by architecture."
+  }
+}
+```
+
+---
+
+## 4. Workflow A: Caption Studio (`/api/projects`)
 
 ### `GET /api/projects`
 List projects owned by the authenticated user with safe pagination.
@@ -157,10 +209,10 @@ Create a new Caption Studio project record.
 
 ---
 
-## 4. Workflow B: AI Rough Cut Studio (`/api/rough-cut`)
+## 5. Workflow B: AI Rough Cut Studio (`/api/rough-cut`)
 
 ### `POST /api/rough-cut/projects`
-Create an independent Rough Cut Studio workspace for analyzing video footage.
+Create an independent Rough Cut Studio workspace for analyzing video footage. Persisted in project repository across restarts.
 - **Headers**: `Authorization: Bearer <token>`
 - **Request Body**:
 ```json
@@ -184,8 +236,24 @@ Create an independent Rough Cut Studio workspace for analyzing video footage.
 }
 ```
 
+### `POST /api/rough-cut/analyze`
+Executes real FFmpeg silence analysis (`silencedetect=noise=-30dB:d=0.5`) against the media file.
+- **Headers**: `Authorization: Bearer <token>`
+- **Request Body**:
+```json
+{
+  "roughCutId": "rough-cut-uuid",
+  "mediaInput": "/path/to/media.mp4",
+  "options": {
+    "noiseThresholdDb": -30,
+    "minDurationSec": 0.5
+  }
+}
+```
+- **Response `200 OK`**: `{ "success": true, "project": { ... "proposedCuts": [ ... ] } }`
+
 ### `POST /api/rough-cut/detect-silence`
-Generates candidate silence/pause cuts non-destructively.
+Generates candidate silence/pause cuts non-destructively. All cuts start with `accepted: false`. Enforces interval bounds (`startSec >= 0`, `startSec < endSec <= sourceDurationSec`).
 - **Headers**: `Authorization: Bearer <token>`
 - **Request Body**:
 ```json
@@ -200,7 +268,7 @@ Generates candidate silence/pause cuts non-destructively.
 - **Response `200 OK`**: `{ "success": true, "project": { ... "proposedCuts": [ ... ] } }`
 
 ### `PATCH /api/rough-cut/:id/cuts/:cutId`
-Reviews a specific cut decision (accept or reject).
+Reviews a specific cut decision (accept or reject). Persists decision in database and calculates edited duration via interval union (no double-counting overlapping cuts).
 - **Headers**: `Authorization: Bearer <token>`
 - **Request Body**: `{ "accepted": true }`
 - **Response `200 OK`**:
@@ -216,7 +284,7 @@ Reviews a specific cut decision (accept or reject).
 ```
 
 ### `GET /api/rough-cut/:id/edl`
-Exports the non-destructive Edit Decision List (EDL) for accepted cuts.
+Exports the non-destructive CMX 3600 Edit Decision List (EDL) for accepted cuts.
 - **Headers**: `Authorization: Bearer <token>`
 - **Response `200 OK`**:
 ```json
@@ -235,7 +303,7 @@ Exports the non-destructive Edit Decision List (EDL) for accepted cuts.
 ```
 
 ### `POST /api/rough-cut/:id/promote`
-Explicit user action that creates a **brand new, distinct Caption Studio project** from the approved rough cut.
+Explicit user action that creates a **brand new, distinct Caption Studio project** from the approved rough cut without altering the original rough cut project.
 - **Headers**: `Authorization: Bearer <token>`
 - **Request Body**: `{ "newTitle": "Podcast Episode 1 (Captions Edit)" }`
 - **Response `201 Created`**:
@@ -258,7 +326,7 @@ Explicit user action that creates a **brand new, distinct Caption Studio project
 
 ---
 
-## 5. Workflow C: NLE Bridge (`/api/nle-bridge/export`)
+## 6. Workflow C: NLE Bridge (`/api/nle-bridge/export`)
 
 ### `POST /api/nle-bridge/export`
 Formats caption tracks into standard NLE interchange formats.
@@ -274,7 +342,9 @@ Formats caption tracks into standard NLE interchange formats.
   ]
 }
 ```
-- **Supported Formats**: `fcpxml`, `cmx3600_edl`, `premiere_csv`, `srt`, `vtt`.
+- **Supported Formats**: `fcpxml`, `premiere_marker_csv`, `srt`, `vtt`.
+- **Note on Premiere Pro Markers CSV**: Produces timeline comments/markers (CSV), not native caption tracks.
+- **Note on CMX 3600 EDL**: Subtitle export rejects CMX 3600 EDL, directing callers to Rough Cut EDL export (`/api/rough-cut/:id/edl`).
 - **Response `200 OK`**:
 ```json
 {
@@ -286,33 +356,24 @@ Formats caption tracks into standard NLE interchange formats.
 
 ---
 
-## 6. Asynchronous AI Jobs (`/api/transcription`, `/api/jobs`)
+## 7. Authentication Boundaries (Deferred)
 
-### `POST /api/transcription`
-- **Headers**: `Authorization: Bearer <token>`, `Idempotency-Key: <unique-key>`
-- **Request Body**:
+### `POST /api/auth/register` & `POST /api/auth/login`
+Gana account registration and login are intentionally deferred. Client runs 100% local-first without requiring account creation.
+- **Response `501 Not Implemented`**:
 ```json
 {
-  "projectId": "proj-uuid",
-  "audioObjectKey": "audio.wav",
-  "provider": "gemini",
-  "language": "te",
-  "durationSec": 45.5
+  "success": false,
+  "error": {
+    "code": "AUTH_DEFERRED",
+    "message": "Gana account registration and login are intentionally deferred. Gana Captions Studio operates in local-first mode without requiring account creation."
+  }
 }
 ```
-- **Response `202 Accepted`**: `{ "success": true, "created": true, "job": { "id": "job-uuid", "status": "queued" } }`
-
-### `GET /api/jobs/:id`
-- **Headers**: `Authorization: Bearer <token>`
-- **Response `200 OK`**: `{ "success": true, "job": { "id": "job-uuid", "status": "processing", "progressPct": 50 } }`
-
-### `POST /api/jobs/:id/cancel`
-- **Headers**: `Authorization: Bearer <token>`
-- **Response `200 OK`**: `{ "success": true, "job": { "id": "job-uuid", "status": "cancelled" } }`
 
 ---
 
-## 7. Deferred Billing Endpoints
+## 8. Billing Endpoints (Deferred)
 
 ### `POST /api/billing/checkout` & `POST /api/billing/verify`
 Intentionally deferred. Honest status code returned:

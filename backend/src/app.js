@@ -53,7 +53,7 @@ function createBackendApp(deps = {}) {
   const billingStore = deps.billingStore;
   const gateway = deps.gateway;
   const byosManager = deps.byosManager || new ByosProviderManager({ config: config?.byos });
-  const roughCutService = deps.roughCutService || new RoughCutStudioService({ projectRepo });
+  const roughCutService = deps.roughCutService || new RoughCutStudioService({ projectRepo, mediaTools: deps.mediaTools });
   const maxBodyBytes = (config?.maxUploadSizeMb || 200) * 1024 * 1024;
   let shuttingDown = false;
 
@@ -207,16 +207,24 @@ function createBackendApp(deps = {}) {
         throw new NotFoundError(`Endpoint GET ${pathname} not found.`);
       }
 
-      // Auth Routes
+      // Auth Routes (Gana account registration and login are intentionally deferred)
       if (pathname === '/api/auth/register' && method === 'POST') {
-        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
-        const data = await authService.register(body);
-        return sendJson(res, 201, { success: true, data });
+        return sendJson(res, 501, {
+          success: false,
+          error: {
+            code: 'AUTH_DEFERRED',
+            message: 'Gana account registration and login are intentionally deferred. Gana Captions Studio operates in local-first mode without requiring account creation.'
+          }
+        });
       }
       if (pathname === '/api/auth/login' && method === 'POST') {
-        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
-        const data = await authService.login(body);
-        return sendJson(res, 200, { success: true, data });
+        return sendJson(res, 501, {
+          success: false,
+          error: {
+            code: 'AUTH_DEFERRED',
+            message: 'Gana account registration and login are intentionally deferred. Gana Captions Studio operates in local-first mode without requiring account creation.'
+          }
+        });
       }
       if (pathname === '/api/auth/refresh' && method === 'POST') {
         const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
@@ -314,13 +322,36 @@ function createBackendApp(deps = {}) {
         }
       }
 
-      // Media Upload Authorization & Assets
+      // Media Upload Authorization & Assets (Enforces ownership and disallows Supabase video storage)
       if (pathname === '/api/media/upload-url' && method === 'POST') {
         const body = validateUploadUrlRequest(await readJsonBody(req, { maxBytes: 16 * 1024 }));
         if (body.sizeBytes > maxBodyBytes) {
           throw new ValidationError(`File size ${body.sizeBytes} exceeds maximum allowed upload limit.`);
         }
+        // Ownership check MUST run first
         await projectRepo.getOwnedProject(user.id, body.projectId);
+
+        // Architecture check: Supabase Storage is strictly forbidden for video storage
+        if (storage && storage.constructor && storage.constructor.name === 'SupabaseStorageAdapter') {
+          return sendJson(res, 400, {
+            success: false,
+            error: {
+              code: 'SUPABASE_VIDEO_STORAGE_BLOCKED',
+              message: 'Supabase Storage is restricted to database metadata. Storing source video archives in Supabase is strictly disallowed by architecture.'
+            }
+          });
+        }
+
+        const isByosLocalMode = (config?.storageMode === 'byos_local' || process.env.STORAGE_MODE === 'byos_local' || body.storageMode === 'byos_local');
+        if (isByosLocalMode) {
+          return sendJson(res, 400, {
+            success: false,
+            error: {
+              code: 'BYOS_LOCAL_FIRST_MODE',
+              message: 'Direct cloud upload URL is disabled in BYOS local-first mode. Source media is kept locally or in your personal cloud storage (Google Drive / OneDrive / Dropbox). R2 video archiving is optional and currently disabled.'
+            }
+          });
+        }
         const assetId = crypto.randomUUID();
         const objectKey = typeof storage.buildUserObjectPath === 'function'
           ? storage.buildUserObjectPath({ userId: user.id, projectId: body.projectId, assetId, fileName: body.fileName })
@@ -410,9 +441,20 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { success: true, mode: 'byos', providers });
       }
 
+      if (pathname === '/api/storage/byos/auth-url' && method === 'GET') {
+        const provider = parsedUrl.searchParams.get('provider');
+        const redirectUri = parsedUrl.searchParams.get('redirectUri');
+        const state = parsedUrl.searchParams.get('state');
+        const authData = byosManager.getAuthorizationUrl(provider, { redirectUri, state });
+        return sendJson(res, 200, { success: true, ...authData });
+      }
+
       if (pathname === '/api/storage/byos/connect' && method === 'POST') {
         const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
-        const status = byosManager.authorizeUser(user.id, body.provider, body);
+        if (body.accessToken) {
+          throw new ValidationError('Direct access-token submission is rejected. OAuth authorization-code exchange with provider verification is required.');
+        }
+        const status = await byosManager.exchangeAuthorizationCode(body.provider, body);
         return sendJson(res, 200, { success: true, status });
       }
 
@@ -427,6 +469,12 @@ function createBackendApp(deps = {}) {
         const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
         const project = await roughCutService.createRoughCutProject(user.id, body);
         return sendJson(res, 201, { success: true, project });
+      }
+
+      if (pathname === '/api/rough-cut/analyze' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 128 * 1024 });
+        const project = await roughCutService.analyzeMediaSilence(user.id, body.roughCutId, body.mediaInput, body.options);
+        return sendJson(res, 200, { success: true, project });
       }
 
       if (pathname === '/api/rough-cut/detect-silence' && method === 'POST') {

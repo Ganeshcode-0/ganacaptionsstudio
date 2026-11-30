@@ -42,6 +42,7 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     RAZORPAY_KEY_SECRET: 'rzp_test_sec',
     RAZORPAY_WEBHOOK_SECRET: 'wh_sec_1'
   }, { mode: 'test' });
+  cfg.enableOptionalR2Archive = true;
 
   const mockFetch = async (url, init) => {
     if (url.endsWith('/.well-known/jwks.json')) {

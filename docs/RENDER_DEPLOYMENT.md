@@ -11,16 +11,24 @@ This guide details deployment preparation for Gana Captions Studio on [Render.co
 
 ## 1. Architecture On Render
 
-Render hosts two companion services configured via `render.yaml`:
+Render hosts two companion Starter compute services configured via `render.yaml`:
 1. **Web Service (`gana-captions-studio-web`)**:
    - Runs `node backend/src/server.js`.
    - Listens on `0.0.0.0:10000`.
    - Serves both the REST API and the static frontend assets (`index.html`, `js/*`, `css/*`).
    - Liveness probe: `GET /health`.
+   - `autoDeploy: false`: Prevents unintended deployments.
 2. **Background Worker (`gana-captions-studio-worker`)**:
    - Runs `node backend/src/workers/worker.js`.
    - Claims and processes FFmpeg video jobs and AI transcription tasks asynchronously.
    - Cleans up ephemeral files in `os.tmpdir()` with zero permanent disk requirements.
+   - `autoDeploy: false`: Prevents unintended deployments.
+
+Cost & Safety Protections:
+- `autoDeploy: false` on both services.
+- `ENABLE_OPTIONAL_R2_ARCHIVE: "false"` by default (R2 credentials are not required).
+- No persistent disks (`disk:`) attached; runs on Render Starter compute.
+- Scratch files are ephemeral in `os.tmpdir()` with guaranteed cleanup in `finally` blocks.
 
 ---
 

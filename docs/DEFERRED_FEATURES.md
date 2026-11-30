@@ -29,13 +29,25 @@ This document details the architecture, boundaries, and integration contracts fo
 
 ## 2. Feature B: Login and Authentication
 
-### Status: DEFERRED
+### Status: DEFERRED (`AUTH_DEFERRED`)
 - **Reason**: Allows creators to use the local-first video editor immediately without friction, while maintaining strict cloud security boundaries.
+- **Behavior & Endpoints**:
+  - Active HTTP routes `POST /api/auth/register` and `POST /api/auth/login` return HTTP `501 Not Implemented` with error code `AUTH_DEFERRED`:
+    ```json
+    {
+      "success": false,
+      "error": {
+        "code": "AUTH_DEFERRED",
+        "message": "Gana account registration and login are intentionally deferred. Gana Captions Studio operates in local-first mode without requiring account creation."
+      }
+    }
+    ```
+  - The local editor functions 100% offline in browser memory and IndexedDB (`js/db.js`, `js/store.js`).
+  - No fake accounts, mock sessions, or arbitrary logins are enabled.
 - **Clarification on Dormant Backend Groundwork**:
-  - The repository contains backend services (`backend/src/services/auth-service.js`) and tests that verify Supabase Auth contracts (signup, login, refresh, profile deletion).
-  - This exists as *dormant groundwork* so the backend will not require architectural redesign when authentication is turned on.
-  - However, in active user workflows, **Gana user login is deferred**: users are not forced to create an account, the editor functions offline in browser memory, and cloud endpoints reject unauthenticated calls with `401 AUTHENTICATION_REQUIRED`.
-  - No fake accounts or mock sessions are created.
+  - The repository contains backend services (`backend/src/services/auth-service.js`) and isolated unit tests that verify Supabase Auth contracts (signup, login, refresh, profile deletion).
+  - This exists as *dormant groundwork* so the backend will not require architectural redesign when authentication is scheduled and enabled.
+  - While Gana user login is deferred, BYOS OAuth code exchanges report `BYOS_OAUTH_DEFERRED_PENDING_AUTH` to prevent unowned token vaults without user identity ownership.
 
 ---
 

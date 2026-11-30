@@ -120,6 +120,7 @@ class BackgroundWorker {
 
 if (require.main === module) {
   const path = require('path');
+  const os = require('os');
   const { loadAndValidateEnv, summarizeConfigForLog } = require('../config/env');
   const { createLogger } = require('../utils/logger');
   const { createPgPool, createNoOpPool } = require('../database/pg-pool');
@@ -165,8 +166,11 @@ if (require.main === module) {
     maxRetries: 2
   });
 
+  const isR2Enabled = process.env.ENABLE_OPTIONAL_R2_ARCHIVE === 'true' &&
+    Boolean(config.r2.endpoint && config.r2.accessKeyId && config.r2.bucketMedia);
+
   let storage;
-  if (config.r2.endpoint && config.r2.accessKeyId && config.r2.bucketMedia) {
+  if (isR2Enabled) {
     storage = new R2StorageAdapter({
       accountId: config.r2.accountId,
       accessKeyId: config.r2.accessKeyId,
@@ -175,15 +179,9 @@ if (require.main === module) {
       bucketExports: config.r2.bucketExports,
       endpoint: config.r2.endpoint
     });
-  } else if (config.supabase.url && config.supabase.serviceRoleKey) {
-    storage = new SupabaseStorageAdapter({
-      supabaseUrl: config.supabase.url,
-      serviceRoleKey: config.supabase.serviceRoleKey,
-      buckets: config.supabase.buckets
-    });
   } else {
-    const localDir = path.join(process.cwd(), '.local-uploads');
-    storage = new LocalStorageAdapter({ baseDir: localDir });
+    const ephemeralDir = path.join(os.tmpdir(), 'gana-captions-temp');
+    storage = new LocalStorageAdapter({ baseDir: ephemeralDir });
   }
 
   const queue = config.databaseUrl ? new PostgresJobQueue(db) : new InMemoryJobQueue();

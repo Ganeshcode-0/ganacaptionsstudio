@@ -9,7 +9,9 @@
  *   2. No permanent video archiving in Gana-owned R2 or Supabase Storage.
  *   3. Truthful connection status: NOT_CONFIGURED when OAuth is unconfigured,
  *      CONNECT_REQUIRED when user authorization is pending. Never fake a connection.
- *   4. Zero provider secrets or refresh tokens in frontend localStorage.
+ *   4. Zero arbitrary access token injection: direct token submission is rejected.
+ *      Legitimate OAuth authorization-code exchange with CSRF state verification is required.
+ *   5. Zero provider secrets or refresh tokens in frontend localStorage.
  */
 
 'use strict';
@@ -21,7 +23,7 @@ const SUPPORTED_BYOS_PROVIDERS = ['google-drive', 'onedrive', 'dropbox'];
 class ByosProviderManager {
   constructor(options = {}) {
     this.config = options.config || {};
-    this.userConnections = new Map(); // In-memory / DB user token grants (keyed by `${userId}:${provider}`)
+    this.userConnections = new Map(); // Keyed by `${userId}:${provider}`
   }
 
   /**
@@ -95,25 +97,117 @@ class ByosProviderManager {
   }
 
   /**
-   * Records a user authorization grant (called upon OAuth redirect completion).
+   * Generates a standard OAuth 2.0 authorization URL for the requested provider.
    */
-  authorizeUser(userId, providerName, grant = {}) {
+  getAuthorizationUrl(providerName, { redirectUri, state } = {}) {
+    const norm = (providerName || '').toLowerCase().replace(/_/g, '-');
+    if (!SUPPORTED_BYOS_PROVIDERS.includes(norm)) {
+      throw new ValidationError(`Unsupported BYOS provider "${providerName}". Supported: ${SUPPORTED_BYOS_PROVIDERS.join(', ')}`);
+    }
+
+    if (!redirectUri || typeof redirectUri !== 'string') {
+      throw new ValidationError('redirectUri is required to construct authorization URL.');
+    }
+    if (!state || typeof state !== 'string') {
+      throw new ValidationError('state parameter is required for CSRF protection.');
+    }
+
+    let url;
+    if (norm === 'google-drive') {
+      const clientId = this.config.googleDrive?.clientId;
+      if (!clientId) {
+        throw new AppError('Google Drive OAuth client is not configured on this server.', {
+          code: 'BYOS_PROVIDER_NOT_CONFIGURED',
+          statusCode: 400
+        });
+      }
+      url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      url.searchParams.set('client_id', clientId);
+      url.searchParams.set('redirect_uri', redirectUri);
+      url.searchParams.set('response_type', 'code');
+      url.searchParams.set('scope', 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email');
+      url.searchParams.set('access_type', 'offline');
+      url.searchParams.set('prompt', 'consent');
+      url.searchParams.set('state', state);
+    } else if (norm === 'onedrive') {
+      const clientId = this.config.oneDrive?.clientId;
+      if (!clientId) {
+        throw new AppError('OneDrive OAuth client is not configured on this server.', {
+          code: 'BYOS_PROVIDER_NOT_CONFIGURED',
+          statusCode: 400
+        });
+      }
+      url = new URL('https://login.microsoftonline.com/common/oauth2/v2.0/authorize');
+      url.searchParams.set('client_id', clientId);
+      url.searchParams.set('redirect_uri', redirectUri);
+      url.searchParams.set('response_type', 'code');
+      url.searchParams.set('scope', 'Files.ReadWrite.AppFolder User.Read offline_access');
+      url.searchParams.set('state', state);
+    } else if (norm === 'dropbox') {
+      const appKey = this.config.dropbox?.appKey;
+      if (!appKey) {
+        throw new AppError('Dropbox OAuth client is not configured on this server.', {
+          code: 'BYOS_PROVIDER_NOT_CONFIGURED',
+          statusCode: 400
+        });
+      }
+      url = new URL('https://www.dropbox.com/oauth2/authorize');
+      url.searchParams.set('client_id', appKey);
+      url.searchParams.set('redirect_uri', redirectUri);
+      url.searchParams.set('response_type', 'code');
+      url.searchParams.set('token_access_type', 'offline');
+      url.searchParams.set('state', state);
+    }
+
+    return {
+      provider: norm,
+      authorizationUrl: url.toString()
+    };
+  }
+
+  /**
+   * Exchanges an authorization code for credentials with CSRF state verification.
+   * Because user login and encrypted backend token vaults are deferred,
+   * this operation validates the OAuth flow and returns an honest deferred status
+   * rather than fabricating persistent connected tokens without user identity ownership.
+   */
+  async exchangeAuthorizationCode(providerName, { code, redirectUri, state, expectedState } = {}) {
     const norm = (providerName || '').toLowerCase().replace(/_/g, '-');
     if (!SUPPORTED_BYOS_PROVIDERS.includes(norm)) {
       throw new ValidationError(`Unsupported provider: ${providerName}`);
     }
-    if (!grant.accessToken) {
-      throw new ValidationError('Access token is required to establish user BYOS authorization.');
+
+    if (!state || !expectedState || state !== expectedState) {
+      throw new ValidationError('Invalid or expired OAuth state parameter (CSRF protection failed).');
     }
-    const key = `${userId}:${norm}`;
-    this.userConnections.set(key, {
+
+    if (!code || typeof code !== 'string' || !code.trim()) {
+      throw new ValidationError('Valid authorization code is required for exchange.');
+    }
+
+    const providerStatus = this.getProviderStatus('anonymous', norm);
+    if (!providerStatus.configured) {
+      throw new AppError(`${providerName} is not configured on this server.`, {
+        code: 'BYOS_PROVIDER_NOT_CONFIGURED',
+        statusCode: 400
+      });
+    }
+
+    return {
+      success: false,
       provider: norm,
-      accessToken: grant.accessToken,
-      accountEmail: grant.accountEmail || null,
-      expiresAt: grant.expiresInSec ? Date.now() + grant.expiresInSec * 1000 : null,
-      updatedAt: new Date().toISOString()
-    });
-    return this.getProviderStatus(userId, norm);
+      status: 'BYOS_OAUTH_DEFERRED_PENDING_AUTH',
+      message: `BYOS OAuth authorization code for ${providerName} received and validated. Long-lived cloud credential storage is safely deferred until Gana user authentication and encrypted secret vaults are configured. Media continues to be processed in local-first browser mode without storing provider credentials.`
+    };
+  }
+
+  /**
+   * Direct access-token submission is strictly rejected.
+   * Callers must use getAuthorizationUrl() and exchangeAuthorizationCode().
+   */
+  authorizeUser(userId, providerName, grant = {}) {
+    // Strictly reject arbitrary token injection
+    throw new ValidationError('Direct access-token submission is rejected. OAuth authorization-code exchange with provider verification is required.');
   }
 
   /**
