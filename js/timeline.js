@@ -8,6 +8,31 @@
  * - Multi-track rendering (Video track, Audio track, Caption tracks)
  */
 
+/**
+ * Computes normalized peak amplitudes [0..1] from raw decoded PCM channel samples.
+ */
+function computeWaveformPeaksFromSamples(channelData, barCount) {
+  const count = Math.max(1, barCount | 0);
+  if (!channelData || channelData.length === 0) {
+    return new Array(count).fill(0.08);
+  }
+  const blockSize = Math.max(1, Math.floor(channelData.length / count));
+  const peaks = new Array(count);
+  let maxPeak = 0.001;
+  for (let i = 0; i < count; i++) {
+    const start = i * blockSize;
+    const end = Math.min(channelData.length, start + blockSize);
+    let peak = 0;
+    for (let j = start; j < end; j++) {
+      const abs = Math.abs(channelData[j]);
+      if (abs > peak) peak = abs;
+    }
+    peaks[i] = peak;
+    if (peak > maxPeak) maxPeak = peak;
+  }
+  return peaks.map(p => Math.max(0.06, Math.min(1.0, p / maxPeak)));
+}
+
 class TimelineController {
   constructor() {
     this.container = document.getElementById('timelineContainer');
@@ -21,6 +46,7 @@ class TimelineController {
     this.isScrubbing = false;
     this.trimmingState = null;
     this.slidingState = null;
+    this._waveformCache = new Map();
 
     this.initEvents();
   }
@@ -192,9 +218,37 @@ class TimelineController {
     }
   }
 
+  async ensureAudioPeaks(project, barCount) {
+    if (!project || !project.id || !project.videoFile || typeof project.videoFile.arrayBuffer !== 'function') {
+      return null;
+    }
+    const cacheKey = `${project.id}:${project.videoFile.size || 0}:${barCount}`;
+    if (this._waveformCache.has(cacheKey)) {
+      return this._waveformCache.get(cacheKey);
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+
+    try {
+      const buf = await project.videoFile.arrayBuffer();
+      const ctx = new AudioCtx();
+      try {
+        const audioBuf = await ctx.decodeAudioData(buf);
+        const samples = audioBuf.getChannelData(0);
+        const peaks = computeWaveformPeaksFromSamples(samples, barCount);
+        this._waveformCache.set(cacheKey, peaks);
+        return peaks;
+      } finally {
+        if (typeof ctx.close === 'function') await ctx.close().catch(() => {});
+      }
+    } catch (_) {
+      return null;
+    }
+  }
+
   /**
    * High-Performance Canvas Audio Waveform Rendering
-   * Draws synced audio energy bars across the video timeline track
+   * Uses genuine decoded PCM audio peaks when loaded; displays clean quiet baseline otherwise (no fake random noise).
    */
   renderAudioWaveform(duration, trackWidthPx) {
     const canvas = document.getElementById('timelineWaveformCanvas');
@@ -210,49 +264,40 @@ class TimelineController {
 
     ctx.clearRect(0, 0, width, height);
 
-    // Dynamic gradient for audio bars
     const gradient = ctx.createLinearGradient(0, 0, 0, height);
     gradient.addColorStop(0, 'rgba(95, 227, 238, 0.85)');
     gradient.addColorStop(0.5, 'rgba(139, 92, 246, 0.65)');
     gradient.addColorStop(1, 'rgba(56, 189, 248, 0.4)');
-
     ctx.fillStyle = gradient;
 
-    const project = window.appStore.currentProject;
-    const captions = project ? (project.captions || []) : [];
-
+    const project = window.appStore?.currentProject;
     const barWidth = 3;
     const barGap = 2;
     const totalBars = Math.floor(width / (barWidth + barGap));
     const centerY = height / 2;
 
-    for (let i = 0; i < totalBars; i++) {
-      const x = i * (barWidth + barGap);
-      const timeAtBar = (x / width) * duration;
+    const drawPeaks = (peaks) => {
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = gradient;
+      for (let i = 0; i < totalBars; i++) {
+        const x = i * (barWidth + barGap);
+        const amp = peaks ? peaks[i] : 0.1;
+        const barHeight = Math.max(3, amp * (height - 6));
+        const y = centerY - barHeight / 2;
+        ctx.beginPath();
+        ctx.roundRect(x, y, barWidth, barHeight, 1.5);
+        ctx.fill();
+      }
+    };
 
-      // Check if time coincides with an active caption/word
-      const inSpeech = captions.some(c => {
-        if (timeAtBar >= c.start && timeAtBar <= c.end) {
-          if (c.words && c.words.length > 0) {
-            return c.words.some(w => timeAtBar >= w.start && timeAtBar <= w.end);
-          }
-          return true;
-        }
-        return false;
+    const cacheKey = project ? `${project.id}:${project.videoFile?.size || 0}:${totalBars}` : '';
+    const cached = cacheKey ? this._waveformCache.get(cacheKey) : null;
+    drawPeaks(cached);
+
+    if (!cached && project?.videoFile) {
+      this.ensureAudioPeaks(project, totalBars).then((peaks) => {
+        if (peaks) drawPeaks(peaks);
       });
-
-      // Pseudo-random speech amplitude waveform
-      const seed = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
-      const noise = seed - Math.floor(seed);
-      let amp = inSpeech ? (0.45 + noise * 0.5) : (0.08 + noise * 0.12);
-
-      const barHeight = Math.max(3, amp * (height - 6));
-      const y = centerY - barHeight / 2;
-
-      // Draw rounded vertical bar
-      ctx.beginPath();
-      ctx.roundRect(x, y, barWidth, barHeight, 1.5);
-      ctx.fill();
     }
   }
 
@@ -398,4 +443,10 @@ class TimelineController {
   }
 }
 
-window.TimelineController = TimelineController;
+if (typeof window !== 'undefined') {
+  window.TimelineController = TimelineController;
+  window.computeWaveformPeaksFromSamples = computeWaveformPeaksFromSamples;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { TimelineController, computeWaveformPeaksFromSamples };
+}

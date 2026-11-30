@@ -1,0 +1,119 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const rootDir = path.resolve(__dirname, '..', '..');
+
+function walkFiles(dir, exts) {
+  const results = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(full, exts));
+    } else if (exts.some(ext => entry.name.endsWith(ext))) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+test('index.html loads valid local assets and contains all required view/modal landmarks without inflated template claims', () => {
+  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+
+  const refs = [...html.matchAll(/(?:src|href)=["']([^"'#?]+)/g)].map(m => m[1]);
+  for (const ref of refs) {
+    if (/^(https?:|data:|mailto:)/.test(ref)) continue;
+    assert.equal(fs.existsSync(path.join(rootDir, ref)), true, `Missing referenced asset: ${ref}`);
+  }
+
+  const requiredIds = [
+    'viewLanding',
+    'viewDashboard',
+    'viewEditor',
+    'studioHeader',
+    'authModal',
+    'settingsModal',
+    'exportModal',
+    'infoDialogModal',
+    'mobileDrawerBackdrop',
+    'backToProjectsBtn',
+    'headerAccountBtn'
+  ];
+  for (const id of requiredIds) {
+    assert.ok(html.includes(`id="${id}"`), `Missing DOM landmark #${id}`);
+  }
+
+  assert.equal(/66\+/.test(html), false, 'index.html must not contain misleading 66+ templates claim');
+  assert.ok(html.includes('value="elevenlabs"'), 'ElevenLabs provider option missing from auto-caption selector');
+});
+
+test('frontend static files never contain service_role, backend secret keys, or live private secrets', () => {
+  const files = [
+    path.join(rootDir, 'index.html'),
+    ...walkFiles(path.join(rootDir, 'js'), ['.js']),
+    ...walkFiles(path.join(rootDir, 'css'), ['.css'])
+  ];
+
+  const forbiddenPatterns = [
+    /SUPABASE_SERVICE_ROLE_KEY/i,
+    /sb_secret_/i,
+    /R2_SECRET_ACCESS_KEY/i,
+    /RAZORPAY_KEY_SECRET/i,
+    /DATABASE_URL\s*=\s*['"]?postgres/i,
+    /AIza[0-9A-Za-z_-]{20,}/,
+    /gsk_[0-9A-Za-z]{20,}/,
+    /\bsk-[0-9A-Za-z]{20,}/
+  ];
+
+  for (const filePath of files) {
+    const content = fs.readFileSync(filePath, 'utf8');
+    for (const pat of forbiddenPatterns) {
+      assert.equal(pat.test(content), false, `Potential secret pattern ${pat} found in ${path.relative(rootDir, filePath)}`);
+    }
+    if (!filePath.endsWith('config.js') && !filePath.endsWith('cloud-ui.js')) {
+      assert.equal(/service_role/i.test(content), false, `service_role mention outside safe audit/guard check in ${filePath}`);
+    }
+  }
+});
+
+test('Cloudflare Pages deployment files and frontend docs exist with required headers', () => {
+  const headers = fs.readFileSync(path.join(rootDir, '_headers'), 'utf8');
+  assert.ok(headers.includes('X-Content-Type-Options: nosniff'));
+  assert.ok(headers.includes('X-Frame-Options: DENY'));
+
+  const redirects = fs.readFileSync(path.join(rootDir, '_redirects'), 'utf8');
+  assert.ok(redirects.includes('/studio'));
+
+  for (const doc of ['FRONTEND_AUDIT.md', 'FRONTEND_BACKEND_CONTRACT.md', 'FRONTEND_DEPLOYMENT.md']) {
+    const docPath = path.join(rootDir, 'docs', doc);
+    assert.equal(fs.existsSync(docPath), true, `Missing required doc: ${doc}`);
+  }
+});
+
+test('stylesheets have balanced braces, responsive breakpoints, and non-clipping app-header', () => {
+  const cssFiles = walkFiles(path.join(rootDir, 'css'), ['.css']);
+  let hasMobileBreakpoint = false;
+
+  for (const filePath of cssFiles) {
+    const raw = fs.readFileSync(filePath, 'utf8');
+    if (/@media\s*\(max-width:\s*(960|768|640)px\)/.test(raw)) {
+      hasMobileBreakpoint = true;
+    }
+    const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(["']).*?\1/g, '');
+    let bal = 0;
+    for (const ch of stripped) {
+      if (ch === '{') bal += 1;
+      else if (ch === '}') bal -= 1;
+      assert.ok(bal >= 0, `Unmatched closing brace in ${path.basename(filePath)}`);
+    }
+    assert.equal(bal, 0, `Unclosed brace in ${path.basename(filePath)}`);
+  }
+
+  assert.equal(hasMobileBreakpoint, true, 'Missing mobile responsive media breakpoints');
+
+  const editorCss = fs.readFileSync(path.join(rootDir, 'css', 'editor.css'), 'utf8');
+  const headerBlock = editorCss.match(/\.app-header\s*\{[^}]*\}/);
+  assert.ok(headerBlock, '.app-header rule missing from editor.css');
+  assert.equal(/overflow\s*:\s*hidden/.test(headerBlock[0]), false, '.app-header should not clip controls with overflow: hidden');
+});

@@ -2443,6 +2443,14 @@ class EditorController {
     const project = window.appStore.currentProject;
     if (!project || !project.captions) return;
 
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    if (activeEl && activeEl.classList?.contains('caption-card-text') && listContainer.contains(activeEl)) {
+      listContainer.querySelectorAll('.caption-card-item').forEach((cardEl) => {
+        cardEl.classList.toggle('selected', cardEl.dataset.captionId === this.selectedCaptionId);
+      });
+      return;
+    }
+
     listContainer.innerHTML = '';
 
     if (project.captions.length === 0) {
@@ -2459,6 +2467,7 @@ class EditorController {
     project.captions.forEach(cap => {
       const card = document.createElement('div');
       card.className = `caption-card-item ${cap.id === this.selectedCaptionId ? 'selected' : ''}`;
+      card.dataset.captionId = cap.id;
 
       const timeSpan = document.createElement('div');
       timeSpan.className = 'caption-card-time';
@@ -2473,6 +2482,25 @@ class EditorController {
       textInput.className = 'caption-card-text';
       textInput.contentEditable = true;
       textInput.textContent = window.transliterationEngine.getCaptionText(cap, project.scriptMode);
+
+      textInput.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.selectedCaptionId !== cap.id) {
+          this.selectedCaptionId = cap.id;
+          this.syncInspectorValues();
+          this.renderCaptionOverlay();
+          listContainer.querySelectorAll('.caption-card-item').forEach((el) => {
+            el.classList.toggle('selected', el === card);
+          });
+        }
+      });
+
+      textInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          textInput.blur();
+        }
+      });
 
       textInput.addEventListener('blur', () => {
         const val = textInput.textContent.trim();

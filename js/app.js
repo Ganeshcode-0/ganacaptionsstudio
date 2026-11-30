@@ -24,6 +24,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.editorController = new window.EditorController();
   window.timelineController = new window.TimelineController();
   window.videoExporter = new window.VideoExporter();
+  window.dashboardController = new window.DashboardController();
+  window.dashboardController.initEvents();
+
+  window.openNewProjectModal = () => {
+    resetUploadModal();
+    uploadModal?.classList.add('active');
+  };
 
   // ==========================================
   // REAL VIDEO UPLOAD & PROJECT CREATION
@@ -70,11 +77,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         const url = URL.createObjectURL(file);
         const project = window.appStore.currentProject;
         if (project) {
-          project.videoSrc = url;
-          project.videoFileName = file.name;
-          window.appStore.updateCurrentProject({ videoSrc: url, videoFileName: file.name });
-          window.editorController.loadProject(project);
-          window.showToast(`Loaded video: ${file.name} 🎬`);
+          window.appStore.replaceProjectMedia(file, url).then((updated) => {
+            window.editorController.loadProject(updated || project);
+            window.showToast(`Loaded video: ${file.name} 🎬`);
+          }).catch((err) => {
+            window.showToast(`Could not store video locally: ${err.message}`, 'error');
+          });
         }
       } else {
         window.showToast('Please drop a valid MP4 or WebM video file', 'error');
@@ -286,86 +294,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // ==========================================
-  // REAL DASHBOARD PROJECTS LIST
+  // DASHBOARD DELEGATION & PROJECT ACTIONS
   // ==========================================
   function renderDashboardProjects() {
-    const grid = document.getElementById('projectsGrid');
-    if (!grid) return;
-
-    const projects = window.appStore.getAllProjects();
-    if (projects.length === 0) {
-      grid.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-icon">🎬</div>
-          <h3>No Projects Yet</h3>
-          <p>Upload a video to create your first synchronized caption project.</p>
-          <button class="btn btn-primary" id="emptyNewProjectBtn">+ Upload Video</button>
-        </div>
-      `;
-      document.getElementById('emptyNewProjectBtn')?.addEventListener('click', () => {
-        resetUploadModal();
-        uploadModal.classList.add('active');
-      });
-      return;
-    }
-
-    grid.innerHTML = '';
-    projects.forEach(p => {
-      const card = document.createElement('div');
-      card.className = 'project-card';
-      
-      const updatedDate = new Date(p.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-      const durationSec = p.duration ? `${Math.round(p.duration)}s` : 'Video';
-      const capCount = p.captions ? p.captions.length : 0;
-
-      card.innerHTML = `
-        <div class="project-thumbnail" data-project-id="${p.id}">
-          <div class="project-thumbnail-placeholder">
-            <span style="font-size:2rem;">▶</span>
-            <span>${durationSec}</span>
-          </div>
-          <span class="project-ratio-pill">${p.aspectRatio}</span>
-        </div>
-        <div class="project-details">
-          <div class="project-name-row">
-            <h3 class="project-title" title="${p.title}">${p.title}</h3>
-            <span class="badge badge-cyan">${p.scriptMode}</span>
-          </div>
-          <div class="project-meta">
-            <span>Edited ${updatedDate}</span> • <span>${capCount} captions</span>
-          </div>
-          <div class="project-card-actions">
-            <button class="btn btn-primary btn-sm open-proj-btn" data-project-id="${p.id}">Open in Studio</button>
-            <button class="btn btn-ghost btn-sm delete-proj-btn" data-project-id="${p.id}" title="Delete Project">🗑</button>
-          </div>
-        </div>
-      `;
-
-      card.querySelectorAll('.open-proj-btn, .project-thumbnail').forEach(el => {
-        el.addEventListener('click', async () => {
-          await window.appStore.setCurrentProject(p);
-          window.editorController.loadProject(window.appStore.currentProject);
-          switchView('editor');
-        });
-      });
-
-      card.querySelector('.delete-proj-btn').addEventListener('click', async (e) => {
-        e.stopPropagation();
-        if (confirm(`Delete project "${p.title}" permanently?`)) {
-          await window.appStore.deleteProject(p.id);
-          renderDashboardProjects();
-          window.showToast('Project deleted');
-        }
-      });
-
-      grid.appendChild(card);
-    });
+    window.dashboardController?.render();
   }
 
-  // ==========================================
-  // REAL EDITOR CONTROLS & SUBTITLE IMPORT
-  // ==========================================
-  document.getElementById('backToProjectsBtn')?.addEventListener('click', () => switchView('dashboard'));
+  document.getElementById('backToProjectsBtn')?.addEventListener('click', () => {
+    window.switchView('dashboard');
+    window.dashboardController?.render();
+    window.cloudUI?.renderExportHistory();
+  });
+
+  document.getElementById('brandLogoBtn')?.addEventListener('click', () => {
+    window.switchView('landing');
+  });
 
   // Project title editing
   const titleInput = document.getElementById('projectTitleInput');
@@ -496,6 +439,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       btn.classList.add('active');
       document.getElementById(btn.dataset.tab)?.classList.add('active');
+      const leftAside = document.querySelector('.editor-sidebar-left');
+      if (leftAside) leftAside.scrollLeft = 0;
     });
   });
 
@@ -689,16 +634,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   const mediaReplaceBtn = document.getElementById('mediaReplaceVideoBtn');
   const mediaReplaceInput = document.getElementById('mediaReplaceFileInput');
   mediaReplaceBtn?.addEventListener('click', () => mediaReplaceInput?.click());
-  mediaReplaceInput?.addEventListener('change', (e) => {
+  mediaReplaceInput?.addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const project = window.appStore.currentProject;
     if (!project) return;
 
     const newUrl = URL.createObjectURL(file);
-    project.videoSrc = newUrl;
-    window.appStore.updateCurrentProject({ videoSrc: newUrl });
-    window.editorController?.loadProject(project);
+    try {
+      const updated = await window.appStore.replaceProjectMedia(file, newUrl);
+      window.editorController?.loadProject(updated || project);
+    } catch (err) {
+      window.showToast(`Failed to persist video locally: ${err.message}`, 'error');
+      return;
+    }
 
     const nameEl = document.getElementById('mediaFileName');
     const metaEl = document.getElementById('mediaFileMeta');
@@ -1244,59 +1193,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  async function checkApiConfig() {
-    const cfg = await window.transcriptionService.checkConfig();
-    const geminiBadge = document.getElementById('geminiStatusBadge');
-    const sarvamBadge = document.getElementById('sarvamStatusBadge');
-    const groqBadge = document.getElementById('groqStatusBadge');
-    const elevenBadge = document.getElementById('elevenLabsStatusBadge');
-    const headerStatus = document.getElementById('headerAiStatusBtn');
-    const autoCapStatus = document.getElementById('autoCaptionProviderStatus');
-
-    if (geminiBadge) {
-      geminiBadge.textContent = cfg.geminiConfigured ? 'Configured ✓' : 'Free Key Needed';
-      geminiBadge.className = cfg.geminiConfigured ? 'badge badge-cyan' : 'badge';
-    }
-    if (sarvamBadge) {
-      sarvamBadge.textContent = cfg.sarvamConfigured ? 'Configured ✓' : 'Key Needed';
-      sarvamBadge.className = cfg.sarvamConfigured ? 'badge badge-cyan' : 'badge';
-    }
-    if (groqBadge) {
-      groqBadge.textContent = cfg.groqConfigured ? 'Configured ✓' : 'Free Key Needed';
-      groqBadge.className = cfg.groqConfigured ? 'badge badge-cyan' : 'badge';
-    }
-    if (elevenBadge) {
-      elevenBadge.textContent = cfg.elevenlabsConfigured ? 'Configured ✓' : 'Key Needed';
-      elevenBadge.className = cfg.elevenlabsConfigured ? 'badge badge-cyan' : 'badge';
-    }
-
-    // Top Header AI Status Pill
-    if (headerStatus) {
-      if (cfg.geminiConfigured && cfg.sarvamConfigured) {
-        headerStatus.textContent = '🟢 AI: Gemini & Sarvam Ready';
-        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
-      } else if (cfg.geminiConfigured) {
-        headerStatus.textContent = '🟢 AI: Gemini Ready (Free)';
-        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
-      } else if (cfg.sarvamConfigured) {
-        headerStatus.textContent = '🟢 AI: Sarvam Ready';
-        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
-      } else {
-        headerStatus.textContent = '🟡 Connect AI Key (Free)';
-        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill unconfigured';
-      }
-    }
-
-    // Auto Captions Sidebar provider status
-    if (autoCapStatus) {
-      if (cfg.geminiConfigured) {
-        autoCapStatus.innerHTML = '<span style="color: #22c55e;">●</span> <span style="color: #22c55e;">Gemini 2.0 Flash Connected & Ready</span>';
-      } else {
-        autoCapStatus.innerHTML = '<span style="color: #eab308;">⚠️</span> <span style="color: #eab308;">Gemini Key Missing (Click Configure to Add Free Key)</span>';
-      }
-    }
-  }
-
   // Top Header: ✨ Auto Captions Button
   document.getElementById('toolbarAutoCaptionsBtn')?.addEventListener('click', () => {
     document.querySelectorAll('.sidebar-tab-btn').forEach(b => b.classList.remove('active'));
@@ -1305,6 +1201,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const autoTabContent = document.getElementById('tabAutoCaptions');
     if (autoTabBtn) autoTabBtn.classList.add('active');
     if (autoTabContent) autoTabContent.classList.add('active');
+    if (window.innerWidth <= 960) window.uiStateManager?.openMobilePanel('.editor-sidebar-left');
     updateAutoCaptionSourceUI();
     window.showToast('AI Auto Captions Generator Opened ✨');
   });
@@ -1317,6 +1214,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const tplTabContent = document.getElementById('tabTemplates');
     if (tplTabBtn) tplTabBtn.classList.add('active');
     if (tplTabContent) tplTabContent.classList.add('active');
+    if (window.innerWidth <= 960) window.uiStateManager?.openMobilePanel('.editor-sidebar-left');
     renderSidebarTemplates();
     window.showToast('Creator Templates Opened ✨');
   });
@@ -1507,7 +1405,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         throw new Error('No video file loaded. Please click "Upload Video" to select your video file first.');
       }
 
-      const providerLabel = provider === 'gemini' ? 'Google Gemini 3.5 Flash' : 'Sarvam AI';
+      const providerNames = {
+        gemini: 'Google Gemini',
+        sarvam: 'Sarvam AI',
+        groq: 'Groq Whisper',
+        elevenlabs: 'ElevenLabs Scribe'
+      };
+      const providerLabel = providerNames[provider] || provider;
       setProgress(50, `🤖 Step 2: Transcribing with ${providerLabel}...`, `Transcribing speech and generating word-level timings...`);
 
       let captions = await window.transcriptionService.transcribeAudio({
@@ -1590,29 +1494,34 @@ document.addEventListener('DOMContentLoaded', async () => {
       elevenBadge.className = cfg.elevenlabsConfigured ? 'badge badge-cyan' : 'badge';
     }
 
-    // Top Header AI Status Pill
+    // Top Header AI Status Pill (Honest Backend Reachability & Key Status)
     if (headerStatus) {
-      if (cfg.geminiConfigured && cfg.sarvamConfigured) {
+      if (!cfg.backendReachable) {
+        headerStatus.textContent = '🟡 Backend Offline';
+        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill unconfigured';
+      } else if (cfg.geminiConfigured && cfg.sarvamConfigured) {
         headerStatus.textContent = '🟢 AI: Gemini & Sarvam Ready';
         headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
       } else if (cfg.geminiConfigured) {
-        headerStatus.textContent = '🟢 AI: Gemini Ready (Free)';
+        headerStatus.textContent = '🟢 AI: Gemini Configured';
         headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
-      } else if (cfg.sarvamConfigured) {
-        headerStatus.textContent = '🟢 AI: Sarvam Ready';
+      } else if (cfg.sarvamConfigured || cfg.groqConfigured || cfg.elevenlabsConfigured) {
+        headerStatus.textContent = '🟢 AI: Provider Configured';
         headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
       } else {
-        headerStatus.textContent = '🟡 Connect AI Key (Free)';
+        headerStatus.textContent = '🟡 AI: Key Needed';
         headerStatus.className = 'btn btn-ghost btn-sm api-status-pill unconfigured';
       }
     }
 
     // Auto Captions Sidebar provider status
     if (autoCapStatus) {
-      if (cfg.geminiConfigured) {
-        autoCapStatus.innerHTML = '<span style="color: #22c55e;">●</span> <span style="color: #22c55e;">Gemini 2.0 Flash Connected & Ready</span>';
+      if (!cfg.backendReachable) {
+        autoCapStatus.innerHTML = '<span style="color: #eab308;">●</span> <span style="color: #eab308;">Backend Offline — Waiting for server.js / Cloud API</span>';
+      } else if (cfg.geminiConfigured) {
+        autoCapStatus.innerHTML = '<span style="color: #22c55e;">●</span> <span style="color: #22c55e;">Backend Reachable • Gemini Key Configured</span>';
       } else {
-        autoCapStatus.innerHTML = '<span style="color: #eab308;">⚠️</span> <span style="color: #eab308;">Gemini Key Missing (Click Configure to Add Free Key)</span>';
+        autoCapStatus.innerHTML = '<span style="color: #eab308;">⚠️</span> <span style="color: #eab308;">Backend Reachable • Configure Provider Key</span>';
       }
     }
   }
@@ -1705,7 +1614,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               y: 75,
               scale: 1.0,
               rotation: 0,
-              opacity: 100,
+              opacity: 1,
               fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
               fontSize: 34,
               fontWeight: '900',
@@ -1743,7 +1652,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               y: 75,
               scale: 1.0,
               rotation: 0,
-              opacity: 100,
+              opacity: 1,
               fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
               fontSize: 32,
               fontWeight: '900',
@@ -1784,7 +1693,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               y: 75,
               scale: 1.0,
               rotation: 0,
-              opacity: 100,
+              opacity: 1,
               fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
               fontSize: 33,
               fontWeight: '900',
@@ -1823,7 +1732,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               y: 75,
               scale: 1.0,
               rotation: 0,
-              opacity: 100,
+              opacity: 1,
               fontFamily: "'Anton', sans-serif",
               fontSize: 36,
               fontWeight: '900',
@@ -1908,9 +1817,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (isOpen) {
       window.closeCapcutMobileDrawer();
     } else {
+      window.uiStateManager?.closeMobilePanels();
       window.renderCapcutMobileTemplates();
       drawer.classList.add('active');
       drawer.classList.add('open');
+      document.getElementById('mobileDrawerBackdrop')?.classList.add('active');
     }
   };
 
@@ -1920,7 +1831,23 @@ document.addEventListener('DOMContentLoaded', async () => {
       drawer.classList.remove('active');
       drawer.classList.remove('open');
     }
+    const backdrop = document.getElementById('mobileDrawerBackdrop');
+    if (backdrop && !document.querySelector('.mobile-panel-open')) {
+      backdrop.classList.remove('active');
+    }
   };
+
+  document.getElementById('closeCapcutDrawerBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.closeCapcutMobileDrawer();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      window.closeCapcutMobileDrawer();
+      window.uiStateManager?.closeMobilePanels();
+    }
+  });
 
   window.triggerVideoUpload = function() {
     const uploadModal = document.getElementById('uploadModal');
@@ -2058,6 +1985,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const autoTabContent = document.getElementById('tabAutoCaptions');
     if (autoTabBtn) autoTabBtn.classList.add('active');
     if (autoTabContent) autoTabContent.classList.add('active');
+    if (window.innerWidth <= 960) window.uiStateManager?.openMobilePanel('.editor-sidebar-left');
+    updateAutoCaptionSourceUI();
     window.showToast('AI Auto-Captions tab opened ✨', 'info');
   };
 
@@ -2084,4 +2013,26 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   await initializeDefaultProject();
+
+  // Synchronize header template counter dynamically with true TemplateManager count
+  const tplCountBadge = document.getElementById('headerTemplateCountBadge');
+  if (tplCountBadge && window.templateManager) {
+    tplCountBadge.textContent = String(window.templateManager.getAllTemplates().length);
+  }
+
+  // Initialize Landing, Auth UI, Dashboard & Responsive View Router
+  if (window.cloudUI) {
+    window.cloudUI.init();
+  }
+
+  const hash = (window.location.hash || '').toLowerCase();
+  if (hash === '#studio' || hash === '#editor') {
+    window.switchView('editor', { updateHash: false });
+  } else if (hash === '#projects' || hash === '#dashboard') {
+    window.switchView('dashboard', { updateHash: false });
+    window.dashboardController?.render();
+    window.cloudUI?.renderExportHistory();
+  } else {
+    window.switchView('landing', { updateHash: false });
+  }
 });

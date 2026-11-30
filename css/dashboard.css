@@ -1,3 +1,68 @@
+.dashboard-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.dashboard-filter-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dashboard-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  margin-bottom: 20px;
+  font-size: 0.88rem;
+}
+
+.dashboard-banner-info {
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #e0f2fe;
+}
+
+.dashboard-banner-warn {
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fef3c7;
+}
+
+.project-sync-pill {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.project-sync-pill.sync-cloud_synced {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.4);
+}
+
+.project-sync-pill.sync-local_draft {
+  color: #cbd5e1;
+}
+
+.project-sync-pill.sync-waiting_for_backend,
+.project-sync-pill.sync-sync_error {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
 /* ==========================================================================
    DASHBOARD & PROJECT WORKSPACE STYLES
    ========================================================================== */
@@ -345,4 +410,45 @@
 .aspect-ratio-desc {
   font-size: 0.75rem;
   color: var(--text-muted);
+}
+
+/* Dashboard Mobile & Tablet Responsive Nav */
+#viewDashboard .landing-nav {
+  height: auto;
+  min-height: 64px;
+  padding: 10px 0;
+}
+
+#viewDashboard .landing-nav-inner {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dashboard-nav-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .dashboard-section {
+    padding: 24px 0 60px;
+  }
+  .dashboard-nav-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .dashboard-nav-actions .btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+  .dashboard-search input {
+    width: 100%;
+  }
+  .projects-grid {
+    grid-template-columns: 1fr;
+  }
 }

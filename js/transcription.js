@@ -23,15 +23,18 @@ class TranscriptionService {
    * Check configured backend AI providers
    */
   async checkConfig() {
+    const base = (typeof window !== 'undefined' && window.GANA_CONFIG?.apiBaseUrl) ? window.GANA_CONFIG.apiBaseUrl : '';
     try {
-      const res = await fetch('/api/config');
+      const res = await fetch(`${base}/api/config`);
       if (res.ok) {
-        return await res.json();
+        const data = await res.json();
+        return { backendReachable: true, ...data };
       }
     } catch (e) {
       console.warn('Could not contact /api/config', e);
     }
     return {
+      backendReachable: false,
       geminiConfigured: false,
       sarvamConfigured: false,
       groqConfigured: false,
@@ -40,28 +43,31 @@ class TranscriptionService {
   }
 
   /**
-   * Transcribes a real audio blob via the backend API
-   * @param {Object} options - { audioBlob, language, provider, onProgress }
-   * @returns {Promise<Array>} Normalized captions with real timestamps
+   * Transcribes a real audio/video Blob via the backend API
+   * @param {Object} options - { audioBlob, language, provider, onProgress, signal }
+   * @returns {Promise<Array>} Normalized captions preserving timing_source
    */
-  async transcribeAudio({ audioBlob, language = 'telugu', provider = 'gemini', onProgress }) {
-    if (!audioBlob || audioBlob.size === 0) {
-      throw new Error('No audio found in the selected video file.');
+  async transcribeAudio({ audioBlob, language = 'telugu', provider = 'gemini', onProgress, signal }) {
+    const isBlobLike = audioBlob && typeof audioBlob.size === 'number' && typeof audioBlob.arrayBuffer === 'function';
+    if (!isBlobLike || audioBlob.size === 0) {
+      throw new Error('Invalid or empty media file. Please select a valid video or audio file.');
     }
 
     if (onProgress) onProgress(35, `Connecting to ${this.providers[provider] || provider}...`);
 
+    const base = (typeof window !== 'undefined' && window.GANA_CONFIG?.apiBaseUrl) ? window.GANA_CONFIG.apiBaseUrl : '';
     let response;
     try {
-      response = await fetch(`/api/transcribe?provider=${encodeURIComponent(provider)}&language=${encodeURIComponent(language)}`, {
+      response = await fetch(`${base}/api/transcribe?provider=${encodeURIComponent(provider)}&language=${encodeURIComponent(language)}`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'audio/wav'
+          'Content-Type': audioBlob.type || 'application/octet-stream'
         },
-        body: audioBlob
+        body: audioBlob,
+        signal
       });
     } catch (networkErr) {
-      throw new Error(`Cannot connect to server API (${networkErr.message}). Ensure the server is running.`);
+      throw new Error(`Cannot connect to backend API (${networkErr.message}). Ensure the server is running.`);
     }
 
     const result = await response.json().catch(() => ({}));
@@ -111,12 +117,13 @@ class TranscriptionService {
       throw new Error('No speech detected in audio by Gemini.');
     }
 
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const win = typeof window !== 'undefined' ? window : null;
+    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     return data.segments.map((seg, idx) => {
       const rawText = (seg.text || '').trim();
-      const rawTenglish = (seg.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(rawText) : rawText)).trim();
+      const rawTenglish = (seg.textTenglish || (win?.transliterationEngine ? win.transliterationEngine.toTenglish(rawText) : rawText)).trim();
       const rawEnglish = (seg.textEnglish || '').trim();
 
       const segStart = Number(Number(seg.start || 0).toFixed(2));
@@ -131,7 +138,7 @@ class TranscriptionService {
         textEnglish: rawEnglish,
         words: (seg.words || []).map(w => {
           const wText = w.text || w.word || '';
-          const wTeng = w.textTenglish || (window.transliterationEngine ? window.transliterationEngine.toTenglish(wText) : wText);
+          const wTeng = w.textTenglish || (win?.transliterationEngine ? win.transliterationEngine.toTenglish(wText) : wText);
           const wEng = w.textEnglish || '';
           return {
             text: wText,
@@ -159,7 +166,8 @@ class TranscriptionService {
       throw new Error('No speech detected in audio by Sarvam AI.');
     }
 
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const win = typeof window !== 'undefined' ? window : null;
+    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     // Extract word-level timestamps from various Sarvam return shapes
@@ -178,7 +186,7 @@ class TranscriptionService {
         const text = (w.word || w.text || '').trim();
         const start = Number(Number(w.start_time_seconds !== undefined ? w.start_time_seconds : (w.start || 0)).toFixed(2));
         const end = Number(Number(w.end_time_seconds !== undefined ? w.end_time_seconds : (w.end || (start + 0.35))).toFixed(2));
-        const tenglish = window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text;
+        const tenglish = win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text;
         return { text, textTenglish: tenglish, start, end };
       }).filter(w => w.text.length > 0);
 
@@ -240,7 +248,7 @@ class TranscriptionService {
         start: Number(t.toFixed(2)),
         end: Number((t + dur).toFixed(2)),
         text,
-        textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text,
+        textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text,
         words: [],
         x: 50,
         y: 80,
@@ -258,7 +266,8 @@ class TranscriptionService {
   normalizeGroq(data, language) {
     if (!data) throw new Error('Empty response from Groq Whisper');
 
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const win = typeof window !== 'undefined' ? window : null;
+    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     const segments = data.segments || [];
@@ -270,7 +279,7 @@ class TranscriptionService {
           start: 0,
           end: 3.5,
           text,
-          textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text,
+          textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text,
           words: [],
           x: 50,
           y: 80,
@@ -287,7 +296,7 @@ class TranscriptionService {
         start: Number(Number(seg.start || 0).toFixed(2)),
         end: Number(Number(seg.end || (seg.start + 2.5)).toFixed(2)),
         text,
-        textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text,
+        textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text,
         words: (seg.words || []).map(w => ({
           text: w.word,
           start: Number(Number(w.start).toFixed(2)),
@@ -307,7 +316,8 @@ class TranscriptionService {
     if (!data) throw new Error('Empty response from ElevenLabs Scribe');
 
     const words = (data.words || []).filter(w => w.type === 'word' || !w.type);
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const win = typeof window !== 'undefined' ? window : null;
+    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     if (words.length === 0) {
@@ -318,7 +328,7 @@ class TranscriptionService {
           start: 0,
           end: 3.5,
           text,
-          textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(text) : text,
+          textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text,
           words: [],
           x: 50,
           y: 80,
@@ -354,7 +364,7 @@ class TranscriptionService {
           start: Number(segmentStart.toFixed(2)),
           end: Number(segEnd.toFixed(2)),
           text: segText,
-          textTenglish: window.transliterationEngine ? window.transliterationEngine.toTenglish(segText) : segText,
+          textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(segText) : segText,
           words: currentWords,
           x: 50,
           y: 80,
@@ -385,7 +395,8 @@ class TranscriptionService {
       return (parseInt(h || 0, 10) * 3600) + (parseInt(m, 10) * 60) + parseInt(s, 10) + (parseInt(ms, 10) / 1000);
     };
 
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const win = typeof window !== 'undefined' ? window : null;
+    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     for (let i = 0; i < lines.length; i++) {
@@ -415,7 +426,7 @@ class TranscriptionService {
         };
       } else if (current && isNaN(line)) {
         current.text = current.text ? current.text + ' ' + line : line;
-        current.textTenglish = window.transliterationEngine ? window.transliterationEngine.toTenglish(current.text) : current.text;
+        current.textTenglish = win?.transliterationEngine ? win.transliterationEngine.toTenglish(current.text) : current.text;
       }
     }
 
@@ -427,7 +438,8 @@ class TranscriptionService {
   }
 
   createBlankCaption(startTime = 0, duration = 2.5) {
-    const defaultTemplate = window.templateManager ? window.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const win = typeof window !== 'undefined' ? window : null;
+    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     return {
@@ -444,4 +456,10 @@ class TranscriptionService {
   }
 }
 
-window.transcriptionService = new TranscriptionService();
+if (typeof window !== 'undefined') {
+  window.TranscriptionService = TranscriptionService;
+  window.transcriptionService = new TranscriptionService();
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { TranscriptionService };
+}

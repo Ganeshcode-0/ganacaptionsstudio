@@ -775,5 +775,11 @@ class TemplateManager {
 }
 
 // Single Global Manager
-window.templateManager = new TemplateManager();
-window.GANA_PREMIUM_SPEC = GANA_PREMIUM_SPEC;
+if (typeof window !== 'undefined') {
+  window.templateManager = new TemplateManager();
+  window.GANA_PREMIUM_SPEC = GANA_PREMIUM_SPEC;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { TemplateManager, GANA_PREMIUM_SPEC };
+}
