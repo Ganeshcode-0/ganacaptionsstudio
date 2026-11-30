@@ -116,4 +116,107 @@ class BackgroundWorker {
   }
 }
 
+// ─── Standalone Worker Process Runner (Render Worker Service) ────────────────
+
+if (require.main === module) {
+  const path = require('path');
+  const { loadAndValidateEnv, summarizeConfigForLog } = require('../config/env');
+  const { createLogger } = require('../utils/logger');
+  const { createPgPool, createNoOpPool } = require('../database/pg-pool');
+  const { PostgresProjectRepository, InMemoryProjectRepository } = require('../repositories/project-repository');
+  const { R2StorageAdapter } = require('../storage/r2.storage');
+  const { SupabaseStorageAdapter } = require('../storage/supabase.storage');
+  const { LocalStorageAdapter } = require('../storage/local.storage');
+  const { PostgresJobQueue, InMemoryJobQueue } = require('../queue/postgres-queue');
+  const { createProviderRegistry } = require('../providers/provider-registry');
+  const { createJobHandlers } = require('./job-processor');
+  const mediaTools = require('../media/ffmpeg-pipeline');
+
+  let config;
+  try {
+    config = loadAndValidateEnv(process.env);
+  } catch (err) {
+    console.error('[WORKER FATAL] Environment validation failed:', err.message);
+    process.exit(1);
+  }
+
+  const logger = createLogger({ service: 'gana-worker', level: config.nodeEnv === 'production' ? 'info' : 'debug' });
+  logger.info({ msg: 'Starting Gana Captions Studio background worker process', config: summarizeConfigForLog(config) });
+
+  let db;
+  let projectRepo;
+  if (config.databaseUrl) {
+    db = createPgPool({
+      connectionString: config.databaseUrl,
+      ssl: true,
+      sslRejectUnauthorized: config.nodeEnv === 'production',
+      logger
+    });
+    projectRepo = new PostgresProjectRepository(db);
+  } else {
+    logger.warn({ msg: 'DATABASE_URL not set — using in-memory queue and repository' });
+    db = createNoOpPool();
+    projectRepo = new InMemoryProjectRepository();
+  }
+
+  const providerRegistry = createProviderRegistry({
+    providers: config.providers,
+    timeoutMs: config.jobTimeoutSeconds * 1000,
+    maxRetries: 2
+  });
+
+  let storage;
+  if (config.r2.endpoint && config.r2.accessKeyId && config.r2.bucketMedia) {
+    storage = new R2StorageAdapter({
+      accountId: config.r2.accountId,
+      accessKeyId: config.r2.accessKeyId,
+      secretAccessKey: config.r2.secretAccessKey,
+      bucketMedia: config.r2.bucketMedia,
+      bucketExports: config.r2.bucketExports,
+      endpoint: config.r2.endpoint
+    });
+  } else if (config.supabase.url && config.supabase.serviceRoleKey) {
+    storage = new SupabaseStorageAdapter({
+      supabaseUrl: config.supabase.url,
+      serviceRoleKey: config.supabase.serviceRoleKey,
+      buckets: config.supabase.buckets
+    });
+  } else {
+    const localDir = path.join(process.cwd(), '.local-uploads');
+    storage = new LocalStorageAdapter({ baseDir: localDir });
+  }
+
+  const queue = config.databaseUrl ? new PostgresJobQueue(db) : new InMemoryJobQueue();
+  const jobHandlers = createJobHandlers({ providerRegistry, storage, projectRepo, mediaTools });
+
+  const workers = [];
+  const concurrency = config.workerConcurrency || 2;
+  for (let i = 0; i < concurrency; i++) {
+    const worker = new BackgroundWorker({
+      queue,
+      handlers: jobHandlers,
+      workerId: `worker-${process.pid}-${i + 1}`,
+      pollIntervalMs: 2000,
+      leaseDurationMs: config.jobTimeoutSeconds * 1000
+    });
+    workers.push(worker);
+    worker.start();
+  }
+  logger.info({ msg: `${workers.length} worker threads active and listening for jobs` });
+
+  let shuttingDown = false;
+  async function shutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    logger.info({ msg: `Worker received ${signal} — draining active jobs` });
+    await Promise.all(workers.map(w => w.stop({ abortActive: false })));
+    try { await db.end(); } catch (_) {}
+    logger.info({ msg: 'Worker shutdown complete' });
+    process.exit(0);
+  }
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}
+
 module.exports = { BackgroundWorker };

@@ -1,0 +1,69 @@
+# Gana Captions Studio — Intentionally Deferred Features Specification
+
+This document details the architecture, boundaries, and integration contracts for the four intentionally deferred areas.
+
+---
+
+## 1. Feature A: Payment Gateway Integration
+
+### Status: DEFERRED (`PAYMENT_NOT_CONFIGURED`)
+- **Reason**: Owner will configure merchant payment credentials when ready to accept live transactions.
+- **Behavior**:
+  - Live billing, Stripe, and Razorpay charges are NOT activated.
+  - No mock or fake successful charges are returned.
+  - Requests to `/api/billing/checkout` and `/api/billing/verify` return:
+    ```json
+    {
+      "success": false,
+      "error": {
+        "code": "PAYMENT_NOT_CONFIGURED",
+        "message": "Payment gateway integration is intentionally deferred and not configured."
+      }
+    }
+    ```
+    with HTTP status `503 Service Unavailable`.
+  - Public plan listings via `GET /api/plans` remain accessible and return free, creator, and pro plan limits.
+  - The webhook verifier (`backend/src/billing/webhook-handler.js`) and plan entitlement ledger (`backend/src/billing/entitlement-service.js`) are fully implemented and verified via automated test suites.
+
+---
+
+## 2. Feature B: Login and Authentication
+
+### Status: DEFERRED
+- **Reason**: Allows creators to use the local-first video editor immediately without friction, while maintaining strict cloud security boundaries.
+- **Behavior**:
+  - The browser editor functions completely offline with full local IndexedDB persistence (`localDB`, `appStore`).
+  - No insecure anonymous substitutes or fake sessions are created.
+  - All cloud-dependent operations (cloud project sync, cloud media storage, server-side transcription) require a valid JWT and reject unauthenticated requests with `401 AUTHENTICATION_REQUIRED`.
+  - The backend auth middleware (`backend/src/middleware/authentication.js`) supports ES256 JWKS (Supabase standard) and HS256 secret verification.
+
+---
+
+## 3. Feature C: Caption Templates
+
+### Status: PRESERVED (6 Built-In Templates)
+- **Reason**: The existing six cinematic caption templates are fully functional and well-tuned.
+- **Built-in Styles**:
+  1. `minimal`: Clean, unobtrusive modern captions.
+  2. `bold-stroke`: High-contrast outlined text popular in viral reels.
+  3. `boxed-highlight`: Word-level karaoke highlighting in rectangular pills.
+  4. `retro-pop`: Colorful stylized text with playful drop shadows.
+  5. `neon-glow`: Vibrant luminescent styling for nighttime or gaming aesthetic.
+  6. `cinema-sub`: Traditional cinema letterboxed subtitles.
+- **Behavior**:
+  - No templates have been removed, rewritten, or inflated.
+  - Templates engine in `js/templates.js` faithfully renders all 6 presets.
+
+---
+
+## 4. Feature D: Private AI Provider API Keys
+
+### Status: DEFERRED
+- **Reason**: Protects owner credentials and prevents accidental API expenditure during development.
+- **Behavior**:
+  - No live keys for Google Gemini, Sarvam, Groq, or ElevenLabs are embedded in source code or committed to Git.
+  - If keys are missing, the server marks each provider as `NOT_CONFIGURED` in `GET /api/public-config`.
+  - Any call to `/api/transcription` targeting an unconfigured provider returns a clear, honest error:
+    `"Provider <name> is not configured with an API key."`
+  - Automated tests use isolated mock providers and synthetic WAV audio.
+  - Once the owner enters keys into Render environment variables, the server activates the providers dynamically without any code modifications.

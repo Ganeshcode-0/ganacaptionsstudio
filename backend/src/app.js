@@ -6,6 +6,9 @@
  */
 
 const crypto = require('crypto');
+const fs = require('fs');
+const fsp = require('fs/promises');
+const path = require('path');
 const { attachRequestId } = require('./middleware/request-id');
 const { createRateLimiter } = require('./middleware/rate-limit');
 const { readRawBody, readJsonBody } = require('./middleware/validation');
@@ -49,6 +52,73 @@ function createBackendApp(deps = {}) {
   const gateway = deps.gateway;
   const maxBodyBytes = (config?.maxUploadSizeMb || 200) * 1024 * 1024;
   let shuttingDown = false;
+
+  const frontendDir = deps.frontendDir || path.resolve(__dirname, '../..');
+  const MIME_TYPES = {
+    '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.gif': 'image/gif',
+    '.ico': 'image/x-icon',
+    '.mp4': 'video/mp4',
+    '.wav': 'audio/wav',
+    '.mp3': 'audio/mpeg',
+    '.woff': 'font/woff',
+    '.woff2': 'font/woff2',
+    '.ttf': 'font/ttf',
+    '.txt': 'text/plain; charset=utf-8'
+  };
+
+  async function tryServeStatic(reqPath, res) {
+    let relPath = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
+    const safeRel = path.normalize(relPath).replace(/^(\.\.[\/\\])+/, '');
+    let target = path.join(frontendDir, safeRel);
+    const resolvedRel = path.relative(frontendDir, target);
+    if (resolvedRel.startsWith('..') || path.isAbsolute(resolvedRel)) {
+      return false;
+    }
+
+    try {
+      let stats = await fsp.stat(target);
+      if (stats.isDirectory()) {
+        target = path.join(target, 'index.html');
+        stats = await fsp.stat(target);
+      }
+      const ext = path.extname(target).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Content-Length': stats.size,
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'DENY',
+        'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600'
+      });
+      fs.createReadStream(target).pipe(res);
+      return true;
+    } catch (_) {
+      if (!path.extname(reqPath) && reqPath !== '/health' && reqPath !== '/ready') {
+        const indexPath = path.join(frontendDir, 'index.html');
+        try {
+          const indexStats = await fsp.stat(indexPath);
+          res.writeHead(200, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Length': indexStats.size,
+            'X-Content-Type-Options': 'nosniff',
+            'X-Frame-Options': 'DENY',
+            'Cache-Control': 'no-cache'
+          });
+          fs.createReadStream(indexPath).pipe(res);
+          return true;
+        } catch (_) {}
+      }
+      return false;
+    }
+  }
 
   function applyCorsHeaders(req, res) {
     const origin = req.headers.origin;
@@ -118,6 +188,13 @@ function createBackendApp(deps = {}) {
           razorpayMode: config?.razorpay?.mode || 'test',
           providers: providerRegistry ? providerRegistry.listStatus() : {}
         });
+      }
+
+      // Serve Static Frontend Assets (GET requests not prefixed with /api/)
+      if (method === 'GET' && !pathname.startsWith('/api/')) {
+        const served = await tryServeStatic(pathname, res);
+        if (served) return;
+        throw new NotFoundError(`Endpoint GET ${pathname} not found.`);
       }
 
       // Auth Routes
@@ -322,11 +399,29 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { success: true, entitlements: entitlementService.getUserEntitlements(user.id) });
       }
       if (pathname === '/api/billing/checkout' && method === 'POST') {
+        if (!billingService) {
+          return sendJson(res, 503, {
+            success: false,
+            error: {
+              code: 'PAYMENT_NOT_CONFIGURED',
+              message: 'Payment gateway integration is intentionally deferred and not configured.'
+            }
+          });
+        }
         const body = validateCheckoutRequest(await readJsonBody(req, { maxBytes: 16 * 1024 }));
         const checkout = await billingService.createCheckout(user.id, body);
         return sendJson(res, 201, { success: true, checkout });
       }
       if (pathname === '/api/billing/verify' && method === 'POST') {
+        if (!billingService) {
+          return sendJson(res, 503, {
+            success: false,
+            error: {
+              code: 'PAYMENT_NOT_CONFIGURED',
+              message: 'Payment gateway integration is intentionally deferred and not configured.'
+            }
+          });
+        }
         const body = validateVerifyPaymentPayload(await readJsonBody(req, { maxBytes: 16 * 1024 }));
         const verified = await billingService.verifyCheckoutPayment(user.id, body);
         return sendJson(res, 200, { success: true, verified });

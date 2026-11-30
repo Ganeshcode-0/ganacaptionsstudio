@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Gana Studio — Create Videos That Stand Out</title>
+  <meta name="gana-api-base-url" content="">
+  <meta name="gana-supabase-url" content="https://bjclzgplwieezifzvhkl.supabase.co">
+  <meta name="gana-supabase-publishable-key" content="sb_publishable_8znqrcasHeHkaWr7YKdFKw_yNADuZdl">
+  <title>Gana Captions Studio — AI Multilingual Video &amp; Caption Platform</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   
   <!-- Google Fonts for Telugu & Modern Creator Typography -->
@@ -20,21 +23,22 @@
 </head>
 <body>
 
-  <!-- Desktop Application Suite Header Toolbar -->
-  <header class="app-header">
+  <!-- Desktop Application Suite Header Toolbar (Visible in Studio View) -->
+  <header class="app-header" id="studioHeader" style="display: none;">
     <div class="app-header-left">
-      <div class="app-brand" id="brandLogoBtn" style="cursor: pointer;">
-        <img src="assets/logo.svg" alt="Gana Caption Studio Logo" class="app-brand-logo">
+      <button class="btn btn-ghost btn-sm" id="backToProjectsBtn" title="Back to Projects Dashboard">← Projects</button>
+      <div class="app-brand" id="brandLogoBtn" style="cursor: pointer;" title="Go to Landing Page">
+        <img src="assets/logo.svg" alt="Gana Captions Studio Logo" class="app-brand-logo">
         <div class="app-brand-text">
           <span class="app-title">Gana <span class="gradient-text">Studio</span></span>
-          <span class="app-badge">Pro v2.5</span>
+          <span class="app-badge">Cloud Ready</span>
         </div>
       </div>
       <div class="header-divider"></div>
       <input type="text" id="projectTitleInput" class="project-title-input" value="Gana Creator Reel" title="Click to rename project">
       <div class="save-status" id="saveIndicator">
         <span class="save-dot"></span>
-        <span id="saveStatusText">Saved</span>
+        <span id="saveStatusText">Local Draft</span>
       </div>
     </div>
 
@@ -74,22 +78,204 @@
     </div>
 
     <div class="app-header-right">
-      <button class="btn btn-primary btn-sm glow-btn header-auto-caption-btn" id="toolbarAutoCaptionsBtn" title="Generate AI Captions with Google Gemini 3.5 or Sarvam">✨ Auto Captions</button>
-      <button class="btn btn-secondary btn-sm" id="toolbarTemplatesBtn" title="Browse 5 Premium caption templates">🎨 Templates <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 1px 4px; margin-left: 2px;">5</span></button>
-      <button class="btn btn-ghost btn-sm api-status-pill" id="headerAiStatusBtn" title="Speech AI Status (Gemini & Sarvam)">🟢 AI: Ready</button>
-      <button class="btn btn-secondary btn-sm" id="navCreateBtn" title="Upload a new video file">📂 Upload Video</button>
-      <button class="btn btn-ghost btn-sm" id="toolbarImportSubtitlesBtn" title="Import subtitle file (.SRT or .VTT)">📥 Import SRT</button>
+      <button class="btn btn-primary btn-sm glow-btn header-auto-caption-btn" id="toolbarAutoCaptionsBtn" title="Generate AI Captions">✨ Auto Captions</button>
+      <button class="btn btn-secondary btn-sm" id="toolbarTemplatesBtn" title="Browse 6 Built-In + Custom Templates">🎨 Templates <span class="badge badge-cyan" id="headerTemplateCountBadge" style="font-size: 0.65rem; padding: 1px 4px; margin-left: 2px;">6</span></button>
+      <button class="btn btn-ghost btn-sm api-status-pill" id="headerAiStatusBtn" title="Backend &amp; Speech AI Status">⏳ AI: Checking</button>
+      <button class="btn btn-secondary btn-sm" id="navCreateBtn" title="Upload a new video file">📂 Upload</button>
+      <button class="btn btn-ghost btn-sm" id="toolbarImportSubtitlesBtn" title="Import subtitle file (.SRT or .VTT)">📥 SRT</button>
       <input type="file" id="subtitlesFileInput" accept=".srt,.vtt" style="display: none;">
-      <button class="btn btn-ghost btn-sm" id="toolbarExportSrtBtn" title="Download SubRip .SRT subtitle file">📤 Export SRT</button>
-      <button class="btn btn-ghost btn-sm" id="navSettingsBtn" title="Configure Gemini 3.5 & Sarvam AI API Keys">⚙️ AI Keys</button>
-      <button class="btn btn-primary btn-sm" id="exportProjectBtn">🚀 Export MP4</button>
+      <button class="btn btn-ghost btn-sm" id="toolbarExportSrtBtn" title="Download SubRip .SRT subtitle file">📤 SRT</button>
+      <button class="btn btn-ghost btn-sm" id="headerAccountBtn" title="Sign In / Cloud Account">👤 Sign In</button>
+      <button class="btn btn-ghost btn-sm" id="navSettingsBtn" title="Account, Preferences &amp; AI Settings">⚙️</button>
+      <button class="btn btn-primary btn-sm" id="exportProjectBtn">🚀 Export</button>
     </div>
   </header>
 
   <!-- =========================================================================
-       MAIN DESKTOP VIDEO & CAPTION STUDIO WORKSPACE
+       VIEW 1: PUBLIC LANDING PAGE
        ========================================================================= -->
-  <main id="viewEditor" class="view-container active" style="display: block; width: 100vw; height: calc(100vh - 52px);">
+  <main id="viewLanding" class="view-container active" style="display: block;">
+    <nav class="landing-nav" id="landingNav">
+      <div class="container landing-nav-inner">
+        <a href="#home" class="app-brand" id="landingBrandBtn">
+          <img src="assets/logo.svg" alt="Gana Captions Studio" class="app-brand-logo">
+          <span class="app-title">Gana <span class="gradient-text">Captions Studio</span></span>
+        </a>
+        <div class="landing-nav-links">
+          <a href="#features">Capabilities</a>
+          <a href="#templatesShowcase">Templates</a>
+          <a href="#workflows">Workflow</a>
+          <a href="#projects" id="landingNavDashboardLink">Projects</a>
+        </div>
+        <div class="landing-nav-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="landingSignInBtn">Sign In</button>
+          <button type="button" class="btn btn-primary btn-sm" id="landingOpenStudioBtn">Open Studio →</button>
+        </div>
+        <button type="button" class="landing-mobile-toggle" id="landingMobileMenuBtn" aria-label="Toggle Menu">☰</button>
+      </div>
+    </nav>
+
+    <section class="hero-section">
+      <div class="container">
+        <div class="hero-content">
+          <span class="badge badge-purple hero-badge">✨ Telugu • Tenglish • Hindi • English Studio</span>
+          <h1 class="hero-title">Studio-Grade <span class="gradient-text">Multilingual Captions</span> Built for Creators</h1>
+          <p class="hero-subtitle">
+            Edit reels locally in IndexedDB with instant Telugu transliteration, AI transcription connectors, subject masking, and real-time browser video export — architected for Supabase cloud sync.
+          </p>
+          <div class="hero-actions">
+            <button type="button" class="btn btn-primary btn-lg glow-btn" id="heroStartStudioBtn">🚀 Launch Video Studio</button>
+            <button type="button" class="btn btn-secondary btn-lg" id="heroDashboardBtn">📁 Open My Projects</button>
+            <button type="button" class="btn btn-ghost btn-lg" id="heroGetStartedAuthBtn">👤 Create Account</button>
+          </div>
+        </div>
+
+        <div class="hero-preview-wrapper">
+          <div class="hero-preview-inner">
+            <div class="hero-video-mockup">
+              <div class="hero-floating-badge">🎨 Live Preview Canvas • 6 Templates</div>
+              <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 56px;">Real-time Caption &amp; Timeline Workspace</div>
+              <div class="hero-caption-demo">
+                <span>Meeru</span>
+                <span class="word-highlight">PRO CREATOR</span>
+                <span>అవుతారు</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-features-section" id="features">
+      <div class="container">
+        <div class="section-heading">
+          <h2>Engineered End-to-End Without Browser Bloat</h2>
+          <p>Every studio workflow works locally in IndexedDB today and connects cleanly to authenticated cloud infrastructure.</p>
+        </div>
+        <div class="landing-cards-grid">
+          <div class="landing-feature-card">
+            <h3>🌐 Multi-Script Switching</h3>
+            <p>Preserve native Telugu script alongside Tenglish transliteration and English translations without wiping source text on edits.</p>
+          </div>
+          <div class="landing-feature-card">
+            <h3>🤖 4 Backend AI Adapters</h3>
+            <p>Supports Gemini, Sarvam AI, Groq Whisper, and ElevenLabs via server-side proxies with honest connection &amp; timing status.</p>
+          </div>
+          <div class="landing-feature-card">
+            <h3>🎭 Timeline &amp; Subject Mask</h3>
+            <p>Magnetic timeline drag/trim, split/merge editing, real PCM audio waveforms, and optional MediaPipe foreground masking.</p>
+          </div>
+          <div class="landing-feature-card">
+            <h3>☁️ Local-First + Cloud Sync</h3>
+            <p>Instant offline IndexedDB drafts with direct signed upload &amp; Supabase project sync readiness when signed in.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-templates-section" id="templatesShowcase">
+      <div class="container">
+        <div class="section-heading">
+          <h2>6 Signature Creator Templates + Custom Builder</h2>
+          <p>Every preset in the showcase maps directly to our verified template definitions in <code>js/templates.js</code>.</p>
+        </div>
+        <div class="landing-cards-grid" id="landingTemplatesGrid"></div>
+      </div>
+    </section>
+
+    <section class="landing-workflow-section" id="workflows">
+      <div class="container">
+        <div class="section-heading">
+          <h2>Three-Step Production Workflow</h2>
+          <p>Upload MP4/WebM/MOV media, transcribe or import SRT/VTT captions, customize typography, and render cleanly.</p>
+        </div>
+        <div class="landing-cards-grid">
+          <div class="landing-feature-card">
+            <h3>1. Upload &amp; Persist</h3>
+            <p>Videos save locally inside IndexedDB transactions or upload directly to signed cloud object storage.</p>
+          </div>
+          <div class="landing-feature-card">
+            <h3>2. Edit &amp; Transliterate</h3>
+            <p>Fine-tune timing blocks on the timeline, re-chunk pacing, search/replace terms, and apply fonts with undo/redo.</p>
+          </div>
+          <div class="landing-feature-card">
+            <h3>3. Transparent Export</h3>
+            <p>Inspect browser-supported WebM/MP4 MIME capabilities upfront, configure resolution, toggle watermark, and cancel anytime.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="landing-footer">
+      <div class="container landing-footer-inner">
+        <span>Gana Captions Studio • Built for Creators</span>
+        <div class="landing-footer-links">
+          <a href="#" data-info-doc="privacy">Privacy</a>
+          <a href="#" data-info-doc="terms">Terms</a>
+          <a href="#" data-info-doc="support">Support</a>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- =========================================================================
+       VIEW 2: USER PROJECT DASHBOARD
+       ========================================================================= -->
+  <main id="viewDashboard" class="view-container" style="display: none;">
+    <nav class="landing-nav">
+      <div class="container landing-nav-inner">
+        <a href="#home" class="app-brand" id="dashboardBrandBtn">
+          <img src="assets/logo.svg" alt="Gana Captions Studio" class="app-brand-logo">
+          <span class="app-title">Gana <span class="gradient-text">Projects</span></span>
+        </a>
+        <div class="landing-nav-actions dashboard-nav-actions" style="display:flex;">
+          <button type="button" class="btn btn-ghost btn-sm" id="dashboardAuthBtn">👤 Sign In</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dashboardSettingsBtn">⚙️ Account</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="dashboardBlankDraftBtn">+ Blank Draft</button>
+          <button type="button" class="btn btn-primary btn-sm" id="dashboardNewProjectBtn">+ Upload Video</button>
+        </div>
+      </div>
+    </nav>
+
+    <section class="dashboard-section">
+      <div class="container">
+        <div class="dashboard-header">
+          <div class="dashboard-title-group">
+            <h1>Your Video Caption Projects</h1>
+            <p id="dashboardAccountSubtitle">Working offline in local IndexedDB storage. Sign in to sync with Supabase cloud.</p>
+          </div>
+          <div class="dashboard-actions">
+            <span class="badge badge-cyan" id="dashboardProjectCount">0 projects</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="dashboardRetrySyncBtn">↻ Sync Cloud</button>
+          </div>
+        </div>
+
+        <div id="dashboardSyncBanner" class="dashboard-banner dashboard-banner-info" style="display: none;"></div>
+
+        <div class="dashboard-controls-bar">
+          <input type="search" id="dashboardSearchInput" class="form-input" style="max-width: 340px;" placeholder="Search projects by title or filename...">
+          <div class="dashboard-filter-pills">
+            <button type="button" class="btn btn-secondary btn-sm active" data-dashboard-filter="all">All Projects</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-dashboard-filter="local">Local Drafts</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-dashboard-filter="cloud">Cloud Synced</button>
+          </div>
+        </div>
+
+        <div class="projects-grid" id="projectsGrid"></div>
+
+        <div style="margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border-subtle);">
+          <h3 style="font-size: 1.05rem; margin-bottom: 12px;">Recent Export History</h3>
+          <div id="dashboardExportHistoryList" style="color: var(--text-secondary); font-size: 0.86rem;">No exported videos recorded in this browser yet.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       VIEW 3: MAIN DESKTOP VIDEO & CAPTION STUDIO WORKSPACE
+       ========================================================================= -->
+  <main id="viewEditor" class="view-container" style="display: none; width: 100%; max-width: 100%; height: calc(100vh - 52px); overflow: hidden;">
+    <div id="mobileDrawerBackdrop" class="mobile-drawer-backdrop"></div>
     <div class="editor-view" style="height: 100%;">
 
       <!-- Main Editor Body -->
@@ -100,7 +286,7 @@
           <div class="sidebar-tabs">
             <button class="sidebar-tab-btn auto-tab-highlight" data-tab="tabAutoCaptions" title="Automated AI Captions">✨ Auto Captions</button>
             <button class="sidebar-tab-btn active" data-tab="tabCaptions" title="Transcript & Word Timing">📝 Captions</button>
-            <button class="sidebar-tab-btn" data-tab="tabTemplates" title="66+ Creator & Premiere MOGRT Styles">🎨 Templates</button>
+            <button class="sidebar-tab-btn" data-tab="tabTemplates" title="Built-in &amp; Custom Creator Caption Styles">🎨 Templates</button>
             <button class="sidebar-tab-btn" data-tab="tabEffectsSidebar" title="Motion, Stroke, Shadow & Colors">⚡ Show Options</button>
             <button class="sidebar-tab-btn" data-tab="tabText" title="Add Text Layers">🔤 Text</button>
             <button class="sidebar-tab-btn" data-tab="tabMedia" title="Video File & Details">🎬 Media</button>
@@ -159,12 +345,13 @@
                 <a href="#" id="autoCaptionConfigureKeysLink" style="font-size: 0.7rem; color: var(--accent-cyan); text-decoration: underline;">Configure API Keys</a>
               </div>
               <select id="autoCaptionProviderSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
-                <option value="gemini" selected>⚡ Google Gemini 3.5 Flash (Free & Recommended)</option>
+                <option value="gemini" selected>⚡ Google Gemini (Indic + Tenglish)</option>
                 <option value="sarvam">🇮🇳 Sarvam AI (saarika:v2 Indic Specialized)</option>
                 <option value="groq">🚀 Groq Whisper Large v3</option>
+                <option value="elevenlabs">🎙️ ElevenLabs Scribe</option>
               </select>
-              <div id="autoCaptionProviderStatus" style="font-size: 0.7rem; color: #22c55e; margin-top: 3px; display: flex; align-items: center; gap: 4px;">
-                <span>●</span> <span>Gemini 3.5 Flash Ready</span>
+              <div id="autoCaptionProviderStatus" style="font-size: 0.7rem; color: var(--text-secondary); margin-top: 3px; display: flex; align-items: center; gap: 4px;">
+                <span>⏳</span> <span>Checking backend provider status...</span>
               </div>
             </div>
 
@@ -817,6 +1004,14 @@
               <span class="dock-icon">📂</span>
               <span class="dock-label">Upload</span>
             </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockStyleBtn" onclick="window.uiStateManager?.openMobilePanel('.editor-sidebar-right')">
+              <span class="dock-icon">🎨</span>
+              <span class="dock-label">Style</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockListBtn" onclick="window.uiStateManager?.openMobilePanel('.editor-sidebar-left')">
+              <span class="dock-icon">📋</span>
+              <span class="dock-label">Captions</span>
+            </button>
           </div>
 
           <!-- CapCut Mobile Bottom Sheet Drawer for Templates -->
@@ -827,7 +1022,7 @@
                 <span style="font-size:16px;">🎨</span>
                 <strong style="font-size:14px; color:#ffffff;">Creator Templates (6)</strong>
               </div>
-              <button type="button" class="drawer-close-btn" onclick="toggleCapcutMobileDrawer()">✕</button>
+              <button type="button" class="drawer-close-btn" id="closeCapcutDrawerBtn" onclick="closeCapcutMobileDrawer()" aria-label="Close templates">✕</button>
             </div>
             <div class="drawer-body">
               <div class="capcut-mobile-tpl-grid" id="capcutMobileTplGrid">
@@ -1432,8 +1627,35 @@
       </div>
 
       <div class="export-progress-box">
-        <p id="exportStatusText" style="color:var(--text-secondary); font-size:0.95rem;">Rendering captions into video frames...</p>
-        
+        <p id="exportCapabilityNotice" style="color: var(--accent-cyan); font-size: 0.78rem; margin-bottom: 12px;"></p>
+
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; text-align: left;">
+          <div>
+            <label class="form-label" style="font-size: 0.72rem;">Resolution</label>
+            <select id="exportResolutionSelect" class="form-select" style="font-size: 0.78rem; padding: 6px;">
+              <option value="720p" selected>720p HD</option>
+              <option value="1080p">1080p Full HD</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 0.72rem;">Format</label>
+            <select id="exportFormatSelect" class="form-select" style="font-size: 0.78rem; padding: 6px;">
+              <option value="auto" selected>Auto (Best WebM/MP4)</option>
+              <option value="webm">WebM (VP8/VP9)</option>
+              <option value="mp4">MP4 (If Browser Supported)</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 0.72rem;">Frame Rate</label>
+            <select id="exportFpsSelect" class="form-select" style="font-size: 0.78rem; padding: 6px;">
+              <option value="30" selected>30 fps</option>
+              <option value="60">60 fps</option>
+            </select>
+          </div>
+        </div>
+
+        <p id="exportStatusText" style="color:var(--text-secondary); font-size:0.9rem;">Configure export settings and start rendering...</p>
+
         <div class="progress-bar-container">
           <div class="progress-bar-fill" id="exportProgressBar"></div>
         </div>
@@ -1445,7 +1667,8 @@
           </label>
         </div>
 
-        <div style="display: flex; gap: 12px; justify-content: center; margin-top: 20px;">
+        <div style="display: flex; gap: 12px; justify-content: center; margin-top: 20px; flex-wrap: wrap;">
+          <button class="btn btn-primary" id="startExportRenderBtn">🚀 Start Export</button>
           <button class="btn btn-secondary" id="cancelExportBtn">Cancel</button>
           <button class="btn btn-primary btn-lg" id="exportDownloadBtn" style="display: none;">
             ⬇ Download Captioned Video
@@ -1456,79 +1679,159 @@
   </div>
 
   <!-- =========================================================================
-       MODAL 3: API CREDENTIALS & SETTINGS
+       MODAL 3: ACCOUNT, PREFERENCES, STORAGE & AI PROVIDERS SETTINGS
        ========================================================================= -->
   <div class="modal-overlay" id="settingsModal">
-    <div class="modal-card" style="max-width: 560px;">
+    <div class="modal-card" style="max-width: 580px;">
       <div class="modal-header">
-        <h2>Speech-to-Text API Settings</h2>
+        <h2>Account &amp; Studio Settings</h2>
         <button class="modal-close-btn" id="closeSettingsModalBtn">✕</button>
       </div>
 
-      <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 20px;">
-        Gana Caption Studio keeps your credentials secure. Keys are saved locally in <code>.env.local</code> and proxied server-side through <code>server.js</code> with zero browser exposure.
-      </p>
+      <div style="display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <button type="button" class="btn btn-secondary btn-sm settings-tab-btn active" data-settings-tab="settingsTabProfile">👤 Profile &amp; Storage</button>
+        <button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-settings-tab="settingsTabProviders">🤖 AI Providers</button>
+      </div>
 
-      <!-- 1. Google Gemini (100% Free) -->
-      <div class="form-group">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-          <label class="form-label" style="margin: 0;">
-            Google Gemini API Key <span style="color:#22c55e; font-weight:700;">(100% Free Tier)</span>
-          </label>
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <button class="btn btn-ghost btn-sm" id="testGeminiConnectionBtn" style="font-size: 0.72rem; padding: 2px 8px; border: 1px solid rgba(255,255,255,0.15);">⚡ Test Gemini</button>
-            <span id="geminiStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
+      <div id="settingsTabProfile" class="settings-tab-panel">
+        <div class="form-group">
+          <label class="form-label">Account Status</label>
+          <div id="settingsAccountSummary" style="padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.85rem; color: var(--text-secondary); display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+            <span>Signed out (Local IndexedDB mode)</span>
+            <button type="button" class="btn btn-primary btn-sm" id="settingsOpenAuthBtn">Sign In</button>
           </div>
         </div>
-        <input type="password" id="settingsGeminiKey" class="form-input" placeholder="AIzaSy...">
-        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
-          Best for Telugu & Tenglish word timing. Get a free key in 30s at <a href="https://aistudio.google.com" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">aistudio.google.com</a>.
-        </p>
-      </div>
 
-      <!-- 2. Sarvam AI (Indic Specialized) -->
-      <div class="form-group">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-          <label class="form-label" style="margin: 0;">
-            Sarvam AI API Key
-          </label>
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <button class="btn btn-ghost btn-sm" id="testSarvamConnectionBtn" style="font-size: 0.72rem; padding: 2px 8px; border: 1px solid rgba(255,255,255,0.15);">⚡ Test Sarvam</button>
-            <span id="sarvamStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
+        <div class="form-group" id="settingsProfileEditGroup" style="display: none;">
+          <label class="form-label">Display Name</label>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="settingsDisplayNameInput" class="form-input" placeholder="Your creator name">
+            <button type="button" class="btn btn-secondary btn-sm" id="settingsSaveProfileBtn">Save</button>
           </div>
         </div>
-        <input type="password" id="settingsSarvamKey" class="form-input" placeholder="api-subscription-key...">
-        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
-          Specialized for Indian accents and regional dialects (₹0.15/min). Get credits at <a href="https://dashboard.sarvam.ai" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">sarvam.ai</a>.
+
+        <div class="form-group">
+          <label class="form-label">Default Spoken Language Preference</label>
+          <select id="settingsDefaultLangSelect" class="form-select">
+            <option value="auto">Auto-Detect</option>
+            <option value="telugu">Telugu / Code-mixed</option>
+            <option value="english">English</option>
+            <option value="hindi">Hindi</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Local Storage &amp; Cloud Sync Status</label>
+          <div id="settingsStorageSummary" style="padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.82rem; color: var(--text-secondary);">
+            IndexedDB local drafts active. Cloud R2/Supabase sync awaits backend credentials &amp; sign-in.
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: space-between; margin-top: 16px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="settingsSignOutBtn" style="display: none; color: #f87171;">Sign Out</button>
+          <button type="button" class="btn btn-secondary" style="margin-left:auto;" id="closeSettingsBtn">Close</button>
+        </div>
+      </div>
+
+      <div id="settingsTabProviders" class="settings-tab-panel" style="display: none;">
+        <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 16px;">
+          Provider secrets live strictly on the Node backend and are never displayed in browser code. In local loopback development, you can save keys to <code>.env.local</code> via <code>server.js</code>.
         </p>
+
+        <div class="form-group">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+            <label class="form-label" style="margin: 0;">Google Gemini API Key</label>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <button class="btn btn-ghost btn-sm" id="testGeminiConnectionBtn" style="font-size: 0.72rem; padding: 2px 8px;">Test</button>
+              <span id="geminiStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
+            </div>
+          </div>
+          <input type="password" id="settingsGeminiKey" class="form-input" placeholder="Enter new key to update...">
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+            <label class="form-label" style="margin: 0;">Sarvam AI API Key</label>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <button class="btn btn-ghost btn-sm" id="testSarvamConnectionBtn" style="font-size: 0.72rem; padding: 2px 8px;">Test</button>
+              <span id="sarvamStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
+            </div>
+          </div>
+          <input type="password" id="settingsSarvamKey" class="form-input" placeholder="Enter new key to update...">
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+            <label class="form-label" style="margin: 0;">Groq API Key</label>
+            <span id="groqStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
+          </div>
+          <input type="password" id="settingsGroqKey" class="form-input" placeholder="Enter new key to update...">
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+            <label class="form-label" style="margin: 0;">ElevenLabs API Key</label>
+            <span id="elevenLabsStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
+          </div>
+          <input type="password" id="settingsElevenLabsKey" class="form-input" placeholder="Enter new key to update...">
+        </div>
+
+        <div style="display: flex; gap: 12px; margin-top: 20px;">
+          <button class="btn btn-primary" style="flex: 1;" id="saveSettingsBtn">Save Local Keys</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 6: SUPABASE / BACKEND AUTHENTICATION
+       ========================================================================= -->
+  <div class="modal-overlay" id="authModal">
+    <div class="modal-card" style="max-width: 440px;">
+      <div class="modal-header">
+        <h2 id="authModalTitle">Sign In to Gana Studio</h2>
+        <button class="modal-close-btn" id="closeAuthModalBtn">✕</button>
       </div>
 
-      <!-- 3. Groq (Whisper Large v3) -->
-      <div class="form-group">
-        <label class="form-label">
-          Groq API Key <span style="color:#22c55e; font-weight:700;">(Free Tier Available)</span>
-          <span id="groqStatusBadge" class="badge" style="float: right; font-size: 0.72rem;">Checking...</span>
-        </label>
-        <input type="password" id="settingsGroqKey" class="form-input" placeholder="gsk_...">
-        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
-          Ultra-fast Whisper Large v3 speech transcription. Free key at <a href="https://console.groq.com" target="_blank" style="color:var(--accent-cyan); text-decoration:underline;">console.groq.com</a>.
-        </p>
+      <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+        <button type="button" class="btn btn-secondary btn-sm active" id="authTabSignIn">Sign In</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="authTabSignUp">Sign Up</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="authTabReset">Reset Password</button>
       </div>
 
-      <!-- 4. ElevenLabs Scribe -->
-      <div class="form-group">
-        <label class="form-label">
-          ElevenLabs API Key
-          <span id="elevenLabsStatusBadge" class="badge" style="float: right; font-size: 0.72rem;">Checking...</span>
-        </label>
-        <input type="password" id="settingsElevenLabsKey" class="form-input" placeholder="xi-api-key...">
-        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Used for ElevenLabs Scribe ASR.</p>
-      </div>
+      <div id="authStatusBanner" style="display:none; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.84rem;"></div>
 
-      <div style="display: flex; gap: 12px; margin-top: 24px;">
-        <button class="btn btn-secondary" style="flex: 1;" id="closeSettingsBtn">Close</button>
-        <button class="btn btn-primary" style="flex: 1;" id="saveSettingsBtn">Save Settings</button>
+      <form id="authForm">
+        <div class="form-group" id="authDisplayNameGroup" style="display: none;">
+          <label class="form-label">Creator Name</label>
+          <input type="text" id="authDisplayNameInput" class="form-input" placeholder="Your studio name">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" id="authEmailInput" class="form-input" placeholder="creator@example.com" required>
+        </div>
+        <div class="form-group" id="authPasswordGroup">
+          <label class="form-label">Password (min 8 chars)</label>
+          <input type="password" id="authPasswordInput" class="form-input" placeholder="••••••••">
+        </div>
+        <div style="display: flex; gap: 10px; margin-top: 16px;">
+          <button type="button" class="btn btn-secondary" style="flex:1;" id="authContinueOfflineBtn">Continue Offline</button>
+          <button type="submit" class="btn btn-primary" style="flex:1.4;" id="authSubmitBtn">Sign In</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 7: PRIVACY / TERMS / SUPPORT INFO
+       ========================================================================= -->
+  <div class="modal-overlay" id="infoDialogModal">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <h2 id="infoDialogTitle">Studio Information</h2>
+        <button class="modal-close-btn" id="closeInfoDialogBtn">✕</button>
       </div>
+      <div id="infoDialogBody" style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;"></div>
     </div>
   </div>
 
@@ -1680,16 +1983,24 @@
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- JavaScript Modules -->
-  <script src="js/db.js?v=2.4"></script>
-  <script src="js/audio-extractor.js?v=2.4"></script>
-  <script src="js/store.js?v=2.4"></script>
-  <script src="js/transliteration.js?v=2.4"></script>
-  <script src="js/templates.js?v=2.4"></script>
-  <script src="js/transcription.js?v=2.4"></script>
-  <script src="js/masking.js?v=2.4"></script>
-  <script src="js/editor.js?v=2.4"></script>
-  <script src="js/timeline.js?v=2.4"></script>
-  <script src="js/export.js?v=2.4"></script>
-  <script src="js/app.js?v=2.4"></script>
+  <script src="js/config.js?v=3.0"></script>
+  <script src="js/ui-state.js?v=3.0"></script>
+  <script src="js/api-client.js?v=3.0"></script>
+  <script src="js/auth.js?v=3.0"></script>
+  <script src="js/upload-client.js?v=3.0"></script>
+  <script src="js/project-sync.js?v=3.0"></script>
+  <script src="js/db.js?v=3.0"></script>
+  <script src="js/audio-extractor.js?v=3.0"></script>
+  <script src="js/store.js?v=3.0"></script>
+  <script src="js/dashboard.js?v=3.0"></script>
+  <script src="js/transliteration.js?v=3.0"></script>
+  <script src="js/templates.js?v=3.0"></script>
+  <script src="js/transcription.js?v=3.0"></script>
+  <script src="js/masking.js?v=3.0"></script>
+  <script src="js/editor.js?v=3.0"></script>
+  <script src="js/timeline.js?v=3.0"></script>
+  <script src="js/export.js?v=3.0"></script>
+  <script src="js/cloud-ui.js?v=3.0"></script>
+  <script src="js/app.js?v=3.0"></script>
 </body>
 </html>

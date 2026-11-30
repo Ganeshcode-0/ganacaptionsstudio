@@ -1,0 +1,519 @@
+/**
+ * Gana Captions Studio — Video Processing Pipeline
+ *
+ * Implements media inspection (ffprobe) and audio extraction (ffmpeg)
+ * with timeout enforcement, process kill fallbacks, AbortSignal support,
+ * container/codec validation, and guaranteed temporary file cleanup.
+ */
+
+'use strict';
+
+const { spawn, execFile } = require('child_process');
+const fs = require('fs');
+const fsp = require('fs/promises');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { ValidationError, AppError } = require('../errors/app-errors');
+
+// ─── Default Limits & Allowed Formats ──────────────────────────────────────────
+
+const DEFAULT_LIMITS = {
+  maxDurationSec: 3600,         // 60 minutes
+  maxSizeBytes: 500 * 1024 * 1024, // 500 MB
+  probeTimeoutMs: 30_000,        // 30 seconds
+  extractTimeoutMs: 180_000,     // 3 minutes
+  renderTimeoutMs: 600_000       // 10 minutes
+};
+
+const ALLOWED_FORMATS = new Set([
+  'mov,mp4,m4a,3gp,3g2,mj2',
+  'mp4',
+  'matroska,webm',
+  'webm',
+  'wav',
+  'mp3',
+  'ogg',
+  'flac',
+  'aac'
+]);
+
+// ─── Binary Detection ──────────────────────────────────────────────────────────
+
+let detectedBinaries = null;
+
+function detectBinaries() {
+  if (detectedBinaries) return detectedBinaries;
+  detectedBinaries = {
+    ffmpeg: process.env.FFMPEG_PATH || 'ffmpeg',
+    ffprobe: process.env.FFPROBE_PATH || 'ffprobe'
+  };
+  return detectedBinaries;
+}
+
+function setBinaryPaths({ ffmpeg, ffprobe } = {}) {
+  detectedBinaries = {
+    ffmpeg: ffmpeg || 'ffmpeg',
+    ffprobe: ffprobe || 'ffprobe'
+  };
+}
+
+async function verifyBinariesAvailable() {
+  const bins = detectBinaries();
+  const check = (bin) => new Promise((resolve) => {
+    execFile(bin, ['-version'], { timeout: 5000 }, (err) => {
+      resolve(!err);
+    });
+  });
+  const [ffmpegOk, ffprobeOk] = await Promise.all([
+    check(bins.ffmpeg),
+    check(bins.ffprobe)
+  ]);
+  return { ffmpeg: ffmpegOk, ffprobe: ffprobeOk };
+}
+
+// ─── Subprocess Runner with Timeouts & Kill Fallback ───────────────────────────
+
+function runCommand(bin, args, options = {}) {
+  const {
+    timeoutMs = 60_000,
+    signal,
+    maxBuffer = 20 * 1024 * 1024 // 20 MB stdout/stderr limit
+  } = options;
+
+  return new Promise((resolve, reject) => {
+    let killed = false;
+    let timedOut = false;
+    let stdoutData = '';
+    let stderrData = '';
+    let stdoutBytes = 0;
+    let stderrBytes = 0;
+    let timer = null;
+    let killFallbackTimer = null;
+
+    const proc = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+
+    function cleanupTimers() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (killFallbackTimer) { clearTimeout(killFallbackTimer); killFallbackTimer = null; }
+    }
+
+    function killProcess(reason) {
+      if (killed) return;
+      killed = true;
+      try {
+        proc.kill('SIGTERM');
+      } catch (_) {}
+      killFallbackTimer = setTimeout(() => {
+        try {
+          proc.kill('SIGKILL');
+        } catch (_) {}
+      }, 2000);
+      if (typeof killFallbackTimer.unref === 'function') killFallbackTimer.unref();
+    }
+
+    if (signal) {
+      if (signal.aborted) {
+        killProcess('AbortSignal already triggered');
+        return reject(new AppError('Media operation was aborted.', { code: 'OPERATION_ABORTED', statusCode: 499 }));
+      }
+      signal.addEventListener('abort', () => {
+        killProcess('AbortSignal received');
+        cleanupTimers();
+        reject(new AppError('Media operation was cancelled.', { code: 'OPERATION_CANCELLED', statusCode: 499 }));
+      }, { once: true });
+    }
+
+    if (timeoutMs > 0) {
+      timer = setTimeout(() => {
+        timedOut = true;
+        killProcess('Execution timed out');
+      }, timeoutMs);
+      if (typeof timer.unref === 'function') timer.unref();
+    }
+
+    proc.stdout.on('data', (chunk) => {
+      stdoutBytes += chunk.length;
+      if (stdoutBytes <= maxBuffer) {
+        stdoutData += chunk.toString('utf8');
+      }
+    });
+
+    proc.stderr.on('data', (chunk) => {
+      stderrBytes += chunk.length;
+      if (stderrBytes <= maxBuffer) {
+        stderrData += chunk.toString('utf8');
+      }
+    });
+
+    proc.on('error', (err) => {
+      cleanupTimers();
+      if (err.code === 'ENOENT') {
+        reject(new AppError(`Binary "${bin}" was not found on PATH. Ensure FFmpeg is installed.`, {
+          code: 'FFMPEG_NOT_FOUND',
+          statusCode: 500
+        }));
+      } else {
+        reject(err);
+      }
+    });
+
+    proc.on('close', (code, closeSignal) => {
+      cleanupTimers();
+      if (timedOut) {
+        return reject(new AppError(`Media processing command timed out after ${timeoutMs}ms.`, {
+          code: 'MEDIA_PROCESSING_TIMEOUT',
+          statusCode: 504
+        }));
+      }
+      if (code !== 0) {
+        const errMsg = stderrData.trim() || `Process exited with code ${code} (${closeSignal || 'no signal'})`;
+        return reject(new AppError(`Media processing failed: ${errMsg}`, {
+          code: 'MEDIA_PROCESS_ERROR',
+          statusCode: 422,
+          details: { code, stderr: stderrData.slice(-1000) }
+        }));
+      }
+      resolve({ stdout: stdoutData, stderr: stderrData });
+    });
+  });
+}
+
+// ─── Temp File Management Helper ───────────────────────────────────────────────
+
+async function createTempFile(prefix = 'gana-', ext = '.tmp') {
+  const tmpDir = path.join(os.tmpdir(), 'gana-captions');
+  await fsp.mkdir(tmpDir, { recursive: true });
+  const uniqueName = `${prefix}${crypto.randomUUID()}${ext}`;
+  const filePath = path.join(tmpDir, uniqueName);
+  return filePath;
+}
+
+async function safeUnlink(filePath) {
+  if (!filePath) return;
+  try {
+    await fsp.unlink(filePath);
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      // Ignore cleanup error but log in debug
+    }
+  }
+}
+
+// ─── Input Normalizer (file path, Buffer, or remote storage) ───────────────────
+
+async function stageInputToDisk(input, storage) {
+  if (typeof input === 'string') {
+    // Already a file path on disk
+    return { filePath: input, isTemp: false };
+  }
+
+  if (Buffer.isBuffer(input)) {
+    const tempPath = await createTempFile('input-', '.tmp');
+    await fsp.writeFile(tempPath, input);
+    return { filePath: tempPath, isTemp: true };
+  }
+
+  if (input && Buffer.isBuffer(input.buffer)) {
+    const tempPath = await createTempFile('input-', input.extension || '.tmp');
+    await fsp.writeFile(tempPath, input.buffer);
+    return { filePath: tempPath, isTemp: true };
+  }
+
+  if (input && input.filePath) {
+    return { filePath: input.filePath, isTemp: false };
+  }
+
+  if (input && input.objectKey && storage) {
+    const tempPath = await createTempFile('input-', path.extname(input.objectKey) || '.tmp');
+    const buffer = await storage.getObject(input.objectKey);
+    await fsp.writeFile(tempPath, buffer);
+    return { filePath: tempPath, isTemp: true };
+  }
+
+  throw new ValidationError('Invalid input provided to media pipeline. Expected file path, Buffer, or storage object.');
+}
+
+// ─── Probe Media (FFprobe) ────────────────────────────────────────────────────
+
+/**
+ * Inspects media file container, duration, video/audio streams, and validates limits.
+ */
+async function probeMedia(input, options = {}) {
+  const bins = detectBinaries();
+  const limits = { ...DEFAULT_LIMITS, ...options.limits };
+  const timeoutMs = options.timeoutMs || limits.probeTimeoutMs;
+  let staged = null;
+
+  try {
+    staged = await stageInputToDisk(input, options.storage);
+    const args = [
+      '-v', 'error',
+      '-print_format', 'json',
+      '-show_format',
+      '-show_streams',
+      staged.filePath
+    ];
+
+    const result = await runCommand(bins.ffprobe, args, {
+      timeoutMs,
+      signal: options.signal
+    });
+
+    let data;
+    try {
+      data = JSON.parse(result.stdout);
+    } catch (parseErr) {
+      throw new AppError('Invalid JSON returned by ffprobe.', {
+        code: 'FFPROBE_PARSE_ERROR',
+        statusCode: 422
+      });
+    }
+
+    if (!data.format) {
+      throw new ValidationError('Corrupt or unrecognized media file container.');
+    }
+
+    const formatName = data.format.format_name || '';
+    const durationSec = parseFloat(data.format.duration) || 0;
+    const sizeBytes = parseInt(data.format.size, 10) || 0;
+
+    // Check size limit
+    if (limits.maxSizeBytes && sizeBytes > limits.maxSizeBytes) {
+      throw new ValidationError(
+        `Media file size (${(sizeBytes / (1024 * 1024)).toFixed(1)}MB) exceeds limit of ${(limits.maxSizeBytes / (1024 * 1024)).toFixed(0)}MB.`
+      );
+    }
+
+    // Check duration limit
+    if (limits.maxDurationSec && durationSec > limits.maxDurationSec) {
+      throw new ValidationError(
+        `Media duration (${durationSec.toFixed(1)}s) exceeds maximum allowed duration (${limits.maxDurationSec}s).`
+      );
+    }
+
+    const streams = data.streams || [];
+    const videoStream = streams.find(s => s.codec_type === 'video') || null;
+    const audioStream = streams.find(s => s.codec_type === 'audio') || null;
+
+    if (!videoStream && !audioStream) {
+      throw new ValidationError('Media file contains neither video nor audio streams.');
+    }
+
+    const info = {
+      format: formatName,
+      durationSec,
+      sizeBytes,
+      hasVideo: Boolean(videoStream),
+      hasAudio: Boolean(audioStream),
+      video: videoStream ? {
+        codec: videoStream.codec_name,
+        width: videoStream.width,
+        height: videoStream.height,
+        fps: evalFps(videoStream.r_frame_rate || videoStream.avg_frame_rate),
+        bitrate: parseInt(videoStream.bit_rate, 10) || null
+      } : null,
+      audio: audioStream ? {
+        codec: audioStream.codec_name,
+        sampleRate: parseInt(audioStream.sample_rate, 10) || null,
+        channels: audioStream.channels || null,
+        bitrate: parseInt(audioStream.bit_rate, 10) || null
+      } : null
+    };
+
+    return info;
+  } finally {
+    if (staged && staged.isTemp) {
+      await safeUnlink(staged.filePath);
+    }
+  }
+}
+
+function evalFps(fpsString) {
+  if (!fpsString) return 30;
+  const parts = fpsString.split('/');
+  if (parts.length === 2) {
+    const num = parseFloat(parts[0]);
+    const den = parseFloat(parts[1]);
+    return den > 0 ? Math.round((num / den) * 100) / 100 : 30;
+  }
+  return parseFloat(fpsString) || 30;
+}
+
+// ─── Extract Audio to 16kHz Mono WAV (FFmpeg) ──────────────────────────────────
+
+/**
+ * Extracts audio track from video/audio to 16kHz mono 16-bit PCM WAV.
+ * Optimal format for Google Gemini, Sarvam, Groq, and Whisper AI speech models.
+ */
+async function extractAudio(input, options = {}) {
+  const bins = detectBinaries();
+  const limits = { ...DEFAULT_LIMITS, ...options.limits };
+  const timeoutMs = options.timeoutMs || limits.extractTimeoutMs;
+  let staged = null;
+  let outWavPath = null;
+
+  try {
+    staged = await stageInputToDisk(input, options.storage);
+    outWavPath = await createTempFile('audio-', '.wav');
+
+    // ffmpeg -y -i <input> -vn -acodec pcm_s16le -ar 16000 -ac 1 <output.wav>
+    const args = [
+      '-y',
+      '-i', staged.filePath,
+      '-vn',
+      '-acodec', 'pcm_s16le',
+      '-ar', '16000',
+      '-ac', '1',
+      outWavPath
+    ];
+
+    await runCommand(bins.ffmpeg, args, {
+      timeoutMs,
+      signal: options.signal
+    });
+
+    const wavBuffer = await fsp.readFile(outWavPath);
+    const stats = await fsp.stat(outWavPath);
+
+    // Compute duration from 16kHz 16-bit mono PCM:
+    // Sample rate: 16000 samples/sec * 2 bytes/sample * 1 channel = 32000 bytes/sec
+    // WAV header is 44 bytes
+    const pcmBytes = Math.max(0, stats.size - 44);
+    const durationSec = Math.round((pcmBytes / 32000) * 100) / 100;
+
+    const result = {
+      audioBuffer: wavBuffer,
+      sizeBytes: stats.size,
+      durationSec,
+      format: 'wav',
+      sampleRate: 16000,
+      channels: 1
+    };
+
+    // If storage destination is provided, upload the extracted WAV
+    if (options.storage && options.targetKey) {
+      await options.storage.putObject({
+        bucket: options.targetBucket,
+        key: options.targetKey,
+        body: wavBuffer,
+        contentType: 'audio/wav'
+      });
+      result.objectKey = options.targetKey;
+    }
+
+    return result;
+  } finally {
+    if (staged && staged.isTemp) {
+      await safeUnlink(staged.filePath);
+    }
+    if (outWavPath) {
+      await safeUnlink(outWavPath);
+    }
+  }
+}
+
+// ─── Render Export with Subtitles (FFmpeg) ────────────────────────────────────
+
+/**
+ * Server-side render export: burns subtitles or muxes audio/video into MP4.
+ */
+async function renderExport(payload, options = {}) {
+  const bins = detectBinaries();
+  const limits = { ...DEFAULT_LIMITS, ...options.limits };
+  const timeoutMs = options.timeoutMs || limits.renderTimeoutMs;
+  let stagedVideo = null;
+  let stagedSubtitles = null;
+  let outMp4Path = null;
+
+  try {
+    stagedVideo = await stageInputToDisk(payload.videoInput, options.storage);
+    outMp4Path = await createTempFile('export-', '.mp4');
+
+    const args = ['-y', '-i', stagedVideo.filePath];
+
+    // If subtitle file/content is provided, write to temp SRT and burn in
+    if (payload.subtitles) {
+      stagedSubtitles = await createTempFile('subs-', '.srt');
+      const srtText = typeof payload.subtitles === 'string'
+        ? payload.subtitles
+        : payload.subtitles.toString('utf8');
+      await fsp.writeFile(stagedSubtitles, srtText, 'utf8');
+
+      // Windows paths in ffmpeg subtitle filter must escape colons and backslashes
+      const escapedSubPath = stagedSubtitles.replace(/\\/g, '/').replace(/:/g, '\\:');
+      args.push('-vf', `subtitles='${escapedSubPath}'`);
+    }
+
+    args.push(
+      '-c:v', 'libx264',
+      '-preset', 'fast',
+      '-crf', '23',
+      '-c:a', 'aac',
+      '-b:a', '128k',
+      '-movflags', '+faststart',
+      outMp4Path
+    );
+
+    if (options.onProgress) {
+      await options.onProgress(30);
+    }
+
+    await runCommand(bins.ffmpeg, args, {
+      timeoutMs,
+      signal: options.signal
+    });
+
+    if (options.onProgress) {
+      await options.onProgress(85);
+    }
+
+    const videoBuffer = await fsp.readFile(outMp4Path);
+    const stats = await fsp.stat(outMp4Path);
+
+    const result = {
+      videoBuffer,
+      sizeBytes: stats.size,
+      mimeType: 'video/mp4',
+      format: 'mp4'
+    };
+
+    if (options.storage && options.targetKey) {
+      await options.storage.putObject({
+        bucket: options.targetBucket,
+        key: options.targetKey,
+        body: videoBuffer,
+        contentType: 'video/mp4'
+      });
+      result.objectKey = options.targetKey;
+    }
+
+    return result;
+  } finally {
+    if (stagedVideo && stagedVideo.isTemp) {
+      await safeUnlink(stagedVideo.filePath);
+    }
+    if (stagedSubtitles) {
+      await safeUnlink(stagedSubtitles);
+    }
+    if (outMp4Path) {
+      await safeUnlink(outMp4Path);
+    }
+  }
+}
+
+// ─── Module Exports ────────────────────────────────────────────────────────────
+
+module.exports = {
+  DEFAULT_LIMITS,
+  ALLOWED_FORMATS,
+  detectBinaries,
+  setBinaryPaths,
+  verifyBinariesAvailable,
+  runCommand,
+  createTempFile,
+  safeUnlink,
+  probeMedia,
+  extractAudio,
+  renderExport
+};

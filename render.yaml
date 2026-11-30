@@ -1,0 +1,103 @@
+# Gana Captions Studio — Render Blueprint
+# Deploys the Web Service (API + Frontend) and Background Worker on Render.com
+
+services:
+  # ─── 1. Web Service (Unified Node.js API + Static Frontend) ─────────────────
+  - type: web
+    name: gana-captions-studio-web
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: singapore # Closest low-latency Render region to Mumbai/India
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 10000
+      - key: WORKER_CONCURRENCY
+        value: 1 # In-process worker lightweight fallback
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_MEDIA
+        value: gana-media-private
+      - key: R2_BUCKET_EXPORTS
+        value: gana-exports-private
+      - key: R2_ENDPOINT
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: RAZORPAY_MODE
+        value: test
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: ALLOWED_FRONTEND_ORIGINS
+        sync: false
+
+  # ─── 2. Background Worker (Dedicated Queue & Video Processing) ──────────────
+  - type: worker
+    name: gana-captions-studio-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerCommand: node backend/src/workers/worker.js
+    plan: starter
+    region: singapore
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: WORKER_CONCURRENCY
+        value: 2
+      - key: JOB_TIMEOUT_SECONDS
+        value: 600
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_MEDIA
+        value: gana-media-private
+      - key: R2_BUCKET_EXPORTS
+        value: gana-exports-private
+      - key: R2_ENDPOINT
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false

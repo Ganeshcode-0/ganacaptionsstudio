@@ -1,0 +1,579 @@
+/**
+ * Runtime composition tests — verifies server.js wiring using test-safe mocks.
+ *
+ * Tests the full app wiring path without real PostgreSQL, R2, or Supabase.
+ * Uses in-memory mocks + ephemeral loopback port + Node's built-in test runner.
+ */
+
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const crypto = require('node:crypto');
+
+const { loadAndValidateEnv } = require('../../../backend/src/config/env');
+const { createBackendApp } = require('../../../backend/src/app');
+const { InMemoryProjectRepository } = require('../../../backend/src/repositories/project-repository');
+const { LocalStorageAdapter } = require('../../../backend/src/storage/local.storage');
+const { InMemoryJobQueue } = require('../../../backend/src/queue/postgres-queue');
+const { createProviderRegistry } = require('../../../backend/src/providers/provider-registry');
+const { createPlanCatalog } = require('../../../backend/src/billing/plans');
+const { InMemoryEntitlementStore, EntitlementService } = require('../../../backend/src/billing/entitlement-service');
+const { InMemoryBillingStore } = require('../../../backend/src/billing/webhook-handler');
+const { AuthService } = require('../../../backend/src/services/auth-service');
+const { createAuthMiddleware } = require('../../../backend/src/middleware/authentication');
+const { createNoOpPool } = require('../../../backend/src/database/pg-pool');
+const os = require('node:os');
+const path = require('node:path');
+const fsp = require('node:fs/promises');
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function signHs256Jwt(payload, secret) {
+  const h = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const p = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(`${h}.${p}`).digest('base64url');
+  return `${h}.${p}.${sig}`;
+}
+
+async function request(server, { method = 'GET', path: urlPath = '/', headers = {}, body } = {}) {
+  const addr = server.address();
+  const port = addr.port;
+  return new Promise((resolve, reject) => {
+    const reqBody = body !== undefined ? JSON.stringify(body) : undefined;
+    const req = http.request({
+      hostname: '127.0.0.1',
+      port,
+      path: urlPath,
+      method,
+      headers: {
+        'Content-Type': 'application/json',
+        'Origin': 'http://localhost:5173',
+        ...(reqBody ? { 'Content-Length': Buffer.byteLength(reqBody) } : {}),
+        ...headers
+      }
+    }, (res) => {
+      let data = '';
+      res.on('data', (c) => { data += c; });
+      res.on('end', () => {
+        let json;
+        try { json = JSON.parse(data); } catch (_) { json = data; }
+        resolve({ status: res.statusCode, headers: res.headers, body: json });
+      });
+    });
+    req.on('error', reject);
+    if (reqBody) req.write(reqBody);
+    req.end();
+  });
+}
+
+async function buildTestApp(extraDeps = {}) {
+  const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'gana-runtime-test-'));
+  const jwtSecret = crypto.randomBytes(32).toString('hex');
+
+  const cfg = loadAndValidateEnv({
+    SUPABASE_URL: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+    SUPABASE_JWT_SECRET: jwtSecret,
+    ALLOWED_FRONTEND_ORIGINS: 'http://localhost:5173',
+    RAZORPAY_MODE: 'test'
+  }, { mode: 'test' });
+
+  const mockFetch = async (url) => {
+    if (url.includes('/auth/v1/signup')) return new Response(JSON.stringify({ user: { id: 'u1', email: 'a@b.com' } }), { status: 200 });
+    if (url.includes('/auth/v1/token')) return new Response(JSON.stringify({ access_token: 'tok', refresh_token: 'ref' }), { status: 200 });
+    if (url.includes('/auth/v1/logout')) return new Response('{}', { status: 204 });
+    return new Response(JSON.stringify({}), { status: 200 });
+  };
+
+  const projectRepo = new InMemoryProjectRepository();
+  const storage = new LocalStorageAdapter({ baseDir: tempDir });
+  const queue = new InMemoryJobQueue();
+  const planCatalog = createPlanCatalog();
+  const entitlementStore = new InMemoryEntitlementStore({ planCatalog });
+  const entitlementService = new EntitlementService(entitlementStore);
+  const billingStore = new InMemoryBillingStore();
+  const providerRegistry = createProviderRegistry({ providers: {} });
+
+  const authService = new AuthService({
+    supabaseUrl: cfg.supabase.url,
+    supabasePublishableKey: cfg.supabase.publishableKey,
+    fetchImpl: mockFetch
+  });
+
+  const authMiddleware = createAuthMiddleware({
+    supabaseUrl: cfg.supabase.url,
+    supabasePublishableKey: cfg.supabase.publishableKey,
+    jwtSecret: cfg.supabase.jwtSecret,
+    fetchImpl: mockFetch
+  });
+
+  const app = createBackendApp({
+    config: cfg,
+    authMiddleware,
+    authService,
+    projectRepo,
+    storage,
+    queue,
+    providerRegistry,
+    entitlementService,
+    planCatalog,
+    billingStore,
+    ...extraDeps
+  });
+
+  const server = http.createServer(app.handleRequest);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+
+  function makeJwt(userId = crypto.randomUUID(), role = 'authenticated') {
+    return signHs256Jwt({
+      sub: userId, role,
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      iat: Math.floor(Date.now() / 1000)
+    }, jwtSecret);
+  }
+
+  return { server, app, cfg, projectRepo, queue, jwtSecret, makeJwt, tempDir };
+}
+
+async function closeServer(server) {
+  await new Promise((resolve) => server.close(resolve));
+}
+
+// ─── Tests ───────────────────────────────────────────────────────────────────
+
+test('pg-pool: createNoOpPool returns health-check failure without throwing', async () => {
+  const pool = createNoOpPool();
+  const health = await pool.healthCheck();
+  assert.strictEqual(health.ok, false);
+  assert.ok(health.reason);
+  await pool.end(); // must not throw
+});
+
+test('pg-pool: createNoOpPool query throws meaningful error', async () => {
+  const pool = createNoOpPool();
+  await assert.rejects(() => pool.query('SELECT 1'), /DATABASE_URL/);
+});
+
+test('health endpoint returns alive=true', async () => {
+  const { server } = await buildTestApp();
+  try {
+    const res = await request(server, { path: '/health' });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.ok, true);
+    assert.strictEqual(res.body.status, 'alive');
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('ready endpoint returns checks object', async () => {
+  const { server } = await buildTestApp();
+  try {
+    const res = await request(server, { path: '/ready' });
+    assert.ok([200, 503].includes(res.status));
+    assert.ok(typeof res.body.checks === 'object');
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('public-config returns supabaseUrl and provider status (never secrets)', async () => {
+  const { server } = await buildTestApp();
+  try {
+    const res = await request(server, { path: '/api/public-config' });
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.body.supabaseUrl.startsWith('https://'));
+    assert.ok(typeof res.body.providers === 'object');
+    // Must never expose service_role or private keys
+    const bodyStr = JSON.stringify(res.body);
+    assert.ok(!bodyStr.includes('service_role'));
+    assert.ok(!bodyStr.includes('GEMINI_API_KEY'));
+    assert.ok(!bodyStr.includes('SARVAM_API_KEY'));
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('CORS: blocked origin receives 403', async () => {
+  const { server } = await buildTestApp();
+  try {
+    const res = await request(server, {
+      path: '/health',
+      headers: { 'Origin': 'https://evil.example.com' }
+    });
+    assert.strictEqual(res.status, 403);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('OPTIONS preflight returns 204 with CORS headers', async () => {
+  const { server } = await buildTestApp();
+  try {
+    const res = await request(server, {
+      method: 'OPTIONS',
+      path: '/api/projects',
+      headers: { 'Origin': 'http://localhost:5173', 'Access-Control-Request-Method': 'POST' }
+    });
+    assert.strictEqual(res.status, 204);
+    assert.ok(res.headers['access-control-allow-methods']);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('missing JWT returns 401', async () => {
+  const { server } = await buildTestApp();
+  try {
+    const res = await request(server, { path: '/api/projects' });
+    assert.strictEqual(res.status, 401);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('invalid JWT signature returns 401', async () => {
+  const { server } = await buildTestApp();
+  try {
+    const badToken = signHs256Jwt({ sub: 'u1', role: 'authenticated', exp: 9999999999 }, 'wrong-secret');
+    const res = await request(server, {
+      path: '/api/projects',
+      headers: { Authorization: `Bearer ${badToken}` }
+    });
+    assert.strictEqual(res.status, 401);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('expired JWT returns 401', async () => {
+  const { server, jwtSecret } = await buildTestApp();
+  try {
+    const expiredToken = signHs256Jwt({
+      sub: 'u1', role: 'authenticated',
+      exp: Math.floor(Date.now() / 1000) - 3600, // expired 1 hour ago
+      iat: Math.floor(Date.now() / 1000) - 7200
+    }, jwtSecret);
+    const res = await request(server, {
+      path: '/api/projects',
+      headers: { Authorization: `Bearer ${expiredToken}` }
+    });
+    assert.strictEqual(res.status, 401);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('authenticated user: list projects returns empty array initially', async () => {
+  const { server, makeJwt } = await buildTestApp();
+  const uid = crypto.randomUUID();
+  try {
+    const res = await request(server, {
+      path: '/api/projects',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` }
+    });
+    assert.strictEqual(res.status, 200);
+    assert.ok(Array.isArray(res.body.projects));
+    assert.strictEqual(res.body.projects.length, 0);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('create project → get project → patch project → delete project', async () => {
+  const { server, makeJwt } = await buildTestApp();
+  const uid = crypto.randomUUID();
+  const authHeader = `Bearer ${makeJwt(uid)}`;
+  try {
+    // Create
+    const created = await request(server, {
+      method: 'POST', path: '/api/projects',
+      headers: { Authorization: authHeader },
+      body: { title: 'Integration Test Project', language: 'te' }
+    });
+    assert.strictEqual(created.status, 201);
+    const projectId = created.body.project.id;
+    assert.ok(projectId);
+    assert.strictEqual(created.body.project.title, 'Integration Test Project');
+
+    // Get
+    const fetched = await request(server, {
+      path: `/api/projects/${projectId}`,
+      headers: { Authorization: authHeader }
+    });
+    assert.strictEqual(fetched.status, 200);
+    assert.strictEqual(fetched.body.project.id, projectId);
+
+    // Patch
+    const patched = await request(server, {
+      method: 'PATCH', path: `/api/projects/${projectId}`,
+      headers: { Authorization: authHeader },
+      body: { title: 'Updated Title' }
+    });
+    assert.strictEqual(patched.status, 200);
+    assert.strictEqual(patched.body.project.title, 'Updated Title');
+
+    // Delete
+    const deleted = await request(server, {
+      method: 'DELETE', path: `/api/projects/${projectId}`,
+      headers: { Authorization: authHeader }
+    });
+    assert.strictEqual(deleted.status, 200);
+    assert.strictEqual(deleted.body.deleted, true);
+
+    // Confirm gone
+    const gone = await request(server, {
+      path: `/api/projects/${projectId}`,
+      headers: { Authorization: authHeader }
+    });
+    assert.strictEqual(gone.status, 404);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('IDOR: user A cannot access user B project', async () => {
+  const { server, makeJwt } = await buildTestApp();
+  const uidA = crypto.randomUUID();
+  const uidB = crypto.randomUUID();
+  try {
+    // Create project as user A
+    const created = await request(server, {
+      method: 'POST', path: '/api/projects',
+      headers: { Authorization: `Bearer ${makeJwt(uidA)}` },
+      body: { title: 'User A Secret Project' }
+    });
+    const projectId = created.body.project.id;
+
+    // User B tries to access
+    const forbidden = await request(server, {
+      path: `/api/projects/${projectId}`,
+      headers: { Authorization: `Bearer ${makeJwt(uidB)}` }
+    });
+    assert.ok([403, 404].includes(forbidden.status), `Expected 403 or 404, got ${forbidden.status}`);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('media upload-url requires project ownership', async () => {
+  const { server, makeJwt } = await buildTestApp();
+  const uid = crypto.randomUUID();
+  try {
+    // Create a project first
+    const proj = await request(server, {
+      method: 'POST', path: '/api/projects',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
+      body: { title: 'Media Test' }
+    });
+    const projectId = proj.body.project.id;
+
+    // Request upload URL
+    const uploadRes = await request(server, {
+      method: 'POST', path: '/api/media/upload-url',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
+      body: { projectId, assetRole: 'source_video', fileName: 'test.mp4', mimeType: 'video/mp4', sizeBytes: 1024 * 1024 }
+    });
+    assert.strictEqual(uploadRes.status, 201);
+    assert.ok(uploadRes.body.asset);
+    assert.ok(uploadRes.body.upload);
+    assert.strictEqual(uploadRes.body.asset.status, 'pending');
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('media upload-url from different user returns 403 or 404', async () => {
+  const { server, makeJwt } = await buildTestApp();
+  const uidA = crypto.randomUUID();
+  const uidB = crypto.randomUUID();
+  try {
+    const proj = await request(server, {
+      method: 'POST', path: '/api/projects',
+      headers: { Authorization: `Bearer ${makeJwt(uidA)}` },
+      body: { title: 'Owner A Project' }
+    });
+    const projectId = proj.body.project.id;
+
+    const attackerUpload = await request(server, {
+      method: 'POST', path: '/api/media/upload-url',
+      headers: { Authorization: `Bearer ${makeJwt(uidB)}` },
+      body: { projectId, assetRole: 'source_video', fileName: 'hack.mp4', mimeType: 'video/mp4', sizeBytes: 100 }
+    });
+    assert.ok([403, 404].includes(attackerUpload.status),
+      `Expected 403 or 404, got ${attackerUpload.status}`);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('transcription job enqueue returns 202 with job id', async () => {
+  const { server, makeJwt } = await buildTestApp();
+  const uid = crypto.randomUUID();
+  try {
+    const proj = await request(server, {
+      method: 'POST', path: '/api/projects',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
+      body: { title: 'AI Job Test' }
+    });
+    const projectId = proj.body.project.id;
+
+    const jobRes = await request(server, {
+      method: 'POST', path: '/api/transcription',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
+      body: { projectId, provider: 'groq', language: 'te', assetId: crypto.randomUUID() }
+    });
+    assert.strictEqual(jobRes.status, 202);
+    assert.ok(jobRes.body.job?.id);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('invalid provider name returns 400', async () => {
+  const { server, makeJwt } = await buildTestApp();
+  const uid = crypto.randomUUID();
+  try {
+    const proj = await request(server, {
+      method: 'POST', path: '/api/projects',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
+      body: { title: 'Provider Test' }
+    });
+    const projectId = proj.body.project.id;
+
+    const jobRes = await request(server, {
+      method: 'POST', path: '/api/transcription',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
+      body: { projectId, provider: 'invalid-provider', language: 'te', assetId: crypto.randomUUID() }
+    });
+    assert.strictEqual(jobRes.status, 400);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('job status polling returns job details', async () => {
+  const { server, makeJwt } = await buildTestApp();
+  const uid = crypto.randomUUID();
+  try {
+    const proj = await request(server, {
+      method: 'POST', path: '/api/projects',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
+      body: { title: 'Job Poll Test' }
+    });
+    const projectId = proj.body.project.id;
+
+    const queued = await request(server, {
+      method: 'POST', path: '/api/transcription',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
+      body: { projectId, provider: 'groq', language: 'en', assetId: crypto.randomUUID() }
+    });
+    const jobId = queued.body.job.id;
+
+    const status = await request(server, {
+      path: `/api/jobs/${jobId}`,
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` }
+    });
+    assert.strictEqual(status.status, 200);
+    assert.strictEqual(status.body.job.id, jobId);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('job cancel returns success', async () => {
+  const { server, makeJwt } = await buildTestApp();
+  const uid = crypto.randomUUID();
+  try {
+    const proj = await request(server, {
+      method: 'POST', path: '/api/projects',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
+      body: { title: 'Cancel Test' }
+    });
+    const queued = await request(server, {
+      method: 'POST', path: '/api/transcription',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
+      body: { projectId: proj.body.project.id, provider: 'groq', language: 'en', assetId: crypto.randomUUID() }
+    });
+    const jobId = queued.body.job.id;
+
+    const cancelled = await request(server, {
+      method: 'POST', path: `/api/jobs/${jobId}/cancel`,
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` }
+    });
+    assert.strictEqual(cancelled.status, 200);
+    assert.ok(cancelled.body.success);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('plans endpoint returns public plan list without auth', async () => {
+  const { server } = await buildTestApp();
+  try {
+    const res = await request(server, { path: '/api/plans' });
+    assert.strictEqual(res.status, 200);
+    assert.ok(Array.isArray(res.body.plans));
+    assert.ok(res.body.plans.length > 0);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('billing usage requires auth', async () => {
+  const { server } = await buildTestApp();
+  try {
+    const res = await request(server, { path: '/api/billing/usage' });
+    assert.strictEqual(res.status, 401);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('404 for unknown endpoint returns structured error', async () => {
+  const { server, makeJwt } = await buildTestApp();
+  const uid = crypto.randomUUID();
+  try {
+    const res = await request(server, {
+      path: '/api/does-not-exist',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` }
+    });
+    assert.strictEqual(res.status, 404);
+    assert.ok(res.body.error);
+    // Must never return a stack trace
+    assert.ok(!JSON.stringify(res.body).includes('at Object'));
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('response bodies never contain stack traces', async () => {
+  const { server, makeJwt } = await buildTestApp();
+  const uid = crypto.randomUUID();
+  try {
+    // Force a 404 error
+    const res = await request(server, {
+      path: '/api/projects/definitely-does-not-exist',
+      headers: { Authorization: `Bearer ${makeJwt(uid)}` }
+    });
+    const bodyStr = JSON.stringify(res.body);
+    assert.ok(!bodyStr.includes('at Object.<anonymous>'), 'Stack trace leaked to client');
+    assert.ok(!bodyStr.includes('node_modules'), 'node_modules path leaked to client');
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('graceful shutdown: beginShutdown causes 503 on new requests', async () => {
+  const { server, app, makeJwt } = await buildTestApp();
+  try {
+    app.beginShutdown();
+    const res = await request(server, { path: '/api/projects' });
+    assert.strictEqual(res.status, 503);
+    assert.ok(res.body.error?.code === 'SHUTTING_DOWN');
+  } finally {
+    await closeServer(server);
+  }
+});

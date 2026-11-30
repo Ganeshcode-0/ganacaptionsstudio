@@ -2,27 +2,45 @@
    GANA CAPTION STUDIO - DESKTOP APPLICATION WORKSPACE
    ========================================================================== */
 
+body.in-studio {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+body.in-studio #viewEditor {
+  flex: 1;
+  min-height: 0;
+  height: auto !important;
+  width: 100% !important;
+  max-width: 100%;
+  overflow: hidden;
+}
+
 .editor-view {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-  width: 100vw;
+  height: 100%;
+  width: 100%;
+  max-width: 100%;
   background: #080a11;
   overflow: hidden;
 }
 
 /* Application Top Menu Bar */
 .app-header {
-  height: 52px;
+  min-height: 52px;
   background: #0b0e17;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 0 12px;
+  padding: 6px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   flex-shrink: 0;
-  overflow: hidden;
   z-index: 30;
 }
 
@@ -30,14 +48,13 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  white-space: nowrap;
-  flex-shrink: 1;
+  flex-wrap: wrap;
   min-width: 0;
 }
 
 .app-header-right .btn {
   white-space: nowrap;
-  padding: 4px 8px;
+  padding: 5px 9px;
   font-size: 0.75rem;
 }
 
@@ -182,6 +199,7 @@
 /* Left Sidebar: Tabs (Templates, Captions, Transcribe) */
 .editor-sidebar-left {
   width: 320px;
+  min-width: 0;
   background: var(--bg-surface);
   border-right: 1px solid var(--border-subtle);
   display: flex;
@@ -191,21 +209,27 @@
 }
 
 .sidebar-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border-bottom: 1px solid var(--border-subtle);
   background: rgba(0, 0, 0, 0.2);
 }
 
 .sidebar-tab-btn {
-  flex: 1;
-  padding: 12px 8px;
-  font-size: 0.85rem;
+  padding: 7px 3px;
+  font-size: 0.7rem;
+  line-height: 1.15;
   font-weight: 600;
   background: transparent;
   border: none;
   color: var(--text-muted);
   border-bottom: 2px solid transparent;
   cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 36px;
   transition: all var(--transition-fast);
 }
 
@@ -218,6 +242,8 @@
 .sidebar-tab-content {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
   padding: 16px;
   display: none;
 }
@@ -708,6 +734,7 @@
 /* Right Sidebar: Property Inspector */
 .editor-sidebar-right {
   width: 320px;
+  min-width: 0;
   background: var(--bg-surface);
   border-left: 1px solid var(--border-subtle);
   display: flex;
@@ -731,20 +758,23 @@
 
 .inspector-tabs {
   display: flex;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--border-subtle);
   background: rgba(0, 0, 0, 0.2);
 }
 
 .inspector-tab-btn {
-  flex: 1;
-  padding: 10px 4px;
-  font-size: 0.78rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 9px 6px;
+  font-size: 0.74rem;
   font-weight: 600;
   background: transparent;
   border: none;
   color: var(--text-muted);
   border-bottom: 2px solid transparent;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .inspector-tab-btn.active {
@@ -1617,11 +1647,15 @@
   display: none;
   background: #0f121d;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 8px 12px;
-  justify-content: space-around;
+  padding: 6px 6px;
+  justify-content: space-between;
   align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
   flex-shrink: 0;
-  z-index: 25;
+  position: relative;
+  z-index: 110;
 }
 
 .capcut-dock-btn {
@@ -1631,14 +1665,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   cursor: pointer;
-  padding: 4px 8px;
+  padding: 4px 5px;
   border-radius: 8px;
   transition: all 0.15s ease;
-  font-size: 0.7rem;
+  font-size: 0.65rem;
   font-weight: 600;
   user-select: none;
+  flex: 0 0 auto;
 }
 
 .capcut-dock-btn .dock-icon {
@@ -1657,18 +1692,21 @@
 
 /* CapCut Mobile Bottom Sheet Drawer */
 .capcut-mobile-drawer {
-  position: absolute;
-  bottom: 0;
+  position: fixed;
+  bottom: 62px;
   left: 0;
   right: 0;
-  height: 64%;
-  max-height: 480px;
+  height: 55%;
+  max-height: calc(100vh - 130px);
   background: #111420;
   border-top: 1.5px solid rgba(255, 255, 255, 0.18);
   border-radius: 20px 20px 0 0;
-  z-index: 100;
-  transform: translateY(105%);
-  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 95;
+  transform: translateY(115%);
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease, visibility 0.2s ease;
   box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.8);
   display: flex;
   flex-direction: column;
@@ -1677,6 +1715,9 @@
 .capcut-mobile-drawer.open,
 .capcut-mobile-drawer.active {
   transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
 }
 
 .drawer-drag-handle {
@@ -1694,20 +1735,25 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  position: relative;
+  z-index: 2;
 }
 
 .drawer-close-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: none;
-  color: #cbd5e1;
-  width: 28px;
-  height: 28px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
+  z-index: 5;
+  flex-shrink: 0;
 }
 
 .drawer-body {
@@ -1835,11 +1881,53 @@
   display: flex;
 }
 
-/* Automatic responsive activation on small/mobile screens */
-@media (max-width: 868px) {
+/* Mobile & Tablet Responsive Drawer Support */
+.mobile-drawer-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  background: rgba(5, 7, 13, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.mobile-drawer-backdrop.active {
+  display: block;
+}
+
+@media (max-width: 1180px) {
+  .project-title-input {
+    width: 140px;
+  }
+  .editor-sidebar-left {
+    width: 280px;
+  }
+  .editor-sidebar-right {
+    width: 280px;
+  }
+}
+
+/* Automatic responsive activation on tablet & mobile screens */
+@media (max-width: 960px) {
   .editor-sidebar-left,
   .editor-sidebar-right {
-    display: none !important;
+    display: none;
+  }
+  .editor-sidebar-left.mobile-panel-open,
+  .editor-sidebar-right.mobile-panel-open {
+    display: flex !important;
+    position: fixed;
+    top: 52px;
+    bottom: 64px;
+    width: min(360px, 92vw);
+    z-index: 95;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+  }
+  .editor-sidebar-left.mobile-panel-open {
+    left: 0;
+  }
+  .editor-sidebar-right.mobile-panel-open {
+    right: 0;
   }
   .capcut-mobile-dock {
     display: flex !important;
@@ -1849,5 +1937,23 @@
     max-width: 100% !important;
     border-radius: 0 !important;
     border: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-header {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .app-brand-text .app-badge,
+  .capcut-view-switcher,
+  #toolbarTemplatesBtn,
+  #toolbarImportSubtitlesBtn,
+  #toolbarExportSrtBtn {
+    display: none;
+  }
+  .project-title-input {
+    width: 110px;
+    font-size: 0.85rem;
   }
 }

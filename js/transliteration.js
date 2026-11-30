@@ -321,6 +321,13 @@ class TransliterationEngine {
         const engEnd = c === numChunks - 1 ? engList.length : Math.floor(((c + 1) / numChunks) * engList.length);
         const subEng = engList.slice(engStart, engEnd).join(' ');
 
+        const telList = (cap.textTelugu || '').trim().split(/\s+/).filter(Boolean);
+        const telStart = Math.floor((c / numChunks) * telList.length);
+        const telEnd = c === numChunks - 1 ? telList.length : Math.floor(((c + 1) / numChunks) * telList.length);
+        const subTelugu = telList.length > 0
+          ? telList.slice(telStart, telEnd).join(' ')
+          : (/[\u0C00-\u0C7F]/.test(subText) ? subText : '');
+
         result.push({
           ...cap,
           id: `cap_rechunk_${Date.now()}_${counter++}`,
@@ -329,7 +336,7 @@ class TransliterationEngine {
           text: subText,
           textTenglish: subTeng,
           textEnglish: subEng,
-          textTelugu: '',
+          textTelugu: subTelugu,
           words: subWords
         });
       }
@@ -338,4 +345,9 @@ class TransliterationEngine {
   }
 }
 
-window.transliterationEngine = new TransliterationEngine();
+if (typeof window !== 'undefined') {
+  window.transliterationEngine = new TransliterationEngine();
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { TransliterationEngine };
+}

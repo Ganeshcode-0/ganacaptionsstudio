@@ -92,6 +92,84 @@ class PostgresJobQueue {
     );
     return res.rows;
   }
+
+  async completeJob(jobId, workerId, result = {}) {
+    const res = await this.db.query(
+      `UPDATE ${this.table}
+       SET status = 'completed',
+           progress_pct = 100,
+           result_json = $3,
+           lease_owner = NULL,
+           locked_until = NULL,
+           completed_at = NOW()
+       WHERE id = $1 AND lease_owner = $2 AND status = 'processing'
+       RETURNING *`,
+      [jobId, workerId, JSON.stringify(result)]
+    );
+    if (res.rows.length === 0) {
+      const check = await this.db.query(`SELECT status, lease_owner FROM ${this.table} WHERE id = $1`, [jobId]);
+      if (check.rows.length === 0) throw new NotFoundError('Job not found.');
+      throw new ConflictError('Worker no longer holds lease on job.');
+    }
+    return res.rows[0];
+  }
+
+  async failJob(jobId, workerId, errInfo = {}, retryBaseDelayMs = 2000) {
+    const current = await this.db.query(`SELECT attempts, max_attempts FROM ${this.table} WHERE id = $1 AND lease_owner = $2`, [jobId, workerId]);
+    if (current.rows.length === 0) {
+      const check = await this.db.query(`SELECT status FROM ${this.table} WHERE id = $1`, [jobId]);
+      if (check.rows.length === 0) throw new NotFoundError('Job not found.');
+      throw new ConflictError('Worker no longer holds lease on job.');
+    }
+    const { attempts, max_attempts } = current.rows[0];
+    const canRetry = errInfo.retryable !== false && attempts < max_attempts;
+    const nextStatus = canRetry ? 'retry_wait' : 'failed';
+    const nextRunAt = canRetry ? new Date(Date.now() + computeRetryDelayMs(attempts, retryBaseDelayMs)).toISOString() : null;
+
+    const res = await this.db.query(
+      `UPDATE ${this.table}
+       SET status = $3,
+           error_code = $4,
+           error_message = $5,
+           next_run_at = COALESCE($6::timestamptz, next_run_at),
+           lease_owner = NULL,
+           locked_until = NULL
+       WHERE id = $1 AND lease_owner = $2
+       RETURNING *`,
+      [jobId, workerId, nextStatus, errInfo.code || 'JOB_ERROR', errInfo.message || 'Job execution failed.', nextRunAt]
+    );
+    return res.rows[0];
+  }
+
+  async cancelOwnedJob(userId, jobId) {
+    const check = await this.db.query(`SELECT * FROM ${this.table} WHERE id = $1`, [jobId]);
+    if (check.rows.length === 0) throw new NotFoundError('Job not found.');
+    if (check.rows[0].user_id !== userId) throw new ForbiddenError('Cannot cancel another user job.');
+    const job = check.rows[0];
+    if (['completed', 'failed', 'cancelled'].includes(job.status)) {
+      return job;
+    }
+    const res = await this.db.query(
+      `UPDATE ${this.table}
+       SET status = 'cancelled',
+           lease_owner = NULL,
+           locked_until = NULL
+       WHERE id = $1 AND user_id = $2
+       RETURNING *`,
+      [jobId, userId]
+    );
+    return res.rows[0];
+  }
+
+  async getOwnedJob(userId, jobId) {
+    const res = await this.db.query(
+      `SELECT * FROM ${this.table} WHERE id = $1`,
+      [jobId]
+    );
+    if (res.rows.length === 0) throw new NotFoundError('Job not found.');
+    if (res.rows[0].user_id !== userId) throw new ForbiddenError('Cannot view another user job.');
+    return res.rows[0];
+  }
 }
 
 class InMemoryJobQueue {

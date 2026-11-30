@@ -5,6 +5,41 @@
  * and encodes video via MediaRecorder into a real downloadable file.
  */
 
+const EXPORT_HISTORY_KEY = 'gana_export_history_v1';
+
+function getSupportedExportFormats(Recorder = typeof MediaRecorder !== 'undefined' ? MediaRecorder : null) {
+  const candidates = [
+    { mime: 'video/webm;codecs=vp9,opus', container: 'webm', label: 'WebM (VP9 + Opus)' },
+    { mime: 'video/webm;codecs=vp8,opus', container: 'webm', label: 'WebM (VP8 + Opus)' },
+    { mime: 'video/webm', container: 'webm', label: 'WebM (Standard)' },
+    { mime: 'video/mp4', container: 'mp4', label: 'MP4 (Browser-Supported)' }
+  ];
+  if (!Recorder || typeof Recorder.isTypeSupported !== 'function') {
+    return [];
+  }
+  return candidates.filter(c => {
+    try { return Recorder.isTypeSupported(c.mime); } catch (_) { return false; }
+  });
+}
+
+function getExportHistory(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  if (!storage) return [];
+  try {
+    const raw = storage.getItem(EXPORT_HISTORY_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function recordExportHistory(entry, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+  if (!storage || !entry) return [];
+  const next = [entry, ...getExportHistory(storage)].slice(0, 20);
+  try { storage.setItem(EXPORT_HISTORY_KEY, JSON.stringify(next)); } catch (_) {}
+  return next;
+}
+
 class VideoExporter {
   constructor() {
     this.modal = document.getElementById('exportModal');
@@ -20,7 +55,30 @@ class VideoExporter {
     this.recordedChunks = [];
     this.exportUrl = null;
 
+    this.resolutionSelect = document.getElementById('exportResolutionSelect');
+    this.formatSelect = document.getElementById('exportFormatSelect');
+    this.fpsSelect = document.getElementById('exportFpsSelect');
+    this.startConfirmBtn = document.getElementById('startExportRenderBtn');
+
     this.initEvents();
+    this.refreshFormatUI();
+  }
+
+  refreshFormatUI() {
+    const notice = document.getElementById('exportCapabilityNotice');
+    const supported = getSupportedExportFormats();
+    if (this.formatSelect) {
+      const mp4Opt = this.formatSelect.querySelector('option[value="mp4"]');
+      const hasMp4 = supported.some(s => s.container === 'mp4');
+      if (mp4Opt) {
+        mp4Opt.disabled = !hasMp4;
+        mp4Opt.textContent = hasMp4 ? 'MP4 (Supported by Browser)' : 'MP4 (Unavailable in this Browser — Use WebM)';
+      }
+    }
+    if (notice) {
+      const labels = supported.map(s => s.label).join(', ') || 'None detected';
+      notice.textContent = `Real-time Canvas + MediaRecorder exporter. Supported formats: ${labels}.`;
+    }
   }
 
   initEvents() {
@@ -37,6 +95,15 @@ class VideoExporter {
     });
 
     document.getElementById('exportProjectBtn')?.addEventListener('click', () => {
+      this.refreshFormatUI();
+      if (this.downloadBtn) this.downloadBtn.style.display = 'none';
+      if (this.startConfirmBtn) this.startConfirmBtn.style.display = 'inline-flex';
+      if (this.progressBar) this.progressBar.style.width = '0%';
+      if (this.statusText) this.statusText.textContent = 'Configure export resolution & format, then start rendering.';
+      this.modal?.classList.add('active');
+    });
+
+    this.startConfirmBtn?.addEventListener('click', () => {
       this.startExport();
     });
   }
@@ -79,16 +146,21 @@ class VideoExporter {
       this.exportUrl = null;
     }
 
-    // Determine dimensions based on project aspect ratio
-    let width = 720;
-    let height = 1280; // 9:16 default
+    // Determine dimensions based on project aspect ratio + selected resolution preset
+    const resPreset = this.resolutionSelect ? this.resolutionSelect.value : '720p';
+    const scaleMult = resPreset === '1080p' ? 1.5 : 1.0;
+    let width = Math.round(720 * scaleMult);
+    let height = Math.round(1280 * scaleMult); // 9:16 default
     if (project.aspectRatio === '16:9') {
-      width = 1280;
-      height = 720;
+      width = Math.round(1280 * scaleMult);
+      height = Math.round(720 * scaleMult);
     } else if (project.aspectRatio === '1:1') {
       width = 1080;
       height = 1080;
     }
+
+    const fps = Number(this.fpsSelect?.value || 30) === 60 ? 60 : 30;
+    if (this.startConfirmBtn) this.startConfirmBtn.style.display = 'none';
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -96,7 +168,7 @@ class VideoExporter {
     const ctx = canvas.getContext('2d', { alpha: false });
 
     // Stream capture
-    const canvasStream = canvas.captureStream(30);
+    const canvasStream = canvas.captureStream(fps);
     const combinedTracks = [...canvasStream.getVideoTracks()];
 
     // Capture original audio from video element if present (cached to prevent InvalidStateError on repeated exports)
@@ -128,19 +200,14 @@ class VideoExporter {
 
     const outputStream = new MediaStream(combinedTracks);
 
-    // Pick best supported MIME type
-    const mimeTypes = [
-      'video/webm;codecs=vp9,opus',
-      'video/webm;codecs=vp8,opus',
-      'video/webm',
-      'video/mp4'
-    ];
+    const requestedFmt = this.formatSelect ? this.formatSelect.value : 'auto';
+    const supported = getSupportedExportFormats();
     let selectedMime = 'video/webm';
-    for (const m of mimeTypes) {
-      if (MediaRecorder.isTypeSupported(m)) {
-        selectedMime = m;
-        break;
-      }
+    if (requestedFmt === 'mp4') {
+      const mp4 = supported.find(s => s.container === 'mp4');
+      selectedMime = mp4 ? mp4.mime : (supported[0]?.mime || 'video/webm');
+    } else if (supported.length > 0) {
+      selectedMime = supported[0].mime;
     }
 
     try {
@@ -174,6 +241,17 @@ class VideoExporter {
       if (this.cancelBtn) this.cancelBtn.style.display = 'none';
 
       const fileExt = selectedMime.includes('mp4') ? 'mp4' : 'webm';
+      this.statusText.textContent = `Export Finished (${fileExt.toUpperCase()}, ${width}x${height}, ${sizeMB} MB).`;
+      recordExportHistory({
+        id: `exp_${Date.now()}`,
+        projectId: project.id,
+        title: project.title || 'captioned_video',
+        format: fileExt,
+        resolution: `${width}x${height}`,
+        sizeMB,
+        createdAt: new Date().toISOString()
+      });
+      this.downloadBtn.textContent = `⬇ Download .${fileExt.toUpperCase()} (${sizeMB} MB)`;
       this.downloadBtn.onclick = () => {
         const a = document.createElement('a');
         a.href = this.exportUrl;
@@ -409,7 +487,9 @@ class VideoExporter {
       }
     }
 
-    ctx.globalAlpha = animAlpha;
+    const rawOpacity = caption.opacity !== undefined ? Number(caption.opacity) : 1;
+    const normOpacity = rawOpacity > 1 ? Math.min(1, rawOpacity / 100) : Math.max(0, Math.min(1, rawOpacity));
+    ctx.globalAlpha = animAlpha * normOpacity;
     ctx.translate(posX, posY + animOffsetY);
     if (animRotation !== 0) ctx.rotate(animRotation);
     if (animScale !== 1.0) ctx.scale(animScale, animScale);
@@ -656,7 +736,9 @@ class VideoExporter {
     }
 
     ctx.save();
-    ctx.globalAlpha = animAlpha;
+    const rawOpacity = caption.opacity !== undefined ? Number(caption.opacity) : 1;
+    const normOpacity = rawOpacity > 1 ? Math.min(1, rawOpacity / 100) : Math.max(0, Math.min(1, rawOpacity));
+    ctx.globalAlpha = animAlpha * normOpacity;
 
     if (templateId === 'gana_editorial_italic') {
       this.renderEditorialItalicToCanvas(ctx, caption, phrase, isTelugu, curTime, cqw, canvasWidth, canvasHeight, animOffsetY);
@@ -1180,4 +1262,11 @@ class VideoExporter {
   }
 }
 
-window.VideoExporter = VideoExporter;
+if (typeof window !== 'undefined') {
+  window.VideoExporter = VideoExporter;
+  window.getSupportedExportFormats = getSupportedExportFormats;
+  window.getExportHistory = getExportHistory;
+}
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { VideoExporter, getSupportedExportFormats, getExportHistory, recordExportHistory, EXPORT_HISTORY_KEY };
+}

@@ -68,6 +68,122 @@ class PostgresProjectRepository {
     if (res.rows.length === 0) throw new NotFoundError('Project not found.');
     return { deleted: true, id: projectId };
   }
+
+  async updateOwnedProject(actorUserId, projectId, patch) {
+    const uid = requireActorUserId(actorUserId);
+    await this.getOwnedProject(uid, projectId);
+
+    const updates = [];
+    const params = [projectId, uid];
+    let idx = 3;
+
+    if (patch.title !== undefined) {
+      updates.push(`title = $${idx++}`);
+      params.push(patch.title);
+    }
+    if (patch.language !== undefined) {
+      updates.push(`language = $${idx++}`);
+      params.push(patch.language);
+    }
+    if (patch.templateId !== undefined) {
+      updates.push(`template_id = $${idx++}`);
+      params.push(patch.templateId);
+    }
+    if (patch.brandKitId !== undefined) {
+      updates.push(`brand_kit_id = $${idx++}`);
+      params.push(patch.brandKitId);
+    }
+    if (patch.editorState !== undefined) {
+      updates.push(`editor_state_json = $${idx++}`);
+      params.push(JSON.stringify(patch.editorState));
+    }
+
+    if (updates.length === 0) {
+      return this.getOwnedProject(uid, projectId);
+    }
+
+    updates.push('updated_at = NOW()');
+    const sql = `UPDATE projects SET ${updates.join(', ')} WHERE id = $1 AND user_id = $2 RETURNING *`;
+    const res = await this.db.query(sql, params);
+    if (res.rows.length === 0) throw new NotFoundError('Project not found.');
+    return res.rows[0];
+  }
+
+  async registerMediaAsset(actorUserId, assetInput) {
+    const uid = requireActorUserId(actorUserId);
+    await this.getOwnedProject(uid, assetInput.projectId);
+    const assetId = assetInput.id || crypto.randomUUID();
+    const res = await this.db.query(
+      `INSERT INTO media_assets
+        (id, user_id, project_id, asset_role, storage_provider, r2_bucket, r2_object_key, mime_type, size_bytes, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING *`,
+      [
+        assetId,
+        uid,
+        assetInput.projectId,
+        assetInput.assetRole || 'source_video',
+        assetInput.storageProvider || 'r2',
+        assetInput.r2Bucket || 'media',
+        assetInput.r2ObjectKey,
+        assetInput.mimeType,
+        assetInput.sizeBytes || 0,
+        assetInput.status || 'pending'
+      ]
+    );
+    return res.rows[0];
+  }
+
+  async getOwnedMediaAsset(actorUserId, assetId) {
+    const uid = requireActorUserId(actorUserId);
+    const res = await this.db.query(
+      `SELECT * FROM media_assets WHERE id = $1 AND user_id = $2`,
+      [assetId, uid]
+    );
+    if (res.rows.length === 0) {
+      throw new NotFoundError('Media asset not found.');
+    }
+    return res.rows[0];
+  }
+
+  async updateMediaAssetStatus(actorUserId, assetId, status, extra = {}) {
+    const uid = requireActorUserId(actorUserId);
+    const res = await this.db.query(
+      `UPDATE media_assets
+       SET status = $3,
+           duration_sec = COALESCE($4, duration_sec),
+           checksum_sha256 = COALESCE($5, checksum_sha256),
+           updated_at = NOW()
+       WHERE id = $1 AND user_id = $2
+       RETURNING *`,
+      [assetId, uid, status, extra.durationSec || null, extra.checksumSha256 || null]
+    );
+    if (res.rows.length === 0) throw new NotFoundError('Media asset not found.');
+    return res.rows[0];
+  }
+
+  async deleteMediaAsset(actorUserId, assetId) {
+    const uid = requireActorUserId(actorUserId);
+    const res = await this.db.query(
+      `DELETE FROM media_assets WHERE id = $1 AND user_id = $2 RETURNING id`,
+      [assetId, uid]
+    );
+    if (res.rows.length === 0) throw new NotFoundError('Media asset not found.');
+    return { deleted: true, id: assetId };
+  }
+
+  async saveTranscript(actorUserId, projectId, segments) {
+    const uid = requireActorUserId(actorUserId);
+    await this.getOwnedProject(uid, projectId);
+    const captionId = crypto.randomUUID();
+    const res = await this.db.query(
+      `INSERT INTO captions (id, project_id, version_num, segments_json)
+       VALUES ($1, $2, 1, $3)
+       RETURNING *`,
+      [captionId, projectId, JSON.stringify(segments || [])]
+    );
+    return res.rows[0];
+  }
 }
 
 /**
@@ -160,6 +276,12 @@ class InMemoryProjectRepository {
     if (!asset) throw new NotFoundError('Media asset not found.');
     if (asset.userId !== uid) throw new ForbiddenError('Cannot access another user media asset.');
     return asset;
+  }
+
+  async saveTranscript(actorUserId, projectId, segments) {
+    await this.getOwnedProject(actorUserId, projectId);
+    this.captions.set(projectId, segments);
+    return { projectId, segments };
   }
 }
 

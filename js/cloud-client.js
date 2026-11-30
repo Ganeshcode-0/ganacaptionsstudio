@@ -3,7 +3,7 @@
  *
  * Bridges Supabase Auth, cloud project sync, signed direct media uploads, job polling,
  * and export history cleanly WITHOUT breaking existing local IndexedDB persistence (`localDB`/`appStore`).
- * Never contains or expects `service_role` keys in browser memory or storage.
+ * Never contains or expects backend service keys in browser memory or storage.
  */
 
 (function initGanaCloudClient(globalScope) {

@@ -1,0 +1,282 @@
+/**
+ * Gana Captions Studio — Backend Composition Root
+ *
+ * This is the PRODUCTION server entry point. It:
+ *   1. Loads and validates environment configuration
+ *   2. Wires all backend modules (auth, DB, storage, providers, queue, workers, billing)
+ *   3. Starts the HTTP server on the configured HOST:PORT
+ *   4. Handles OS signals for graceful shutdown
+ *
+ * NEVER import this file from frontend code or tests that use in-memory mocks.
+ * Tests import createBackendApp directly with injected test doubles.
+ *
+ * Start command:  node backend/src/server.js
+ * Render.com:     Start Command = node backend/src/server.js
+ */
+
+'use strict';
+
+const http = require('http');
+const path = require('path');
+const { loadAndValidateEnv, summarizeConfigForLog } = require('./config/env');
+const { createLogger } = require('./utils/logger');
+const { createBackendApp } = require('./app');
+const { createPgPool, createNoOpPool } = require('./database/pg-pool');
+const { PostgresProjectRepository, InMemoryProjectRepository } = require('./repositories/project-repository');
+const { AuthService } = require('./services/auth-service');
+const { createAuthMiddleware } = require('./middleware/authentication');
+const { createRateLimiter } = require('./middleware/rate-limit');
+const { R2StorageAdapter } = require('./storage/r2.storage');
+const { SupabaseStorageAdapter } = require('./storage/supabase.storage');
+const { LocalStorageAdapter } = require('./storage/local.storage');
+const { PostgresJobQueue, InMemoryJobQueue } = require('./queue/postgres-queue');
+const { BackgroundWorker } = require('./workers/worker');
+const { createJobHandlers } = require('./workers/job-processor');
+const { createProviderRegistry } = require('./providers/provider-registry');
+const { createPlanCatalog } = require('./billing/plans');
+const { InMemoryEntitlementStore, EntitlementService } = require('./billing/entitlement-service');
+const { RazorpayGatewayClient, BillingService } = require('./billing/razorpay');
+const { InMemoryBillingStore } = require('./billing/webhook-handler');
+
+// ─── 1. Load & Validate Environment ─────────────────────────────────────────
+
+const rawEnv = process.env;
+let config;
+try {
+  config = loadAndValidateEnv(rawEnv);
+} catch (err) {
+  // Use plain console here — logger not yet constructed
+  console.error('[STARTUP FATAL] Environment validation failed:', err.message);
+  process.exit(1);
+}
+
+// ─── 2. Logger ───────────────────────────────────────────────────────────────
+
+const logger = createLogger({ service: 'gana-api', level: config.nodeEnv === 'production' ? 'info' : 'debug' });
+logger.info({ msg: 'Starting Gana Captions Studio backend', config: summarizeConfigForLog(config) });
+
+// ─── 3. Database Pool ────────────────────────────────────────────────────────
+
+let db;
+let projectRepo;
+
+if (config.databaseUrl) {
+  logger.info({ msg: 'Connecting to PostgreSQL', ssl: true });
+  db = createPgPool({
+    connectionString: config.databaseUrl,
+    ssl: true,
+    sslRejectUnauthorized: config.nodeEnv === 'production',
+    logger
+  });
+  projectRepo = new PostgresProjectRepository(db);
+} else {
+  logger.warn({ msg: 'DATABASE_URL not set — using in-memory repository (not for production)' });
+  db = createNoOpPool();
+  projectRepo = new InMemoryProjectRepository();
+}
+
+// ─── 4. AI Provider Registry ─────────────────────────────────────────────────
+
+const providerRegistry = createProviderRegistry({
+  providers: config.providers,
+  timeoutMs: config.jobTimeoutSeconds * 1000,
+  maxRetries: 2
+});
+
+logger.info({ msg: 'Provider status', status: providerRegistry.listStatus() });
+
+// ─── 5. Storage Adapter ──────────────────────────────────────────────────────
+
+let storage;
+
+if (config.r2.endpoint && config.r2.accessKeyId && config.r2.bucketMedia) {
+  logger.info({ msg: 'Using Cloudflare R2 storage', endpoint: config.r2.endpoint });
+  storage = new R2StorageAdapter({
+    accountId: config.r2.accountId,
+    accessKeyId: config.r2.accessKeyId,
+    secretAccessKey: config.r2.secretAccessKey,
+    bucketMedia: config.r2.bucketMedia,
+    bucketExports: config.r2.bucketExports,
+    endpoint: config.r2.endpoint
+  });
+} else if (config.supabase.url && config.supabase.serviceRoleKey) {
+  logger.info({ msg: 'Using Supabase Storage adapter', url: config.supabase.url });
+  storage = new SupabaseStorageAdapter({
+    supabaseUrl: config.supabase.url,
+    serviceRoleKey: config.supabase.serviceRoleKey,
+    buckets: config.supabase.buckets
+  });
+} else {
+  const localDir = path.join(process.cwd(), '.local-uploads');
+  logger.warn({ msg: 'No cloud storage configured — using local filesystem adapter', dir: localDir });
+  storage = new LocalStorageAdapter({ baseDir: localDir });
+}
+
+// ─── 6. Job Queue ────────────────────────────────────────────────────────────
+
+let queue;
+
+if (config.databaseUrl) {
+  logger.info({ msg: 'Using PostgreSQL-backed job queue' });
+  queue = new PostgresJobQueue(db);
+} else {
+  logger.warn({ msg: 'No database — using in-memory job queue' });
+  queue = new InMemoryJobQueue();
+}
+
+// ─── 7. Background Workers ───────────────────────────────────────────────────
+
+const mediaTools = require('./media/ffmpeg-pipeline');
+const jobHandlers = createJobHandlers({ providerRegistry, storage, projectRepo, mediaTools });
+const workers = [];
+
+for (let i = 0; i < config.workerConcurrency; i++) {
+  const worker = new BackgroundWorker({
+    queue,
+    handlers: jobHandlers,
+    workerId: `worker-${i + 1}`,
+    pollIntervalMs: 2000,
+    leaseDurationMs: config.jobTimeoutSeconds * 1000
+  });
+  workers.push(worker);
+  worker.start();
+}
+
+logger.info({ msg: `${workers.length} background worker(s) started` });
+
+// ─── 8. Auth Service & Middleware ────────────────────────────────────────────
+
+const authService = new AuthService({
+  supabaseUrl: config.supabase.url,
+  supabasePublishableKey: config.supabase.publishableKey,
+  supabaseAnonKey: config.supabase.anonKey,
+  supabaseServiceRoleKey: config.supabase.serviceRoleKey
+});
+
+const authMiddleware = createAuthMiddleware({
+  supabaseUrl: config.supabase.url,
+  supabasePublishableKey: config.supabase.publishableKey,
+  jwtSecret: config.supabase.jwtSecret
+});
+
+// ─── 9. Billing & Entitlements ───────────────────────────────────────────────
+
+const planCatalog = createPlanCatalog();
+const entitlementStore = new InMemoryEntitlementStore({ planCatalog });
+const entitlementService = new EntitlementService(entitlementStore);
+const billingStore = new InMemoryBillingStore();
+
+let gateway = null;
+let billingService = null;
+
+if (config.razorpay.keyId && config.razorpay.keySecret) {
+  logger.info({ msg: 'Razorpay gateway configured', mode: config.razorpay.mode });
+  gateway = new RazorpayGatewayClient({
+    keyId: config.razorpay.keyId,
+    keySecret: config.razorpay.keySecret,
+    mode: config.razorpay.mode
+  });
+  billingService = new BillingService({
+    gateway,
+    store: billingStore,
+    entitlementService,
+    planCatalog
+  });
+} else {
+  logger.warn({ msg: 'Razorpay not configured — billing endpoints return WAITING_FOR_CREDENTIALS' });
+}
+
+// ─── 10. Rate Limiter ────────────────────────────────────────────────────────
+
+const rateLimiter = createRateLimiter({
+  maxRequests: config.nodeEnv === 'production' ? 120 : 1000,
+  windowMs: 60_000
+});
+
+// ─── 11. Assemble Application ────────────────────────────────────────────────
+
+const { handleRequest, beginShutdown } = createBackendApp({
+  config,
+  logger,
+  rateLimiter,
+  authMiddleware,
+  authService,
+  projectRepo,
+  storage,
+  queue,
+  providerRegistry,
+  entitlementService,
+  planCatalog,
+  billingService,
+  billingStore,
+  gateway
+});
+
+// ─── 12. HTTP Server ─────────────────────────────────────────────────────────
+
+const server = http.createServer(handleRequest);
+
+server.listen(config.port, config.host, () => {
+  logger.info({
+    msg: 'Gana Captions Studio backend listening',
+    host: config.host,
+    port: config.port,
+    mode: config.mode,
+    nodeEnv: config.nodeEnv
+  });
+});
+
+server.on('error', (err) => {
+  logger.error({ msg: 'HTTP server error', code: err.code, error: err.message });
+  process.exit(1);
+});
+
+// ─── 13. Graceful Shutdown ───────────────────────────────────────────────────
+
+let shutdownInProgress = false;
+
+async function shutdown(signal) {
+  if (shutdownInProgress) return;
+  shutdownInProgress = true;
+  logger.info({ msg: `Received ${signal} — beginning graceful shutdown` });
+
+  // 1. Stop accepting new requests
+  beginShutdown();
+
+  // 2. Stop workers from claiming new jobs
+  for (const w of workers) {
+    try { w.stop(); } catch (_) {}
+  }
+
+  // 3. Close HTTP server (wait for in-flight requests)
+  await new Promise((resolve) => {
+    server.close(resolve);
+    // Force close after 15 seconds
+    setTimeout(resolve, 15_000).unref();
+  });
+
+  // 4. Close database pool
+  try {
+    await db.end();
+  } catch (err) {
+    logger.warn({ msg: 'Error closing DB pool during shutdown', error: err.message });
+  }
+
+  logger.info({ msg: 'Shutdown complete' });
+  process.exit(0);
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
+process.on('unhandledRejection', (reason) => {
+  logger.error({ msg: 'Unhandled promise rejection', reason: String(reason) });
+  // Don't exit — log and continue; server remains live
+});
+
+process.on('uncaughtException', (err) => {
+  logger.error({ msg: 'Uncaught exception — forcing shutdown', error: err.message });
+  shutdown('uncaughtException').catch(() => process.exit(1));
+});
+
+module.exports = { server }; // exported for test harness only

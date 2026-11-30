@@ -1,0 +1,23 @@
+{
+  "name": "gana-captions-studio-backend",
+  "version": "1.0.0",
+  "description": "Gana Captions Studio — Node.js backend API runtime (auth, projects, media, AI jobs, billing)",
+  "private": true,
+  "type": "commonjs",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test ../tests/backend/*.test.js",
+    "test:integration": "node --test ../tests/backend/app-integration.test.js",
+    "test:all": "node --test ../tests/backend/*.test.js ../tests/backend/runtime/*.test.js",
+    "syntax-check": "node --check src/server.js src/app.js src/config/env.js src/services/auth-service.js src/repositories/project-repository.js src/middleware/authentication.js src/middleware/authorization.js src/middleware/error-handler.js src/middleware/rate-limit.js src/middleware/request-id.js src/middleware/validation.js src/billing/entitlement-service.js src/billing/plans.js src/billing/razorpay.js src/billing/webhook-handler.js src/database/pg-pool.js src/providers/provider-registry.js src/queue/postgres-queue.js src/queue/job-state-machine.js src/storage/r2.storage.js src/storage/supabase.storage.js src/storage/local.storage.js src/storage/storage-interface.js src/workers/worker.js src/workers/job-processor.js src/utils/logger.js src/errors/app-errors.js src/schemas/api-schemas.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "pg": "^8.13.3"
+  },
+  "devDependencies": {}
+}

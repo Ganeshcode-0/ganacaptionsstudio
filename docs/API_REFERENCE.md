@@ -1,30 +1,302 @@
-# GANA CAPTIONS STUDIO — API REFERENCE & OPERATIONS GUIDE
+# Gana Captions Studio — Complete API Reference
 
-## 1. Environment Modes & Security Defaults
+This document provides the definitive HTTP API specification for Gana Captions Studio backend services.
 
-- **`local-dev` (default)**: Binds `127.0.0.1:${PORT}`, allows exact loopback origins only, requires no cloud keys for offline editor/unit tests.
-- **`production` (SaaS)**: Requires `SUPABASE_*`, `DATABASE_URL`, `R2_*`, and non-wildcard `ALLOWED_FRONTEND_ORIGINS`; explicitly binds hosting `HOST=0.0.0.0` + `PORT`. Local `/api/save-config` is disabled in SaaS production mode.
+## Common Headers
 
-## 2. Current Endpoints (`server.js` baseline) vs Target SaaS Endpoints
-
-| Route | Method | Auth / Security | Status / Target Batch |
+| Header | Description | Required | Example |
 | :--- | :--- | :--- | :--- |
-| `/health`, `/ready` | `GET` | Public / Infra probe | Target: Batches B, L |
-| `/api/config` | `GET` | Loopback in dev; Auth in SaaS | Existing (`server.js`), harden in A/D |
-| `/api/test-connection` | `GET` | Loopback/Admin; `400`/`502`/`504` | Existing (`server.js`), fix fake success in A/C/D |
-| `/api/save-config` | `POST` | Loopback dev only; disabled in prod | Existing (`server.js`), harden atomically in A |
-| `/api/transcribe`, `/api/translate` | `POST` | Bounded upload -> Sync dev / Async Job SaaS | Existing (`server.js`), Batches B–D |
-| `/api/auth/register`, `login`, `logout`, `refresh`, `forgot-password`, `reset-password`, `me` | `POST` / `GET` | Public / Supabase JWT | Prepared in `auth-service.js` + `authentication.js`; wire in Batch E/H |
-| `/api/users/me` | `GET`, `PATCH`, `DELETE` | Supabase JWT Owner | Prepared in `auth-service.js`; wire in Batch E/H |
-| `/api/projects`, `/api/projects/:id` | `GET`, `POST`, `PATCH`, `DELETE` | JWT + Owner + RLS | Prepared in `project-repository.js`; wire in Batch F/I |
-| `/api/media/upload-url`, `complete-upload`, `/:id` | `POST`, `GET`, `DELETE` | JWT + Owner + Magic-Byte Check | Prepared in `storage/*`; wire in Batch G/J |
-| `/api/jobs/:id`, `/:id/cancel`, `/:id/progress` | `GET`, `POST` | JWT + Owner | Prepared in `queue/*` + `workers/*`; wire in Batch H/K |
-| `/api/plans`, `/api/billing/*` | `GET`, `POST` | Public (`plans`) / JWT Owner | Prepared in `billing/*`; wire in Batch J/K/M |
-| `/api/webhooks/razorpay` | `POST` | Raw-body HMAC (`X-Razorpay-Signature`) | Prepared in `webhook-handler.js` (supports rotation) |
-| `/api/admin/billing/reconcile` | `POST` | Admin RBAC / Internal Worker only | Restricted in `webhook-handler.js` |
+| `Content-Type` | MIME type of request body | For POST/PATCH | `application/json` |
+| `Authorization` | Bearer JWT from Supabase Auth | Protected routes | `Bearer eyJhbGci...` |
+| `X-Request-Id` | Unique client request identifier | Optional (echoed in response) | `550e8400-e29b-41d4-a716-446655440000` |
+| `Idempotency-Key`| Prevents duplicate queue jobs | Optional | `tx:user123:req456` |
 
-## 3. Setup, Database & Worker Guides
+---
 
-1. **PostgreSQL Migrations**: Apply `backend/database/migrations/001_initial_schema.sql`, then `002_rls_policies.sql`, then `seeds/001_default_plans_and_templates.sql`. Roll back in reverse order via `.down.sql`.
-2. **Storage Setup**: Configure private `gana-media-private` and `gana-exports-private` R2 buckets (CORS restricted to frontend origin for direct `PUT` multipart uploads; zero public read policies).
-3. **Worker Runner**: Launch `BackgroundWorker` in an independent Node worker process using `PostgresJobQueue` with `WORKER_CONCURRENCY` bounded to available CPU/RAM.
+## 1. System Health & Public Config
+
+### `GET /health`
+Liveness probe used by Render load balancer.
+- **Auth**: None (Public)
+- **Response `200 OK`**:
+```json
+{
+  "ok": true,
+  "status": "alive",
+  "requestId": "uuid"
+}
+```
+
+### `GET /ready`
+Readiness probe evaluating downstream dependencies.
+- **Auth**: None (Public)
+- **Response `200 OK` or `503 Service Unavailable`**:
+```json
+{
+  "ok": true,
+  "checks": {
+    "authConfigured": true,
+    "databaseConfigured": true,
+    "storageReady": true,
+    "queueReady": true,
+    "providersReady": true
+  },
+  "requestId": "uuid"
+}
+```
+
+### `GET /api/public-config`
+Exposes non-sensitive public runtime settings to the frontend.
+- **Auth**: None (Public)
+- **Response `200 OK`**:
+```json
+{
+  "success": true,
+  "supabaseUrl": "https://bjclzgplwieezifzvhkl.supabase.co",
+  "supabasePublishableKey": "sb_publishable_...",
+  "razorpayMode": "test",
+  "providers": {
+    "gemini": { "configured": false, "status": "NOT_CONFIGURED" },
+    "sarvam": { "configured": false, "status": "NOT_CONFIGURED" },
+    "groq": { "configured": false, "status": "NOT_CONFIGURED" },
+    "elevenlabs": { "configured": false, "status": "NOT_CONFIGURED" }
+  }
+}
+```
+
+---
+
+## 2. Authentication Routes (`/api/auth`)
+
+*(Authentication operations are securely handled through Supabase Auth integration).*
+
+### `POST /api/auth/register`
+- **Request Body**: `{ "email": "user@example.com", "password": "securePassword123" }`
+- **Response `201 Created`**: `{ "success": true, "data": { "user": { "id": "...", "email": "..." } } }`
+
+### `POST /api/auth/login`
+- **Request Body**: `{ "email": "user@example.com", "password": "securePassword123" }`
+- **Response `200 OK`**: `{ "success": true, "data": { "access_token": "...", "refresh_token": "..." } }`
+
+### `POST /api/auth/refresh`
+- **Request Body**: `{ "refresh_token": "..." }`
+- **Response `200 OK`**: `{ "success": true, "data": { "access_token": "...", "refresh_token": "..." } }`
+
+### `POST /api/auth/logout`
+- **Headers**: `Authorization: Bearer <token>`
+- **Response `200 OK`**: `{ "success": true, "userId": "..." }`
+
+### `GET /api/auth/me`
+- **Headers**: `Authorization: Bearer <token>`
+- **Response `200 OK`**: `{ "success": true, "user": { "id": "...", "email": "...", "role": "authenticated" } }`
+
+---
+
+## 3. Project Management Routes (`/api/projects`)
+
+### `GET /api/projects`
+List projects owned by the authenticated user with safe pagination.
+- **Headers**: `Authorization: Bearer <token>`
+- **Query Params**: `limit` (default 20, max 100), `offset` (default 0)
+- **Response `200 OK`**:
+```json
+{
+  "success": true,
+  "projects": [
+    {
+      "id": "proj-uuid",
+      "user_id": "user-uuid",
+      "title": "Telugu Reel Episode 1",
+      "language": "te",
+      "template_id": "minimal",
+      "created_at": "2026-11-30T12:00:00Z",
+      "updated_at": "2026-11-30T12:30:00Z"
+    }
+  ],
+  "pagination": { "limit": 20, "offset": 0 }
+}
+```
+
+### `POST /api/projects`
+Create a new project record.
+- **Headers**: `Authorization: Bearer <token>`
+- **Request Body**:
+```json
+{
+  "title": "New Telugu Video",
+  "language": "te",
+  "templateId": "bold-stroke",
+  "editorState": {}
+}
+```
+- **Response `201 Created`**: `{ "success": true, "project": { ... } }`
+
+### `GET /api/projects/:id`
+Fetch a single project. Must be owned by the caller.
+- **Headers**: `Authorization: Bearer <token>`
+- **Response `200 OK`**: `{ "success": true, "project": { ... } }`
+- **Errors**: `403 FORBIDDEN` (if owned by another user), `404 NOT_FOUND`
+
+### `PATCH /api/projects/:id`
+Update project title, language, template, or editor state JSON.
+- **Headers**: `Authorization: Bearer <token>`
+- **Request Body**: `{ "title": "Updated Title", "language": "te" }`
+- **Response `200 OK`**: `{ "success": true, "project": { ... } }`
+
+### `DELETE /api/projects/:id`
+Permanently delete project and associated media metadata.
+- **Headers**: `Authorization: Bearer <token>`
+- **Response `200 OK`**: `{ "success": true, "deleted": true, "id": "proj-uuid" }`
+
+---
+
+## 4. Media Storage & Upload Routes (`/api/media`)
+
+### `POST /api/media/upload-url`
+Authorizes media upload and generates an AWS4-HMAC-SHA256 presigned PUT URL for Cloudflare R2 direct client upload.
+- **Headers**: `Authorization: Bearer <token>`
+- **Request Body**:
+```json
+{
+  "projectId": "proj-uuid",
+  "fileName": "source_clip.mp4",
+  "mimeType": "video/mp4",
+  "sizeBytes": 52428800,
+  "assetRole": "source_video"
+}
+```
+- **Response `201 Created`**:
+```json
+{
+  "success": true,
+  "asset": {
+    "id": "asset-uuid",
+    "projectId": "proj-uuid",
+    "assetRole": "source_video",
+    "status": "pending"
+  },
+  "upload": {
+    "url": "https://...r2.cloudflarestorage.com/gana-media-private/users/...?X-Amz-Signature=...",
+    "key": "users/user-uuid/projects/proj-uuid/source_video/asset-uuid_source_clip.mp4",
+    "expiresInSec": 300
+  }
+}
+```
+
+### `POST /api/media/complete-upload`
+Marks a verified upload as ready for processing.
+- **Headers**: `Authorization: Bearer <token>`
+- **Request Body**: `{ "assetId": "asset-uuid" }`
+- **Response `200 OK`**: `{ "success": true, "asset": { "id": "...", "status": "verified" } }`
+
+### `DELETE /api/media/:id`
+Deletes media record from database and removes object from R2 storage.
+- **Headers**: `Authorization: Bearer <token>`
+- **Response `200 OK`**: `{ "success": true, "deleted": true, "id": "asset-uuid" }`
+
+---
+
+## 5. Asynchronous AI Jobs (`/api/transcription`, `/api/translation`, `/api/jobs`)
+
+### `POST /api/transcription`
+Enqueues an asynchronous speech-to-text transcription job.
+- **Headers**: `Authorization: Bearer <token>`, `Idempotency-Key: <unique-key>`
+- **Request Body**:
+```json
+{
+  "projectId": "proj-uuid",
+  "audioObjectKey": "users/user-uuid/projects/.../audio.wav",
+  "provider": "gemini",
+  "language": "te",
+  "durationSec": 45.5
+}
+```
+- **Response `202 Accepted`**:
+```json
+{
+  "success": true,
+  "created": true,
+  "job": {
+    "id": "job-uuid",
+    "jobType": "transcription",
+    "status": "queued",
+    "priority": 10
+  }
+}
+```
+
+### `GET /api/jobs/:id`
+Polls current execution status and progress of an asynchronous job.
+- **Headers**: `Authorization: Bearer <token>`
+- **Response `200 OK`**:
+```json
+{
+  "success": true,
+  "job": {
+    "id": "job-uuid",
+    "status": "processing",
+    "progressPct": 50,
+    "attempts": 1,
+    "result": null
+  }
+}
+```
+*(When finished, `status` becomes `"completed"` and `result` contains the timestamped word cues).*
+
+### `POST /api/jobs/:id/cancel`
+Cancels an active or pending job.
+- **Headers**: `Authorization: Bearer <token>`
+- **Response `200 OK`**: `{ "success": true, "job": { "id": "job-uuid", "status": "cancelled" } }`
+
+---
+
+## 6. Billing & Entitlements (`/api/plans`, `/api/billing`)
+
+### `GET /api/plans`
+Public catalog of available subscription tiers and quota limits.
+- **Auth**: None (Public)
+- **Response `200 OK`**: Lists `free`, `creator`, and `pro` plan details.
+
+### `GET /api/billing/usage`
+Returns current user's entitlement ledger and remaining quota.
+- **Headers**: `Authorization: Bearer <token>`
+- **Response `200 OK`**: `{ "success": true, "entitlements": { "plan": "free", "aiMinutesRemaining": 30 } }`
+
+### `POST /api/billing/checkout` & `POST /api/billing/verify`
+Intentionally deferred. Honest status code returned:
+- **Response `503 Service Unavailable`**:
+```json
+{
+  "success": false,
+  "error": {
+    "code": "PAYMENT_NOT_CONFIGURED",
+    "message": "Payment gateway integration is intentionally deferred and not configured."
+  }
+}
+```
+
+---
+
+## 7. Error Handling Standard
+
+All error responses return structured JSON with safe error codes:
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Human-readable explanation of error.",
+    "requestId": "550e8400-e29b-41d4-a716-446655440000"
+  }
+}
+```
+
+### Standard Error Codes:
+- `400 VALIDATION_ERROR`: Malformed input or exceeded limits.
+- `401 AUTHENTICATION_REQUIRED`: Missing, invalid, or expired Bearer token.
+- `403 FORBIDDEN`: Attempting to access another user's project/asset, or invalid CORS origin.
+- `404 NOT_FOUND`: Resource does not exist or has been deleted.
+- `409 CONFLICT`: Duplicate request or worker lease conflict.
+- `429 RATE_LIMITED`: Exceeded 120 requests/minute threshold.
+- `503 PAYMENT_NOT_CONFIGURED`: Deferred payment endpoints.
+- `504 MEDIA_PROCESSING_TIMEOUT`: Video processing exceeded maximum timeout.

@@ -1,0 +1,10 @@
+node_modules
+.git
+.github
+.env*
+*.local
+.local-uploads
+tests
+.tmp
+.DS_Store
+Thumbs.db

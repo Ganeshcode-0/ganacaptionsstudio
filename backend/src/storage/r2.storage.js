@@ -231,9 +231,95 @@ class R2StorageAdapter extends StorageAdapter {
     return { key, sizeBytes: size, etag: res.headers.get?.('etag') || '' };
   }
 
-  async deleteObject({ bucket, key }) {
+  async deleteObject({ bucket, key } = {}) {
     await this.signedRestRequest({ method: 'DELETE', bucket, key });
     return { deleted: true, key };
+  }
+
+  async getObject(keyOrOptions) {
+    const key = typeof keyOrOptions === 'string' ? keyOrOptions : keyOrOptions.key;
+    const bucket = typeof keyOrOptions === 'string' ? this.bucketMedia : (keyOrOptions.bucket || this.bucketMedia);
+    const targetBucket = bucket || this.bucketMedia;
+    this.requireConfigured(targetBucket);
+
+    const endpointUrl = new URL(this.endpoint);
+    const now = new Date();
+    const iso = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+    const dateStamp = iso.slice(0, 8);
+    const canonicalUri = `/${encodeURIComponent(targetBucket)}/${encodeR2Path(key)}`;
+    const payloadHash = sha256Hex(Buffer.alloc(0));
+    const credentialScope = `${dateStamp}/${this.region}/s3/aws4_request`;
+
+    const headersToSign = {
+      host: endpointUrl.host,
+      'x-amz-content-sha256': payloadHash,
+      'x-amz-date': iso
+    };
+    const signedHeaderNames = Object.keys(headersToSign).sort().join(';');
+    const canonicalHeaders = Object.keys(headersToSign).sort().map(k => `${k}:${headersToSign[k]}\n`).join('');
+
+    const canonicalRequest = [
+      'GET',
+      canonicalUri,
+      '',
+      canonicalHeaders,
+      signedHeaderNames,
+      payloadHash
+    ].join('\n');
+
+    const stringToSign = [
+      'AWS4-HMAC-SHA256',
+      iso,
+      credentialScope,
+      sha256Hex(canonicalRequest)
+    ].join('\n');
+
+    const signingKey = getSigningKey(this.secretAccessKey, dateStamp, this.region, 's3');
+    const signature = crypto.createHmac('sha256', signingKey).update(stringToSign).digest('hex');
+
+    const reqHeaders = {
+      'x-amz-date': iso,
+      'x-amz-content-sha256': payloadHash,
+      Authorization: `AWS4-HMAC-SHA256 Credential=${this.accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaderNames}, Signature=${signature}`
+    };
+
+    const fullUrl = `${endpointUrl.origin}${canonicalUri}`;
+    const res = await this.fetchImpl(fullUrl, {
+      method: 'GET',
+      headers: reqHeaders
+    });
+    if (!res.ok) {
+      throw new StorageError(`R2 GET failed with HTTP ${res.status}`, {
+        statusCode: res.status === 404 ? 404 : 502,
+        expose: true
+      });
+    }
+    const arrayBuffer = await res.arrayBuffer();
+    return Buffer.from(arrayBuffer);
+  }
+
+  async putObject(keyOrOptions, bufferArg, contentTypeArg) {
+    let key, bucket, body, contentType;
+    if (typeof keyOrOptions === 'string') {
+      key = keyOrOptions;
+      bucket = this.bucketMedia;
+      body = bufferArg || Buffer.alloc(0);
+      contentType = contentTypeArg || 'application/octet-stream';
+    } else {
+      key = keyOrOptions.key;
+      bucket = keyOrOptions.bucket || this.bucketMedia;
+      body = keyOrOptions.body || bufferArg || Buffer.alloc(0);
+      contentType = keyOrOptions.contentType || contentTypeArg || 'application/octet-stream';
+    }
+
+    await this.signedRestRequest({
+      method: 'PUT',
+      bucket,
+      key,
+      body,
+      contentType
+    });
+    return { ok: true, key, bucket };
   }
 }
 
