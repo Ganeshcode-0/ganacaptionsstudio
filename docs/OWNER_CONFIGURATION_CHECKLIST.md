@@ -1,23 +1,12 @@
 # Gana Captions Studio — Owner Configuration Checklist
 
-This checklist is for the project owner. The application framework, database repositories, storage adapters, FFmpeg pipeline, and web servers are fully implemented and tested.
+This checklist is for the project owner. The application framework, database repositories, BYOS adapters, FFmpeg pipeline, and web servers are fully implemented and tested.
 
-To bring the platform into live production, complete these remaining four steps at your convenience:
-
----
-
-## [ ] 1. Add Private AI Provider API Keys
-When ready to enable live server-side AI transcription and translation, enter your API keys into your Render Dashboard environment variables:
-- `GEMINI_API_KEY`: Obtain from [Google AI Studio](https://aistudio.google.com).
-- `SARVAM_API_KEY`: Obtain from [Sarvam AI](https://sarvam.ai) for high-accuracy Telugu ASR.
-- `GROQ_API_KEY`: Obtain from [Groq Cloud](https://console.groq.com) for Whisper ASR.
-- `ELEVENLABS_API_KEY`: Obtain from [ElevenLabs](https://elevenlabs.io).
-
-*Note: You do not need all four. Any key provided will automatically activate that provider in the server's provider registry.*
+To bring the platform into live production, complete these steps at your convenience:
 
 ---
 
-## [ ] 2. Connect Supabase Database & Auth Credentials
+## [ ] 1. Connect Supabase Database & Auth Credentials
 Set these environment variables in Render:
 - `DATABASE_URL`: Found in Supabase Dashboard -> Project Settings -> Database -> Connection string (URI).
 - `SUPABASE_URL`: `https://bjclzgplwieezifzvhkl.supabase.co`
@@ -26,29 +15,39 @@ Set these environment variables in Render:
 - `SUPABASE_JWT_SECRET`: Found in Supabase Dashboard -> Project Settings -> API -> JWT Settings.
 
 Then execute the three migrations listed in `docs/DATABASE_MIGRATION_GUIDE.md` via the Supabase SQL Editor.
+*(Note: Live project `bjclzgplwieezifzvhkl` is currently untouched and has no application tables applied yet).*
 
 ---
 
-## [ ] 3. Connect Cloudflare R2 Media Storage
-In Cloudflare Dashboard -> R2:
-1. Create buckets `gana-media-private` and `gana-exports-private`.
-2. Apply the CORS policy from `docs/R2_STORAGE_GUIDE.md`.
-3. Generate an API token with Admin read/write permissions.
-4. Set the following environment variables in Render:
-   - `R2_ACCOUNT_ID`
-   - `R2_ACCESS_KEY_ID`
-   - `R2_SECRET_ACCESS_KEY`
-   - `R2_ENDPOINT`
+## [ ] 2. Optional: Configure BYOS (Bring Your Own Storage) OAuth
+If you wish to allow creators to connect their personal cloud drives:
+- **Google Drive**: Register a Google Cloud OAuth Client ID and set `GOOGLE_DRIVE_CLIENT_ID`.
+- **OneDrive**: Register an Azure App ID and set `ONEDRIVE_CLIENT_ID`.
+- **Dropbox**: Register a Dropbox App Key and set `DROPBOX_APP_KEY`.
+
+*(If unconfigured, the app operates smoothly in default Local Mode where user files remain strictly on their local machine).*
 
 ---
 
-## [ ] 4. Payment Gateway Integration (When Ready)
+## [ ] 3. Optional: Cloudflare R2 Media Storage
+R2 is an **optional enterprise adapter**:
+- Normal operation does **not** require R2.
+- If you choose to enable it, create `gana-media-private` in Cloudflare and set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_ENDPOINT`.
+
+---
+
+## [ ] 4. Add Private AI Provider API Keys (When Ready)
+When ready to enable live server-side AI transcription and translation, enter your API keys into your Render Dashboard:
+- `GEMINI_API_KEY`: Obtain from [Google AI Studio](https://aistudio.google.com).
+- `SARVAM_API_KEY`: Obtain from [Sarvam AI](https://sarvam.ai) for high-accuracy Telugu ASR.
+- `GROQ_API_KEY`: Obtain from [Groq Cloud](https://console.groq.com) for Whisper ASR.
+- `ELEVENLABS_API_KEY`: Obtain from [ElevenLabs](https://elevenlabs.io).
+
+---
+
+## [ ] 5. Payment Gateway Integration (Deferred)
 When you are ready to accept live payments from creators:
-1. Obtain Razorpay credentials from the Razorpay Dashboard:
-   - `RAZORPAY_KEY_ID`
-   - `RAZORPAY_KEY_SECRET`
-   - `RAZORPAY_WEBHOOK_SECRET`
-2. Set `RAZORPAY_MODE=live` (or keep `test` during staging).
+1. Obtain Razorpay credentials from the Razorpay Dashboard (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`).
+2. Set `RAZORPAY_MODE=live` (or keep `test`).
 3. Add the webhook endpoint to Razorpay:
    `https://<your-render-app>.onrender.com/api/webhooks/razorpay`
-4. The system's existing webhook verifier and entitlement services will immediately start processing real checkout sessions.

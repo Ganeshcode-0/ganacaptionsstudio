@@ -28,6 +28,8 @@ const {
 } = require('./schemas/api-schemas');
 const { ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
 const { handleRazorpayWebhook, runPaymentReconciliation } = require('./billing/webhook-handler');
+const { ByosProviderManager } = require('./storage/byos-provider');
+const { RoughCutStudioService, NleBridgeService } = require('./workflows/workflows');
 
 function createBackendApp(deps = {}) {
   const config = deps.config;
@@ -50,6 +52,8 @@ function createBackendApp(deps = {}) {
   const billingService = deps.billingService;
   const billingStore = deps.billingStore;
   const gateway = deps.gateway;
+  const byosManager = deps.byosManager || new ByosProviderManager({ config: config?.byos });
+  const roughCutService = deps.roughCutService || new RoughCutStudioService({ projectRepo });
   const maxBodyBytes = (config?.maxUploadSizeMb || 200) * 1024 * 1024;
   let shuttingDown = false;
 
@@ -186,7 +190,13 @@ function createBackendApp(deps = {}) {
           supabaseUrl: config?.supabase?.url || '',
           supabasePublishableKey: config?.supabase?.publishableKey || '',
           razorpayMode: config?.razorpay?.mode || 'test',
-          providers: providerRegistry ? providerRegistry.listStatus() : {}
+          providers: providerRegistry ? providerRegistry.listStatus() : {},
+          storage: {
+            mode: 'byos',
+            localFirst: true,
+            r2Configured: Boolean(config?.r2?.endpoint && config?.r2?.accessKeyId && config?.r2?.bucketMedia),
+            byosProviders: byosManager.listUserProviders('anonymous')
+          }
         });
       }
 
@@ -392,6 +402,68 @@ function createBackendApp(deps = {}) {
           const job = await Promise.resolve(queue.getOwnedJob(user.id, jobId));
           return sendJson(res, 200, { success: true, job });
         }
+      }
+
+      // ─── BYOS (Bring Your Own Storage) Endpoints ─────────────────────────
+      if (pathname === '/api/storage/byos/status' && method === 'GET') {
+        const providers = byosManager.listUserProviders(user.id);
+        return sendJson(res, 200, { success: true, mode: 'byos', providers });
+      }
+
+      if (pathname === '/api/storage/byos/connect' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const status = byosManager.authorizeUser(user.id, body.provider, body);
+        return sendJson(res, 200, { success: true, status });
+      }
+
+      if (pathname === '/api/storage/byos/disconnect' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const status = byosManager.disconnectUser(user.id, body.provider);
+        return sendJson(res, 200, { success: true, status });
+      }
+
+      // ─── Workflow B: AI Rough Cut Studio Endpoints ────────────────────────
+      if (pathname === '/api/rough-cut/projects' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
+        const project = await roughCutService.createRoughCutProject(user.id, body);
+        return sendJson(res, 201, { success: true, project });
+      }
+
+      if (pathname === '/api/rough-cut/detect-silence' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 128 * 1024 });
+        const project = await roughCutService.detectSilenceCuts(user.id, body.roughCutId, body.silenceRanges);
+        return sendJson(res, 200, { success: true, project });
+      }
+
+      const roughCutReviewMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/cuts\/([^/]+)$/);
+      if (roughCutReviewMatch && method === 'PATCH') {
+        const roughCutId = decodeURIComponent(roughCutReviewMatch[1]);
+        const cutId = decodeURIComponent(roughCutReviewMatch[2]);
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const decision = await roughCutService.reviewCut(user.id, roughCutId, cutId, { accepted: Boolean(body.accepted) });
+        return sendJson(res, 200, { success: true, decision });
+      }
+
+      const roughCutEdlMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/edl$/);
+      if (roughCutEdlMatch && method === 'GET') {
+        const roughCutId = decodeURIComponent(roughCutEdlMatch[1]);
+        const edl = roughCutService.generateEdl(user.id, roughCutId);
+        return sendJson(res, 200, { success: true, edl });
+      }
+
+      const roughCutPromoteMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/promote$/);
+      if (roughCutPromoteMatch && method === 'POST') {
+        const roughCutId = decodeURIComponent(roughCutPromoteMatch[1]);
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const result = await roughCutService.promoteToCaptionStudioProject(user.id, roughCutId, body);
+        return sendJson(res, 201, { success: true, ...result });
+      }
+
+      // ─── Workflow C: NLE Bridge Endpoints ─────────────────────────────────
+      if (pathname === '/api/nle-bridge/export' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 512 * 1024 });
+        const formatted = NleBridgeService.formatCaptions(body.format, body.captions, body.options);
+        return sendJson(res, 200, { success: true, format: body.format, content: formatted });
       }
 
       // User Billing & Usage Routes

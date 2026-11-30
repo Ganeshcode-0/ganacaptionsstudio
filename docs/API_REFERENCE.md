@@ -60,207 +60,259 @@ Exposes non-sensitive public runtime settings to the frontend.
     "sarvam": { "configured": false, "status": "NOT_CONFIGURED" },
     "groq": { "configured": false, "status": "NOT_CONFIGURED" },
     "elevenlabs": { "configured": false, "status": "NOT_CONFIGURED" }
+  },
+  "storage": {
+    "mode": "byos",
+    "localFirst": true,
+    "r2Configured": false,
+    "byosProviders": {
+      "google-drive": { "configured": false, "connected": false, "status": "NOT_CONFIGURED" },
+      "onedrive": { "configured": false, "connected": false, "status": "NOT_CONFIGURED" },
+      "dropbox": { "configured": false, "connected": false, "status": "NOT_CONFIGURED" }
+    }
   }
 }
 ```
 
 ---
 
-## 2. Authentication Routes (`/api/auth`)
+## 2. Storage & BYOS Routes (`/api/storage/byos`)
 
-*(Authentication operations are securely handled through Supabase Auth integration).*
-
-### `POST /api/auth/register`
-- **Request Body**: `{ "email": "user@example.com", "password": "securePassword123" }`
-- **Response `201 Created`**: `{ "success": true, "data": { "user": { "id": "...", "email": "..." } } }`
-
-### `POST /api/auth/login`
-- **Request Body**: `{ "email": "user@example.com", "password": "securePassword123" }`
-- **Response `200 OK`**: `{ "success": true, "data": { "access_token": "...", "refresh_token": "..." } }`
-
-### `POST /api/auth/refresh`
-- **Request Body**: `{ "refresh_token": "..." }`
-- **Response `200 OK`**: `{ "success": true, "data": { "access_token": "...", "refresh_token": "..." } }`
-
-### `POST /api/auth/logout`
+### `GET /api/storage/byos/status`
+Returns connection status for user-authorized cloud storage providers.
 - **Headers**: `Authorization: Bearer <token>`
-- **Response `200 OK`**: `{ "success": true, "userId": "..." }`
-
-### `GET /api/auth/me`
-- **Headers**: `Authorization: Bearer <token>`
-- **Response `200 OK`**: `{ "success": true, "user": { "id": "...", "email": "...", "role": "authenticated" } }`
-
----
-
-## 3. Project Management Routes (`/api/projects`)
-
-### `GET /api/projects`
-List projects owned by the authenticated user with safe pagination.
-- **Headers**: `Authorization: Bearer <token>`
-- **Query Params**: `limit` (default 20, max 100), `offset` (default 0)
 - **Response `200 OK`**:
 ```json
 {
   "success": true,
-  "projects": [
-    {
-      "id": "proj-uuid",
-      "user_id": "user-uuid",
-      "title": "Telugu Reel Episode 1",
-      "language": "te",
-      "template_id": "minimal",
-      "created_at": "2026-11-30T12:00:00Z",
-      "updated_at": "2026-11-30T12:30:00Z"
-    }
-  ],
-  "pagination": { "limit": 20, "offset": 0 }
+  "mode": "byos",
+  "providers": {
+    "google-drive": { "configured": true, "connected": false, "status": "CONNECT_REQUIRED", "message": "User authorization required. Connect your personal google-drive account." },
+    "onedrive": { "configured": false, "connected": false, "status": "NOT_CONFIGURED", "message": "onedrive integration is not configured on this server." },
+    "dropbox": { "configured": false, "connected": false, "status": "NOT_CONFIGURED", "message": "dropbox integration is not configured on this server." }
+  }
 }
 ```
 
-### `POST /api/projects`
-Create a new project record.
+### `POST /api/storage/byos/connect`
+Records explicit user OAuth authorization grant for a BYOS provider.
 - **Headers**: `Authorization: Bearer <token>`
 - **Request Body**:
 ```json
 {
-  "title": "New Telugu Video",
-  "language": "te",
-  "templateId": "bold-stroke",
-  "editorState": {}
+  "provider": "google-drive",
+  "accessToken": "user_oauth_token",
+  "accountEmail": "creator@example.com",
+  "expiresInSec": 3600
 }
 ```
+- **Response `200 OK`**:
+```json
+{
+  "success": true,
+  "status": {
+    "provider": "google-drive",
+    "configured": true,
+    "connected": true,
+    "status": "CONNECTED",
+    "accountEmail": "creator@example.com"
+  }
+}
+```
+
+### `POST /api/storage/byos/disconnect`
+Revokes user authorization grant.
+- **Headers**: `Authorization: Bearer <token>`
+- **Request Body**: `{ "provider": "google-drive" }`
+- **Response `200 OK`**: `{ "success": true, "status": { "provider": "google-drive", "disconnected": true, "status": "CONNECT_REQUIRED" } }`
+
+---
+
+## 3. Workflow A: Caption Studio (`/api/projects`)
+
+### `GET /api/projects`
+List projects owned by the authenticated user with safe pagination.
+- **Headers**: `Authorization: Bearer <token>`
+- **Query Params**: `limit` (default 20), `offset` (default 0)
+- **Response `200 OK`**: `{ "success": true, "projects": [ ... ], "pagination": { "limit": 20, "offset": 0 } }`
+
+### `POST /api/projects`
+Create a new Caption Studio project record.
+- **Headers**: `Authorization: Bearer <token>`
+- **Request Body**: `{ "title": "Telugu Reel", "language": "te", "templateId": "bold-stroke" }`
 - **Response `201 Created`**: `{ "success": true, "project": { ... } }`
 
 ### `GET /api/projects/:id`
-Fetch a single project. Must be owned by the caller.
 - **Headers**: `Authorization: Bearer <token>`
 - **Response `200 OK`**: `{ "success": true, "project": { ... } }`
-- **Errors**: `403 FORBIDDEN` (if owned by another user), `404 NOT_FOUND`
 
 ### `PATCH /api/projects/:id`
-Update project title, language, template, or editor state JSON.
 - **Headers**: `Authorization: Bearer <token>`
-- **Request Body**: `{ "title": "Updated Title", "language": "te" }`
+- **Request Body**: `{ "title": "Updated Title", "templateId": "neon-glow" }`
 - **Response `200 OK`**: `{ "success": true, "project": { ... } }`
 
 ### `DELETE /api/projects/:id`
-Permanently delete project and associated media metadata.
 - **Headers**: `Authorization: Bearer <token>`
 - **Response `200 OK`**: `{ "success": true, "deleted": true, "id": "proj-uuid" }`
 
 ---
 
-## 4. Media Storage & Upload Routes (`/api/media`)
+## 4. Workflow B: AI Rough Cut Studio (`/api/rough-cut`)
 
-### `POST /api/media/upload-url`
-Authorizes media upload and generates an AWS4-HMAC-SHA256 presigned PUT URL for Cloudflare R2 direct client upload.
+### `POST /api/rough-cut/projects`
+Create an independent Rough Cut Studio workspace for analyzing video footage.
 - **Headers**: `Authorization: Bearer <token>`
 - **Request Body**:
 ```json
 {
-  "projectId": "proj-uuid",
-  "fileName": "source_clip.mp4",
-  "mimeType": "video/mp4",
-  "sizeBytes": 52428800,
-  "assetRole": "source_video"
+  "sourceMediaId": "media-asset-id",
+  "sourceDurationSec": 60.0,
+  "title": "Podcast Episode 1 - Raw Takes"
 }
 ```
 - **Response `201 Created`**:
 ```json
 {
   "success": true,
-  "asset": {
-    "id": "asset-uuid",
-    "projectId": "proj-uuid",
-    "assetRole": "source_video",
-    "status": "pending"
-  },
-  "upload": {
-    "url": "https://...r2.cloudflarestorage.com/gana-media-private/users/...?X-Amz-Signature=...",
-    "key": "users/user-uuid/projects/proj-uuid/source_video/asset-uuid_source_clip.mp4",
-    "expiresInSec": 300
+  "project": {
+    "id": "rough-cut-uuid",
+    "workflowType": "rough_cut",
+    "sourceDurationSec": 60.0,
+    "status": "analyzed",
+    "proposedCuts": []
   }
 }
 ```
 
-### `POST /api/media/complete-upload`
-Marks a verified upload as ready for processing.
+### `POST /api/rough-cut/detect-silence`
+Generates candidate silence/pause cuts non-destructively.
 - **Headers**: `Authorization: Bearer <token>`
-- **Request Body**: `{ "assetId": "asset-uuid" }`
-- **Response `200 OK`**: `{ "success": true, "asset": { "id": "...", "status": "verified" } }`
-
-### `DELETE /api/media/:id`
-Deletes media record from database and removes object from R2 storage.
-- **Headers**: `Authorization: Bearer <token>`
-- **Response `200 OK`**: `{ "success": true, "deleted": true, "id": "asset-uuid" }`
-
----
-
-## 5. Asynchronous AI Jobs (`/api/transcription`, `/api/translation`, `/api/jobs`)
-
-### `POST /api/transcription`
-Enqueues an asynchronous speech-to-text transcription job.
-- **Headers**: `Authorization: Bearer <token>`, `Idempotency-Key: <unique-key>`
 - **Request Body**:
 ```json
 {
-  "projectId": "proj-uuid",
-  "audioObjectKey": "users/user-uuid/projects/.../audio.wav",
-  "provider": "gemini",
-  "language": "te",
-  "durationSec": 45.5
+  "roughCutId": "rough-cut-uuid",
+  "silenceRanges": [
+    { "startSec": 10.0, "endSec": 15.0, "reason": "long_pause" },
+    { "startSec": 25.0, "endSec": 28.0, "reason": "mic_silence" }
+  ]
 }
 ```
-- **Response `202 Accepted`**:
+- **Response `200 OK`**: `{ "success": true, "project": { ... "proposedCuts": [ ... ] } }`
+
+### `PATCH /api/rough-cut/:id/cuts/:cutId`
+Reviews a specific cut decision (accept or reject).
+- **Headers**: `Authorization: Bearer <token>`
+- **Request Body**: `{ "accepted": true }`
+- **Response `200 OK`**:
 ```json
 {
   "success": true,
-  "created": true,
-  "job": {
-    "id": "job-uuid",
-    "jobType": "transcription",
-    "status": "queued",
-    "priority": 10
+  "decision": {
+    "cutId": "cut_1_abc123",
+    "accepted": true,
+    "editedDurationSec": 55.0
   }
 }
 ```
 
-### `GET /api/jobs/:id`
-Polls current execution status and progress of an asynchronous job.
+### `GET /api/rough-cut/:id/edl`
+Exports the non-destructive Edit Decision List (EDL) for accepted cuts.
 - **Headers**: `Authorization: Bearer <token>`
 - **Response `200 OK`**:
 ```json
 {
   "success": true,
-  "job": {
-    "id": "job-uuid",
-    "status": "processing",
-    "progressPct": 50,
-    "attempts": 1,
-    "result": null
+  "edl": {
+    "edlType": "CMX_3600_EDL",
+    "roughCutId": "rough-cut-uuid",
+    "sourceDurationSec": 60.0,
+    "editedDurationSec": 55.0,
+    "totalCuts": 2,
+    "appliedCutsCount": 1,
+    "cuts": [ ... ]
   }
 }
 ```
-*(When finished, `status` becomes `"completed"` and `result` contains the timestamped word cues).*
+
+### `POST /api/rough-cut/:id/promote`
+Explicit user action that creates a **brand new, distinct Caption Studio project** from the approved rough cut.
+- **Headers**: `Authorization: Bearer <token>`
+- **Request Body**: `{ "newTitle": "Podcast Episode 1 (Captions Edit)" }`
+- **Response `201 Created`**:
+```json
+{
+  "success": true,
+  "promoted": true,
+  "sourceRoughCutId": "rough-cut-uuid",
+  "captionProject": {
+    "id": "new-caption-proj-uuid",
+    "title": "Podcast Episode 1 (Captions Edit)",
+    "editorState": {
+      "originRoughCutId": "rough-cut-uuid",
+      "durationSec": 55.0,
+      "isRoughCutPromotion": true
+    }
+  }
+}
+```
+
+---
+
+## 5. Workflow C: NLE Bridge (`/api/nle-bridge/export`)
+
+### `POST /api/nle-bridge/export`
+Formats caption tracks into standard NLE interchange formats.
+- **Headers**: `Authorization: Bearer <token>`
+- **Request Body**:
+```json
+{
+  "format": "fcpxml",
+  "options": { "fps": 30, "title": "Telugu Reel" },
+  "captions": [
+    { "startSec": 0.5, "endSec": 2.5, "text": "నమస్కారం అందరికీ" },
+    { "startSec": 2.6, "endSec": 5.0, "text": "స్వాగతం సుస్వాగతం" }
+  ]
+}
+```
+- **Supported Formats**: `fcpxml`, `cmx3600_edl`, `premiere_csv`, `srt`, `vtt`.
+- **Response `200 OK`**:
+```json
+{
+  "success": true,
+  "format": "fcpxml",
+  "content": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fcpxml version=\"1.9\">...</fcpxml>"
+}
+```
+
+---
+
+## 6. Asynchronous AI Jobs (`/api/transcription`, `/api/jobs`)
+
+### `POST /api/transcription`
+- **Headers**: `Authorization: Bearer <token>`, `Idempotency-Key: <unique-key>`
+- **Request Body**:
+```json
+{
+  "projectId": "proj-uuid",
+  "audioObjectKey": "audio.wav",
+  "provider": "gemini",
+  "language": "te",
+  "durationSec": 45.5
+}
+```
+- **Response `202 Accepted`**: `{ "success": true, "created": true, "job": { "id": "job-uuid", "status": "queued" } }`
+
+### `GET /api/jobs/:id`
+- **Headers**: `Authorization: Bearer <token>`
+- **Response `200 OK`**: `{ "success": true, "job": { "id": "job-uuid", "status": "processing", "progressPct": 50 } }`
 
 ### `POST /api/jobs/:id/cancel`
-Cancels an active or pending job.
 - **Headers**: `Authorization: Bearer <token>`
 - **Response `200 OK`**: `{ "success": true, "job": { "id": "job-uuid", "status": "cancelled" } }`
 
 ---
 
-## 6. Billing & Entitlements (`/api/plans`, `/api/billing`)
-
-### `GET /api/plans`
-Public catalog of available subscription tiers and quota limits.
-- **Auth**: None (Public)
-- **Response `200 OK`**: Lists `free`, `creator`, and `pro` plan details.
-
-### `GET /api/billing/usage`
-Returns current user's entitlement ledger and remaining quota.
-- **Headers**: `Authorization: Bearer <token>`
-- **Response `200 OK`**: `{ "success": true, "entitlements": { "plan": "free", "aiMinutesRemaining": 30 } }`
+## 7. Deferred Billing Endpoints
 
 ### `POST /api/billing/checkout` & `POST /api/billing/verify`
 Intentionally deferred. Honest status code returned:
@@ -274,29 +326,3 @@ Intentionally deferred. Honest status code returned:
   }
 }
 ```
-
----
-
-## 7. Error Handling Standard
-
-All error responses return structured JSON with safe error codes:
-```json
-{
-  "success": false,
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Human-readable explanation of error.",
-    "requestId": "550e8400-e29b-41d4-a716-446655440000"
-  }
-}
-```
-
-### Standard Error Codes:
-- `400 VALIDATION_ERROR`: Malformed input or exceeded limits.
-- `401 AUTHENTICATION_REQUIRED`: Missing, invalid, or expired Bearer token.
-- `403 FORBIDDEN`: Attempting to access another user's project/asset, or invalid CORS origin.
-- `404 NOT_FOUND`: Resource does not exist or has been deleted.
-- `409 CONFLICT`: Duplicate request or worker lease conflict.
-- `429 RATE_LIMITED`: Exceeded 120 requests/minute threshold.
-- `503 PAYMENT_NOT_CONFIGURED`: Deferred payment endpoints.
-- `504 MEDIA_PROCESSING_TIMEOUT`: Video processing exceeded maximum timeout.

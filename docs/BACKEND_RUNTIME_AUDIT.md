@@ -6,59 +6,48 @@ This audit inspects the complete Node.js backend runtime implementation in `back
 | Module | Location | Status | Verified Capabilities |
 | :--- | :--- | :--- | :--- |
 | **Server Composition Root** | `backend/src/server.js` | **Ready** | Validates env, wires DI dependencies, starts HTTP server, graceful shutdown |
-| **HTTP App & Router** | `backend/src/app.js` | **Ready** | CORS, Rate limiting, Request IDs, Auth guard, Static asset serving, Billing fallback |
-| **Env Validator** | `backend/src/config/env.js` | **Ready** | Strict production checks, secret masking, atomic file writes |
+| **HTTP App & Router** | `backend/src/app.js` | **Ready** | CORS, Rate limiting, Request IDs, Auth guard, Static asset serving, BYOS endpoints, Workflow endpoints |
+| **Env Validator** | `backend/src/config/env.js` | **Ready** | Strict production checks (R2 is optional and not required), secret masking, atomic file writes |
 | **Database Pool** | `backend/src/database/pg-pool.js` | **Ready** | Parameterized queries, SSL configuration, healthCheck probe, graceful end |
 | **Project Repository** | `backend/src/repositories/project-repository.js` | **Ready** | Ownership enforcement (`WHERE id = $1 AND user_id = $2`), CRUD, Media registration |
 | **PostgreSQL Queue** | `backend/src/queue/postgres-queue.js` | **Ready** | Atomic claims via `FOR UPDATE SKIP LOCKED`, leases, heartbeats, exponential backoff |
 | **Worker Process** | `backend/src/workers/worker.js` | **Ready** | Concurrency bounds, heartbeat renewal, AbortSignal handling, standalone CLI runner |
 | **Job Processor** | `backend/src/workers/job-processor.js` | **Ready** | Connects FFmpeg media tools, AI providers, storage, and quota enforcement |
 | **FFmpeg Media Tools** | `backend/src/media/ffmpeg-pipeline.js` | **Ready** | Media probe, 16kHz mono WAV extraction, sub-process timeouts, temp file cleanup |
-| **R2 Storage Adapter** | `backend/src/storage/r2.storage.js` | **Ready** | Pure crypto AWS4 presigned URLs, multipart uploads, getObject/putObject buffers |
+| **BYOS Provider Manager** | `backend/src/storage/byos-provider.js` | **Ready** | Honest `NOT_CONFIGURED` / `CONNECT_REQUIRED` statuses, zero simulated cloud connections |
+| **R2 Storage Adapter** | `backend/src/storage/r2.storage.js` | **Ready (Optional)** | Disabled by default; pure crypto AWS4 presigned URLs, multipart uploads |
 | **AI Providers** | `backend/src/providers/` | **Ready** | Gemini, Sarvam, Groq, ElevenLabs with normalized word timestamps and retry logic |
-| **Auth Service & Guard**| `backend/src/middleware/authentication.js` | **Ready** | ES256 JWKS verification, HS256 fallback, token expiration & tampering checks |
-| **Entitlements & Plans**| `backend/src/billing/` | **Ready** | Plan catalog, quota assertion, deferred payment boundary (`PAYMENT_NOT_CONFIGURED`) |
+| **Workflows Service** | `backend/src/workflows/workflows.js` | **Ready** | Independent Caption Studio, AI Rough Cut Studio, and NLE Bridge services |
+| **Auth Service & Guard**| `backend/src/middleware/authentication.js` | **Ready (Dormant)** | ES256 JWKS verification, HS256 fallback, token expiration & tampering checks |
+| **Entitlements & Plans**| `backend/src/billing/` | **Ready (Dormant)** | Plan catalog, quota assertion, deferred payment boundary (`PAYMENT_NOT_CONFIGURED`) |
 
 ---
 
-## 2. Server Startup & Graceful Shutdown Verification
+## 2. Clarification on Dormant Backend Groundwork vs. Deferred Features
 
-### 2.1 Composition Root (`server.js`)
-When executed (`node backend/src/server.js`):
-1. **Environment Phase**: Calls `loadAndValidateEnv(process.env)`. If required variables are missing in production mode, prints startup fatal error and exits with code 1.
-2. **Database Phase**:
-   - If `DATABASE_URL` is configured, creates a managed PostgreSQL pool with SSL enabled.
-   - If `DATABASE_URL` is absent, falls back cleanly to `InMemoryProjectRepository` and logs a prominent warning.
-3. **Storage Phase**:
-   - If `R2_*` credentials exist, instantiates `R2StorageAdapter`.
-   - If `SUPABASE_*` credentials exist, instantiates `SupabaseStorageAdapter`.
-   - Otherwise, mounts isolated local filesystem storage (`LocalStorageAdapter`).
-4. **Queue & Workers Phase**:
-   - Mounts `PostgresJobQueue` (or in-memory queue fallback).
-   - Initializes `BackgroundWorker` pool with `WORKER_CONCURRENCY` workers.
-5. **HTTP Phase**:
-   - Creates HTTP server listening on `HOST:PORT` (default `0.0.0.0:10000` on Render).
-6. **Graceful Shutdown**:
-   - Catches `SIGTERM` and `SIGINT`.
-   - Signals `beginShutdown()`, causing new requests to receive `503 SHUTTING_DOWN`.
-   - Stops background workers from claiming new jobs.
-   - Drains in-flight requests with a 15-second hard timeout.
-   - Closes the PostgreSQL database pool.
-   - Exits cleanly with code 0.
+### Authentication & Profiles
+- **Backend Groundwork**: The repository contains `AuthService` (`backend/src/services/auth-service.js`) and tests verifying signup, login, refresh, and profile management against Supabase Auth API specifications.
+- **Why this exists**: It provides fully implemented and test-verified backend contracts for Supabase Auth so that when authentication is activated in the future, backend contracts are already established and verified.
+- **Current Operational Reality**: **Gana user login and authentication is intentionally DEFERRED on the frontend and in active user workflows.** Users are not forced to register or log in. The editor operates local-first. Unauthenticated requests to cloud-dependent endpoints are safely rejected with `401 AUTHENTICATION_REQUIRED` or disabled. No fake accounts or mock sessions are created.
+
+### Payment & Billing
+- **Backend Groundwork**: `RazorpayGatewayClient`, `EntitlementService`, and `handleRazorpayWebhook` are implemented and unit-tested in isolation against synthetic payloads and HMAC rotations.
+- **Current Operational Reality**: Live billing is **NOT activated**. Requests to `/api/billing/checkout` return honest `503 Service Unavailable` with `PAYMENT_NOT_CONFIGURED`. No simulated payments or fake credits exist.
 
 ---
 
-## 3. Worker Architecture & Resilience
+## 3. Storage Architecture: BYOS (Bring Your Own Storage)
 
-The background worker subsystem is tested against the following failure modes:
-1. **Process Crash Recovery**: Leases have an expiration timestamp (`locked_until`). If a worker crashes, the lease expires and `reclaimExpiredLeases()` re-enqueues the job or marks it failed if `max_attempts` is reached.
-2. **Cancellation**: Calling `/api/jobs/:id/cancel` sets the status to `cancelled`. The active worker's heartbeat detects the lease loss and triggers `controller.abort()`, terminating active subprocesses immediately.
-3. **Subprocess Timeouts**: If FFmpeg hangs during processing, `ffmpeg-pipeline.js` executes SIGTERM followed by SIGKILL, preventing orphaned child processes.
+- **Default Mode**: Local storage (IndexedDB in browser, local temporary file staging in worker).
+- **R2 Status**: Optional enterprise storage adapter. It is **disabled by default** and **not required** for normal operation. The server boots cleanly without any R2 credentials.
+- **Cloud BYOS Status**: Google Drive, OneDrive, and Dropbox integrations report `NOT_CONFIGURED` if server OAuth client credentials are not configured, or `CONNECT_REQUIRED` if user authorization is needed.
+- **Worker Ephemeral Staging**: Temporary files in `os.tmpdir()/gana-captions/` are unlinked in `finally` blocks upon job completion, failure, cancellation, or timeout. No permanent video storage occurs on the Render worker disk.
 
 ---
 
-## 4. Health & Observability Endpoints
+## 4. Workflows Demonstration & State Isolation
 
-- **`GET /health`**: Returns HTTP 200 `{ ok: true, status: 'alive', requestId: '...' }` for Render load balancers.
-- **`GET /ready`**: Evaluates downstream dependencies (Database, Storage, Queue, Providers) and returns HTTP 200 if operational, or HTTP 503 if critical dependencies are down.
-- **`GET /api/public-config`**: Exposes public Supabase endpoint and active AI provider availability flags. Never discloses secret keys.
+The backend runtime separates:
+1. **Caption Studio**: Duration-preserving subtitle editor.
+2. **AI Rough Cut Studio**: Analyzes silences and pauses, maintains non-destructive EDL cuts, allows accept/reject per cut, and provides promotion to a *new* Caption Studio project without altering the rough cut project.
+3. **NLE Bridge**: Generates standard exchange files (`fcpxml`, `cmx3600_edl`, `premiere_csv`, `srt`, `vtt`). It does not modify rough-cut decisions or advertise desktop plugins.

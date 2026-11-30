@@ -13,6 +13,12 @@ This guide details the PostgreSQL schema, Row Level Security (RLS) policies, and
   postgresql://postgres.bjclzgplwieezifzvhkl:[PASSWORD]@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require
   ```
 
+> [!IMPORTANT]
+> **LIVE PROJECT STATUS: UNTOUCHED**
+> Migrations have been thoroughly verified locally and in automated test suites against DDL syntax, constraints, and RLS policies.
+> **No migrations have been applied to the live Supabase project (`bjclzgplwieezifzvhkl`).**
+> The live database remains in its initial clean state awaiting explicit owner approval before deployment.
+
 ---
 
 ## 2. Migration Files Structure
@@ -52,10 +58,7 @@ All SQL migrations and their rollbacks are located in `backend/database/migratio
 
 ---
 
-## 4. How to Apply Migrations (When Ready)
-
-> [!IMPORTANT]
-> Migrations are tested using in-memory and local SQL verification. Do NOT apply migrations to live production until you are ready for deployment.
+## 4. How to Apply Migrations (When Ready for Deployment)
 
 ### Option A: Supabase Dashboard SQL Editor
 1. Log in to [Supabase Dashboard](https://supabase.com/dashboard/project/bjclzgplwieezifzvhkl).

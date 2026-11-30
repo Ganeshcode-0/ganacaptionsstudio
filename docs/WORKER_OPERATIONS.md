@@ -1,7 +1,7 @@
 # Gana Captions Studio — Background Worker Operations Guide
 
 ## 1. Overview
-The background worker process is responsible for executing heavy asynchronous tasks:
+The background worker process executes heavy asynchronous media and AI tasks:
 - **Audio Extraction**: Converts input video/audio to 16kHz mono 16-bit PCM WAV using FFmpeg.
 - **AI Transcription**: Invokes Gemini, Sarvam, Groq, or ElevenLabs speech recognition providers.
 - **Translation**: Translates Telugu or English caption cues into alternate target languages.
@@ -26,6 +26,7 @@ The background worker process is responsible for executing heavy asynchronous ta
 |  - Lease Duration: 600 seconds with 5-second periodic heartbeats        |
 |  - AbortController cancellation hooks on lease loss                      |
 |  - FFmpeg / FFprobe Media Pipeline                                       |
+|  - Zero Permanent Disk Retention (Ephemeral os.tmpdir cleanup)           |
 +--------------------------------------------------------------------------+
 ```
 
@@ -37,7 +38,18 @@ The background worker process is responsible for executing heavy asynchronous ta
 
 ---
 
-## 3. Running Workers
+## 3. Ephemeral Worker Staging & Guaranteed Cleanup
+
+> [!IMPORTANT]
+> **ZERO PERMANENT VIDEO RETENTION BY DEFAULT**
+> - The worker process does NOT maintain an archival video store on Render disks.
+> - Media processing stages input files temporarily in `os.tmpdir()/gana-captions/`.
+> - All temporary files (audio WAVs, subtitles SRTs, export MP4s) are guaranteed to be unlinked via `safeUnlink` in `finally` blocks upon completion, failure, cancellation, or timeout.
+> - No persistent Render disk is attached or required.
+
+---
+
+## 4. Running Workers
 
 ### In-Process (Development / Small Scale):
 The web server (`backend/src/server.js`) automatically launches in-process workers based on `WORKER_CONCURRENCY`.
@@ -51,7 +63,7 @@ On Render, deploy this as a **Background Worker Service** pointing to the same D
 
 ---
 
-## 4. FFmpeg Media Pipeline Operations
+## 5. FFmpeg Media Pipeline Operations
 
 ### Audio Extraction:
 ```bash
@@ -59,11 +71,4 @@ ffmpeg -y -i <inputPath> -vn -acodec pcm_s16le -ar 16000 -ac 1 <outputPath.wav>
 ```
 - Hard timeout: 180 seconds.
 - Subprocess escalation: SIGTERM, followed by SIGKILL after 2 seconds if still running.
-- Guaranteed disk cleanup: All temporary files in `os.tmpdir()/gana-captions/` are unlinked in `finally` blocks.
-
-### Video Probe:
-```bash
-ffprobe -v error -print_format json -show_format -show_streams <inputPath>
-```
-- Validates container formats against whitelist.
-- Enforces maximum file size (500MB default) and duration (60 minutes default).
+- Preserves Telugu and Indic Unicode text tracks accurately without character corruption.

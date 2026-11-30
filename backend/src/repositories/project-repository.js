@@ -237,6 +237,9 @@ class InMemoryProjectRepository {
       ...project,
       ...(patch.title !== undefined ? { title: patch.title } : {}),
       ...(patch.language !== undefined ? { language: patch.language } : {}),
+      ...(patch.templateId !== undefined ? { templateId: patch.templateId } : {}),
+      ...(patch.brandKitId !== undefined ? { brandKitId: patch.brandKitId } : {}),
+      ...(patch.editorState !== undefined ? { editorState: { ...(project.editorState || {}), ...patch.editorState } } : {}),
       updatedAt: new Date().toISOString()
     };
     this.projects.set(projectId, updated);

@@ -37,6 +37,8 @@ const { createPlanCatalog } = require('./billing/plans');
 const { InMemoryEntitlementStore, EntitlementService } = require('./billing/entitlement-service');
 const { RazorpayGatewayClient, BillingService } = require('./billing/razorpay');
 const { InMemoryBillingStore } = require('./billing/webhook-handler');
+const { ByosProviderManager } = require('./storage/byos-provider');
+const { RoughCutStudioService } = require('./workflows/workflows');
 
 // ─── 1. Load & Validate Environment ─────────────────────────────────────────
 
@@ -195,6 +197,9 @@ const rateLimiter = createRateLimiter({
 
 // ─── 11. Assemble Application ────────────────────────────────────────────────
 
+const byosManager = new ByosProviderManager({ config: config.byos });
+const roughCutService = new RoughCutStudioService({ projectRepo });
+
 const { handleRequest, beginShutdown } = createBackendApp({
   config,
   logger,
@@ -209,7 +214,9 @@ const { handleRequest, beginShutdown } = createBackendApp({
   planCatalog,
   billingService,
   billingStore,
-  gateway
+  gateway,
+  byosManager,
+  roughCutService
 });
 
 // ─── 12. HTTP Server ─────────────────────────────────────────────────────────

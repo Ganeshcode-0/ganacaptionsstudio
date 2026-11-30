@@ -215,12 +215,6 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       'SUPABASE_URL',
       'SUPABASE_SERVICE_ROLE_KEY',
       'DATABASE_URL',
-      'R2_ACCOUNT_ID',
-      'R2_ACCESS_KEY_ID',
-      'R2_SECRET_ACCESS_KEY',
-      'R2_BUCKET_MEDIA',
-      'R2_BUCKET_EXPORTS',
-      'R2_ENDPOINT',
       'ALLOWED_FRONTEND_ORIGINS'
     ];
     const missing = requiredProd.filter(k => !rawEnv[k] || String(rawEnv[k]).trim() === '');
@@ -269,6 +263,21 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       }
     },
     databaseUrl: rawEnv.DATABASE_URL || '',
+    byos: {
+      defaultMode: 'local',
+      googleDrive: {
+        configured: Boolean(rawEnv.GOOGLE_DRIVE_CLIENT_ID),
+        clientId: rawEnv.GOOGLE_DRIVE_CLIENT_ID || ''
+      },
+      oneDrive: {
+        configured: Boolean(rawEnv.ONEDRIVE_CLIENT_ID),
+        clientId: rawEnv.ONEDRIVE_CLIENT_ID || ''
+      },
+      dropbox: {
+        configured: Boolean(rawEnv.DROPBOX_APP_KEY),
+        appKey: rawEnv.DROPBOX_APP_KEY || ''
+      }
+    },
     r2: {
       accountId: rawEnv.R2_ACCOUNT_ID || '',
       accessKeyId: rawEnv.R2_ACCESS_KEY_ID || '',
@@ -309,7 +318,13 @@ function summarizeConfigForLog(cfg) {
     },
     supabaseConfigured: Boolean(cfg.supabase.url && (cfg.supabase.publishableKey || cfg.supabase.anonKey)),
     databaseConfigured: Boolean(cfg.databaseUrl),
+    storageMode: 'byos-local-first',
     r2Configured: Boolean(cfg.r2.endpoint && cfg.r2.accessKeyId && cfg.r2.bucketMedia),
+    byosStatus: {
+      googleDrive: cfg.byos?.googleDrive?.configured ? 'CONFIGURED' : 'NOT_CONFIGURED',
+      oneDrive: cfg.byos?.oneDrive?.configured ? 'CONFIGURED' : 'NOT_CONFIGURED',
+      dropbox: cfg.byos?.dropbox?.configured ? 'CONFIGURED' : 'NOT_CONFIGURED'
+    },
     razorpayConfigured: Boolean(cfg.razorpay.keyId && cfg.razorpay.keySecret)
   };
 }

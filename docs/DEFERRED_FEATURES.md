@@ -31,11 +31,11 @@ This document details the architecture, boundaries, and integration contracts fo
 
 ### Status: DEFERRED
 - **Reason**: Allows creators to use the local-first video editor immediately without friction, while maintaining strict cloud security boundaries.
-- **Behavior**:
-  - The browser editor functions completely offline with full local IndexedDB persistence (`localDB`, `appStore`).
-  - No insecure anonymous substitutes or fake sessions are created.
-  - All cloud-dependent operations (cloud project sync, cloud media storage, server-side transcription) require a valid JWT and reject unauthenticated requests with `401 AUTHENTICATION_REQUIRED`.
-  - The backend auth middleware (`backend/src/middleware/authentication.js`) supports ES256 JWKS (Supabase standard) and HS256 secret verification.
+- **Clarification on Dormant Backend Groundwork**:
+  - The repository contains backend services (`backend/src/services/auth-service.js`) and tests that verify Supabase Auth contracts (signup, login, refresh, profile deletion).
+  - This exists as *dormant groundwork* so the backend will not require architectural redesign when authentication is turned on.
+  - However, in active user workflows, **Gana user login is deferred**: users are not forced to create an account, the editor functions offline in browser memory, and cloud endpoints reject unauthenticated calls with `401 AUTHENTICATION_REQUIRED`.
+  - No fake accounts or mock sessions are created.
 
 ---
 
