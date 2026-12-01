@@ -120,8 +120,8 @@
               scriptMode: cloud.language || 'original',
               duration: 0,
               captions: [],
-              createdAt: cloud.created_at || new Date().toISOString(),
-              updatedAt: cloud.updated_at || new Date().toISOString(),
+              createdAt: cloud.createdAt || cloud.created_at || new Date().toISOString(),
+              updatedAt: cloud.updatedAt || cloud.updated_at || new Date().toISOString(),
               cloudSyncStatus: 'cloud_synced'
             });
       }

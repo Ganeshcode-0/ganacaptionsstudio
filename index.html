@@ -31,10 +31,15 @@
         <img src="assets/logo.svg" alt="Gana Captions Studio Logo" class="app-brand-logo">
         <div class="app-brand-text">
           <span class="app-title">Gana <span class="gradient-text">Studio</span></span>
-          <span class="app-badge">Cloud Ready</span>
+          <span class="app-badge">Local-First</span>
         </div>
       </div>
       <div class="header-divider"></div>
+      <div class="suite-workspace-switcher" id="suiteWorkspaceSwitcher" style="display:flex; gap:4px; margin-right:6px;">
+        <button type="button" class="btn btn-secondary btn-sm active" id="workspaceBtnCaptions" data-suite-workspace="captions">🎬 Captions</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnRoughCut" data-suite-workspace="rough-cut">✂️ Rough Cut</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnNleBridge" data-suite-workspace="nle-bridge">🔗 NLE Bridge</button>
+      </div>
       <input type="text" id="projectTitleInput" class="project-title-input" value="Gana Creator Reel" title="Click to rename project">
       <div class="save-status" id="saveIndicator">
         <span class="save-dot"></span>
@@ -108,7 +113,7 @@
           <a href="#projects" id="landingNavDashboardLink">Projects</a>
         </div>
         <div class="landing-nav-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="landingSignInBtn">Sign In</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="landingSignInBtn">Account (Later)</button>
           <button type="button" class="btn btn-primary btn-sm" id="landingOpenStudioBtn">Open Studio →</button>
         </div>
         <button type="button" class="landing-mobile-toggle" id="landingMobileMenuBtn" aria-label="Toggle Menu">☰</button>
@@ -121,12 +126,14 @@
           <span class="badge badge-purple hero-badge">✨ Telugu • Tenglish • Hindi • English Studio</span>
           <h1 class="hero-title">Studio-Grade <span class="gradient-text">Multilingual Captions</span> Built for Creators</h1>
           <p class="hero-subtitle">
-            Edit reels locally in IndexedDB with instant Telugu transliteration, AI transcription connectors, subject masking, and real-time browser video export — architected for Supabase cloud sync.
+            Edit reels locally in IndexedDB with instant Telugu transliteration, AI transcription connectors, subject masking, Rough Cut silence review, and NLE file interchange — local-first by default.
           </p>
           <div class="hero-actions">
-            <button type="button" class="btn btn-primary btn-lg glow-btn" id="heroStartStudioBtn">🚀 Launch Video Studio</button>
+            <button type="button" class="btn btn-primary btn-lg glow-btn" id="heroStartStudioBtn">🚀 Launch Caption Studio</button>
             <button type="button" class="btn btn-secondary btn-lg" id="heroDashboardBtn">📁 Open My Projects</button>
-            <button type="button" class="btn btn-ghost btn-lg" id="heroGetStartedAuthBtn">👤 Create Account</button>
+            <button type="button" class="btn btn-ghost btn-lg" id="heroRoughCutBtn" data-suite-workspace="rough-cut">✂️ AI Rough Cut</button>
+            <button type="button" class="btn btn-ghost btn-lg" id="heroNleBridgeBtn" data-suite-workspace="nle-bridge">🔗 NLE Bridge</button>
+            <button type="button" class="btn btn-ghost btn-lg" id="heroGetStartedAuthBtn">👤 Account Status (Later)</button>
           </div>
         </div>
 
@@ -166,8 +173,8 @@
             <p>Magnetic timeline drag/trim, split/merge editing, real PCM audio waveforms, and optional MediaPipe foreground masking.</p>
           </div>
           <div class="landing-feature-card">
-            <h3>☁️ Local-First + Cloud Sync</h3>
-            <p>Instant offline IndexedDB drafts with direct signed upload &amp; Supabase project sync readiness when signed in.</p>
+            <h3>☁️ Local-First + BYOS Design</h3>
+            <p>Instant offline IndexedDB drafts with personal cloud BYOS design (Google Drive / OneDrive / Dropbox OAuth and account login coming later).</p>
           </div>
         </div>
       </div>
@@ -191,8 +198,8 @@
         </div>
         <div class="landing-cards-grid">
           <div class="landing-feature-card">
-            <h3>1. Upload &amp; Persist</h3>
-            <p>Videos save locally inside IndexedDB transactions or upload directly to signed cloud object storage.</p>
+            <h3>1. Keep Media Local</h3>
+            <p>Videos remain private inside browser IndexedDB without forced cloud archiving (personal BYOS drive OAuth is deferred pending login).</p>
           </div>
           <div class="landing-feature-card">
             <h3>2. Edit &amp; Transliterate</h3>
@@ -229,8 +236,10 @@
           <span class="app-title">Gana <span class="gradient-text">Projects</span></span>
         </a>
         <div class="landing-nav-actions dashboard-nav-actions" style="display:flex;">
-          <button type="button" class="btn btn-ghost btn-sm" id="dashboardAuthBtn">👤 Sign In</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="dashboardSettingsBtn">⚙️ Account</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-suite-workspace="rough-cut">✂️ Rough Cut Studio</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-suite-workspace="nle-bridge">🔗 NLE Bridge</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dashboardAuthBtn">👤 Offline Mode</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dashboardSettingsBtn">⚙️ Settings</button>
           <button type="button" class="btn btn-secondary btn-sm" id="dashboardBlankDraftBtn">+ Blank Draft</button>
           <button type="button" class="btn btn-primary btn-sm" id="dashboardNewProjectBtn">+ Upload Video</button>
         </div>
@@ -242,11 +251,11 @@
         <div class="dashboard-header">
           <div class="dashboard-title-group">
             <h1>Your Video Caption Projects</h1>
-            <p id="dashboardAccountSubtitle">Working offline in local IndexedDB storage. Sign in to sync with Supabase cloud.</p>
+            <p id="dashboardAccountSubtitle">Local-first mode active in IndexedDB. Gana user login &amp; cloud sync are intentionally deferred.</p>
           </div>
           <div class="dashboard-actions">
             <span class="badge badge-cyan" id="dashboardProjectCount">0 projects</span>
-            <button type="button" class="btn btn-ghost btn-sm" id="dashboardRetrySyncBtn">↻ Sync Cloud</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="dashboardRetrySyncBtn">☁️ Sync Status</button>
           </div>
         </div>
 
@@ -276,6 +285,7 @@
        ========================================================================= -->
   <main id="viewEditor" class="view-container" style="display: none; width: 100%; max-width: 100%; height: calc(100vh - 52px); overflow: hidden;">
     <div id="mobileDrawerBackdrop" class="mobile-drawer-backdrop"></div>
+    <div id="workspaceCaptionStudio" class="suite-workspace active" style="height: 100%;">
     <div class="editor-view" style="height: 100%;">
 
       <!-- Main Editor Body -->
@@ -667,7 +677,7 @@
                 <div class="preset-option-card" data-preset-type="animation" data-value="txtfx_stagger">
                   <div class="preset-card-sample" style="color: #38bdf8;">⚡ TXTFX</div>
                   <div class="preset-card-title"><span>TXTFX Lyric Stagger</span> <span class="preset-card-badge" style="background: rgba(95,227,238,0.25); color: var(--accent-cyan);">TXTFX</span></div>
-                  <div class="preset-card-desc">Premiere plugin word-by-word stagger</div>
+                  <div class="preset-card-desc">Kinetic word-by-word stagger preset</div>
                 </div>
 
                 <div class="preset-option-card" data-preset-type="animation" data-value="none">
@@ -1531,6 +1541,83 @@
         </div>
       </footer>
     </div>
+    </div>
+
+    <!-- =========================================================================
+         INDEPENDENT WORKSPACE 2: AI ROUGH CUT STUDIO
+         Completely isolated from Caption Studio project state until explicit promotion.
+         ========================================================================= -->
+    <div id="workspaceRoughCut" class="suite-workspace" style="display: none; height: 100%; overflow-y: auto; padding: 28px 24px; background: var(--bg-dark);">
+      <div class="container" style="max-width: 960px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+          <div>
+            <span class="badge badge-purple" style="margin-bottom:8px;">Workflow B • Non-Destructive Rough Cut</span>
+            <h2 style="font-size:1.5rem; margin:0;">✂️ AI Rough Cut Studio</h2>
+            <p style="color:var(--text-secondary); font-size:0.88rem; margin-top:4px;">Analyze local audio/video pauses, accept or reject cuts individually, export CMX 3600 EDL, or promote accepted cuts to a brand-new Caption Studio project.</p>
+          </div>
+          <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+            📂 Analyze Local Video/Audio
+            <input type="file" id="rcLocalAnalyzeFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.wav,.mp3" style="display:none;">
+          </label>
+        </div>
+
+        <div id="rcBackendStatusNotice" style="padding:10px 14px; border-radius:8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.28); color:#bae6fd; font-size:0.82rem; margin-bottom:16px;">
+          Local Browser Silence Detection is active (zero upload required). Server-side FFmpeg silence analysis &amp; BYOS cloud OAuth sources await Gana user authentication (deferred).
+        </div>
+
+        <div id="rcProjectSummary" style="padding:14px 16px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); font-size:0.9rem; margin-bottom:16px;">
+          Select a local video/audio file to run browser PCM silence detection, or create a manual rough cut timeline.
+        </div>
+
+        <div id="rcCutsList" style="margin-bottom:20px;">
+          <div style="color:var(--text-muted); font-size:0.86rem;">No Rough Cut project loaded yet.</div>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="rcExportEdlBtn" disabled>📄 Export CMX 3600 EDL</button>
+          <button type="button" class="btn btn-primary btn-sm" id="rcPromoteBtn" disabled>✨ Promote to New Caption Project</button>
+        </div>
+
+        <textarea id="rcEdlPreview" class="form-input" readonly style="height:140px; font-family:monospace; font-size:0.78rem;" placeholder="CMX 3600 EDL preview from accepted rough-cut decisions will appear here..."></textarea>
+      </div>
+    </div>
+
+    <!-- =========================================================================
+         INDEPENDENT WORKSPACE 3: NLE BRIDGE (CAPTION INTERCHANGE ONLY)
+         Read-only subtitle & marker transfer; never owns or alters rough-cut decisions.
+         ========================================================================= -->
+    <div id="workspaceNleBridge" class="suite-workspace" style="display: none; height: 100%; overflow-y: auto; padding: 28px 24px; background: var(--bg-dark);">
+      <div class="container" style="max-width: 960px;">
+        <div style="margin-bottom:20px;">
+          <span class="badge badge-cyan" style="margin-bottom:8px;">Workflow C • Standard File Interchange</span>
+          <h2 style="font-size:1.5rem; margin:0;">🔗 NLE Bridge (Subtitle &amp; Marker Export)</h2>
+          <p style="color:var(--text-secondary); font-size:0.88rem; margin-top:4px;">Export Caption Studio subtitles to external editing tools via standard text/XML files. Does not install proprietary Premiere, Resolve, or After Effects plugins and does not alter Rough Cut decisions.</p>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:16px;">
+          <div class="form-group">
+            <label class="form-label">Source Caption Studio Project</label>
+            <select id="nleSourceProjectSelect" class="form-select"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Interchange File Format</label>
+            <select id="nleFormatSelect" class="form-select">
+              <option value="srt">SubRip Subtitle (.srt)</option>
+              <option value="vtt">WebVTT Track (.vtt)</option>
+              <option value="fcpxml">Final Cut Pro XML (.fcpxml)</option>
+              <option value="premiere_marker_csv">Premiere Pro Markers CSV (.csv — Comment Markers Only, Not Native Captions)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-bottom:16px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="nleGenerateExportBtn">👁️ Preview Interchange File</button>
+          <button type="button" class="btn btn-primary btn-sm" id="nleDownloadExportBtn">⬇ Download Interchange File</button>
+        </div>
+
+        <textarea id="nleExportOutput" class="form-input" readonly style="height:260px; font-family:monospace; font-size:0.78rem;" placeholder="Generated SRT, VTT, FCPXML, or Premiere Marker CSV output will appear here..."></textarea>
+      </div>
+    </div>
   </main>
 
   <!-- =========================================================================
@@ -1721,9 +1808,11 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Local Storage &amp; Cloud Sync Status</label>
-          <div id="settingsStorageSummary" style="padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.82rem; color: var(--text-secondary);">
-            IndexedDB local drafts active. Cloud R2/Supabase sync awaits backend credentials &amp; sign-in.
+          <label class="form-label">Local Storage &amp; BYOS Status</label>
+          <div id="settingsStorageSummary" style="padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.82rem; color: var(--text-secondary); line-height: 1.55;">
+            <div><strong>Default Mode:</strong> Local-First Browser Storage (IndexedDB Active)</div>
+            <div><strong>BYOS Personal Drives (Google Drive / OneDrive / Dropbox):</strong> Not Connected — OAuth credential exchange deferred pending Gana account ownership.</div>
+            <div><strong>R2 Archive:</strong> Optional, disabled by default. Supabase stores metadata only.</div>
           </div>
         </div>
 
@@ -1789,34 +1878,30 @@
   <div class="modal-overlay" id="authModal">
     <div class="modal-card" style="max-width: 440px;">
       <div class="modal-header">
-        <h2 id="authModalTitle">Sign In to Gana Studio</h2>
+        <h2 id="authModalTitle">Gana Account — Coming Later (Deferred)</h2>
         <button class="modal-close-btn" id="closeAuthModalBtn">✕</button>
       </div>
 
-      <div style="display: flex; gap: 8px; margin-bottom: 16px;">
-        <button type="button" class="btn btn-secondary btn-sm active" id="authTabSignIn">Sign In</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="authTabSignUp">Sign Up</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="authTabReset">Reset Password</button>
+      <div id="authStatusBanner" style="display:block; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.84rem; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #e0f2fe;">
+        Gana user registration and login are intentionally deferred (AUTH_DEFERRED). All Caption Studio, AI Rough Cut, and NLE Bridge workflows run offline in local-first mode.
       </div>
-
-      <div id="authStatusBanner" style="display:none; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.84rem;"></div>
 
       <form id="authForm">
         <div class="form-group" id="authDisplayNameGroup" style="display: none;">
           <label class="form-label">Creator Name</label>
-          <input type="text" id="authDisplayNameInput" class="form-input" placeholder="Your studio name">
+          <input type="text" id="authDisplayNameInput" class="form-input" placeholder="Your studio name" disabled>
         </div>
-        <div class="form-group">
+        <div class="form-group" style="display: none;">
           <label class="form-label">Email Address</label>
-          <input type="email" id="authEmailInput" class="form-input" placeholder="creator@example.com" required>
+          <input type="email" id="authEmailInput" class="form-input" placeholder="creator@example.com" disabled>
         </div>
-        <div class="form-group" id="authPasswordGroup">
+        <div class="form-group" id="authPasswordGroup" style="display: none;">
           <label class="form-label">Password (min 8 chars)</label>
-          <input type="password" id="authPasswordInput" class="form-input" placeholder="••••••••">
+          <input type="password" id="authPasswordInput" class="form-input" placeholder="••••••••" disabled>
         </div>
         <div style="display: flex; gap: 10px; margin-top: 16px;">
-          <button type="button" class="btn btn-secondary" style="flex:1;" id="authContinueOfflineBtn">Continue Offline</button>
-          <button type="submit" class="btn btn-primary" style="flex:1.4;" id="authSubmitBtn">Sign In</button>
+          <button type="button" class="btn btn-primary" style="flex:1.4;" id="authContinueOfflineBtn">Continue Offline in Studio →</button>
+          <button type="submit" class="btn btn-ghost" style="flex:1;" id="authSubmitBtn" disabled>Login Deferred</button>
         </div>
       </form>
     </div>
@@ -2001,6 +2086,7 @@
   <script src="js/timeline.js?v=3.0"></script>
   <script src="js/export.js?v=3.0"></script>
   <script src="js/cloud-ui.js?v=3.0"></script>
+  <script src="js/workflows-ui.js?v=3.0"></script>
   <script src="js/app.js?v=3.0"></script>
 </body>
 </html>

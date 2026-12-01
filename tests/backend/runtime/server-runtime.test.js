@@ -358,7 +358,7 @@ test('IDOR: user A cannot access user B project', async () => {
   }
 });
 
-test('media upload-url requires project ownership', async () => {
+test('media upload-url refuses Gana-owned storage in default local-first mode and never returns localhost URL', async () => {
   const { server, makeJwt } = await buildTestApp();
   const uid = crypto.randomUUID();
   try {
@@ -370,16 +370,16 @@ test('media upload-url requires project ownership', async () => {
     });
     const projectId = proj.body.project.id;
 
-    // Request upload URL
+    // Request upload URL under default config (local-first, R2 disabled)
     const uploadRes = await request(server, {
       method: 'POST', path: '/api/media/upload-url',
       headers: { Authorization: `Bearer ${makeJwt(uid)}` },
       body: { projectId, assetRole: 'source_video', fileName: 'test.mp4', mimeType: 'video/mp4', sizeBytes: 1024 * 1024 }
     });
-    assert.strictEqual(uploadRes.status, 201);
-    assert.ok(uploadRes.body.asset);
-    assert.ok(uploadRes.body.upload);
-    assert.strictEqual(uploadRes.body.asset.status, 'pending');
+    assert.strictEqual(uploadRes.status, 400);
+    assert.strictEqual(uploadRes.body.success, false);
+    assert.strictEqual(uploadRes.body.error.code, 'BYOS_LOCAL_FIRST_MODE');
+    assert.strictEqual(uploadRes.body.upload, undefined);
   } finally {
     await closeServer(server);
   }

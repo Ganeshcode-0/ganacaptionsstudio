@@ -16,6 +16,8 @@ const MANAGED_PROVIDER_KEY_MAP = Object.freeze({
   elevenlabsApiKey: 'ELEVENLABS_API_KEY'
 });
 
+const STORAGE_MODES = Object.freeze(['local-first', 'optional-r2']);
+
 const writeMutexes = new Map();
 
 function sanitizeEnvValue(value, fieldName = 'value', maxLength = 512) {
@@ -206,6 +208,23 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
     throw new ValidationError(`RAZORPAY_MODE must be "test" or "live".`);
   }
 
+  const storageMode = rawEnv.STORAGE_MODE || 'local-first';
+  if (!STORAGE_MODES.includes(storageMode)) {
+    throw new ValidationError(`STORAGE_MODE must be one of: ${STORAGE_MODES.join(', ')} (got "${storageMode}").`);
+  }
+  const enableOptionalR2Archive = rawEnv.ENABLE_OPTIONAL_R2_ARCHIVE === 'true';
+
+  if (storageMode === 'optional-r2') {
+    if (!enableOptionalR2Archive) {
+      throw new ValidationError('STORAGE_MODE="optional-r2" requires ENABLE_OPTIONAL_R2_ARCHIVE="true".');
+    }
+    const missingR2 = ['R2_ENDPOINT', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET_MEDIA']
+      .filter(k => !rawEnv[k] || String(rawEnv[k]).trim() === '');
+    if (missingR2.length > 0) {
+      throw new ValidationError(`STORAGE_MODE="optional-r2" missing required R2 credentials: ${missingR2.join(', ')}`);
+    }
+  }
+
   const allowedFrontendOrigins = parseOriginsList(rawEnv.ALLOWED_FRONTEND_ORIGINS || '');
 
   const supabaseClientKey = rawEnv.SUPABASE_PUBLISHABLE_KEY || rawEnv.SUPABASE_ANON_KEY || '';
@@ -248,6 +267,8 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
     workerConcurrency,
     maxUploadSizeMb,
     jobTimeoutSeconds,
+    storageMode,
+    enableOptionalR2Archive,
     allowedFrontendOrigins,
     supabase: {
       url: rawEnv.SUPABASE_URL || '',
@@ -318,8 +339,9 @@ function summarizeConfigForLog(cfg) {
     },
     supabaseConfigured: Boolean(cfg.supabase.url && (cfg.supabase.publishableKey || cfg.supabase.anonKey)),
     databaseConfigured: Boolean(cfg.databaseUrl),
-    storageMode: 'byos-local-first',
-    r2Configured: Boolean(cfg.r2.endpoint && cfg.r2.accessKeyId && cfg.r2.bucketMedia),
+    storageMode: cfg.storageMode,
+    enableOptionalR2Archive: Boolean(cfg.enableOptionalR2Archive),
+    r2Configured: Boolean(cfg.storageMode === 'optional-r2' && cfg.enableOptionalR2Archive && cfg.r2.endpoint && cfg.r2.accessKeyId && cfg.r2.bucketMedia),
     byosStatus: {
       googleDrive: cfg.byos?.googleDrive?.configured ? 'CONFIGURED' : 'NOT_CONFIGURED',
       oneDrive: cfg.byos?.oneDrive?.configured ? 'CONFIGURED' : 'NOT_CONFIGURED',
@@ -331,6 +353,7 @@ function summarizeConfigForLog(cfg) {
 
 module.exports = {
   MANAGED_PROVIDER_KEY_MAP,
+  STORAGE_MODES,
   sanitizeEnvValue,
   parseEnvContent,
   updateEnvContent,

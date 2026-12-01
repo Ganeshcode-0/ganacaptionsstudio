@@ -53,7 +53,11 @@ function createBackendApp(deps = {}) {
   const billingStore = deps.billingStore;
   const gateway = deps.gateway;
   const byosManager = deps.byosManager || new ByosProviderManager({ config: config?.byos });
-  const roughCutService = deps.roughCutService || new RoughCutStudioService({ projectRepo, mediaTools: deps.mediaTools });
+  const roughCutService = deps.roughCutService || new RoughCutStudioService({
+    projectRepo,
+    mediaTools: deps.mediaTools,
+    storage
+  });
   const maxBodyBytes = (config?.maxUploadSizeMb || 200) * 1024 * 1024;
   let shuttingDown = false;
 
@@ -172,10 +176,11 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { ok: true, status: 'alive', requestId });
       }
       if (pathname === '/ready' && method === 'GET') {
+        const effectiveStorageMode = config?.storageMode || 'local-first';
         const readyChecks = {
           authConfigured: Boolean(config?.supabase?.url || config?.supabase?.jwtSecret),
           databaseConfigured: Boolean(config?.databaseUrl || projectRepo),
-          storageReady: Boolean(storage),
+          storageReady: effectiveStorageMode === 'local-first' || Boolean(storage),
           queueReady: Boolean(queue),
           providersReady: Boolean(providerRegistry)
         };
@@ -185,6 +190,14 @@ function createBackendApp(deps = {}) {
 
       // Safe Public Config (NEVER includes service_role or private API keys)
       if (pathname === '/api/public-config' && method === 'GET') {
+        const effectiveStorageMode = config?.storageMode || 'local-first';
+        const r2Configured = Boolean(
+          effectiveStorageMode === 'optional-r2' &&
+          config?.enableOptionalR2Archive &&
+          config?.r2?.endpoint &&
+          config?.r2?.accessKeyId &&
+          config?.r2?.bucketMedia
+        );
         return sendJson(res, 200, {
           success: true,
           supabaseUrl: config?.supabase?.url || '',
@@ -192,9 +205,9 @@ function createBackendApp(deps = {}) {
           razorpayMode: config?.razorpay?.mode || 'test',
           providers: providerRegistry ? providerRegistry.listStatus() : {},
           storage: {
-            mode: 'byos',
-            localFirst: true,
-            r2Configured: Boolean(config?.r2?.endpoint && config?.r2?.accessKeyId && config?.r2?.bucketMedia),
+            mode: effectiveStorageMode,
+            localFirst: effectiveStorageMode === 'local-first',
+            r2Configured,
             byosProviders: byosManager.listUserProviders('anonymous')
           }
         });
@@ -322,13 +335,28 @@ function createBackendApp(deps = {}) {
         }
       }
 
-      // Media Upload Authorization & Assets (Enforces ownership and disallows Supabase video storage)
+      // Media Upload Authorization & Assets (Enforces ownership, canonical local-first default, and disallows Supabase video storage)
       if (pathname === '/api/media/upload-url' && method === 'POST') {
-        const body = validateUploadUrlRequest(await readJsonBody(req, { maxBytes: 16 * 1024 }));
+        const rawBody = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const body = validateUploadUrlRequest(rawBody);
         if (body.sizeBytes > maxBodyBytes) {
           throw new ValidationError(`File size ${body.sizeBytes} exceeds maximum allowed upload limit.`);
         }
-        // Ownership check MUST run first
+
+        if (rawBody.storageDestination && !['optional-r2', 'r2'].includes(rawBody.storageDestination)) {
+          const isSupaDest = rawBody.storageDestination === 'supabase' || rawBody.storageDestination === 'supabase-storage';
+          return sendJson(res, 400, {
+            success: false,
+            error: {
+              code: isSupaDest ? 'SUPABASE_VIDEO_STORAGE_BLOCKED' : 'UNSUPPORTED_STORAGE_DESTINATION',
+              message: isSupaDest
+                ? 'Supabase Storage is restricted to database metadata and cannot store video archives.'
+                : `Unsupported storage destination "${rawBody.storageDestination}".`
+            }
+          });
+        }
+
+        // Ownership check MUST run before storage-mode checks
         await projectRepo.getOwnedProject(user.id, body.projectId);
 
         // Architecture check: Supabase Storage is strictly forbidden for video storage
@@ -342,26 +370,42 @@ function createBackendApp(deps = {}) {
           });
         }
 
-        const isByosLocalMode = (config?.storageMode === 'byos_local' || process.env.STORAGE_MODE === 'byos_local' || body.storageMode === 'byos_local');
-        if (isByosLocalMode) {
+        const effectiveStorageMode = config?.storageMode || 'local-first';
+        if (effectiveStorageMode !== 'optional-r2' || !config?.enableOptionalR2Archive) {
           return sendJson(res, 400, {
             success: false,
             error: {
               code: 'BYOS_LOCAL_FIRST_MODE',
-              message: 'Direct cloud upload URL is disabled in BYOS local-first mode. Source media is kept locally or in your personal cloud storage (Google Drive / OneDrive / Dropbox). R2 video archiving is optional and currently disabled.'
+              message: 'Direct cloud upload URL is disabled in local-first mode. Source media remains on your device or your personal cloud storage. Optional R2 video archiving is disabled.'
             }
           });
         }
+
+        if (!storage || (storage.constructor && storage.constructor.name === 'LocalStorageAdapter')) {
+          return sendJson(res, 400, {
+            success: false,
+            error: {
+              code: 'BYOS_LOCAL_FIRST_MODE',
+              message: 'Cloud signed upload URLs are unavailable without configured optional R2 archive storage. Server temp storage cannot issue user upload URLs.'
+            }
+          });
+        }
+
         const assetId = crypto.randomUUID();
         const objectKey = typeof storage.buildUserObjectPath === 'function'
           ? storage.buildUserObjectPath({ userId: user.id, projectId: body.projectId, assetId, fileName: body.fileName })
           : buildOwnedObjectKey({ userId: user.id, projectId: body.projectId, assetRole: body.assetRole, assetId, fileName: body.fileName });
         const bucket = typeof storage.resolveBucket === 'function' ? storage.resolveBucket(body.assetRole) : undefined;
         const signed = await storage.createSignedUploadUrl({ bucket, key: objectKey, expiresInSec: 300 });
+        if (config?.mode === 'production' && /127\.0\.0\.1|localhost/i.test(String(signed?.url || ''))) {
+          throw new ValidationError('Refusing to expose localhost upload URL in production environment.');
+        }
         const asset = await projectRepo.registerMediaAsset(user.id, {
           id: assetId,
           projectId: body.projectId,
           assetRole: body.assetRole,
+          storageProvider: 'r2',
+          r2Bucket: bucket || config?.r2?.bucketMedia || 'gana-media-private',
           r2ObjectKey: objectKey,
           mimeType: body.mimeType,
           sizeBytes: body.sizeBytes,
@@ -442,20 +486,27 @@ function createBackendApp(deps = {}) {
       }
 
       if (pathname === '/api/storage/byos/auth-url' && method === 'GET') {
-        const provider = parsedUrl.searchParams.get('provider');
-        const redirectUri = parsedUrl.searchParams.get('redirectUri');
-        const state = parsedUrl.searchParams.get('state');
-        const authData = byosManager.getAuthorizationUrl(provider, { redirectUri, state });
+        const provider = urlObj.searchParams.get('provider');
+        const redirectUri = urlObj.searchParams.get('redirectUri');
+        const authData = byosManager.getAuthorizationUrl(provider, { redirectUri, userId: user.id });
         return sendJson(res, 200, { success: true, ...authData });
       }
 
       if (pathname === '/api/storage/byos/connect' && method === 'POST') {
         const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
-        if (body.accessToken) {
-          throw new ValidationError('Direct access-token submission is rejected. OAuth authorization-code exchange with provider verification is required.');
+        if (body.accessToken || body.refreshToken || body.token) {
+          throw new ValidationError('Direct access-token submission is rejected. Server-side OAuth authorization-code exchange is required.');
         }
-        const status = await byosManager.exchangeAuthorizationCode(body.provider, body);
-        return sendJson(res, 200, { success: true, status });
+        const result = await byosManager.exchangeAuthorizationCode(user.id, body.provider, body);
+        return sendJson(res, result.statusCode || 501, {
+          success: false,
+          error: {
+            code: result.code || 'BYOS_OAUTH_DEFERRED_PENDING_AUTH',
+            provider: result.provider,
+            status: result.status,
+            message: result.message
+          }
+        });
       }
 
       if (pathname === '/api/storage/byos/disconnect' && method === 'POST') {
@@ -472,8 +523,16 @@ function createBackendApp(deps = {}) {
       }
 
       if (pathname === '/api/rough-cut/analyze' && method === 'POST') {
-        const body = await readJsonBody(req, { maxBytes: 128 * 1024 });
-        const project = await roughCutService.analyzeMediaSilence(user.id, body.roughCutId, body.mediaInput, body.options);
+        const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
+        if (body.mediaInput !== undefined || body.filePath !== undefined || body.objectKey !== undefined || body.url !== undefined || body.mediaUrl !== undefined) {
+          throw new ValidationError('Arbitrary client-provided file paths, object keys, and remote URLs are forbidden. Provide an owned assetId.');
+        }
+        const project = await roughCutService.analyzeMediaSilence(
+          user.id,
+          body.roughCutId,
+          { assetId: body.assetId },
+          body.options
+        );
         return sendJson(res, 200, { success: true, project });
       }
 
@@ -495,7 +554,7 @@ function createBackendApp(deps = {}) {
       const roughCutEdlMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/edl$/);
       if (roughCutEdlMatch && method === 'GET') {
         const roughCutId = decodeURIComponent(roughCutEdlMatch[1]);
-        const edl = roughCutService.generateEdl(user.id, roughCutId);
+        const edl = await roughCutService.generateEdl(user.id, roughCutId);
         return sendJson(res, 200, { success: true, edl });
       }
 
@@ -507,11 +566,20 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 201, { success: true, ...result });
       }
 
-      // ─── Workflow C: NLE Bridge Endpoints ─────────────────────────────────
+      // ─── Workflow C: NLE Bridge Endpoints (Caption Interchange Only) ──────
       if (pathname === '/api/nle-bridge/export' && method === 'POST') {
         const body = await readJsonBody(req, { maxBytes: 512 * 1024 });
-        const formatted = NleBridgeService.formatCaptions(body.format, body.captions, body.options);
-        return sendJson(res, 200, { success: true, format: body.format, content: formatted });
+        const normFormat = (body.format || '').toLowerCase().trim();
+        const formatted = NleBridgeService.exportCaptions(body.format, body.captions, body.options);
+        const isMarkerCommentExport = ['premiere_csv', 'premiere_marker_csv', 'premiere_markers'].includes(normFormat);
+        return sendJson(res, 200, {
+          success: true,
+          workflow: 'nle_bridge',
+          format: normFormat,
+          isMarkerCommentExport,
+          ...(isMarkerCommentExport ? { note: 'Premiere Pro Marker CSV exports timeline comment markers, not native closed caption tracks.' } : {}),
+          content: formatted
+        });
       }
 
       // User Billing & Usage Routes

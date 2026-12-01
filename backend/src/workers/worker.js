@@ -166,10 +166,11 @@ if (require.main === module) {
     maxRetries: 2
   });
 
-  const isR2Enabled = process.env.ENABLE_OPTIONAL_R2_ARCHIVE === 'true' &&
-    Boolean(config.r2.endpoint && config.r2.accessKeyId && config.r2.bucketMedia);
+  const isR2Enabled = config.storageMode === 'optional-r2' &&
+    config.enableOptionalR2Archive === true &&
+    Boolean(config.r2.endpoint && config.r2.accessKeyId && config.r2.secretAccessKey && config.r2.bucketMedia);
 
-  let storage;
+  let storage = null;
   if (isR2Enabled) {
     storage = new R2StorageAdapter({
       accountId: config.r2.accountId,
@@ -180,8 +181,7 @@ if (require.main === module) {
       endpoint: config.r2.endpoint
     });
   } else {
-    const ephemeralDir = path.join(os.tmpdir(), 'gana-captions-temp');
-    storage = new LocalStorageAdapter({ baseDir: ephemeralDir });
+    logger.info({ msg: 'Worker running in local-first mode (no Gana-owned archive storage; temp processing uses isolated scratch files with guaranteed cleanup)' });
   }
 
   const queue = config.databaseUrl ? new PostgresJobQueue(db) : new InMemoryJobQueue();

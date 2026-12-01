@@ -43,9 +43,15 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
       }
 
       await ctx.reportProgress(15);
-      const audioBuffer = Buffer.isBuffer(job.payload.audioBuffer)
-        ? job.payload.audioBuffer
-        : await storage.getObject(job.payload.audioObjectKey);
+      let audioBuffer;
+      if (Buffer.isBuffer(job.payload.audioBuffer)) {
+        audioBuffer = job.payload.audioBuffer;
+      } else {
+        if (!storage) {
+          throw new ValidationError('Server archive storage is disabled in local-first mode. Media must be processed locally or via optional R2 storage.');
+        }
+        audioBuffer = await storage.getObject(job.payload.audioObjectKey);
+      }
       await ctx.reportProgress(50);
 
       const transcript = await provider.transcribe(audioBuffer, {

@@ -67,7 +67,9 @@
       try {
         if (!this.syncManager) return;
         const res = await this.syncManager.fetchCloudProjects();
-        if (!res.synced && res.reason !== 'signed_out') {
+        if (!res.synced && res.reason === 'signed_out') {
+          this.syncError = 'Cloud sync is deferred while Gana account login is disabled. Showing local IndexedDB drafts.';
+        } else if (!res.synced) {
           this.syncError = res.reason || 'Backend unavailable — showing local IndexedDB projects.';
         } else if (res.synced && this.store) {
           const merged = this.syncManager.mergeLocalAndCloud(this.store.getAllProjects(), res.projects);

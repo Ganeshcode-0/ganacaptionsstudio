@@ -9,7 +9,7 @@ const os = require('node:os');
 const { loadAndValidateEnv } = require('../../backend/src/config/env');
 const { createBackendApp } = require('../../backend/src/app');
 const { InMemoryProjectRepository } = require('../../backend/src/repositories/project-repository');
-const { LocalStorageAdapter } = require('../../backend/src/storage/local.storage');
+const { R2StorageAdapter } = require('../../backend/src/storage/r2.storage');
 const { InMemoryJobQueue } = require('../../backend/src/queue/postgres-queue');
 const { BackgroundWorker } = require('../../backend/src/workers/worker');
 const { createJobHandlers } = require('../../backend/src/workers/job-processor');
@@ -37,12 +37,33 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     SUPABASE_URL: 'https://bjclzgplwieezifzvhkl.supabase.co',
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key',
     ALLOWED_FRONTEND_ORIGINS: 'http://127.0.0.1:5173',
+    STORAGE_MODE: 'optional-r2',
+    ENABLE_OPTIONAL_R2_ARCHIVE: 'true',
+    R2_ENDPOINT: 'https://testacct.r2.cloudflarestorage.com',
+    R2_ACCESS_KEY_ID: 'r2_test_key',
+    R2_SECRET_ACCESS_KEY: 'r2_test_sec',
+    R2_BUCKET_MEDIA: 'gana-media-test',
+    R2_BUCKET_EXPORTS: 'gana-exports-test',
     RAZORPAY_MODE: 'test',
     RAZORPAY_KEY_ID: 'rzp_test_id',
     RAZORPAY_KEY_SECRET: 'rzp_test_sec',
     RAZORPAY_WEBHOOK_SECRET: 'wh_sec_1'
   }, { mode: 'test' });
-  cfg.enableOptionalR2Archive = true;
+
+  const r2Objects = new Map();
+  const r2MockFetch = async (url, init = {}) => {
+    const key = new URL(url).pathname;
+    if (init.method === 'PUT') {
+      r2Objects.set(key, Buffer.isBuffer(init.body) ? init.body : Buffer.from(init.body || ''));
+      return new Response('', { status: 200 });
+    }
+    if (init.method === 'GET') {
+      const buf = r2Objects.get(key);
+      if (!buf) return new Response('', { status: 404 });
+      return new Response(buf, { status: 200 });
+    }
+    return new Response('', { status: 200 });
+  };
 
   const mockFetch = async (url, init) => {
     if (url.endsWith('/.well-known/jwks.json')) {
@@ -65,7 +86,14 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     return new Response('{}', { status: 200 });
   };
 
-  const storage = new LocalStorageAdapter({ baseDir: tempDir });
+  const storage = new R2StorageAdapter({
+    endpoint: cfg.r2.endpoint,
+    accessKeyId: cfg.r2.accessKeyId,
+    secretAccessKey: cfg.r2.secretAccessKey,
+    bucketMedia: cfg.r2.bucketMedia,
+    bucketExports: cfg.r2.bucketExports,
+    fetchImpl: r2MockFetch
+  });
   const projectRepo = new InMemoryProjectRepository();
   const queue = new InMemoryJobQueue();
   const providerRegistry = createProviderRegistry({ providers: { geminiApiKey: 'g1' }, fetchImpl: mockFetch });

@@ -14,26 +14,23 @@
     const submitBtn = document.getElementById('authSubmitBtn');
     const banner = document.getElementById('authStatusBanner');
 
-    if (banner) banner.style.display = 'none';
+    if (banner) {
+      banner.style.display = 'block';
+      banner.style.background = 'rgba(56, 189, 248, 0.14)';
+      banner.style.border = '1px solid rgba(56, 189, 248, 0.35)';
+      banner.style.color = '#e0f2fe';
+      banner.textContent = 'Gana user registration and cloud login are intentionally deferred (AUTH_DEFERRED). All Caption Studio, AI Rough Cut, and NLE Bridge workflows run offline in local-first mode.';
+    }
     document.getElementById('authTabSignIn')?.classList.toggle('active', mode === 'signin');
     document.getElementById('authTabSignUp')?.classList.toggle('active', mode === 'signup');
     document.getElementById('authTabReset')?.classList.toggle('active', mode === 'reset');
 
-    if (mode === 'signup') {
-      if (title) title.textContent = 'Create Your Creator Account';
-      if (nameGroup) nameGroup.style.display = 'block';
-      if (passGroup) passGroup.style.display = 'block';
-      if (submitBtn) submitBtn.textContent = 'Create Account';
-    } else if (mode === 'reset') {
-      if (title) title.textContent = 'Reset Password';
-      if (nameGroup) nameGroup.style.display = 'none';
-      if (passGroup) passGroup.style.display = 'none';
-      if (submitBtn) submitBtn.textContent = 'Send Reset Email';
-    } else {
-      if (title) title.textContent = 'Sign In to Gana Studio';
-      if (nameGroup) nameGroup.style.display = 'none';
-      if (passGroup) passGroup.style.display = 'block';
-      if (submitBtn) submitBtn.textContent = 'Sign In';
+    if (title) title.textContent = 'Gana Account — Coming Later (Deferred)';
+    if (nameGroup) nameGroup.style.display = 'none';
+    if (passGroup) passGroup.style.display = 'none';
+    if (submitBtn) {
+      submitBtn.textContent = 'Account Login Deferred';
+      submitBtn.disabled = true;
     }
   }
 
@@ -66,23 +63,23 @@
 
     const label = state.isAuthenticated
       ? `👤 ${state.user?.displayName || state.user?.email || 'Signed In'}`
-      : '👤 Sign In';
+      : '👤 Offline Mode';
 
     if (headerBtn) headerBtn.textContent = label;
     if (dashBtn) dashBtn.textContent = label;
-    if (landingBtn) landingBtn.textContent = state.isAuthenticated ? 'Go to Projects' : 'Sign In';
+    if (landingBtn) landingBtn.textContent = state.isAuthenticated ? 'Go to Projects' : 'Account (Later)';
 
     if (dashSub) {
       dashSub.textContent = state.isAuthenticated
         ? `Signed in as ${state.user?.email || state.user?.id}. Projects merge local IndexedDB + cloud.`
-        : 'Working offline in local IndexedDB storage. Sign in when backend API is running for cloud sync.';
+        : 'Local-first mode active in IndexedDB. Gana user login & cloud sync are intentionally deferred.';
     }
 
     if (settingsSummary) {
       if (state.isAuthenticated) {
         settingsSummary.innerHTML = `<span>Signed in as <strong>${escapeText(state.user?.email || state.user?.id)}</strong></span><span class="badge badge-cyan">Authenticated</span>`;
       } else {
-        settingsSummary.innerHTML = '<span>Signed out (Local IndexedDB mode — Waiting for backend auth)</span><button type="button" class="btn btn-primary btn-sm" id="settingsOpenAuthInlineBtn">Sign In</button>';
+        settingsSummary.innerHTML = '<span>Local-First Mode (Gana Login Intentionally Deferred)</span><button type="button" class="btn btn-secondary btn-sm" id="settingsOpenAuthInlineBtn">Status</button>';
         document.getElementById('settingsOpenAuthInlineBtn')?.addEventListener('click', () => openAuthModal('signin'));
       }
     }
@@ -235,38 +232,8 @@
 
     document.getElementById('authForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = document.getElementById('authEmailInput')?.value.trim() || '';
-      const password = document.getElementById('authPasswordInput')?.value || '';
-      const displayName = document.getElementById('authDisplayNameInput')?.value.trim() || '';
-      const submitBtn = document.getElementById('authSubmitBtn');
-      if (submitBtn) submitBtn.disabled = true;
-
-      try {
-        if (authMode === 'signup') {
-          const res = await window.ganaAuth.signUp({ email, password, displayName });
-          if (res.verificationRequired) {
-            showAuthBanner('Account created! Please check your email inbox to verify before signing in.');
-          } else {
-            document.getElementById('authModal')?.classList.remove('active');
-            window.showToast?.('Welcome to Gana Studio!');
-          }
-        } else if (authMode === 'reset') {
-          await window.ganaAuth.requestPasswordReset(email);
-          showAuthBanner('Password reset request accepted. Check your email if the account exists.');
-        } else {
-          await window.ganaAuth.signIn({ email, password });
-          document.getElementById('authModal')?.classList.remove('active');
-          window.dashboardController?.refreshFromCloud();
-          window.showToast?.('Signed in!');
-        }
-      } catch (err) {
-        const msg = err.code === 'NETWORK_ERROR'
-          ? 'Waiting for backend / auth API: server unavailable on current origin.'
-          : err.message;
-        showAuthBanner(msg, 'error');
-      } finally {
-        if (submitBtn) submitBtn.disabled = false;
-      }
+      // Registration and login are intentionally deferred; never invoke 501 endpoints or store fake sessions.
+      showAuthBanner('Gana user login and registration are intentionally deferred (AUTH_DEFERRED). Click Continue Offline to work in Local Studio.');
     });
 
     // Settings Modal tabs & actions

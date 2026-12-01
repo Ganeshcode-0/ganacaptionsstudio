@@ -95,41 +95,44 @@ Returns connection status for user-authorized cloud storage providers.
 ```
 
 ### `GET /api/storage/byos/auth-url`
-Constructs standard OAuth 2.0 authorization URL with scopes and CSRF state parameter.
+Constructs standard OAuth 2.0 authorization URL with scopes and server-issued single-use CSRF state parameter. Returns HTTP `501 NOT_CONFIGURED` if provider OAuth credentials are absent on server.
 - **Headers**: `Authorization: Bearer <token>`
-- **Query Params**: `provider` (e.g. `google-drive`), `redirectUri`, `state`
+- **Query Params**: `provider` (e.g. `google-drive`), `redirectUri`
 - **Response `200 OK`**:
 ```json
 {
   "success": true,
   "provider": "google-drive",
-  "authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth?client_id=...&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.file...&state=csrf_123"
+  "status": "AUTHORIZATION_URL_READY",
+  "oauthOperational": false,
+  "state": "<server-issued-csrf-nonce>",
+  "authorizationUrl": "https://accounts.google.com/o/oauth2/v2/auth?client_id=...&state=..."
 }
 ```
 
 ### `POST /api/storage/byos/connect`
-Exchanges authorization code with CSRF state verification.
+Validates authorization code and single-use server-issued CSRF state.
 - **Headers**: `Authorization: Bearer <token>`
 - **Request Body**:
 ```json
 {
   "provider": "google-drive",
   "code": "auth_code_from_provider",
-  "redirectUri": "https://gana.studio/oauth/callback",
-  "state": "csrf_123",
-  "expectedState": "csrf_123"
+  "state": "<server-issued-csrf-nonce>"
 }
 ```
-- **Security Rule**: Supplying a direct `accessToken` in the request body is strictly rejected with HTTP `400 ValidationError`.
-- **Response `200 OK`**:
+- **Security Rules**:
+  - Supplying direct tokens (`accessToken`, `refreshToken`, `token`) is strictly rejected with HTTP `400`.
+  - CSRF state is validated against the server's single-use registry (never by comparing caller-supplied values).
+- **Response `501 Not Implemented`**:
 ```json
 {
-  "success": true,
-  "status": {
-    "success": false,
+  "success": false,
+  "error": {
+    "code": "BYOS_OAUTH_DEFERRED_PENDING_AUTH",
     "provider": "google-drive",
     "status": "BYOS_OAUTH_DEFERRED_PENDING_AUTH",
-    "message": "BYOS OAuth authorization code for google-drive received and validated. Long-lived cloud credential storage is safely deferred until Gana user authentication and encrypted secret vaults are configured. Media continues to be processed in local-first browser mode without storing provider credentials."
+    "message": "BYOS OAuth connection for google-drive is not yet operational. Server-side credential exchange and vault persistence are intentionally deferred pending Gana user identity ownership. Continue using local-first browser storage."
   }
 }
 ```
@@ -237,13 +240,14 @@ Create an independent Rough Cut Studio workspace for analyzing video footage. Pe
 ```
 
 ### `POST /api/rough-cut/analyze`
-Executes real FFmpeg silence analysis (`silencedetect=noise=-30dB:d=0.5`) against the media file.
+Executes real FFmpeg silence analysis (`silencedetect=noise=-30dB:d=0.5`) strictly against an owned project `assetId`.
+- **Security Rule**: Client-provided file paths (`mediaInput`, `filePath`), remote URLs (`url`, `mediaUrl`), raw `objectKey` values, and foreign-user assets are strictly rejected (`400`/`403`).
 - **Headers**: `Authorization: Bearer <token>`
 - **Request Body**:
 ```json
 {
   "roughCutId": "rough-cut-uuid",
-  "mediaInput": "/path/to/media.mp4",
+  "assetId": "owned-media-asset-uuid",
   "options": {
     "noiseThresholdDb": -30,
     "minDurationSec": 0.5

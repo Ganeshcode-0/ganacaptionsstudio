@@ -200,12 +200,28 @@ async function safeUnlink(filePath) {
   }
 }
 
-// ─── Input Normalizer (file path, Buffer, or remote storage) ───────────────────
+// ─── Input Normalizer (Buffer or Authorized Storage Adapter ONLY) ────────────────
+// SECURITY RULE: Never accept arbitrary filesystem paths or remote URLs from callers.
+// All media inputs must arrive either as in-memory Buffers or server-verified storage objectKeys.
+
+function validateSafeObjectKey(objectKey) {
+  if (!objectKey || typeof objectKey !== 'string' || objectKey.includes('\0') || objectKey.includes('\\')) {
+    throw new ValidationError('Invalid storage object key.');
+  }
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(objectKey)) {
+    throw new ValidationError('Remote URLs and protocol schemes are forbidden in media staging.');
+  }
+  const clean = objectKey.replace(/^\/+/, '');
+  const segs = clean.split('/');
+  if (segs.some(s => !s || s === '.' || s === '..')) {
+    throw new ValidationError('Path traversal is forbidden in storage object key.');
+  }
+  return clean;
+}
 
 async function stageInputToDisk(input, storage) {
-  if (typeof input === 'string') {
-    // Already a file path on disk
-    return { filePath: input, isTemp: false };
+  if (typeof input === 'string' || (input && (input.filePath || input.url || input.mediaUrl))) {
+    throw new ValidationError('Direct filesystem paths and remote URLs are forbidden in media pipeline. Provide a Buffer or authorized storage object.');
   }
 
   if (Buffer.isBuffer(input)) {
@@ -220,18 +236,18 @@ async function stageInputToDisk(input, storage) {
     return { filePath: tempPath, isTemp: true };
   }
 
-  if (input && input.filePath) {
-    return { filePath: input.filePath, isTemp: false };
-  }
-
   if (input && input.objectKey && storage) {
-    const tempPath = await createTempFile('input-', path.extname(input.objectKey) || '.tmp');
-    const buffer = await storage.getObject(input.objectKey);
+    const safeKey = validateSafeObjectKey(input.objectKey);
+    const tempPath = await createTempFile('input-', path.extname(safeKey) || '.tmp');
+    const getArg = (input.bucket && storage.constructor && storage.constructor.name === 'R2StorageAdapter')
+      ? { bucket: input.bucket, key: safeKey }
+      : safeKey;
+    const buffer = await storage.getObject(getArg);
     await fsp.writeFile(tempPath, buffer);
     return { filePath: tempPath, isTemp: true };
   }
 
-  throw new ValidationError('Invalid input provided to media pipeline. Expected file path, Buffer, or storage object.');
+  throw new ValidationError('Invalid input provided to media pipeline. Expected Buffer or authorized storage object.');
 }
 
 // ─── Probe Media (FFprobe) ────────────────────────────────────────────────────

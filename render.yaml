@@ -27,6 +27,8 @@ services:
         value: 10000
       - key: WORKER_CONCURRENCY
         value: 1 # In-process worker lightweight fallback
+      - key: STORAGE_MODE
+        value: local-first # Canonical local-first default; no permanent video archive
       - key: ENABLE_OPTIONAL_R2_ARCHIVE
         value: "false" # Optional R2 archive disabled by default; BYOS local-first mode
       - key: DATABASE_URL
@@ -87,6 +89,8 @@ services:
         value: 2
       - key: JOB_TIMEOUT_SECONDS
         value: 600
+      - key: STORAGE_MODE
+        value: local-first # Canonical local-first default
       - key: ENABLE_OPTIONAL_R2_ARCHIVE
         value: "false" # Optional R2 archive disabled by default
       - key: DATABASE_URL

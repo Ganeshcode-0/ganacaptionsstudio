@@ -16,6 +16,65 @@ function requireActorUserId(actorUserId) {
   return actorUserId;
 }
 
+function parseJsonField(val, fallback = {}) {
+  if (val === undefined || val === null) return fallback;
+  if (typeof val === 'string') {
+    try {
+      const parsed = JSON.parse(val);
+      return (parsed && typeof parsed === 'object') ? parsed : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+  if (typeof val === 'object') return val;
+  return fallback;
+}
+
+/**
+ * Normalizes snake_case PostgreSQL project rows (e.g. editor_state_json, user_id)
+ * into canonical application model properties while safely parsing JSON fields.
+ */
+function normalizeProjectRow(row) {
+  if (!row) return null;
+  const editorState = parseJsonField(row.editor_state_json ?? row.editorState, {});
+  return {
+    id: row.id,
+    userId: row.user_id ?? row.userId,
+    title: row.title,
+    language: row.language || 'auto',
+    templateId: row.template_id ?? row.templateId ?? null,
+    brandKitId: row.brand_kit_id ?? row.brandKitId ?? null,
+    editorState,
+    createdAt: row.created_at ?? row.createdAt ?? null,
+    updatedAt: row.updated_at ?? row.updatedAt ?? null
+  };
+}
+
+/**
+ * Normalizes snake_case PostgreSQL media_assets rows into canonical camelCase properties.
+ */
+function normalizeMediaAssetRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    userId: row.user_id ?? row.userId,
+    projectId: row.project_id ?? row.projectId,
+    assetRole: row.asset_role ?? row.assetRole ?? 'source_video',
+    storageProvider: row.storage_provider ?? row.storageProvider ?? 'local',
+    r2Bucket: row.r2_bucket ?? row.r2Bucket ?? null,
+    r2ObjectKey: row.r2_object_key ?? row.r2ObjectKey ?? null,
+    mimeType: row.mime_type ?? row.mimeType,
+    sizeBytes: Number(row.size_bytes ?? row.sizeBytes ?? 0),
+    durationSec: row.duration_sec !== undefined && row.duration_sec !== null
+      ? Number(row.duration_sec)
+      : (row.durationSec ?? null),
+    checksumSha256: row.checksum_sha256 ?? row.checksumSha256 ?? null,
+    status: row.status,
+    createdAt: row.created_at ?? row.createdAt ?? null,
+    updatedAt: row.updated_at ?? row.updatedAt ?? null
+  };
+}
+
 class PostgresProjectRepository {
   constructor(db) {
     this.db = db;
@@ -31,7 +90,7 @@ class PostgresProjectRepository {
        LIMIT $2 OFFSET $3`,
       [uid, limit, offset]
     );
-    return res.rows;
+    return res.rows.map(normalizeProjectRow);
   }
 
   async getOwnedProject(actorUserId, projectId) {
@@ -45,7 +104,7 @@ class PostgresProjectRepository {
     if (res.rows.length === 0) {
       throw new NotFoundError('Project not found.');
     }
-    return res.rows[0];
+    return normalizeProjectRow(res.rows[0]);
   }
 
   async createProject(actorUserId, input) {
@@ -56,7 +115,7 @@ class PostgresProjectRepository {
        RETURNING *`,
       [uid, input.title, input.language || 'auto', input.templateId || null, input.brandKitId || null, JSON.stringify(input.editorState || {})]
     );
-    return res.rows[0];
+    return normalizeProjectRow(res.rows[0]);
   }
 
   async deleteOwnedProject(actorUserId, projectId) {
@@ -71,7 +130,7 @@ class PostgresProjectRepository {
 
   async updateOwnedProject(actorUserId, projectId, patch) {
     const uid = requireActorUserId(actorUserId);
-    await this.getOwnedProject(uid, projectId);
+    const existing = await this.getOwnedProject(uid, projectId);
 
     const updates = [];
     const params = [projectId, uid];
@@ -94,19 +153,20 @@ class PostgresProjectRepository {
       params.push(patch.brandKitId);
     }
     if (patch.editorState !== undefined) {
+      const mergedState = { ...(existing.editorState || {}), ...patch.editorState };
       updates.push(`editor_state_json = $${idx++}`);
-      params.push(JSON.stringify(patch.editorState));
+      params.push(JSON.stringify(mergedState));
     }
 
     if (updates.length === 0) {
-      return this.getOwnedProject(uid, projectId);
+      return existing;
     }
 
     updates.push('updated_at = NOW()');
     const sql = `UPDATE projects SET ${updates.join(', ')} WHERE id = $1 AND user_id = $2 RETURNING *`;
     const res = await this.db.query(sql, params);
     if (res.rows.length === 0) throw new NotFoundError('Project not found.');
-    return res.rows[0];
+    return normalizeProjectRow(res.rows[0]);
   }
 
   async registerMediaAsset(actorUserId, assetInput) {
@@ -131,7 +191,7 @@ class PostgresProjectRepository {
         assetInput.status || 'pending'
       ]
     );
-    return res.rows[0];
+    return normalizeMediaAssetRow(res.rows[0]);
   }
 
   async getOwnedMediaAsset(actorUserId, assetId) {
@@ -143,7 +203,7 @@ class PostgresProjectRepository {
     if (res.rows.length === 0) {
       throw new NotFoundError('Media asset not found.');
     }
-    return res.rows[0];
+    return normalizeMediaAssetRow(res.rows[0]);
   }
 
   async updateMediaAssetStatus(actorUserId, assetId, status, extra = {}) {
@@ -159,7 +219,7 @@ class PostgresProjectRepository {
       [assetId, uid, status, extra.durationSec || null, extra.checksumSha256 || null]
     );
     if (res.rows.length === 0) throw new NotFoundError('Media asset not found.');
-    return res.rows[0];
+    return normalizeMediaAssetRow(res.rows[0]);
   }
 
   async deleteMediaAsset(actorUserId, assetId) {
@@ -215,7 +275,7 @@ class InMemoryProjectRepository {
       language: input.language || 'auto',
       templateId: input.templateId || null,
       brandKitId: input.brandKitId || null,
-      editorState: input.editorState || {},
+      editorState: parseJsonField(input.editorState, {}),
       createdAt: now,
       updatedAt: now
     };
@@ -263,6 +323,8 @@ class InMemoryProjectRepository {
       userId: project.userId,
       projectId: project.id,
       assetRole: assetInput.assetRole || 'source_video',
+      storageProvider: assetInput.storageProvider || 'r2',
+      r2Bucket: assetInput.r2Bucket || 'media',
       r2ObjectKey: assetInput.r2ObjectKey,
       mimeType: assetInput.mimeType,
       sizeBytes: assetInput.sizeBytes,
@@ -290,6 +352,9 @@ class InMemoryProjectRepository {
 
 module.exports = {
   requireActorUserId,
+  parseJsonField,
+  normalizeProjectRow,
+  normalizeMediaAssetRow,
   PostgresProjectRepository,
   InMemoryProjectRepository
 };

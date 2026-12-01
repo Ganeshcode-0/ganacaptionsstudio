@@ -89,14 +89,19 @@ const providerRegistry = createProviderRegistry({
 logger.info({ msg: 'Provider status', status: providerRegistry.listStatus() });
 
 // ─── 5. Storage Adapter ──────────────────────────────────────────────────────
-// Architecture Rule: Supabase Storage is NEVER used for user video archives.
-// Media processing is local-first by default. Ephemeral worker storage is used for temporary transforms.
-// Cloudflare R2 is strictly optional and disabled by default unless explicitly enabled.
+// Architecture Rule:
+//   - Canonical storageMode defaults to 'local-first' (browser IndexedDB / BYOS).
+//   - Supabase Storage is NEVER used for user video archives.
+//   - Temporary FFmpeg processing scratch files are managed separately in os.tmpdir()/gana-captions
+//     and deleted on all exit paths (not used as permanent user media storage).
+//   - Cloudflare R2 is strictly optional and mounted ONLY when STORAGE_MODE === 'optional-r2'
+//     AND ENABLE_OPTIONAL_R2_ARCHIVE === 'true' AND required R2 credentials are present.
 
-const isR2Enabled = process.env.ENABLE_OPTIONAL_R2_ARCHIVE === 'true' &&
-  Boolean(config.r2.endpoint && config.r2.accessKeyId && config.r2.bucketMedia);
+const isR2Enabled = config.storageMode === 'optional-r2' &&
+  config.enableOptionalR2Archive === true &&
+  Boolean(config.r2.endpoint && config.r2.accessKeyId && config.r2.secretAccessKey && config.r2.bucketMedia);
 
-let storage;
+let storage = null;
 
 if (isR2Enabled) {
   logger.info({ msg: 'Optional Cloudflare R2 archive enabled', endpoint: config.r2.endpoint });
@@ -109,12 +114,9 @@ if (isR2Enabled) {
     endpoint: config.r2.endpoint
   });
 } else {
-  const ephemeralDir = path.join(os.tmpdir(), 'gana-captions-temp');
   logger.info({
-    msg: 'Using ephemeral local storage for media workers (BYOS local-first mode, R2 disabled)',
-    dir: ephemeralDir
+    msg: 'Running in canonical local-first storage mode (no Gana-owned permanent media archive; R2 disabled)'
   });
-  storage = new LocalStorageAdapter({ baseDir: ephemeralDir });
 }
 
 // ─── 6. Job Queue ────────────────────────────────────────────────────────────
@@ -201,7 +203,7 @@ const rateLimiter = createRateLimiter({
 // ─── 11. Assemble Application ────────────────────────────────────────────────
 
 const byosManager = new ByosProviderManager({ config: config.byos });
-const roughCutService = new RoughCutStudioService({ projectRepo, mediaTools });
+const roughCutService = new RoughCutStudioService({ projectRepo, mediaTools, storage });
 
 const { handleRequest, beginShutdown } = createBackendApp({
   config,
