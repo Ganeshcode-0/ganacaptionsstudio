@@ -328,6 +328,28 @@ Explicit user action that creates a **brand new, distinct Caption Studio project
 }
 ```
 
+### `GET /api/rough-cut/capabilities`
+Reports honest transcription backend availability (`whisper-cpp` binary/model presence + owner-configured cloud ASR providers; never returns fake capability or keys).
+
+### `POST /api/rough-cut/analyze-intelligence`
+Runs the 7-module Rough Cut Intelligence suite against a structured transcript (or owned R2 media asset when `whisper.cpp`/provider key is configured).
+- **Security**: Rejects arbitrary client `filePath`, `objectKey`, `url`, or `mediaUrl` inputs (`400 VALIDATION_ERROR`). Returns `501 TRANSCRIPTION_UNAVAILABLE` if audio transcription is requested without configured local `whisper.cpp` or ASR keys.
+
+### `POST /api/rough-cut/:id/suggestions/:suggestionId/review`
+Accepts (`accepted`), rejects (`rejected`), resets (`pending`), or trims (`adjusted` with `adjustedStartSec`, `adjustedEndSec`) an individual suggestion, pushing an atomic snapshot to `undoStack`.
+
+### `POST /api/rough-cut/:id/bulk-review`
+Bulk-updates suggestions matching `analysisType` (`repeated_take`, `filler_disfluency`, `long_pause`, etc.) in a single undoable operation.
+
+### `POST /api/rough-cut/:id/undo` & `POST /api/rough-cut/:id/redo`
+Steps backward/forward through review history and returns recomputed `keepRanges` and `editedDurationSec`.
+
+### `GET /api/rough-cut/:id/timeline`
+Returns merged `keepRanges`, `cutQualityWarnings`, `editedDurationSec`, `remappedCaptions`, and OpenTimelineIO (`Timeline.1`) JSON.
+
+### `POST /api/rough-cut/:id/render`
+Compiles approved `keepRanges` via FFmpeg H.264/AAC into a real MP4 binary (`video/mp4`), verified via `ffprobe`, with guaranteed scratch cleanup. Accepts optional `responseFormat: "metadata"` for inspection without downloading raw video bytes.
+
 ---
 
 ## 6. Workflow C: NLE Bridge (`/api/nle-bridge/export`)

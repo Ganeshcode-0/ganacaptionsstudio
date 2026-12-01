@@ -1,24 +1,26 @@
 /**
  * Gana Captions Studio — Three Independent Core Workflows
  *
- * Demonstrates and enforces strict architectural separation between:
+ * Enforces strict architectural separation between:
  *   1. Workflow A: Caption Studio (Caption editing, styling, multilingual, export; preserves source duration)
- *   2. Workflow B: AI Rough Cut Studio (Independent workspace, silence/filler cut decisions, EDL generation, accept/reject)
- *   3. Workflow C: NLE Bridge (File exchange for external NLEs: FCPXML, Premiere Markers CSV, SRT, VTT; does not own rough-cut decisions)
- *
- * ISOLATION GUARANTEE:
- *   - Operations in Workflow A never mutate Workflow B.
- *   - Operations in Workflow B never mutate Workflow A.
- *   - Regular Caption Studio projects cannot be treated as Rough Cut projects.
- *   - Workflow C is purely a read-only caption interchange bridge.
- *   - Promoting a rough cut to a caption project requires an explicit user action that generates
- *     a NEW, distinct project rather than silently merging.
+ *   2. Workflow B: AI Rough Cut Studio (Transcript-aware Rough Cut Intelligence: repeated takes, semantic
+ *      duplicates, false starts, fillers, pauses, best takes, topic/scenes, undo/redo, real MP4 rendering)
+ *   3. Workflow C: NLE Bridge (Standard file interchange: FCPXML, Premiere Markers CSV, SRT, VTT; OTIO timeline)
  */
 
 'use strict';
 
 const crypto = require('crypto');
 const { ValidationError, NotFoundError, ForbiddenError, AppError } = require('../errors/app-errors');
+const { analyzeRoughCutIntelligence } = require('../roughcut/roughcut-engine');
+const {
+  REVIEW_STATUSES,
+  computeKeepRanges,
+  checkCutBoundaryQuality,
+  remapCaptionsToEditedTimeline,
+  getEffectiveCutRange
+} = require('../roughcut/suggestion-schema');
+const { TranscriptPipeline } = require('../roughcut/transcript-pipeline');
 
 // ─── WORKFLOW A: CAPTION STUDIO SERVICE ──────────────────────────────────────
 
@@ -50,10 +52,39 @@ class CaptionStudioService {
 
 class RoughCutStudioService {
   constructor(options = {}) {
-    this.roughCutProjects = new Map(); // Session cache keyed by projectId
+    this.roughCutProjects = new Map();
     this.projectRepo = options.projectRepo;
     this.mediaTools = options.mediaTools;
     this.storage = options.storage || null;
+    this.transcriptPipeline = options.transcriptPipeline || new TranscriptPipeline({
+      providerRegistry: options.providerRegistry || null
+    });
+  }
+
+  _buildStateSnapshot(project) {
+    return {
+      workflowType: 'rough_cut',
+      sourceMediaId: project.sourceMediaId,
+      sourceDurationSec: project.sourceDurationSec,
+      status: project.status,
+      proposedCuts: project.proposedCuts,
+      transcript: project.transcript || null,
+      suggestions: project.suggestions || [],
+      categoryCounts: project.categoryCounts || {},
+      undoStack: project.undoStack || [],
+      redoStack: project.redoStack || [],
+      lastRenderMeta: project.lastRenderMeta || null
+    };
+  }
+
+  async _persistProject(userId, project) {
+    project.updatedAt = new Date().toISOString();
+    this.roughCutProjects.set(project.id, project);
+    if (this.projectRepo && typeof this.projectRepo.updateOwnedProject === 'function') {
+      await this.projectRepo.updateOwnedProject(userId, project.id, {
+        editorState: this._buildStateSnapshot(project)
+      });
+    }
   }
 
   _hydrateProjectFromRepoRow(repoProject, fallbackUserId) {
@@ -66,7 +97,6 @@ class RoughCutStudioService {
       }
     }
 
-    // Strict workflow boundary: regular Caption Studio projects must never be silently interpreted as Rough Cut projects.
     if (!rawState || rawState.workflowType !== 'rough_cut') {
       throw new ValidationError('Requested project is not a Rough Cut Studio project (workflowType must be "rough_cut").');
     }
@@ -85,6 +115,12 @@ class RoughCutStudioService {
       sourceDurationSec: Number(rawState.sourceDurationSec) || 0,
       status: rawState.status || 'analyzed',
       proposedCuts: Array.isArray(rawState.proposedCuts) ? rawState.proposedCuts : [],
+      transcript: rawState.transcript || null,
+      suggestions: Array.isArray(rawState.suggestions) ? rawState.suggestions : [],
+      categoryCounts: rawState.categoryCounts || {},
+      undoStack: Array.isArray(rawState.undoStack) ? rawState.undoStack : [],
+      redoStack: Array.isArray(rawState.redoStack) ? rawState.redoStack : [],
+      lastRenderMeta: rawState.lastRenderMeta || null,
       createdAt: repoProject.createdAt ?? repoProject.created_at ?? new Date().toISOString(),
       updatedAt: repoProject.updatedAt ?? repoProject.updated_at ?? new Date().toISOString()
     };
@@ -102,17 +138,25 @@ class RoughCutStudioService {
     let createdAt = new Date().toISOString();
     let updatedAt = createdAt;
 
+    const initialState = {
+      workflowType: 'rough_cut',
+      sourceMediaId: sourceMediaId || null,
+      sourceDurationSec,
+      status: 'analyzed',
+      proposedCuts: [],
+      transcript: null,
+      suggestions: [],
+      categoryCounts: {},
+      undoStack: [],
+      redoStack: [],
+      lastRenderMeta: null
+    };
+
     if (this.projectRepo && typeof this.projectRepo.createProject === 'function') {
       const repoProject = await this.projectRepo.createProject(userId, {
         title,
         language: 'auto',
-        editorState: {
-          workflowType: 'rough_cut',
-          sourceMediaId: sourceMediaId || null,
-          sourceDurationSec,
-          status: 'analyzed',
-          proposedCuts: []
-        }
+        editorState: initialState
       });
       id = repoProject.id;
       createdAt = repoProject.createdAt || repoProject.created_at || createdAt;
@@ -121,13 +165,9 @@ class RoughCutStudioService {
 
     const project = {
       id,
-      workflowType: 'rough_cut',
       userId,
       title,
-      sourceMediaId: sourceMediaId || null,
-      sourceDurationSec,
-      status: 'analyzed',
-      proposedCuts: [],
+      ...initialState,
       createdAt,
       updatedAt
     };
@@ -137,7 +177,6 @@ class RoughCutStudioService {
 
   /**
    * Retrieves an owned rough-cut project from repository or session cache.
-   * Verifies user ownership and strictly enforces workflowType === 'rough_cut'.
    */
   async getOwnedProject(userId, roughCutId) {
     if (this.projectRepo && typeof this.projectRepo.getOwnedProject === 'function') {
@@ -157,9 +196,73 @@ class RoughCutStudioService {
   }
 
   /**
+   * Resolves an owned media asset into a safe storage input descriptor.
+   * Strictly rejects arbitrary filesystem paths, remote URLs, or forged object keys.
+   */
+  async _resolveOwnedMediaSpec(userId, project, sourceSpec) {
+    if (
+      typeof sourceSpec === 'string' ||
+      (sourceSpec && (sourceSpec.filePath || sourceSpec.url || sourceSpec.mediaUrl || sourceSpec.objectKey))
+    ) {
+      throw new ValidationError('Arbitrary file paths, remote URLs, and raw object keys are forbidden. Provide an owned assetId.');
+    }
+
+    if (Buffer.isBuffer(sourceSpec)) {
+      return { mediaInput: sourceSpec, storage: null };
+    }
+
+    const assetId = (sourceSpec && sourceSpec.assetId) || project.sourceMediaId;
+    if (!assetId || typeof assetId !== 'string') {
+      throw new ValidationError('An owned media assetId is required.');
+    }
+    if (!this.projectRepo || typeof this.projectRepo.getOwnedMediaAsset !== 'function') {
+      throw new ValidationError('Project repository is required to verify media asset ownership.');
+    }
+
+    const asset = await this.projectRepo.getOwnedMediaAsset(userId, assetId);
+    const storageProvider = asset.storageProvider ?? asset.storage_provider ?? 'local';
+
+    if (storageProvider === 'supabase') {
+      throw new AppError('Supabase Storage is restricted to database metadata and cannot store or serve source videos.', {
+        code: 'SUPABASE_VIDEO_STORAGE_BLOCKED',
+        statusCode: 400,
+        expose: true
+      });
+    }
+
+    if (storageProvider === 'byos' || ['google-drive', 'onedrive', 'dropbox'].includes(storageProvider)) {
+      throw new AppError(
+        `Source media resides in BYOS provider "${storageProvider}", whose server OAuth authorization is currently deferred. Analyze or render locally in the browser.`,
+        {
+          code: 'BYOS_SOURCE_UNAVAILABLE',
+          statusCode: 501,
+          expose: true
+        }
+      );
+    }
+
+    if (storageProvider === 'local' || !this.storage) {
+      throw new AppError(
+        'Source media is stored local-first on your device or server archive storage is disabled.',
+        {
+          code: 'LOCAL_FIRST_SOURCE_UNAVAILABLE_ON_SERVER',
+          statusCode: 400,
+          expose: true
+        }
+      );
+    }
+
+    const objectKey = asset.r2ObjectKey ?? asset.r2_object_key;
+    const bucket = asset.r2Bucket ?? asset.r2_bucket;
+    if (!objectKey) {
+      throw new ValidationError('Owned media asset does not have a valid storage key.');
+    }
+
+    return { mediaInput: { objectKey, bucket }, storage: this.storage, asset };
+  }
+
+  /**
    * Generates candidate silence cuts based on silence threshold ranges.
-   * Enforces strict validation: positive start, valid end, bounded by sourceDurationSec.
-   * Cuts remain unaccepted by default until reviewed.
    */
   async detectSilenceCuts(userId, roughCutId, silenceRanges = []) {
     const project = await this.getOwnedProject(userId, roughCutId);
@@ -191,33 +294,17 @@ class RoughCutStudioService {
         endSec: Math.round(endSec * 1000) / 1000,
         durationSec,
         reason: range.reason || 'silence_pause',
-        accepted: false // Default to unaccepted (user must review & accept/reject)
+        accepted: false
       };
     });
 
     project.proposedCuts = cuts;
-    project.updatedAt = new Date().toISOString();
-    this.roughCutProjects.set(project.id, project);
-
-    if (this.projectRepo && typeof this.projectRepo.updateOwnedProject === 'function') {
-      await this.projectRepo.updateOwnedProject(userId, project.id, {
-        editorState: {
-          workflowType: 'rough_cut',
-          sourceMediaId: project.sourceMediaId,
-          sourceDurationSec: project.sourceDurationSec,
-          status: 'analyzed',
-          proposedCuts: project.proposedCuts
-        }
-      });
-    }
-
+    await this._persistProject(userId, project);
     return project;
   }
 
   /**
-   * Performs real FFmpeg silence analysis exclusively against an owned project media asset
-   * (or an internal Buffer in direct unit tests).
-   * Arbitrary filesystem paths, remote URLs, and raw client-supplied object keys are strictly rejected.
+   * Performs real FFmpeg silence analysis exclusively against an owned project media asset.
    */
   async analyzeMediaSilence(userId, roughCutId, sourceSpec, options = {}) {
     const project = await this.getOwnedProject(userId, roughCutId);
@@ -225,75 +312,10 @@ class RoughCutStudioService {
       throw new ValidationError('FFmpeg media pipeline is not configured for rough-cut silence detection.');
     }
 
-    // Strictly reject arbitrary strings, file paths, remote URLs, or forged object keys
-    if (
-      typeof sourceSpec === 'string' ||
-      (sourceSpec && (sourceSpec.filePath || sourceSpec.url || sourceSpec.mediaUrl || sourceSpec.objectKey))
-    ) {
-      throw new ValidationError('Arbitrary file paths, remote URLs, and raw object keys are forbidden. Provide an owned assetId.');
-    }
-
-    let resolvedMediaInput;
-    let resolvedStorage = null;
-
-    if (Buffer.isBuffer(sourceSpec)) {
-      // Direct Buffer path reserved strictly for internal unit/media-pipeline invocations
-      resolvedMediaInput = sourceSpec;
-    } else {
-      const assetId = (sourceSpec && sourceSpec.assetId) || project.sourceMediaId;
-      if (!assetId || typeof assetId !== 'string') {
-        throw new ValidationError('An owned media assetId is required for rough-cut silence analysis.');
-      }
-      if (!this.projectRepo || typeof this.projectRepo.getOwnedMediaAsset !== 'function') {
-        throw new ValidationError('Project repository is required to verify media asset ownership.');
-      }
-
-      const asset = await this.projectRepo.getOwnedMediaAsset(userId, assetId);
-      const storageProvider = asset.storageProvider ?? asset.storage_provider ?? 'local';
-
-      if (storageProvider === 'supabase') {
-        throw new AppError('Supabase Storage is restricted to database metadata and cannot store or serve source videos.', {
-          code: 'SUPABASE_VIDEO_STORAGE_BLOCKED',
-          statusCode: 400,
-          expose: true
-        });
-      }
-
-      if (storageProvider === 'byos' || ['google-drive', 'onedrive', 'dropbox'].includes(storageProvider)) {
-        throw new AppError(
-          `Source media resides in BYOS provider "${storageProvider}", whose server OAuth authorization is currently deferred. Analyze media locally in the browser or enable authorized storage.`,
-          {
-            code: 'BYOS_SOURCE_UNAVAILABLE',
-            statusCode: 501,
-            expose: true
-          }
-        );
-      }
-
-      if (storageProvider === 'local' || !this.storage) {
-        throw new AppError(
-          'Source media is stored local-first on your device or server archive storage is disabled. Use local browser silence analysis.',
-          {
-            code: 'LOCAL_FIRST_SOURCE_UNAVAILABLE_ON_SERVER',
-            statusCode: 400,
-            expose: true
-          }
-        );
-      }
-
-      const objectKey = asset.r2ObjectKey ?? asset.r2_object_key;
-      const bucket = asset.r2Bucket ?? asset.r2_bucket;
-      if (!objectKey) {
-        throw new ValidationError('Owned media asset does not have a valid storage key.');
-      }
-
-      resolvedMediaInput = { objectKey, bucket };
-      resolvedStorage = this.storage;
-    }
-
-    const detected = await this.mediaTools.detectSilence(resolvedMediaInput, {
+    const resolved = await this._resolveOwnedMediaSpec(userId, project, sourceSpec);
+    const detected = await this.mediaTools.detectSilence(resolved.mediaInput, {
       ...options,
-      storage: resolvedStorage,
+      storage: resolved.storage,
       sourceDurationSec: project.sourceDurationSec
     });
 
@@ -301,8 +323,207 @@ class RoughCutStudioService {
   }
 
   /**
-   * Allows user to accept or reject an individual cut.
-   * Persists decision in project repository.
+   * Runs the full AI Rough Cut Intelligence pipeline (repeated takes, semantic repetitions,
+   * false starts, fillers/stutters, speech-aware pauses, best takes, topic/scene markers).
+   */
+  async analyzeTranscriptIntelligence(userId, roughCutId, { assetId, sourceBuffer, transcript, silenceRanges = [], sceneChanges = [], audioMetrics = null, options = {} } = {}) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    let resolvedTranscript = transcript || null;
+    let resolvedSilence = Array.isArray(silenceRanges) ? [...silenceRanges] : [];
+    let resolvedScenes = Array.isArray(sceneChanges) ? [...sceneChanges] : [];
+
+    // If an assetId or internal sourceBuffer is given alongside FFmpeg without pre-supplied signals, inspect media cleanly
+    if ((assetId || Buffer.isBuffer(sourceBuffer)) && this.mediaTools) {
+      const resolved = await this._resolveOwnedMediaSpec(userId, project, Buffer.isBuffer(sourceBuffer) ? sourceBuffer : { assetId });
+
+      if (resolvedSilence.length === 0 && typeof this.mediaTools.detectSilence === 'function') {
+        resolvedSilence = await this.mediaTools.detectSilence(resolved.mediaInput, {
+          ...(options.pause || {}),
+          storage: resolved.storage,
+          sourceDurationSec: project.sourceDurationSec
+        });
+      }
+      if (resolvedScenes.length === 0 && options.detectVisualScenes && typeof this.mediaTools.detectSceneChanges === 'function') {
+        resolvedScenes = await this.mediaTools.detectSceneChanges(resolved.mediaInput, {
+          storage: resolved.storage
+        });
+      }
+      if (!resolvedTranscript && options.transcribe && typeof this.mediaTools.extractAudio === 'function') {
+        const extracted = await this.mediaTools.extractAudio(resolved.mediaInput, { storage: resolved.storage });
+        resolvedTranscript = await this.transcriptPipeline.transcribeBuffer(extracted.audioBuffer, {
+          mediaAssetId: assetId || project.sourceMediaId,
+          provider: options.provider || 'whisper-cpp',
+          language: options.language || 'auto',
+          durationSec: project.sourceDurationSec
+        });
+      }
+    }
+
+    const analysis = analyzeRoughCutIntelligence({
+      projectId: project.id,
+      transcript: resolvedTranscript,
+      silenceRanges: resolvedSilence,
+      sceneChanges: resolvedScenes,
+      audioMetrics,
+      sourceDurationSec: project.sourceDurationSec,
+      options
+    });
+
+    project.transcript = analysis.transcript;
+    project.suggestions = analysis.suggestions;
+    project.categoryCounts = analysis.categoryCounts;
+    project.status = 'intelligence_analyzed';
+    project.undoStack = [];
+    project.redoStack = [];
+
+    await this._persistProject(userId, project);
+    return project;
+  }
+
+  /**
+   * Reviews a specific suggestion (accept, reject, or adjust start/end times) with Undo/Redo support.
+   */
+  async reviewSuggestion(userId, roughCutId, suggestionId, { reviewStatus, adjustedStartSec, adjustedEndSec }) {
+    if (!REVIEW_STATUSES.includes(reviewStatus)) {
+      throw new ValidationError(`Invalid reviewStatus "${reviewStatus}".`);
+    }
+
+    const project = await this.getOwnedProject(userId, roughCutId);
+    const sug = (project.suggestions || []).find(s => s.suggestionId === suggestionId);
+    if (!sug) throw new NotFoundError(`Suggestion "${suggestionId}" not found.`);
+
+    const prevSnapshot = {
+      suggestionId,
+      prevStatus: sug.reviewStatus,
+      prevAdjustedStartSec: sug.adjustedStartSec,
+      prevAdjustedEndSec: sug.adjustedEndSec
+    };
+
+    if (reviewStatus === 'adjusted') {
+      const aStart = Number(adjustedStartSec);
+      const aEnd = Number(adjustedEndSec);
+      if (Number.isNaN(aStart) || Number.isNaN(aEnd) || aStart < 0 || aEnd <= aStart || aEnd > project.sourceDurationSec) {
+        throw new ValidationError('Invalid adjustedStartSec/adjustedEndSec bounds.');
+      }
+      sug.adjustedStartSec = Math.round(aStart * 1000) / 1000;
+      sug.adjustedEndSec = Math.round(aEnd * 1000) / 1000;
+    }
+
+    sug.reviewStatus = reviewStatus;
+    sug.reviewedAt = new Date().toISOString();
+
+    const words = project.transcript?.words || [];
+    const eff = getEffectiveCutRange(sug);
+    const qualityWarnings = sug.suggestedAction === 'cut'
+      ? checkCutBoundaryQuality(eff.startSec, eff.endSec, words.filter(w => w.startSec >= eff.endSec || w.endSec <= eff.startSec))
+      : [];
+    sug.cutQualityWarning = qualityWarnings.length > 0 ? qualityWarnings[0] : sug.cutQualityWarning;
+
+    project.undoStack.push({
+      type: 'review_batch',
+      changes: [{
+        ...prevSnapshot,
+        nextStatus: sug.reviewStatus,
+        nextAdjustedStartSec: sug.adjustedStartSec,
+        nextAdjustedEndSec: sug.adjustedEndSec
+      }]
+    });
+    project.redoStack = [];
+
+    await this._persistProject(userId, project);
+    return {
+      suggestion: sug,
+      keepRanges: computeKeepRanges(project.sourceDurationSec, project.suggestions),
+      editedDurationSec: this.calculateEditedDuration(project)
+    };
+  }
+
+  /**
+   * Bulk review suggestions by analysisType category (e.g. accept all filler_disfluency), undoable as a single op.
+   */
+  async bulkReviewByCategory(userId, roughCutId, { analysisType, reviewStatus }) {
+    if (!['accepted', 'rejected', 'pending'].includes(reviewStatus)) {
+      throw new ValidationError(`Bulk reviewStatus must be accepted, rejected, or pending.`);
+    }
+    const project = await this.getOwnedProject(userId, roughCutId);
+    const changes = [];
+    for (const s of project.suggestions || []) {
+      if (s.analysisType === analysisType) {
+        changes.push({
+          suggestionId: s.suggestionId,
+          prevStatus: s.reviewStatus,
+          prevAdjustedStartSec: s.adjustedStartSec,
+          prevAdjustedEndSec: s.adjustedEndSec,
+          nextStatus: reviewStatus,
+          nextAdjustedStartSec: s.adjustedStartSec,
+          nextAdjustedEndSec: s.adjustedEndSec
+        });
+        s.reviewStatus = reviewStatus;
+        s.reviewedAt = new Date().toISOString();
+      }
+    }
+
+    if (changes.length > 0) {
+      project.undoStack.push({ type: 'review_batch', changes });
+      project.redoStack = [];
+      await this._persistProject(userId, project);
+    }
+
+    return {
+      updatedCount: changes.length,
+      keepRanges: computeKeepRanges(project.sourceDurationSec, project.suggestions),
+      editedDurationSec: this.calculateEditedDuration(project)
+    };
+  }
+
+  async undo(userId, roughCutId) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    const op = project.undoStack.pop();
+    if (!op) return { undone: false, editedDurationSec: this.calculateEditedDuration(project) };
+
+    for (const ch of op.changes) {
+      const sug = (project.suggestions || []).find(s => s.suggestionId === ch.suggestionId);
+      if (sug) {
+        sug.reviewStatus = ch.prevStatus;
+        sug.adjustedStartSec = ch.prevAdjustedStartSec;
+        sug.adjustedEndSec = ch.prevAdjustedEndSec;
+      }
+    }
+    project.redoStack.push(op);
+    await this._persistProject(userId, project);
+    return {
+      undone: true,
+      keepRanges: computeKeepRanges(project.sourceDurationSec, project.suggestions),
+      editedDurationSec: this.calculateEditedDuration(project),
+      suggestions: project.suggestions
+    };
+  }
+
+  async redo(userId, roughCutId) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    const op = project.redoStack.pop();
+    if (!op) return { redone: false, editedDurationSec: this.calculateEditedDuration(project) };
+
+    for (const ch of op.changes) {
+      const sug = (project.suggestions || []).find(s => s.suggestionId === ch.suggestionId);
+      if (sug) {
+        sug.reviewStatus = ch.nextStatus;
+        sug.adjustedStartSec = ch.nextAdjustedStartSec;
+        sug.adjustedEndSec = ch.nextAdjustedEndSec;
+      }
+    }
+    project.undoStack.push(op);
+    await this._persistProject(userId, project);
+    return {
+      redone: true,
+      keepRanges: computeKeepRanges(project.sourceDurationSec, project.suggestions),
+      editedDurationSec: this.calculateEditedDuration(project),
+      suggestions: project.suggestions
+    };
+  }
+
+  /**
+   * Reviews a legacy silence cut (backwards-compatible endpoint).
    */
   async reviewCut(userId, roughCutId, cutId, { accepted }) {
     if (typeof accepted !== 'boolean') {
@@ -314,20 +535,9 @@ class RoughCutStudioService {
 
     cut.accepted = accepted;
     cut.reviewedAt = new Date().toISOString();
-    project.updatedAt = new Date().toISOString();
-    this.roughCutProjects.set(project.id, project);
+    project.status = 'reviewed';
 
-    if (this.projectRepo && typeof this.projectRepo.updateOwnedProject === 'function') {
-      await this.projectRepo.updateOwnedProject(userId, project.id, {
-        editorState: {
-          workflowType: 'rough_cut',
-          sourceMediaId: project.sourceMediaId,
-          sourceDurationSec: project.sourceDurationSec,
-          status: 'reviewed',
-          proposedCuts: project.proposedCuts
-        }
-      });
-    }
+    await this._persistProject(userId, project);
 
     return {
       cutId,
@@ -338,40 +548,111 @@ class RoughCutStudioService {
   }
 
   /**
-   * Calculates the resulting video duration using interval union merge.
-   * Prevents double-counting overlapping or duplicate cut ranges.
+   * Computes surviving duration combining legacy accepted proposedCuts + accepted/adjusted cut suggestions.
    */
   calculateEditedDuration(project) {
-    const acceptedCuts = (project.proposedCuts || [])
+    const acceptedSuggestions = (project.suggestions || [])
+      .filter(s => (s.reviewStatus === 'accepted' || s.reviewStatus === 'adjusted') && s.suggestedAction === 'cut')
+      .map(s => getEffectiveCutRange(s));
+
+    const acceptedLegacyCuts = (project.proposedCuts || [])
       .filter(c => c.accepted)
+      .map(c => ({ startSec: Number(c.startSec) || 0, endSec: Number(c.endSec) || 0 }));
+
+    const allCuts = [...acceptedSuggestions, ...acceptedLegacyCuts]
       .map(c => ({
-        start: Math.max(0, Number(c.startSec) || 0),
-        end: Math.min(project.sourceDurationSec, Number(c.endSec) || 0)
+        start: Math.max(0, c.startSec),
+        end: Math.min(project.sourceDurationSec, c.endSec)
       }))
       .filter(c => c.end > c.start)
       .sort((a, b) => a.start - b.start);
 
-    if (acceptedCuts.length === 0) {
-      return project.sourceDurationSec;
-    }
+    if (allCuts.length === 0) return project.sourceDurationSec;
 
     const merged = [];
-    let current = { start: acceptedCuts[0].start, end: acceptedCuts[0].end };
-
-    for (let i = 1; i < acceptedCuts.length; i++) {
-      const next = acceptedCuts[i];
-      if (next.start <= current.end) {
-        current.end = Math.max(current.end, next.end);
+    let current = { start: allCuts[0].start, end: allCuts[0].end };
+    for (let i = 1; i < allCuts.length; i++) {
+      if (allCuts[i].start <= current.end) {
+        current.end = Math.max(current.end, allCuts[i].end);
       } else {
         merged.push(current);
-        current = { start: next.start, end: next.end };
+        current = { start: allCuts[i].start, end: allCuts[i].end };
       }
     }
     merged.push(current);
 
     const totalCutSec = merged.reduce((sum, int) => sum + (int.end - int.start), 0);
-    const editedDuration = Math.max(0, project.sourceDurationSec - totalCutSec);
-    return Math.round(editedDuration * 1000) / 1000;
+    return Math.round(Math.max(0, project.sourceDurationSec - totalCutSec) * 1000) / 1000;
+  }
+
+  /**
+   * Computes keepRanges, OTIO timeline JSON, cut-quality warnings, and remapped captions.
+   */
+  async getTimelinePlan(userId, roughCutId, { sourceCaptions = [] } = {}) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    // Merge suggestion cuts + legacy cuts cleanly into fake suggestion objects for computeKeepRanges
+    const combinedCutSuggestions = [
+      ...(project.suggestions || []),
+      ...(project.proposedCuts || [])
+        .filter(c => c.accepted)
+        .map(c => ({
+          suggestedAction: 'cut',
+          reviewStatus: 'accepted',
+          sourceStartSec: c.startSec,
+          sourceEndSec: c.endSec
+        }))
+    ];
+
+    const keepRanges = computeKeepRanges(project.sourceDurationSec, combinedCutSuggestions);
+    const editedDurationSec = Math.round(keepRanges.reduce((s, r) => s + r.durationSec, 0) * 1000) / 1000;
+    const warnings = (project.suggestions || [])
+      .filter(s => (s.reviewStatus === 'accepted' || s.reviewStatus === 'adjusted') && s.cutQualityWarning)
+      .map(s => ({ suggestionId: s.suggestionId, ...s.cutQualityWarning }));
+
+    const remappedCaptions = remapCaptionsToEditedTimeline(sourceCaptions, keepRanges);
+    const otioTimeline = NleBridgeService.exportOtioTimeline(project, keepRanges);
+
+    return {
+      roughCutId: project.id,
+      sourceDurationSec: project.sourceDurationSec,
+      editedDurationSec,
+      keepRanges,
+      cutQualityWarnings: warnings,
+      remappedCaptions,
+      otioTimeline
+    };
+  }
+
+  /**
+   * Renders an actual playable MP4 file from accepted rough-cut keepRanges using FFmpeg.
+   */
+  async renderEditedVideo(userId, roughCutId, sourceSpec, options = {}) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    if (!this.mediaTools || typeof this.mediaTools.renderRoughCut !== 'function') {
+      throw new ValidationError('FFmpeg renderRoughCut pipeline is not configured.');
+    }
+
+    const plan = await this.getTimelinePlan(userId, roughCutId);
+    if (plan.keepRanges.length === 0) {
+      throw new ValidationError('Cannot render video: all segments have been cut (zero keep ranges).');
+    }
+
+    const resolved = await this._resolveOwnedMediaSpec(userId, project, sourceSpec);
+    const renderOut = await this.mediaTools.renderRoughCut(resolved.mediaInput, plan.keepRanges, {
+      ...options,
+      storage: resolved.storage
+    });
+
+    project.lastRenderMeta = {
+      renderedAt: new Date().toISOString(),
+      durationSec: renderOut.durationSec,
+      expectedDurationSec: renderOut.expectedDurationSec,
+      sizeBytes: renderOut.sizeBytes,
+      keepRangesCount: plan.keepRanges.length
+    };
+    await this._persistProject(userId, project);
+
+    return renderOut;
   }
 
   /**
@@ -380,7 +661,22 @@ class RoughCutStudioService {
    */
   async generateEdl(userId, roughCutId) {
     const project = await this.getOwnedProject(userId, roughCutId);
-    const acceptedCuts = (project.proposedCuts || []).filter(c => c.accepted);
+
+    const acceptedSugCuts = (project.suggestions || [])
+      .filter(s => (s.reviewStatus === 'accepted' || s.reviewStatus === 'adjusted') && s.suggestedAction === 'cut')
+      .map(s => {
+        const eff = getEffectiveCutRange(s);
+        return {
+          cutId: s.suggestionId,
+          startSec: eff.startSec,
+          endSec: eff.endSec,
+          durationSec: Math.round((eff.endSec - eff.startSec) * 1000) / 1000,
+          reason: `${s.analysisType}: ${s.reason}`
+        };
+      });
+
+    const acceptedLegacy = (project.proposedCuts || []).filter(c => c.accepted);
+    const acceptedCuts = [...acceptedSugCuts, ...acceptedLegacy];
 
     return {
       edlType: 'CMX_3600_EDL',
@@ -388,7 +684,7 @@ class RoughCutStudioService {
       title: project.title,
       sourceDurationSec: project.sourceDurationSec,
       editedDurationSec: this.calculateEditedDuration(project),
-      totalCuts: project.proposedCuts.length,
+      totalCuts: (project.proposedCuts?.length || 0) + (project.suggestions?.filter(s => s.suggestedAction === 'cut').length || 0),
       appliedCutsCount: acceptedCuts.length,
       cuts: acceptedCuts.map((c, i) => ({
         eventNumber: i + 1,
@@ -404,33 +700,39 @@ class RoughCutStudioService {
   }
 
   /**
-   * Explicit user action: Creates a NEW Caption Studio project from the edited result.
-   * Does NOT alter or merge the rough cut project.
+   * Explicit user action: Creates a NEW Caption Studio project from the edited result
+   * and remaps captions onto the edited timeline without mutating the rough cut project.
    */
-  async promoteToCaptionStudioProject(userId, roughCutId, { newTitle } = {}) {
+  async promoteToCaptionStudioProject(userId, roughCutId, { newTitle, sourceCaptions = [] } = {}) {
     const roughProject = await this.getOwnedProject(userId, roughCutId);
     if (!this.projectRepo) {
       throw new Error('Project repository is required for promotion.');
     }
 
+    const plan = await this.getTimelinePlan(userId, roughCutId, { sourceCaptions });
     const title = newTitle || `${roughProject.title} (Captions)`;
-    const editedDurationSec = this.calculateEditedDuration(roughProject);
 
     const captionProject = await this.projectRepo.createProject(userId, {
       title,
-      language: 'auto',
+      language: roughProject.transcript?.language || 'auto',
       editorState: {
         workflowType: 'caption_studio',
         originRoughCutId: roughProject.id,
-        durationSec: editedDurationSec,
+        durationSec: plan.editedDurationSec,
+        keepRanges: plan.keepRanges,
         isRoughCutPromotion: true
       }
     });
 
+    if (plan.remappedCaptions.length > 0 && typeof this.projectRepo.saveTranscript === 'function') {
+      await this.projectRepo.saveTranscript(userId, captionProject.id, plan.remappedCaptions);
+    }
+
     return {
       promoted: true,
       captionProject,
-      sourceRoughCutId: roughProject.id
+      sourceRoughCutId: roughProject.id,
+      remappedCaptions: plan.remappedCaptions
     };
   }
 }
@@ -440,8 +742,6 @@ class RoughCutStudioService {
 class NleBridgeService {
   /**
    * Formats caption cues into standard NLE caption interchange formats (SRT, VTT, FCPXML, Premiere Marker CSV).
-   * Strictly rejects CMX 3600 EDL so caption cues cannot enter rough-cut EDL formatters.
-   * NOTE: These are standard text interchange files, NOT proprietary desktop plugins.
    */
   static exportCaptions(format, captions = [], options = {}) {
     if (!Array.isArray(captions)) {
@@ -474,18 +774,75 @@ class NleBridgeService {
     }
   }
 
-  /**
-   * Strict alias for caption export only (never routes to CMX 3600 EDL).
-   */
   static formatCaptions(format, captions = [], options = {}) {
     return NleBridgeService.exportCaptions(format, captions, options);
   }
 
-  /**
-   * Generates CMX 3600 EDL strictly representing accepted Rough Cut edit decisions.
-   */
   static exportEdl(cuts = [], options = {}) {
     return NleBridgeService.toCmx3600Edl(cuts, options);
+  }
+
+  /**
+   * Generates an OpenTimelineIO (Apache-2.0 schema) JSON timeline from surviving keepRanges
+   * and topic/scene markers without embedding raw media bytes.
+   */
+  static exportOtioTimeline(roughCutProject, keepRanges = [], options = {}) {
+    const fps = Number(options.fps) || 30;
+    const toRational = (sec) => ({
+      OTIO_SCHEMA: 'RationalTime.1',
+      rate: fps,
+      value: Math.round((Number(sec) || 0) * fps)
+    });
+
+    const markers = (roughCutProject.suggestions || [])
+      .filter(s => s.analysisType === 'topic_scene')
+      .map(s => ({
+        OTIO_SCHEMA: 'Marker.2',
+        name: s.originalText,
+        color: 'CYAN',
+        marked_range: {
+          OTIO_SCHEMA: 'TimeRange.1',
+          start_time: toRational(s.sourceStartSec),
+          duration: toRational(Math.max(0.1, s.sourceEndSec - s.sourceStartSec))
+        },
+        metadata: { reason: s.reason }
+      }));
+
+    const children = keepRanges.map((r, i) => ({
+      OTIO_SCHEMA: 'Clip.2',
+      name: `${roughCutProject.title || 'Source'}_Keep_${i + 1}`,
+      media_reference: {
+        OTIO_SCHEMA: 'MissingReference.1',
+        available_range: {
+          OTIO_SCHEMA: 'TimeRange.1',
+          start_time: toRational(0),
+          duration: toRational(roughCutProject.sourceDurationSec)
+        }
+      },
+      source_range: {
+        OTIO_SCHEMA: 'TimeRange.1',
+        start_time: toRational(r.startSec),
+        duration: toRational(r.durationSec)
+      }
+    }));
+
+    return {
+      OTIO_SCHEMA: 'Timeline.1',
+      name: roughCutProject.title || 'Gana Rough Cut',
+      tracks: {
+        OTIO_SCHEMA: 'Stack.1',
+        name: 'tracks',
+        children: [
+          {
+            OTIO_SCHEMA: 'Track.1',
+            name: 'Video Main',
+            kind: 'Video',
+            markers,
+            children
+          }
+        ]
+      }
+    };
   }
 
   static toSrt(captions) {
@@ -500,7 +857,7 @@ class NleBridgeService {
 
     return captions.map((c, i) => {
       const text = c.text || c.content || '';
-      return `${i + 1}\n${formatTime(c.startSec || c.start)} --> ${formatTime(c.endSec || c.end)}\n${text}\n`;
+      return `${i + 1}\n${formatTime(c.startSec ?? c.start)} --> ${formatTime(c.endSec ?? c.end)}\n${text}\n`;
     }).join('\n');
   }
 
@@ -516,21 +873,17 @@ class NleBridgeService {
 
     const cues = captions.map((c, i) => {
       const text = c.text || c.content || '';
-      return `${i + 1}\n${formatTime(c.startSec || c.start)} --> ${formatTime(c.endSec || c.end)}\n${text}`;
+      return `${i + 1}\n${formatTime(c.startSec ?? c.start)} --> ${formatTime(c.endSec ?? c.end)}\n${text}`;
     }).join('\n\n');
 
     return `WEBVTT\n\n${cues}\n`;
   }
 
-  /**
-   * Generates a Premiere Pro Marker CSV.
-   * NOTE: Produces timeline Comment Markers (CSV), NOT native closed caption tracks.
-   */
   static toPremiereMarkerCsv(captions) {
     const header = 'Marker Name,Description,In,Out,Duration,Marker Type';
     const rows = captions.map((c, i) => {
-      const inSec = (Number(c.startSec || c.start) || 0).toFixed(3);
-      const outSec = (Number(c.endSec || c.end) || 0).toFixed(3);
+      const inSec = (Number(c.startSec ?? c.start) || 0).toFixed(3);
+      const outSec = (Number(c.endSec ?? c.end) || 0).toFixed(3);
       const dur = (outSec - inSec).toFixed(3);
       const text = (c.text || c.content || '').replace(/"/g, '""');
       return `"Marker Comment ${i + 1}","${text}",${inSec},${outSec},${dur},Comment`;
@@ -543,8 +896,8 @@ class NleBridgeService {
     const title = (options.title || 'Gana Captions Subtitles').replace(/[<>&'"]/g, '');
 
     const cuesXml = captions.map((c, i) => {
-      const startFrames = Math.round((Number(c.startSec || c.start) || 0) * fps);
-      const durationFrames = Math.max(1, Math.round(((Number(c.endSec || c.end) || 0) - (Number(c.startSec || c.start) || 0)) * fps));
+      const startFrames = Math.round((Number(c.startSec ?? c.start) || 0) * fps);
+      const durationFrames = Math.max(1, Math.round(((Number(c.endSec ?? c.end) || 0) - (Number(c.startSec ?? c.start) || 0)) * fps));
       const text = (c.text || c.content || '').replace(/[<>&'"]/g, '');
       return `      <title name="Caption ${i + 1}" offset="${startFrames}/${fps}s" duration="${durationFrames}/${fps}s" start="0s">\n` +
              `        <text>${text}</text>\n` +

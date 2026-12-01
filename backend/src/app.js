@@ -56,7 +56,8 @@ function createBackendApp(deps = {}) {
   const roughCutService = deps.roughCutService || new RoughCutStudioService({
     projectRepo,
     mediaTools: deps.mediaTools,
-    storage
+    storage,
+    providerRegistry
   });
   const maxBodyBytes = (config?.maxUploadSizeMb || 200) * 1024 * 1024;
   let shuttingDown = false;
@@ -540,6 +541,94 @@ function createBackendApp(deps = {}) {
         const body = await readJsonBody(req, { maxBytes: 128 * 1024 });
         const project = await roughCutService.detectSilenceCuts(user.id, body.roughCutId, body.silenceRanges);
         return sendJson(res, 200, { success: true, project });
+      }
+
+      if (pathname === '/api/rough-cut/analyze-intelligence' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 512 * 1024 });
+        if (body.mediaInput !== undefined || body.filePath !== undefined || body.objectKey !== undefined || body.url !== undefined || body.mediaUrl !== undefined) {
+          throw new ValidationError('Arbitrary client-provided file paths, object keys, and remote URLs are forbidden. Provide an owned assetId or structured transcript.');
+        }
+        const project = await roughCutService.analyzeTranscriptIntelligence(user.id, body.roughCutId, {
+          assetId: body.assetId,
+          transcript: body.transcript,
+          silenceRanges: body.silenceRanges,
+          sceneChanges: body.sceneChanges,
+          audioMetrics: body.audioMetrics,
+          options: body.options
+        });
+        return sendJson(res, 200, { success: true, project });
+      }
+
+      if (pathname === '/api/rough-cut/capabilities' && method === 'GET') {
+        return sendJson(res, 200, {
+          success: true,
+          transcription: roughCutService.transcriptPipeline.getCapabilities()
+        });
+      }
+
+      const roughCutSuggestionMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/suggestions\/([^/]+)\/review$/);
+      if (roughCutSuggestionMatch && method === 'POST') {
+        const roughCutId = decodeURIComponent(roughCutSuggestionMatch[1]);
+        const suggestionId = decodeURIComponent(roughCutSuggestionMatch[2]);
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const result = await roughCutService.reviewSuggestion(user.id, roughCutId, suggestionId, body);
+        return sendJson(res, 200, { success: true, ...result });
+      }
+
+      const roughCutBulkMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/bulk-review$/);
+      if (roughCutBulkMatch && method === 'POST') {
+        const roughCutId = decodeURIComponent(roughCutBulkMatch[1]);
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const result = await roughCutService.bulkReviewByCategory(user.id, roughCutId, body);
+        return sendJson(res, 200, { success: true, ...result });
+      }
+
+      const roughCutUndoMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/undo$/);
+      if (roughCutUndoMatch && method === 'POST') {
+        const roughCutId = decodeURIComponent(roughCutUndoMatch[1]);
+        const result = await roughCutService.undo(user.id, roughCutId);
+        return sendJson(res, 200, { success: true, ...result });
+      }
+
+      const roughCutRedoMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/redo$/);
+      if (roughCutRedoMatch && method === 'POST') {
+        const roughCutId = decodeURIComponent(roughCutRedoMatch[1]);
+        const result = await roughCutService.redo(user.id, roughCutId);
+        return sendJson(res, 200, { success: true, ...result });
+      }
+
+      const roughCutTimelineMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/timeline$/);
+      if (roughCutTimelineMatch && method === 'GET') {
+        const roughCutId = decodeURIComponent(roughCutTimelineMatch[1]);
+        const plan = await roughCutService.getTimelinePlan(user.id, roughCutId);
+        return sendJson(res, 200, { success: true, timeline: plan });
+      }
+
+      const roughCutRenderMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/render$/);
+      if (roughCutRenderMatch && method === 'POST') {
+        const roughCutId = decodeURIComponent(roughCutRenderMatch[1]);
+        const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
+        if (body.mediaInput !== undefined || body.filePath !== undefined || body.objectKey !== undefined || body.url !== undefined || body.mediaUrl !== undefined) {
+          throw new ValidationError('Arbitrary file paths, remote URLs, and object keys are forbidden. Provide an owned assetId.');
+        }
+        const renderOut = await roughCutService.renderEditedVideo(user.id, roughCutId, { assetId: body.assetId }, body.options || {});
+        if (body.responseFormat === 'metadata') {
+          return sendJson(res, 200, {
+            success: true,
+            sizeBytes: renderOut.sizeBytes,
+            durationSec: renderOut.durationSec,
+            expectedDurationSec: renderOut.expectedDurationSec,
+            mimeType: renderOut.mimeType,
+            keepRanges: renderOut.keepRanges
+          });
+        }
+        res.writeHead(200, {
+          'Content-Type': renderOut.mimeType || 'video/mp4',
+          'Content-Length': renderOut.videoBuffer.length,
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'no-store'
+        });
+        return res.end(renderOut.videoBuffer);
       }
 
       const roughCutReviewMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/cuts\/([^/]+)$/);

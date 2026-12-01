@@ -182,7 +182,7 @@ function runCommand(bin, args, options = {}) {
 // ─── Temp File Management Helper ───────────────────────────────────────────────
 
 async function createTempFile(prefix = 'gana-', ext = '.tmp') {
-  const tmpDir = path.join(os.tmpdir(), 'gana-captions');
+  const tmpDir = process.env.GANA_TEMP_DIR || path.join(os.tmpdir(), 'gana-captions');
   await fsp.mkdir(tmpDir, { recursive: true });
   const uniqueName = `${prefix}${crypto.randomUUID()}${ext}`;
   const filePath = path.join(tmpDir, uniqueName);
@@ -613,6 +613,172 @@ async function detectSilence(input, options = {}) {
   }
 }
 
+// ─── Visual Scene Change Detection (FFmpeg select/showinfo) ──────────────────
+
+/**
+ * Detects visual shot/scene boundaries using FFmpeg's `select='gt(scene, threshold)'` filter.
+ * Returns array of scene-change timestamps in seconds.
+ */
+async function detectSceneChanges(input, options = {}) {
+  const {
+    sceneThreshold = 0.35,
+    signal,
+    storage,
+    timeoutMs = 60_000
+  } = options;
+
+  const bins = detectBinaries();
+  let staged = null;
+
+  try {
+    staged = await stageInputToDisk(input, storage);
+    const args = [
+      '-y',
+      '-i', staged.filePath,
+      '-vf', `select='gt(scene,${sceneThreshold})',showinfo`,
+      '-f', 'null',
+      '-'
+    ];
+    const result = await runCommand(bins.ffmpeg, args, { signal, timeoutMs });
+    const stderr = result.stderr || '';
+    const timestamps = [];
+    for (const line of stderr.split(/\r?\n/)) {
+      const m = line.match(/pts_time:\s*([0-9]+(?:\.[0-9]+)?)/);
+      if (m) {
+        timestamps.push(Math.round(parseFloat(m[1]) * 1000) / 1000);
+      }
+    }
+    return timestamps;
+  } finally {
+    if (staged && staged.isTemp) {
+      await safeUnlink(staged.filePath);
+    }
+  }
+}
+
+// ─── Real Rough Cut MP4 Rendering (Keep-Ranges + A/V Sync Concat) ────────────
+
+/**
+ * Renders a real playable MP4 from validated keepRanges using FFmpeg filter_complex.
+ * Synchronizes video and audio streams (or renders audio-only/video-only if source lacks a stream),
+ * applies tiny audio micro-fades at cut boundaries to avoid clicks, probes the rendered file
+ * to guarantee real duration & playability, and cleans up all temp files on every exit path.
+ */
+async function renderRoughCut(input, keepRanges = [], options = {}) {
+  if (!Array.isArray(keepRanges) || keepRanges.length === 0) {
+    throw new ValidationError('At least one non-empty keep range is required to render a rough cut.');
+  }
+
+  for (let i = 0; i < keepRanges.length; i++) {
+    const r = keepRanges[i];
+    if (typeof r.startSec !== 'number' || typeof r.endSec !== 'number' || r.startSec < 0 || r.endSec <= r.startSec) {
+      throw new ValidationError(`Invalid keepRange at index ${i}: startSec=${r.startSec}, endSec=${r.endSec}`);
+    }
+    if (i > 0 && r.startSec < keepRanges[i - 1].endSec - 0.001) {
+      throw new ValidationError(`keepRanges must be sorted and non-overlapping (index ${i}).`);
+    }
+  }
+
+  const bins = detectBinaries();
+  const limits = { ...DEFAULT_LIMITS, ...options.limits };
+  const timeoutMs = options.timeoutMs || limits.renderTimeoutMs;
+  let staged = null;
+  let outMp4Path = null;
+
+  try {
+    staged = await stageInputToDisk(input, options.storage);
+    const probe = await probeMedia(await fsp.readFile(staged.filePath), {
+      timeoutMs: limits.probeTimeoutMs,
+      signal: options.signal
+    });
+
+    if (options.onProgress) await options.onProgress(15);
+
+    const hasVideo = probe.hasVideo;
+    const hasAudio = probe.hasAudio;
+    if (!hasVideo && !hasAudio) {
+      throw new ValidationError('Source media has neither video nor audio streams.');
+    }
+
+    const filterParts = [];
+    const concatInputs = [];
+    const fadeSec = 0.015;
+
+    keepRanges.forEach((seg, idx) => {
+      const s = seg.startSec.toFixed(3);
+      const e = seg.endSec.toFixed(3);
+      const segDur = Math.max(0.05, seg.endSec - seg.startSec);
+
+      if (hasVideo) {
+        filterParts.push(`[0:v]trim=start=${s}:end=${e},setpts=PTS-STARTPTS[v${idx}]`);
+        concatInputs.push(`[v${idx}]`);
+      }
+      if (hasAudio) {
+        const fadeOutStart = Math.max(0, segDur - fadeSec).toFixed(3);
+        const fadeClause = segDur > fadeSec * 3
+          ? `,afade=t=in:st=0:d=${fadeSec},afade=t=out:st=${fadeOutStart}:d=${fadeSec}`
+          : '';
+        filterParts.push(`[0:a]atrim=start=${s}:end=${e},asetpts=PTS-STARTPTS${fadeClause}[a${idx}]`);
+        concatInputs.push(`[a${idx}]`);
+      }
+    });
+
+    const vCount = hasVideo ? 1 : 0;
+    const aCount = hasAudio ? 1 : 0;
+    const outPads = [hasVideo ? '[outv]' : '', hasAudio ? '[outa]' : ''].filter(Boolean).join('');
+    filterParts.push(`${concatInputs.join('')}concat=n=${keepRanges.length}:v=${vCount}:a=${aCount}${outPads}`);
+
+    outMp4Path = await createTempFile('roughcut-', '.mp4');
+    const args = ['-y', '-i', staged.filePath, '-filter_complex', filterParts.join(';')];
+
+    if (hasVideo) {
+      args.push('-map', '[outv]', '-c:v', 'libx264', '-preset', 'fast', '-crf', '23', '-pix_fmt', 'yuv420p');
+    }
+    if (hasAudio) {
+      args.push('-map', '[outa]', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000');
+    }
+    args.push('-movflags', '+faststart', outMp4Path);
+
+    if (options.onProgress) await options.onProgress(40);
+
+    await runCommand(bins.ffmpeg, args, {
+      timeoutMs,
+      signal: options.signal
+    });
+
+    if (options.onProgress) await options.onProgress(85);
+
+    const videoBuffer = await fsp.readFile(outMp4Path);
+    const outProbe = await probeMedia(videoBuffer, {
+      timeoutMs: limits.probeTimeoutMs,
+      signal: options.signal
+    });
+
+    const expectedDurationSec = Math.round(
+      keepRanges.reduce((sum, r) => sum + (r.endSec - r.startSec), 0) * 1000
+    ) / 1000;
+
+    return {
+      videoBuffer,
+      sizeBytes: videoBuffer.length,
+      mimeType: hasVideo ? 'video/mp4' : 'audio/mp4',
+      format: 'mp4',
+      durationSec: outProbe.durationSec,
+      expectedDurationSec,
+      hasVideo: outProbe.hasVideo,
+      hasAudio: outProbe.hasAudio,
+      keepRanges
+    };
+  } finally {
+    if (staged && staged.isTemp) {
+      await safeUnlink(staged.filePath);
+    }
+    if (outMp4Path) {
+      await safeUnlink(outMp4Path);
+    }
+  }
+}
+
 // ─── Module Exports ────────────────────────────────────────────────────────────
 
 module.exports = {
@@ -627,5 +793,7 @@ module.exports = {
   probeMedia,
   extractAudio,
   renderExport,
-  detectSilence
+  detectSilence,
+  detectSceneChanges,
+  renderRoughCut
 };

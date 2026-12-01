@@ -1545,40 +1545,97 @@
 
     <!-- =========================================================================
          INDEPENDENT WORKSPACE 2: AI ROUGH CUT STUDIO
-         Completely isolated from Caption Studio project state until explicit promotion.
+         Transcript-aware & content-aware first-editing system, strictly isolated from Caption Studio.
          ========================================================================= -->
-    <div id="workspaceRoughCut" class="suite-workspace" style="display: none; height: 100%; overflow-y: auto; padding: 28px 24px; background: var(--bg-dark);">
-      <div class="container" style="max-width: 960px;">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+    <div id="workspaceRoughCut" class="suite-workspace" style="display: none; height: 100%; overflow-y: auto; padding: 24px; background: var(--bg-dark);">
+      <div class="container" style="max-width: 1180px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
           <div>
-            <span class="badge badge-purple" style="margin-bottom:8px;">Workflow B • Non-Destructive Rough Cut</span>
-            <h2 style="font-size:1.5rem; margin:0;">✂️ AI Rough Cut Studio</h2>
-            <p style="color:var(--text-secondary); font-size:0.88rem; margin-top:4px;">Analyze local audio/video pauses, accept or reject cuts individually, export CMX 3600 EDL, or promote accepted cuts to a brand-new Caption Studio project.</p>
+            <span class="badge badge-purple" style="margin-bottom:6px;">Workflow B • AI Rough Cut Intelligence</span>
+            <h2 style="font-size:1.45rem; margin:0;">✂️ AI Rough Cut Studio</h2>
+            <p style="color:var(--text-secondary); font-size:0.86rem; margin-top:4px;">Find repeated takes, semantic duplicates, false starts, fillers, pauses, and best takes — review every edit before rendering.</p>
           </div>
-          <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-            📂 Analyze Local Video/Audio
-            <input type="file" id="rcLocalAnalyzeFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.wav,.mp3" style="display:none;">
-          </label>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              📂 Load Local Video/Audio
+              <input type="file" id="rcLocalAnalyzeFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.wav,.mp3" style="display:none;">
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm" id="rcCancelAnalysisBtn" style="display:none;">✕ Cancel Analysis</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="rcUndoBtn" disabled title="Undo last review decision">↩ Undo</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="rcRedoBtn" disabled title="Redo review decision">↪ Redo</button>
+          </div>
         </div>
 
         <div id="rcBackendStatusNotice" style="padding:10px 14px; border-radius:8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.28); color:#bae6fd; font-size:0.82rem; margin-bottom:16px;">
-          Local Browser Silence Detection is active (zero upload required). Server-side FFmpeg silence analysis &amp; BYOS cloud OAuth sources await Gana user authentication (deferred).
+          Local Browser Audio &amp; Transcript Intelligence is active. Server-side whisper.cpp / FFmpeg MP4 rendering requires configured backend capabilities (no fake transcript or cloud uploads).
         </div>
 
-        <div id="rcProjectSummary" style="padding:14px 16px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); font-size:0.9rem; margin-bottom:16px;">
-          Select a local video/audio file to run browser PCM silence detection, or create a manual rough cut timeline.
+        <div id="rcProjectSummary" style="padding:12px 16px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); font-size:0.88rem; margin-bottom:16px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+          <span>Load a local video/audio file or paste/import a timed transcript (SRT/JSON) to analyze mistakes &amp; retakes.</span>
+          <span id="rcDurationStats" style="font-weight:700; color:var(--accent-cyan);">Original: 0.00s • Edited: 0.00s</span>
         </div>
 
-        <div id="rcCutsList" style="margin-bottom:20px;">
-          <div style="color:var(--text-muted); font-size:0.86rem;">No Rough Cut project loaded yet.</div>
+        <div style="display:grid; grid-template-columns: 1.05fr 1fr; gap:16px; margin-bottom:16px;">
+          <!-- Left Column: Video Preview + Visual Timeline + Transcript Panel -->
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong style="font-size:0.85rem;">🎬 Before / After Preview</strong>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="btn btn-secondary btn-sm active" id="rcPreviewModeBeforeBtn">Original (Before)</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="rcPreviewModeAfterBtn">Edited (Skip Cuts)</button>
+                </div>
+              </div>
+              <video id="rcVideoPlayer" controls style="width:100%; max-height:240px; border-radius:8px; background:#000;"></video>
+              <div id="rcTimelineVisualBar" style="margin-top:10px; height:28px; background:rgba(255,255,255,0.06); border-radius:6px; position:relative; overflow:hidden; display:flex;" title="Green = Keep, Red = Cut"></div>
+            </div>
+
+            <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                <strong style="font-size:0.85rem;">📝 Clickable Transcript &amp; Import</strong>
+                <button type="button" class="btn btn-secondary btn-sm" id="rcRunTranscriptAnalysisBtn">🧠 Run Intelligence</button>
+              </div>
+              <textarea id="rcTranscriptImportInput" class="form-input" style="height:70px; font-size:0.78rem; margin-bottom:8px;" placeholder="Optional: Paste SRT or timestamped lines e.g. [0.00-2.50] Today I will explain..."></textarea>
+              <div id="rcTranscriptPanel" style="max-height:210px; overflow-y:auto; padding:8px; border-radius:6px; background:rgba(255,255,255,0.02); font-size:0.84rem; line-height:1.65;">
+                <span style="color:var(--text-muted);">Transcript words and clickable jump-to-time markers will appear here.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Category Tabs + Suggestion Review List -->
+          <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px; display:flex; flex-direction:column;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <strong style="font-size:0.85rem;">💡 Editing Intelligence Suggestions</strong>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn btn-secondary btn-sm" id="rcBulkAcceptCategoryBtn" disabled>✓ Accept Category</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="rcBulkRejectCategoryBtn" disabled>✕ Reject Category</button>
+              </div>
+            </div>
+
+            <div id="rcCategoryTabs" style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px;">
+              <button type="button" class="btn btn-secondary btn-sm active" data-rc-cat="all">All</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="repeated_take">Repeated Takes</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="semantic_repetition">Repeated Ideas</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="false_start">False Starts</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="filler_disfluency">Fillers &amp; Stutters</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="long_pause">Pauses</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="best_take">Best Take</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="topic_scene">Topics &amp; Scenes</button>
+            </div>
+
+            <div id="rcCutsList" style="flex:1; max-height:375px; overflow-y:auto;">
+              <div style="color:var(--text-muted); font-size:0.86rem;">No Rough Cut project loaded yet.</div>
+            </div>
+          </div>
         </div>
 
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px;">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
           <button type="button" class="btn btn-secondary btn-sm" id="rcExportEdlBtn" disabled>📄 Export CMX 3600 EDL</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="rcExportOtioBtn" disabled>🎞️ Export OpenTimelineIO (.otio)</button>
           <button type="button" class="btn btn-primary btn-sm" id="rcPromoteBtn" disabled>✨ Promote to New Caption Project</button>
         </div>
 
-        <textarea id="rcEdlPreview" class="form-input" readonly style="height:140px; font-family:monospace; font-size:0.78rem;" placeholder="CMX 3600 EDL preview from accepted rough-cut decisions will appear here..."></textarea>
+        <textarea id="rcEdlPreview" class="form-input" readonly style="height:120px; font-family:monospace; font-size:0.76rem;" placeholder="CMX 3600 EDL / OpenTimelineIO preview from accepted rough-cut decisions will appear here..."></textarea>
       </div>
     </div>
 

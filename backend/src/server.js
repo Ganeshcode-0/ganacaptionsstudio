@@ -203,7 +203,7 @@ const rateLimiter = createRateLimiter({
 // ─── 11. Assemble Application ────────────────────────────────────────────────
 
 const byosManager = new ByosProviderManager({ config: config.byos });
-const roughCutService = new RoughCutStudioService({ projectRepo, mediaTools, storage });
+const roughCutService = new RoughCutStudioService({ projectRepo, mediaTools, storage, providerRegistry });
 
 const { handleRequest, beginShutdown } = createBackendApp({
   config,

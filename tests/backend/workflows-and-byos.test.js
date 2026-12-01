@@ -614,28 +614,36 @@ test('Rough Cut HTTP Security: rejects arbitrary file paths, remote URLs, raw ob
     assert.strictEqual((await localRes.json()).error.code, 'LOCAL_FIRST_SOURCE_UNAVAILABLE_ON_SERVER');
 
     // 7. Owned R2 asset runs real FFmpeg silencedetect and cleans up temp staging file
-    const tempDirPath = path.join(os.tmpdir(), 'gana-captions');
-    const beforeFiles = fs.existsSync(tempDirPath) ? await fsp.readdir(tempDirPath) : [];
+    const prevTmpEnv = process.env.GANA_TEMP_DIR;
+    const tempDirPath = path.join(os.tmpdir(), `gana-captions-byos-${process.pid}`);
+    process.env.GANA_TEMP_DIR = tempDirPath;
+    try {
+      const beforeFiles = fs.existsSync(tempDirPath) ? await fsp.readdir(tempDirPath) : [];
 
-    const okAnalyzeRes = await fetch(`${srv.baseUrl}/api/rough-cut/analyze`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        roughCutId: rcA.id,
-        assetId: r2AssetA.id,
-        options: { minDurationSec: 0.5, noiseThresholdDb: -30 }
-      })
-    });
-    assert.strictEqual(okAnalyzeRes.status, 200);
-    const okAnalyzeBody = await okAnalyzeRes.json();
-    assert.ok(okAnalyzeBody.project.proposedCuts.length >= 1);
-    const cut = okAnalyzeBody.project.proposedCuts[0];
-    assert.strictEqual(cut.accepted, false);
-    assert.ok(Math.abs(cut.startSec - 1.0) < 0.25);
-    assert.ok(Math.abs(cut.endSec - 2.0) < 0.25);
+      const okAnalyzeRes = await fetch(`${srv.baseUrl}/api/rough-cut/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roughCutId: rcA.id,
+          assetId: r2AssetA.id,
+          options: { minDurationSec: 0.5, noiseThresholdDb: -30 }
+        })
+      });
+      assert.strictEqual(okAnalyzeRes.status, 200);
+      const okAnalyzeBody = await okAnalyzeRes.json();
+      assert.ok(okAnalyzeBody.project.proposedCuts.length >= 1);
+      const cut = okAnalyzeBody.project.proposedCuts[0];
+      assert.strictEqual(cut.accepted, false);
+      assert.ok(Math.abs(cut.startSec - 1.0) < 0.25);
+      assert.ok(Math.abs(cut.endSec - 2.0) < 0.25);
 
-    const afterFiles = fs.existsSync(tempDirPath) ? await fsp.readdir(tempDirPath) : [];
-    assert.strictEqual(afterFiles.length, beforeFiles.length, 'Temporary FFmpeg staging files must be deleted after execution');
+      const afterFiles = fs.existsSync(tempDirPath) ? await fsp.readdir(tempDirPath) : [];
+      assert.strictEqual(afterFiles.length, beforeFiles.length, 'Temporary FFmpeg staging files must be deleted after execution');
+    } finally {
+      if (prevTmpEnv === undefined) delete process.env.GANA_TEMP_DIR;
+      else process.env.GANA_TEMP_DIR = prevTmpEnv;
+      await fsp.rm(tempDirPath, { recursive: true, force: true }).catch(() => {});
+    }
   } finally {
     await srv.close();
   }

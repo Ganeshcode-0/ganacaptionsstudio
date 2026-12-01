@@ -17,7 +17,8 @@ const {
   RoughCutWorkspaceController,
   NleBridgeWorkspaceController,
   calculateIntervalUnionDuration,
-  detectPcmSilenceRanges
+  detectPcmSilenceRanges,
+  parseTimedTranscriptText
 } = require(path.join(rootDir, 'js', 'workflows-ui.js'));
 
 function createMockStorage() {
@@ -110,4 +111,81 @@ test('Frontend NleBridgeWorkspaceController: formats caption interchange only an
     () => nle.formatCaptionInterchange('cmx3600_edl', cues),
     /not a caption export format/
   );
+});
+
+test('Frontend RoughCut Intelligence UI: parses SRT/timed scripts, detects retakes/false starts/fillers, supports bulk review + undo/redo + OTIO + remapped promotion', async () => {
+  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  for (const id of [
+    'rcVideoPlayer', 'rcPreviewModeBeforeBtn', 'rcPreviewModeAfterBtn',
+    'rcTimelineVisualBar', 'rcTranscriptImportInput', 'rcRunTranscriptAnalysisBtn',
+    'rcTranscriptPanel', 'rcCategoryTabs', 'rcBulkAcceptCategoryBtn',
+    'rcBulkRejectCategoryBtn', 'rcUndoBtn', 'rcRedoBtn', 'rcExportOtioBtn'
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `Missing Rough Cut intelligence DOM element #${id}`);
+  }
+
+  const srtScript = [
+    '1',
+    '00:00:00,000 --> 00:00:02,000',
+    'Today I will explain captions.',
+    '',
+    '2',
+    '00:00:02,200 --> 00:00:04,500',
+    'Today I will explain captions clearly in Gana.',
+    '',
+    '3',
+    '00:00:05,000 --> 00:00:07,200',
+    'Um, first open the... actually go to Settings.',
+    '',
+    '4',
+    '00:00:09,000 --> 00:00:11,000',
+    'నమస్కారం now export your file.'
+  ].join('\n');
+
+  const parsed = parseTimedTranscriptText(srtScript);
+  assert.strictEqual(parsed.sentences.length, 4);
+  assert.ok(parsed.words.some(w => w.text.includes('నమస్కారం')));
+
+  const storage = createMockStorage();
+  const rc = new RoughCutWorkspaceController({ storage });
+  const proj = rc.createProject({ title: 'AI Intelligence Take', sourceDurationSec: 11.5, sourceFileName: 'take.mp4' });
+  rc.runTranscriptIntelligence(proj.id, srtScript);
+
+  const active = rc.getActiveProject();
+  assert.ok(active.suggestions.some(s => s.analysisType === 'repeated_take'));
+  assert.ok(active.suggestions.some(s => s.analysisType === 'false_start'));
+  assert.ok(active.suggestions.some(s => s.analysisType === 'filler_disfluency'));
+  assert.ok(active.suggestions.some(s => s.analysisType === 'long_pause'));
+
+  // Bulk accept repeated takes -> shorter duration
+  const bulk = rc.bulkReviewByCategory(proj.id, 'repeated_take', 'accepted');
+  assert.ok(bulk.updatedCount >= 1);
+  assert.ok(bulk.editedDurationSec < 11.5);
+
+  // Undo restores original duration; Redo reapplies
+  const undone = rc.undo(proj.id);
+  assert.strictEqual(undone.undone, true);
+  assert.strictEqual(undone.editedDurationSec, 11.5);
+
+  const redone = rc.redo(proj.id);
+  assert.strictEqual(redone.redone, true);
+  assert.ok(redone.editedDurationSec < 11.5);
+
+  // OpenTimelineIO export structure valid
+  const otio = rc.generateOtioTimeline(proj.id, 30);
+  assert.strictEqual(otio.OTIO_SCHEMA, 'Timeline.1');
+  assert.ok(otio.tracks.children[0].children.length >= 1);
+
+  // Promote with source captions -> later Telugu caption shifts left cleanly
+  const mockAppStore = {
+    async createProject(input) {
+      return { id: 'cap_promoted_2', ...input };
+    }
+  };
+  const promoted = await rc.promoteToCaptionStudio(proj.id, mockAppStore, {
+    sourceCaptions: [{ id: 'c_last', startSec: 9.0, endSec: 11.0, text: 'నమస్కారం now export your file.' }]
+  });
+  assert.strictEqual(promoted.id, 'cap_promoted_2');
+  assert.strictEqual(promoted.captions.length, 1);
+  assert.ok(promoted.captions[0].startSec < 9.0);
 });

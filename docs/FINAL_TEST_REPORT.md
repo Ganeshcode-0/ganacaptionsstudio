@@ -1,6 +1,6 @@
 # Gana Captions Studio — Final Test & Verification Report
 
-## 1. Test Suite Summary (Round 3 Verification)
+## 1. Test Suite Summary (AI Rough Cut Intelligence Branch Verification)
 - **Exact Syntax Check Command**:
   ```bash
   npm.cmd run syntax-check
@@ -8,17 +8,29 @@
   - **Exit Code**: `0`
 - **Exact Test Execution Command**:
   ```bash
-  node --test tests/backend/*.test.js tests/backend/runtime/*.test.js tests/frontend/*.test.js
+  npm.cmd test
+  # Equivalent: node --test tests/backend/*.test.js tests/backend/runtime/*.test.js tests/frontend/*.test.js
   ```
 - **Exit Code**: `0`
-- **Total Tests**: `90`
-- **Passed**: `90`
+- **Total Tests**: `100`
+- **Passed**: `100`
 - **Failed**: `0`
 - **Cancelled**: `0`
 - **Skipped**: `0`
 - **Binary Environment**:
   - `ffmpeg.exe` version N-127043-g5a54fcf75e-20260930 (Real execution verified)
   - `ffprobe.exe` version N-127043-g5a54fcf75e-20260930 (Real execution verified)
+
+### New AI Rough Cut Intelligence & MP4 Render Coverage (`tests/backend/roughcut-intelligence.test.js` & `tests/frontend/workflows-ui.test.js`)
+- Repeated takes (exact + near-exact immediate retakes) & Best Take recommendation without fake visual scoring.
+- Semantic repetition marked `review_duplicate` (never auto-cut) while preserving explicit recap phrases.
+- False starts & self-corrections cleanly split while preserving valid short standalone replies (`"Yes."`, `"Exactly."`).
+- Accidental stutters (`"the the"`) flagged while preserving rhetorical emphasis (`"no no no"`, `"very very"`) and meaningful `"like"` (`"I really like..."`, `"looks like rain"`).
+- Multi-speaker diarization boundaries respected; Telugu + Tenglish Unicode vowel marks (`\p{L}\p{M}\p{N}`) preserved cleanly.
+- Speech-aware long pause trimming with breath padding & `<50ms` / invalid timestamp `cutQualityWarning` checks.
+- Bulk category review, Undo/Redo snapshots, OpenTimelineIO (`Timeline.1`) JSON generation, and Caption Studio coordinate remapping.
+- Provider-independent `TranscriptPipeline`: explicit `501 TRANSCRIPTION_UNAVAILABLE` when `whisper.cpp`/keys absent, SHA-256 cache hit/invalidation, and `whisper.cpp` JSON normalization.
+- End-to-End FFmpeg visual scene detection (`detectSceneChanges`) + real playable H.264/AAC MP4 rendering over `POST /api/rough-cut/:id/render`, verified with real `ffprobe`, guaranteed scratch cleanup, and `AbortSignal` cancellation cleanup.
 
 ---
 

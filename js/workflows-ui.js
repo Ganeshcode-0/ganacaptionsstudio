@@ -3,18 +3,758 @@
  *
  * Enforces strict separation across the three creator products:
  *   1. Caption Studio (#workspaceCaptionStudio) — handled by EditorController / appStore
- *   2. AI Rough Cut Studio (#workspaceRoughCut) — isolated local/backend silence cut review + CMX 3600 EDL
+ *   2. AI Rough Cut Studio (#workspaceRoughCut) — transcript-aware & content-aware first-editing system
  *   3. NLE Bridge (#workspaceNleBridge) — read-only caption interchange export (SRT, VTT, FCPXML, Premiere Marker CSV)
  *
  * Security & Honesty Rules:
  *   - Rough Cut state is completely isolated from Caption Studio projects.
  *   - No provider refresh tokens in localStorage.
- *   - No fake connected BYOS accounts or desktop plugin claims.
- *   - Server-side Rough Cut FFmpeg analysis / BYOS OAuth show honest unavailable/deferred state when backend auth is deferred.
+ *   - No fake connected BYOS accounts, fake transcripts, or desktop plugin claims.
+ *   - Local Browser Audio & Transcript Intelligence operates offline/locally; backend FFmpeg/whisper.cpp
+ *     features reflect real server capabilities.
  */
 
 (function initWorkflowsUI(globalScope) {
-  const ROUGH_CUT_STORAGE_KEY = 'gana_rough_cut_projects_v1';
+  const ROUGH_CUT_STORAGE_KEY = 'gana_rough_cut_projects_v2';
+  const WORD_BOUNDARY_GUARD_SEC = 0.05;
+  const MIN_KEEP_SEC = 0.08;
+
+  const STRICT_FILLERS = new Set(['um', 'uh', 'uhh', 'umm', 'erm', 'er', 'ah', 'ahh']);
+  const PRESERVED_EMPHASIS_WORDS = new Set(['no', 'yes', 'very', 'really', 'so', 'go', 'wait', 'please', 'oka', 'ha']);
+  const SHORT_VALID_REPLIES = new Set(['yes', 'no', 'yeah', 'yep', 'nope', 'ok', 'okay', 'sure', 'right', 'fine', 'done', 'అవును', 'కాదు', 'సరే']);
+  const RECAP_MARKERS = [
+    'as i mentioned', 'like i said', 'in summary', 'to summarize', 'to recap',
+    'in conclusion', 'once again', 'remember earlier'
+  ];
+  const SELF_CORRECTION_CUES = ['actually', 'i mean', 'no wait', 'wait no', 'sorry', 'rather', 'let me rephrase'];
+  const FUNCTION_WORDS = new Set([
+    'a', 'an', 'the', 'is', 'am', 'are', 'was', 'were', 'be', 'been', 'being',
+    'to', 'of', 'in', 'on', 'at', 'for', 'with', 'by', 'from', 'as', 'into',
+    'and', 'or', 'but', 'if', 'then', 'so', 'that', 'this', 'these', 'those',
+    'i', 'you', 'we', 'they', 'he', 'she', 'it', 'my', 'your', 'our', 'their',
+    'will', 'would', 'can', 'could', 'should', 'do', 'does', 'did', 'have', 'has', 'had'
+  ]);
+
+  function escapeHtml(text) {
+    return String(text ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function round3(n) {
+    return Math.round((Number(n) || 0) * 1000) / 1000;
+  }
+
+  function normalizeToken(text) {
+    return String(text || '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}'-]+/gu, ' ')
+      .trim();
+  }
+
+  function tokenizeWords(text) {
+    const clean = normalizeToken(text);
+    return clean ? clean.split(/\s+/).filter(Boolean) : [];
+  }
+
+  function jaccardSimilarity(tokensA, tokensB) {
+    const a = new Set(tokensA);
+    const b = new Set(tokensB);
+    if (a.size === 0 || b.size === 0) return 0;
+    let intersection = 0;
+    for (const item of a) {
+      if (b.has(item)) intersection += 1;
+    }
+    const union = a.size + b.size - intersection;
+    return union > 0 ? intersection / union : 0;
+  }
+
+  function extractContentTerms(text) {
+    return tokenizeWords(text).filter(w => w.length >= 3 && !FUNCTION_WORDS.has(w) && !STRICT_FILLERS.has(w));
+  }
+
+  function parseTimestampToken(raw) {
+    const str = String(raw || '').trim().replace(',', '.');
+    if (!str) return null;
+    if (/^\d+(?:\.\d+)?$/.test(str)) return Number(str);
+    const parts = str.split(':').map(Number);
+    if (parts.some(Number.isNaN)) return null;
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    return null;
+  }
+
+  /**
+   * Parses SRT, bracketed timestamp lines ("[0.00-2.50] Text"), or structured JSON into
+   * canonical { words, sentences, sourceDurationSec }.
+   */
+  function parseTimedTranscriptText(rawInput, defaultDurationSec = 0) {
+    if (rawInput && typeof rawInput === 'object') {
+      const words = Array.isArray(rawInput.words) ? rawInput.words.map((w, idx) => ({
+        wordId: w.wordId || `w_${idx + 1}`,
+        text: String(w.text || '').trim(),
+        normalized: normalizeToken(w.text),
+        startSec: Math.max(0, Number(w.startSec ?? w.start ?? 0)),
+        endSec: Math.max(Number(w.startSec ?? w.start ?? 0) + 0.05, Number(w.endSec ?? w.end ?? 0)),
+        confidence: w.confidence !== undefined ? Number(w.confidence) : 0.9,
+        speakerId: w.speakerId || w.speaker || 'speaker_1'
+      })).filter(w => w.text) : [];
+
+      let sentences = Array.isArray(rawInput.sentences) ? rawInput.sentences.map((s, idx) => ({
+        sentenceId: s.sentenceId || `s_${idx + 1}`,
+        text: String(s.text || '').trim(),
+        startSec: Math.max(0, Number(s.startSec ?? s.start ?? 0)),
+        endSec: Math.max(Number(s.startSec ?? s.start ?? 0) + 0.1, Number(s.endSec ?? s.end ?? 0)),
+        speakerId: s.speakerId || s.speaker || 'speaker_1',
+        wordIds: Array.isArray(s.wordIds) ? [...s.wordIds] : []
+      })) : [];
+
+      if (sentences.length === 0 && words.length > 0) {
+        sentences = segmentWordsIntoSentencesClient(words);
+      } else if (words.length === 0 && sentences.length > 0) {
+        const built = expandSentencesToWords(sentences);
+        words.push(...built);
+      }
+
+      const maxEnd = Math.max(
+        Number(defaultDurationSec) || 0,
+        words.reduce((m, w) => Math.max(m, w.endSec), 0),
+        sentences.reduce((m, s) => Math.max(m, s.endSec), 0)
+      );
+      return { words, sentences, sourceDurationSec: round3(maxEnd) };
+    }
+
+    const raw = String(rawInput || '').trim();
+    if (!raw) return { words: [], sentences: [], sourceDurationSec: Number(defaultDurationSec) || 0 };
+
+    if (raw.startsWith('{') || raw.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parseTimedTranscriptText({ sentences: parsed }, defaultDurationSec);
+        }
+        return parseTimedTranscriptText(parsed, defaultDurationSec);
+      } catch (_) {
+        // Fall through to line/SRT parsing
+      }
+    }
+
+    const sentences = [];
+    // Try SRT / VTT cue blocks
+    const cueRegex = /(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}|\d{1,2}:\d{2}[,.]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}|\d{1,2}:\d{2}[,.]\d{1,3})[^\n]*\n([\s\S]*?)(?=\n\s*\n|\s*$)/g;
+    let match;
+    while ((match = cueRegex.exec(raw)) !== null) {
+      const startSec = parseTimestampToken(match[1]);
+      const endSec = parseTimestampToken(match[2]);
+      const text = match[3].replace(/\r?\n/g, ' ').trim();
+      if (startSec !== null && endSec !== null && endSec > startSec && text) {
+        sentences.push({
+          sentenceId: `s_${sentences.length + 1}`,
+          text,
+          startSec: round3(startSec),
+          endSec: round3(endSec),
+          speakerId: 'speaker_1',
+          wordIds: []
+        });
+      }
+    }
+
+    // Fallback: bracketed lines like "[0.00-2.50] Speaker 1: Today I will explain..."
+    if (sentences.length === 0) {
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      for (const line of lines) {
+        const lineMatch = line.match(/^\[?\s*([\d:.]+)\s*(?:-|to|–|->)\s*([\d:.]+)\s*\]?\s*(?:([^:]{1,24}):\s*)?(.+)$/i);
+        if (lineMatch) {
+          const startSec = parseTimestampToken(lineMatch[1]);
+          const endSec = parseTimestampToken(lineMatch[2]);
+          const speakerId = (lineMatch[3] || 'speaker_1').trim();
+          const text = lineMatch[4].trim();
+          if (startSec !== null && endSec !== null && endSec > startSec && text) {
+            sentences.push({
+              sentenceId: `s_${sentences.length + 1}`,
+              text,
+              startSec: round3(startSec),
+              endSec: round3(endSec),
+              speakerId,
+              wordIds: []
+            });
+          }
+        }
+      }
+    }
+
+    const words = expandSentencesToWords(sentences);
+    const maxEnd = Math.max(
+      Number(defaultDurationSec) || 0,
+      sentences.reduce((m, s) => Math.max(m, s.endSec), 0)
+    );
+    return { words, sentences, sourceDurationSec: round3(maxEnd) };
+  }
+
+  function expandSentencesToWords(sentences) {
+    const words = [];
+    for (const sent of sentences) {
+      const tokens = String(sent.text || '').trim().split(/\s+/).filter(Boolean);
+      const count = tokens.length || 1;
+      const dur = Math.max(0.1, sent.endSec - sent.startSec);
+      const step = dur / count;
+      sent.wordIds = [];
+      for (let i = 0; i < tokens.length; i++) {
+        const wStart = round3(sent.startSec + i * step);
+        const wEnd = round3(Math.max(wStart + 0.03, sent.startSec + (i + 1) * step));
+        const wordId = `w_${words.length + 1}`;
+        sent.wordIds.push(wordId);
+        words.push({
+          wordId,
+          text: tokens[i],
+          normalized: normalizeToken(tokens[i]),
+          startSec: wStart,
+          endSec: wEnd,
+          confidence: 0.9,
+          speakerId: sent.speakerId || 'speaker_1'
+        });
+      }
+    }
+    return words;
+  }
+
+  function segmentWordsIntoSentencesClient(words) {
+    const sentences = [];
+    let bucket = [];
+    const flush = () => {
+      if (bucket.length === 0) return;
+      sentences.push({
+        sentenceId: `s_${sentences.length + 1}`,
+        text: bucket.map(w => w.text).join(' ').trim(),
+        startSec: bucket[0].startSec,
+        endSec: bucket[bucket.length - 1].endSec,
+        speakerId: bucket[0].speakerId || 'speaker_1',
+        wordIds: bucket.map(w => w.wordId)
+      });
+      bucket = [];
+    };
+
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      const prev = words[i - 1];
+      if (prev && (w.speakerId !== prev.speakerId || (w.startSec - prev.endSec) >= 0.95)) {
+        flush();
+      }
+      bucket.push(w);
+      if (/[.!?।]$/.test(w.text)) flush();
+    }
+    flush();
+    return sentences;
+  }
+
+  /**
+   * Client-side transcript & silence intelligence analyzer mirroring backend schema cleanly.
+   */
+  function runLocalTranscriptIntelligence({ projectId = null, transcript = { words: [], sentences: [] }, silenceRanges = [], sourceDurationSec = 0 } = {}) {
+    const words = transcript.words || [];
+    const sentences = transcript.sentences || [];
+    const dur = Math.max(
+      Number(sourceDurationSec) || 0,
+      words.reduce((m, w) => Math.max(m, w.endSec), 0),
+      sentences.reduce((m, s) => Math.max(m, s.endSec), 0)
+    );
+    const suggestions = [];
+    const mkId = (prefix) => `${prefix}_${suggestions.length + 1}_${Math.random().toString(36).slice(2, 6)}`;
+    const now = new Date().toISOString();
+
+    const attachBoundaryWarning = (startSec, endSec) => {
+      for (const w of words) {
+        if (w.endSec <= startSec && (startSec - w.endSec) < WORD_BOUNDARY_GUARD_SEC) {
+          return `Cut starts ${(startSec - w.endSec).toFixed(3)}s after word "${w.text}".`;
+        }
+        if (w.startSec >= endSec && (w.startSec - endSec) < WORD_BOUNDARY_GUARD_SEC) {
+          return `Cut ends ${(w.startSec - endSec).toFixed(3)}s before word "${w.text}".`;
+        }
+      }
+      return null;
+    };
+
+    // 1. Repeated takes + Best take scoring (adjacent / nearby same-speaker retakes)
+    const retakeUsed = new Set();
+    for (let i = 0; i < sentences.length; i++) {
+      if (retakeUsed.has(i)) continue;
+      const group = [i];
+      const baseTokens = tokenizeWords(sentences[i].text);
+      if (baseTokens.length < 2) continue;
+
+      for (let j = i + 1; j < Math.min(sentences.length, i + 4); j++) {
+        if (sentences[j].speakerId !== sentences[i].speakerId) break;
+        const candTokens = tokenizeWords(sentences[j].text);
+        const sim = jaccardSimilarity(baseTokens, candTokens);
+        const prefixLen = Math.min(3, baseTokens.length, candTokens.length);
+        let sharedPrefix = 0;
+        for (let k = 0; k < prefixLen; k++) {
+          if (baseTokens[k] === candTokens[k]) sharedPrefix += 1;
+          else break;
+        }
+        if (sim >= 0.68 || (prefixLen >= 2 && sharedPrefix === prefixLen)) {
+          group.push(j);
+        }
+      }
+
+      if (group.length >= 2) {
+        let bestIdx = group[group.length - 1];
+        let bestScore = -Infinity;
+        for (const idx of group) {
+          retakeUsed.add(idx);
+          const s = sentences[idx];
+          const toks = tokenizeWords(s.text);
+          const fillers = toks.filter(t => STRICT_FILLERS.has(t)).length;
+          const endedCleanly = /[.!?।]$/.test(s.text.trim()) ? 0.15 : 0;
+          const score = Math.min(1, toks.length / 10) * 0.6 - fillers * 0.25 + endedCleanly + (idx === group[group.length - 1] ? 0.08 : 0);
+          if (score > bestScore) {
+            bestScore = score;
+            bestIdx = idx;
+          }
+        }
+        const bestSent = sentences[bestIdx];
+        const altIds = [];
+        for (const idx of group) {
+          if (idx === bestIdx) continue;
+          const s = sentences[idx];
+          const sid = mkId('retake');
+          altIds.push(sid);
+          suggestions.push({
+            suggestionId: sid,
+            projectId,
+            analysisType: 'repeated_take',
+            sourceStartSec: s.startSec,
+            sourceEndSec: s.endSec,
+            transcriptStartWordId: s.wordIds?.[0] || null,
+            transcriptEndWordId: s.wordIds?.[s.wordIds.length - 1] || null,
+            originalText: s.text,
+            proposedReplacement: bestSent.text,
+            suggestedAction: 'cut',
+            reason: `Superseded repeated take (${group.length} attempts); stronger take kept at ${bestSent.startSec.toFixed(2)}s.`,
+            confidence: 0.88,
+            severity: 'high',
+            alternativeTakeIds: [bestSent.sentenceId],
+            reviewStatus: 'pending',
+            adjustedStartSec: null,
+            adjustedEndSec: null,
+            cutQualityWarning: attachBoundaryWarning(s.startSec, s.endSec),
+            createdAt: now
+          });
+        }
+        suggestions.push({
+          suggestionId: mkId('best'),
+          projectId,
+          analysisType: 'best_take',
+          sourceStartSec: bestSent.startSec,
+          sourceEndSec: bestSent.endSec,
+          transcriptStartWordId: bestSent.wordIds?.[0] || null,
+          transcriptEndWordId: bestSent.wordIds?.[bestSent.wordIds.length - 1] || null,
+          originalText: bestSent.text,
+          proposedReplacement: null,
+          suggestedAction: 'keep_best_take',
+          reason: `Recommended best take among ${group.length} takes based on completeness and fluency.`,
+          confidence: 0.85,
+          severity: 'low',
+          alternativeTakeIds: altIds,
+          reviewStatus: 'pending',
+          adjustedStartSec: null,
+          adjustedEndSec: null,
+          cutQualityWarning: null,
+          createdAt: now
+        });
+      }
+    }
+
+    // 2. Semantic repetition (non-adjacent review-only duplicates)
+    for (let i = 0; i < sentences.length; i++) {
+      if (retakeUsed.has(i)) continue;
+      const termsA = extractContentTerms(sentences[i].text);
+      if (termsA.length < 3) continue;
+      for (let j = i + 2; j < sentences.length; j++) {
+        if (retakeUsed.has(j)) continue;
+        const lowerB = sentences[j].text.toLowerCase();
+        if (RECAP_MARKERS.some(m => lowerB.includes(m))) continue;
+        const termsB = extractContentTerms(sentences[j].text);
+        if (termsB.length < 3) continue;
+        const sim = jaccardSimilarity(termsA, termsB);
+        if (sim >= 0.45) {
+          suggestions.push({
+            suggestionId: mkId('sem'),
+            projectId,
+            analysisType: 'semantic_repetition',
+            sourceStartSec: sentences[j].startSec,
+            sourceEndSec: sentences[j].endSec,
+            transcriptStartWordId: sentences[j].wordIds?.[0] || null,
+            transcriptEndWordId: sentences[j].wordIds?.[sentences[j].wordIds.length - 1] || null,
+            originalText: sentences[j].text,
+            proposedReplacement: null,
+            suggestedAction: 'review_duplicate',
+            reason: `Explains a similar concept previously covered at ${sentences[i].startSec.toFixed(2)}s (review-only; not auto-cut).`,
+            confidence: round3(Math.min(0.92, sim + 0.15)),
+            severity: 'medium',
+            alternativeTakeIds: [sentences[i].sentenceId],
+            reviewStatus: 'pending',
+            adjustedStartSec: null,
+            adjustedEndSec: null,
+            cutQualityWarning: null,
+            createdAt: now
+          });
+          break;
+        }
+      }
+    }
+
+    // 3. False starts & self-corrections
+    for (const s of sentences) {
+      const cleanNorm = normalizeToken(s.text);
+      if (SHORT_VALID_REPLIES.has(cleanNorm) && tokenizeWords(s.text).length <= 2) continue;
+      const lower = s.text.toLowerCase();
+      for (const cue of SELF_CORRECTION_CUES) {
+        const idx = lower.indexOf(cue);
+        if (idx > 2) {
+          const beforeText = s.text.slice(0, idx).replace(/[\s,.\-—…]+$/, '').trim();
+          const beforeToks = tokenizeWords(beforeText);
+          if (beforeToks.length >= 1) {
+            const totalToks = Math.max(1, tokenizeWords(s.text).length);
+            const ratio = Math.min(0.85, Math.max(0.15, beforeToks.length / totalToks));
+            const cutEnd = round3(s.startSec + (s.endSec - s.startSec) * ratio);
+            if (cutEnd > s.startSec + 0.1) {
+              suggestions.push({
+                suggestionId: mkId('fs'),
+                projectId,
+                analysisType: 'false_start',
+                sourceStartSec: s.startSec,
+                sourceEndSec: cutEnd,
+                transcriptStartWordId: s.wordIds?.[0] || null,
+                transcriptEndWordId: null,
+                originalText: beforeText,
+                proposedReplacement: s.text.slice(idx).trim(),
+                suggestedAction: 'cut',
+                reason: `Abandoned false start followed by self-correction cue "${cue}".`,
+                confidence: 0.84,
+                severity: 'medium',
+                alternativeTakeIds: [],
+                reviewStatus: 'pending',
+                adjustedStartSec: null,
+                adjustedEndSec: null,
+                cutQualityWarning: attachBoundaryWarning(s.startSec, cutEnd),
+                createdAt: now
+              });
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // 4. Fillers & stutters
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      const norm = w.normalized || normalizeToken(w.text);
+      if (STRICT_FILLERS.has(norm)) {
+        suggestions.push({
+          suggestionId: mkId('fil'),
+          projectId,
+          analysisType: 'filler_disfluency',
+          sourceStartSec: w.startSec,
+          sourceEndSec: w.endSec,
+          transcriptStartWordId: w.wordId,
+          transcriptEndWordId: w.wordId,
+          originalText: w.text,
+          proposedReplacement: '',
+          suggestedAction: 'cut',
+          reason: `Vocal filler "${w.text}".`,
+          confidence: 0.9,
+          severity: 'low',
+          alternativeTakeIds: [],
+          reviewStatus: 'pending',
+          adjustedStartSec: null,
+          adjustedEndSec: null,
+          cutQualityWarning: attachBoundaryWarning(w.startSec, w.endSec),
+          createdAt: now
+        });
+      } else if (norm === 'like') {
+        const prev = words[i - 1]?.normalized || '';
+        const next = words[i + 1]?.normalized || '';
+        const validVerbPrev = ['really', 'would', 'will', 'do', 'dont', 'did', 'looks', 'look', 'feels', 'sounds', 'seems', 'i', 'you', 'we', 'they'].includes(prev);
+        const disfluentCue = /,$/.test(words[i - 1]?.text || '') || /,$/.test(w.text) || ['um', 'uh', 'the', 'to', 'so'].includes(next);
+        if (!validVerbPrev && disfluentCue) {
+          suggestions.push({
+            suggestionId: mkId('fil'),
+            projectId,
+            analysisType: 'filler_disfluency',
+            sourceStartSec: w.startSec,
+            sourceEndSec: w.endSec,
+            transcriptStartWordId: w.wordId,
+            transcriptEndWordId: w.wordId,
+            originalText: w.text,
+            proposedReplacement: '',
+            suggestedAction: 'cut',
+            reason: `Disfluent filler "like" without grammatical verb/comparison role.`,
+            confidence: 0.72,
+            severity: 'low',
+            alternativeTakeIds: [],
+            reviewStatus: 'pending',
+            adjustedStartSec: null,
+            adjustedEndSec: null,
+            cutQualityWarning: attachBoundaryWarning(w.startSec, w.endSec),
+            createdAt: now
+          });
+        }
+      }
+
+      const prevW = words[i - 1];
+      if (prevW && prevW.speakerId === w.speakerId && prevW.normalized === norm && norm.length > 0 && !PRESERVED_EMPHASIS_WORDS.has(norm)) {
+        suggestions.push({
+          suggestionId: mkId('stut'),
+          projectId,
+          analysisType: 'filler_disfluency',
+          sourceStartSec: prevW.startSec,
+          sourceEndSec: prevW.endSec,
+          transcriptStartWordId: prevW.wordId,
+          transcriptEndWordId: prevW.wordId,
+          originalText: `${prevW.text} ${w.text}`,
+          proposedReplacement: w.text,
+          suggestedAction: 'cut',
+          reason: `Accidental repeated word ("${prevW.text} ${w.text}").`,
+          confidence: 0.89,
+          severity: 'medium',
+          alternativeTakeIds: [],
+          reviewStatus: 'pending',
+          adjustedStartSec: null,
+          adjustedEndSec: null,
+          cutQualityWarning: attachBoundaryWarning(prevW.startSec, prevW.endSec),
+          createdAt: now
+        });
+      }
+    }
+
+    // 5. Speech-aware long pauses (breath-padded, preserving natural dramatic pauses < 1.1s)
+    const gapCandidates = [];
+    for (let i = 1; i < words.length; i++) {
+      const gap = words[i].startSec - words[i - 1].endSec;
+      if (gap >= 1.1) {
+        gapCandidates.push({ startSec: words[i - 1].endSec, endSec: words[i].startSec });
+      }
+    }
+    for (const sr of silenceRanges || []) {
+      const sStart = Number(sr.startSec) || 0;
+      const sEnd = Number(sr.endSec) || 0;
+      if (sEnd - sStart >= 1.1) {
+        const overlapsWord = words.some(w => w.startSec < sEnd - 0.1 && w.endSec > sStart + 0.1);
+        if (!overlapsWord) gapCandidates.push({ startSec: sStart, endSec: sEnd });
+      }
+    }
+    for (const gp of gapCandidates) {
+      const trimmedStart = round3(gp.startSec + 0.22);
+      const trimmedEnd = round3(gp.endSec - 0.15);
+      if (trimmedEnd - trimmedStart >= 0.45) {
+        suggestions.push({
+          suggestionId: mkId('pause'),
+          projectId,
+          analysisType: 'long_pause',
+          sourceStartSec: trimmedStart,
+          sourceEndSec: trimmedEnd,
+          transcriptStartWordId: null,
+          transcriptEndWordId: null,
+          originalText: `[Silence ${(gp.endSec - gp.startSec).toFixed(2)}s]`,
+          proposedReplacement: '[Breath 0.37s]',
+          suggestedAction: 'cut',
+          reason: `Long pause (${(gp.endSec - gp.startSec).toFixed(2)}s); keeps 0.37s natural breathing room.`,
+          confidence: 0.91,
+          severity: 'medium',
+          alternativeTakeIds: [],
+          reviewStatus: 'pending',
+          adjustedStartSec: null,
+          adjustedEndSec: null,
+          cutQualityWarning: attachBoundaryWarning(trimmedStart, trimmedEnd),
+          createdAt: now
+        });
+      }
+    }
+
+    // 6. Topic / scene sections
+    if (sentences.length > 0) {
+      let sectionStart = sentences[0].startSec;
+      let sectionIdx = 1;
+      for (let i = 1; i < sentences.length; i++) {
+        const gap = sentences[i].startSec - sentences[i - 1].endSec;
+        const sim = jaccardSimilarity(extractContentTerms(sentences[i - 1].text), extractContentTerms(sentences[i].text));
+        if (gap >= 1.8 || (i % 4 === 0 && sim < 0.15)) {
+          suggestions.push({
+            suggestionId: mkId('topic'),
+            projectId,
+            analysisType: 'topic_scene',
+            sourceStartSec: sectionStart,
+            sourceEndSec: sentences[i - 1].endSec,
+            transcriptStartWordId: sentences[i - 1].wordIds?.[0] || null,
+            transcriptEndWordId: null,
+            originalText: `Section ${sectionIdx}: ${sentences[Math.max(0, i - 2)].text.slice(0, 48)}`,
+            proposedReplacement: null,
+            suggestedAction: 'section_marker',
+            reason: `Topic / pause shift detected (${gap.toFixed(2)}s pause).`,
+            confidence: 0.74,
+            severity: 'low',
+            alternativeTakeIds: [],
+            reviewStatus: 'pending',
+            adjustedStartSec: null,
+            adjustedEndSec: null,
+            cutQualityWarning: null,
+            createdAt: now
+          });
+          sectionIdx += 1;
+          sectionStart = sentences[i].startSec;
+        }
+      }
+      const last = sentences[sentences.length - 1];
+      suggestions.push({
+        suggestionId: mkId('topic'),
+        projectId,
+        analysisType: 'topic_scene',
+        sourceStartSec: sectionStart,
+        sourceEndSec: last.endSec,
+        transcriptStartWordId: null,
+        transcriptEndWordId: null,
+        originalText: `Section ${sectionIdx}: ${last.text.slice(0, 48)}`,
+        proposedReplacement: null,
+        suggestedAction: 'section_marker',
+        reason: 'Final topic section.',
+        confidence: 0.74,
+        severity: 'low',
+        alternativeTakeIds: [],
+        reviewStatus: 'pending',
+        adjustedStartSec: null,
+        adjustedEndSec: null,
+        cutQualityWarning: null,
+        createdAt: now
+      });
+    }
+
+    suggestions.sort((a, b) => a.sourceStartSec - b.sourceStartSec);
+    return {
+      projectId,
+      sourceDurationSec: dur,
+      transcript: { words, sentences },
+      suggestions
+    };
+  }
+
+  function getEffectiveCutRangeClient(sug) {
+    if (sug.reviewStatus === 'adjusted' && sug.adjustedStartSec !== null && sug.adjustedEndSec !== null) {
+      return { startSec: Number(sug.adjustedStartSec), endSec: Number(sug.adjustedEndSec) };
+    }
+    return { startSec: Number(sug.sourceStartSec), endSec: Number(sug.sourceEndSec) };
+  }
+
+  function mergeIntervals(intervals, sourceDurationSec) {
+    const srcDur = Math.max(0, Number(sourceDurationSec) || 0);
+    const cleaned = (intervals || [])
+      .map(c => ({
+        start: Math.max(0, Number(c.start ?? c.startSec) || 0),
+        end: Math.min(srcDur, Number(c.end ?? c.endSec) || 0)
+      }))
+      .filter(c => c.end > c.start)
+      .sort((a, b) => a.start - b.start);
+
+    if (cleaned.length === 0) return [];
+    const merged = [{ ...cleaned[0] }];
+    for (let i = 1; i < cleaned.length; i++) {
+      const last = merged[merged.length - 1];
+      if (cleaned[i].start <= last.end + 0.001) {
+        last.end = Math.max(last.end, cleaned[i].end);
+      } else {
+        merged.push({ ...cleaned[i] });
+      }
+    }
+    return merged;
+  }
+
+  /**
+   * Computes surviving keepRanges from accepted legacy cuts AND accepted/adjusted cut suggestions.
+   */
+  function computeKeepRangesClient(sourceDurationSec, projectOrSuggestions) {
+    const srcDur = Math.max(0, Number(sourceDurationSec) || 0);
+    const suggestions = Array.isArray(projectOrSuggestions)
+      ? projectOrSuggestions
+      : (projectOrSuggestions?.suggestions || []);
+    const legacyCuts = Array.isArray(projectOrSuggestions)
+      ? []
+      : (projectOrSuggestions?.proposedCuts || []);
+
+    const rawCuts = [
+      ...suggestions
+        .filter(s => (s.reviewStatus === 'accepted' || s.reviewStatus === 'adjusted') && s.suggestedAction === 'cut')
+        .map(s => getEffectiveCutRangeClient(s)),
+      ...legacyCuts
+        .filter(c => c && c.accepted)
+        .map(c => ({ startSec: c.startSec, endSec: c.endSec }))
+    ];
+
+    const cutIntervals = mergeIntervals(rawCuts, srcDur);
+    const keepRanges = [];
+    let cursor = 0;
+    for (const cut of cutIntervals) {
+      if (cut.start - cursor >= MIN_KEEP_SEC) {
+        keepRanges.push({
+          startSec: round3(cursor),
+          endSec: round3(cut.start),
+          durationSec: round3(cut.start - cursor)
+        });
+      }
+      cursor = Math.max(cursor, cut.end);
+    }
+    if (srcDur - cursor >= MIN_KEEP_SEC) {
+      keepRanges.push({
+        startSec: round3(cursor),
+        endSec: round3(srcDur),
+        durationSec: round3(srcDur - cursor)
+      });
+    }
+
+    const editedDurationSec = round3(keepRanges.reduce((sum, r) => sum + r.durationSec, 0));
+    return {
+      keepRanges,
+      cutIntervals: cutIntervals.map(c => ({ startSec: round3(c.start), endSec: round3(c.end) })),
+      editedDurationSec,
+      removedDurationSec: round3(Math.max(0, srcDur - editedDurationSec))
+    };
+  }
+
+  function remapCaptionsToKeepRangesClient(captions = [], keepRanges = []) {
+    const remapped = [];
+    let editedOffset = 0;
+    const mappedRanges = (keepRanges || []).map(r => {
+      const entry = { ...r, editedStartSec: round3(editedOffset), editedEndSec: round3(editedOffset + (r.endSec - r.startSec)) };
+      editedOffset += (r.endSec - r.startSec);
+      return entry;
+    });
+
+    for (const cap of captions || []) {
+      const capStart = Number(cap.startSec ?? cap.start) || 0;
+      const capEnd = Number(cap.endSec ?? cap.end) || 0;
+      if (capEnd <= capStart) continue;
+
+      for (const seg of mappedRanges) {
+        const overlapStart = Math.max(capStart, seg.startSec);
+        const overlapEnd = Math.min(capEnd, seg.endSec);
+        if (overlapEnd - overlapStart >= 0.05) {
+          const newStart = round3(seg.editedStartSec + (overlapStart - seg.startSec));
+          const newEnd = round3(seg.editedStartSec + (overlapEnd - seg.startSec));
+          remapped.push({
+            ...cap,
+            start: newStart,
+            end: newEnd,
+            startSec: newStart,
+            endSec: newEnd
+          });
+        }
+      }
+    }
+    return remapped;
+  }
 
   /**
    * Computes resulting duration after subtracting the union of accepted cut intervals.
@@ -23,31 +763,22 @@
   function calculateIntervalUnionDuration(sourceDurationSec, proposedCuts = []) {
     const srcDur = Math.max(0, Number(sourceDurationSec) || 0);
     const accepted = (proposedCuts || [])
-      .filter(c => c && c.accepted)
-      .map(c => ({
-        start: Math.max(0, Number(c.startSec) || 0),
-        end: Math.min(srcDur, Number(c.endSec) || 0)
-      }))
+      .filter(c => c && (c.accepted || ((c.reviewStatus === 'accepted' || c.reviewStatus === 'adjusted') && c.suggestedAction === 'cut')))
+      .map(c => {
+        const r = c.suggestedAction ? getEffectiveCutRangeClient(c) : c;
+        return {
+          start: Math.max(0, Number(r.startSec) || 0),
+          end: Math.min(srcDur, Number(r.endSec) || 0)
+        };
+      })
       .filter(c => c.end > c.start)
       .sort((a, b) => a.start - b.start);
 
     if (accepted.length === 0) return srcDur;
 
-    const merged = [];
-    let current = { start: accepted[0].start, end: accepted[0].end };
-    for (let i = 1; i < accepted.length; i++) {
-      const next = accepted[i];
-      if (next.start <= current.end) {
-        current.end = Math.max(current.end, next.end);
-      } else {
-        merged.push(current);
-        current = { start: next.start, end: next.end };
-      }
-    }
-    merged.push(current);
-
+    const merged = mergeIntervals(accepted, srcDur);
     const cutSec = merged.reduce((sum, interval) => sum + (interval.end - interval.start), 0);
-    return Math.round(Math.max(0, srcDur - cutSec) * 1000) / 1000;
+    return round3(Math.max(0, srcDur - cutSec));
   }
 
   /**
@@ -56,7 +787,7 @@
   function detectPcmSilenceRanges(channelData, sampleRate, { thresholdDb = -30, minSilenceSec = 0.5 } = {}) {
     if (!channelData || !channelData.length || !sampleRate) return [];
     const ampThreshold = Math.pow(10, thresholdDb / 20);
-    const windowSize = Math.max(1, Math.floor(sampleRate * 0.05)); // 50ms windows
+    const windowSize = Math.max(1, Math.floor(sampleRate * 0.05));
     const ranges = [];
     let silenceStartSample = null;
 
@@ -74,9 +805,9 @@
         const endSec = i / sampleRate;
         if (endSec - startSec >= minSilenceSec) {
           ranges.push({
-            startSec: Math.round(startSec * 1000) / 1000,
-            endSec: Math.round(endSec * 1000) / 1000,
-            durationSec: Math.round((endSec - startSec) * 1000) / 1000,
+            startSec: round3(startSec),
+            endSec: round3(endSec),
+            durationSec: round3(endSec - startSec),
             reason: 'silence_pause',
             accepted: false
           });
@@ -90,9 +821,9 @@
       const endSec = channelData.length / sampleRate;
       if (endSec - startSec >= minSilenceSec) {
         ranges.push({
-          startSec: Math.round(startSec * 1000) / 1000,
-          endSec: Math.round(endSec * 1000) / 1000,
-          durationSec: Math.round((endSec - startSec) * 1000) / 1000,
+          startSec: round3(startSec),
+          endSec: round3(endSec),
+          durationSec: round3(endSec - startSec),
           reason: 'silence_pause',
           accepted: false
         });
@@ -107,6 +838,8 @@
       this.storage = options.storage || (typeof localStorage !== 'undefined' ? localStorage : null);
       this.projects = this._load();
       this.activeProjectId = this.projects[0]?.id || null;
+      this.activeCategoryFilter = 'all';
+      this.previewMode = 'before';
     }
 
     _load() {
@@ -142,6 +875,11 @@
         sourceFileName,
         sourceDurationSec: dur,
         proposedCuts: [],
+        suggestions: [],
+        transcript: { words: [], sentences: [] },
+        silenceRanges: [],
+        undoStack: [],
+        redoStack: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       };
@@ -162,16 +900,45 @@
         }
         return {
           cutId: r.cutId || `cut_${idx + 1}_${Math.random().toString(36).slice(2, 6)}`,
-          startSec: Math.round(startSec * 1000) / 1000,
-          endSec: Math.round(endSec * 1000) / 1000,
-          durationSec: Math.round((endSec - startSec) * 1000) / 1000,
+          startSec: round3(startSec),
+          endSec: round3(endSec),
+          durationSec: round3(endSec - startSec),
           reason: r.reason || 'silence_pause',
           accepted: false
         };
       });
+      proj.silenceRanges = proj.proposedCuts.map(c => ({ startSec: c.startSec, endSec: c.endSec }));
       proj.updatedAt = new Date().toISOString();
       this._save();
       return proj;
+    }
+
+    setSuggestions(projectId, suggestions = [], { transcript } = {}) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      proj.suggestions = Array.isArray(suggestions) ? suggestions.map(s => ({ ...s, projectId })) : [];
+      if (transcript) proj.transcript = transcript;
+      proj.undoStack = [];
+      proj.redoStack = [];
+      proj.updatedAt = new Date().toISOString();
+      this._save();
+      return proj;
+    }
+
+    runTranscriptIntelligence(projectId, rawOrStructuredTranscript, options = {}) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      const parsed = parseTimedTranscriptText(rawOrStructuredTranscript, proj.sourceDurationSec);
+      if (parsed.sourceDurationSec > proj.sourceDurationSec) {
+        proj.sourceDurationSec = parsed.sourceDurationSec;
+      }
+      const analysis = runLocalTranscriptIntelligence({
+        projectId: proj.id,
+        transcript: parsed,
+        silenceRanges: options.silenceRanges || proj.silenceRanges || [],
+        sourceDurationSec: proj.sourceDurationSec
+      });
+      return this.setSuggestions(proj.id, analysis.suggestions, { transcript: analysis.transcript });
     }
 
     reviewCut(projectId, cutId, accepted) {
@@ -185,16 +952,160 @@
       this._save();
       return {
         cut,
-        editedDurationSec: calculateIntervalUnionDuration(proj.sourceDurationSec, proj.proposedCuts)
+        editedDurationSec: calculateIntervalUnionDuration(proj.sourceDurationSec, [...proj.proposedCuts, ...(proj.suggestions || [])])
       };
+    }
+
+    reviewSuggestion(projectId, suggestionId, { reviewStatus, adjustedStartSec, adjustedEndSec } = {}) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      if (!['pending', 'accepted', 'rejected', 'adjusted'].includes(reviewStatus)) {
+        throw new Error(`Invalid reviewStatus "${reviewStatus}".`);
+      }
+      const sug = (proj.suggestions || []).find(s => s.suggestionId === suggestionId);
+      if (!sug) throw new Error(`Suggestion "${suggestionId}" not found.`);
+
+      let nextAdjStart = sug.adjustedStartSec;
+      let nextAdjEnd = sug.adjustedEndSec;
+      if (reviewStatus === 'adjusted') {
+        const s = Number(adjustedStartSec);
+        const e = Number(adjustedEndSec);
+        if (Number.isNaN(s) || Number.isNaN(e) || s < 0 || e <= s || e > proj.sourceDurationSec) {
+          throw new Error('Adjusted start/end timestamps must satisfy 0 <= start < end <= sourceDurationSec.');
+        }
+        nextAdjStart = round3(s);
+        nextAdjEnd = round3(e);
+      }
+
+      proj.undoStack = proj.undoStack || [];
+      proj.undoStack.push({
+        type: 'review_single',
+        changes: [{
+          suggestionId: sug.suggestionId,
+          prevStatus: sug.reviewStatus,
+          prevAdjustedStartSec: sug.adjustedStartSec,
+          prevAdjustedEndSec: sug.adjustedEndSec,
+          nextStatus: reviewStatus,
+          nextAdjustedStartSec: nextAdjStart,
+          nextAdjustedEndSec: nextAdjEnd
+        }]
+      });
+      proj.redoStack = [];
+
+      sug.reviewStatus = reviewStatus;
+      sug.adjustedStartSec = nextAdjStart;
+      sug.adjustedEndSec = nextAdjEnd;
+      sug.reviewedAt = new Date().toISOString();
+      proj.updatedAt = new Date().toISOString();
+      this._save();
+
+      return {
+        suggestion: sug,
+        ...computeKeepRangesClient(proj.sourceDurationSec, proj)
+      };
+    }
+
+    bulkReviewByCategory(projectId, analysisType, reviewStatus) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      if (!['accepted', 'rejected', 'pending'].includes(reviewStatus)) {
+        throw new Error('Bulk reviewStatus must be accepted, rejected, or pending.');
+      }
+      const changes = [];
+      for (const s of proj.suggestions || []) {
+        const matchesCat = analysisType === 'all' || s.analysisType === analysisType;
+        if (matchesCat && s.suggestedAction === 'cut') {
+          changes.push({
+            suggestionId: s.suggestionId,
+            prevStatus: s.reviewStatus,
+            prevAdjustedStartSec: s.adjustedStartSec,
+            prevAdjustedEndSec: s.adjustedEndSec,
+            nextStatus: reviewStatus,
+            nextAdjustedStartSec: s.adjustedStartSec,
+            nextAdjustedEndSec: s.adjustedEndSec
+          });
+          s.reviewStatus = reviewStatus;
+          s.reviewedAt = new Date().toISOString();
+        }
+      }
+      if (changes.length > 0) {
+        proj.undoStack = proj.undoStack || [];
+        proj.undoStack.push({ type: 'review_batch', changes });
+        proj.redoStack = [];
+        proj.updatedAt = new Date().toISOString();
+        this._save();
+      }
+      return {
+        updatedCount: changes.length,
+        ...computeKeepRangesClient(proj.sourceDurationSec, proj)
+      };
+    }
+
+    undo(projectId) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      const op = (proj.undoStack || []).pop();
+      if (!op) return { undone: false, ...computeKeepRangesClient(proj.sourceDurationSec, proj) };
+      for (const ch of op.changes) {
+        const sug = (proj.suggestions || []).find(s => s.suggestionId === ch.suggestionId);
+        if (sug) {
+          sug.reviewStatus = ch.prevStatus;
+          sug.adjustedStartSec = ch.prevAdjustedStartSec;
+          sug.adjustedEndSec = ch.prevAdjustedEndSec;
+        }
+      }
+      proj.redoStack = proj.redoStack || [];
+      proj.redoStack.push(op);
+      proj.updatedAt = new Date().toISOString();
+      this._save();
+      return { undone: true, ...computeKeepRangesClient(proj.sourceDurationSec, proj) };
+    }
+
+    redo(projectId) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      const op = (proj.redoStack || []).pop();
+      if (!op) return { redone: false, ...computeKeepRangesClient(proj.sourceDurationSec, proj) };
+      for (const ch of op.changes) {
+        const sug = (proj.suggestions || []).find(s => s.suggestionId === ch.suggestionId);
+        if (sug) {
+          sug.reviewStatus = ch.nextStatus;
+          sug.adjustedStartSec = ch.nextAdjustedStartSec;
+          sug.adjustedEndSec = ch.nextAdjustedEndSec;
+        }
+      }
+      proj.undoStack = proj.undoStack || [];
+      proj.undoStack.push(op);
+      proj.updatedAt = new Date().toISOString();
+      this._save();
+      return { redone: true, ...computeKeepRangesClient(proj.sourceDurationSec, proj) };
+    }
+
+    computeKeepRanges(projectId) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      return computeKeepRangesClient(proj.sourceDurationSec, proj);
+    }
+
+    remapCaptions(projectId, captions = []) {
+      const { keepRanges } = this.computeKeepRanges(projectId);
+      return remapCaptionsToKeepRangesClient(captions, keepRanges);
     }
 
     generateCmx3600Edl(projectId, fps = 30) {
       const proj = this.projects.find(p => p.id === projectId);
       if (!proj) throw new Error('Rough cut project not found.');
-      const accepted = proj.proposedCuts.filter(c => c.accepted);
-      const title = (proj.title || 'GANA_ROUGH_CUT').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 32);
+      const acceptedLegacy = (proj.proposedCuts || []).filter(c => c.accepted).map(c => ({
+        startSec: c.startSec,
+        endSec: c.endSec,
+        reason: c.reason || 'silence_pause'
+      }));
+      const acceptedSug = (proj.suggestions || [])
+        .filter(s => (s.reviewStatus === 'accepted' || s.reviewStatus === 'adjusted') && s.suggestedAction === 'cut')
+        .map(s => ({ ...getEffectiveCutRangeClient(s), reason: `${s.analysisType}: ${s.reason || ''}`.slice(0, 60) }));
+      const accepted = [...acceptedLegacy, ...acceptedSug].sort((a, b) => a.startSec - b.startSec);
 
+      const title = (proj.title || 'GANA_ROUGH_CUT').replace(/[^a-zA-Z0-9_]/g, '_').slice(0, 32);
       const toTc = (sec) => {
         const totalFrames = Math.round((Number(sec) || 0) * fps);
         const ff = (totalFrames % fps).toString().padStart(2, '0');
@@ -210,24 +1121,89 @@
         const num = (idx + 1).toString().padStart(3, '0');
         lines.push(`${num}  AX       V     C        ${toTc(c.startSec)} ${toTc(c.endSec)} ${toTc(c.startSec)} ${toTc(c.endSec)}`);
         lines.push(`* FROM CLIP NAME: ${proj.sourceFileName || 'SOURCE'}`);
-        lines.push(`* COMMENT: ${c.reason || 'silence_pause'}`);
+        lines.push(`* COMMENT: ${c.reason || 'cut'}`);
         lines.push('');
       });
       return lines.join('\n');
     }
 
-    async promoteToCaptionStudio(projectId, appStore) {
+    generateOtioTimeline(projectId, fps = 30) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      const { keepRanges } = computeKeepRangesClient(proj.sourceDurationSec, proj);
+      const toRational = (sec) => ({
+        OTIO_SCHEMA: 'RationalTime.1',
+        rate: fps,
+        value: Math.round((Number(sec) || 0) * fps)
+      });
+
+      const markers = (proj.suggestions || [])
+        .filter(s => s.analysisType === 'topic_scene')
+        .map(s => ({
+          OTIO_SCHEMA: 'Marker.2',
+          name: s.originalText,
+          color: 'CYAN',
+          marked_range: {
+            OTIO_SCHEMA: 'TimeRange.1',
+            start_time: toRational(s.sourceStartSec),
+            duration: toRational(Math.max(0.1, s.sourceEndSec - s.sourceStartSec))
+          },
+          metadata: { reason: s.reason }
+        }));
+
+      const children = keepRanges.map((r, idx) => ({
+        OTIO_SCHEMA: 'Clip.2',
+        name: `${proj.title || 'Source'}_Keep_${idx + 1}`,
+        media_reference: {
+          OTIO_SCHEMA: 'MissingReference.1',
+          available_range: {
+            OTIO_SCHEMA: 'TimeRange.1',
+            start_time: toRational(0),
+            duration: toRational(proj.sourceDurationSec)
+          }
+        },
+        source_range: {
+          OTIO_SCHEMA: 'TimeRange.1',
+          start_time: toRational(r.startSec),
+          duration: toRational(r.durationSec)
+        }
+      }));
+
+      return {
+        OTIO_SCHEMA: 'Timeline.1',
+        name: proj.title || 'Gana Rough Cut',
+        tracks: {
+          OTIO_SCHEMA: 'Stack.1',
+          name: 'tracks',
+          children: [
+            {
+              OTIO_SCHEMA: 'Track.1',
+              name: 'Video Main',
+              kind: 'Video',
+              markers,
+              children
+            }
+          ]
+        }
+      };
+    }
+
+    async promoteToCaptionStudio(projectId, appStore, options = {}) {
       const proj = this.projects.find(p => p.id === projectId);
       if (!proj) throw new Error('Rough cut project not found.');
       if (!appStore || typeof appStore.createProject !== 'function') {
         throw new Error('Caption Studio store is unavailable.');
       }
-      const editedDuration = calculateIntervalUnionDuration(proj.sourceDurationSec, proj.proposedCuts);
+      const { keepRanges, editedDurationSec } = computeKeepRangesClient(proj.sourceDurationSec, proj);
+      const sourceCaptions = Array.isArray(options.sourceCaptions) ? options.sourceCaptions : [];
+      const remappedCaptions = sourceCaptions.length > 0
+        ? remapCaptionsToKeepRangesClient(sourceCaptions, keepRanges)
+        : [];
       const created = await appStore.createProject({
         title: `${proj.title} (Captions)`,
         aspectRatio: '9:16',
-        duration: editedDuration,
-        captions: [],
+        duration: editedDurationSec,
+        captions: remappedCaptions,
         originRoughCutId: proj.id
       });
       return created;
@@ -327,69 +1303,324 @@
     globalScope.roughCutController = rcController;
     globalScope.nleBridgeController = nleController;
 
+    let activeVideoObjectUrl = null;
+    let currentAbortController = null;
+
+    async function refreshBackendCapabilitiesNotice() {
+      const noticeEl = document.getElementById('rcBackendStatusNotice');
+      if (!noticeEl || typeof fetch !== 'function') return;
+      try {
+        const res = await fetch('/api/rough-cut/capabilities');
+        if (!res.ok) return;
+        const caps = await res.json();
+        const trans = caps.transcription || caps;
+        const whisperReady = Boolean(trans['whisper-cpp']?.available || caps.whisperLocal?.available);
+        const whisperTxt = whisperReady ? 'whisper.cpp READY' : 'whisper.cpp not configured on server';
+        const configuredClouds = Object.entries(trans)
+          .filter(([k, v]) => k !== 'whisper-cpp' && v && v.configured)
+          .map(([k]) => k);
+        const cloudTxt = configuredClouds.length > 0
+          ? `ASR keys configured: ${configuredClouds.join(', ')}`
+          : 'No cloud ASR keys on server';
+        noticeEl.textContent = `Local Browser Audio & Transcript Intelligence active • Server: ${whisperTxt} • ${cloudTxt} (never generates fake transcripts).`;
+      } catch (_) {
+        // Offline or static file mode; keep default honest notice
+      }
+    }
+
     document.querySelectorAll('[data-suite-workspace]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.suiteWorkspace;
         globalScope.switchView?.('editor');
         switchSuiteWorkspace(target);
-        if (target === 'rough-cut') renderRoughCutWorkspace();
+        if (target === 'rough-cut') {
+          refreshBackendCapabilitiesNotice();
+          renderRoughCutWorkspace();
+        }
         if (target === 'nle-bridge') renderNleBridgeWorkspace();
       });
     });
+
+    function seekVideoTo(sec) {
+      const videoEl = document.getElementById('rcVideoPlayer');
+      if (videoEl && Number.isFinite(sec)) {
+        videoEl.currentTime = Math.max(0, sec);
+      }
+    }
+
+    function renderVisualTimelineBar(proj) {
+      const bar = document.getElementById('rcTimelineVisualBar');
+      if (!bar) return;
+      bar.innerHTML = '';
+      if (!proj || !proj.sourceDurationSec) return;
+
+      const dur = proj.sourceDurationSec;
+      const { cutIntervals } = computeKeepRangesClient(dur, proj);
+      let cursor = 0;
+      const appendSeg = (start, end, type) => {
+        const span = Math.max(0, end - start);
+        if (span <= 0.01) return;
+        const segEl = document.createElement('div');
+        const pct = (span / dur) * 100;
+        segEl.style.width = `${pct.toFixed(3)}%`;
+        segEl.style.height = '100%';
+        segEl.style.cursor = 'pointer';
+        segEl.style.background = type === 'cut' ? '#ef4444' : '#22c55e';
+        segEl.title = `${type === 'cut' ? 'Cut' : 'Keep'}: ${start.toFixed(2)}s - ${end.toFixed(2)}s`;
+        segEl.addEventListener('click', () => seekVideoTo(start));
+        bar.appendChild(segEl);
+      };
+
+      for (const cut of cutIntervals) {
+        appendSeg(cursor, cut.startSec, 'keep');
+        appendSeg(cut.startSec, cut.endSec, 'cut');
+        cursor = Math.max(cursor, cut.endSec);
+      }
+      appendSeg(cursor, dur, 'keep');
+    }
+
+    function renderTranscriptPanel(proj) {
+      const panel = document.getElementById('rcTranscriptPanel');
+      if (!panel) return;
+      const sentences = proj?.transcript?.sentences || [];
+      if (sentences.length === 0) {
+        panel.innerHTML = '<span style="color:var(--text-muted);">Transcript words and clickable jump-to-time markers will appear here.</span>';
+        return;
+      }
+      const cutIntervals = computeKeepRangesClient(proj.sourceDurationSec, proj).cutIntervals;
+      panel.innerHTML = sentences.map((s) => {
+        const isCut = cutIntervals.some(c => c.startSec <= s.startSec + 0.05 && c.endSec >= s.endSec - 0.05);
+        return `<div data-rc-seek="${s.startSec}" style="padding:4px 6px; border-radius:4px; cursor:pointer; margin-bottom:4px; ${isCut ? 'text-decoration:line-through; color:#fca5a5; background:rgba(239,68,68,0.08);' : 'color:var(--text-primary);'}">
+          <span style="color:var(--accent-cyan); font-family:monospace; font-size:0.75rem; margin-right:6px;">[${s.startSec.toFixed(2)}s]</span>
+          <span>${escapeHtml(s.text)}</span>
+        </div>`;
+      }).join('');
+
+      panel.querySelectorAll('[data-rc-seek]').forEach((el) => {
+        el.addEventListener('click', () => seekVideoTo(Number(el.dataset.rcSeek)));
+      });
+    }
 
     function renderRoughCutWorkspace() {
       const proj = rcController.getActiveProject();
       const summaryEl = document.getElementById('rcProjectSummary');
       const listEl = document.getElementById('rcCutsList');
       const edlBtn = document.getElementById('rcExportEdlBtn');
+      const otioBtn = document.getElementById('rcExportOtioBtn');
       const promoteBtn = document.getElementById('rcPromoteBtn');
+      const undoBtn = document.getElementById('rcUndoBtn');
+      const redoBtn = document.getElementById('rcRedoBtn');
+      const bulkAcceptBtn = document.getElementById('rcBulkAcceptCategoryBtn');
+      const bulkRejectBtn = document.getElementById('rcBulkRejectCategoryBtn');
       if (!summaryEl || !listEl) return;
 
       if (!proj) {
-        summaryEl.textContent = 'Select a local video/audio file to run browser PCM silence detection, or create a manual rough cut timeline.';
+        summaryEl.innerHTML = '<span>Load a local video/audio file or paste/import a timed transcript (SRT/JSON) to analyze mistakes &amp; retakes.</span><span id="rcDurationStats" style="font-weight:700; color:var(--accent-cyan);">Original: 0.00s • Edited: 0.00s</span>';
         listEl.innerHTML = '<div style="color:var(--text-muted); font-size:0.86rem;">No Rough Cut project loaded yet.</div>';
         if (edlBtn) edlBtn.disabled = true;
+        if (otioBtn) otioBtn.disabled = true;
         if (promoteBtn) promoteBtn.disabled = true;
+        if (undoBtn) undoBtn.disabled = true;
+        if (redoBtn) redoBtn.disabled = true;
+        if (bulkAcceptBtn) bulkAcceptBtn.disabled = true;
+        if (bulkRejectBtn) bulkRejectBtn.disabled = true;
+        renderVisualTimelineBar(null);
+        renderTranscriptPanel(null);
         return;
       }
 
-      const editedDur = calculateIntervalUnionDuration(proj.sourceDurationSec, proj.proposedCuts);
-      const acceptedCount = proj.proposedCuts.filter(c => c.accepted).length;
-      summaryEl.innerHTML = `<strong>${proj.title}</strong> • Source: ${proj.sourceDurationSec.toFixed(2)}s • Edited (Accepted Union): <strong>${editedDur.toFixed(2)}s</strong> (${acceptedCount}/${proj.proposedCuts.length} cuts accepted)`;
-      if (edlBtn) edlBtn.disabled = acceptedCount === 0;
-      if (promoteBtn) promoteBtn.disabled = false;
+      const { editedDurationSec, cutIntervals } = computeKeepRangesClient(proj.sourceDurationSec, proj);
+      const suggestions = proj.suggestions || [];
+      const legacyCuts = proj.proposedCuts || [];
+      summaryEl.innerHTML = `<span><strong>${escapeHtml(proj.title)}</strong> • ${suggestions.length} AI suggestion(s) • ${cutIntervals.length} cut interval(s)</span><span id="rcDurationStats" style="font-weight:700; color:var(--accent-cyan);">Original: ${proj.sourceDurationSec.toFixed(2)}s • Edited: ${editedDurationSec.toFixed(2)}s</span>`;
 
-      if (proj.proposedCuts.length === 0) {
-        listEl.innerHTML = '<div style="color:var(--text-muted); font-size:0.86rem;">No silence ranges detected above threshold.</div>';
+      if (edlBtn) edlBtn.disabled = cutIntervals.length === 0;
+      if (otioBtn) otioBtn.disabled = false;
+      if (promoteBtn) promoteBtn.disabled = false;
+      if (undoBtn) undoBtn.disabled = !(proj.undoStack && proj.undoStack.length > 0);
+      if (redoBtn) redoBtn.disabled = !(proj.redoStack && proj.redoStack.length > 0);
+
+      const cat = rcController.activeCategoryFilter || 'all';
+      const filteredSuggestions = suggestions.filter(s => cat === 'all' || s.analysisType === cat);
+      const hasCuttableInCat = filteredSuggestions.some(s => s.suggestedAction === 'cut');
+      if (bulkAcceptBtn) bulkAcceptBtn.disabled = !hasCuttableInCat;
+      if (bulkRejectBtn) bulkRejectBtn.disabled = !hasCuttableInCat;
+
+      renderVisualTimelineBar(proj);
+      renderTranscriptPanel(proj);
+
+      if (filteredSuggestions.length === 0 && legacyCuts.length === 0) {
+        listEl.innerHTML = `<div style="color:var(--text-muted); font-size:0.86rem;">No items in category "${escapeHtml(cat)}".</div>`;
         return;
       }
 
       listEl.innerHTML = '';
-      proj.proposedCuts.forEach((cut) => {
+      filteredSuggestions.forEach((sug) => {
+        const eff = getEffectiveCutRangeClient(sug);
         const row = document.createElement('div');
         row.className = 'rc-cut-row';
-        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border:1px solid rgba(255,255,255,0.1); border-radius:8px; margin-bottom:8px; background:rgba(255,255,255,0.03);';
+        row.style.cssText = 'padding:10px 12px; border:1px solid rgba(255,255,255,0.1); border-radius:8px; margin-bottom:8px; background:rgba(255,255,255,0.03);';
+        const warningHtml = sug.cutQualityWarning
+          ? `<div style="font-size:0.74rem; color:#fbbf24; margin-top:4px;">⚠ ${escapeHtml(sug.cutQualityWarning)}</div>`
+          : '';
+        const actionButtons = sug.suggestedAction === 'cut' || sug.suggestedAction === 'review_duplicate'
+          ? `
+            <button type="button" class="btn btn-sm ${sug.reviewStatus === 'accepted' ? 'btn-primary' : 'btn-ghost'}" data-sug-accept="${sug.suggestionId}">Accept</button>
+            <button type="button" class="btn btn-sm ${sug.reviewStatus === 'rejected' ? 'btn-secondary' : 'btn-ghost'}" data-sug-reject="${sug.suggestionId}">Reject</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-sug-preview="${sug.suggestionId}">▶ Preview</button>
+          `
+          : `<button type="button" class="btn btn-sm btn-ghost" data-sug-preview="${sug.suggestionId}">▶ Jump</button>`;
+
         row.innerHTML = `
-          <div>
-            <strong>${cut.startSec.toFixed(2)}s → ${cut.endSec.toFixed(2)}s</strong> (${cut.durationSec.toFixed(2)}s)
-            <div style="font-size:0.78rem; color:var(--text-muted);">Reason: ${cut.reason} • Status: ${cut.accepted ? 'ACCEPTED FOR CUT' : 'KEPT IN TIMELINE'}</div>
-          </div>
-          <div style="display:flex; gap:8px;">
-            <button type="button" class="btn btn-sm ${cut.accepted ? 'btn-primary' : 'btn-ghost'}" data-rc-accept="${cut.cutId}">Accept Cut</button>
-            <button type="button" class="btn btn-sm ${!cut.accepted ? 'btn-secondary' : 'btn-ghost'}" data-rc-reject="${cut.cutId}">Reject</button>
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <div>
+              <span class="badge" style="font-size:0.68rem; margin-right:6px;">${escapeHtml(sug.analysisType)}</span>
+              <strong>${eff.startSec.toFixed(2)}s → ${eff.endSec.toFixed(2)}s</strong>
+              <span style="font-size:0.75rem; color:var(--text-muted); margin-left:6px;">(${sug.reviewStatus})</span>
+              <div style="font-size:0.82rem; margin-top:4px;">"${escapeHtml(sug.originalText)}"</div>
+              <div style="font-size:0.75rem; color:var(--text-secondary); margin-top:2px;">${escapeHtml(sug.reason)}</div>
+              ${warningHtml}
+            </div>
+            <div style="display:flex; gap:4px; flex-wrap:wrap; flex-shrink:0;">
+              ${actionButtons}
+            </div>
           </div>
         `;
-        row.querySelector(`[data-rc-accept="${cut.cutId}"]`)?.addEventListener('click', () => {
-          rcController.reviewCut(proj.id, cut.cutId, true);
+
+        row.querySelector(`[data-sug-accept="${sug.suggestionId}"]`)?.addEventListener('click', () => {
+          rcController.reviewSuggestion(proj.id, sug.suggestionId, { reviewStatus: 'accepted' });
           renderRoughCutWorkspace();
         });
-        row.querySelector(`[data-rc-reject="${cut.cutId}"]`)?.addEventListener('click', () => {
-          rcController.reviewCut(proj.id, cut.cutId, false);
+        row.querySelector(`[data-sug-reject="${sug.suggestionId}"]`)?.addEventListener('click', () => {
+          rcController.reviewSuggestion(proj.id, sug.suggestionId, { reviewStatus: 'rejected' });
           renderRoughCutWorkspace();
+        });
+        row.querySelector(`[data-sug-preview="${sug.suggestionId}"]`)?.addEventListener('click', () => {
+          seekVideoTo(Math.max(0, eff.startSec - 0.5));
         });
         listEl.appendChild(row);
       });
+
+      if (cat === 'all' && suggestions.length === 0 && legacyCuts.length > 0) {
+        legacyCuts.forEach((cut) => {
+          const row = document.createElement('div');
+          row.className = 'rc-cut-row';
+          row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border:1px solid rgba(255,255,255,0.1); border-radius:8px; margin-bottom:8px; background:rgba(255,255,255,0.03);';
+          row.innerHTML = `
+            <div>
+              <strong>${cut.startSec.toFixed(2)}s → ${cut.endSec.toFixed(2)}s</strong> (${cut.durationSec.toFixed(2)}s)
+              <div style="font-size:0.78rem; color:var(--text-muted);">Reason: ${escapeHtml(cut.reason)} • Status: ${cut.accepted ? 'ACCEPTED FOR CUT' : 'KEPT IN TIMELINE'}</div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="btn btn-sm ${cut.accepted ? 'btn-primary' : 'btn-ghost'}" data-rc-accept="${cut.cutId}">Accept Cut</button>
+              <button type="button" class="btn btn-sm ${!cut.accepted ? 'btn-secondary' : 'btn-ghost'}" data-rc-reject="${cut.cutId}">Reject</button>
+            </div>
+          `;
+          row.querySelector(`[data-rc-accept="${cut.cutId}"]`)?.addEventListener('click', () => {
+            rcController.reviewCut(proj.id, cut.cutId, true);
+            renderRoughCutWorkspace();
+          });
+          row.querySelector(`[data-rc-reject="${cut.cutId}"]`)?.addEventListener('click', () => {
+            rcController.reviewCut(proj.id, cut.cutId, false);
+            renderRoughCutWorkspace();
+          });
+          listEl.appendChild(row);
+        });
+      }
     }
+
+    // Category tab switching
+    document.getElementById('rcCategoryTabs')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rc-cat]');
+      if (!btn) return;
+      rcController.activeCategoryFilter = btn.dataset.rcCat || 'all';
+      document.querySelectorAll('#rcCategoryTabs [data-rc-cat]').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+        b.classList.toggle('btn-secondary', b === btn);
+        b.classList.toggle('btn-ghost', b !== btn);
+      });
+      renderRoughCutWorkspace();
+    });
+
+    // Bulk category review
+    document.getElementById('rcBulkAcceptCategoryBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj) return;
+      rcController.bulkReviewByCategory(proj.id, rcController.activeCategoryFilter || 'all', 'accepted');
+      renderRoughCutWorkspace();
+    });
+    document.getElementById('rcBulkRejectCategoryBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj) return;
+      rcController.bulkReviewByCategory(proj.id, rcController.activeCategoryFilter || 'all', 'rejected');
+      renderRoughCutWorkspace();
+    });
+
+    // Undo / Redo
+    document.getElementById('rcUndoBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj) return;
+      rcController.undo(proj.id);
+      renderRoughCutWorkspace();
+    });
+    document.getElementById('rcRedoBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj) return;
+      rcController.redo(proj.id);
+      renderRoughCutWorkspace();
+    });
+
+    // Before / After Preview Skip-Cuts Player
+    const setPreviewMode = (mode) => {
+      rcController.previewMode = mode;
+      document.getElementById('rcPreviewModeBeforeBtn')?.classList.toggle('active', mode === 'before');
+      document.getElementById('rcPreviewModeAfterBtn')?.classList.toggle('active', mode === 'after');
+    };
+    document.getElementById('rcPreviewModeBeforeBtn')?.addEventListener('click', () => setPreviewMode('before'));
+    document.getElementById('rcPreviewModeAfterBtn')?.addEventListener('click', () => setPreviewMode('after'));
+
+    document.getElementById('rcVideoPlayer')?.addEventListener('timeupdate', (e) => {
+      if (rcController.previewMode !== 'after') return;
+      const proj = rcController.getActiveProject();
+      if (!proj) return;
+      const videoEl = e.target;
+      const t = videoEl.currentTime;
+      const { cutIntervals } = computeKeepRangesClient(proj.sourceDurationSec, proj);
+      const inside = cutIntervals.find(c => t >= c.startSec && t < c.endSec - 0.03);
+      if (inside) {
+        videoEl.currentTime = inside.endSec + 0.01;
+      }
+    });
+
+    document.getElementById('rcCancelAnalysisBtn')?.addEventListener('click', () => {
+      if (currentAbortController) {
+        currentAbortController.abort();
+        currentAbortController = null;
+      }
+      const cancelBtn = document.getElementById('rcCancelAnalysisBtn');
+      if (cancelBtn) cancelBtn.style.display = 'none';
+      globalScope.showToast?.('Rough cut analysis cancelled.');
+    });
+
+    document.getElementById('rcRunTranscriptAnalysisBtn')?.addEventListener('click', () => {
+      const rawText = document.getElementById('rcTranscriptImportInput')?.value || '';
+      if (!rawText.trim()) {
+        globalScope.showToast?.('Paste SRT, JSON, or [start-end] transcript lines first.', 'error');
+        return;
+      }
+      let proj = rcController.getActiveProject();
+      const parsed = parseTimedTranscriptText(rawText);
+      if (!proj) {
+        proj = rcController.createProject({
+          title: 'Transcript Rough Cut',
+          sourceDurationSec: Math.max(1, parsed.sourceDurationSec || 10),
+          sourceFileName: 'transcript_import'
+        });
+      }
+      rcController.runTranscriptIntelligence(proj.id, parsed);
+      renderRoughCutWorkspace();
+      globalScope.showToast?.(`Analyzed transcript: generated ${(proj.suggestions || []).length} editing intelligence suggestion(s).`);
+    });
 
     function renderNleBridgeWorkspace() {
       const selectEl = document.getElementById('nleSourceProjectSelect');
@@ -414,12 +1645,29 @@
     document.getElementById('rcLocalAnalyzeFileInput')?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
+      const cancelBtn = document.getElementById('rcCancelAnalysisBtn');
+      currentAbortController = new AbortController();
+      if (cancelBtn) cancelBtn.style.display = 'inline-flex';
+
       try {
+        const videoEl = document.getElementById('rcVideoPlayer');
+        if (videoEl) {
+          if (activeVideoObjectUrl) URL.revokeObjectURL(activeVideoObjectUrl);
+          activeVideoObjectUrl = URL.createObjectURL(file);
+          videoEl.src = activeVideoObjectUrl;
+        }
+
         const arrayBuf = await file.arrayBuffer();
+        if (currentAbortController.signal.aborted) return;
+
         const AudioCtx = globalScope.AudioContext || globalScope.webkitAudioContext;
         if (!AudioCtx) throw new Error('Web Audio API unavailable in this browser.');
         const ctx = new AudioCtx();
         const audioBuffer = await ctx.decodeAudioData(arrayBuf.slice(0));
+        if (currentAbortController.signal.aborted) {
+          if (typeof ctx.close === 'function') await ctx.close();
+          return;
+        }
         const channelData = audioBuffer.getChannelData(0);
         const ranges = detectPcmSilenceRanges(channelData, audioBuffer.sampleRate, { thresholdDb: -32, minSilenceSec: 0.5 });
         const proj = rcController.createProject({
@@ -428,11 +1676,28 @@
           sourceFileName: file.name
         });
         rcController.setProposedCuts(proj.id, ranges);
+        const rawTranscript = document.getElementById('rcTranscriptImportInput')?.value || '';
+        if (rawTranscript.trim()) {
+          rcController.runTranscriptIntelligence(proj.id, rawTranscript, { silenceRanges: ranges });
+        } else {
+          const pauseAnalysis = runLocalTranscriptIntelligence({
+            projectId: proj.id,
+            transcript: { words: [], sentences: [] },
+            silenceRanges: ranges,
+            sourceDurationSec: audioBuffer.duration
+          });
+          rcController.setSuggestions(proj.id, pauseAnalysis.suggestions);
+        }
         if (typeof ctx.close === 'function') await ctx.close();
         renderRoughCutWorkspace();
-        globalScope.showToast?.(`Analyzed local file "${file.name}": found ${ranges.length} candidate silence pause(s).`);
+        globalScope.showToast?.(`Analyzed local file "${file.name}": found ${(proj.suggestions || []).length} suggestion(s).`);
       } catch (err) {
-        globalScope.showToast?.(`Local audio analysis error: ${err.message}`, 'error');
+        if (!currentAbortController?.signal.aborted) {
+          globalScope.showToast?.(`Local audio analysis error: ${err.message}`, 'error');
+        }
+      } finally {
+        currentAbortController = null;
+        if (cancelBtn) cancelBtn.style.display = 'none';
       }
     });
 
@@ -447,6 +1712,21 @@
       const a = document.createElement('a');
       a.href = url;
       a.download = `${(proj.title || 'rough_cut').replace(/[^a-z0-9_-]/gi, '_')}.edl`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('rcExportOtioBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj) return;
+      const otioJson = JSON.stringify(rcController.generateOtioTimeline(proj.id), null, 2);
+      const preview = document.getElementById('rcEdlPreview');
+      if (preview) preview.value = otioJson;
+      const blob = new Blob([otioJson], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(proj.title || 'rough_cut').replace(/[^a-z0-9_-]/gi, '_')}.otio`;
       a.click();
       URL.revokeObjectURL(url);
     });
@@ -517,6 +1797,10 @@
       NleBridgeWorkspaceController,
       calculateIntervalUnionDuration,
       detectPcmSilenceRanges,
+      parseTimedTranscriptText,
+      runLocalTranscriptIntelligence,
+      computeKeepRangesClient,
+      remapCaptionsToKeepRangesClient,
       switchSuiteWorkspace
     };
   }
