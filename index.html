@@ -1545,97 +1545,236 @@
 
     <!-- =========================================================================
          INDEPENDENT WORKSPACE 2: AI ROUGH CUT STUDIO
-         Transcript-aware & content-aware first-editing system, strictly isolated from Caption Studio.
+         Transcript-aware & script-matched multi-track first-editing system, strictly isolated from Caption Studio.
          ========================================================================= -->
-    <div id="workspaceRoughCut" class="suite-workspace" style="display: none; height: 100%; overflow-y: auto; padding: 24px; background: var(--bg-dark);">
-      <div class="container" style="max-width: 1180px;">
-        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+    <div id="workspaceRoughCut" class="suite-workspace" style="display: none; height: 100%; overflow-y: auto; padding: 20px 24px; background: var(--bg-dark);">
+      <div class="container" style="max-width: 1260px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
           <div>
-            <span class="badge badge-purple" style="margin-bottom:6px;">Workflow B • AI Rough Cut Intelligence</span>
+            <span class="badge badge-purple" style="margin-bottom:6px;">Workflow B • AI Rough Cut Studio + Multi-Track Editor</span>
             <h2 style="font-size:1.45rem; margin:0;">✂️ AI Rough Cut Studio</h2>
-            <p style="color:var(--text-secondary); font-size:0.86rem; margin-top:4px;">Find repeated takes, semantic duplicates, false starts, fillers, pauses, and best takes — review every edit before rendering.</p>
+            <p style="color:var(--text-secondary); font-size:0.84rem; margin-top:4px;">Script matching, repeated-take comparison, multi-track B-roll overlays, jump-cut punch-in framing, manual timeline tools &amp; real MP4 render.</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-              📂 Load Local Video/Audio
+              📂 Load Main Video/Audio
               <input type="file" id="rcLocalAnalyzeFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.wav,.mp3" style="display:none;">
             </label>
-            <button type="button" class="btn btn-secondary btn-sm" id="rcCancelAnalysisBtn" style="display:none;">✕ Cancel Analysis</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="rcUndoBtn" disabled title="Undo last review decision">↩ Undo</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="rcRedoBtn" disabled title="Redo review decision">↪ Redo</button>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;" title="Select gallery B-roll videos, images, or audio from your device">
+              🎞️ Import Gallery Media
+              <input type="file" id="rcGalleryImportInput" accept="video/*,image/*,audio/*" multiple style="display:none;">
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm" id="rcCancelAnalysisBtn" style="display:none;">✕ Cancel</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="rcUndoBtn" disabled title="Undo last AI or manual timeline action">↩ Undo</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="rcRedoBtn" disabled title="Redo action">↪ Redo</button>
           </div>
         </div>
 
-        <div id="rcBackendStatusNotice" style="padding:10px 14px; border-radius:8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.28); color:#bae6fd; font-size:0.82rem; margin-bottom:16px;">
-          Local Browser Audio &amp; Transcript Intelligence is active. Server-side whisper.cpp / FFmpeg MP4 rendering requires configured backend capabilities (no fake transcript or cloud uploads).
+        <div id="rcBackendStatusNotice" style="padding:9px 14px; border-radius:8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.28); color:#bae6fd; font-size:0.8rem; margin-bottom:12px;">
+          Local Browser Audio, Script Match &amp; Multi-Track Compositor active. Media files come strictly from your explicit device file selection (local-first; no permanent Gana server upload archive).
         </div>
 
-        <div id="rcProjectSummary" style="padding:12px 16px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); font-size:0.88rem; margin-bottom:16px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
-          <span>Load a local video/audio file or paste/import a timed transcript (SRT/JSON) to analyze mistakes &amp; retakes.</span>
+        <div id="rcProjectSummary" style="padding:10px 14px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); font-size:0.86rem; margin-bottom:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+          <span>Load main footage, optionally attach your script, review AI suggestions &amp; layer gallery B-roll.</span>
           <span id="rcDurationStats" style="font-weight:700; color:var(--accent-cyan);">Original: 0.00s • Edited: 0.00s</span>
         </div>
 
-        <div style="display:grid; grid-template-columns: 1.05fr 1fr; gap:16px; margin-bottom:16px;">
-          <!-- Left Column: Video Preview + Visual Timeline + Transcript Panel -->
+        <!-- Row 1: Composite Preview + AI / Script Match / Media Library Panels -->
+        <div style="display:grid; grid-template-columns: 1.05fr 1fr; gap:14px; margin-bottom:14px;">
+          <!-- Left: Video Preview + Transport + Transcript + Script Match Input -->
           <div style="display:flex; flex-direction:column; gap:12px;">
             <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong style="font-size:0.85rem;">🎬 Before / After Preview</strong>
-                <div style="display:flex; gap:6px;">
-                  <button type="button" class="btn btn-secondary btn-sm active" id="rcPreviewModeBeforeBtn">Original (Before)</button>
-                  <button type="button" class="btn btn-ghost btn-sm" id="rcPreviewModeAfterBtn">Edited (Skip Cuts)</button>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                <strong style="font-size:0.84rem;">🎬 Before / After &amp; Transform Preview</strong>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-ghost btn-sm" id="rcStepBackBtn" title="Step back 1 frame">-1f</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcPlayPauseBtn">▶ Play/Pause</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="rcStepFwdBtn" title="Step forward 1 frame">+1f</button>
+                  <button type="button" class="btn btn-secondary btn-sm active" id="rcPreviewModeBeforeBtn">Original</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="rcPreviewModeAfterBtn">Edited (Composited)</button>
                 </div>
               </div>
-              <video id="rcVideoPlayer" controls style="width:100%; max-height:240px; border-radius:8px; background:#000;"></video>
-              <div id="rcTimelineVisualBar" style="margin-top:10px; height:28px; background:rgba(255,255,255,0.06); border-radius:6px; position:relative; overflow:hidden; display:flex;" title="Green = Keep, Red = Cut"></div>
+              <div style="position:relative; background:#000; border-radius:8px; overflow:hidden;">
+                <video id="rcVideoPlayer" controls style="width:100%; max-height:220px; display:block;"></video>
+                <canvas id="rcCompositeCanvas" width="640" height="360" style="display:none; width:100%; max-height:220px; border-radius:8px;"></canvas>
+              </div>
+              <div id="rcTimelineVisualBar" style="margin-top:8px; height:22px; background:rgba(255,255,255,0.06); border-radius:6px; position:relative; overflow:hidden; display:flex;" title="Green = Keep, Red = Cut"></div>
             </div>
 
+            <!-- Media Library (Explicit Gallery Picker Only) -->
             <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px;">
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                <strong style="font-size:0.85rem;">📝 Clickable Transcript &amp; Import</strong>
-                <button type="button" class="btn btn-secondary btn-sm" id="rcRunTranscriptAnalysisBtn">🧠 Run Intelligence</button>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="font-size:0.84rem;">🗂️ Rough Cut Media Library (User-Selected Files)</strong>
+                <span style="font-size:0.72rem; color:var(--text-muted);">Local-first IndexedDB / Session</span>
               </div>
-              <textarea id="rcTranscriptImportInput" class="form-input" style="height:70px; font-size:0.78rem; margin-bottom:8px;" placeholder="Optional: Paste SRT or timestamped lines e.g. [0.00-2.50] Today I will explain..."></textarea>
-              <div id="rcTranscriptPanel" style="max-height:210px; overflow-y:auto; padding:8px; border-radius:6px; background:rgba(255,255,255,0.02); font-size:0.84rem; line-height:1.65;">
-                <span style="color:var(--text-muted);">Transcript words and clickable jump-to-time markers will appear here.</span>
+              <div id="rcMediaLibraryList" style="max-height:110px; overflow-y:auto; font-size:0.8rem; color:var(--text-muted);">
+                No additional B-roll, image, or audio files imported yet.
+              </div>
+            </div>
+
+            <!-- Transcript + Script Import -->
+            <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                <strong style="font-size:0.84rem;">📝 Timed Transcript &amp; Script Match Input</strong>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcRunTranscriptAnalysisBtn">🧠 Analyze Transcript</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="rcRunScriptMatchBtn">📜 Match Script</button>
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <textarea id="rcTranscriptImportInput" class="form-input" style="height:68px; font-size:0.76rem;" placeholder="Recording transcript (SRT, JSON, or [0.00-2.50] text)"></textarea>
+                <div>
+                  <textarea id="rcScriptTextarea" class="form-input" style="height:46px; font-size:0.76rem;" placeholder="Paste planned script or import .txt/.md/.srt below..."></textarea>
+                  <input type="file" id="rcScriptImportFileInput" accept=".txt,.md,.srt" style="font-size:0.7rem; margin-top:4px; width:100%;">
+                </div>
+              </div>
+              <div id="rcTranscriptPanel" style="max-height:140px; overflow-y:auto; padding:8px; border-radius:6px; background:rgba(255,255,255,0.02); font-size:0.82rem; line-height:1.55;">
+                <span style="color:var(--text-muted);">Transcript words and clickable timestamps will appear here.</span>
               </div>
             </div>
           </div>
 
-          <!-- Right Column: Category Tabs + Suggestion Review List -->
+          <!-- Right: Right-Side Workbench Tabs (AI Cuts | Script Match | Visual & Jump-Cut Inspector | Audio Inspector) -->
           <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px; display:flex; flex-direction:column;">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-              <strong style="font-size:0.85rem;">💡 Editing Intelligence Suggestions</strong>
-              <div style="display:flex; gap:6px;">
-                <button type="button" class="btn btn-secondary btn-sm" id="rcBulkAcceptCategoryBtn" disabled>✓ Accept Category</button>
-                <button type="button" class="btn btn-ghost btn-sm" id="rcBulkRejectCategoryBtn" disabled>✕ Reject Category</button>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; border-bottom:1px solid var(--border-subtle); padding-bottom:8px;" id="rcRightWorkbenchTabs">
+              <button type="button" class="btn btn-secondary btn-sm active" data-rc-panel="suggestions">💡 AI Suggestions</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="script_match">📜 Script Match &amp; Takes</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="visual_inspector">🎯 Jump-Cut &amp; Visuals</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="audio_inspector">🔊 Audio Track</button>
+            </div>
+
+            <!-- Panel A: AI Suggestions & Cut Inspector -->
+            <div id="rcPanelSuggestions" style="display:flex; flex-direction:column; flex:1;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                <div id="rcCategoryTabs" style="display:flex; flex-wrap:wrap; gap:4px;">
+                  <button type="button" class="btn btn-secondary btn-sm active" data-rc-cat="all">All</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="repeated_take">Retakes</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="semantic_repetition">Ideas</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="false_start">False Starts</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="filler_disfluency">Fillers</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="long_pause">Pauses</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="best_take">Best Take</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="topic_scene">Topics</button>
+                </div>
+                <div style="display:flex; gap:4px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcBulkAcceptCategoryBtn" disabled>✓ Accept All</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="rcBulkRejectCategoryBtn" disabled>✕ Reject All</button>
+                </div>
+              </div>
+              <div id="rcCutsList" style="flex:1; max-height:380px; overflow-y:auto;">
+                <div style="color:var(--text-muted); font-size:0.86rem;">No Rough Cut project loaded yet.</div>
               </div>
             </div>
 
-            <div id="rcCategoryTabs" style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:10px;">
-              <button type="button" class="btn btn-secondary btn-sm active" data-rc-cat="all">All</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="repeated_take">Repeated Takes</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="semantic_repetition">Repeated Ideas</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="false_start">False Starts</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="filler_disfluency">Fillers &amp; Stutters</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="long_pause">Pauses</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="best_take">Best Take</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="topic_scene">Topics &amp; Scenes</button>
+            <!-- Panel B: Script Match & Alternate Take Comparison -->
+            <div id="rcScriptMatchPanel" style="display:none; flex:1; max-height:420px; overflow-y:auto; font-size:0.82rem;">
+              <div style="color:var(--text-muted);">Paste or import your script and click <strong>Match Script</strong> to align spoken takes, flag missing lines, review unscripted speech, and compare alternate takes.</div>
             </div>
 
-            <div id="rcCutsList" style="flex:1; max-height:375px; overflow-y:auto;">
-              <div style="color:var(--text-muted); font-size:0.86rem;">No Rough Cut project loaded yet.</div>
+            <!-- Panel C: Jump-Cut Cover & B-Roll Visual Inspector -->
+            <div id="rcVisualInspector" style="display:none; font-size:0.82rem;">
+              <div style="margin-bottom:10px; color:var(--text-secondary);">Select any clip on V1/V2/V3 in the timeline below to configure Punch-In zoom, X/Y manual framing, PiP/Split-Screen layout, or Cutaway B-roll cover.</div>
+              <div id="rcCropWarningNotice" style="display:none; padding:8px; border-radius:6px; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.35); color:#fde68a; margin-bottom:10px;"></div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="form-group">
+                  <label class="form-label">Jump-Cut Cover / Punch-In Mode</label>
+                  <select id="rcJumpCutPresetSelect" class="form-select">
+                    <option value="none">No Zoom (1.00x Original)</option>
+                    <option value="subtle_punch">Subtle Punch-In (1.05x)</option>
+                    <option value="punch_110">Light Punch-In (1.10x)</option>
+                    <option value="medium_punch">Medium Punch-In (1.15x)</option>
+                    <option value="strong_punch">Strong Punch-In (1.25x)</option>
+                    <option value="alternate">Alternate Wide / Close Cuts (All V1)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Custom Scale (<span id="rcScaleValLabel">1.00x</span>)</label>
+                  <input type="range" id="rcScaleSlider" min="1.0" max="2.0" step="0.01" value="1.0" class="form-input">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Pan X / Position X</label>
+                  <input type="range" id="rcPanXSlider" min="-0.45" max="0.90" step="0.01" value="0" class="form-input">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Pan Y / Position Y</label>
+                  <input type="range" id="rcPanYSlider" min="-0.45" max="0.90" step="0.01" value="0" class="form-input">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Overlay Mode (V2/V3 Clips)</label>
+                  <select id="rcOverlayModeSelect" class="form-select">
+                    <option value="base">Base Frame</option>
+                    <option value="pip">Picture in Picture (PiP)</option>
+                    <option value="fullscreen_broll">Full-Screen B-Roll</option>
+                    <option value="split_screen">Split Screen (Side-by-Side)</option>
+                    <option value="cutaway">Cutaway Cover</option>
+                    <option value="custom">Custom Position Overlay</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">PiP Corner Preset</label>
+                  <select id="rcPipCornerSelect" class="form-select">
+                    <option value="top_right">Top Right</option>
+                    <option value="top_left">Top Left</option>
+                    <option value="bottom_right">Bottom Right</option>
+                    <option value="bottom_left">Bottom Left</option>
+                    <option value="center">Center Overlay</option>
+                  </select>
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                <button type="button" class="btn btn-primary btn-sm" id="rcApplyVisualBtn">✓ Apply Framing / Cover</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="rcApplyAlternateAllBtn">⚡ Alternate Zoom Across V1 Cuts</button>
+              </div>
+            </div>
+
+            <!-- Panel D: Audio Inspector -->
+            <div id="rcAudioInspector" style="display:none; font-size:0.82rem;">
+              <div style="margin-bottom:10px; color:var(--text-secondary);">Control selected clip audio separately (additional B-roll is muted by default to keep main speaker clear).</div>
+              <div style="display:flex; align-items:center; gap:14px; margin-bottom:12px;">
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                  <input type="checkbox" id="rcClipMuteCheckbox"> Mute Selected Clip Audio
+                </label>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Clip Volume (<span id="rcVolumeValLabel">100%</span>)</label>
+                <input type="range" id="rcClipVolumeSlider" min="0" max="2.0" step="0.05" value="1.0" class="form-input">
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="rcApplyAudioBtn">✓ Apply Audio Settings</button>
             </div>
           </div>
         </div>
 
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <!-- Row 2: Manual Multi-Track Timeline Workspace (V1, V2, V3, A1, A2) -->
+        <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong style="font-size:0.86rem;">🎚️ Multi-Track Rough Cut Timeline (V1 Main • V2 B-Roll • V3 Cutaway • A1/A2 Audio)</strong>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="btn btn-ghost btn-sm" id="rcSplitAtPlayheadBtn">✂ Split</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rcDuplicateClipBtn">⧉ Duplicate</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rcDeleteClipBtn">🗑 Delete</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rcRippleDeleteClipBtn">⇽ Ripple Delete</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rcAddMarkerBtn">🔖 Marker</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rcAddTrackBtn">+ Track</button>
+              <label style="font-size:0.75rem; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                <input type="checkbox" id="rcSnapToggle" checked> Snap
+              </label>
+              <label style="font-size:0.75rem; display:flex; align-items:center; gap:4px;">
+                Zoom <input type="range" id="rcTimelineZoomSlider" min="0.5" max="4" step="0.25" value="1" style="width:72px;">
+              </label>
+            </div>
+          </div>
+          <div id="rcMultiTrackContainer" style="overflow-x:auto; border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:8px; background:rgba(0,0,0,0.28); min-height:140px;">
+            <div style="color:var(--text-muted); font-size:0.82rem;">Multi-track lanes (V1, V2, V3, A1, A2) populate once media or transcript is loaded.</div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
           <button type="button" class="btn btn-secondary btn-sm" id="rcExportEdlBtn" disabled>📄 Export CMX 3600 EDL</button>
           <button type="button" class="btn btn-secondary btn-sm" id="rcExportOtioBtn" disabled>🎞️ Export OpenTimelineIO (.otio)</button>
           <button type="button" class="btn btn-primary btn-sm" id="rcPromoteBtn" disabled>✨ Promote to New Caption Project</button>
         </div>
 
-        <textarea id="rcEdlPreview" class="form-input" readonly style="height:120px; font-family:monospace; font-size:0.76rem;" placeholder="CMX 3600 EDL / OpenTimelineIO preview from accepted rough-cut decisions will appear here..."></textarea>
+        <textarea id="rcEdlPreview" class="form-input" readonly style="height:105px; font-family:monospace; font-size:0.75rem;" placeholder="CMX 3600 EDL / OpenTimelineIO timeline JSON preview will appear here..."></textarea>
       </div>
     </div>
 
@@ -2143,6 +2282,7 @@
   <script src="js/timeline.js?v=3.0"></script>
   <script src="js/export.js?v=3.0"></script>
   <script src="js/cloud-ui.js?v=3.0"></script>
+  <script src="js/roughcut-studio-engine.js?v=3.0"></script>
   <script src="js/workflows-ui.js?v=3.0"></script>
   <script src="js/app.js?v=3.0"></script>
 </body>

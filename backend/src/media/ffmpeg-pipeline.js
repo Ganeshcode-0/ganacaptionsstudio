@@ -779,6 +779,256 @@ async function renderRoughCut(input, keepRanges = [], options = {}) {
   }
 }
 
+// ─── Multi-Track & Jump-Cut Composited Rough Cut MP4 Rendering ────────────────
+
+function makeEvenInt(num, minVal = 16) {
+  const rounded = Math.max(minVal, Math.round(Number(num) || minVal));
+  return rounded % 2 === 0 ? rounded : rounded + 1;
+}
+
+/**
+ * Renders a multi-track timeline compositing plan (from buildCompositingPlan) with:
+ *   - Base V1 cuts & punch-in zoom/pan transforms
+ *   - V2/V3+ overlays (PiP, Full-screen B-roll, Split Screen, Cutaway, Images)
+ *   - Audio tracks (A1, A2, unmuted B-roll) synchronized via micro-fades, volume, adelay & amix
+ *   - Real ffprobe output verification & guaranteed temp scratch cleanup
+ */
+async function renderMultiTrackRoughCut(plan, assetInputs = {}, options = {}) {
+  if (!plan || !Array.isArray(plan.videoLayers)) {
+    throw new ValidationError('Valid compositing plan with videoLayers is required.');
+  }
+  const totalDur = Math.max(0, Number(plan.durationSec) || 0);
+  if (totalDur <= 0.05) {
+    throw new ValidationError('Timeline duration must exceed 0.05s to render.');
+  }
+
+  const assetMap = assetInputs instanceof Map
+    ? assetInputs
+    : new Map(Object.entries(assetInputs || {}));
+
+  const bins = detectBinaries();
+  const limits = { ...DEFAULT_LIMITS, ...options.limits };
+  const timeoutMs = options.timeoutMs || limits.renderTimeoutMs;
+
+  const stagedAssets = new Map(); // assetId -> { filePath, isTemp, inputIndex, probe, isImage }
+  const orderedInputs = [];
+  let outMp4Path = null;
+
+  try {
+    // 1. Collect and stage every referenced asset once
+    const referencedIds = new Set([
+      ...plan.videoLayers.map(l => l.assetId),
+      ...(plan.audioSegments || []).map(a => a.assetId)
+    ]);
+
+    for (const assetId of referencedIds) {
+      if (options.signal?.aborted) {
+        throw new AppError('Multi-track render aborted.', { code: 'OPERATION_ABORTED', statusCode: 499 });
+      }
+      const rawSpec = assetMap.get(assetId);
+      if (!rawSpec) {
+        throw new ValidationError(`Missing media input buffer/asset for timeline assetId "${assetId}".`);
+      }
+      const staged = await stageInputToDisk(rawSpec, options.storage);
+      const isImageLayer = plan.videoLayers.some(l => l.assetId === assetId && l.kind === 'image');
+      const inputIndex = orderedInputs.length;
+      const entry = {
+        assetId,
+        filePath: staged.filePath,
+        isTemp: staged.isTemp,
+        inputIndex,
+        probe: { hasVideo: true, hasAudio: false, width: plan.width, height: plan.height },
+        isImage: isImageLayer
+      };
+      // Register staged entry IMMEDIATELY so finally cleanup unlinks it even if probe/signal throws!
+      stagedAssets.set(assetId, entry);
+      orderedInputs.push(entry);
+
+      if (!isImageLayer) {
+        const buf = await fsp.readFile(staged.filePath);
+        entry.probe = await probeMedia(buf, { timeoutMs: limits.probeTimeoutMs, signal: options.signal });
+      }
+    }
+
+    if (options.onProgress) await options.onProgress(20);
+
+    // Resolve output resolution from options or primary video layer probe
+    const primaryAssetId = plan.videoLayers.find(l => l.trackId === 'V1')?.assetId || plan.videoLayers[0]?.assetId;
+    const primaryEntry = primaryAssetId ? stagedAssets.get(primaryAssetId) : null;
+    const outW = makeEvenInt(options.width || primaryEntry?.probe?.width || plan.width || 1280);
+    const outH = makeEvenInt(options.height || primaryEntry?.probe?.height || plan.height || 720);
+    const fps = Math.max(12, Math.min(60, Number(options.fps || plan.fps || 30)));
+
+    const args = ['-y'];
+    for (const inp of orderedInputs) {
+      if (inp.isImage) {
+        args.push('-loop', '1', '-i', inp.filePath);
+      } else {
+        args.push('-i', inp.filePath);
+      }
+    }
+
+    const filterParts = [];
+    const hasVideoOut = plan.videoLayers.length > 0;
+    const activeVideoLayers = plan.videoLayers.filter(l => {
+      const st = stagedAssets.get(l.assetId);
+      return st && (st.isImage || st.probe.hasVideo);
+    });
+
+    let currentCanvasPad = null;
+    if (hasVideoOut && activeVideoLayers.length > 0) {
+      filterParts.push(`color=c=black:s=${outW}x${outH}:r=${fps}:d=${totalDur.toFixed(3)}[canvas0]`);
+      currentCanvasPad = '[canvas0]';
+
+      activeVideoLayers.forEach((layer, idx) => {
+        const st = stagedAssets.get(layer.assetId);
+        const inIdx = st.inputIndex;
+        const tf = layer.transform || {};
+        const crop = tf.crop || { x: 0, y: 0, width: 1, height: 1 };
+        const sIn = Math.max(0, Number(layer.sourceInSec) || 0).toFixed(3);
+        const sOut = Math.max(Number(layer.sourceInSec) + 0.05, Number(layer.sourceOutSec) || layer.durationSec).toFixed(3);
+        const tlStart = Math.max(0, Number(layer.timelineStartSec) || 0);
+        const tlEnd = Math.max(tlStart + 0.05, Number(layer.timelineEndSec) || (tlStart + layer.durationSec));
+
+        const chain = st.isImage
+          ? [`trim=duration=${layer.durationSec.toFixed(3)},setpts=PTS-STARTPTS+${tlStart.toFixed(3)}/TB,fps=${fps}`]
+          : [`trim=start=${sIn}:end=${sOut},setpts=PTS-STARTPTS+${tlStart.toFixed(3)}/TB,fps=${fps}`];
+
+        // Explicit clip crop before scaling
+        if (crop.width < 0.999 || crop.height < 0.999 || crop.x > 0.001 || crop.y > 0.001) {
+          chain.push(`crop=iw*${crop.width.toFixed(3)}:ih*${crop.height.toFixed(3)}:iw*${crop.x.toFixed(3)}:ih*${crop.y.toFixed(3)}`);
+        }
+
+        let boxX = 0;
+        let boxY = 0;
+        const mode = layer.overlayMode || 'base';
+
+        if (mode === 'base' || mode === 'fullscreen_broll' || mode === 'cutaway') {
+          chain.push(`scale=${outW}:${outH}:force_original_aspect_ratio=decrease,pad=${outW}:${outH}:(ow-iw)/2:(oh-ih)/2,setsar=1`);
+          const zScale = Math.max(1.0, Math.min(2.5, Number(tf.scale ?? 1.0)));
+          if (zScale > 1.005) {
+            const zW = makeEvenInt(outW * zScale, outW);
+            const zH = makeEvenInt(outH * zScale, outH);
+            const panX = Math.max(0, Math.min(zW - outW, Math.round(((zW - outW) / 2) + (Number(tf.x || 0) * (zW - outW)))));
+            const panY = Math.max(0, Math.min(zH - outH, Math.round(((zH - outH) / 2) + (Number(tf.y || 0) * (zH - outH)))));
+            chain.push(`scale=${zW}:${zH},crop=${outW}:${outH}:${panX}:${panY}`);
+          }
+        } else {
+          const boxW = makeEvenInt(Math.max(16, outW * (tf.widthNorm ?? (mode === 'split_screen' ? 0.5 : 0.3))), 16);
+          const boxH = makeEvenInt(Math.max(16, outH * (tf.heightNorm ?? (mode === 'split_screen' ? 1.0 : 0.3))), 16);
+          boxX = Math.max(0, Math.min(outW - boxW, Math.round(outW * (tf.x ?? (mode === 'split_screen' ? 0.5 : 0.66)))));
+          boxY = Math.max(0, Math.min(outH - boxH, Math.round(outH * (tf.y ?? 0.04))));
+          if (tf.fitMode === 'contain') {
+            chain.push(`scale=${boxW}:${boxH}:force_original_aspect_ratio=decrease,pad=${boxW}:${boxH}:(ow-iw)/2:(oh-ih)/2,setsar=1`);
+          } else {
+            chain.push(`scale=${boxW}:${boxH}:force_original_aspect_ratio=increase,crop=${boxW}:${boxH},setsar=1`);
+          }
+        }
+
+        const opacity = Number(tf.opacity ?? 1.0);
+        if (opacity < 0.99) {
+          chain.push(`format=rgba,colorchannelmixer=aa=${Math.max(0.05, opacity).toFixed(2)}`);
+        }
+
+        const layerPad = `[vlay${idx}]`;
+        const nextCanvasPad = `[canvas${idx + 1}]`;
+        filterParts.push(`[${inIdx}:v]${chain.join(',')}${layerPad}`);
+        filterParts.push(`${currentCanvasPad}${layerPad}overlay=x=${boxX}:y=${boxY}:enable='between(t,${tlStart.toFixed(3)},${tlEnd.toFixed(3)})'${nextCanvasPad}`);
+        currentCanvasPad = nextCanvasPad;
+      });
+    }
+
+    // Build mixed audio graph
+    const activeAudio = (plan.audioSegments || []).filter(seg => {
+      const st = stagedAssets.get(seg.assetId);
+      return st && !st.isImage && st.probe.hasAudio;
+    });
+
+    let outAudioPad = null;
+    if (activeAudio.length > 0) {
+      const audioPads = [];
+      activeAudio.forEach((seg, aIdx) => {
+        const st = stagedAssets.get(seg.assetId);
+        const sIn = Math.max(0, Number(seg.sourceInSec) || 0).toFixed(3);
+        const sOut = Math.max(Number(seg.sourceInSec) + 0.05, Number(seg.sourceOutSec) || seg.durationSec).toFixed(3);
+        const segDur = Math.max(0.05, Number(seg.durationSec) || 0.05);
+        const fadeIn = Math.min(Number(seg.fadeInSec ?? 0.015), segDur / 3);
+        const fadeOut = Math.min(Number(seg.fadeOutSec ?? 0.015), segDur / 3);
+        const delayMs = Math.max(0, Math.round((Number(seg.timelineStartSec) || 0) * 1000));
+        const vol = Math.max(0, Math.min(2.0, Number(seg.volume ?? 1.0)));
+
+        const aChain = [`atrim=start=${sIn}:end=${sOut},asetpts=PTS-STARTPTS`];
+        if (fadeIn > 0.002) aChain.push(`afade=t=in:st=0:d=${fadeIn.toFixed(3)}`);
+        if (fadeOut > 0.002) aChain.push(`afade=t=out:st=${Math.max(0, segDur - fadeOut).toFixed(3)}:d=${fadeOut.toFixed(3)}`);
+        aChain.push(`volume=${vol.toFixed(3)}`);
+        aChain.push('aformat=channel_layouts=stereo:sample_rates=48000');
+        if (delayMs > 0) aChain.push(`adelay=${delayMs}|${delayMs}`);
+
+        const pad = `[aud${aIdx}]`;
+        audioPads.push(pad);
+        filterParts.push(`[${st.inputIndex}:a]${aChain.join(',')}${pad}`);
+      });
+
+      filterParts.push(
+        `${audioPads.join('')}amix=inputs=${audioPads.length}:duration=longest:dropout_transition=0:normalize=0,atrim=0:${totalDur.toFixed(3)},asetpts=PTS-STARTPTS[outa]`
+      );
+      outAudioPad = '[outa]';
+    }
+
+    if (!currentCanvasPad && !outAudioPad) {
+      throw new ValidationError('No playable video or audio streams found for multi-track render.');
+    }
+
+    outMp4Path = await createTempFile('roughcut-mt-', '.mp4');
+    args.push('-filter_complex', filterParts.join(';'));
+    if (currentCanvasPad) {
+      args.push('-map', currentCanvasPad, '-c:v', 'libx264', '-preset', 'fast', '-crf', '23', '-pix_fmt', 'yuv420p');
+    }
+    if (outAudioPad) {
+      args.push('-map', outAudioPad, '-c:a', 'aac', '-b:a', '128k', '-ar', '48000');
+    }
+    args.push('-t', totalDur.toFixed(3), '-movflags', '+faststart', outMp4Path);
+
+    if (options.onProgress) await options.onProgress(45);
+
+    await runCommand(bins.ffmpeg, args, {
+      timeoutMs,
+      signal: options.signal
+    });
+
+    if (options.onProgress) await options.onProgress(85);
+
+    const videoBuffer = await fsp.readFile(outMp4Path);
+    const outProbe = await probeMedia(videoBuffer, {
+      timeoutMs: limits.probeTimeoutMs,
+      signal: options.signal
+    });
+
+    return {
+      videoBuffer,
+      sizeBytes: videoBuffer.length,
+      mimeType: outProbe.hasVideo ? 'video/mp4' : 'audio/mp4',
+      format: 'mp4',
+      durationSec: outProbe.durationSec,
+      expectedDurationSec: totalDur,
+      width: outProbe.width || outW,
+      height: outProbe.height || outH,
+      hasVideo: outProbe.hasVideo,
+      hasAudio: outProbe.hasAudio,
+      compositingPlan: plan
+    };
+  } finally {
+    for (const entry of stagedAssets.values()) {
+      if (entry.isTemp) {
+        await safeUnlink(entry.filePath);
+      }
+    }
+    if (outMp4Path) {
+      await safeUnlink(outMp4Path);
+    }
+  }
+}
+
 // ─── Module Exports ────────────────────────────────────────────────────────────
 
 module.exports = {
@@ -795,5 +1045,6 @@ module.exports = {
   renderExport,
   detectSilence,
   detectSceneChanges,
-  renderRoughCut
+  renderRoughCut,
+  renderMultiTrackRoughCut
 };

@@ -189,3 +189,78 @@ test('Frontend RoughCut Intelligence UI: parses SRT/timed scripts, detects retak
   assert.strictEqual(promoted.captions.length, 1);
   assert.ok(promoted.captions[0].startSec < 9.0);
 });
+
+test('Frontend RoughCut Expansion UI: Script Match, Multi-Track B-Roll, Jump-Cut Cover presets, Unified Undo/Redo & Canvas Compositing consistency', () => {
+  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  for (const id of [
+    'rcGalleryImportInput', 'rcMediaLibraryList', 'rcScriptTextarea', 'rcScriptImportFileInput',
+    'rcRunScriptMatchBtn', 'rcScriptMatchPanel', 'rcCompositeCanvas', 'rcMultiTrackContainer',
+    'rcJumpCutPresetSelect', 'rcScaleSlider', 'rcOverlayModeSelect', 'rcPipCornerSelect',
+    'rcSplitAtPlayheadBtn', 'rcDuplicateClipBtn', 'rcDeleteClipBtn', 'rcRippleDeleteClipBtn',
+    'rcAddMarkerBtn', 'rcSnapToggle', 'rcTimelineZoomSlider', 'rcClipMuteCheckbox', 'rcClipVolumeSlider'
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `Missing Rough Cut expansion DOM landmark #${id}`);
+  }
+  assert.ok(html.includes('roughcut-studio-engine.js'));
+
+  const Engine = require(path.join(rootDir, 'js', 'roughcut-studio-engine.js'));
+  const rc = new RoughCutWorkspaceController({ storage: createMockStorage() });
+  const proj = rc.createProject({ title: 'Expansion Walkthrough', sourceDurationSec: 15.0, sourceFileName: 'main.mp4' });
+
+  // Attach script & align with timed transcript including extra speech + missing line
+  const align = rc.attachAndMatchScript(
+    proj.id,
+    'Welcome to Gana Studio.\n\nOpen settings to export.\n\nMissing concluding tip.',
+    {
+      rawTranscript: '[0.50-2.50] Welcome to Gana Studio.\n[3.00-5.00] Let me share an extra unscripted note.\n[5.50-8.00] Open settings to export.'
+    }
+  );
+  assert.strictEqual(align.summary.matchedCount, 2);
+  assert.strictEqual(align.summary.extraSpeechCount, 1);
+  assert.strictEqual(align.summary.missingScriptCount, 1);
+
+  // Gallery asset + V2 PiP B-roll overlay + V1 split + alternate punch-in + Undo/Redo
+  const asset = rc.registerGalleryMedia(proj.id, { fileName: 'demo_screen.mp4', mediaType: 'video', durationSec: 8 });
+  const baseClipId = proj.timelineDocument.tracks[0].clips[0].clipId;
+  rc.applyTimelineEdit(proj.id, { type: 'split_clip', clipId: baseClipId, timelineSec: 6.0 });
+  rc.applyTimelineEdit(proj.id, {
+    type: 'add_overlay_clip',
+    trackId: 'V2',
+    assetId: asset.assetId,
+    timelineStartSec: 6.0,
+    durationSec: 3.0,
+    overlayMode: 'pip',
+    pipPreset: 'top_right'
+  });
+  rc.applyJumpCutCover(proj.id, { mode: 'alternate', scale: 1.15 });
+  assert.strictEqual(proj.timelineDocument.tracks[0].clips[1].transform.scale, 1.15);
+  assert.strictEqual(proj.timelineDocument.tracks[1].clips[0].muted, true);
+
+  // Verify Canvas Compositor draws exact scaled punch-in box & PiP corner coordinates
+  const drawCalls = [];
+  const mockCtx = {
+    fillStyle: '',
+    fillRect() {},
+    save() {},
+    restore() {},
+    drawImage(...args) { drawCalls.push(args); }
+  };
+  const plan = rc.buildCompositingPlan(proj.id);
+  const elMap = new Map([
+    [proj.timelineDocument.primaryAssetId, { videoWidth: 1000, videoHeight: 500 }],
+    [asset.assetId, { videoWidth: 1000, videoHeight: 500 }]
+  ]);
+  Engine.renderCompositePreviewFrame(mockCtx, 1000, 500, plan, 7.0, elMap);
+  assert.strictEqual(drawCalls.length, 2, 'Expected V1 zoomed base + V2 PiP drawn onto composite preview canvas');
+  // Base clip 1.15x punch-in -> source width cropped to 1000 / 1.15 ~ 869.57
+  assert.ok(drawCalls[0][3] < 875 && drawCalls[0][3] > 865);
+  // PiP top_right corner box at x=0.66*1000=660, y=0.04*500=20, w=300, h=150
+  assert.strictEqual(drawCalls[1][5], 660);
+  assert.strictEqual(drawCalls[1][6], 20);
+
+  // Unified Undo removes alternate zoom; Redo restores it
+  rc.undo(proj.id);
+  assert.strictEqual(proj.timelineDocument.tracks[0].clips[1].transform.scale, 1.0);
+  rc.redo(proj.id);
+  assert.strictEqual(proj.timelineDocument.tracks[0].clips[1].transform.scale, 1.15);
+});

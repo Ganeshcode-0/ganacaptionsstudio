@@ -604,14 +604,52 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { success: true, timeline: plan });
       }
 
+      const roughCutScriptMatchRoute = pathname.match(/^\/api\/rough-cut\/([^/]+)\/script-match$/);
+      if (roughCutScriptMatchRoute && method === 'POST') {
+        const roughCutId = decodeURIComponent(roughCutScriptMatchRoute[1]);
+        const body = await readJsonBody(req, { maxBytes: 512 * 1024 });
+        const alignment = await roughCutService.attachAndMatchScript(user.id, roughCutId, body);
+        return sendJson(res, 200, { success: true, scriptMatch: alignment });
+      }
+
+      const roughCutScriptOverrideRoute = pathname.match(/^\/api\/rough-cut\/([^/]+)\/script-match\/override$/);
+      if (roughCutScriptOverrideRoute && method === 'POST') {
+        const roughCutId = decodeURIComponent(roughCutScriptOverrideRoute[1]);
+        const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
+        const alignment = await roughCutService.correctScriptMatch(user.id, roughCutId, body.spokenSentenceId, body.scriptSentenceId);
+        return sendJson(res, 200, { success: true, scriptMatch: alignment });
+      }
+
+      const roughCutMediaRoute = pathname.match(/^\/api\/rough-cut\/([^/]+)\/media$/);
+      if (roughCutMediaRoute && method === 'POST') {
+        const roughCutId = decodeURIComponent(roughCutMediaRoute[1]);
+        const body = await readJsonBody(req, { maxBytes: 64 * 1024 });
+        if (body.filePath !== undefined || body.url !== undefined || body.mediaUrl !== undefined) {
+          throw new ValidationError('Arbitrary filesystem paths and remote URLs are forbidden.');
+        }
+        const mediaResult = await roughCutService.registerProjectMedia(user.id, roughCutId, body);
+        return sendJson(res, 201, { success: true, ...mediaResult });
+      }
+
+      const roughCutTimelineOpRoute = pathname.match(/^\/api\/rough-cut\/([^/]+)\/timeline-op$/);
+      if (roughCutTimelineOpRoute && method === 'POST') {
+        const roughCutId = decodeURIComponent(roughCutTimelineOpRoute[1]);
+        const body = await readJsonBody(req, { maxBytes: 64 * 1024 });
+        const opResult = await roughCutService.applyTimelineEdit(user.id, roughCutId, body);
+        return sendJson(res, 200, { success: true, ...opResult });
+      }
+
       const roughCutRenderMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/render$/);
       if (roughCutRenderMatch && method === 'POST') {
         const roughCutId = decodeURIComponent(roughCutRenderMatch[1]);
-        const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
+        const body = await readJsonBody(req, { maxBytes: 64 * 1024 });
         if (body.mediaInput !== undefined || body.filePath !== undefined || body.objectKey !== undefined || body.url !== undefined || body.mediaUrl !== undefined) {
-          throw new ValidationError('Arbitrary file paths, remote URLs, and object keys are forbidden. Provide an owned assetId.');
+          throw new ValidationError('Arbitrary file paths, remote URLs, and object keys are forbidden. Provide owned assetId / assetIds.');
         }
-        const renderOut = await roughCutService.renderEditedVideo(user.id, roughCutId, { assetId: body.assetId }, body.options || {});
+        const renderSpec = body.assetIds
+          ? { assetId: body.assetId, assetIds: body.assetIds }
+          : { assetId: body.assetId };
+        const renderOut = await roughCutService.renderEditedVideo(user.id, roughCutId, renderSpec, body.options || {});
         if (body.responseFormat === 'metadata') {
           return sendJson(res, 200, {
             success: true,
@@ -619,7 +657,8 @@ function createBackendApp(deps = {}) {
             durationSec: renderOut.durationSec,
             expectedDurationSec: renderOut.expectedDurationSec,
             mimeType: renderOut.mimeType,
-            keepRanges: renderOut.keepRanges
+            keepRanges: renderOut.keepRanges,
+            compositingPlan: renderOut.compositingPlan
           });
         }
         res.writeHead(200, {

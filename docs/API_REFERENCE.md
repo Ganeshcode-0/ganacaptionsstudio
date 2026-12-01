@@ -345,10 +345,19 @@ Bulk-updates suggestions matching `analysisType` (`repeated_take`, `filler_disfl
 Steps backward/forward through review history and returns recomputed `keepRanges` and `editedDurationSec`.
 
 ### `GET /api/rough-cut/:id/timeline`
-Returns merged `keepRanges`, `cutQualityWarnings`, `editedDurationSec`, `remappedCaptions`, and OpenTimelineIO (`Timeline.1`) JSON.
+Returns merged `keepRanges`, `cutQualityWarnings`, `editedDurationSec`, `remappedCaptions`, unified `timelineDocument`, `compositingPlan`, and OpenTimelineIO (`Timeline.1`) JSON.
+
+### `POST /api/rough-cut/:id/script-match` & `POST /api/rough-cut/:id/script-match/override`
+Attaches a planned script document (`scriptText`), aligns it against the recording's time-aligned transcript, flags missing/extra/reordered sections without auto-cutting improvisation, compares alternate takes, and supports manual reassignment of uncertain matches.
+
+### `POST /api/rough-cut/:id/media`
+Registers a creator-selected gallery asset (video, image, or audio) in `timelineDocument.mediaLibrary` with local-first metadata (rejects arbitrary local filesystem paths or URLs).
+
+### `POST /api/rough-cut/:id/timeline-op`
+Executes validated non-destructive manual operations on the unified `timelineDocument` (`split_clip`, `trim_clip`, `move_clip`, `duplicate_clip`, `delete_clip`, `ripple_delete_clip`, `add_overlay_clip`, `update_clip_transform`, `update_clip_audio`, `apply_jump_cut_cover`, `add_marker`, `remove_marker`, `update_track_state`, `add_track`) with full Undo/Redo snapshots.
 
 ### `POST /api/rough-cut/:id/render`
-Compiles approved `keepRanges` via FFmpeg H.264/AAC into a real MP4 binary (`video/mp4`), verified via `ffprobe`, with guaranteed scratch cleanup. Accepts optional `responseFormat: "metadata"` for inspection without downloading raw video bytes.
+Compiles approved `keepRanges` OR the multi-track compositing plan (`V1` punch-in zoom/pan, `V2`/`V3` B-roll overlays, `A1`/`A2` mixed audio) via FFmpeg H.264/AAC into a real MP4 binary (`video/mp4`), verified via `ffprobe`, with guaranteed scratch cleanup. Accepts single `assetId` or `assetIds` map (each verified via repository ownership) plus optional `responseFormat: "metadata"`.
 
 ---
 

@@ -44,10 +44,12 @@ Every intelligence module emits schema-validated records containing:
 
 ---
 
-## 4. Non-Destructive Timeline Math, Rendering & Promotion
-- **Overlap-safe keep ranges (`computeKeepRanges`)**: Merges accepted/adjusted cut intervals cleanly and discards micro-slivers shorter than `0.08s`.
-- **Cut boundary quality warnings (`checkCutBoundaryQuality`)**: Warns on invalid word timestamps (`endSec <= startSec`), mid-word cuts, and edges `<50ms` from kept speech.
-- **Undo / Redo stack**: Single and bulk category reviews record reversible snapshots on the Rough Cut project (`undoStack` / `redoStack`).
-- **Real MP4 Rendering (`ffmpeg-pipeline.js#renderRoughCut`)**: Trims kept video/audio segments via FFmpeg `trim`/`atrim`, applies `15ms` audio micro-fades (`afade`) at splice edges, encodes H.264 + AAC (`+faststart`), probes rendered output via `ffprobe`, and cleans up all temp files.
-- **OpenTimelineIO (`.otio`) & CMX 3600 EDL**: Exports Apache-2.0 `Timeline.1` JSON (`Clip.2` keep ranges + `Marker.2` topic sections) and CMX 3600 EDL cleanly.
-- **Caption Studio Promotion**: `promoteToCaptionStudioProject` remaps source captions via `remapCaptionsToEditedTimeline()` into a **new** Caption Studio project without mutating the source Rough Cut project.
+## 4. Script Match, Multi-Track Timeline & Real Compositing
+- **Script Match Mode** (`backend/src/roughcut/script-matcher.js`, `js/roughcut-studio-engine.js`): Sequence/LCS + synonym-aware fuzzy alignment comparing attached script text against time-aligned recording words. Never invents timestamps from script text and never auto-deletes unscripted improvisation or missing script lines. Supports alternate-take comparison without assuming the last take is always best, out-of-order paragraph flags, and manual override assignment (`correctScriptMatch`).
+- **Unified Multi-Track Document (`timeline-document.js`)**: Single document (`V1`, `V2`, `V3`, `A1`, `A2`, extensible tracks) shared across AI suggestions, manual timeline edits (`split_clip`, `trim_clip`, `move_clip`, `duplicate_clip`, `delete_clip`, `ripple_delete_clip`, `add_overlay_clip`, `update_clip_transform`, `update_clip_audio`, `apply_jump_cut_cover`, markers, snap, zoom), Canvas composite preview, and FFmpeg MP4 rendering.
+- **Gallery Import & B-Roll Overlays**: Browser file picker (`#rcGalleryImportInput`) registers user-selected videos, images, and audio locally with isolated IndexedDB `GanaRoughCutAssetsDB` caching (`QuotaExceededError` safe; never stored in `localStorage` or permanent Gana server uploads). Supports Picture-in-Picture (corner presets + custom X/Y), Full-screen B-roll, Split Screen, Cutaway, and muted overlay audio by default to keep main speaker clear.
+- **Jump-Cut Cover / Punch-In**: Supports `1.05x`, `1.10x`, `1.15x`, `1.25x`, custom scale, X/Y manual framing, alternating wide/close cuts across V1 joins, and manual crop safety warnings (does not claim automatic face tracking).
+- **Non-Destructive Timeline Math, Rendering & Promotion**:
+  - Overlap-safe keep ranges (`computeKeepRanges`) synced cleanly onto `V1`/`A1` clips, preserving segment transforms and B-roll overlays.
+  - Real Single- & Multi-Track MP4 Rendering (`ffmpeg-pipeline.js#renderRoughCut`, `renderMultiTrackRoughCut`): Composites `V1` zoomed/cropped base clips, `V2`/`V3` timed overlays, still images (`-loop 1`), and synchronized audio (`afade` + `adelay` + `amix` stereo 48kHz) into H.264/AAC MP4 verified via `ffprobe`, with `finally` temp cleanup.
+  - Exports OpenTimelineIO (`Timeline.1`) JSON, CMX 3600 EDL, and remapped Caption Studio projects without mutating the Rough Cut document.

@@ -21,6 +21,15 @@ const {
   getEffectiveCutRange
 } = require('../roughcut/suggestion-schema');
 const { TranscriptPipeline } = require('../roughcut/transcript-pipeline');
+const { parseScriptDocument, alignScriptToTranscript } = require('../roughcut/script-matcher');
+const {
+  createTimelineDocument,
+  registerMediaAssetInDocument,
+  syncBaseTracksFromKeepRanges,
+  applyTimelineOperation,
+  computeTimelineDuration,
+  buildCompositingPlan
+} = require('../roughcut/timeline-document');
 
 // ─── WORKFLOW A: CAPTION STUDIO SERVICE ──────────────────────────────────────
 
@@ -71,10 +80,36 @@ class RoughCutStudioService {
       transcript: project.transcript || null,
       suggestions: project.suggestions || [],
       categoryCounts: project.categoryCounts || {},
+      attachedScript: project.attachedScript || null,
+      scriptMatch: project.scriptMatch || null,
+      manualScriptOverrides: project.manualScriptOverrides || {},
+      timelineDocument: project.timelineDocument || null,
       undoStack: project.undoStack || [],
       redoStack: project.redoStack || [],
       lastRenderMeta: project.lastRenderMeta || null
     };
+  }
+
+  _ensureTimelineDocument(project) {
+    if (!project.timelineDocument || !Array.isArray(project.timelineDocument.tracks)) {
+      project.timelineDocument = createTimelineDocument({
+        sourceDurationSec: project.sourceDurationSec,
+        primaryAssetId: project.sourceMediaId || 'primary_source'
+      });
+    }
+    return project.timelineDocument;
+  }
+
+  _syncTimelineWithSuggestions(project) {
+    const doc = this._ensureTimelineDocument(project);
+    const keepRanges = computeKeepRanges(project.sourceDurationSec, [
+      ...(project.suggestions || []),
+      ...(project.proposedCuts || [])
+        .filter(c => c.accepted)
+        .map(c => ({ suggestedAction: 'cut', reviewStatus: 'accepted', sourceStartSec: c.startSec, sourceEndSec: c.endSec }))
+    ]);
+    syncBaseTracksFromKeepRanges(doc, keepRanges, { primaryAssetId: doc.primaryAssetId || project.sourceMediaId || 'primary_source' });
+    return keepRanges;
   }
 
   async _persistProject(userId, project) {
@@ -106,6 +141,13 @@ class RoughCutStudioService {
       throw new ForbiddenError('Cannot access another user rough cut project.');
     }
 
+    const timelineDocument = (rawState.timelineDocument && Array.isArray(rawState.timelineDocument.tracks))
+      ? rawState.timelineDocument
+      : createTimelineDocument({
+        sourceDurationSec: Number(rawState.sourceDurationSec) || 0,
+        primaryAssetId: rawState.sourceMediaId || 'primary_source'
+      });
+
     return {
       id: repoProject.id,
       workflowType: 'rough_cut',
@@ -118,6 +160,10 @@ class RoughCutStudioService {
       transcript: rawState.transcript || null,
       suggestions: Array.isArray(rawState.suggestions) ? rawState.suggestions : [],
       categoryCounts: rawState.categoryCounts || {},
+      attachedScript: rawState.attachedScript || null,
+      scriptMatch: rawState.scriptMatch || null,
+      manualScriptOverrides: rawState.manualScriptOverrides || {},
+      timelineDocument,
       undoStack: Array.isArray(rawState.undoStack) ? rawState.undoStack : [],
       redoStack: Array.isArray(rawState.redoStack) ? rawState.redoStack : [],
       lastRenderMeta: rawState.lastRenderMeta || null,
@@ -129,7 +175,7 @@ class RoughCutStudioService {
   /**
    * Creates a new rough-cut project, persisted in the project repository.
    */
-  async createRoughCutProject(userId, { sourceMediaId, sourceDurationSec, title = 'Rough Cut Project' }) {
+  async createRoughCutProject(userId, { sourceMediaId, sourceDurationSec, title = 'Rough Cut Project', primaryAssetMeta = null }) {
     if (!sourceDurationSec || sourceDurationSec <= 0) {
       throw new ValidationError('Valid sourceDurationSec > 0 is required.');
     }
@@ -137,6 +183,12 @@ class RoughCutStudioService {
     let id = crypto.randomUUID();
     let createdAt = new Date().toISOString();
     let updatedAt = createdAt;
+    const primaryAssetId = sourceMediaId || 'primary_source';
+    const timelineDocument = createTimelineDocument({
+      sourceDurationSec,
+      primaryAssetId,
+      primaryAssetMeta
+    });
 
     const initialState = {
       workflowType: 'rough_cut',
@@ -147,6 +199,10 @@ class RoughCutStudioService {
       transcript: null,
       suggestions: [],
       categoryCounts: {},
+      attachedScript: null,
+      scriptMatch: null,
+      manualScriptOverrides: {},
+      timelineDocument,
       undoStack: [],
       redoStack: [],
       lastRenderMeta: null
@@ -375,9 +431,141 @@ class RoughCutStudioService {
     project.status = 'intelligence_analyzed';
     project.undoStack = [];
     project.redoStack = [];
+    this._syncTimelineWithSuggestions(project);
 
     await this._persistProject(userId, project);
     return project;
+  }
+
+  /**
+   * Attaches a planned script and aligns it against the project's time-aligned transcript.
+   * Missing script sentences & unscripted speech are never automatically cut.
+   */
+  async attachAndMatchScript(userId, roughCutId, { scriptText, title, transcript, audioMetrics, manualOverrides } = {}) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    const activeTranscript = transcript
+      ? this._ensureTranscriptNormalized(transcript)
+      : project.transcript;
+
+    if (!activeTranscript) {
+      throw new ValidationError('A time-aligned recording transcript is required before matching a script.');
+    }
+
+    const parsedScript = parseScriptDocument(scriptText, { title: title || `${project.title} Script` });
+    const nextOverrides = { ...(project.manualScriptOverrides || {}), ...(manualOverrides || {}) };
+    const alignment = alignScriptToTranscript({
+      script: parsedScript,
+      transcript: activeTranscript,
+      audioMetrics,
+      manualOverrides: nextOverrides
+    });
+
+    project.transcript = activeTranscript;
+    project.attachedScript = alignment.script;
+    project.scriptMatch = alignment;
+    project.manualScriptOverrides = nextOverrides;
+
+    // Emit topic_scene markers / incomplete script take cut suggestions only when timestamped in transcript
+    const nonScriptSugs = (project.suggestions || []).filter(s => !s.metadata?.fromScriptMatch);
+    const scriptCutSugs = alignment.matches
+      .filter(m => m.status === 'incomplete_take' && m.sourceEndSec > m.sourceStartSec)
+      .map(m => ({
+        suggestionId: `sug_sm_${m.spokenSentenceId}`,
+        projectId: project.id,
+        analysisType: 'false_start',
+        sourceStartSec: m.sourceStartSec,
+        sourceEndSec: m.sourceEndSec,
+        transcriptStartWordId: null,
+        transcriptEndWordId: null,
+        originalText: m.transcriptExcerpt,
+        proposedReplacement: m.scriptExcerpt,
+        suggestedAction: 'cut',
+        reason: m.explanation,
+        confidence: m.confidence,
+        severity: 'medium',
+        alternativeTakeIds: m.preferredTakeId ? [m.preferredTakeId] : [],
+        reviewStatus: 'pending',
+        adjustedStartSec: null,
+        adjustedEndSec: null,
+        cutQualityWarning: null,
+        metadata: { fromScriptMatch: true, matchId: m.matchId },
+        createdAt: new Date().toISOString()
+      }));
+
+    project.suggestions = [...nonScriptSugs, ...scriptCutSugs]
+      .sort((a, b) => (a.sourceStartSec - b.sourceStartSec) || (a.sourceEndSec - b.sourceEndSec));
+
+    await this._persistProject(userId, project);
+    return alignment;
+  }
+
+  _ensureTranscriptNormalized(rawTranscript) {
+    if (Array.isArray(rawTranscript.sentences) && Array.isArray(rawTranscript.words)) {
+      return rawTranscript;
+    }
+    const { normalizeTranscript } = require('../roughcut/transcript-pipeline');
+    return normalizeTranscript(rawTranscript);
+  }
+
+  /**
+   * Manual creator correction for an uncertain or reassigned script-to-transcript match.
+   */
+  async correctScriptMatch(userId, roughCutId, spokenSentenceId, targetScriptSentenceId) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    if (!project.attachedScript) {
+      throw new ValidationError('No script attached to this Rough Cut project.');
+    }
+    project.manualScriptOverrides = project.manualScriptOverrides || {};
+    project.manualScriptOverrides[spokenSentenceId] = targetScriptSentenceId;
+    const alignment = alignScriptToTranscript({
+      script: project.attachedScript,
+      transcript: project.transcript,
+      manualOverrides: project.manualScriptOverrides
+    });
+    project.scriptMatch = alignment;
+    await this._persistProject(userId, project);
+    return alignment;
+  }
+
+  /**
+   * Registers a user-selected gallery media asset in the project's timeline mediaLibrary.
+   */
+  async registerProjectMedia(userId, roughCutId, assetMeta) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    const doc = this._ensureTimelineDocument(project);
+    const asset = registerMediaAssetInDocument(doc, assetMeta);
+    await this._persistProject(userId, project);
+    return { asset, mediaLibrary: doc.mediaLibrary };
+  }
+
+  /**
+   * Executes a validated manual timeline edit (split, trim, move, duplicate, delete, ripple_delete,
+   * add_overlay_clip, update_clip_transform, update_clip_audio, apply_jump_cut_cover, markers, tracks)
+   * on the unified timelineDocument with full undo/redo snapshots.
+   */
+  async applyTimelineEdit(userId, roughCutId, op) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    const doc = this._ensureTimelineDocument(project);
+    const prevTimeline = JSON.parse(JSON.stringify(doc));
+
+    const result = applyTimelineOperation(doc, op);
+    const nextTimeline = JSON.parse(JSON.stringify(doc));
+
+    project.undoStack.push({
+      type: 'timeline_op',
+      opType: op.type,
+      prevTimeline,
+      nextTimeline
+    });
+    project.redoStack = [];
+    await this._persistProject(userId, project);
+
+    return {
+      result,
+      timelineDocument: doc,
+      compositingPlan: buildCompositingPlan(doc),
+      editedDurationSec: computeTimelineDuration(doc)
+    };
   }
 
   /**
@@ -421,6 +609,7 @@ class RoughCutStudioService {
 
     project.undoStack.push({
       type: 'review_batch',
+      prevTimeline: JSON.parse(JSON.stringify(this._ensureTimelineDocument(project))),
       changes: [{
         ...prevSnapshot,
         nextStatus: sug.reviewStatus,
@@ -429,11 +618,13 @@ class RoughCutStudioService {
       }]
     });
     project.redoStack = [];
+    this._syncTimelineWithSuggestions(project);
 
     await this._persistProject(userId, project);
     return {
       suggestion: sug,
       keepRanges: computeKeepRanges(project.sourceDurationSec, project.suggestions),
+      timelineDocument: project.timelineDocument,
       editedDurationSec: this.calculateEditedDuration(project)
     };
   }
@@ -464,7 +655,9 @@ class RoughCutStudioService {
     }
 
     if (changes.length > 0) {
-      project.undoStack.push({ type: 'review_batch', changes });
+      const prevTimeline = JSON.parse(JSON.stringify(this._ensureTimelineDocument(project)));
+      this._syncTimelineWithSuggestions(project);
+      project.undoStack.push({ type: 'review_batch', prevTimeline, changes });
       project.redoStack = [];
       await this._persistProject(userId, project);
     }
@@ -472,6 +665,7 @@ class RoughCutStudioService {
     return {
       updatedCount: changes.length,
       keepRanges: computeKeepRanges(project.sourceDurationSec, project.suggestions),
+      timelineDocument: project.timelineDocument,
       editedDurationSec: this.calculateEditedDuration(project)
     };
   }
@@ -481,20 +675,29 @@ class RoughCutStudioService {
     const op = project.undoStack.pop();
     if (!op) return { undone: false, editedDurationSec: this.calculateEditedDuration(project) };
 
-    for (const ch of op.changes) {
-      const sug = (project.suggestions || []).find(s => s.suggestionId === ch.suggestionId);
-      if (sug) {
-        sug.reviewStatus = ch.prevStatus;
-        sug.adjustedStartSec = ch.prevAdjustedStartSec;
-        sug.adjustedEndSec = ch.prevAdjustedEndSec;
+    if (op.changes) {
+      for (const ch of op.changes) {
+        const sug = (project.suggestions || []).find(s => s.suggestionId === ch.suggestionId);
+        if (sug) {
+          sug.reviewStatus = ch.prevStatus;
+          sug.adjustedStartSec = ch.prevAdjustedStartSec;
+          sug.adjustedEndSec = ch.prevAdjustedEndSec;
+        }
       }
+    }
+    if (op.prevTimeline) {
+      op.nextTimeline = op.nextTimeline || JSON.parse(JSON.stringify(this._ensureTimelineDocument(project)));
+      project.timelineDocument = JSON.parse(JSON.stringify(op.prevTimeline));
+    } else {
+      this._syncTimelineWithSuggestions(project);
     }
     project.redoStack.push(op);
     await this._persistProject(userId, project);
     return {
       undone: true,
       keepRanges: computeKeepRanges(project.sourceDurationSec, project.suggestions),
-      editedDurationSec: this.calculateEditedDuration(project),
+      editedDurationSec: op.prevTimeline ? computeTimelineDuration(project.timelineDocument) : this.calculateEditedDuration(project),
+      timelineDocument: project.timelineDocument,
       suggestions: project.suggestions
     };
   }
@@ -504,20 +707,28 @@ class RoughCutStudioService {
     const op = project.redoStack.pop();
     if (!op) return { redone: false, editedDurationSec: this.calculateEditedDuration(project) };
 
-    for (const ch of op.changes) {
-      const sug = (project.suggestions || []).find(s => s.suggestionId === ch.suggestionId);
-      if (sug) {
-        sug.reviewStatus = ch.nextStatus;
-        sug.adjustedStartSec = ch.nextAdjustedStartSec;
-        sug.adjustedEndSec = ch.nextAdjustedEndSec;
+    if (op.changes) {
+      for (const ch of op.changes) {
+        const sug = (project.suggestions || []).find(s => s.suggestionId === ch.suggestionId);
+        if (sug) {
+          sug.reviewStatus = ch.nextStatus;
+          sug.adjustedStartSec = ch.nextAdjustedStartSec;
+          sug.adjustedEndSec = ch.nextAdjustedEndSec;
+        }
       }
+    }
+    if (op.nextTimeline) {
+      project.timelineDocument = JSON.parse(JSON.stringify(op.nextTimeline));
+    } else {
+      this._syncTimelineWithSuggestions(project);
     }
     project.undoStack.push(op);
     await this._persistProject(userId, project);
     return {
       redone: true,
       keepRanges: computeKeepRanges(project.sourceDurationSec, project.suggestions),
-      editedDurationSec: this.calculateEditedDuration(project),
+      editedDurationSec: op.nextTimeline ? computeTimelineDuration(project.timelineDocument) : this.calculateEditedDuration(project),
+      timelineDocument: project.timelineDocument,
       suggestions: project.suggestions
     };
   }
@@ -536,6 +747,7 @@ class RoughCutStudioService {
     cut.accepted = accepted;
     cut.reviewedAt = new Date().toISOString();
     project.status = 'reviewed';
+    this._syncTimelineWithSuggestions(project);
 
     await this._persistProject(userId, project);
 
@@ -604,7 +816,11 @@ class RoughCutStudioService {
     ];
 
     const keepRanges = computeKeepRanges(project.sourceDurationSec, combinedCutSuggestions);
-    const editedDurationSec = Math.round(keepRanges.reduce((s, r) => s + r.durationSec, 0) * 1000) / 1000;
+    const doc = this._ensureTimelineDocument(project);
+    const compositingPlan = buildCompositingPlan(doc);
+    const editedDurationSec = compositingPlan.durationSec > 0
+      ? compositingPlan.durationSec
+      : Math.round(keepRanges.reduce((s, r) => s + r.durationSec, 0) * 1000) / 1000;
     const warnings = (project.suggestions || [])
       .filter(s => (s.reviewStatus === 'accepted' || s.reviewStatus === 'adjusted') && s.cutQualityWarning)
       .map(s => ({ suggestionId: s.suggestionId, ...s.cutQualityWarning }));
@@ -619,12 +835,15 @@ class RoughCutStudioService {
       keepRanges,
       cutQualityWarnings: warnings,
       remappedCaptions,
-      otioTimeline
+      otioTimeline,
+      timelineDocument: doc,
+      compositingPlan
     };
   }
 
   /**
-   * Renders an actual playable MP4 file from accepted rough-cut keepRanges using FFmpeg.
+   * Renders an actual playable MP4 file from accepted rough-cut keepRanges OR
+   * full multi-track timeline compositing plan (V1 punch-ins, V2/V3 B-roll, A1/A2 audio).
    */
   async renderEditedVideo(userId, roughCutId, sourceSpec, options = {}) {
     const project = await this.getOwnedProject(userId, roughCutId);
@@ -633,22 +852,74 @@ class RoughCutStudioService {
     }
 
     const plan = await this.getTimelinePlan(userId, roughCutId);
-    if (plan.keepRanges.length === 0) {
-      throw new ValidationError('Cannot render video: all segments have been cut (zero keep ranges).');
-    }
+    const doc = plan.timelineDocument;
+    const compPlan = plan.compositingPlan;
 
-    const resolved = await this._resolveOwnedMediaSpec(userId, project, sourceSpec);
-    const renderOut = await this.mediaTools.renderRoughCut(resolved.mediaInput, plan.keepRanges, {
-      ...options,
-      storage: resolved.storage
-    });
+    const hasOverlayOrMultiTrack = Boolean(
+      sourceSpec?.assetIds ||
+      options.assetMap ||
+      compPlan.videoLayers.some(l => l.trackId !== 'V1' || (l.transform && (l.transform.scale > 1.005 || l.transform.crop?.width < 0.999 || l.transform.crop?.height < 0.999))) ||
+      compPlan.audioSegments.some(a => a.trackId !== 'A1' || a.muted || a.volume !== 1.0)
+    );
+
+    let renderOut;
+    if (hasOverlayOrMultiTrack && typeof this.mediaTools.renderMultiTrackRoughCut === 'function') {
+      const resolvedMap = new Map();
+      let sharedStorage = this.storage;
+
+      if (sourceSpec?.assetIds && typeof sourceSpec.assetIds === 'object') {
+        for (const [tlAssetId, val] of Object.entries(sourceSpec.assetIds)) {
+          if (Buffer.isBuffer(val)) {
+            resolvedMap.set(tlAssetId, val);
+          } else {
+            const resAsset = await this._resolveOwnedMediaSpec(userId, project, { assetId: val });
+            resolvedMap.set(tlAssetId, resAsset.mediaInput);
+            if (resAsset.storage) sharedStorage = resAsset.storage;
+          }
+        }
+      }
+      if (options.assetMap) {
+        const entries = options.assetMap instanceof Map ? options.assetMap.entries() : Object.entries(options.assetMap);
+        for (const [tlAssetId, val] of entries) {
+          if (Buffer.isBuffer(val)) {
+            resolvedMap.set(tlAssetId, val);
+          } else {
+            const resAsset = await this._resolveOwnedMediaSpec(userId, project, { assetId: val });
+            resolvedMap.set(tlAssetId, resAsset.mediaInput);
+            if (resAsset.storage) sharedStorage = resAsset.storage;
+          }
+        }
+      }
+
+      const primaryTlId = doc.primaryAssetId || 'primary_source';
+      if (!resolvedMap.has(primaryTlId) && (sourceSpec?.assetId || Buffer.isBuffer(sourceSpec) || project.sourceMediaId)) {
+        const resPrimary = await this._resolveOwnedMediaSpec(userId, project, Buffer.isBuffer(sourceSpec) ? sourceSpec : { assetId: sourceSpec?.assetId || project.sourceMediaId });
+        resolvedMap.set(primaryTlId, resPrimary.mediaInput);
+        if (resPrimary.storage) sharedStorage = resPrimary.storage;
+      }
+
+      renderOut = await this.mediaTools.renderMultiTrackRoughCut(compPlan, resolvedMap, {
+        ...options,
+        storage: sharedStorage
+      });
+    } else {
+      if (plan.keepRanges.length === 0) {
+        throw new ValidationError('Cannot render video: all segments have been cut (zero keep ranges).');
+      }
+      const resolved = await this._resolveOwnedMediaSpec(userId, project, sourceSpec);
+      renderOut = await this.mediaTools.renderRoughCut(resolved.mediaInput, plan.keepRanges, {
+        ...options,
+        storage: resolved.storage
+      });
+    }
 
     project.lastRenderMeta = {
       renderedAt: new Date().toISOString(),
       durationSec: renderOut.durationSec,
       expectedDurationSec: renderOut.expectedDurationSec,
       sizeBytes: renderOut.sizeBytes,
-      keepRangesCount: plan.keepRanges.length
+      keepRangesCount: plan.keepRanges.length,
+      multiTrack: hasOverlayOrMultiTrack
     };
     await this._persistProject(userId, project);
 

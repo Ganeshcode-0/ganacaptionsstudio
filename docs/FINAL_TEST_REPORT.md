@@ -12,8 +12,8 @@
   # Equivalent: node --test tests/backend/*.test.js tests/backend/runtime/*.test.js tests/frontend/*.test.js
   ```
 - **Exit Code**: `0`
-- **Total Tests**: `100`
-- **Passed**: `100`
+- **Total Tests**: `105`
+- **Passed**: `105`
 - **Failed**: `0`
 - **Cancelled**: `0`
 - **Skipped**: `0`
@@ -21,16 +21,16 @@
   - `ffmpeg.exe` version N-127043-g5a54fcf75e-20260930 (Real execution verified)
   - `ffprobe.exe` version N-127043-g5a54fcf75e-20260930 (Real execution verified)
 
-### New AI Rough Cut Intelligence & MP4 Render Coverage (`tests/backend/roughcut-intelligence.test.js` & `tests/frontend/workflows-ui.test.js`)
+### New AI Rough Cut Intelligence & Expansion Coverage (`tests/backend/roughcut-intelligence.test.js`, `tests/backend/roughcut-expansion.test.js` & `tests/frontend/workflows-ui.test.js`)
 - Repeated takes (exact + near-exact immediate retakes) & Best Take recommendation without fake visual scoring.
 - Semantic repetition marked `review_duplicate` (never auto-cut) while preserving explicit recap phrases.
 - False starts & self-corrections cleanly split while preserving valid short standalone replies (`"Yes."`, `"Exactly."`).
 - Accidental stutters (`"the the"`) flagged while preserving rhetorical emphasis (`"no no no"`, `"very very"`) and meaningful `"like"` (`"I really like..."`, `"looks like rain"`).
 - Multi-speaker diarization boundaries respected; Telugu + Tenglish Unicode vowel marks (`\p{L}\p{M}\p{N}`) preserved cleanly.
-- Speech-aware long pause trimming with breath padding & `<50ms` / invalid timestamp `cutQualityWarning` checks.
-- Bulk category review, Undo/Redo snapshots, OpenTimelineIO (`Timeline.1`) JSON generation, and Caption Studio coordinate remapping.
-- Provider-independent `TranscriptPipeline`: explicit `501 TRANSCRIPTION_UNAVAILABLE` when `whisper.cpp`/keys absent, SHA-256 cache hit/invalidation, and `whisper.cpp` JSON normalization.
-- End-to-End FFmpeg visual scene detection (`detectSceneChanges`) + real playable H.264/AAC MP4 rendering over `POST /api/rough-cut/:id/render`, verified with real `ffprobe`, guaranteed scratch cleanup, and `AbortSignal` cancellation cleanup.
+- Script Match Mode: LCS + fuzzy synonym sequence alignment comparing script, spoken words, and recording timestamps; missing-script info notices, extra speech review (never auto-deleted), reordered sections, alternate-take comparison (not biased to last take), uncertain matches & manual reassignment.
+- Unified Multi-Track Timeline (`V1`, `V2`, `V3`, `A1`, `A2` + extensible tracks): Split, Trim, Move, Duplicate, Delete, Ripple Delete, Snap, Markers, Gallery asset registration (`local-first`), and unified Undo/Redo snapshots.
+- Jump-Cut Cover & Punch-In framing: `1.05x`, `1.10x`, `1.15x`, `1.25x`, custom zoom, alternating V1 pattern, X/Y pan, crop safety warnings (explicit manual framing), B-roll PiP/Fullscreen/Split-screen/Cutaway, and canvas preview coordinate parity.
+- Real Multi-Track FFmpeg Render: composites primary video + `V1` punch-in zoom + `V2` PiP B-roll overlay + synchronized speaker audio into real playable MP4 over HTTP `POST /api/rough-cut/:id/render`, validated by real `ffprobe`, guaranteed scratch cleanup, and `AbortSignal` cleanup.
 
 ---
 

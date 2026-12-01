@@ -18,6 +18,8 @@
   const ROUGH_CUT_STORAGE_KEY = 'gana_rough_cut_projects_v2';
   const WORD_BOUNDARY_GUARD_SEC = 0.05;
   const MIN_KEEP_SEC = 0.08;
+  const StudioEngine = globalScope.RoughCutStudioEngine ||
+    (typeof require === 'function' ? require('./roughcut-studio-engine.js') : null);
 
   const STRICT_FILLERS = new Set(['um', 'uh', 'uhh', 'umm', 'erm', 'er', 'ah', 'ahh']);
   const PRESERVED_EMPHASIS_WORDS = new Set(['no', 'yes', 'very', 'really', 'so', 'go', 'wait', 'please', 'oka', 'ha']);
@@ -864,10 +866,18 @@
       return this.projects.find(p => p.id === this.activeProjectId) || null;
     }
 
-    createProject({ title = 'Untitled Rough Cut', sourceDurationSec = 0, sourceFileName = '' } = {}) {
+    createProject({ title = 'Untitled Rough Cut', sourceDurationSec = 0, sourceFileName = '', primaryAssetMeta = null } = {}) {
       const dur = Number(sourceDurationSec);
       if (!dur || dur <= 0) throw new Error('Valid sourceDurationSec > 0 is required.');
       const id = `rc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const timelineDocument = StudioEngine
+        ? StudioEngine.createTimelineDocument({
+          sourceDurationSec: dur,
+          primaryAssetId: `primary_${id}`,
+          primaryAssetMeta: { fileName: sourceFileName || 'primary_video.mp4', durationSec: dur, ...(primaryAssetMeta || {}) }
+        })
+        : null;
+
       const project = {
         id,
         workflowType: 'rough_cut',
@@ -878,6 +888,11 @@
         suggestions: [],
         transcript: { words: [], sentences: [] },
         silenceRanges: [],
+        attachedScript: null,
+        scriptMatch: null,
+        manualScriptOverrides: {},
+        timelineDocument,
+        selectedClipId: timelineDocument?.tracks?.[0]?.clips?.[0]?.clipId || null,
         undoStack: [],
         redoStack: [],
         createdAt: new Date().toISOString(),
@@ -887,6 +902,25 @@
       this.activeProjectId = id;
       this._save();
       return project;
+    }
+
+    _ensureTimelineDocument(proj) {
+      if (!StudioEngine) return null;
+      if (!proj.timelineDocument || !Array.isArray(proj.timelineDocument.tracks)) {
+        proj.timelineDocument = StudioEngine.createTimelineDocument({
+          sourceDurationSec: proj.sourceDurationSec,
+          primaryAssetId: `primary_${proj.id}`,
+          primaryAssetMeta: { fileName: proj.sourceFileName || 'primary_video.mp4', durationSec: proj.sourceDurationSec }
+        });
+      }
+      return proj.timelineDocument;
+    }
+
+    _syncBaseTimeline(proj) {
+      const doc = this._ensureTimelineDocument(proj);
+      if (!doc || !StudioEngine) return;
+      const { keepRanges } = computeKeepRangesClient(proj.sourceDurationSec, proj);
+      StudioEngine.syncBaseTracksFromKeepRanges(doc, keepRanges, { primaryAssetId: doc.primaryAssetId });
     }
 
     setProposedCuts(projectId, ranges = []) {
@@ -920,9 +954,89 @@
       if (transcript) proj.transcript = transcript;
       proj.undoStack = [];
       proj.redoStack = [];
+      this._syncBaseTimeline(proj);
       proj.updatedAt = new Date().toISOString();
       this._save();
       return proj;
+    }
+
+    attachAndMatchScript(projectId, scriptText, options = {}) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      if (!StudioEngine) throw new Error('RoughCutStudioEngine is unavailable.');
+      if (options.rawTranscript) {
+        const parsed = parseTimedTranscriptText(options.rawTranscript, proj.sourceDurationSec);
+        if (parsed.sourceDurationSec > proj.sourceDurationSec) proj.sourceDurationSec = parsed.sourceDurationSec;
+        proj.transcript = parsed;
+      }
+      const alignment = StudioEngine.alignScriptToTranscript({
+        script: scriptText,
+        transcript: proj.transcript,
+        manualOverrides: { ...(proj.manualScriptOverrides || {}), ...(options.manualOverrides || {}) }
+      });
+      proj.attachedScript = alignment.script;
+      proj.scriptMatch = alignment;
+      proj.updatedAt = new Date().toISOString();
+      this._save();
+      return alignment;
+    }
+
+    correctScriptMatch(projectId, spokenSentenceId, targetScriptSentenceId) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      if (!proj.attachedScript) throw new Error('No script attached.');
+      proj.manualScriptOverrides = proj.manualScriptOverrides || {};
+      proj.manualScriptOverrides[spokenSentenceId] = targetScriptSentenceId;
+      const alignment = StudioEngine.alignScriptToTranscript({
+        script: proj.attachedScript,
+        transcript: proj.transcript,
+        manualOverrides: proj.manualScriptOverrides
+      });
+      proj.scriptMatch = alignment;
+      proj.updatedAt = new Date().toISOString();
+      this._save();
+      return alignment;
+    }
+
+    registerGalleryMedia(projectId, assetMeta) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      const doc = this._ensureTimelineDocument(proj);
+      const asset = StudioEngine.registerMediaAssetInDocument(doc, assetMeta);
+      proj.updatedAt = new Date().toISOString();
+      this._save();
+      return asset;
+    }
+
+    applyTimelineEdit(projectId, op) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      const doc = this._ensureTimelineDocument(proj);
+      const prevTimeline = JSON.parse(JSON.stringify(doc));
+      const result = StudioEngine.applyTimelineOperation(doc, op);
+      const nextTimeline = JSON.parse(JSON.stringify(doc));
+      proj.undoStack = proj.undoStack || [];
+      proj.undoStack.push({ type: 'timeline_op', opType: op.type, prevTimeline, nextTimeline });
+      proj.redoStack = [];
+      proj.updatedAt = new Date().toISOString();
+      this._save();
+      return {
+        result,
+        timelineDocument: doc,
+        compositingPlan: StudioEngine.buildCompositingPlan(doc),
+        editedDurationSec: StudioEngine.computeTimelineDuration(doc)
+      };
+    }
+
+    applyJumpCutCover(projectId, { clipId = null, mode = 'medium_punch', scale, x, y } = {}) {
+      return this.applyTimelineEdit(projectId, { type: 'apply_jump_cut_cover', clipId, mode, scale, x, y });
+    }
+
+    buildCompositingPlan(projectId) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      const doc = this._ensureTimelineDocument(proj);
+      return StudioEngine.buildCompositingPlan(doc);
     }
 
     runTranscriptIntelligence(projectId, rawOrStructuredTranscript, options = {}) {
@@ -977,25 +1091,32 @@
         nextAdjEnd = round3(e);
       }
 
-      proj.undoStack = proj.undoStack || [];
-      proj.undoStack.push({
-        type: 'review_single',
-        changes: [{
-          suggestionId: sug.suggestionId,
-          prevStatus: sug.reviewStatus,
-          prevAdjustedStartSec: sug.adjustedStartSec,
-          prevAdjustedEndSec: sug.adjustedEndSec,
-          nextStatus: reviewStatus,
-          nextAdjustedStartSec: nextAdjStart,
-          nextAdjustedEndSec: nextAdjEnd
-        }]
-      });
-      proj.redoStack = [];
+      const prevTimeline = JSON.parse(JSON.stringify(this._ensureTimelineDocument(proj)));
+      const changeRecord = {
+        suggestionId: sug.suggestionId,
+        prevStatus: sug.reviewStatus,
+        prevAdjustedStartSec: sug.adjustedStartSec,
+        prevAdjustedEndSec: sug.adjustedEndSec,
+        nextStatus: reviewStatus,
+        nextAdjustedStartSec: nextAdjStart,
+        nextAdjustedEndSec: nextAdjEnd
+      };
 
       sug.reviewStatus = reviewStatus;
       sug.adjustedStartSec = nextAdjStart;
       sug.adjustedEndSec = nextAdjEnd;
       sug.reviewedAt = new Date().toISOString();
+      this._syncBaseTimeline(proj);
+      const nextTimeline = JSON.parse(JSON.stringify(this._ensureTimelineDocument(proj)));
+
+      proj.undoStack = proj.undoStack || [];
+      proj.undoStack.push({
+        type: 'review_single',
+        prevTimeline,
+        nextTimeline,
+        changes: [changeRecord]
+      });
+      proj.redoStack = [];
       proj.updatedAt = new Date().toISOString();
       this._save();
 
@@ -1011,6 +1132,7 @@
       if (!['accepted', 'rejected', 'pending'].includes(reviewStatus)) {
         throw new Error('Bulk reviewStatus must be accepted, rejected, or pending.');
       }
+      const prevTimeline = JSON.parse(JSON.stringify(this._ensureTimelineDocument(proj)));
       const changes = [];
       for (const s of proj.suggestions || []) {
         const matchesCat = analysisType === 'all' || s.analysisType === analysisType;
@@ -1029,8 +1151,10 @@
         }
       }
       if (changes.length > 0) {
+        this._syncBaseTimeline(proj);
+        const nextTimeline = JSON.parse(JSON.stringify(this._ensureTimelineDocument(proj)));
         proj.undoStack = proj.undoStack || [];
-        proj.undoStack.push({ type: 'review_batch', changes });
+        proj.undoStack.push({ type: 'review_batch', prevTimeline, nextTimeline, changes });
         proj.redoStack = [];
         proj.updatedAt = new Date().toISOString();
         this._save();
@@ -1046,7 +1170,7 @@
       if (!proj) throw new Error('Rough cut project not found.');
       const op = (proj.undoStack || []).pop();
       if (!op) return { undone: false, ...computeKeepRangesClient(proj.sourceDurationSec, proj) };
-      for (const ch of op.changes) {
+      for (const ch of op.changes || []) {
         const sug = (proj.suggestions || []).find(s => s.suggestionId === ch.suggestionId);
         if (sug) {
           sug.reviewStatus = ch.prevStatus;
@@ -1054,11 +1178,19 @@
           sug.adjustedEndSec = ch.prevAdjustedEndSec;
         }
       }
+      if (op.prevTimeline) {
+        op.nextTimeline = op.nextTimeline || JSON.parse(JSON.stringify(this._ensureTimelineDocument(proj)));
+        proj.timelineDocument = JSON.parse(JSON.stringify(op.prevTimeline));
+      } else {
+        this._syncBaseTimeline(proj);
+      }
       proj.redoStack = proj.redoStack || [];
       proj.redoStack.push(op);
       proj.updatedAt = new Date().toISOString();
       this._save();
-      return { undone: true, ...computeKeepRangesClient(proj.sourceDurationSec, proj) };
+      const dur = op.prevTimeline && StudioEngine ? StudioEngine.computeTimelineDuration(proj.timelineDocument) : null;
+      const base = computeKeepRangesClient(proj.sourceDurationSec, proj);
+      return { undone: true, ...base, ...(dur !== null ? { editedDurationSec: dur } : {}) };
     }
 
     redo(projectId) {
@@ -1066,7 +1198,7 @@
       if (!proj) throw new Error('Rough cut project not found.');
       const op = (proj.redoStack || []).pop();
       if (!op) return { redone: false, ...computeKeepRangesClient(proj.sourceDurationSec, proj) };
-      for (const ch of op.changes) {
+      for (const ch of op.changes || []) {
         const sug = (proj.suggestions || []).find(s => s.suggestionId === ch.suggestionId);
         if (sug) {
           sug.reviewStatus = ch.nextStatus;
@@ -1074,11 +1206,18 @@
           sug.adjustedEndSec = ch.nextAdjustedEndSec;
         }
       }
+      if (op.nextTimeline) {
+        proj.timelineDocument = JSON.parse(JSON.stringify(op.nextTimeline));
+      } else {
+        this._syncBaseTimeline(proj);
+      }
       proj.undoStack = proj.undoStack || [];
       proj.undoStack.push(op);
       proj.updatedAt = new Date().toISOString();
       this._save();
-      return { redone: true, ...computeKeepRangesClient(proj.sourceDurationSec, proj) };
+      const dur = op.nextTimeline && StudioEngine ? StudioEngine.computeTimelineDuration(proj.timelineDocument) : null;
+      const base = computeKeepRangesClient(proj.sourceDurationSec, proj);
+      return { redone: true, ...base, ...(dur !== null ? { editedDurationSec: dur } : {}) };
     }
 
     computeKeepRanges(projectId) {
@@ -1305,6 +1444,31 @@
 
     let activeVideoObjectUrl = null;
     let currentAbortController = null;
+    const blobStore = StudioEngine ? new StudioEngine.RoughCutAssetBlobStore() : null;
+    const mediaElementsMap = new Map();
+    let compositeRafId = null;
+
+    function updateCompositeFrame() {
+      const proj = rcController.getActiveProject();
+      const videoEl = document.getElementById('rcVideoPlayer');
+      const canvasEl = document.getElementById('rcCompositeCanvas');
+      if (!proj || !canvasEl || !StudioEngine) return;
+      if (rcController.previewMode !== 'after') {
+        canvasEl.style.display = 'none';
+        if (videoEl) videoEl.style.display = 'block';
+        return;
+      }
+      if (videoEl) {
+        mediaElementsMap.set(proj.timelineDocument?.primaryAssetId || `primary_${proj.id}`, videoEl);
+        videoEl.style.display = 'none';
+      }
+      canvasEl.style.display = 'block';
+      const ctx = canvasEl.getContext?.('2d');
+      if (ctx) {
+        const plan = rcController.buildCompositingPlan(proj.id);
+        StudioEngine.renderCompositePreviewFrame(ctx, canvasEl.width, canvasEl.height, plan, videoEl?.currentTime || 0, mediaElementsMap);
+      }
+    }
 
     async function refreshBackendCapabilitiesNotice() {
       const noticeEl = document.getElementById('rcBackendStatusNotice');
@@ -1448,6 +1612,11 @@
 
       renderVisualTimelineBar(proj);
       renderTranscriptPanel(proj);
+      renderMediaLibrary(proj);
+      renderScriptMatchPanel(proj);
+      renderMultiTrackTimeline(proj);
+      renderInspectors(proj);
+      updateCompositeFrame();
 
       if (filteredSuggestions.length === 0 && legacyCuts.length === 0) {
         listEl.innerHTML = `<div style="color:var(--text-muted); font-size:0.86rem;">No items in category "${escapeHtml(cat)}".</div>`;
@@ -1529,6 +1698,395 @@
       }
     }
 
+    function renderMediaLibrary(proj) {
+      const libEl = document.getElementById('rcMediaLibraryList');
+      if (!libEl) return;
+      const assets = proj?.timelineDocument?.mediaLibrary || [];
+      if (assets.length === 0) {
+        libEl.innerHTML = 'No additional B-roll, image, or audio files imported yet.';
+        return;
+      }
+      libEl.innerHTML = assets.map((a) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:4px 6px; border-bottom:1px solid rgba(255,255,255,0.06);">
+          <span><strong>${escapeHtml(a.fileName)}</strong> <span style="color:var(--text-muted);">(${escapeHtml(a.mediaType)}, ${Number(a.durationSec || 0).toFixed(1)}s, ${escapeHtml(a.storageMode)})</span></span>
+          ${a.role !== 'primary' ? `<button type="button" class="btn btn-ghost btn-sm" data-rc-add-broll="${escapeHtml(a.assetId)}">+ Add to V2/A2</button>` : '<span class="badge">Primary</span>'}
+        </div>
+      `).join('');
+
+      libEl.querySelectorAll('[data-rc-add-broll]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const assetId = btn.dataset.rcAddBroll;
+          const asset = (proj.timelineDocument?.mediaLibrary || []).find(a => a.assetId === assetId);
+          if (!asset) return;
+          const playhead = document.getElementById('rcVideoPlayer')?.currentTime || 0;
+          const targetTrack = asset.mediaType === 'audio' ? 'A2' : 'V2';
+          const out = rcController.applyTimelineEdit(proj.id, {
+            type: 'add_overlay_clip',
+            trackId: targetTrack,
+            assetId,
+            timelineStartSec: playhead,
+            durationSec: Math.min(5, asset.durationSec || 4),
+            overlayMode: asset.mediaType === 'audio' ? 'base' : (document.getElementById('rcOverlayModeSelect')?.value || 'pip'),
+            pipPreset: document.getElementById('rcPipCornerSelect')?.value || 'top_right'
+          });
+          proj.selectedClipId = out.result?.clip?.clipId || proj.selectedClipId;
+          renderRoughCutWorkspace();
+          globalScope.showToast?.(`Added "${asset.fileName}" to track ${targetTrack} at ${playhead.toFixed(2)}s.`);
+        });
+      });
+    }
+
+    function renderScriptMatchPanel(proj) {
+      const panel = document.getElementById('rcScriptMatchPanel');
+      if (!panel) return;
+      const sm = proj?.scriptMatch;
+      if (!sm) {
+        panel.innerHTML = '<div style="color:var(--text-muted);">Paste or import your script and click <strong>Match Script</strong> to align spoken takes, flag missing lines, review unscripted speech, and compare alternate takes.</div>';
+        return;
+      }
+      const scriptOpts = (sm.script?.sentences || []).map(s => `<option value="${escapeHtml(s.scriptSentenceId)}">#${s.orderIndex + 1}: ${escapeHtml(s.text.slice(0, 36))}</option>`).join('');
+      const summaryHtml = `<div style="padding:8px; border-radius:6px; background:rgba(255,255,255,0.04); margin-bottom:8px;">
+        <strong>Script Summary:</strong> ${sm.summary.matchedCount} matched • ${sm.summary.missingScriptCount} missing (info only) • ${sm.summary.extraSpeechCount} extra (never auto-cut) • ${sm.summary.alternateTakeGroupCount} alternate take group(s) • ${sm.summary.outOfOrderCount} reordered
+      </div>`;
+
+      const groupsHtml = (sm.alternateTakeGroups || []).map(g => `
+        <div style="padding:8px; border:1px solid rgba(168,85,247,0.3); border-radius:6px; margin-bottom:8px;">
+          <div style="font-weight:700; color:#d8b4fe;">Alternate Takes for Script: "${escapeHtml(g.scriptExcerpt)}"</div>
+          <div style="font-size:0.76rem; color:var(--text-secondary); margin:4px 0;">${escapeHtml(g.recommendationReason)}</div>
+          ${g.takes.map(t => `<div style="display:flex; justify-content:space-between; padding:3px 0; font-size:0.76rem;">
+            <span>Take #${t.takeNumber} (${t.sourceStartSec.toFixed(2)}s-${t.sourceEndSec.toFixed(2)}s) ${t.spokenSentenceId === g.preferredTakeId ? '⭐ Preferred' : ''} • "${escapeHtml(t.transcriptExcerpt)}"</span>
+            <button type="button" class="btn btn-ghost btn-sm" data-rc-seek="${t.sourceStartSec}">▶</button>
+          </div>`).join('')}
+        </div>
+      `).join('');
+
+      const matchesHtml = (sm.matches || []).map(m => `
+        <div style="padding:7px; border:1px solid rgba(255,255,255,0.08); border-radius:6px; margin-bottom:6px;">
+          <div style="display:flex; justify-content:space-between; gap:6px;">
+            <span class="badge">${escapeHtml(m.status)} (${Math.round((m.confidence || 0) * 100)}%)</span>
+            <button type="button" class="btn btn-ghost btn-sm" data-rc-seek="${m.sourceStartSec}">▶ ${m.sourceStartSec.toFixed(2)}s</button>
+          </div>
+          <div style="margin-top:4px;"><strong>Spoken:</strong> "${escapeHtml(m.transcriptExcerpt)}"</div>
+          ${m.scriptExcerpt ? `<div style="color:var(--text-secondary);"><strong>Script:</strong> "${escapeHtml(m.scriptExcerpt)}"</div>` : ''}
+          <div style="font-size:0.74rem; color:var(--text-muted);">${escapeHtml(m.explanation)}</div>
+          ${m.status === 'uncertain_match' ? `<div style="margin-top:4px;"><select data-rc-override-spoken="${escapeHtml(m.spokenSentenceId)}" class="form-select" style="font-size:0.72rem;"><option value="">Reassign script line...</option>${scriptOpts}</select></div>` : ''}
+        </div>
+      `).join('');
+
+      const missingHtml = (sm.missingScriptSentences || []).map(ms => `
+        <div style="padding:6px; border:1px dashed rgba(251,191,36,0.35); border-radius:6px; margin-bottom:6px; color:#fde68a;">
+          <strong>Missing from Recording (No Cut):</strong> "${escapeHtml(ms.scriptExcerpt)}"
+        </div>
+      `).join('');
+
+      panel.innerHTML = summaryHtml + groupsHtml + matchesHtml + missingHtml;
+      panel.querySelectorAll('[data-rc-seek]').forEach(b => b.addEventListener('click', () => seekVideoTo(Number(b.dataset.rcSeek))));
+      panel.querySelectorAll('[data-rc-override-spoken]').forEach(sel => {
+        sel.addEventListener('change', () => {
+          if (!sel.value) return;
+          rcController.correctScriptMatch(proj.id, sel.dataset.rcOverrideSpoken, sel.value);
+          renderRoughCutWorkspace();
+        });
+      });
+    }
+
+    function renderMultiTrackTimeline(proj) {
+      const container = document.getElementById('rcMultiTrackContainer');
+      if (!container || !proj?.timelineDocument) return;
+      const doc = proj.timelineDocument;
+      const totalDur = Math.max(1, proj.sourceDurationSec || 1, StudioEngine?.computeTimelineDuration(doc) || 1);
+      const zoom = Number(doc.settings?.zoom || 1);
+
+      container.innerHTML = `<div style="min-width:${Math.round(100 * zoom)}%;">
+        ${(doc.tracks || []).map(tr => `
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+            <div style="width:150px; flex-shrink:0; font-size:0.74rem; display:flex; align-items:center; justify-content:space-between; gap:4px; background:rgba(255,255,255,0.04); padding:4px 6px; border-radius:4px;">
+              <span>${escapeHtml(tr.name)}</span>
+              <span>
+                <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px; font-size:0.68rem;" data-trk-vis="${escapeHtml(tr.trackId)}" title="Toggle Visible">${tr.visible !== false ? '👁' : '🚫'}</button>
+                <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px; font-size:0.68rem;" data-trk-mute="${escapeHtml(tr.trackId)}" title="Toggle Mute">${tr.muted ? '🔇' : '🔊'}</button>
+              </span>
+            </div>
+            <div style="position:relative; flex:1; height:28px; background:rgba(255,255,255,0.03); border-radius:4px; border:1px solid rgba(255,255,255,0.06);">
+              ${tr.clips.map(c => {
+                const leftPct = (c.timelineStartSec / totalDur) * 100;
+                const widthPct = Math.max(2, (c.durationSec / totalDur) * 100);
+                const isSel = proj.selectedClipId === c.clipId;
+                const bg = tr.kind === 'audio' ? 'rgba(16,185,129,0.35)' : (tr.trackId === 'V1' ? 'rgba(59,130,246,0.45)' : 'rgba(168,85,247,0.5)');
+                return `<div data-sel-clip="${escapeHtml(c.clipId)}" title="${escapeHtml(c.label)} (${c.durationSec.toFixed(2)}s)" style="position:absolute; left:${leftPct.toFixed(2)}%; width:${widthPct.toFixed(2)}%; top:2px; bottom:2px; background:${bg}; border:1px solid ${isSel ? '#38bdf8' : 'rgba(255,255,255,0.22)'}; border-radius:4px; padding:2px 5px; font-size:0.68rem; overflow:hidden; white-space:nowrap; cursor:pointer;">${escapeHtml(c.label)}${c.jumpCutCover?.enabled ? ` (${c.transform.scale.toFixed(2)}x)` : ''}</div>`;
+              }).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+
+      container.querySelectorAll('[data-sel-clip]').forEach(el => {
+        el.addEventListener('click', () => {
+          proj.selectedClipId = el.dataset.selClip;
+          renderRoughCutWorkspace();
+        });
+      });
+      container.querySelectorAll('[data-trk-vis]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = doc.tracks.find(x => x.trackId === btn.dataset.trkVis);
+          rcController.applyTimelineEdit(proj.id, { type: 'update_track_state', trackId: btn.dataset.trkVis, visible: !(t?.visible !== false) });
+          renderRoughCutWorkspace();
+        });
+      });
+      container.querySelectorAll('[data-trk-mute]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = doc.tracks.find(x => x.trackId === btn.dataset.trkMute);
+          rcController.applyTimelineEdit(proj.id, { type: 'update_track_state', trackId: btn.dataset.trkMute, muted: !t?.muted });
+          renderRoughCutWorkspace();
+        });
+      });
+    }
+
+    function renderInspectors(proj) {
+      let selected = null;
+      for (const tr of proj?.timelineDocument?.tracks || []) {
+        selected = tr.clips.find(c => c.clipId === proj.selectedClipId) || null;
+        if (selected) break;
+      }
+      const warnEl = document.getElementById('rcCropWarningNotice');
+      if (warnEl) {
+        const w = selected?.jumpCutCover?.warning;
+        warnEl.style.display = w ? 'block' : 'none';
+        if (w) warnEl.textContent = `⚠ ${w}`;
+      }
+      if (!selected) return;
+      const scaleSlider = document.getElementById('rcScaleSlider');
+      const scaleLabel = document.getElementById('rcScaleValLabel');
+      const panX = document.getElementById('rcPanXSlider');
+      const panY = document.getElementById('rcPanYSlider');
+      const modeSel = document.getElementById('rcOverlayModeSelect');
+      const muteCheck = document.getElementById('rcClipMuteCheckbox');
+      const volSlider = document.getElementById('rcClipVolumeSlider');
+      const volLabel = document.getElementById('rcVolumeValLabel');
+      if (scaleSlider) scaleSlider.value = String(selected.transform?.scale ?? 1.0);
+      if (scaleLabel) scaleLabel.textContent = `${Number(selected.transform?.scale ?? 1.0).toFixed(2)}x`;
+      if (panX) panX.value = String(selected.transform?.x ?? 0);
+      if (panY) panY.value = String(selected.transform?.y ?? 0);
+      if (modeSel) modeSel.value = selected.overlayMode || 'base';
+      if (muteCheck) muteCheck.checked = Boolean(selected.muted);
+      if (volSlider) volSlider.value = String(selected.volume ?? 1.0);
+      if (volLabel) volLabel.textContent = `${Math.round((selected.volume ?? 1.0) * 100)}%`;
+    }
+
+    // Right workbench tab switching
+    document.getElementById('rcRightWorkbenchTabs')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rc-panel]');
+      if (!btn) return;
+      const target = btn.dataset.rcPanel;
+      document.querySelectorAll('#rcRightWorkbenchTabs [data-rc-panel]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.classList.toggle('btn-secondary', b === btn);
+        b.classList.toggle('btn-ghost', b !== btn);
+      });
+      const panelMap = {
+        suggestions: 'rcPanelSuggestions',
+        script_match: 'rcScriptMatchPanel',
+        visual_inspector: 'rcVisualInspector',
+        audio_inspector: 'rcAudioInspector'
+      };
+      Object.entries(panelMap).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = k === target ? (k === 'suggestions' ? 'flex' : 'block') : 'none';
+      });
+    });
+
+    // Gallery File Picker (User-Selected Files Only)
+    document.getElementById('rcGalleryImportInput')?.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      let proj = rcController.getActiveProject();
+      if (!proj) {
+        proj = rcController.createProject({ title: 'Multi-Track Rough Cut', sourceDurationSec: 15 });
+      }
+      for (const file of files) {
+        const mediaType = file.type.startsWith('image/') ? 'image' : (file.type.startsWith('audio/') ? 'audio' : 'video');
+        const asset = rcController.registerGalleryMedia(proj.id, {
+          fileName: file.name,
+          mediaType,
+          durationSec: mediaType === 'image' ? 5 : 10,
+          mimeType: file.type,
+          storageMode: 'local-first'
+        });
+        if (blobStore) {
+          try {
+            await blobStore.putBlob(asset.assetId, file);
+            if (mediaType === 'image' && typeof Image !== 'undefined') {
+              const img = new Image();
+              img.src = blobStore.getObjectUrl(asset.assetId);
+              mediaElementsMap.set(asset.assetId, img);
+            } else if (mediaType === 'video' && typeof document !== 'undefined') {
+              const vid = document.createElement('video');
+              vid.muted = true;
+              vid.src = blobStore.getObjectUrl(asset.assetId);
+              mediaElementsMap.set(asset.assetId, vid);
+            }
+          } catch (err) {
+            globalScope.showToast?.(err.message, 'error');
+          }
+        }
+      }
+      renderRoughCutWorkspace();
+      globalScope.showToast?.(`Imported ${files.length} gallery asset(s) into local Rough Cut library.`);
+    });
+
+    // Script File Import + Match Script
+    document.getElementById('rcScriptImportFileInput')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      const ta = document.getElementById('rcScriptTextarea');
+      if (ta) ta.value = text;
+    });
+
+    document.getElementById('rcRunScriptMatchBtn')?.addEventListener('click', () => {
+      const scriptText = document.getElementById('rcScriptTextarea')?.value || '';
+      const rawTranscript = document.getElementById('rcTranscriptImportInput')?.value || '';
+      if (!scriptText.trim()) {
+        globalScope.showToast?.('Paste or import a planned script first.', 'error');
+        return;
+      }
+      let proj = rcController.getActiveProject();
+      const parsed = rawTranscript.trim() ? parseTimedTranscriptText(rawTranscript) : null;
+      if (!proj) {
+        proj = rcController.createProject({
+          title: 'Script Matched Rough Cut',
+          sourceDurationSec: Math.max(1, parsed?.sourceDurationSec || 10),
+          sourceFileName: 'script_project'
+        });
+      }
+      rcController.attachAndMatchScript(proj.id, scriptText, parsed ? { rawTranscript: parsed } : {});
+      document.querySelector('[data-rc-panel="script_match"]')?.click();
+      renderRoughCutWorkspace();
+      globalScope.showToast?.('Matched planned script against recording transcript.');
+    });
+
+    // Transport frame step + Play/Pause
+    document.getElementById('rcPlayPauseBtn')?.addEventListener('click', () => {
+      const v = document.getElementById('rcVideoPlayer');
+      if (v) v.paused ? v.play?.() : v.pause?.();
+    });
+    document.getElementById('rcStepBackBtn')?.addEventListener('click', () => {
+      const v = document.getElementById('rcVideoPlayer');
+      if (v) seekVideoTo(v.currentTime - (1 / 30));
+      updateCompositeFrame();
+    });
+    document.getElementById('rcStepFwdBtn')?.addEventListener('click', () => {
+      const v = document.getElementById('rcVideoPlayer');
+      if (v) seekVideoTo(v.currentTime + (1 / 30));
+      updateCompositeFrame();
+    });
+
+    // Manual Timeline Controls
+    document.getElementById('rcSplitAtPlayheadBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj?.selectedClipId) return;
+      const t = document.getElementById('rcVideoPlayer')?.currentTime || 1;
+      rcController.applyTimelineEdit(proj.id, { type: 'split_clip', clipId: proj.selectedClipId, timelineSec: t });
+      renderRoughCutWorkspace();
+    });
+    document.getElementById('rcDuplicateClipBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj?.selectedClipId) return;
+      rcController.applyTimelineEdit(proj.id, { type: 'duplicate_clip', clipId: proj.selectedClipId });
+      renderRoughCutWorkspace();
+    });
+    document.getElementById('rcDeleteClipBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj?.selectedClipId) return;
+      rcController.applyTimelineEdit(proj.id, { type: 'delete_clip', clipId: proj.selectedClipId });
+      renderRoughCutWorkspace();
+    });
+    document.getElementById('rcRippleDeleteClipBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj?.selectedClipId) return;
+      rcController.applyTimelineEdit(proj.id, { type: 'ripple_delete_clip', clipId: proj.selectedClipId });
+      renderRoughCutWorkspace();
+    });
+    document.getElementById('rcAddMarkerBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj) return;
+      const t = document.getElementById('rcVideoPlayer')?.currentTime || 0;
+      rcController.applyTimelineEdit(proj.id, { type: 'add_marker', timeSec: t, label: `Marker @ ${t.toFixed(1)}s` });
+      renderRoughCutWorkspace();
+    });
+    document.getElementById('rcAddTrackBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj) return;
+      rcController.applyTimelineEdit(proj.id, { type: 'add_track', kind: 'video' });
+      renderRoughCutWorkspace();
+    });
+    document.getElementById('rcSnapToggle')?.addEventListener('change', (e) => {
+      const proj = rcController.getActiveProject();
+      if (proj?.timelineDocument?.settings) proj.timelineDocument.settings.snapping = e.target.checked;
+    });
+    document.getElementById('rcTimelineZoomSlider')?.addEventListener('input', (e) => {
+      const proj = rcController.getActiveProject();
+      if (proj?.timelineDocument?.settings) proj.timelineDocument.settings.zoom = Number(e.target.value);
+      renderMultiTrackTimeline(proj);
+    });
+
+    // Visual & Jump-Cut Inspector + Audio Inspector
+    document.getElementById('rcJumpCutPresetSelect')?.addEventListener('change', (e) => {
+      const mode = e.target.value;
+      const preset = StudioEngine?.JUMP_CUT_PRESETS?.[mode];
+      if (preset) {
+        const s = document.getElementById('rcScaleSlider');
+        const l = document.getElementById('rcScaleValLabel');
+        if (s) s.value = String(preset.scale);
+        if (l) l.textContent = `${preset.scale.toFixed(2)}x`;
+      }
+    });
+    document.getElementById('rcScaleSlider')?.addEventListener('input', (e) => {
+      const l = document.getElementById('rcScaleValLabel');
+      if (l) l.textContent = `${Number(e.target.value).toFixed(2)}x`;
+    });
+    document.getElementById('rcApplyVisualBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj?.selectedClipId) return;
+      const mode = document.getElementById('rcJumpCutPresetSelect')?.value || 'medium_punch';
+      const scale = Number(document.getElementById('rcScaleSlider')?.value || 1.0);
+      const x = Number(document.getElementById('rcPanXSlider')?.value || 0);
+      const y = Number(document.getElementById('rcPanYSlider')?.value || 0);
+      const overlayMode = document.getElementById('rcOverlayModeSelect')?.value || 'base';
+      const pipPreset = document.getElementById('rcPipCornerSelect')?.value || 'top_right';
+      rcController.applyTimelineEdit(proj.id, {
+        type: 'update_clip_transform',
+        clipId: proj.selectedClipId,
+        overlayMode,
+        pipPreset,
+        transform: { scale, x, y }
+      });
+      rcController.applyJumpCutCover(proj.id, { clipId: proj.selectedClipId, mode, scale, x, y });
+      renderRoughCutWorkspace();
+    });
+    document.getElementById('rcApplyAlternateAllBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj) return;
+      const scale = Number(document.getElementById('rcScaleSlider')?.value || 1.15);
+      rcController.applyJumpCutCover(proj.id, { mode: 'alternate', scale });
+      renderRoughCutWorkspace();
+    });
+    document.getElementById('rcClipVolumeSlider')?.addEventListener('input', (e) => {
+      const l = document.getElementById('rcVolumeValLabel');
+      if (l) l.textContent = `${Math.round(Number(e.target.value) * 100)}%`;
+    });
+    document.getElementById('rcApplyAudioBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj?.selectedClipId) return;
+      rcController.applyTimelineEdit(proj.id, {
+        type: 'update_clip_audio',
+        clipId: proj.selectedClipId,
+        muted: Boolean(document.getElementById('rcClipMuteCheckbox')?.checked),
+        volume: Number(document.getElementById('rcClipVolumeSlider')?.value ?? 1.0)
+      });
+      renderRoughCutWorkspace();
+    });
+
     // Category tab switching
     document.getElementById('rcCategoryTabs')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-rc-cat]');
@@ -1570,11 +2128,12 @@
       renderRoughCutWorkspace();
     });
 
-    // Before / After Preview Skip-Cuts Player
+    // Before / After Preview Skip-Cuts & Composite Canvas Player
     const setPreviewMode = (mode) => {
       rcController.previewMode = mode;
       document.getElementById('rcPreviewModeBeforeBtn')?.classList.toggle('active', mode === 'before');
       document.getElementById('rcPreviewModeAfterBtn')?.classList.toggle('active', mode === 'after');
+      updateCompositeFrame();
     };
     document.getElementById('rcPreviewModeBeforeBtn')?.addEventListener('click', () => setPreviewMode('before'));
     document.getElementById('rcPreviewModeAfterBtn')?.addEventListener('click', () => setPreviewMode('after'));
@@ -1590,6 +2149,7 @@
       if (inside) {
         videoEl.currentTime = inside.endSec + 0.01;
       }
+      updateCompositeFrame();
     });
 
     document.getElementById('rcCancelAnalysisBtn')?.addEventListener('click', () => {
