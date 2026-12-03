@@ -26,10 +26,15 @@ const {
   validateVerifyPaymentPayload,
   validatePagination
 } = require('./schemas/api-schemas');
-const { ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
+const { AppError, ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
 const { handleRazorpayWebhook, runPaymentReconciliation } = require('./billing/webhook-handler');
 const { ByosProviderManager } = require('./storage/byos-provider');
 const { RoughCutStudioService, NleBridgeService } = require('./workflows/workflows');
+const { buildCompositingPlan } = require('./roughcut/timeline-document');
+const { ModelRegistry } = require('./models/model-registry');
+const { PythonSidecarClient } = require('./models/python-sidecar-client');
+const { IndicXlitAdapter } = require('./roughcut/indic-xlit');
+const { normalizeTranscript } = require('./roughcut/transcript-pipeline');
 
 function createBackendApp(deps = {}) {
   const config = deps.config;
@@ -53,11 +58,16 @@ function createBackendApp(deps = {}) {
   const billingStore = deps.billingStore;
   const gateway = deps.gateway;
   const byosManager = deps.byosManager || new ByosProviderManager({ config: config?.byos });
+  const modelRegistry = deps.modelRegistry || new ModelRegistry();
+  const sidecarClient = deps.sidecarClient || new PythonSidecarClient();
+  const indicXlit = new IndicXlitAdapter({ modelRegistry });
   const roughCutService = deps.roughCutService || new RoughCutStudioService({
     projectRepo,
     mediaTools: deps.mediaTools,
     storage,
-    providerRegistry
+    providerRegistry,
+    modelRegistry,
+    sidecarClient
   });
   const maxBodyBytes = (config?.maxUploadSizeMb || 200) * 1024 * 1024;
   let shuttingDown = false;
@@ -133,7 +143,14 @@ function createBackendApp(deps = {}) {
     const origin = req.headers.origin;
     const allowed = config?.allowedFrontendOrigins || [];
     if (origin) {
-      if (!allowed.includes(origin)) {
+      let sameOrigin = false;
+      const reqHost = req.headers.host;
+      if (reqHost && !reqHost.includes('*')) {
+        try {
+          sameOrigin = new URL(origin).host === reqHost;
+        } catch (_) {}
+      }
+      if (!sameOrigin && !allowed.includes(origin)) {
         throw new ForbiddenError('CORS origin not allowed.');
       }
       res.setHeader('Access-Control-Allow-Origin', origin);
@@ -285,6 +302,28 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { success: true, plans: planCatalog.listPlans() });
       }
 
+      // Public Read-Only Model Registry & Rough-Cut Capabilities (never exposes keys/tokens)
+      if (pathname === '/api/models/registry' && method === 'GET') {
+        const [registry, sidecar] = await Promise.all([
+          modelRegistry.listModels(),
+          sidecarClient.getStatus()
+        ]);
+        return sendJson(res, 200, {
+          success: true,
+          cacheDir: registry.cacheDir,
+          models: registry.models,
+          excludedModels: registry.excludedModels,
+          sidecar
+        });
+      }
+
+      if (pathname === '/api/rough-cut/capabilities' && method === 'GET') {
+        return sendJson(res, 200, {
+          success: true,
+          transcription: roughCutService.transcriptPipeline.getCapabilities()
+        });
+      }
+
       // Raw-Body Signed Razorpay Webhook (unauthenticated externally; verified via raw Buffer HMAC)
       if (pathname === '/api/webhooks/razorpay' && method === 'POST') {
         const rawBodyBuffer = await readRawBody(req, { maxBytes: 512 * 1024 });
@@ -301,8 +340,150 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { success: true, ...result });
       }
 
+      // Fail-closed local stateless helper: permits unauthenticated requests ONLY when auth is intentionally deferred
+      // and no Authorization header is sent; if auth is configured or Authorization header is sent, validates strictly.
+      const authenticateOrLocalStateless = async () => {
+        const authConfigured = Boolean(config?.supabase?.url || config?.supabase?.jwtSecret);
+        if (req.headers.authorization || authConfigured) {
+          return authMiddleware.authenticateRequest(req);
+        }
+        return { id: 'local-offline', email: 'local@ganacaptions.local', role: 'authenticated', isLocalAnonymous: true };
+      };
+
+      // Local-first Ephemeral Transliteration (IndicXlit — strictly separate from translation)
+      if (pathname === '/api/rough-cut/indic-xlit' && method === 'POST') {
+        await authenticateOrLocalStateless();
+        const body = await readJsonBody(req, { maxBytes: 256 * 1024 });
+        const result = await indicXlit.transliterateText(body.text || '', {
+          targetScript: body.targetScript || 'tenglish',
+          language: body.language || body.sourceLanguage || 'te'
+        });
+        return sendJson(res, 200, { success: true, ...result });
+      }
+
+      // Local-first Ephemeral Media Transcription (multipart-free JSON/base64 bounded buffer; cleans temp WAV immediately)
+      if (pathname === '/api/rough-cut/transcribe-ephemeral' && method === 'POST') {
+        await authenticateOrLocalStateless();
+        const body = await readJsonBody(req, { maxBytes: Math.min(maxBodyBytes, 150 * 1024 * 1024) });
+        if (body.filePath !== undefined || body.url !== undefined || body.mediaUrl !== undefined || body.objectKey !== undefined) {
+          throw new ValidationError('Arbitrary file paths, object keys, and remote URLs are forbidden.');
+        }
+        if (!body.audioBase64 || typeof body.audioBase64 !== 'string') {
+          throw new ValidationError('audioBase64 is required for ephemeral transcription.');
+        }
+        const mediaBuffer = Buffer.from(body.audioBase64, 'base64');
+        if (!mediaBuffer || mediaBuffer.length === 0) {
+          throw new ValidationError('Decoded media buffer is empty.');
+        }
+        const controller = new AbortController();
+        res.on('close', () => {
+          if (!res.writableFinished) controller.abort();
+        });
+        let audioBuffer = mediaBuffer;
+        const mimeType = String(body.mimeType || '').toLowerCase();
+        if (deps.mediaTools && typeof deps.mediaTools.extractAudio === 'function' && !mimeType.includes('wav')) {
+          const extracted = await deps.mediaTools.extractAudio(mediaBuffer, { signal: controller.signal });
+          audioBuffer = extracted.audioBuffer;
+        }
+        const transcript = await roughCutService.transcriptPipeline.transcribeBuffer(audioBuffer, {
+          provider: body.provider || 'faster-whisper',
+          model: body.model || 'tiny',
+          language: body.language || 'auto',
+          allowDownload: Boolean(body.allowDownload),
+          durationSec: Number(body.durationSec) || undefined,
+          signal: controller.signal
+        });
+        return sendJson(res, 200, { success: true, transcript });
+      }
+
+      // Local-first Ephemeral Multi-Track Rough Cut MP4 Render
+      if (pathname === '/api/rough-cut/render-ephemeral' && method === 'POST') {
+        await authenticateOrLocalStateless();
+        const body = await readJsonBody(req, { maxBytes: Math.min(maxBodyBytes, 180 * 1024 * 1024) });
+        if (body.filePath !== undefined || body.url !== undefined || body.mediaUrl !== undefined || body.objectKey !== undefined) {
+          throw new ValidationError('Arbitrary file paths, object keys, and remote URLs are forbidden.');
+        }
+        if (!deps.mediaTools || typeof deps.mediaTools.renderMultiTrackRoughCut !== 'function') {
+          throw new AppError('FFmpeg multi-track rendering pipeline is unavailable.', {
+            code: 'FFMPEG_UNAVAILABLE',
+            statusCode: 503,
+            expose: true
+          });
+        }
+        const compPlan = body.timelineDocument
+          ? buildCompositingPlan(body.timelineDocument)
+          : body.compositingPlan;
+        if (!compPlan || !Array.isArray(compPlan.videoLayers) || compPlan.videoLayers.length === 0) {
+          throw new ValidationError('Non-empty timelineDocument or compositingPlan with videoLayers is required.');
+        }
+        const rawAssets = Array.isArray(body.assets) ? body.assets : [];
+        if (rawAssets.length === 0) {
+          throw new ValidationError('At least one encoded media asset buffer is required in assets[].');
+        }
+        const assetMap = new Map();
+        for (const item of rawAssets) {
+          if (!item?.assetId || !item?.dataBase64) {
+            throw new ValidationError('Each item in assets[] must provide assetId and dataBase64.');
+          }
+          if (item.filePath !== undefined || item.url !== undefined || item.objectKey !== undefined) {
+            throw new ValidationError('Arbitrary file paths, object keys, and remote URLs are forbidden inside assets[].');
+          }
+          const buf = Buffer.from(item.dataBase64, 'base64');
+          if (!buf.length) throw new ValidationError(`Asset "${item.assetId}" decoded to empty buffer.`);
+          assetMap.set(String(item.assetId), buf);
+        }
+
+        const controller = new AbortController();
+        res.on('close', () => {
+          if (!res.writableFinished) controller.abort();
+        });
+        const renderOut = await deps.mediaTools.renderMultiTrackRoughCut(compPlan, assetMap, {
+          ...(body.options || {}),
+          signal: controller.signal
+        });
+        if (body.responseFormat === 'metadata') {
+          return sendJson(res, 200, {
+            success: true,
+            sizeBytes: renderOut.sizeBytes,
+            durationSec: renderOut.durationSec,
+            expectedDurationSec: renderOut.expectedDurationSec,
+            mimeType: renderOut.mimeType,
+            compositingPlan: compPlan
+          });
+        }
+        res.writeHead(200, {
+          'Content-Type': renderOut.mimeType || 'video/mp4',
+          'Content-Length': renderOut.videoBuffer.length,
+          'Content-Disposition': 'attachment; filename="gana-rough-cut.mp4"',
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'no-store'
+        });
+        return res.end(renderOut.videoBuffer);
+      }
+
       // Protected Routes Require Valid Authenticated User
       const user = await authMiddleware.authenticateRequest(req);
+
+      // Model Registry Management (authenticated; no credentials returned)
+      const modelActionMatch = pathname.match(/^\/api\/models\/([^/]+)\/(verify|download|cancel)$/);
+      if (modelActionMatch && method === 'POST') {
+        const modelId = decodeURIComponent(modelActionMatch[1]);
+        const action = modelActionMatch[2];
+        if (action === 'verify') {
+          const model = await modelRegistry.verifyModel(modelId);
+          return sendJson(res, 200, { success: true, model });
+        }
+        if (action === 'cancel') {
+          const cancelled = modelRegistry.cancelDownload(modelId);
+          return sendJson(res, 200, { success: true, cancelled });
+        }
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const model = await modelRegistry.downloadModel(modelId, {
+          acceptLicenseTerms: Boolean(body.acceptLicenseTerms),
+          hfToken: body.hfToken || process.env.HF_TOKEN || ''
+        });
+        return sendJson(res, 200, { success: true, model });
+      }
 
       // Projects CRUD
       if (pathname === '/api/projects' && method === 'GET') {
@@ -559,11 +740,12 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { success: true, project });
       }
 
-      if (pathname === '/api/rough-cut/capabilities' && method === 'GET') {
-        return sendJson(res, 200, {
-          success: true,
-          transcription: roughCutService.transcriptPipeline.getCapabilities()
-        });
+      const roughCutSpeakersRoute = pathname.match(/^\/api\/rough-cut\/([^/]+)\/speakers$/);
+      if (roughCutSpeakersRoute && method === 'POST') {
+        const roughCutId = decodeURIComponent(roughCutSpeakersRoute[1]);
+        const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
+        const result = await roughCutService.updateSpeakerAssignments(user.id, roughCutId, body);
+        return sendJson(res, 200, { success: true, ...result });
       }
 
       const roughCutSuggestionMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/suggestions\/([^/]+)\/review$/);

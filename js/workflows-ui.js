@@ -1032,6 +1032,22 @@
       return this.applyTimelineEdit(projectId, { type: 'apply_jump_cut_cover', clipId, mode, scale, x, y });
     }
 
+    renameSpeaker(projectId, speakerId, newLabel) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj?.transcript) throw new Error('Transcript not found.');
+      const cleanLabel = String(newLabel || '').trim();
+      if (!cleanLabel) throw new Error('Speaker label cannot be empty.');
+      for (const w of proj.transcript.words || []) {
+        if (w.speakerId === speakerId) w.speakerLabel = cleanLabel;
+      }
+      for (const s of proj.transcript.sentences || []) {
+        if (s.speakerId === speakerId) s.speakerLabel = cleanLabel;
+      }
+      proj.updatedAt = new Date().toISOString();
+      this._save();
+      return proj.transcript;
+    }
+
     buildCompositingPlan(projectId) {
       const proj = this.projects.find(p => p.id === projectId);
       if (!proj) throw new Error('Rough cut project not found.');
@@ -1443,10 +1459,101 @@
     globalScope.nleBridgeController = nleController;
 
     let activeVideoObjectUrl = null;
+    let activeRenderedMp4Url = null;
     let currentAbortController = null;
+    let currentRenderAbortController = null;
     const blobStore = StudioEngine ? new StudioEngine.RoughCutAssetBlobStore() : null;
     const mediaElementsMap = new Map();
     let compositeRafId = null;
+
+    function arrayBufferToBase64(buf) {
+      const bytes = new Uint8Array(buf);
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    async function hydrateAssetsFromIndexedDB() {
+      const proj = rcController.getActiveProject();
+      if (!proj || !blobStore || !proj.timelineDocument) return;
+      const assets = proj.timelineDocument.mediaLibrary || [];
+      let recoveredPrimary = false;
+      for (const asset of assets) {
+        try {
+          const blob = await blobStore.getBlob(asset.assetId);
+          if (!blob) {
+            asset.storageStatus = 'missing_blob_reselect_required';
+            continue;
+          }
+          asset.storageStatus = 'cached_indexeddb';
+          if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            if (!blobStore.getObjectUrl(asset.assetId)) {
+              const objUrl = URL.createObjectURL(blob);
+              blobStore.objectUrls.set(asset.assetId, objUrl);
+            }
+          }
+          const objUrl = blobStore.getObjectUrl(asset.assetId);
+          if (asset.role === 'primary' || asset.assetId === proj.timelineDocument.primaryAssetId) {
+            const videoEl = document.getElementById('rcVideoPlayer');
+            if (videoEl && objUrl) {
+              activeVideoObjectUrl = objUrl;
+              videoEl.src = objUrl;
+              mediaElementsMap.set(asset.assetId, videoEl);
+              recoveredPrimary = true;
+            }
+          } else if (asset.mediaType === 'image' && typeof Image !== 'undefined' && objUrl) {
+            const img = new Image();
+            img.src = objUrl;
+            mediaElementsMap.set(asset.assetId, img);
+          } else if (asset.mediaType === 'video' && typeof document !== 'undefined' && objUrl) {
+            const vid = document.createElement('video');
+            vid.muted = true;
+            vid.src = objUrl;
+            mediaElementsMap.set(asset.assetId, vid);
+          }
+        } catch (_) {
+          asset.storageStatus = 'missing_blob_reselect_required';
+        }
+      }
+      if (recoveredPrimary || assets.length > 0) {
+        renderRoughCutWorkspace();
+      }
+    }
+
+    async function refreshModelRegistryDrawer() {
+      const listEl = document.getElementById('rcModelRegistryList');
+      if (!listEl || typeof fetch !== 'function') return;
+      try {
+        const res = await fetch('/api/models/registry');
+        if (!res.ok) return;
+        const data = await res.json();
+        const models = data.models || [];
+        const sidecarPkg = data.sidecar?.packages || {};
+        const pkgHtml = Object.keys(sidecarPkg).length > 0
+          ? `<div style="margin-bottom:6px; color:#94a3b8;">Python Sidecar: ${Object.entries(sidecarPkg).map(([k, v]) => `${escapeHtml(k)}=${v ? 'ok' : 'missing'}`).join(' • ')}</div>`
+          : '';
+        listEl.innerHTML = pkgHtml + models.map((m) => {
+          const badgeColor = m.status === 'READY' ? '#22c55e' : (m.status === 'ACCESS_TERMS_REQUIRED' ? '#f59e0b' : '#94a3b8');
+          return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:4px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
+            <span><strong>${escapeHtml(m.id)}</strong> <span style="color:#94a3b8;">(${escapeHtml(m.task)} • ${escapeHtml(m.weightLicense)})</span></span>
+            <span style="font-weight:700; color:${badgeColor};">${escapeHtml(m.status)}</span>
+          </div>`;
+        }).join('');
+      } catch (_) {
+        listEl.textContent = 'Model registry unavailable (offline static mode).';
+      }
+    }
+
+    document.getElementById('rcToggleModelRegistryBtn')?.addEventListener('click', () => {
+      const panel = document.getElementById('rcModelRegistryPanel');
+      if (!panel) return;
+      const opening = panel.style.display === 'none';
+      panel.style.display = opening ? 'block' : 'none';
+      if (opening) refreshModelRegistryDrawer();
+    });
 
     function updateCompositeFrame() {
       const proj = rcController.getActiveProject();
@@ -1471,22 +1578,23 @@
     }
 
     async function refreshBackendCapabilitiesNotice() {
-      const noticeEl = document.getElementById('rcBackendStatusNotice');
-      if (!noticeEl || typeof fetch !== 'function') return;
+      const textEl = document.getElementById('rcBackendStatusText') || document.getElementById('rcBackendStatusNotice');
+      if (!textEl || typeof fetch !== 'function') return;
       try {
         const res = await fetch('/api/rough-cut/capabilities');
         if (!res.ok) return;
         const caps = await res.json();
         const trans = caps.transcription || caps;
         const whisperReady = Boolean(trans['whisper-cpp']?.available || caps.whisperLocal?.available);
-        const whisperTxt = whisperReady ? 'whisper.cpp READY' : 'whisper.cpp not configured on server';
+        const sidecarReady = Boolean(trans['faster-whisper']?.available);
+        const whisperTxt = whisperReady ? 'whisper.cpp READY' : (sidecarReady ? 'faster-whisper sidecar READY' : 'local ASR awaiting checkpoint');
         const configuredClouds = Object.entries(trans)
-          .filter(([k, v]) => k !== 'whisper-cpp' && v && v.configured)
+          .filter(([k, v]) => !['whisper-cpp', 'faster-whisper', 'whisperx', 'indic-conformer'].includes(k) && v && v.configured)
           .map(([k]) => k);
         const cloudTxt = configuredClouds.length > 0
           ? `ASR keys configured: ${configuredClouds.join(', ')}`
           : 'No cloud ASR keys on server';
-        noticeEl.textContent = `Local Browser Audio & Transcript Intelligence active • Server: ${whisperTxt} • ${cloudTxt} (never generates fake transcripts).`;
+        textEl.textContent = `Local Browser Audio & Transcript Intelligence active • Server: ${whisperTxt} • ${cloudTxt} (never generates fake transcripts).`;
       } catch (_) {
         // Offline or static file mode; keep default honest notice
       }
@@ -1543,9 +1651,44 @@
       appendSeg(cursor, dur, 'keep');
     }
 
+    function renderSpeakerBar(proj) {
+      const bar = document.getElementById('rcSpeakerBar');
+      if (!bar) return;
+      const speakers = new Map();
+      for (const s of proj?.transcript?.sentences || []) {
+        const sid = s.speakerId || 'SPEAKER_00';
+        if (!speakers.has(sid)) speakers.set(sid, s.speakerLabel || sid);
+      }
+      if (speakers.size === 0) {
+        bar.style.display = 'none';
+        bar.innerHTML = '';
+        return;
+      }
+      bar.style.display = 'flex';
+      bar.innerHTML = `<span style="color:var(--text-secondary); font-weight:600;">Speakers:</span>` +
+        Array.from(speakers.entries()).map(([sid, label]) => `
+          <span style="display:inline-flex; align-items:center; gap:4px; background:rgba(255,255,255,0.06); padding:2px 6px; border-radius:4px;">
+            <input type="text" value="${escapeHtml(label)}" data-rc-speaker-input="${escapeHtml(sid)}" style="width:92px; font-size:0.74rem; padding:2px 4px; background:#0f172a; border:1px solid rgba(255,255,255,0.16); color:#fff; border-radius:3px;">
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 5px; font-size:0.7rem;" data-rc-speaker-save="${escapeHtml(sid)}">Rename</button>
+          </span>
+        `).join('');
+      bar.querySelectorAll('[data-rc-speaker-save]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sid = btn.dataset.rcSpeakerSave;
+          const inp = bar.querySelector(`[data-rc-speaker-input="${CSS.escape(sid)}"]`);
+          const val = inp?.value?.trim();
+          if (!val) return;
+          rcController.renameSpeaker(proj.id, sid, val);
+          renderRoughCutWorkspace();
+          globalScope.showToast?.(`Renamed speaker "${sid}" to "${val}".`);
+        });
+      });
+    }
+
     function renderTranscriptPanel(proj) {
       const panel = document.getElementById('rcTranscriptPanel');
       if (!panel) return;
+      renderSpeakerBar(proj);
       const sentences = proj?.transcript?.sentences || [];
       if (sentences.length === 0) {
         panel.innerHTML = '<span style="color:var(--text-muted);">Transcript words and clickable jump-to-time markers will appear here.</span>';
@@ -1554,9 +1697,9 @@
       const cutIntervals = computeKeepRangesClient(proj.sourceDurationSec, proj).cutIntervals;
       panel.innerHTML = sentences.map((s) => {
         const isCut = cutIntervals.some(c => c.startSec <= s.startSec + 0.05 && c.endSec >= s.endSec - 0.05);
+        const spkBadge = s.speakerLabel ? `<span style="color:#a78bfa; font-size:0.72rem; margin-right:5px;">[${escapeHtml(s.speakerLabel)}]</span>` : '';
         return `<div data-rc-seek="${s.startSec}" style="padding:4px 6px; border-radius:4px; cursor:pointer; margin-bottom:4px; ${isCut ? 'text-decoration:line-through; color:#fca5a5; background:rgba(239,68,68,0.08);' : 'color:var(--text-primary);'}">
-          <span style="color:var(--accent-cyan); font-family:monospace; font-size:0.75rem; margin-right:6px;">[${s.startSec.toFixed(2)}s]</span>
-          <span>${escapeHtml(s.text)}</span>
+          <span style="color:var(--accent-cyan); font-family:monospace; font-size:0.75rem; margin-right:6px;">[${s.startSec.toFixed(2)}s]</span>${spkBadge}<span>${escapeHtml(s.text)}</span>
         </div>`;
       }).join('');
 
@@ -1572,6 +1715,7 @@
       const edlBtn = document.getElementById('rcExportEdlBtn');
       const otioBtn = document.getElementById('rcExportOtioBtn');
       const promoteBtn = document.getElementById('rcPromoteBtn');
+      const renderMp4Btn = document.getElementById('rcRenderMp4Btn');
       const undoBtn = document.getElementById('rcUndoBtn');
       const redoBtn = document.getElementById('rcRedoBtn');
       const bulkAcceptBtn = document.getElementById('rcBulkAcceptCategoryBtn');
@@ -1584,6 +1728,7 @@
         if (edlBtn) edlBtn.disabled = true;
         if (otioBtn) otioBtn.disabled = true;
         if (promoteBtn) promoteBtn.disabled = true;
+        if (renderMp4Btn) renderMp4Btn.disabled = true;
         if (undoBtn) undoBtn.disabled = true;
         if (redoBtn) redoBtn.disabled = true;
         if (bulkAcceptBtn) bulkAcceptBtn.disabled = true;
@@ -1601,6 +1746,7 @@
       if (edlBtn) edlBtn.disabled = cutIntervals.length === 0;
       if (otioBtn) otioBtn.disabled = false;
       if (promoteBtn) promoteBtn.disabled = false;
+      if (renderMp4Btn) renderMp4Btn.disabled = false;
       if (undoBtn) undoBtn.disabled = !(proj.undoStack && proj.undoStack.length > 0);
       if (redoBtn) redoBtn.disabled = !(proj.redoStack && proj.redoStack.length > 0);
 
@@ -1708,7 +1854,7 @@
       }
       libEl.innerHTML = assets.map((a) => `
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:4px 6px; border-bottom:1px solid rgba(255,255,255,0.06);">
-          <span><strong>${escapeHtml(a.fileName)}</strong> <span style="color:var(--text-muted);">(${escapeHtml(a.mediaType)}, ${Number(a.durationSec || 0).toFixed(1)}s, ${escapeHtml(a.storageMode)})</span></span>
+          <span><strong>${escapeHtml(a.fileName)}</strong> <span style="color:var(--text-muted);">(${escapeHtml(a.mediaType)}, ${Number(a.durationSec || 0).toFixed(2)}s, ${escapeHtml(a.storageMode)}${a.storageStatus === 'missing_blob_reselect_required' ? ' • ⚠ Missing Blob — Reselect File' : ''})</span></span>
           ${a.role !== 'primary' ? `<button type="button" class="btn btn-ghost btn-sm" data-rc-add-broll="${escapeHtml(a.assetId)}">+ Add to V2/A2</button>` : '<span class="badge">Primary</span>'}
         </div>
       `).join('');
@@ -1807,13 +1953,13 @@
                 <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 4px; font-size:0.68rem;" data-trk-mute="${escapeHtml(tr.trackId)}" title="Toggle Mute">${tr.muted ? '🔇' : '🔊'}</button>
               </span>
             </div>
-            <div style="position:relative; flex:1; height:28px; background:rgba(255,255,255,0.03); border-radius:4px; border:1px solid rgba(255,255,255,0.06);">
+            <div data-rc-lane="${escapeHtml(tr.trackId)}" style="position:relative; flex:1; height:30px; background:rgba(255,255,255,0.03); border-radius:4px; border:1px solid rgba(255,255,255,0.06);">
               ${tr.clips.map(c => {
                 const leftPct = (c.timelineStartSec / totalDur) * 100;
                 const widthPct = Math.max(2, (c.durationSec / totalDur) * 100);
                 const isSel = proj.selectedClipId === c.clipId;
                 const bg = tr.kind === 'audio' ? 'rgba(16,185,129,0.35)' : (tr.trackId === 'V1' ? 'rgba(59,130,246,0.45)' : 'rgba(168,85,247,0.5)');
-                return `<div data-sel-clip="${escapeHtml(c.clipId)}" title="${escapeHtml(c.label)} (${c.durationSec.toFixed(2)}s)" style="position:absolute; left:${leftPct.toFixed(2)}%; width:${widthPct.toFixed(2)}%; top:2px; bottom:2px; background:${bg}; border:1px solid ${isSel ? '#38bdf8' : 'rgba(255,255,255,0.22)'}; border-radius:4px; padding:2px 5px; font-size:0.68rem; overflow:hidden; white-space:nowrap; cursor:pointer;">${escapeHtml(c.label)}${c.jumpCutCover?.enabled ? ` (${c.transform.scale.toFixed(2)}x)` : ''}</div>`;
+                return `<div data-sel-clip="${escapeHtml(c.clipId)}" data-clip-start="${c.timelineStartSec}" data-clip-dur="${c.durationSec}" title="${escapeHtml(c.label)} (${c.durationSec.toFixed(2)}s)" style="position:absolute; left:${leftPct.toFixed(2)}%; width:${widthPct.toFixed(2)}%; top:2px; bottom:2px; background:${bg}; border:1px solid ${isSel ? '#38bdf8' : 'rgba(255,255,255,0.22)'}; border-radius:4px; padding:2px 8px; font-size:0.68rem; overflow:hidden; white-space:nowrap; cursor:grab; user-select:none; touch-action:none;"><span data-trim-left="${escapeHtml(c.clipId)}" title="Drag left edge to trim in" style="position:absolute; left:0; top:0; bottom:0; width:6px; cursor:ew-resize; background:rgba(255,255,255,0.24);"></span>${escapeHtml(c.label)}${c.jumpCutCover?.enabled ? ` (${c.transform.scale.toFixed(2)}x)` : ''}<span data-trim-right="${escapeHtml(c.clipId)}" title="Drag right edge to trim out" style="position:absolute; right:0; top:0; bottom:0; width:6px; cursor:ew-resize; background:rgba(255,255,255,0.24);"></span></div>`;
               }).join('')}
             </div>
           </div>
@@ -1821,9 +1967,69 @@
       </div>`;
 
       container.querySelectorAll('[data-sel-clip]').forEach(el => {
-        el.addEventListener('click', () => {
-          proj.selectedClipId = el.dataset.selClip;
-          renderRoughCutWorkspace();
+        el.addEventListener('pointerdown', (ev) => {
+          const clipId = el.dataset.selClip;
+          const trimLeft = ev.target?.dataset?.trimLeft;
+          const trimRight = ev.target?.dataset?.trimRight;
+          const lane = el.closest('[data-rc-lane]');
+          if (!lane) return;
+          const rect = lane.getBoundingClientRect();
+          const startX = ev.clientX;
+          const initStart = Number(el.dataset.clipStart) || 0;
+          const initDur = Number(el.dataset.clipDur) || 0.2;
+          const mode = trimLeft ? 'trim_left' : (trimRight ? 'trim_right' : 'move');
+          let moved = false;
+
+          const onMove = (mv) => {
+            const dx = mv.clientX - startX;
+            if (Math.abs(dx) > 3) moved = true;
+            if (!moved || rect.width <= 0) return;
+            const dSec = (dx / rect.width) * totalDur;
+            if (mode === 'move') {
+              const nextStart = Math.max(0, initStart + dSec);
+              el.style.left = `${((nextStart / totalDur) * 100).toFixed(2)}%`;
+            } else if (mode === 'trim_left') {
+              const clampedStart = Math.max(0, Math.min(initStart + initDur - 0.15, initStart + dSec));
+              const nextDur = initStart + initDur - clampedStart;
+              el.style.left = `${((clampedStart / totalDur) * 100).toFixed(2)}%`;
+              el.style.width = `${Math.max(2, (nextDur / totalDur) * 100).toFixed(2)}%`;
+            } else if (mode === 'trim_right') {
+              const nextDur = Math.max(0.15, initDur + dSec);
+              el.style.width = `${Math.max(2, (nextDur / totalDur) * 100).toFixed(2)}%`;
+            }
+          };
+
+          const onUp = (up) => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            proj.selectedClipId = clipId;
+            if (moved && rect.width > 0) {
+              const dSec = ((up.clientX - startX) / rect.width) * totalDur;
+              if (mode === 'move') {
+                rcController.applyTimelineEdit(proj.id, {
+                  type: 'move_clip',
+                  clipId,
+                  timelineStartSec: Math.max(0, initStart + dSec)
+                });
+              } else if (mode === 'trim_left') {
+                rcController.applyTimelineEdit(proj.id, {
+                  type: 'trim_clip',
+                  clipId,
+                  timelineStartSec: Math.max(0, Math.min(initStart + initDur - 0.15, initStart + dSec))
+                });
+              } else if (mode === 'trim_right') {
+                rcController.applyTimelineEdit(proj.id, {
+                  type: 'trim_clip',
+                  clipId,
+                  timelineEndSec: Math.max(initStart + 0.15, initStart + initDur + dSec)
+                });
+              }
+            }
+            renderRoughCutWorkspace();
+          };
+
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
         });
       });
       container.querySelectorAll('[data-trk-vis]').forEach(btn => {
@@ -1895,25 +2101,35 @@
       });
     });
 
-    // Gallery File Picker (User-Selected Files Only)
+    // Gallery File Picker (User-Selected Files Only — Real Metadata Probing, No Fake 10s Fallback)
     document.getElementById('rcGalleryImportInput')?.addEventListener('change', async (e) => {
       const files = Array.from(e.target.files || []);
       if (files.length === 0) return;
       let proj = rcController.getActiveProject();
-      if (!proj) {
-        proj = rcController.createProject({ title: 'Multi-Track Rough Cut', sourceDurationSec: 15 });
-      }
+      let importedCount = 0;
       for (const file of files) {
-        const mediaType = file.type.startsWith('image/') ? 'image' : (file.type.startsWith('audio/') ? 'audio' : 'video');
-        const asset = rcController.registerGalleryMedia(proj.id, {
-          fileName: file.name,
-          mediaType,
-          durationSec: mediaType === 'image' ? 5 : 10,
-          mimeType: file.type,
-          storageMode: 'local-first'
-        });
-        if (blobStore) {
-          try {
+        try {
+          const meta = StudioEngine?.probeBrowserMediaMetadata
+            ? await StudioEngine.probeBrowserMediaMetadata(file)
+            : { mediaType: file.type.startsWith('image/') ? 'image' : (file.type.startsWith('audio/') ? 'audio' : 'video'), durationSec: 5 };
+          if (!proj) {
+            proj = rcController.createProject({
+              title: 'Multi-Track Rough Cut',
+              sourceDurationSec: Math.max(1, meta.durationSec || 5)
+            });
+          }
+          const mediaType = meta.mediaType;
+          const asset = rcController.registerGalleryMedia(proj.id, {
+            fileName: file.name,
+            mediaType,
+            durationSec: meta.durationSec,
+            width: meta.width || 0,
+            height: meta.height || 0,
+            mimeType: file.type,
+            storageMode: 'local-first',
+            storageStatus: 'cached_indexeddb'
+          });
+          if (blobStore) {
             await blobStore.putBlob(asset.assetId, file);
             if (mediaType === 'image' && typeof Image !== 'undefined') {
               const img = new Image();
@@ -1925,13 +2141,65 @@
               vid.src = blobStore.getObjectUrl(asset.assetId);
               mediaElementsMap.set(asset.assetId, vid);
             }
-          } catch (err) {
-            globalScope.showToast?.(err.message, 'error');
           }
+          importedCount++;
+        } catch (err) {
+          globalScope.showToast?.(err.message, 'error');
         }
       }
-      renderRoughCutWorkspace();
-      globalScope.showToast?.(`Imported ${files.length} gallery asset(s) into local Rough Cut library.`);
+      if (importedCount > 0) {
+        renderRoughCutWorkspace();
+        globalScope.showToast?.(`Imported ${importedCount} probed gallery asset(s) into local Rough Cut library.`);
+      }
+    });
+
+    // Local Media Transcription Button (calls /api/rough-cut/transcribe-ephemeral)
+    document.getElementById('rcTranscribeMediaBtn')?.addEventListener('click', async () => {
+      const proj = rcController.getActiveProject();
+      if (!proj) {
+        globalScope.showToast?.('Load a video or audio file first.', 'error');
+        return;
+      }
+      const primaryAssetId = proj.timelineDocument?.primaryAssetId || `primary_${proj.id}`;
+      const blob = blobStore ? await blobStore.getBlob(primaryAssetId) : null;
+      if (!blob) {
+        globalScope.showToast?.('Primary media blob is missing from local storage. Reload your file via Load Main Video/Audio.', 'error');
+        return;
+      }
+      const provider = document.getElementById('rcTranscribeProviderSelect')?.value || 'faster-whisper';
+      const language = document.getElementById('rcTranscribeLangSelect')?.value || 'auto';
+      const btn = document.getElementById('rcTranscribeMediaBtn');
+      if (btn) btn.disabled = true;
+      try {
+        const audioBase64 = arrayBufferToBase64(await blob.arrayBuffer());
+        const res = await fetch('/api/rough-cut/transcribe-ephemeral', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            audioBase64,
+            mimeType: blob.type || proj.sourceFileMimeType || 'video/mp4',
+            provider,
+            language,
+            durationSec: proj.sourceDurationSec
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data?.error?.message || `Transcription failed (${res.status})`);
+        }
+        const tx = data.transcript;
+        const inputEl = document.getElementById('rcTranscriptImportInput');
+        if (inputEl && Array.isArray(tx.sentences)) {
+          inputEl.value = tx.sentences.map(s => `[${Number(s.startSec).toFixed(2)}-${Number(s.endSec).toFixed(2)}] ${s.text}`).join('\n');
+        }
+        rcController.runTranscriptIntelligence(proj.id, tx);
+        renderRoughCutWorkspace();
+        globalScope.showToast?.(`Transcribed ${(tx.words || []).length} word(s) via ${tx.provider}.`);
+      } catch (err) {
+        globalScope.showToast?.(err.message, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     });
 
     // Script File Import + Match Script
@@ -2235,6 +2503,20 @@
           sourceDurationSec: audioBuffer.duration,
           sourceFileName: file.name
         });
+        proj.sourceFileMimeType = file.type || 'video/mp4';
+        if (blobStore) {
+          const primaryAssetId = proj.timelineDocument?.primaryAssetId || `primary_${proj.id}`;
+          try {
+            await blobStore.putBlob(primaryAssetId, file);
+            const primAsset = (proj.timelineDocument?.mediaLibrary || []).find(a => a.assetId === primaryAssetId);
+            if (primAsset) {
+              primAsset.mimeType = file.type || 'video/mp4';
+              primAsset.storageStatus = 'cached_indexeddb';
+            }
+          } catch (quotaErr) {
+            globalScope.showToast?.(quotaErr.message, 'error');
+          }
+        }
         rcController.setProposedCuts(proj.id, ranges);
         const rawTranscript = document.getElementById('rcTranscriptImportInput')?.value || '';
         if (rawTranscript.trim()) {
@@ -2259,6 +2541,81 @@
         currentAbortController = null;
         if (cancelBtn) cancelBtn.style.display = 'none';
       }
+    });
+
+    document.getElementById('rcRenderMp4Btn')?.addEventListener('click', async () => {
+      const proj = rcController.getActiveProject();
+      if (!proj) return;
+      const statusEl = document.getElementById('rcRenderStatusText');
+      const cancelBtn = document.getElementById('rcCancelRenderBtn');
+      const renderBtn = document.getElementById('rcRenderMp4Btn');
+      const dlLink = document.getElementById('rcRenderedDownloadLink');
+
+      currentRenderAbortController = new AbortController();
+      if (cancelBtn) cancelBtn.style.display = 'inline-flex';
+      if (renderBtn) renderBtn.disabled = true;
+      if (dlLink) dlLink.style.display = 'none';
+      if (statusEl) statusEl.textContent = 'Preparing local media blobs for FFmpeg MP4 render...';
+
+      try {
+        const compPlan = rcController.buildCompositingPlan(proj.id);
+        const referencedAssetIds = new Set();
+        for (const l of compPlan.videoLayers || []) referencedAssetIds.add(l.assetId);
+        for (const a of compPlan.audioSegments || []) referencedAssetIds.add(a.assetId);
+
+        const assetsPayload = [];
+        for (const aid of referencedAssetIds) {
+          const blob = blobStore ? await blobStore.getBlob(aid) : null;
+          if (!blob) {
+            throw new Error(`Media blob for "${aid}" is missing. Please re-import the media file before rendering.`);
+          }
+          assetsPayload.push({
+            assetId: aid,
+            mimeType: blob.type || 'video/mp4',
+            dataBase64: arrayBufferToBase64(await blob.arrayBuffer())
+          });
+        }
+
+        if (statusEl) statusEl.textContent = 'Rendering multi-track MP4 on local FFmpeg server...';
+        const res = await fetch('/api/rough-cut/render-ephemeral', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: currentRenderAbortController.signal,
+          body: JSON.stringify({
+            compositingPlan: compPlan,
+            assets: assetsPayload
+          })
+        });
+        if (!res.ok) {
+          const errJson = await res.json().catch(() => ({}));
+          throw new Error(errJson?.error?.message || `Render failed (${res.status})`);
+        }
+        const mp4Blob = await res.blob();
+        if (activeRenderedMp4Url) URL.revokeObjectURL(activeRenderedMp4Url);
+        activeRenderedMp4Url = URL.createObjectURL(mp4Blob);
+        if (dlLink) {
+          dlLink.href = activeRenderedMp4Url;
+          dlLink.download = `${(proj.title || 'rough_cut').replace(/[^a-z0-9_-]/gi, '_')}.mp4`;
+          dlLink.style.display = 'inline-flex';
+        }
+        if (statusEl) statusEl.textContent = `Rendered MP4 ready (${(mp4Blob.size / 1024).toFixed(1)} KB)`;
+        globalScope.showToast?.('Final multi-track MP4 rendered successfully.');
+      } catch (err) {
+        if (currentRenderAbortController?.signal.aborted) {
+          if (statusEl) statusEl.textContent = 'Render cancelled.';
+        } else {
+          if (statusEl) statusEl.textContent = `Render error: ${err.message}`;
+          globalScope.showToast?.(err.message, 'error');
+        }
+      } finally {
+        currentRenderAbortController = null;
+        if (cancelBtn) cancelBtn.style.display = 'none';
+        if (renderBtn) renderBtn.disabled = false;
+      }
+    });
+
+    document.getElementById('rcCancelRenderBtn')?.addEventListener('click', () => {
+      if (currentRenderAbortController) currentRenderAbortController.abort();
     });
 
     document.getElementById('rcExportEdlBtn')?.addEventListener('click', () => {
@@ -2337,6 +2694,9 @@
       a.click();
       URL.revokeObjectURL(url);
     });
+
+    // Hydrate any locally persisted IndexedDB media blobs on page load
+    hydrateAssetsFromIndexedDB().catch(() => {});
   }
 
   globalScope.switchSuiteWorkspace = switchSuiteWorkspace;

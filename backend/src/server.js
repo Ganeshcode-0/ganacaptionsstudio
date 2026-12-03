@@ -40,6 +40,9 @@ const { RazorpayGatewayClient, BillingService } = require('./billing/razorpay');
 const { InMemoryBillingStore } = require('./billing/webhook-handler');
 const { ByosProviderManager } = require('./storage/byos-provider');
 const { RoughCutStudioService } = require('./workflows/workflows');
+const { ModelRegistry } = require('./models/model-registry');
+const { PythonSidecarClient } = require('./models/python-sidecar-client');
+const { TranscriptPipeline } = require('./roughcut/transcript-pipeline');
 
 // ─── 1. Load & Validate Environment ─────────────────────────────────────────
 
@@ -203,7 +206,10 @@ const rateLimiter = createRateLimiter({
 // ─── 11. Assemble Application ────────────────────────────────────────────────
 
 const byosManager = new ByosProviderManager({ config: config.byos });
-const roughCutService = new RoughCutStudioService({ projectRepo, mediaTools, storage, providerRegistry });
+const modelRegistry = new ModelRegistry({ env: rawEnv });
+const sidecarClient = new PythonSidecarClient();
+const transcriptPipeline = new TranscriptPipeline({ providerRegistry, modelRegistry, sidecarClient, env: rawEnv });
+const roughCutService = new RoughCutStudioService({ projectRepo, mediaTools, storage, providerRegistry, transcriptPipeline, modelRegistry, sidecarClient });
 
 const { handleRequest, beginShutdown } = createBackendApp({
   config,
@@ -215,6 +221,9 @@ const { handleRequest, beginShutdown } = createBackendApp({
   storage,
   queue,
   providerRegistry,
+  mediaTools,
+  modelRegistry,
+  sidecarClient,
   entitlementService,
   planCatalog,
   billingService,

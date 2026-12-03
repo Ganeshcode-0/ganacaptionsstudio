@@ -267,9 +267,12 @@ class VideoExporter {
     // Check watermark preference
     const showWatermark = this.watermarkToggle ? this.watermarkToggle.checked : true;
 
-    // Ensure Person Masking model is loaded if enabled on this project
+    // Ensure Person Masking model & settings are synced identically before export
     if (hasRealVideo && project.personMaskEnabled && window.personMaskEngine) {
       this.statusText.textContent = 'Preparing AI Subject Mask for export...';
+      if (project.personMaskSettings && typeof window.personMaskEngine.configure === 'function') {
+        window.personMaskEngine.configure(project.personMaskSettings);
+      }
       await window.personMaskEngine.ensureLoaded();
     }
 
@@ -290,7 +293,7 @@ class VideoExporter {
       }
     }
 
-    // Frame render loop
+    // Frame render loop (Strict 4-Stage Composite Parity with Live Preview)
     const renderFrame = () => {
       if (!this.isExporting) return;
 
@@ -298,16 +301,18 @@ class VideoExporter {
         ? video.currentTime
         : (performance.now() - startExportTime) / 1000;
 
-      // 1. Draw video frame (or sleek studio backdrop)
+      // 1. Layer 1: Original background video (or sleek studio backdrop)
       this.drawVideoToCanvas(ctx, video, width, height);
 
-      // 2. Find active caption at current time
-      const activeCaption = project.captions.find(c => curTime >= c.start && curTime <= c.end);
-      if (activeCaption) {
-        this.renderCaptionToCanvas(ctx, activeCaption, curTime, project.scriptMode, width, height);
+      // 2. Layer 2: Active captions rendered BEHIND person (behindPerson !== false)
+      const activeCaptions = (project.captions || []).filter(c => curTime >= c.start && curTime <= c.end);
+      for (const cap of activeCaptions) {
+        if (cap.behindPerson !== false) {
+          this.renderCaptionToCanvas(ctx, cap, curTime, project.scriptMode, width, height);
+        }
       }
 
-      // 3. Draw person cutout over caption if Subject Masking is active
+      // 3. Layer 3: Refined Subject Foreground Matte
       if (hasRealVideo && project.personMaskEnabled && window.personMaskEngine && window.personMaskEngine.isReady()) {
         const vw = video.videoWidth || width;
         const vh = video.videoHeight || height;
@@ -315,6 +320,13 @@ class VideoExporter {
         if (fgCanvas) {
           const { dx, dy, dWidth, dHeight } = this.computeVideoPlacement(vw, vh, width, height);
           ctx.drawImage(fgCanvas, dx, dy, dWidth, dHeight);
+        }
+      }
+
+      // 4. Layer 4: Active captions explicitly configured ABOVE person (behindPerson === false)
+      for (const cap of activeCaptions) {
+        if (cap.behindPerson === false) {
+          this.renderCaptionToCanvas(ctx, cap, curTime, project.scriptMode, width, height);
         }
       }
 

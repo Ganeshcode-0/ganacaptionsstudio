@@ -51,5 +51,21 @@ Every intelligence module emits schema-validated records containing:
 - **Jump-Cut Cover / Punch-In**: Supports `1.05x`, `1.10x`, `1.15x`, `1.25x`, custom scale, X/Y manual framing, alternating wide/close cuts across V1 joins, and manual crop safety warnings (does not claim automatic face tracking).
 - **Non-Destructive Timeline Math, Rendering & Promotion**:
   - Overlap-safe keep ranges (`computeKeepRanges`) synced cleanly onto `V1`/`A1` clips, preserving segment transforms and B-roll overlays.
-  - Real Single- & Multi-Track MP4 Rendering (`ffmpeg-pipeline.js#renderRoughCut`, `renderMultiTrackRoughCut`): Composites `V1` zoomed/cropped base clips, `V2`/`V3` timed overlays, still images (`-loop 1`), and synchronized audio (`afade` + `adelay` + `amix` stereo 48kHz) into H.264/AAC MP4 verified via `ffprobe`, with `finally` temp cleanup.
-  - Exports OpenTimelineIO (`Timeline.1`) JSON, CMX 3600 EDL, and remapped Caption Studio projects without mutating the Rough Cut document.
+  - Real Single- & Multi-Track MP4 Rendering (`ffmpeg-pipeline.js#renderRoughCut`, `renderMultiTrackRoughCut`): Composites `V1` zoomed/cropped base clips, `V2`/`V3` timed overlays, still images (`-loop 1`), and synchronized audio (`afade` + `adelay` + `amix` stereo 48kHz) into H.264/AAC MP4 verified via `ffprobe`, with `finally` temp cleanup. Connected directly to frontend **Render Final MP4** (`#rcRenderMp4Btn`) via `POST /api/rough-cut/render-ephemeral` (local-first mode) or `POST /api/rough-cut/:id/render`.
+  - Browser Gallery Probing & Reload Recovery (`js/roughcut-studio-engine.js`, `js/workflows-ui.js`): Real media metadata probing via `<video>`/`<audio>`/`<img>` eliminates placeholder durations (`probeBrowserMediaMetadata`); `RoughCutAssetBlobStore` (`GanaRoughCutAssetsDB`) persists uploaded video/B-roll blobs across browser reloads and flags missing/evicted blobs as `missing_blob_reselect_required`.
+
+---
+
+## 5. Model Registry, Cache Policy & Honest States (`backend/src/models/model-registry.js`)
+
+| Model ID | Task | Code / Weight License | Compute / Memory Est. | Cache Location & Honesty Guarantee |
+|---|---|---|---|---|
+| `indic-conformer-asr` | Indian ASR (te/hi/ta/22 langs) | MIT / MIT | ~4 GB RAM (`cpu_or_gpu`) | External cache `~/.cache/gana-captions-models`; reports `DOWNLOAD_REQUIRED` until SHA-256 verified on disk. |
+| `whisperx-aligner` | Word Forced Alignment | BSD-2 / MIT | ~1.5 GB RAM (`cpu_int8`/`cuda`) | Runs via Python `sidecar_cli.py`; fallback timing noted honestly for languages lacking native `wav2vec2`. |
+| `whisper-cpp-local` | Local C++ Speech ASR | MIT / MIT | ~512 MB RAM (`cpu`) | Requires configured `WHISPER_CPP_BIN` & `WHISPER_CPP_MODEL`. |
+| `indic-xlit` | Roman <-> Native Transliteration | MIT / MIT | ~600 MB RAM (`cpu`) | Hybrid rule+dictionary adapter runs offline without translating meaning; strictly separate from `indic-trans2`. |
+| `indic-trans2` | Explicit Translation | MIT / CC-BY-4.0 | ~2 GB RAM (`cpu_or_gpu`) | Separated into `IndicTrans2Adapter`; never runs silently inside transliteration/transcription. |
+| `multilingual-embedding-small` | Semantic Repetition Cosine Matrix | Apache-2.0 / Apache-2.0 | ~640 MB RAM (`cpu`) | Blends dense cosine similarity with lexical heuristics inside `analyzeRoughCutIntelligenceHybrid`; falls back cleanly when uncached. |
+| `pyannote-speaker-diarization-community-1` | Speaker Diarization Turns | MIT / CC-BY-4.0 (Gated) | ~1 GB RAM (`cpu_or_gpu`) | Enforces explicit `acceptLicenseTerms` + `HF_TOKEN` (`ACCESS_TERMS_REQUIRED`). |
+| `sam2-hiera-small` / MediaPipe | 3-Layer Foreground Cutout | Apache-2.0 / Apache-2.0 | GPU / WebGL / CPU fallback | Powers 4-stage `Video -> Behind Captions -> Foreground Cutout -> Front Captions` parity across Preview (`editor.js`) & Export (`export.js`). |
+| `matanyone-2` | **EXCLUDED** | S-Lab Non-Commercial | Excluded (`HTTP 403`) | Rejected by policy in `ModelRegistry` (`MODEL_LICENSE_EXCLUDED`). |

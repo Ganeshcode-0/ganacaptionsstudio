@@ -190,6 +190,8 @@ function checkLocalWhisperAvailability(env = process.env) {
 class TranscriptPipeline {
   constructor(options = {}) {
     this.providerRegistry = options.providerRegistry || null;
+    this.modelRegistry = options.modelRegistry || null;
+    this.sidecarClient = options.sidecarClient || null;
     this.cache = new Map(); // Keyed by `${mediaAssetId}:${sourceSha256}:${provider}:${language}`
     this.env = options.env || process.env;
     this.spawnImpl = options.spawnImpl || spawn;
@@ -223,6 +225,25 @@ class TranscriptPipeline {
     const cloudProviders = this.providerRegistry ? this.providerRegistry.listStatus() : {};
     return {
       'whisper-cpp': localWhisper,
+      'faster-whisper': {
+        available: Boolean(this.sidecarClient),
+        mode: 'local_python_sidecar',
+        reason: this.sidecarClient
+          ? 'Python faster-whisper sidecar bridge available (requires downloaded checkpoint or allowDownload=true).'
+          : 'Python sidecar client is not initialized.'
+      },
+      whisperx: {
+        available: Boolean(this.sidecarClient),
+        mode: 'local_python_sidecar',
+        reason: this.sidecarClient
+          ? 'Local WhisperX-compatible word-timestamp pipeline via faster-whisper + pyannote.'
+          : 'Python sidecar client is not initialized.'
+      },
+      'indic-conformer': {
+        available: Boolean(this.modelRegistry),
+        mode: 'local_checkpoint_gated',
+        reason: 'Requires IndicConformerASR checkpoint downloaded via Model Registry.'
+      },
       ...cloudProviders
     };
   }
@@ -271,6 +292,49 @@ class TranscriptPipeline {
         language: rawWhisper.language || language
       });
       return this.setCached(normalized);
+    }
+
+    if (providerName === 'faster-whisper' || providerName === 'whisperx') {
+      if (!this.sidecarClient) {
+        throw new AppError(`Local sidecar transcription unavailable for "${providerName}".`, {
+          code: 'TRANSCRIPTION_UNAVAILABLE',
+          statusCode: 501,
+          expose: true
+        });
+      }
+      const rawSidecar = await this.sidecarClient.transcribeBuffer(audioBuffer, {
+        model: options.model || 'tiny',
+        language,
+        allowDownload: Boolean(options.allowDownload),
+        signal: options.signal
+      });
+      const normalized = normalizeTranscript(rawSidecar, {
+        mediaAssetId: options.mediaAssetId,
+        sourceSha256,
+        provider: providerName,
+        modelKey: rawSidecar.model || providerName,
+        language: rawSidecar.language || language,
+        durationSec: options.durationSec
+      });
+      return this.setCached(normalized);
+    }
+
+    if (providerName === 'indic-conformer') {
+      if (this.modelRegistry) {
+        const rec = await this.modelRegistry.verifyModel('indic-conformer-asr');
+        if (!rec.ready) {
+          throw new AppError(`IndicConformerASR checkpoint not cached on disk (${rec.status}). Download checkpoint via Model Registry first.`, {
+            code: 'MODEL_NOT_DOWNLOADED',
+            statusCode: 501,
+            expose: true
+          });
+        }
+      }
+      throw new AppError('IndicConformerASR local NeMo/ONNX checkpoint is not loaded in active runtime.', {
+        code: 'TRANSCRIPTION_UNAVAILABLE',
+        statusCode: 501,
+        expose: true
+      });
     }
 
     // Cloud provider via injected registry (only runs if owner configured API key)
@@ -404,11 +468,55 @@ function parseWhisperCppJson(json) {
   };
 }
 
+function renameSpeakerInTranscript(transcript, oldSpeakerId, newSpeakerLabel) {
+  if (!transcript || !oldSpeakerId || !newSpeakerLabel) return transcript;
+  const label = String(newSpeakerLabel).trim();
+  for (const w of transcript.words || []) {
+    if (w.speakerId === oldSpeakerId) w.speakerLabel = label;
+  }
+  for (const s of transcript.sentences || []) {
+    if (s.speakerId === oldSpeakerId) s.speakerLabel = label;
+  }
+  return transcript;
+}
+
+function reassignSentenceSpeaker(transcript, sentenceId, speakerId, speakerLabel = null) {
+  if (!transcript || !sentenceId) return transcript;
+  const sent = (transcript.sentences || []).find(s => s.sentenceId === sentenceId);
+  if (!sent) return transcript;
+  sent.speakerId = speakerId;
+  sent.speakerLabel = speakerLabel || speakerId;
+  for (const w of transcript.words || []) {
+    if (w.index >= sent.startWordIndex && w.index <= sent.endWordIndex) {
+      w.speakerId = speakerId;
+      w.speakerLabel = speakerLabel || speakerId;
+    }
+  }
+  return transcript;
+}
+
+function excludeUncertainSpeakerBoundaries(transcript, minConfidence = 0.6) {
+  if (!transcript) return transcript;
+  for (const s of transcript.sentences || []) {
+    const sWords = (transcript.words || []).filter(w => w.index >= s.startWordIndex && w.index <= s.endWordIndex);
+    const avg = sWords.length > 0
+      ? sWords.reduce((sum, w) => sum + (Number(w.confidence) || 0.8), 0) / sWords.length
+      : 0.8;
+    if (avg < minConfidence) {
+      s.speakerUncertain = true;
+    }
+  }
+  return transcript;
+}
+
 module.exports = {
   computeTranscriptId,
   segmentWordsIntoSentences,
   normalizeTranscript,
   checkLocalWhisperAvailability,
   parseWhisperCppJson,
+  renameSpeakerInTranscript,
+  reassignSentenceSpeaker,
+  excludeUncertainSpeakerBoundaries,
   TranscriptPipeline
 };

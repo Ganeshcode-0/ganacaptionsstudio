@@ -47,7 +47,7 @@ function analyzeRoughCutIntelligence({
   if (transcript) {
     suggestions.push(
       ...detectRepeatedTakes(transcript, { projectId, ...options.repeatedTake }),
-      ...detectSemanticRepetitions(transcript, { projectId, ...options.semanticRepetition }),
+      ...detectSemanticRepetitions(transcript, { projectId, embeddingMatrix: options.embeddingMatrix, ...options.semanticRepetition }),
       ...detectFalseStarts(transcript, { projectId, ...options.falseStart }),
       ...detectFillersAndDisfluencies(transcript, { projectId, ...options.filler }),
       ...recommendBestTakes(transcript, { projectId, audioMetrics, ...options.bestTake }),
@@ -78,8 +78,39 @@ function analyzeRoughCutIntelligence({
   };
 }
 
+/**
+ * Optional hybrid semantic pass: queries Horizon-Labs/multilingual-embedding-small via PythonSidecarClient
+ * if cached on disk; falls back gracefully to deterministic lexical+synonym rules when absent.
+ */
+async function analyzeRoughCutIntelligenceHybrid(params = {}) {
+  const { transcript: rawTranscript, sidecarClient, options = {} } = params;
+  const transcript = rawTranscript ? normalizeTranscript(rawTranscript, { mediaAssetId: options.mediaAssetId }) : null;
+  let embeddingMatrix = options.embeddingMatrix || null;
+  let embeddingModelStatus = 'lexical_fallback';
+
+  if (!embeddingMatrix && sidecarClient && transcript?.sentences?.length >= 2 && transcript.sentences.length <= 120) {
+    try {
+      const texts = transcript.sentences.map(s => s.text);
+      const embRes = await sidecarClient.computeSimilarityMatrix(texts, { signal: options.signal });
+      if (embRes?.success && Array.isArray(embRes.similarityMatrix)) {
+        embeddingMatrix = embRes.similarityMatrix;
+        embeddingModelStatus = `hybrid:${embRes.model}`;
+      }
+    } catch (_) {
+      embeddingModelStatus = 'lexical_fallback_model_uncached';
+    }
+  }
+
+  const out = analyzeRoughCutIntelligence({
+    ...params,
+    options: { ...options, embeddingMatrix }
+  });
+  return { ...out, embeddingModelStatus };
+}
+
 module.exports = {
   analyzeRoughCutIntelligence,
+  analyzeRoughCutIntelligenceHybrid,
   computeKeepRanges,
   remapCaptionsToEditedTimeline
 };

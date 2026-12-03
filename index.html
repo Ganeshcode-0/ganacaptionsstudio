@@ -943,6 +943,7 @@
               <video id="mainVideoPlayer" class="video-player" playsinline></video>
               <div id="captionOverlayLayer" class="caption-overlay-layer" style="z-index: 5;"></div>
               <canvas id="personForegroundCanvas" class="person-foreground-canvas" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; z-index: 12; display: none;"></canvas>
+              <div id="captionFrontOverlayLayer" class="caption-overlay-layer" style="z-index: 16; pointer-events: none;"></div>
               
               <!-- Quick Video Upload Overlay (Click or Drop Video Anytime) -->
               <div class="canvas-empty-upload-card" id="canvasEmptyUploadCard" onclick="triggerVideoUpload()" style="display: none;">
@@ -1096,6 +1097,13 @@
                   <span id="opacityValueLabel" style="color: var(--accent-cyan);">100%</span>
                 </div>
                 <input type="range" id="opacityInput" min="10" max="100" step="1" value="100" class="slider-input">
+              </div>
+
+              <div class="inspector-group">
+                <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                  <input type="checkbox" id="capBehindPersonInput" checked>
+                  <span class="inspector-label" style="margin: 0;">Render Caption Behind Subject Mask</span>
+                </label>
               </div>
 
               <div class="inspector-group">
@@ -1440,6 +1448,34 @@
                 </div>
                 <input type="range" id="animSpeedInput" min="0.3" max="2.0" step="0.1" value="1.0" class="slider-input">
               </div>
+
+              <div class="inspector-section-title">🎭 Subject Mask &amp; Edge Refinement</div>
+              <div class="inspector-group">
+                <label class="inspector-label">Mask Quality</label>
+                <select id="maskQualitySelect" class="form-select">
+                  <option value="fast">Fast Live Preview</option>
+                  <option value="balanced" selected>Balanced</option>
+                  <option value="refined">Refined Hair &amp; Spill Edge</option>
+                </select>
+              </div>
+              <div class="inspector-group">
+                <div class="inspector-label"><span>Edge Feather</span><span id="maskFeatherLabel" style="color:var(--accent-cyan);">1.5px</span></div>
+                <input type="range" id="maskFeatherInput" min="0" max="6" step="0.5" value="1.5" class="slider-input">
+              </div>
+              <div class="inspector-group">
+                <div class="inspector-label"><span>Edge Spill Suppression</span><span id="maskSpillLabel" style="color:var(--accent-cyan);">30%</span></div>
+                <input type="range" id="maskSpillInput" min="0" max="100" step="5" value="30" class="slider-input">
+              </div>
+              <div class="inspector-group">
+                <div class="inspector-label"><span>Temporal Smoothing</span><span id="maskSmoothLabel" style="color:var(--accent-cyan);">38%</span></div>
+                <input type="range" id="maskTemporalSmoothInput" min="0" max="85" step="5" value="38" class="slider-input">
+              </div>
+              <div class="inspector-group" style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-secondary btn-sm" id="maskSelectSubjectBtn" title="Click a speaker in preview to track that subject">🎯 Pick Subject</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="maskBrushKeepBtn">🖌 Keep</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="maskBrushEraseBtn">🧽 Erase</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="maskBrushClearBtn">↺ Reset Mask</button>
+              </div>
             </div>
 
             <!-- Tab 5: Background Bubble / Badge -->
@@ -1570,8 +1606,13 @@
           </div>
         </div>
 
-        <div id="rcBackendStatusNotice" style="padding:9px 14px; border-radius:8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.28); color:#bae6fd; font-size:0.8rem; margin-bottom:12px;">
-          Local Browser Audio, Script Match &amp; Multi-Track Compositor active. Media files come strictly from your explicit device file selection (local-first; no permanent Gana server upload archive).
+        <div id="rcBackendStatusNotice" style="padding:9px 14px; border-radius:8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.28); color:#bae6fd; font-size:0.8rem; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <span id="rcBackendStatusText">Local Browser Audio, Script Match &amp; Multi-Track Compositor active. Media files come strictly from your explicit device file selection (local-first; no permanent Gana server upload archive).</span>
+          <button type="button" class="btn btn-ghost btn-sm" id="rcToggleModelRegistryBtn">📦 Local Models &amp; Sidecar</button>
+        </div>
+        <div id="rcModelRegistryPanel" style="display:none; padding:10px 14px; border-radius:8px; background:rgba(15,23,42,0.85); border:1px solid rgba(148,163,184,0.22); font-size:0.78rem; margin-bottom:12px;">
+          <div style="font-weight:700; margin-bottom:6px; color:#e2e8f0;">Open-Source Model Registry &amp; Python AI Sidecar Status</div>
+          <div id="rcModelRegistryList" style="color:var(--text-muted);">Checking local model checkpoints...</div>
         </div>
 
         <div id="rcProjectSummary" style="padding:10px 14px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); font-size:0.86rem; margin-bottom:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
@@ -1616,11 +1657,25 @@
             <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                 <strong style="font-size:0.84rem;">📝 Timed Transcript &amp; Script Match Input</strong>
-                <div style="display:flex; gap:6px;">
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                  <select id="rcTranscribeProviderSelect" class="form-select" style="width:auto; font-size:0.74rem; padding:3px 6px;">
+                    <option value="faster-whisper">Local faster-whisper</option>
+                    <option value="whisper-cpp">Local whisper.cpp</option>
+                    <option value="indic-conformer">IndicConformerASR</option>
+                  </select>
+                  <select id="rcTranscribeLangSelect" class="form-select" style="width:auto; font-size:0.74rem; padding:3px 6px;">
+                    <option value="auto">Auto Lang</option>
+                    <option value="en">English</option>
+                    <option value="te">Telugu</option>
+                    <option value="hi">Hindi</option>
+                    <option value="ta">Tamil</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcTranscribeMediaBtn" title="Transcribe loaded video/audio via local AI sidecar">🎙 Transcribe Media</button>
                   <button type="button" class="btn btn-secondary btn-sm" id="rcRunTranscriptAnalysisBtn">🧠 Analyze Transcript</button>
                   <button type="button" class="btn btn-primary btn-sm" id="rcRunScriptMatchBtn">📜 Match Script</button>
                 </div>
               </div>
+              <div id="rcSpeakerBar" style="display:none; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px; padding:6px 8px; border-radius:6px; background:rgba(255,255,255,0.03); font-size:0.76rem;"></div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
                 <textarea id="rcTranscriptImportInput" class="form-input" style="height:68px; font-size:0.76rem;" placeholder="Recording transcript (SRT, JSON, or [0.00-2.50] text)"></textarea>
                 <div>
@@ -1768,7 +1823,11 @@
           </div>
         </div>
 
-        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:10px;">
+          <button type="button" class="btn btn-primary btn-sm" id="rcRenderMp4Btn" disabled>🎬 Render Final MP4</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="rcCancelRenderBtn" style="display:none;">✕ Cancel Render</button>
+          <span id="rcRenderStatusText" style="font-size:0.78rem; color:var(--text-secondary);"></span>
+          <a id="rcRenderedDownloadLink" style="display:none; font-size:0.8rem;" class="btn btn-secondary btn-sm" download="gana-rough-cut.mp4">⬇ Download Rendered MP4</a>
           <button type="button" class="btn btn-secondary btn-sm" id="rcExportEdlBtn" disabled>📄 Export CMX 3600 EDL</button>
           <button type="button" class="btn btn-secondary btn-sm" id="rcExportOtioBtn" disabled>🎞️ Export OpenTimelineIO (.otio)</button>
           <button type="button" class="btn btn-primary btn-sm" id="rcPromoteBtn" disabled>✨ Promote to New Caption Project</button>

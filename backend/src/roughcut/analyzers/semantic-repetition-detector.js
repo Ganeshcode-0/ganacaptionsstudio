@@ -90,6 +90,7 @@ const SUMMARY_CALLBACK_MARKERS = /\b(in summary|to recap|as i mentioned|remember
 function detectSemanticRepetitions(transcript, options = {}) {
   const projectId = options.projectId || null;
   const threshold = options.similarityThreshold ?? 0.65;
+  const embeddingMatrix = Array.isArray(options.embeddingMatrix) ? options.embeddingMatrix : null;
   const sentences = Array.isArray(transcript?.sentences) ? transcript.sentences : [];
   if (sentences.length < 2) return [];
 
@@ -99,12 +100,12 @@ function detectSemanticRepetitions(transcript, options = {}) {
   for (let i = 0; i < sentences.length; i++) {
     const sA = sentences[i];
     const tA = tokenLists[i];
-    if (tA.length < 3) continue;
+    if (tA.length < 3 && !embeddingMatrix) continue;
 
     for (let j = i + 1; j < sentences.length; j++) {
       const sB = sentences[j];
       const tB = tokenLists[j];
-      if (tB.length < 3) continue;
+      if (tB.length < 3 && !embeddingMatrix) continue;
 
       // Skip immediate repeats already handled by Repeated Take Detector
       if (j === i + 1) continue;
@@ -112,8 +113,16 @@ function detectSemanticRepetitions(transcript, options = {}) {
       // Respect intentional summaries/recaps
       if (SUMMARY_CALLBACK_MARKERS.test(sB.text)) continue;
 
-      // Skip nearly identical exact text if already captured, focus on paraphrased/different-wording duplicates
-      const sim = semanticSimilarity(tA, tB);
+      // Respect speaker turns when distinct speakers exist unless cross-speaker enabled
+      if (options.sameSpeakerOnly && sA.speakerId && sB.speakerId && sA.speakerId !== sB.speakerId) continue;
+
+      const lexicalSim = (tA.length >= 3 && tB.length >= 3) ? semanticSimilarity(tA, tB) : 0;
+      const embSim = (embeddingMatrix && embeddingMatrix[i] && typeof embeddingMatrix[i][j] === 'number')
+        ? Math.max(0, Math.min(1, embeddingMatrix[i][j]))
+        : null;
+      const sim = embSim !== null
+        ? Math.max(embSim * 0.88, 0.55 * embSim + 0.45 * lexicalSim)
+        : lexicalSim;
       if (sim >= threshold) {
         suggestions.push(createSuggestion({
           projectId,
@@ -125,7 +134,7 @@ function detectSemanticRepetitions(transcript, options = {}) {
           originalText: sB.text,
           proposedReplacement: `Earlier at ${sA.startSec.toFixed(2)}s: "${sA.text}"`,
           suggestedAction: 'review_duplicate',
-          reason: `Possible repeated explanation (${Math.round(sim * 100)}% semantic overlap with earlier section at ${sA.startSec.toFixed(2)}s–${sA.endSec.toFixed(2)}s: "${sA.text}"). Review before removing in case emphasis is intentional.`,
+          reason: `Possible repeated explanation (${Math.round(sim * 100)}% ${embSim !== null ? 'hybrid embedding+lexical' : 'lexical'} overlap with earlier section at ${sA.startSec.toFixed(2)}s–${sA.endSec.toFixed(2)}s: "${sA.text}"). Review before removing in case emphasis is intentional.`,
           confidence: Math.min(0.92, sim),
           severity: 'medium',
           alternativeTakeIds: [sA.sentenceId].filter(Boolean),
@@ -136,7 +145,9 @@ function detectSemanticRepetitions(transcript, options = {}) {
             earlierEndSec: sA.endSec,
             laterExcerpt: sB.text,
             laterStartSec: sB.startSec,
-            laterEndSec: sB.endSec
+            laterEndSec: sB.endSec,
+            embeddingSimilarity: embSim,
+            lexicalSimilarity: Math.round(lexicalSim * 1000) / 1000
           }
         }));
       }

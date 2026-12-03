@@ -12,7 +12,7 @@
 
 const crypto = require('crypto');
 const { ValidationError, NotFoundError, ForbiddenError, AppError } = require('../errors/app-errors');
-const { analyzeRoughCutIntelligence } = require('../roughcut/roughcut-engine');
+const { analyzeRoughCutIntelligence, analyzeRoughCutIntelligenceHybrid } = require('../roughcut/roughcut-engine');
 const {
   REVIEW_STATUSES,
   computeKeepRanges,
@@ -20,7 +20,12 @@ const {
   remapCaptionsToEditedTimeline,
   getEffectiveCutRange
 } = require('../roughcut/suggestion-schema');
-const { TranscriptPipeline } = require('../roughcut/transcript-pipeline');
+const {
+  TranscriptPipeline,
+  renameSpeakerInTranscript,
+  reassignSentenceSpeaker,
+  excludeUncertainSpeakerBoundaries
+} = require('../roughcut/transcript-pipeline');
 const { parseScriptDocument, alignScriptToTranscript } = require('../roughcut/script-matcher');
 const {
   createTimelineDocument,
@@ -65,8 +70,12 @@ class RoughCutStudioService {
     this.projectRepo = options.projectRepo;
     this.mediaTools = options.mediaTools;
     this.storage = options.storage || null;
+    this.modelRegistry = options.modelRegistry || null;
+    this.sidecarClient = options.sidecarClient || null;
     this.transcriptPipeline = options.transcriptPipeline || new TranscriptPipeline({
-      providerRegistry: options.providerRegistry || null
+      providerRegistry: options.providerRegistry || null,
+      modelRegistry: this.modelRegistry,
+      sidecarClient: this.sidecarClient
     });
   }
 
@@ -415,19 +424,21 @@ class RoughCutStudioService {
       }
     }
 
-    const analysis = analyzeRoughCutIntelligence({
+    const analysis = await analyzeRoughCutIntelligenceHybrid({
       projectId: project.id,
       transcript: resolvedTranscript,
       silenceRanges: resolvedSilence,
       sceneChanges: resolvedScenes,
       audioMetrics,
       sourceDurationSec: project.sourceDurationSec,
+      sidecarClient: this.sidecarClient,
       options
     });
 
     project.transcript = analysis.transcript;
     project.suggestions = analysis.suggestions;
     project.categoryCounts = analysis.categoryCounts;
+    project.embeddingModelStatus = analysis.embeddingModelStatus || 'lexical_fallback';
     project.status = 'intelligence_analyzed';
     project.undoStack = [];
     project.redoStack = [];
@@ -1005,6 +1016,32 @@ class RoughCutStudioService {
       sourceRoughCutId: roughProject.id,
       remappedCaptions: plan.remappedCaptions
     };
+  }
+
+  /**
+   * Speaker management helper: rename speaker label, reassign a sentence's speaker,
+   * or mark low-confidence speaker boundary turns for human review.
+   */
+  async updateSpeakerAssignments(userId, roughCutId, { action, speakerId, newLabel, sentenceId, minConfidence } = {}) {
+    const project = await this.getOwnedProject(userId, roughCutId);
+    if (!project.transcript) {
+      throw new ValidationError('No transcript attached to this rough cut project.');
+    }
+
+    if (action === 'rename') {
+      if (!speakerId || !newLabel) throw new ValidationError('speakerId and newLabel are required for speaker rename.');
+      renameSpeakerInTranscript(project.transcript, speakerId, newLabel);
+    } else if (action === 'reassign') {
+      if (!sentenceId || !speakerId) throw new ValidationError('sentenceId and speakerId are required for speaker reassignment.');
+      reassignSentenceSpeaker(project.transcript, sentenceId, speakerId, newLabel || speakerId);
+    } else if (action === 'exclude_uncertain') {
+      excludeUncertainSpeakerBoundaries(project.transcript, Number(minConfidence) || 0.6);
+    } else {
+      throw new ValidationError('action must be "rename", "reassign", or "exclude_uncertain".');
+    }
+
+    await this._persistProject(userId, project);
+    return { roughCutId: project.id, transcript: project.transcript };
   }
 }
 

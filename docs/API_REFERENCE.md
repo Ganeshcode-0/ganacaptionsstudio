@@ -422,3 +422,14 @@ Intentionally deferred. Honest status code returned:
   }
 }
 ```
+
+---
+
+## 9. Local Model Registry, Sidecar & Ephemeral Local-First Compute Routes
+
+- **`GET /api/models/registry`** *(Public read-only, no secrets)*: Lists registered open-source models (`indic-conformer-asr`, `whisperx-aligner`, `whisper-cpp-local`, `indic-xlit`, `indic-trans2`, `multilingual-embedding-small`, `pyannote-speaker-diarization-community-1`, `sam2-hiera-small`), license metadata (`codeLicense` / `weightLicense`), excluded models (`matanyone-2`), honest disk states (`READY`, `DOWNLOAD_REQUIRED`, `ACCESS_TERMS_REQUIRED`, `CORRUPT_CHECKSUM`), and live Python AI sidecar package status.
+- **`POST /api/models/:id/verify` | `/download` | `/cancel`** *(Authenticated)*: Verifies checkpoint SHA-256 on disk, executes resumable HTTP Range download with `acceptLicenseTerms` guard and disk quota checks, or cancels and removes temporary `.part` bytes.
+- **`POST /api/rough-cut/transcribe-ephemeral`** *(Local-first stateless when auth deferred; strictly requires Bearer JWT when Supabase auth is configured)*: Extracts 16kHz WAV via FFmpeg if needed and runs `TranscriptPipeline` (`faster-whisper`, `whisperx`, `whisper-cpp`, or `indic-conformer`). Returns `MODEL_NOT_DOWNLOADED` / `TRANSCRIPTION_UNAVAILABLE` when uncached without fabricating transcripts.
+- **`POST /api/rough-cut/indic-xlit`** *(Local-first / Auth-gated when configured)*: Runs `IndicXlitAdapter` script transliteration (`tenglish`, `native`, `mixed`, `english`) without translation.
+- **`POST /api/rough-cut/render-ephemeral`** *(Local-first / Auth-gated when configured)*: Renders multi-track `compositingPlan` / `timelineDocument` + base64-encoded media blobs via `ffmpeg` (`renderMultiTrackRoughCut`), rejecting arbitrary `filePath`/`url`/`objectKey` parameters, returning binary `video/mp4`.
+- **`POST /api/rough-cut/:id/speakers`** *(Authenticated)*: Renames speaker IDs, reassigns sentence speakers, or flags low-confidence speaker boundary turns on an owned Rough Cut project.

@@ -450,6 +450,7 @@ class EditorController {
   constructor() {
     this.videoEl = document.getElementById('mainVideoPlayer');
     this.overlayLayer = document.getElementById('captionOverlayLayer');
+    this.frontOverlayLayer = document.getElementById('captionFrontOverlayLayer');
     this.previewFrame = document.getElementById('previewFrame');
     this.playPauseBtn = document.getElementById('playPauseBtn');
     this.timeDisplay = document.getElementById('timeDisplay');
@@ -466,6 +467,7 @@ class EditorController {
     this.hudSnappingBtn = document.getElementById('hudSnappingBtn');
     this.hudPersonMaskBtn = document.getElementById('hudPersonMaskBtn');
     this.personFgCanvas = document.getElementById('personForegroundCanvas');
+    this.maskInteractionMode = null; // null | 'pick_subject' | 'brush_keep' | 'brush_erase'
     this.hudFullscreenBtn = document.getElementById('hudFullscreenBtn');
     this.sidebarSafeZoneToggle = document.getElementById('sidebarSafeZoneToggle');
     this.sidebarSnappingToggle = document.getElementById('sidebarSnappingToggle');
@@ -982,7 +984,10 @@ class EditorController {
       this.videoEl.load();
     }
 
-    // Restore Subject Mask state
+    // Restore Subject Mask state & settings
+    if (project.personMaskSettings && window.personMaskEngine?.configure) {
+      window.personMaskEngine.configure(project.personMaskSettings);
+    }
     this.setPersonMask(Boolean(project.personMaskEnabled), true);
 
     // Toggle Empty Canvas Upload Card
@@ -1114,8 +1119,10 @@ class EditorController {
     if (!this.overlayLayer) return;
 
     const project = window.appStore.currentProject;
+    // Also clear frontOverlayLayer when project or caption clears
     if (!project || !project.captions) {
       this.overlayLayer.innerHTML = '';
+      if (this.frontOverlayLayer) this.frontOverlayLayer.innerHTML = '';
       this.currentRenderedCaptionId = null;
       this.currentRenderedElement = null;
       return;
@@ -1130,6 +1137,7 @@ class EditorController {
     if (!captionToShow) {
       if (this.currentRenderedCaptionId) {
         this.overlayLayer.innerHTML = '';
+        if (this.frontOverlayLayer) this.frontOverlayLayer.innerHTML = '';
         this.currentRenderedCaptionId = null;
         this.currentRenderedElement = null;
         this.hasTriggeredExit = false;
@@ -1184,11 +1192,17 @@ class EditorController {
 
     // Build fresh caption element
     this.overlayLayer.innerHTML = '';
+    if (this.frontOverlayLayer) this.frontOverlayLayer.innerHTML = '';
     this.currentRenderedCaptionId = captionToShow.id;
     this.currentRenderedScriptMode = activeScriptMode;
     this.currentRenderedText = activeDisplayText;
     this.currentRenderedTemplateId = templateId;
     this.hasTriggeredExit = false;
+
+    const targetOverlayContainer = (captionToShow.behindPerson === false && this.frontOverlayLayer)
+      ? this.frontOverlayLayer
+      : this.overlayLayer;
+    this._activeCaptionMountContainer = targetOverlayContainer;
 
     const isPremium = [
       'gana_editorial_italic',
@@ -1362,7 +1376,7 @@ class EditorController {
       this.mountTransformControls(capEl, captionToShow);
     }
 
-    this.overlayLayer.appendChild(capEl);
+    (this._activeCaptionMountContainer || this.overlayLayer).appendChild(capEl);
 
     // Entrance Animation (WAAPI)
     if (this.isPlaying && captionToShow.animation && captionToShow.animation !== 'none' && captionToShow.animation !== 'karaoke') {
@@ -1858,7 +1872,7 @@ class EditorController {
       this.mountTransformControls(capEl, captionToShow);
     }
 
-    this.overlayLayer.appendChild(capEl);
+    (this._activeCaptionMountContainer || this.overlayLayer).appendChild(capEl);
 
     // Entrance animation
     if (this.isPlaying) {
@@ -2589,6 +2603,10 @@ class EditorController {
       onStyleChange('opacity', val / 100);
     });
 
+    document.getElementById('capBehindPersonInput')?.addEventListener('change', (e) => {
+      onStyleChange('behindPerson', e.target.checked);
+    });
+
     // Quick Alignment Grid Buttons
     document.querySelectorAll('.align-grid-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2757,7 +2775,76 @@ class EditorController {
       });
     });
 
-    // Effects & Animation Tab Listeners
+    // Effects & Animation Tab Listeners + Subject Mask Edge/Tracking Refinement
+    const updateMaskSetting = (patch) => {
+      const project = window.appStore.currentProject;
+      if (project) {
+        const next = { ...(project.personMaskSettings || {}), ...patch };
+        window.appStore.updateCurrentProject({ personMaskSettings: next }, false);
+        window.personMaskEngine?.configure(next);
+      } else {
+        window.personMaskEngine?.configure(patch);
+      }
+      this.renderPersonMaskFrame(true);
+    };
+
+    document.getElementById('maskQualitySelect')?.addEventListener('change', (e) => updateMaskSetting({ quality: e.target.value }));
+    document.getElementById('maskFeatherInput')?.addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      const l = document.getElementById('maskFeatherLabel');
+      if (l) l.textContent = `${v.toFixed(1)}px`;
+      updateMaskSetting({ featherPx: v });
+    });
+    document.getElementById('maskSpillInput')?.addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      const l = document.getElementById('maskSpillLabel');
+      if (l) l.textContent = `${v}%`;
+      updateMaskSetting({ spillSuppression: v / 100 });
+    });
+    document.getElementById('maskTemporalSmoothInput')?.addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      const l = document.getElementById('maskSmoothLabel');
+      if (l) l.textContent = `${v}%`;
+      updateMaskSetting({ temporalSmoothing: v / 100 });
+    });
+
+    const toggleMaskTool = (mode) => {
+      this.maskInteractionMode = this.maskInteractionMode === mode ? null : mode;
+      document.getElementById('maskSelectSubjectBtn')?.classList.toggle('active', this.maskInteractionMode === 'pick_subject');
+      document.getElementById('maskBrushKeepBtn')?.classList.toggle('active', this.maskInteractionMode === 'brush_keep');
+      document.getElementById('maskBrushEraseBtn')?.classList.toggle('active', this.maskInteractionMode === 'brush_erase');
+      if (this.previewFrame) {
+        this.previewFrame.style.cursor = this.maskInteractionMode ? 'crosshair' : '';
+      }
+    };
+    document.getElementById('maskSelectSubjectBtn')?.addEventListener('click', () => toggleMaskTool('pick_subject'));
+    document.getElementById('maskBrushKeepBtn')?.addEventListener('click', () => toggleMaskTool('brush_keep'));
+    document.getElementById('maskBrushEraseBtn')?.addEventListener('click', () => toggleMaskTool('brush_erase'));
+    document.getElementById('maskBrushClearBtn')?.addEventListener('click', () => {
+      window.personMaskEngine?.clearSubjectSelection();
+      window.personMaskEngine?.clearBrushStrokes();
+      updateMaskSetting({ selectedSubjectPoint: null, brushStrokes: [] });
+      toggleMaskTool(null);
+    });
+
+    this.previewFrame?.addEventListener('pointerdown', (e) => {
+      if (!this.maskInteractionMode || !window.personMaskEngine) return;
+      const rect = this.previewFrame.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const xNorm = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const yNorm = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      if (this.maskInteractionMode === 'pick_subject') {
+        const pt = window.personMaskEngine.selectSubjectAtNormalizedPoint(xNorm, yNorm);
+        updateMaskSetting({ selectedSubjectPoint: pt });
+        this.maskInteractionMode = null;
+        toggleMaskTool(null);
+      } else if (this.maskInteractionMode === 'brush_keep' || this.maskInteractionMode === 'brush_erase') {
+        const mode = this.maskInteractionMode === 'brush_keep' ? 'keep' : 'erase';
+        window.personMaskEngine.addBrushStroke(xNorm, yNorm, 0.05, mode);
+        updateMaskSetting({ brushStrokes: [...window.personMaskEngine.settings.brushStrokes] });
+      }
+    });
+
     document.getElementById('animationSelect')?.addEventListener('change', (e) => onStyleChange('animation', e.target.value));
     document.getElementById('exitSelect')?.addEventListener('change', (e) => onStyleChange('exitAnimation', e.target.value));
 
@@ -2866,7 +2953,7 @@ class EditorController {
         'hasBubble', 'bubbleColor', 'bubbleRadius', 'bubbleOpacity', 'bubblePadX', 'bubblePadY',
         'animation', 'exitAnimation', 'animSpeed',
         'textTransform', 'letterSpacing', 'lineHeight', 'opacity',
-        'y', 'scale', 'rotation'
+        'y', 'scale', 'rotation', 'behindPerson'
       ];
 
       project.captions.forEach(c => {

@@ -264,3 +264,37 @@ test('Frontend RoughCut Expansion UI: Script Match, Multi-Track B-Roll, Jump-Cut
   rc.redo(proj.id);
   assert.strictEqual(proj.timelineDocument.tracks[0].clips[1].transform.scale, 1.15);
 });
+
+test('PersonMaskEngine component tracking, temporal smoothing, quality presets & RoughCutAssetBlobStore probing', async () => {
+  const { PersonMaskEngine, QUALITY_PRESETS } = require('../../js/masking.js');
+  const Engine = require('../../js/roughcut-studio-engine.js');
+
+  const engine = new PersonMaskEngine();
+  engine.configure({ quality: 'refined' });
+  assert.strictEqual(engine.settings.featherPx, QUALITY_PRESETS.refined.featherPx);
+  assert.strictEqual(engine.settings.spillSuppression, QUALITY_PRESETS.refined.spillSuppression);
+
+  // Build synthetic 10x10 two-person mask: person A on left (cols 1..2), person B on right (cols 7..8)
+  const w = 10;
+  const h = 10;
+  const raw = new Float32Array(w * h);
+  for (let y = 2; y <= 7; y++) {
+    raw[y * w + 1] = 0.95;
+    raw[y * w + 2] = 0.95;
+    raw[y * w + 7] = 0.92;
+    raw[y * w + 8] = 0.92;
+  }
+
+  // Click near Person B (xNorm=0.78, yNorm=0.5) -> isolates ONLY Person B component, zeroes Person A
+  const isolated = engine._isolateSelectedComponent(raw, w, h, { xNorm: 0.78, yNorm: 0.5 }, 0.35);
+  assert.strictEqual(isolated[4 * w + 1], 0, 'Left unconnected person A should be masked out');
+  assert.ok(isolated[4 * w + 7] > 0.9, 'Selected right person B should be preserved');
+
+  // Corrupt/empty media guard on probeBrowserMediaMetadata
+  await assert.rejects(() => Engine.probeBrowserMediaMetadata(null), /empty/i);
+  await assert.rejects(() => Engine.probeBrowserMediaMetadata({ size: 0, name: 'empty.mp4' }), /empty/i);
+
+  const imgMeta = await Engine.probeBrowserMediaMetadata({ name: 'slide.png', type: 'image/png', size: 1024, width: 1920, height: 1080 });
+  assert.strictEqual(imgMeta.mediaType, 'image');
+  assert.strictEqual(imgMeta.durationSec, 5);
+});

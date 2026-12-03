@@ -908,11 +908,133 @@
       return this.objectUrls.get(assetId) || null;
     }
 
+    async getBlob(assetId) {
+      if (!assetId) return null;
+      const db = await this._open();
+      if (!db) return null;
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(this.storeName, 'readonly');
+        const req = tx.objectStore(this.storeName).get(assetId);
+        req.onsuccess = () => resolve(req.result?.blob || null);
+        req.onerror = () => reject(req.error || new Error('IndexedDB read error'));
+      });
+    }
+
+    async getAllBlobs() {
+      const db = await this._open();
+      if (!db) return [];
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(this.storeName, 'readonly');
+        const req = tx.objectStore(this.storeName).getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => reject(req.error || new Error('IndexedDB getAll error'));
+      });
+    }
+
+    async deleteBlob(assetId) {
+      if (this.objectUrls.has(assetId) && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(this.objectUrls.get(assetId));
+        this.objectUrls.delete(assetId);
+      }
+      const db = await this._open();
+      if (!db) return false;
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(this.storeName, 'readwrite');
+        tx.objectStore(this.storeName).delete(assetId);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error || new Error('IndexedDB delete error'));
+      });
+    }
+
     revokeAll() {
       if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
         for (const u of this.objectUrls.values()) URL.revokeObjectURL(u);
       }
       this.objectUrls.clear();
+    }
+  }
+
+  async function checkBrowserStorageQuota() {
+    if (typeof navigator === 'undefined' || !navigator.storage?.estimate) {
+      return { supported: false, quotaBytes: null, usageBytes: null, availableBytes: null };
+    }
+    const est = await navigator.storage.estimate();
+    const quotaBytes = Number(est.quota) || 0;
+    const usageBytes = Number(est.usage) || 0;
+    return {
+      supported: true,
+      quotaBytes,
+      usageBytes,
+      availableBytes: Math.max(0, quotaBytes - usageBytes)
+    };
+  }
+
+  /**
+   * Probes actual media metadata (durationSec, width, height) in the browser using
+   * <video>, <audio>, or <img> without relying on any hardcoded 10s fallback.
+   */
+  async function probeBrowserMediaMetadata(file, { timeoutMs = 8000 } = {}) {
+    if (!file || (typeof file.size === 'number' && file.size === 0)) {
+      throw new Error('Cannot import empty media file.');
+    }
+    const mime = String(file.type || '').toLowerCase();
+    const isImg = mime.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(file.name || '');
+    const isAud = mime.startsWith('audio/') || /\.(wav|mp3|aac|ogg|m4a|flac)$/i.test(file.name || '');
+
+    if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      return {
+        mediaType: isImg ? 'image' : (isAud ? 'audio' : 'video'),
+        durationSec: isImg ? 5 : (Number(file.durationSec) || 0),
+        width: Number(file.width) || 0,
+        height: Number(file.height) || 0
+      };
+    }
+
+    const probeUrl = URL.createObjectURL(file);
+    try {
+      if (isImg) {
+        const dims = await new Promise((resolve, reject) => {
+          const img = new Image();
+          const timer = setTimeout(() => reject(new Error('Image metadata probe timed out.')), timeoutMs);
+          img.onload = () => {
+            clearTimeout(timer);
+            resolve({ width: img.naturalWidth || 1280, height: img.naturalHeight || 720 });
+          };
+          img.onerror = () => {
+            clearTimeout(timer);
+            reject(new Error(`Corrupt or unsupported image file "${file.name}".`));
+          };
+          img.src = probeUrl;
+        });
+        return { mediaType: 'image', durationSec: 5, width: dims.width, height: dims.height };
+      }
+
+      const tag = isAud ? 'audio' : 'video';
+      const meta = await new Promise((resolve, reject) => {
+        const el = document.createElement(tag);
+        el.preload = 'metadata';
+        const timer = setTimeout(() => reject(new Error(`Metadata probe timed out for "${file.name}".`)), timeoutMs);
+        el.onloadedmetadata = () => {
+          clearTimeout(timer);
+          const dur = Number(el.duration);
+          if (!Number.isFinite(dur) || dur <= 0) {
+            return reject(new Error(`Media file "${file.name}" reported invalid duration.`));
+          }
+          resolve({
+            durationSec: round3(dur),
+            width: Number(el.videoWidth) || 0,
+            height: Number(el.videoHeight) || 0
+          });
+        };
+        el.onerror = () => {
+          clearTimeout(timer);
+          reject(new Error(`Unsupported or corrupt media file "${file.name}".`));
+        };
+        el.src = probeUrl;
+      });
+      return { mediaType: tag, ...meta };
+    } finally {
+      URL.revokeObjectURL(probeUrl);
     }
   }
 
@@ -935,7 +1057,9 @@
     computeTimelineDuration,
     buildCompositingPlan,
     renderCompositePreviewFrame,
-    RoughCutAssetBlobStore
+    RoughCutAssetBlobStore,
+    probeBrowserMediaMetadata,
+    checkBrowserStorageQuota
   };
 
   globalScope.RoughCutStudioEngine = exported;
