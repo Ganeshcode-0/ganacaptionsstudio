@@ -58,10 +58,15 @@ class TranscriptionService {
     const base = (typeof window !== 'undefined' && window.GANA_CONFIG?.apiBaseUrl) ? window.GANA_CONFIG.apiBaseUrl : '';
     let response;
     try {
+      const accessToken = window.ganaAuth?.getAccessToken?.();
+      if (!accessToken) {
+        throw new Error('Please sign in before generating captions. Your session is missing or expired.');
+      }
       response = await fetch(`${base}/api/transcribe?provider=${encodeURIComponent(provider)}&language=${encodeURIComponent(language)}`, {
         method: 'POST',
         headers: {
-          'Content-Type': audioBlob.type || 'application/octet-stream'
+          'Content-Type': audioBlob.type || 'application/octet-stream',
+          'Authorization': `Bearer ${accessToken}`
         },
         body: audioBlob,
         signal
@@ -73,7 +78,9 @@ class TranscriptionService {
     const result = await response.json().catch(() => ({}));
 
     if (!response.ok || !result.success) {
-      const msg = result.error || `Transcription request failed with status ${response.status}`;
+      const msg = typeof result.error === 'string'
+        ? result.error
+        : (result.error?.message || result.message || `Transcription request failed with status ${response.status}`);
       throw new Error(msg);
     }
 
