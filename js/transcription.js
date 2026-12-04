@@ -56,13 +56,15 @@ class TranscriptionService {
     if (onProgress) onProgress(35, `Connecting to ${this.providers[provider] || provider}...`);
 
     const base = (typeof window !== 'undefined' && window.GANA_CONFIG?.apiBaseUrl) ? window.GANA_CONFIG.apiBaseUrl : '';
+    const languageAliases = { telugu: 'te', hindi: 'hi', tamil: 'ta', malayalam: 'ml', kannada: 'kn', english: 'en' };
+    const languageCode = languageAliases[String(language).toLowerCase()] || String(language).toLowerCase();
     let response;
     try {
       const accessToken = window.ganaAuth?.getAccessToken?.();
       if (!accessToken) {
         throw new Error('Please sign in before generating captions. Your session is missing or expired.');
       }
-      response = await fetch(`${base}/api/transcribe?provider=${encodeURIComponent(provider)}&language=${encodeURIComponent(language)}`, {
+      response = await fetch(`${base}/api/transcribe?provider=${encodeURIComponent(provider)}&language=${encodeURIComponent(languageCode)}`, {
         method: 'POST',
         headers: {
           'Content-Type': audioBlob.type || 'application/octet-stream',
@@ -167,6 +169,8 @@ class TranscriptionService {
    */
   normalizeSarvam(data, language) {
     if (!data) throw new Error('Empty response from Sarvam AI');
+    // The current backend provider adapter returns the shared { segments } schema.
+    if (Array.isArray(data.segments)) return this.normalizeGroq(data, language);
 
     const transcript = data.transcript || '';
     if (!transcript.trim()) {
@@ -321,6 +325,8 @@ class TranscriptionService {
    */
   normalizeElevenLabs(data, language) {
     if (!data) throw new Error('Empty response from ElevenLabs Scribe');
+    // The current backend provider adapter returns the shared { segments } schema.
+    if (Array.isArray(data.segments)) return this.normalizeGroq(data, language);
 
     const words = (data.words || []).filter(w => w.type === 'word' || !w.type);
     const win = typeof window !== 'undefined' ? window : null;
