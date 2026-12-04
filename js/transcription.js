@@ -118,7 +118,7 @@ class TranscriptionService {
     }
 
     const win = typeof window !== 'undefined' ? window : null;
-    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     return data.segments.map((seg, idx) => {
@@ -167,7 +167,7 @@ class TranscriptionService {
     }
 
     const win = typeof window !== 'undefined' ? window : null;
-    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     // Extract word-level timestamps from various Sarvam return shapes
@@ -267,7 +267,7 @@ class TranscriptionService {
     if (!data) throw new Error('Empty response from Groq Whisper');
 
     const win = typeof window !== 'undefined' ? window : null;
-    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     const segments = data.segments || [];
@@ -317,7 +317,7 @@ class TranscriptionService {
 
     const words = (data.words || []).filter(w => w.type === 'word' || !w.type);
     const win = typeof window !== 'undefined' ? window : null;
-    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     if (words.length === 0) {
@@ -396,7 +396,7 @@ class TranscriptionService {
     };
 
     const win = typeof window !== 'undefined' ? window : null;
-    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     for (let i = 0; i < lines.length; i++) {
@@ -439,11 +439,12 @@ class TranscriptionService {
 
   createBlankCaption(startTime = 0, duration = 2.5) {
     const win = typeof window !== 'undefined' ? window : null;
-    const defaultTemplate = win?.templateManager ? win.templateManager.getTemplateById('gana_editorial_italic') : null;
+    const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     return {
       id: 'cap_' + Date.now(),
+      trackId: 'C1',
       start: Number(startTime.toFixed(2)),
       end: Number((startTime + duration).toFixed(2)),
       text: 'New Caption',

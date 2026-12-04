@@ -40,6 +40,52 @@ function recordExportHistory(entry, storage = typeof localStorage !== 'undefined
   return next;
 }
 
+function getActiveRenderLayers(project, curTime = 0) {
+  if (!project) return { all: [], behind: [], front: [] };
+  const t = Number(curTime) || 0;
+  const tracks = Array.isArray(project.captionTracks) ? project.captionTracks : [];
+  const overlayTracks = tracks.filter(tr => tr.kind === 'caption' || tr.kind === 'text');
+
+  const isVisible = (trackId, fallbackKind) => {
+    const resolved = trackId || (fallbackKind === 'text' ? 'T1' : 'C1');
+    const tr = tracks.find(track => track.id === resolved);
+    return tr ? tr.visible !== false : true;
+  };
+
+  const trackRank = (trackId, fallbackKind) => {
+    const resolved = trackId || (fallbackKind === 'text' ? 'T1' : 'C1');
+    const idx = overlayTracks.findIndex(tr => tr.id === resolved);
+    if (idx !== -1) return idx;
+    return fallbackKind === 'text' ? 50 : 10;
+  };
+
+  const captions = Array.isArray(project.captions)
+    ? project.captions
+        .filter(c => isVisible(c.trackId, 'caption') && t >= Number(c.start || 0) && t <= Number(c.end || 0))
+        .map(item => ({ item, itemType: 'caption' }))
+    : [];
+
+  const textLayers = Array.isArray(project.textLayers)
+    ? project.textLayers
+        .filter(tx => isVisible(tx.trackId, 'text') && t >= Number(tx.start || 0) && t <= Number(tx.end || 0))
+        .map(item => ({ item, itemType: 'text' }))
+    : [];
+
+  const all = [...captions, ...textLayers].sort((a, b) => {
+    const kindDiff = (a.itemType === 'text' ? 1 : 0) - (b.itemType === 'text' ? 1 : 0);
+    if (kindDiff !== 0) return kindDiff;
+    const rankDiff = trackRank(a.item.trackId, a.itemType) - trackRank(b.item.trackId, b.itemType);
+    if (rankDiff !== 0) return rankDiff;
+    return (Number(a.item.zOrder) || 0) - (Number(b.item.zOrder) || 0);
+  });
+
+  const maskEnabled = Boolean(project.personMaskEnabled);
+  const behind = maskEnabled ? all.filter(entry => Boolean(entry.item.behindPerson)) : [];
+  const front = maskEnabled ? all.filter(entry => !entry.item.behindPerson) : all;
+
+  return { all, behind, front };
+}
+
 class VideoExporter {
   constructor() {
     this.modal = document.getElementById('exportModal');
@@ -59,6 +105,7 @@ class VideoExporter {
     this.formatSelect = document.getElementById('exportFormatSelect');
     this.fpsSelect = document.getElementById('exportFpsSelect');
     this.startConfirmBtn = document.getElementById('startExportRenderBtn');
+    this.startTest5sBtn = document.getElementById('startTest5sBurnInBtn');
 
     this.initEvents();
     this.refreshFormatUI();
@@ -106,6 +153,19 @@ class VideoExporter {
     this.startConfirmBtn?.addEventListener('click', () => {
       this.startExport();
     });
+
+    this.startTest5sBtn?.addEventListener('click', () => {
+      this.startTestBurnIn5s();
+    });
+  }
+
+  startTestBurnIn5s() {
+    const project = window.appStore?.currentProject;
+    const video = document.getElementById('mainVideoPlayer');
+    const totalDur = (video && video.src && video.duration) ? video.duration : (project?.duration || 10);
+    const playhead = window.editorController ? Number(window.editorController.currentTime || 0) : 0;
+    const startTimeSec = Math.max(0, Math.min(Math.max(0, totalDur - 0.5), playhead));
+    return this.startExport({ testDurationSec: 5.0, startTimeSec });
   }
 
   cancelExport() {
@@ -119,7 +179,7 @@ class VideoExporter {
     if (this.modal) this.modal.classList.remove('active');
   }
 
-  async startExport() {
+  async startExport(options = {}) {
     const project = window.appStore.currentProject;
     const video = document.getElementById('mainVideoPlayer');
 
@@ -128,15 +188,18 @@ class VideoExporter {
       return;
     }
 
+    const isTestClip = Number(options.testDurationSec) > 0;
     const hasRealVideo = Boolean(video && video.src);
 
-    this.modal.classList.add('active');
-    this.downloadBtn.style.display = 'none';
+    this.modal?.classList.add('active');
+    if (this.downloadBtn) this.downloadBtn.style.display = 'none';
     if (this.cancelBtn) this.cancelBtn.style.display = 'inline-flex';
-    this.progressBar.style.width = '0%';
-    this.statusText.textContent = hasRealVideo
-      ? 'Initializing rendering pipeline and audio destination...'
-      : 'Rendering animated studio canvas reel...';
+    if (this.progressBar) this.progressBar.style.width = '0%';
+    if (this.statusText) {
+      this.statusText.textContent = isTestClip
+        ? 'Preparing 5-second burned-in test clip...'
+        : (hasRealVideo ? 'Initializing rendering pipeline and audio destination...' : 'Rendering animated studio canvas reel...');
+    }
     this.isExporting = true;
     this.recordedChunks = [];
 
@@ -161,6 +224,7 @@ class VideoExporter {
 
     const fps = Number(this.fpsSelect?.value || 30) === 60 ? 60 : 30;
     if (this.startConfirmBtn) this.startConfirmBtn.style.display = 'none';
+    if (this.startTest5sBtn) this.startTest5sBtn.style.display = 'none';
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -233,35 +297,45 @@ class VideoExporter {
 
       const blob = new Blob(this.recordedChunks, { type: selectedMime });
       this.exportUrl = URL.createObjectURL(blob);
-      const sizeMB = (blob.size / (1024 * 1024)).toFixed(1);
+      const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
 
-      this.progressBar.style.width = '100%';
-      this.statusText.textContent = `Export Finished! Video ready (${sizeMB} MB).`;
-      this.downloadBtn.style.display = 'inline-flex';
+      if (this.progressBar) this.progressBar.style.width = '100%';
+      if (this.downloadBtn) this.downloadBtn.style.display = 'inline-flex';
       if (this.cancelBtn) this.cancelBtn.style.display = 'none';
+      if (this.startConfirmBtn) this.startConfirmBtn.style.display = 'inline-flex';
+      if (this.startTest5sBtn) this.startTest5sBtn.style.display = 'inline-flex';
 
       const fileExt = selectedMime.includes('mp4') ? 'mp4' : 'webm';
-      this.statusText.textContent = `Export Finished (${fileExt.toUpperCase()}, ${width}x${height}, ${sizeMB} MB).`;
+      if (this.statusText) {
+        this.statusText.textContent = isTestClip
+          ? `5s Test Burn-in Finished (${fileExt.toUpperCase()}, ${width}x${height}, ${sizeMB} MB).`
+          : `Export Finished (${fileExt.toUpperCase()}, ${width}x${height}, ${sizeMB} MB).`;
+      }
       recordExportHistory({
         id: `exp_${Date.now()}`,
         projectId: project.id,
-        title: project.title || 'captioned_video',
+        title: (project.title || 'captioned_video') + (isTestClip ? '_test5s' : ''),
         format: fileExt,
         resolution: `${width}x${height}`,
         sizeMB,
+        isTestClip,
         createdAt: new Date().toISOString()
       });
-      this.downloadBtn.textContent = `⬇ Download .${fileExt.toUpperCase()} (${sizeMB} MB)`;
-      this.downloadBtn.onclick = () => {
-        const a = document.createElement('a');
-        a.href = this.exportUrl;
-        const cleanTitle = (project.title || 'captioned_video').replace(/[^a-zA-Z0-9_-]/g, '_');
-        a.download = `${cleanTitle}.${fileExt}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        window.showToast('Downloaded finished captioned video! 🎉');
-      };
+      if (this.downloadBtn) {
+        this.downloadBtn.textContent = isTestClip
+          ? `⬇ Download Test Clip (.${fileExt.toUpperCase()}, ${sizeMB} MB)`
+          : `⬇ Download .${fileExt.toUpperCase()} (${sizeMB} MB)`;
+        this.downloadBtn.onclick = () => {
+          const a = document.createElement('a');
+          a.href = this.exportUrl;
+          const cleanTitle = (project.title || 'captioned_video').replace(/[^a-zA-Z0-9_-]/g, '_');
+          a.download = isTestClip ? `${cleanTitle}_test5s.${fileExt}` : `${cleanTitle}.${fileExt}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.showToast(isTestClip ? 'Downloaded 5s test burn-in clip! 🔥' : 'Downloaded finished captioned video! 🎉');
+        };
+      }
     };
 
     // Check watermark preference
@@ -269,45 +343,71 @@ class VideoExporter {
 
     // Ensure Person Masking model is loaded if enabled on this project
     if (hasRealVideo && project.personMaskEnabled && window.personMaskEngine) {
-      this.statusText.textContent = 'Preparing AI Subject Mask for export...';
+      if (this.statusText) this.statusText.textContent = 'Preparing AI Subject Mask for export...';
       await window.personMaskEngine.ensureLoaded();
     }
 
-    // Start Recording
-    this.mediaRecorder.start(250);
-
     const totalDuration = hasRealVideo ? (video.duration || project.duration || 12) : (project.duration || 12);
+    const clipStart = isTestClip
+      ? Math.max(0, Math.min(Math.max(0, totalDuration - 0.25), Number(options.startTimeSec) || 0))
+      : 0;
+    const clipEnd = isTestClip
+      ? Math.min(totalDuration, clipStart + Number(options.testDurationSec))
+      : totalDuration;
+    const clipSpan = Math.max(0.25, clipEnd - clipStart);
+
+    if (hasRealVideo) {
+      await new Promise((resolve) => {
+        if (Math.abs((video.currentTime || 0) - clipStart) < 0.05) {
+          resolve();
+          return;
+        }
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        video.addEventListener('seeked', done, { once: true });
+        video.currentTime = clipStart;
+        setTimeout(done, 500);
+      });
+    }
+
+    // Start Recording after seek completes
+    this.mediaRecorder.start(250);
     const startExportTime = performance.now();
 
     if (hasRealVideo) {
-      video.currentTime = 0;
       try {
         await video.play();
       } catch (playErr) {
-        this.statusText.textContent = `Playback error: ${playErr.message}`;
+        if (this.statusText) this.statusText.textContent = `Playback error: ${playErr.message}`;
         this.cancelExport();
         return;
       }
     }
 
-    // Frame render loop
+    // Multi-layer frame render loop
     const renderFrame = () => {
       if (!this.isExporting) return;
 
       const curTime = hasRealVideo
         ? video.currentTime
-        : (performance.now() - startExportTime) / 1000;
+        : clipStart + ((performance.now() - startExportTime) / 1000);
 
       // 1. Draw video frame (or sleek studio backdrop)
       this.drawVideoToCanvas(ctx, video, width, height);
 
-      // 2. Find active caption at current time
-      const activeCaption = project.captions.find(c => curTime >= c.start && curTime <= c.end);
-      if (activeCaption) {
-        this.renderCaptionToCanvas(ctx, activeCaption, curTime, project.scriptMode, width, height);
-      }
+      // 2. Collect ALL active captions and text overlays visible at curTime
+      const renderLayers = getActiveRenderLayers(project, curTime);
 
-      // 3. Draw person cutout over caption if Subject Masking is active
+      // 3. Draw layers configured behind speaker
+      renderLayers.behind.forEach((entry) => {
+        this.renderLayerToCanvas(ctx, entry, curTime, project.scriptMode, width, height);
+      });
+
+      // 4. Draw person cutout over behind layers if Subject Masking is active
       if (hasRealVideo && project.personMaskEnabled && window.personMaskEngine && window.personMaskEngine.isReady()) {
         const vw = video.videoWidth || width;
         const vh = video.videoHeight || height;
@@ -318,19 +418,29 @@ class VideoExporter {
         }
       }
 
-      // 4. Optional Watermark
+      // 5. Draw all front captions & independent text overlays in track/z-order
+      renderLayers.front.forEach((entry) => {
+        this.renderLayerToCanvas(ctx, entry, curTime, project.scriptMode, width, height);
+      });
+
+      // 6. Optional Watermark
       if (showWatermark) {
         this.renderWatermark(ctx, width, height);
       }
 
-      // Update progress
-      const percent = Math.min(99, Math.round((curTime / totalDuration) * 100));
-      this.progressBar.style.width = `${percent}%`;
-      this.statusText.textContent = `Rendering frame at ${curTime.toFixed(1)}s / ${totalDuration.toFixed(1)}s (${percent}%)...`;
+      // Update progress relative to exported span
+      const elapsed = Math.max(0, curTime - clipStart);
+      const percent = Math.min(99, Math.round((elapsed / clipSpan) * 100));
+      if (this.progressBar) this.progressBar.style.width = `${percent}%`;
+      if (this.statusText) {
+        this.statusText.textContent = isTestClip
+          ? `Burning 5s test frame at ${curTime.toFixed(1)}s / ${clipEnd.toFixed(1)}s (${percent}%)...`
+          : `Rendering frame at ${curTime.toFixed(1)}s / ${totalDuration.toFixed(1)}s (${percent}%)...`;
+      }
 
       const shouldContinue = hasRealVideo
-        ? (!video.ended && curTime < totalDuration && this.isExporting)
-        : (curTime < totalDuration && this.isExporting);
+        ? (!video.ended && curTime < clipEnd && this.isExporting)
+        : (curTime < clipEnd && this.isExporting);
 
       if (shouldContinue) {
         requestAnimationFrame(renderFrame);
@@ -345,6 +455,15 @@ class VideoExporter {
     };
 
     requestAnimationFrame(renderFrame);
+  }
+
+  renderLayerToCanvas(ctx, entry, curTime, scriptMode, canvasWidth, canvasHeight) {
+    if (!entry || !entry.item) return;
+    if (entry.itemType === 'text') {
+      this.renderCaptionToCanvas(ctx, entry.item, curTime, 'original', canvasWidth, canvasHeight, { isTextLayer: true });
+    } else {
+      this.renderCaptionToCanvas(ctx, entry.item, curTime, scriptMode, canvasWidth, canvasHeight, { isTextLayer: false });
+    }
   }
 
   computeVideoPlacement(vWidth, vHeight, canvasWidth, canvasHeight) {
@@ -388,9 +507,12 @@ class VideoExporter {
     ctx.drawImage(video, dx, dy, dWidth, dHeight);
   }
 
-  renderCaptionToCanvas(ctx, caption, curTime, scriptMode, canvasWidth, canvasHeight) {
-    const templateId = window.templateManager ? window.templateManager.resolveTemplateId(caption) : 'gana_editorial_italic';
-    const isPremium = [
+  renderCaptionToCanvas(ctx, caption, curTime, scriptMode, canvasWidth, canvasHeight, options = {}) {
+    const isTextLayer = Boolean(options.isTextLayer || caption.layerType === 'text');
+    const templateId = !isTextLayer && window.templateManager
+      ? window.templateManager.resolveTemplateId(caption)
+      : (caption.templateId || 'clean_default');
+    const isPremium = !isTextLayer && [
       'gana_editorial_italic',
       'gana_cinematic_kinetic',
       'gana_mask_rise',
@@ -403,7 +525,7 @@ class VideoExporter {
       return;
     }
 
-    let displayText = window.transliterationEngine
+    let displayText = !isTextLayer && window.transliterationEngine
       ? window.transliterationEngine.getCaptionText(caption, scriptMode)
       : (caption.text || '');
 
@@ -419,19 +541,21 @@ class VideoExporter {
     const scaleFactor = canvasWidth / 720;
     const fontSize = Math.round((caption.fontSize || 28) * scaleFactor);
     const fontWeight = caption.fontWeight || '800';
+    const fontStyle = caption.fontStyle === 'italic' ? 'italic ' : '';
     const fontFamily = caption.fontFamily || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif";
+    const align = caption.textAlign || 'center';
 
     ctx.save();
-    ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
-    ctx.textAlign = 'center';
+    ctx.font = `${fontStyle}${fontWeight} ${fontSize}px ${fontFamily}`;
+    ctx.textAlign = align;
     ctx.textBaseline = 'middle';
     if (caption.letterSpacing && 'letterSpacing' in ctx) {
-      ctx.letterSpacing = caption.letterSpacing;
+      ctx.letterSpacing = typeof caption.letterSpacing === 'number' ? `${caption.letterSpacing}em` : caption.letterSpacing;
     }
 
     // Position coordinates
     const posX = (caption.x !== undefined ? caption.x / 100 : 0.5) * canvasWidth;
-    const posY = (caption.y !== undefined ? caption.y / 100 : 0.8) * canvasHeight;
+    const posY = (caption.y !== undefined ? caption.y / 100 : (isTextLayer ? 0.28 : 0.8)) * canvasHeight;
 
     // Kinetic Entrance & Exit motion calculations
     let animOffsetY = 0;
@@ -495,9 +619,10 @@ class VideoExporter {
     if (animScale !== 1.0) ctx.scale(animScale, animScale);
     ctx.translate(-posX, -posY);
 
-    // Word wrapping
-    const maxTextWidth = canvasWidth * 0.85;
-    const words = displayText.split(' ');
+    // Word wrapping respecting maxWidthPct
+    const widthPct = Math.max(25, Math.min(98, Number(caption.maxWidthPct) || 85));
+    const maxTextWidth = canvasWidth * (widthPct / 100);
+    const words = displayText.split(/\s+/).filter(Boolean);
     const lines = [];
     let currentLine = words[0] || '';
 
@@ -513,7 +638,7 @@ class VideoExporter {
     }
     lines.push(currentLine);
 
-    const lineHeight = fontSize * 1.35;
+    const lineHeight = fontSize * (Number(caption.lineHeight) || 1.3);
     const totalBlockHeight = lines.length * lineHeight;
     const startY = posY - (totalBlockHeight / 2) + (lineHeight / 2);
 
@@ -525,15 +650,24 @@ class VideoExporter {
         if (w > maxLineWidth) maxLineWidth = w;
       });
 
-      const padX = 20 * scaleFactor;
-      const padY = 12 * scaleFactor;
+      const padX = (caption.bubblePadX !== undefined ? caption.bubblePadX : 16) * scaleFactor;
+      const padY = (caption.bubblePadY !== undefined ? caption.bubblePadY : 8) * scaleFactor;
       const bWidth = maxLineWidth + (padX * 2);
       const bHeight = totalBlockHeight + (padY * 2);
-      const bX = posX - (bWidth / 2);
+      const bX = align === 'left' ? posX - padX : (align === 'right' ? posX - bWidth + padX : posX - (bWidth / 2));
       const bY = posY - (bHeight / 2);
-      const bRadius = (caption.bubbleRadius || 12) * scaleFactor;
+      const bRadius = (caption.bubbleRadius !== undefined ? caption.bubbleRadius : 12) * scaleFactor;
+      const bOpacity = caption.bubbleOpacity !== undefined ? Number(caption.bubbleOpacity) : 0.85;
 
-      ctx.fillStyle = caption.bubbleColor;
+      let fillColor = caption.bubbleColor;
+      if (fillColor.startsWith('#') && fillColor.length === 7) {
+        const r = parseInt(fillColor.slice(1, 3), 16);
+        const g = parseInt(fillColor.slice(3, 5), 16);
+        const b = parseInt(fillColor.slice(5, 7), 16);
+        fillColor = `rgba(${r},${g},${b},${bOpacity})`;
+      }
+
+      ctx.fillStyle = fillColor;
       this.drawRoundedRect(ctx, bX, bY, bWidth, bHeight, bRadius);
       ctx.fill();
     }
@@ -552,20 +686,23 @@ class VideoExporter {
         }))
       : caption.words;
 
-    const hasWordTiming = exportWords.length > 0 && 
+    const hasWordTiming = !isTextLayer && exportWords.length > 0 && caption.animation !== 'none' &&
       (caption.animation === 'karaoke' || caption.animation === 'pop' || caption.animation === 'bounce' || Boolean(caption.highlightColor) || Boolean(caption.highlightStyle));
+    const outlineActive = caption.hasOutline !== false && Number(caption.strokeWidth || 0) > 0 && caption.strokeColor && caption.strokeColor !== 'transparent';
+    const shadowActive = caption.hasShadow !== false && Number(caption.shadowBlur || 0) > 0;
 
     lines.forEach((line, lineIdx) => {
       const lineY = startY + (lineIdx * lineHeight);
 
       // Shadow
-      if (caption.shadowBlur > 0) {
+      if (shadowActive) {
         ctx.shadowColor = caption.shadowColor || 'rgba(0,0,0,0.8)';
         ctx.shadowBlur = caption.shadowBlur * scaleFactor;
         ctx.shadowOffsetX = (caption.shadowX || 0) * scaleFactor;
         ctx.shadowOffsetY = (caption.shadowY !== undefined ? caption.shadowY : 2) * scaleFactor;
       } else {
         ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
       }
 
       if (hasWordTiming) {
@@ -579,7 +716,9 @@ class VideoExporter {
         });
         totalLineWidth += Math.max(0, lineWords.length - 1) * spaceWidth;
 
-        let curX = posX - (totalLineWidth / 2);
+        let curX = align === 'left'
+          ? posX
+          : (align === 'right' ? posX - totalLineWidth : posX - (totalLineWidth / 2));
         const prevAlign = ctx.textAlign;
         ctx.textAlign = 'left';
 
@@ -600,7 +739,7 @@ class VideoExporter {
           }
 
           // Stroke
-          if (caption.strokeWidth > 0 && caption.strokeColor && caption.strokeColor !== 'transparent') {
+          if (outlineActive) {
             ctx.strokeStyle = caption.strokeColor;
             ctx.lineWidth = caption.strokeWidth * scaleFactor * 2;
             ctx.lineJoin = 'round';
@@ -644,7 +783,7 @@ class VideoExporter {
         }
 
         // Full Line Rendering
-        if (caption.strokeWidth > 0 && caption.strokeColor && caption.strokeColor !== 'transparent') {
+        if (outlineActive) {
           ctx.strokeStyle = caption.strokeColor;
           ctx.lineWidth = caption.strokeWidth * scaleFactor * 2;
           ctx.lineJoin = 'round';
@@ -1266,7 +1405,8 @@ if (typeof window !== 'undefined') {
   window.VideoExporter = VideoExporter;
   window.getSupportedExportFormats = getSupportedExportFormats;
   window.getExportHistory = getExportHistory;
+  window.getActiveRenderLayers = getActiveRenderLayers;
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { VideoExporter, getSupportedExportFormats, getExportHistory, recordExportHistory, EXPORT_HISTORY_KEY };
+  module.exports = { VideoExporter, getSupportedExportFormats, getExportHistory, recordExportHistory, getActiveRenderLayers, EXPORT_HISTORY_KEY };
 }

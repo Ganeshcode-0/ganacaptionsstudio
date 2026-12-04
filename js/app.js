@@ -562,72 +562,64 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.showToast(`Replaced ${count} occurrence(s) of "${findStr}"! ✨`);
   });
 
-  // Quick Text Presets
+  // Independent Text Overlay Presets (`project.textLayers`)
   document.getElementById('quickAddHeadlineBtn')?.addEventListener('click', () => {
-    const project = window.appStore.currentProject;
-    if (!project) return;
-    const start = window.editorController ? window.editorController.currentTime : 0;
-    const newCap = window.transcriptionService.createBlankCaption(start, 2.0);
-    newCap.text = 'HEADLINE TEXT';
-    newCap.textTenglish = 'HEADLINE TEXT';
-    newCap.fontSize = 48;
-    newCap.fontWeight = '900';
-    newCap.y = 30;
-    newCap.color = '#ffffff';
-    newCap.strokeWidth = 2;
-    newCap.strokeColor = '#000000';
-    newCap.shadowBlur = 10;
-    newCap.animation = 'pop';
-
-    const updated = [...project.captions, newCap].sort((a, b) => a.start - b.start);
-    window.appStore.updateCurrentProject({ captions: updated });
-    window.editorController?.selectCaption(newCap.id);
-    window.showToast('Added Headline Layer! ✨');
+    window.editorController?.addTextLayer({
+      trackId: 'T1',
+      presetKind: 'headline',
+      text: 'HEADLINE TEXT',
+      fontSize: 46,
+      fontWeight: '900',
+      y: 26,
+      color: '#ffffff',
+      strokeWidth: 2,
+      strokeColor: '#000000',
+      shadowBlur: 10,
+      animation: 'pop',
+      duration: 2.5
+    });
   });
 
   document.getElementById('quickAddSubtitleBtn')?.addEventListener('click', () => {
-    const project = window.appStore.currentProject;
-    if (!project) return;
-    const start = window.editorController ? window.editorController.currentTime : 0;
-    const newCap = window.transcriptionService.createBlankCaption(start, 2.5);
-    newCap.text = 'Subtitle text goes here';
-    newCap.textTenglish = 'Subtitle text goes here';
-    newCap.fontSize = 28;
-    newCap.fontWeight = '700';
-    newCap.y = 78;
-    newCap.color = '#f1f5f9';
-    newCap.strokeWidth = 1;
-    newCap.strokeColor = '#000000';
-    newCap.hasBubble = true;
-    newCap.bubbleColor = 'rgba(0,0,0,0.7)';
-
-    const updated = [...project.captions, newCap].sort((a, b) => a.start - b.start);
-    window.appStore.updateCurrentProject({ captions: updated });
-    window.editorController?.selectCaption(newCap.id);
-    window.showToast('Added Subtitle Layer! ✨');
+    window.editorController?.addTextLayer({
+      trackId: 'T1',
+      presetKind: 'subtitle',
+      text: 'Subtitle context line',
+      fontSize: 28,
+      fontWeight: '700',
+      y: 78,
+      color: '#f1f5f9',
+      strokeWidth: 0,
+      hasBubble: true,
+      bubbleColor: '#000000',
+      bubbleOpacity: 0.78,
+      duration: 2.8
+    });
   });
 
   document.getElementById('quickAddBurstBtn')?.addEventListener('click', () => {
     const project = window.appStore.currentProject;
-    if (!project) return;
-    const start = window.editorController ? window.editorController.currentTime : 0;
-    const newCap = window.transcriptionService.createBlankCaption(start, 1.2);
-    newCap.text = 'BANG! 💥';
-    newCap.textTenglish = 'BANG! 💥';
-    newCap.fontSize = 42;
-    newCap.fontWeight = '900';
-    newCap.y = 50;
-    newCap.color = '#ffe600';
-    newCap.highlightColor = '#ffe600';
-    newCap.strokeWidth = 3;
-    newCap.strokeColor = '#000000';
-    newCap.animation = 'ovpsr';
-    newCap.exitAnimation = 'blurfade';
+    const textTracks = (project?.captionTracks || []).filter(t => t.kind === 'text');
+    const burstTrack = textTracks[1]?.id || textTracks[0]?.id || 'T2';
+    window.editorController?.addTextLayer({
+      trackId: burstTrack,
+      presetKind: 'burst',
+      text: 'BANG! 💥',
+      fontSize: 42,
+      fontWeight: '900',
+      y: 50,
+      color: '#ffe600',
+      strokeWidth: 3,
+      strokeColor: '#000000',
+      animation: 'ovpsr',
+      exitAnimation: 'blurfade',
+      duration: 1.5
+    });
+  });
 
-    const updated = [...project.captions, newCap].sort((a, b) => a.start - b.start);
-    window.appStore.updateCurrentProject({ captions: updated });
-    window.editorController?.selectCaption(newCap.id);
-    window.showToast('Added Kinetic Burst Word! 💥');
+  // Captions tab hero auto-generate button
+  document.getElementById('captionsTabAutoGenerateBtn')?.addEventListener('click', () => {
+    document.querySelector('[data-tab="tabAutoCaptions"]')?.click();
   });
 
   // Media Tab Actions
@@ -678,7 +670,77 @@ document.addEventListener('DOMContentLoaded', async () => {
   const sidebarTemplateGrid = document.getElementById('sidebarTemplateGrid');
   let activeTemplateCategory = 'All';
 
+  function applyTemplateStyleToProject(tpl, mode = 'auto') {
+    const project = window.appStore.currentProject;
+    if (!project || !tpl) return;
+
+    const sel = window.editorController?.getSelectedItem?.();
+    if (mode === 'selected' && sel) {
+      Object.assign(sel.item, tpl.style);
+      sel.item.templateId = tpl.id;
+      window.appStore.updateCurrentProject({ [sel.listKey]: project[sel.listKey] });
+      window.editorController.renderedLayerSignature = null;
+      window.editorController.renderCaptionOverlay();
+      window.editorController.syncInspectorValues();
+      window.showToast(`Applied "${tpl.name}" to selected item! ✨`);
+      return;
+    }
+
+    if (mode === 'auto' && sel) {
+      Object.assign(sel.item, tpl.style);
+      sel.item.templateId = tpl.id;
+      window.appStore.updateCurrentProject({ [sel.listKey]: project[sel.listKey] });
+      window.editorController.renderedLayerSignature = null;
+      window.editorController.renderCaptionOverlay();
+      window.editorController.syncInspectorValues();
+      window.showToast(`Applied "${tpl.name}" to selected item! ✨`);
+      return;
+    }
+
+    if (!project.captions || project.captions.length === 0) {
+      window.showToast('Add or generate captions first to apply template styles', 'info');
+      return;
+    }
+
+    project.captions.forEach(c => {
+      Object.assign(c, tpl.style);
+      c.templateId = tpl.id;
+    });
+    window.appStore.updateCurrentProject({ captions: project.captions });
+    window.editorController.renderedLayerSignature = null;
+    window.editorController.renderCaptionOverlay();
+    window.editorController.syncInspectorValues();
+    window.editorController.renderSidebarList();
+    window.showToast(`Applied "${tpl.name}" to all captions! ✨`);
+  }
+
+  function renderCleanDefaultCard() {
+    const slot = document.getElementById('sidebarCleanDefaultSlot');
+    const cleanTpl = window.templateManager?.getCleanDefaultTemplate?.();
+    if (!slot || !cleanTpl) return;
+
+    slot.innerHTML = `
+      <div class="studio-template-card" style="border-color: rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.06);">
+        <div class="studio-template-header">
+          <span class="studio-template-name">✨ ${cleanTpl.name}</span>
+          <span class="studio-template-badge" style="background: rgba(56,189,248,0.2); color: #7dd3fc;">Default</span>
+        </div>
+        <div class="studio-template-preview-canvas" style="min-height: 54px;">
+          <span style="font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif; font-size: 16px; font-weight: 800; color: #ffffff; -webkit-text-stroke: 1.5px #000; text-shadow: 0 2px 8px rgba(0,0,0,0.85);">
+            Crisp Caption <span style="color:#ffe600;">తెలుగు</span>
+          </span>
+        </div>
+        <div class="studio-template-desc">${cleanTpl.desc}</div>
+        <button class="studio-template-apply-btn" type="button" id="applyCleanDefaultBtn">⚡ Apply Clean Default</button>
+      </div>
+    `;
+    slot.querySelector('#applyCleanDefaultBtn')?.addEventListener('click', () => {
+      applyTemplateStyleToProject(cleanTpl, 'all');
+    });
+  }
+
   function renderSidebarTemplates(categoryFilter = activeTemplateCategory) {
+    renderCleanDefaultCard();
     if (!sidebarTemplateGrid) return;
     activeTemplateCategory = categoryFilter;
 
@@ -800,9 +862,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       card.innerHTML = `
         <div class="studio-template-header">
           <span class="studio-template-name">${tpl.name}</span>
-          <div style="display: flex; align-items: center; gap: 4px;">
+          <div style="display: flex; align-items: center; gap: 3px;">
             <span class="studio-template-badge ${isCustom ? 'custom-badge' : ''}">${tpl.category}</span>
-            ${isCustom ? `<button class="btn btn-ghost btn-icon btn-sm delete-custom-tpl-btn" data-tpl-id="${tpl.id}" title="Delete Custom Template" style="padding: 1px 4px; font-size: 0.7rem; color: #ef4444;">✕</button>` : ''}
+            ${isCustom ? `
+              <button class="btn btn-ghost btn-icon btn-sm edit-custom-tpl-btn" data-tpl-id="${tpl.id}" title="Edit Custom Template" style="padding: 1px 4px; font-size: 0.7rem;">✎</button>
+              <button class="btn btn-ghost btn-icon btn-sm dup-custom-tpl-btn" data-tpl-id="${tpl.id}" title="Duplicate Custom Template" style="padding: 1px 4px; font-size: 0.7rem;">⧉</button>
+              <button class="btn btn-ghost btn-icon btn-sm rename-custom-tpl-btn" data-tpl-id="${tpl.id}" title="Rename Custom Template" style="padding: 1px 4px; font-size: 0.65rem;">Aa</button>
+              <button class="btn btn-ghost btn-icon btn-sm delete-custom-tpl-btn" data-tpl-id="${tpl.id}" title="Delete Custom Template" style="padding: 1px 4px; font-size: 0.7rem; color: #ef4444;">✕</button>
+            ` : ''}
           </div>
         </div>
 
@@ -813,7 +880,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         <div class="studio-template-desc">${tpl.desc || 'High-retention creator caption aesthetic'}</div>
 
         <div class="studio-template-tags">
-          <span class="caption-tag-pill" style="border-color: rgba(95,227,238,0.3); color: var(--accent-cyan);">🎬 ${s.animation || 'pop'}</span>
+          <span class="caption-tag-pill" style="border-color: rgba(95,227,238,0.3); color: var(--accent-cyan);">🎬 ${s.animation || 'none'}</span>
           <span class="caption-tag-pill">✏️ ${strokeW ? strokeW + 'px' : 'no stroke'}</span>
           <span class="caption-tag-pill">🌫️ ${shadowBlur ? shadowBlur + 'px' : 'no shadow'}</span>
         </div>
@@ -825,41 +892,41 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       // Apply template on card click
       card.addEventListener('click', (e) => {
-        if (e.target.closest('.delete-custom-tpl-btn')) return;
-
-        const project = window.appStore.currentProject;
-        if (!project || !project.captions) return;
-
-        if (window.editorController.selectedCaptionId) {
-          const cap = project.captions.find(c => c.id === window.editorController.selectedCaptionId);
-          if (cap) {
-            Object.assign(cap, tpl.style);
-            cap.templateId = tpl.id;
-            window.appStore.updateCurrentProject({ captions: project.captions });
-            window.editorController.renderCaptionOverlay();
-            window.editorController.syncInspectorValues();
-            window.showToast(`Applied "${tpl.name}" to selected caption! ✨`);
-          }
-        } else {
-          project.captions.forEach(c => {
-            Object.assign(c, tpl.style);
-            c.templateId = tpl.id;
-          });
-          window.appStore.updateCurrentProject({ captions: project.captions });
-          window.editorController.renderCaptionOverlay();
-          window.showToast(`Applied "${tpl.name}" to all captions! ✨`);
-        }
+        if (e.target.closest('.delete-custom-tpl-btn, .edit-custom-tpl-btn, .dup-custom-tpl-btn, .rename-custom-tpl-btn')) return;
+        applyTemplateStyleToProject(tpl, 'auto');
       });
 
-      // Delete custom template handler
+      // Custom template CRUD actions (Edit / Duplicate / Rename / Delete)
       if (isCustom) {
+        card.querySelector('.edit-custom-tpl-btn')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openCustomTemplateEditor(tpl);
+        });
+
+        card.querySelector('.dup-custom-tpl-btn')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const copy = window.templateManager.duplicateCustomTemplate(tpl.id);
+          if (copy) {
+            renderSidebarTemplates(activeTemplateCategory);
+            window.showToast(`Duplicated "${tpl.name}" as "${copy.name}" ⧉`);
+          }
+        });
+
+        card.querySelector('.rename-custom-tpl-btn')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const nextName = prompt('Rename custom template:', tpl.name);
+          if (nextName && nextName.trim()) {
+            window.templateManager.renameCustomTemplate(tpl.id, nextName.trim());
+            renderSidebarTemplates(activeTemplateCategory);
+            window.showToast(`Renamed template to "${nextName.trim()}"`);
+          }
+        });
+
         card.querySelector('.delete-custom-tpl-btn')?.addEventListener('click', (e) => {
           e.stopPropagation();
-          if (confirm(`Remove template "${tpl.name}"?`)) {
-            window.templateManager.deleteCustomTemplate(tpl.id);
-            renderSidebarTemplates();
-            window.showToast('Template deleted');
-          }
+          window.templateManager.deleteCustomTemplate(tpl.id);
+          renderSidebarTemplates(activeTemplateCategory);
+          window.showToast('Template deleted');
         });
       }
 
@@ -978,52 +1045,149 @@ document.addEventListener('DOMContentLoaded', async () => {
   renderSidebarTemplates('All');
 
   // ==========================================
-  // MODAL 5: VISUAL CUSTOM TEMPLATE BUILDER
+  // MODAL 5: EXPANDED VISUAL CUSTOM TEMPLATE BUILDER
   // ==========================================
   const customTplModal = document.getElementById('customTemplateModal');
+
   const getCustomTplConfig = () => {
+    const editingId = document.getElementById('customTplEditingIdInput')?.value.trim() || null;
     const name = document.getElementById('customTplNameInput')?.value.trim() || `Creator Style #${window.templateManager.customTemplates.length + 1}`;
-    const fontFamily = document.getElementById('customTplFontSelect')?.value || "'Poppins', 'Noto Sans Telugu', sans-serif";
-    const animation = document.getElementById('customTplAnimSelect')?.value || 'pop';
+    const fontFamily = document.getElementById('customTplFontSelect')?.value || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif";
+    const fontSize = Math.max(16, Math.min(84, parseInt(document.getElementById('customTplSizeInput')?.value || '32', 10)));
+    const fontWeight = document.getElementById('customTplWeightSelect')?.value || '800';
+    const fontStyle = document.getElementById('customTplItalicCheck')?.checked ? 'italic' : 'normal';
+    const textTransform = document.getElementById('customTplCaseSelect')?.value || 'none';
+    const textAlign = document.getElementById('customTplAlignSelect')?.value || 'center';
+    const lsRaw = parseFloat(document.getElementById('customTplLetterSpacingInput')?.value || '0');
+    const letterSpacing = Number.isFinite(lsRaw) ? `${lsRaw}em` : '0em';
+    const lineHeight = Math.max(0.8, Math.min(2.5, parseFloat(document.getElementById('customTplLineHeightInput')?.value || '1.2')));
+
     const color = document.getElementById('customTplColorInput')?.value || '#ffffff';
     const highlightColor = document.getElementById('customTplHighlightInput')?.value || '#ffe600';
+    const secondaryColor = document.getElementById('customTplSecondaryColorInput')?.value || '#cbd5e1';
     const highlightStyle = document.getElementById('customTplHighlightStyleSelect')?.value || 'color';
-    const fontSize = Math.max(16, Math.min(80, parseInt(document.getElementById('customTplSizeInput')?.value || '34', 10)));
-    const strokeWidth = Math.max(0, Math.min(10, parseInt(document.getElementById('customTplStrokeInput')?.value || '3', 10)));
-    const textTransform = document.getElementById('customTplCaseSelect')?.value || 'none';
+
+    const hasOutline = document.getElementById('customTplOutlineCheck')?.checked !== false;
+    const strokeColor = document.getElementById('customTplStrokeColorInput')?.value || '#000000';
+    const strokeWidth = hasOutline ? Math.max(0, Math.min(10, parseFloat(document.getElementById('customTplStrokeInput')?.value || '3'))) : 0;
+
     const hasBubble = Boolean(document.getElementById('customTplBubbleCheck')?.checked);
     const bubbleColor = document.getElementById('customTplBubbleColorInput')?.value || '#0b0f19';
+    const bubbleOpacity = Math.max(0.1, Math.min(1, parseInt(document.getElementById('customTplBubbleOpacityInput')?.value || '85', 10) / 100));
+    const bubbleRadius = Math.max(0, Math.min(30, parseInt(document.getElementById('customTplBubbleRadiusInput')?.value || '10', 10)));
+    const bubblePadX = Math.max(4, Math.min(40, parseInt(document.getElementById('customTplBubblePadXInput')?.value || '16', 10)));
+    const bubblePadY = Math.max(2, Math.min(24, parseInt(document.getElementById('customTplBubblePadYInput')?.value || '8', 10)));
+
+    const hasShadow = document.getElementById('customTplShadowCheck')?.checked !== false;
+    const shadowColor = document.getElementById('customTplShadowColorInput')?.value || '#000000';
+    const shadowBlur = hasShadow ? Math.max(0, Math.min(40, parseInt(document.getElementById('customTplShadowBlurInput')?.value || '10', 10))) : 0;
+    const shadowX = parseInt(document.getElementById('customTplShadowXInput')?.value || '0', 10) || 0;
+    const shadowY = parseInt(document.getElementById('customTplShadowYInput')?.value || '2', 10) || 0;
+
+    const animation = document.getElementById('customTplAnimSelect')?.value || 'none';
+    const exitAnimation = document.getElementById('customTplExitSelect')?.value || 'none';
+    const animSpeed = Math.max(0.4, Math.min(2.0, parseFloat(document.getElementById('customTplAnimSpeedInput')?.value || '1.0')));
+    const x = Math.max(5, Math.min(95, parseInt(document.getElementById('customTplPosXInput')?.value || '50', 10)));
+    const y = Math.max(5, Math.min(95, parseInt(document.getElementById('customTplPosYInput')?.value || '80', 10)));
+    const maxWidthPct = Math.max(30, Math.min(98, parseInt(document.getElementById('customTplMaxWidthInput')?.value || '86', 10)));
 
     return {
+      editingId,
       name,
       category: 'Custom',
       desc: `${fontFamily.split(',')[0].replace(/'/g, '')} • ${animation} • ${highlightStyle}`,
       style: {
-        templateId: null,
+        templateId: editingId || null,
         fontFamily,
         fontSize,
-        fontWeight: '900',
+        fontWeight,
+        fontStyle,
+        textTransform,
+        textAlign,
+        letterSpacing,
+        lineHeight,
         color,
         highlightColor,
+        secondaryColor,
         highlightStyle,
+        hasOutline,
         strokeWidth,
-        strokeColor: '#000000',
-        shadowBlur: 14,
-        shadowColor: 'rgba(0,0,0,0.85)',
-        shadowX: 0,
-        shadowY: 3,
+        strokeColor,
+        hasShadow,
+        shadowBlur,
+        shadowColor,
+        shadowX,
+        shadowY,
         hasBubble,
         bubbleColor: hasBubble ? bubbleColor : 'transparent',
-        bubbleOpacity: 0.88,
-        bubbleRadius: 12,
-        bubblePadX: 16,
-        bubblePadY: 8,
+        bubbleOpacity,
+        bubbleRadius,
+        bubblePadX,
+        bubblePadY,
         animation,
-        exitAnimation: 'blurfade',
-        textTransform
+        exitAnimation,
+        animSpeed,
+        x,
+        y,
+        maxWidthPct
       }
     };
   };
+
+  function openCustomTemplateEditor(tpl = null) {
+    const titleEl = document.getElementById('customTplModalTitle');
+    const editIdEl = document.getElementById('customTplEditingIdInput');
+    const s = tpl?.style || window.templateManager?.getCleanDefaultTemplate()?.style || {};
+
+    if (editIdEl) editIdEl.value = tpl?.id || '';
+    if (titleEl) titleEl.textContent = tpl ? `✏️ Edit Template: ${tpl.name}` : '✨ Create My Caption Template';
+
+    const setInput = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val !== undefined) el.value = val;
+    };
+    const setCheck = (id, checked) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = Boolean(checked);
+    };
+
+    setInput('customTplNameInput', tpl ? tpl.name : `Custom Style #${window.templateManager.customTemplates.length + 1}`);
+    setInput('customTplFontSelect', s.fontFamily || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif");
+    setInput('customTplSizeInput', s.fontSize || 32);
+    setInput('customTplWeightSelect', s.fontWeight || '800');
+    setCheck('customTplItalicCheck', s.fontStyle === 'italic');
+    setInput('customTplCaseSelect', s.textTransform || 'none');
+    setInput('customTplAlignSelect', s.textAlign || 'center');
+    setInput('customTplLetterSpacingInput', s.letterSpacing ? parseFloat(s.letterSpacing) : 0);
+    setInput('customTplLineHeightInput', s.lineHeight || 1.2);
+    setInput('customTplColorInput', s.color || '#ffffff');
+    setInput('customTplHighlightInput', s.highlightColor || '#ffe600');
+    setInput('customTplSecondaryColorInput', s.secondaryColor || '#cbd5e1');
+    setInput('customTplHighlightStyleSelect', s.highlightStyle || 'color');
+    setCheck('customTplOutlineCheck', s.hasOutline !== false && (s.strokeWidth ?? 3) > 0);
+    setInput('customTplStrokeColorInput', s.strokeColor || '#000000');
+    setInput('customTplStrokeInput', s.strokeWidth ?? 3);
+    setCheck('customTplBubbleCheck', Boolean(s.hasBubble));
+    setInput('customTplBubbleColorInput', (s.bubbleColor && s.bubbleColor.startsWith('#')) ? s.bubbleColor : '#0b0f19');
+    setInput('customTplBubbleOpacityInput', Math.round((s.bubbleOpacity ?? 0.85) * 100));
+    setInput('customTplBubbleRadiusInput', s.bubbleRadius ?? 10);
+    setInput('customTplBubblePadXInput', s.bubblePadX ?? 16);
+    setInput('customTplBubblePadYInput', s.bubblePadY ?? 8);
+    setCheck('customTplShadowCheck', s.hasShadow !== false && (s.shadowBlur ?? 10) > 0);
+    setInput('customTplShadowColorInput', (s.shadowColor && s.shadowColor.startsWith('#')) ? s.shadowColor : '#000000');
+    setInput('customTplShadowBlurInput', s.shadowBlur ?? 10);
+    setInput('customTplShadowXInput', s.shadowX ?? 0);
+    setInput('customTplShadowYInput', s.shadowY ?? 2);
+    setInput('customTplAnimSelect', s.animation || 'none');
+    setInput('customTplExitSelect', s.exitAnimation || 'none');
+    setInput('customTplAnimSpeedInput', s.animSpeed ?? 1.0);
+    setInput('customTplPosXInput', s.x ?? 50);
+    setInput('customTplPosYInput', s.y ?? 80);
+    setInput('customTplMaxWidthInput', s.maxWidthPct ?? 86);
+
+    refreshCustomTemplatePreview();
+    customTplModal?.classList.add('active');
+  }
 
   function refreshCustomTemplatePreview() {
     const preview = document.getElementById('customTplLivePreview');
@@ -1033,12 +1197,33 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     preview.style.fontFamily = cfg.fontFamily;
     preview.style.fontSize = `${Math.min(34, cfg.fontSize)}px`;
+    preview.style.fontWeight = cfg.fontWeight;
+    preview.style.fontStyle = cfg.fontStyle;
+    preview.style.textAlign = cfg.textAlign;
+    preview.style.letterSpacing = cfg.letterSpacing;
+    preview.style.lineHeight = cfg.lineHeight;
     preview.style.color = cfg.color;
     preview.style.textTransform = cfg.textTransform;
-    preview.style.webkitTextStroke = cfg.strokeWidth > 0 ? `${cfg.strokeWidth}px ${cfg.strokeColor}` : '0';
-    preview.style.background = cfg.hasBubble ? cfg.bubbleColor : 'transparent';
-    preview.style.padding = cfg.hasBubble ? '6px 14px' : '0';
-    preview.style.borderRadius = cfg.hasBubble ? '10px' : '0';
+    preview.style.maxWidth = `${cfg.maxWidthPct}%`;
+    preview.style.webkitTextStroke = cfg.hasOutline && cfg.strokeWidth > 0 ? `${cfg.strokeWidth}px ${cfg.strokeColor}` : '0';
+    preview.style.textShadow = cfg.hasShadow && cfg.shadowBlur > 0 ? `${cfg.shadowX}px ${cfg.shadowY}px ${cfg.shadowBlur}px ${cfg.shadowColor}` : 'none';
+
+    if (cfg.hasBubble) {
+      let bg = cfg.bubbleColor;
+      if (bg.startsWith('#') && bg.length === 7) {
+        const r = parseInt(bg.slice(1, 3), 16);
+        const g = parseInt(bg.slice(3, 5), 16);
+        const b = parseInt(bg.slice(5, 7), 16);
+        bg = `rgba(${r},${g},${b},${cfg.bubbleOpacity})`;
+      }
+      preview.style.background = bg;
+      preview.style.padding = `${cfg.bubblePadY}px ${cfg.bubblePadX}px`;
+      preview.style.borderRadius = `${cfg.bubbleRadius}px`;
+    } else {
+      preview.style.background = 'transparent';
+      preview.style.padding = '0';
+      preview.style.borderRadius = '0';
+    }
 
     if (cfg.highlightStyle === 'box') {
       kw.style.background = cfg.highlightColor;
@@ -1061,8 +1246,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   document.getElementById('openCustomTemplateBuilderBtn')?.addEventListener('click', () => {
-    refreshCustomTemplatePreview();
-    customTplModal?.classList.add('active');
+    openCustomTemplateEditor(null);
   });
 
   [
@@ -1073,49 +1257,75 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   [
+    'customTplNameInput',
     'customTplFontSelect',
-    'customTplAnimSelect',
+    'customTplSizeInput',
+    'customTplWeightSelect',
+    'customTplItalicCheck',
+    'customTplCaseSelect',
+    'customTplAlignSelect',
+    'customTplLetterSpacingInput',
+    'customTplLineHeightInput',
     'customTplColorInput',
     'customTplHighlightInput',
+    'customTplSecondaryColorInput',
     'customTplHighlightStyleSelect',
-    'customTplSizeInput',
+    'customTplOutlineCheck',
+    'customTplStrokeColorInput',
     'customTplStrokeInput',
-    'customTplCaseSelect',
     'customTplBubbleCheck',
-    'customTplBubbleColorInput'
+    'customTplBubbleColorInput',
+    'customTplBubbleOpacityInput',
+    'customTplBubbleRadiusInput',
+    'customTplBubblePadXInput',
+    'customTplBubblePadYInput',
+    'customTplShadowCheck',
+    'customTplShadowColorInput',
+    'customTplShadowBlurInput',
+    'customTplShadowXInput',
+    'customTplShadowYInput',
+    'customTplAnimSelect',
+    'customTplExitSelect',
+    'customTplAnimSpeedInput',
+    'customTplPosXInput',
+    'customTplPosYInput',
+    'customTplMaxWidthInput'
   ].forEach(id => {
     document.getElementById(id)?.addEventListener('input', refreshCustomTemplatePreview);
     document.getElementById(id)?.addEventListener('change', refreshCustomTemplatePreview);
   });
 
-  function saveBuilderTemplate(applyToAll) {
-    const newTpl = getCustomTplConfig();
-    const saved = window.templateManager.addCustomTemplate(newTpl);
+  function saveBuilderTemplate(applyMode = 'none') {
+    const cfg = getCustomTplConfig();
+    const editingId = cfg.editingId;
+    delete cfg.editingId;
+
+    const saved = editingId
+      ? window.templateManager.updateCustomTemplate(editingId, cfg) || window.templateManager.addCustomTemplate(cfg)
+      : window.templateManager.addCustomTemplate(cfg);
+
     customTplModal?.classList.remove('active');
+
+    const disclosure = document.getElementById('builtInTemplatesDisclosure');
+    if (disclosure) disclosure.open = true;
 
     document.querySelectorAll('.template-pill-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.filter === 'Custom');
     });
     renderSidebarTemplates('Custom');
 
-    const project = window.appStore.currentProject;
-    if (applyToAll && project && Array.isArray(project.captions)) {
-      project.captions.forEach(c => {
-        Object.assign(c, saved.style);
-        c.templateId = saved.id;
-      });
-      window.appStore.updateCurrentProject({ captions: project.captions });
-      window.editorController?.renderCaptionOverlay();
-      window.editorController?.syncInspectorValues();
-      window.editorController?.renderSidebarList();
-      window.showToast(`Saved & applied "${saved.name}" to all captions! ✨`);
+    if (applyMode === 'selected') {
+      applyTemplateStyleToProject(saved, 'selected');
+    } else if (applyMode === 'all') {
+      applyTemplateStyleToProject(saved, 'all');
     } else {
       window.showToast(`Saved "${saved.name}" to Custom Templates! ⭐`);
     }
   }
 
-  document.getElementById('saveCustomTemplateOnlyBtn')?.addEventListener('click', () => saveBuilderTemplate(false));
-  document.getElementById('saveAndApplyCustomTemplateBtn')?.addEventListener('click', () => saveBuilderTemplate(true));
+  document.getElementById('saveCustomTemplateOnlyBtn')?.addEventListener('click', () => saveBuilderTemplate('none'));
+  document.getElementById('saveAndApplySelectedTemplateBtn')?.addEventListener('click', () => saveBuilderTemplate('selected'));
+  document.getElementById('saveAndApplyCustomTemplateBtn')?.addEventListener('click', () => saveBuilderTemplate('all'));
 
   // ==========================================
   // REAL SETTINGS MODAL & API CONFIGURATION
@@ -1220,41 +1430,37 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // Quick Template Strip Chips (Above Timeline)
-  document.querySelectorAll('.quick-tpl-chip:not(.browse-all-chip)').forEach(chip => {
+  document.querySelectorAll('.quick-tpl-chip[data-tpl-id]').forEach(chip => {
     chip.addEventListener('click', () => {
       const tplId = chip.dataset.tplId;
-      const tpl = window.templateManager.getTemplateById(tplId);
+      const tpl = tplId === 'clean_default'
+        ? (window.templateManager.getCleanDefaultTemplate?.() || window.templateManager.getTemplateById(tplId))
+        : window.templateManager.getTemplateById(tplId);
       if (!tpl) return;
 
       document.querySelectorAll('.quick-tpl-chip').forEach(c => c.classList.remove('active'));
       chip.classList.add('active');
-
-      const project = window.appStore.currentProject;
-      if (!project || !project.captions || project.captions.length === 0) {
-        window.showToast('Please add captions or generate with AI first', 'error');
-        return;
-      }
-
-      if (window.editorController?.selectedCaptionId) {
-        const cap = project.captions.find(c => c.id === window.editorController.selectedCaptionId);
-        if (cap) {
-          Object.assign(cap, tpl.style);
-          window.appStore.updateCurrentProject({ captions: project.captions });
-          window.editorController.renderCaptionOverlay();
-          window.editorController.syncInspectorValues();
-          window.showToast(`Applied "${tpl.name}" to selected caption! ✨`);
-        }
-      } else {
-        project.captions.forEach(c => Object.assign(c, tpl.style));
-        window.appStore.updateCurrentProject({ captions: project.captions });
-        window.editorController.renderCaptionOverlay();
-        window.showToast(`Applied "${tpl.name}" to all captions! ✨`);
-      }
+      applyTemplateStyleToProject(tpl, 'auto');
     });
   });
 
+  document.getElementById('quickMoreTemplatesBtn')?.addEventListener('click', () => {
+    document.querySelector('[data-tab="tabTemplates"]')?.click();
+  });
+
+  document.getElementById('testBurnIn5sBtn')?.addEventListener('click', () => {
+    const project = window.appStore.currentProject;
+    if (!project || !project.videoSrc) {
+      window.showToast('Please upload or load a video first before testing burn-in!', 'error');
+      return;
+    }
+    const exportModal = document.getElementById('exportModal');
+    if (exportModal) exportModal.classList.add('active');
+    window.videoExporter?.startTestBurnIn5s?.();
+  });
+
   document.getElementById('quickBarBrowseAllBtn')?.addEventListener('click', () => {
-    document.getElementById('toolbarTemplatesBtn')?.click();
+    document.querySelector('[data-tab="tabTemplates"]')?.click();
   });
 
   // Auto Captions Tab: Template Card Selection

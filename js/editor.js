@@ -450,6 +450,7 @@ class EditorController {
   constructor() {
     this.videoEl = document.getElementById('mainVideoPlayer');
     this.overlayLayer = document.getElementById('captionOverlayLayer');
+    this.frontOverlayLayer = document.getElementById('captionFrontOverlayLayer');
     this.previewFrame = document.getElementById('previewFrame');
     this.playPauseBtn = document.getElementById('playPauseBtn');
     this.timeDisplay = document.getElementById('timeDisplay');
@@ -470,10 +471,13 @@ class EditorController {
     this.sidebarSafeZoneToggle = document.getElementById('sidebarSafeZoneToggle');
     this.sidebarSnappingToggle = document.getElementById('sidebarSnappingToggle');
 
-    // Transform state
+    // Transform & Multi-Layer Selection state
+    this.selectedItemType = 'caption';
+    this.selectedItemId = null;
     this.selectedCaptionId = null;
     this.currentTime = 0;
     this.isPlaying = false;
+    this.isMuted = false;
     this.snappingEnabled = true;
     this.safeZoneVisible = false;
     this.personMaskEnabled = false;
@@ -481,6 +485,8 @@ class EditorController {
     // Direct manipulation & rAF interaction cache
     this.currentRenderedCaptionId = null;
     this.currentRenderedElement = null;
+    this.renderedLayerSignature = null;
+    this.renderedLayerRefs = [];
     this.hasTriggeredExit = false;
     this.activePointerId = null;
     this.rafPending = false;
@@ -560,9 +566,6 @@ class EditorController {
     document.getElementById('stepBackBtn')?.addEventListener('click', () => this.stepFrame(-1));
     document.getElementById('stepForwardBtn')?.addEventListener('click', () => this.stepFrame(1));
 
-    // Timeline split button
-    document.getElementById('timelineSplitBtn')?.addEventListener('click', () => this.splitActiveCaptionAtPlayhead());
-
     // Viewport HUD Controls
     this.hudMuteBtn?.addEventListener('click', () => this.toggleMute());
     this.hudAttachAudioBtn?.addEventListener('click', () => {
@@ -582,25 +585,50 @@ class EditorController {
     this.sidebarSafeZoneToggle?.addEventListener('change', (e) => this.setSafeZone(e.target.checked));
     this.sidebarSnappingToggle?.addEventListener('change', (e) => this.setSnapping(e.target.checked));
 
-    // Deselect caption when clicking on blank video stage
+    // Deselect layer when clicking on blank video stage
     this.previewFrame?.addEventListener('pointerdown', (e) => {
-      if (e.target === this.videoEl || e.target === this.overlayLayer || e.target.id === 'editorGuidesLayer') {
-        this.selectCaption(null);
+      if (
+        e.target === this.videoEl ||
+        e.target === this.overlayLayer ||
+        e.target === this.frontOverlayLayer ||
+        e.target.id === 'editorGuidesLayer'
+      ) {
+        this.selectItem(null, null);
       }
     });
 
     // Global Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {
-      // Don't trigger shortcuts when typing in inputs or contentEditable
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) return;
+      // Don't trigger shortcuts when typing in inputs, selects, or contentEditable
+      if (
+        e.target.tagName === 'INPUT' ||
+        e.target.tagName === 'TEXTAREA' ||
+        e.target.tagName === 'SELECT' ||
+        e.target.isContentEditable
+      ) {
+        return;
+      }
 
       if (e.code === 'Space') {
         e.preventDefault();
         this.togglePlay();
+      } else if (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        window.timelineController?.setTool?.('select');
+      } else if (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        window.timelineController?.setTool?.('razor');
+      } else if (e.code === 'KeyT' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        window.timelineController?.setTool?.('text');
+      } else if (e.code === 'KeyH' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        window.timelineController?.setTool?.('hand');
+      } else if (e.code === 'KeyD' && (e.ctrlKey || e.metaKey)) {
+        if (this.selectedItemId) {
+          e.preventDefault();
+          this.duplicateSelectedItem();
+        }
       } else if (e.code === 'KeyS' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
-        this.splitActiveCaptionAtPlayhead();
-      } else if (e.code === 'KeyM') {
+        this.splitSelectedAtPlayhead();
+      } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         this.toggleSnapping();
       } else if (e.key === ',' || e.code === 'Comma') {
@@ -611,28 +639,28 @@ class EditorController {
         this.stepFrame(1);
       } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
-        if (this.selectedCaptionId && e.altKey) {
-          this.nudgeSelectedCaption(-1 * (e.shiftKey ? 5 : 1), 0);
+        if (this.selectedItemId && e.altKey) {
+          this.nudgeSelectedItem(-1 * (e.shiftKey ? 5 : 1), 0);
         } else {
           this.seek(this.currentTime - (e.shiftKey ? 5 : 1));
         }
       } else if (e.code === 'ArrowRight') {
         e.preventDefault();
-        if (this.selectedCaptionId && e.altKey) {
-          this.nudgeSelectedCaption(1 * (e.shiftKey ? 5 : 1), 0);
+        if (this.selectedItemId && e.altKey) {
+          this.nudgeSelectedItem(1 * (e.shiftKey ? 5 : 1), 0);
         } else {
           this.seek(this.currentTime + (e.shiftKey ? 5 : 1));
         }
-      } else if (e.code === 'ArrowUp' && this.selectedCaptionId) {
+      } else if (e.code === 'ArrowUp' && this.selectedItemId) {
         e.preventDefault();
-        this.nudgeSelectedCaption(0, -1 * (e.shiftKey ? 5 : 1));
-      } else if (e.code === 'ArrowDown' && this.selectedCaptionId) {
+        this.nudgeSelectedItem(0, -1 * (e.shiftKey ? 5 : 1));
+      } else if (e.code === 'ArrowDown' && this.selectedItemId) {
         e.preventDefault();
-        this.nudgeSelectedCaption(0, 1 * (e.shiftKey ? 5 : 1));
+        this.nudgeSelectedItem(0, 1 * (e.shiftKey ? 5 : 1));
       } else if (e.code === 'Delete' || e.code === 'Backspace') {
-        if (this.selectedCaptionId) {
+        if (this.selectedItemId) {
           e.preventDefault();
-          this.deleteCaption(this.selectedCaptionId);
+          this.deleteSelectedItem();
         }
       } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
         e.preventDefault();
@@ -995,11 +1023,13 @@ class EditorController {
     const titleInput = document.getElementById('projectTitleInput');
     if (titleInput) titleInput.value = project.title;
 
-    // Select first caption by default if exists
+    // Select first caption or text layer by default if exists
     if (project.captions && project.captions.length > 0) {
-      this.selectCaption(project.captions[0].id);
+      this.selectItem('caption', project.captions[0].id);
+    } else if (project.textLayers && project.textLayers.length > 0) {
+      this.selectItem('text', project.textLayers[0].id);
     } else {
-      this.selectCaption(null);
+      this.selectItem(null, null);
     }
 
     // Sync script buttons
@@ -1011,6 +1041,7 @@ class EditorController {
     this.seek(0);
     this.renderCaptionOverlay();
     this.renderSidebarList();
+    this.renderTextLayersList();
     if (window.timelineController) {
       window.timelineController.render();
     }
@@ -1032,20 +1063,94 @@ class EditorController {
     }
   }
 
-  selectCaption(captionId) {
-    this.selectedCaptionId = captionId;
+  isTrackVisible(trackId, fallbackKind = 'caption') {
+    const project = window.appStore.currentProject;
+    if (!project || !Array.isArray(project.captionTracks)) return true;
+    const resolvedId = trackId || (fallbackKind === 'text' ? 'T1' : 'C1');
+    const track = project.captionTracks.find(t => t.id === resolvedId);
+    return track ? track.visible !== false : true;
+  }
+
+  getTrackOrderIndex(trackId, fallbackKind = 'caption') {
+    const project = window.appStore.currentProject;
+    const resolvedId = trackId || (fallbackKind === 'text' ? 'T1' : 'C1');
+    if (project && Array.isArray(project.captionTracks)) {
+      const textAndCaptionTracks = project.captionTracks.filter(t => t.kind === 'caption' || t.kind === 'text');
+      const idx = textAndCaptionTracks.findIndex(t => t.id === resolvedId);
+      if (idx !== -1) {
+        // Ascending index ensures upper text tracks (T1 -> T2 -> T3) render on top of lower ones
+        return idx;
+      }
+    }
+    return fallbackKind === 'text' ? 50 : 10;
+  }
+
+  getSelectedItem() {
+    const project = window.appStore.currentProject;
+    if (!project || !this.selectedItemId) return null;
+    if (this.selectedItemType === 'text') {
+      const item = (project.textLayers || []).find(t => t.id === this.selectedItemId);
+      return item ? { item, itemType: 'text', listKey: 'textLayers' } : null;
+    }
+    const item = (project.captions || []).find(c => c.id === this.selectedItemId);
+    return item ? { item, itemType: 'caption', listKey: 'captions' } : null;
+  }
+
+  selectItem(itemType, itemId) {
+    if (!itemId) {
+      this.selectedItemType = null;
+      this.selectedItemId = null;
+      this.selectedCaptionId = null;
+    } else {
+      this.selectedItemType = itemType === 'text' ? 'text' : 'caption';
+      this.selectedItemId = itemId;
+      this.selectedCaptionId = this.selectedItemType === 'caption' ? itemId : null;
+    }
+
+    this.currentRenderedCaptionId = null;
+    this.renderedLayerSignature = null;
     this.renderCaptionOverlay();
     this.syncInspectorValues();
     this.renderSidebarList();
+    this.renderTextLayersList();
     if (window.timelineController) {
       window.timelineController.render();
     }
   }
 
-  getActiveCaptionAtCurrentTime() {
+  selectCaption(captionId) {
+    this.selectItem(captionId ? 'caption' : null, captionId || null);
+  }
+
+  getActiveCaptionsAtCurrentTime() {
     const project = window.appStore.currentProject;
-    if (!project || !project.captions) return null;
-    return project.captions.find(c => this.currentTime >= c.start && this.currentTime <= c.end);
+    if (!project || !Array.isArray(project.captions)) return [];
+    return project.captions.filter(c =>
+      this.isTrackVisible(c.trackId || 'C1', 'caption') &&
+      this.currentTime >= c.start &&
+      this.currentTime <= c.end
+    );
+  }
+
+  getActiveCaptionAtCurrentTime() {
+    const active = this.getActiveCaptionsAtCurrentTime();
+    return active.length > 0 ? active[0] : null;
+  }
+
+  getActiveTextLayersAtCurrentTime() {
+    const project = window.appStore.currentProject;
+    if (!project || !Array.isArray(project.textLayers)) return [];
+    return project.textLayers
+      .filter(t =>
+        this.isTrackVisible(t.trackId || 'T1', 'text') &&
+        this.currentTime >= t.start &&
+        this.currentTime <= t.end
+      )
+      .sort((a, b) => {
+        const trackDiff = this.getTrackOrderIndex(a.trackId, 'text') - this.getTrackOrderIndex(b.trackId, 'text');
+        if (trackDiff !== 0) return trackDiff;
+        return (Number(a.zOrder) || 0) - (Number(b.zOrder) || 0);
+      });
   }
 
   /**
@@ -1108,275 +1213,348 @@ class EditorController {
   }
 
   /**
-   * Render the interactive caption overlay in the video preview frame
+   * Render ALL active captions and independent text overlays across behind/front layers
    */
   renderCaptionOverlay() {
     if (!this.overlayLayer) return;
 
     const project = window.appStore.currentProject;
-    if (!project || !project.captions) {
+    if (!project) {
       this.overlayLayer.innerHTML = '';
+      if (this.frontOverlayLayer) this.frontOverlayLayer.innerHTML = '';
       this.currentRenderedCaptionId = null;
       this.currentRenderedElement = null;
+      this.renderedLayerSignature = null;
+      this.renderedLayerRefs = [];
       return;
     }
 
-    // When paused, if a caption is selected, show it even if playhead is slightly off
-    let captionToShow = this.getActiveCaptionAtCurrentTime();
-    if (!captionToShow && !this.isPlaying && this.selectedCaptionId) {
-      captionToShow = project.captions.find(c => c.id === this.selectedCaptionId);
+    const activeCaptions = this.getActiveCaptionsAtCurrentTime().map(item => ({ item, itemType: 'caption' }));
+    const activeTextLayers = this.getActiveTextLayersAtCurrentTime().map(item => ({ item, itemType: 'text' }));
+    const layersToRender = [...activeCaptions, ...activeTextLayers];
+
+    // When paused, ensure the selected caption or text overlay stays visible for direct manipulation
+    if (!this.isPlaying && this.selectedItemId) {
+      const sel = this.getSelectedItem();
+      if (sel && !layersToRender.some(l => l.itemType === sel.itemType && l.item.id === sel.item.id)) {
+        layersToRender.push({ item: sel.item, itemType: sel.itemType });
+      }
     }
 
-    if (!captionToShow) {
-      if (this.currentRenderedCaptionId) {
+    if (layersToRender.length === 0) {
+      if (this.renderedLayerSignature !== 'empty') {
         this.overlayLayer.innerHTML = '';
+        if (this.frontOverlayLayer) this.frontOverlayLayer.innerHTML = '';
         this.currentRenderedCaptionId = null;
         this.currentRenderedElement = null;
+        this.renderedLayerSignature = 'empty';
+        this.renderedLayerRefs = [];
         this.hasTriggeredExit = false;
         this.hideGuides();
       }
       return;
     }
 
+    // Sort stack order cleanly: captions bottom, text overlays top, track lane height + zOrder
+    layersToRender.sort((a, b) => {
+      const kindDiff = (a.itemType === 'text' ? 1 : 0) - (b.itemType === 'text' ? 1 : 0);
+      if (kindDiff !== 0) return kindDiff;
+      const trackDiff = this.getTrackOrderIndex(a.item.trackId, a.itemType) - this.getTrackOrderIndex(b.item.trackId, b.itemType);
+      if (trackDiff !== 0) return trackDiff;
+      return (Number(a.item.zOrder) || 0) - (Number(b.item.zOrder) || 0);
+    });
+
     const activeScriptMode = project.scriptMode || 'original';
-    const activeDisplayText = window.transliterationEngine
-      ? window.transliterationEngine.getCaptionText(captionToShow, activeScriptMode)
-      : (captionToShow.text || '');
-    const templateId = window.templateManager ? window.templateManager.resolveTemplateId(captionToShow) : 'gana_editorial_italic';
+    const sigParts = layersToRender.map(({ item, itemType }) => {
+      const text = itemType === 'caption' && window.transliterationEngine
+        ? window.transliterationEngine.getCaptionText(item, activeScriptMode)
+        : (item.text || '');
+      const tpl = itemType === 'caption' && window.templateManager
+        ? window.templateManager.resolveTemplateId(item)
+        : (item.templateId || 'clean_default');
+      const selFlag = (!this.isPlaying && this.selectedItemType === itemType && this.selectedItemId === item.id) ? '1' : '0';
+      const behindFlag = (this.personMaskEnabled && item.behindPerson) ? 'B' : 'F';
+      return `${itemType}:${item.id}:${tpl}:${selFlag}:${behindFlag}:${item.x}:${item.y}:${item.scale}:${item.rotation}:${item.color}:${item.strokeWidth}:${item.shadowBlur}:${item.hasBubble}:${item.fontStyle}:${item.textAlign}:${text}`;
+    });
+    const nextSignature = `${this.isPlaying ? 'P' : 'S'}|${this.personMaskEnabled ? 'M' : 'N'}|${activeScriptMode}|${sigParts.join('||')}`;
 
-    const isSelected = captionToShow.id === this.selectedCaptionId && !this.isPlaying;
-    const isSameCaption = this.currentRenderedCaptionId === captionToShow.id
-      && this.currentRenderedElement
-      && this.currentRenderedScriptMode === activeScriptMode
-      && this.currentRenderedText === activeDisplayText
-      && this.currentRenderedTemplateId === templateId;
-
-    // Fast-path word highlighting during playback without rebuilding DOM
-    if (isSameCaption && !isSelected) {
-      const spans = this.currentRenderedElement.querySelectorAll('span.word-span');
-      if (spans.length > 0) {
-        spans.forEach((span, idx) => {
-          let wStart, wEnd;
-          if (span.dataset.start !== undefined && span.dataset.end !== undefined) {
-            wStart = parseFloat(span.dataset.start);
-            wEnd = parseFloat(span.dataset.end);
-          } else if (captionToShow.words && captionToShow.words[idx]) {
-            wStart = captionToShow.words[idx].start;
-            wEnd = captionToShow.words[idx].end;
-          }
-          if (wStart !== undefined && wEnd !== undefined) {
-            const isWordActive = this.currentTime >= wStart && this.currentTime <= wEnd;
-            this.applyWordHighlight(span, isWordActive, captionToShow);
-          }
-        });
-      }
-
-      // Exit animation trigger
-      if (this.isPlaying && !this.hasTriggeredExit && captionToShow.exitAnimation && (this.currentTime >= captionToShow.end - 0.32)) {
-        const ext = GANA_MOTION.getExit(captionToShow.exitAnimation || 'blurfade');
-        if (ext) {
-          this.currentRenderedElement.animate(ext.k, { duration: ext.d, easing: ext.e, fill: 'forwards' });
-          this.hasTriggeredExit = true;
+    // Fast-path word highlighting during playback across all rendered captions without rebuilding DOM
+    if (this.renderedLayerSignature === nextSignature && this.renderedLayerRefs.length > 0 && this.isPlaying) {
+      this.renderedLayerRefs.forEach((ref) => {
+        if (ref.itemType !== 'caption' || !ref.el) return;
+        const captionToShow = ref.item;
+        const spans = ref.el.querySelectorAll('span.word-span');
+        if (spans.length > 0) {
+          spans.forEach((span, idx) => {
+            let wStart, wEnd;
+            if (span.dataset.start !== undefined && span.dataset.end !== undefined) {
+              wStart = parseFloat(span.dataset.start);
+              wEnd = parseFloat(span.dataset.end);
+            } else if (captionToShow.words && captionToShow.words[idx]) {
+              wStart = captionToShow.words[idx].start;
+              wEnd = captionToShow.words[idx].end;
+            }
+            if (wStart !== undefined && wEnd !== undefined) {
+              const isWordActive = this.currentTime >= wStart && this.currentTime <= wEnd;
+              this.applyWordHighlight(span, isWordActive, captionToShow);
+            }
+          });
         }
-      }
+        if (!ref.hasTriggeredExit && captionToShow.exitAnimation && captionToShow.exitAnimation !== 'none' && (this.currentTime >= captionToShow.end - 0.32)) {
+          const ext = GANA_MOTION.getExit(captionToShow.exitAnimation || 'blurfade');
+          if (ext) {
+            const spd = captionToShow.animSpeed || 1.0;
+            ref.el.animate(ext.k, { duration: ext.d / spd, easing: ext.e, fill: 'forwards' });
+            ref.hasTriggeredExit = true;
+          }
+        }
+      });
       return;
     }
 
-    // Build fresh caption element
+    // Full multi-layer DOM rebuild across Behind / Front overlay planes
     this.overlayLayer.innerHTML = '';
-    this.currentRenderedCaptionId = captionToShow.id;
-    this.currentRenderedScriptMode = activeScriptMode;
-    this.currentRenderedText = activeDisplayText;
-    this.currentRenderedTemplateId = templateId;
+    if (this.frontOverlayLayer) this.frontOverlayLayer.innerHTML = '';
+    this.renderedLayerSignature = nextSignature;
+    this.renderedLayerRefs = [];
+    this.currentRenderedCaptionId = activeCaptions[0]?.item?.id || null;
+    this.currentRenderedElement = null;
     this.hasTriggeredExit = false;
 
-    const isPremium = [
+    const premiumTemplateIds = [
       'gana_editorial_italic',
       'gana_cinematic_kinetic',
       'gana_mask_rise',
       'gana_command_bar',
       'gana_metric_counter'
-    ].includes(templateId);
+    ];
 
-    if (isPremium) {
-      this.renderPremiumTemplateOverlay(captionToShow, templateId, isSelected, project);
-      return;
-    }
+    layersToRender.forEach(({ item, itemType }, stackIdx) => {
+      const isSelected = !this.isPlaying && this.selectedItemType === itemType && this.selectedItemId === item.id;
+      const targetLayer = (this.personMaskEnabled && item.behindPerson && this.frontOverlayLayer)
+        ? this.overlayLayer
+        : (this.frontOverlayLayer || this.overlayLayer);
 
+      const templateId = itemType === 'caption' && window.templateManager
+        ? window.templateManager.resolveTemplateId(item)
+        : (item.templateId || 'clean_default');
+
+      if (itemType === 'caption' && premiumTemplateIds.includes(templateId)) {
+        const capEl = this.renderPremiumTemplateOverlay(item, templateId, isSelected, project, targetLayer);
+        if (capEl) {
+          capEl.style.zIndex = String(10 + stackIdx);
+          this.renderedLayerRefs.push({ item, itemType, el: capEl, hasTriggeredExit: false });
+          if (isSelected || !this.currentRenderedElement) this.currentRenderedElement = capEl;
+        }
+        return;
+      }
+
+      const capEl = this.renderStandardLayerElement(item, itemType, isSelected, project, targetLayer, stackIdx);
+      if (capEl) {
+        this.renderedLayerRefs.push({ item, itemType, el: capEl, hasTriggeredExit: false });
+        if (isSelected || !this.currentRenderedElement) this.currentRenderedElement = capEl;
+      }
+    });
+  }
+
+  renderStandardLayerElement(item, itemType, isSelected, project, targetLayer, stackIdx = 0) {
     const capEl = document.createElement('div');
-    this.currentRenderedElement = capEl;
-    capEl.className = `interactive-caption ${isSelected ? 'selected' : ''}`;
-    capEl.dataset.captionId = captionToShow.id;
+    capEl.className = `interactive-caption ${itemType === 'text' ? 'has-text-type' : ''} ${isSelected ? 'selected' : ''}`.trim();
+    capEl.dataset.captionId = item.id;
+    capEl.dataset.itemId = item.id;
+    capEl.dataset.itemType = itemType;
+    capEl.style.zIndex = String(10 + stackIdx);
 
     // Position & Transform
-    capEl.style.left = `${captionToShow.x || 50}%`;
-    capEl.style.top = `${captionToShow.y || 78}%`;
-    const rot = captionToShow.rotation || 0;
-    const scale = captionToShow.scale || 1.0;
+    capEl.style.left = `${item.x !== undefined ? item.x : 50}%`;
+    capEl.style.top = `${item.y !== undefined ? item.y : (itemType === 'text' ? 28 : 80)}%`;
+    const rot = item.rotation || 0;
+    const scale = item.scale || 1.0;
     capEl.style.transform = `translate(-50%, -50%) rotate(${rot}deg) scale(${scale})`;
+    if (item.maxWidthPct && Number(item.maxWidthPct) > 0) {
+      capEl.style.maxWidth = `${Number(item.maxWidthPct)}%`;
+      capEl.style.width = 'max-content';
+    }
 
     // Typography
-    capEl.style.fontFamily = captionToShow.fontFamily || "'Plus Jakarta Sans', sans-serif";
-    capEl.style.fontSize = `${captionToShow.fontSize || 28}px`;
-    capEl.style.fontWeight = captionToShow.fontWeight || '800';
-    capEl.style.textTransform = captionToShow.textTransform || 'none';
-    if (captionToShow.letterSpacing) capEl.style.letterSpacing = captionToShow.letterSpacing;
-    if (captionToShow.lineHeight) capEl.style.lineHeight = captionToShow.lineHeight;
-    if (captionToShow.opacity !== undefined) capEl.style.opacity = captionToShow.opacity;
+    capEl.style.fontFamily = item.fontFamily || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif";
+    capEl.style.fontSize = `${item.fontSize || 28}px`;
+    capEl.style.fontWeight = item.fontWeight || '800';
+    capEl.style.fontStyle = item.fontStyle || 'normal';
+    capEl.style.textAlign = item.textAlign || 'center';
+    capEl.style.textTransform = item.textTransform || 'none';
+    if (item.letterSpacing !== undefined && item.letterSpacing !== '') {
+      capEl.style.letterSpacing = typeof item.letterSpacing === 'number' ? `${item.letterSpacing}em` : item.letterSpacing;
+    }
+    if (item.lineHeight) capEl.style.lineHeight = item.lineHeight;
+    if (item.opacity !== undefined) capEl.style.opacity = item.opacity;
 
     // Fill: Gradient or Solid Color
-    if (captionToShow.textGradient) {
-      capEl.style.background = captionToShow.textGradient;
+    if (item.textGradient) {
+      capEl.style.background = item.textGradient;
       capEl.style.webkitBackgroundClip = 'text';
       capEl.style.webkitTextFillColor = 'transparent';
     } else {
       capEl.style.background = 'transparent';
       capEl.style.webkitBackgroundClip = 'unset';
       capEl.style.webkitTextFillColor = 'unset';
-      capEl.style.color = captionToShow.color || '#ffffff';
+      capEl.style.color = item.color || '#ffffff';
     }
 
     // Specular Gleam & Shine FX
-    if (captionToShow.hasShine || captionToShow.animation === 'jitter_shine') {
+    if (item.hasShine || item.animation === 'jitter_shine') {
       capEl.classList.add('caption-jitter-shine');
-    } else if (captionToShow.animation === 'static_shine') {
+    } else if (item.animation === 'static_shine') {
       capEl.classList.add('caption-static-shine');
     }
 
-    // Appearance: Stroke
-    if (captionToShow.strokeWidth > 0) {
-      capEl.style.webkitTextStroke = `${captionToShow.strokeWidth}px ${captionToShow.strokeColor || '#000000'}`;
+    // Appearance: Stroke (respect explicit hasOutline flag)
+    const outlineActive = item.hasOutline !== false && Number(item.strokeWidth || 0) > 0;
+    if (outlineActive) {
+      capEl.style.webkitTextStroke = `${item.strokeWidth}px ${item.strokeColor || '#000000'}`;
+    } else {
+      capEl.style.webkitTextStroke = '';
     }
 
-    // Appearance: 3D Comic Extrusion Depth or Standard Shadow
-    if (captionToShow.has3D) {
-      const depth = captionToShow.threeDDepth || 4;
+    // Appearance: 3D Comic Extrusion Depth or Standard Shadow (respect explicit hasShadow flag)
+    if (item.has3D) {
+      const depth = item.threeDDepth || 4;
       const shadows = [];
       for (let d = 1; d <= depth; d++) {
         shadows.push(`${d}px ${d}px 0 #000000`);
       }
       shadows.push(`${depth + 2}px ${depth + 2}px 14px rgba(0,0,0,0.85)`);
       capEl.style.textShadow = shadows.join(', ');
-    } else if (captionToShow.shadowBlur > 0) {
-      const sx = captionToShow.shadowX || 0;
-      const sy = captionToShow.shadowY !== undefined ? captionToShow.shadowY : 2;
-      capEl.style.textShadow = `${sx}px ${sy}px ${captionToShow.shadowBlur}px ${captionToShow.shadowColor || 'rgba(0,0,0,0.8)'}`;
+    } else if (item.hasShadow !== false && Number(item.shadowBlur || 0) > 0) {
+      const sx = item.shadowX || 0;
+      const sy = item.shadowY !== undefined ? item.shadowY : 2;
+      capEl.style.textShadow = `${sx}px ${sy}px ${item.shadowBlur}px ${item.shadowColor || 'rgba(0,0,0,0.8)'}`;
     } else {
       capEl.style.textShadow = 'none';
     }
 
     // Background Bubble
-    if (captionToShow.hasBubble) {
-      const bOpacity = captionToShow.bubbleOpacity !== undefined ? captionToShow.bubbleOpacity : 0.85;
-      const bColor = captionToShow.bubbleColor || 'rgba(0,0,0,0.7)';
+    if (item.hasBubble) {
+      const bOpacity = item.bubbleOpacity !== undefined ? item.bubbleOpacity : 0.85;
+      const bColor = item.bubbleColor || 'rgba(0,0,0,0.75)';
       capEl.style.background = bColor;
-      if (bOpacity < 1 && bColor.startsWith('#')) {
-        // Convert hex to rgba with opacity
+      if (bColor.startsWith('#') && bColor.length === 7) {
         const r = parseInt(bColor.slice(1, 3), 16);
         const g = parseInt(bColor.slice(3, 5), 16);
         const b = parseInt(bColor.slice(5, 7), 16);
         capEl.style.background = `rgba(${r},${g},${b},${bOpacity})`;
       }
-      capEl.style.borderRadius = `${captionToShow.bubbleRadius || 12}px`;
-      const padX = captionToShow.bubblePadX || 16;
-      const padY = captionToShow.bubblePadY || 8;
+      capEl.style.borderRadius = `${item.bubbleRadius !== undefined ? item.bubbleRadius : 12}px`;
+      const padX = item.bubblePadX !== undefined ? item.bubblePadX : 16;
+      const padY = item.bubblePadY !== undefined ? item.bubblePadY : 8;
       capEl.style.padding = `${padY}px ${padX}px`;
     }
 
     // Text content container
     const textContainer = document.createElement('div');
     textContainer.className = 'caption-text-content';
+    textContainer.style.textAlign = item.textAlign || 'center';
 
-    const displayText = window.transliterationEngine.getCaptionText(captionToShow, project.scriptMode);
-    const useTranslatedWords = (
-      (project.scriptMode === 'english' && captionToShow.textEnglish) ||
-      (project.scriptMode === 'telugu' && captionToShow.textTelugu) ||
-      (project.scriptMode === 'tenglish' && captionToShow.textTenglish && (!captionToShow.words || !captionToShow.words.every(w => w.textTenglish)))
-    );
-
-    if (useTranslatedWords) {
-      const parts = (displayText || '').trim().split(/\s+/).filter(Boolean);
-      const dur = Math.max(0.1, (captionToShow.end || 0) - (captionToShow.start || 0));
-      const perWord = parts.length > 0 ? dur / parts.length : dur;
-      parts.forEach((pt, idx) => {
-        const wStart = (captionToShow.start || 0) + (idx * perWord);
-        const wEnd = (captionToShow.start || 0) + ((idx + 1) * perWord);
-        const span = document.createElement('span');
-        span.className = 'word-span';
-        span.dataset.start = wStart;
-        span.dataset.end = wEnd;
-        span.style.margin = '0 4px';
-        span.style.display = 'inline-block';
-        span.textContent = pt;
-
-        const isWordActive = this.currentTime >= wStart && this.currentTime <= wEnd;
-        this.applyWordHighlight(span, isWordActive, captionToShow);
-        textContainer.appendChild(span);
-      });
-    } else if (captionToShow.words && captionToShow.words.length > 0) {
-      captionToShow.words.forEach(w => {
-        const span = document.createElement('span');
-        span.className = 'word-span';
-        span.dataset.start = w.start !== undefined ? w.start : captionToShow.start;
-        span.dataset.end = w.end !== undefined ? w.end : captionToShow.end;
-        span.style.margin = '0 4px';
-        span.style.display = 'inline-block';
-
-        const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
-        this.applyWordHighlight(span, isWordActive, captionToShow);
-
-        if (project.scriptMode === 'original' || project.scriptMode === 'telugu') {
-          span.textContent = w.textTelugu || w.text || w.word || '';
-        } else if (project.scriptMode === 'english') {
-          span.textContent = w.textEnglish || w.textTenglish || w.text || w.word || '';
-        } else {
-          span.textContent = w.textTenglish || (w.text && !/[a-zA-Z]/.test(w.text) ? window.transliterationEngine.toTenglish(w.text) : (w.text || w.word || ''));
-        }
-        textContainer.appendChild(span);
-      });
+    if (itemType === 'text') {
+      textContainer.textContent = item.text || 'Text Overlay';
     } else {
-      textContainer.textContent = displayText;
+      const displayText = window.transliterationEngine
+        ? window.transliterationEngine.getCaptionText(item, project.scriptMode)
+        : (item.text || '');
+      const useTranslatedWords = (
+        (project.scriptMode === 'english' && item.textEnglish) ||
+        (project.scriptMode === 'telugu' && item.textTelugu) ||
+        (project.scriptMode === 'tenglish' && item.textTenglish && (!item.words || !item.words.every(w => w.textTenglish)))
+      );
+
+      if (useTranslatedWords) {
+        const parts = (displayText || '').trim().split(/\s+/).filter(Boolean);
+        const dur = Math.max(0.1, (item.end || 0) - (item.start || 0));
+        const perWord = parts.length > 0 ? dur / parts.length : dur;
+        parts.forEach((pt, idx) => {
+          const wStart = (item.start || 0) + (idx * perWord);
+          const wEnd = (item.start || 0) + ((idx + 1) * perWord);
+          const span = document.createElement('span');
+          span.className = 'word-span';
+          span.dataset.start = wStart;
+          span.dataset.end = wEnd;
+          span.style.margin = '0 4px';
+          span.style.display = 'inline-block';
+          span.textContent = pt;
+
+          const isWordActive = this.currentTime >= wStart && this.currentTime <= wEnd;
+          this.applyWordHighlight(span, isWordActive, item);
+          textContainer.appendChild(span);
+        });
+      } else if (item.words && item.words.length > 0 && item.animation !== 'none') {
+        item.words.forEach(w => {
+          const span = document.createElement('span');
+          span.className = 'word-span';
+          span.dataset.start = w.start !== undefined ? w.start : item.start;
+          span.dataset.end = w.end !== undefined ? w.end : item.end;
+          span.style.margin = '0 4px';
+          span.style.display = 'inline-block';
+
+          const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
+          this.applyWordHighlight(span, isWordActive, item);
+
+          if (project.scriptMode === 'original' || project.scriptMode === 'telugu') {
+            span.textContent = w.textTelugu || w.text || w.word || '';
+          } else if (project.scriptMode === 'english') {
+            span.textContent = w.textEnglish || w.textTenglish || w.text || w.word || '';
+          } else {
+            span.textContent = w.textTenglish || (w.text && !/[a-zA-Z]/.test(w.text) ? window.transliterationEngine.toTenglish(w.text) : (w.text || w.word || ''));
+          }
+          textContainer.appendChild(span);
+        });
+      } else {
+        textContainer.textContent = displayText;
+      }
     }
+
     capEl.appendChild(textContainer);
 
     // Direct Manipulation Engine: Body Pointer Drag
     capEl.addEventListener('pointerdown', (e) => {
-      // Don't drag if clicking transform handles or delete button
-      if (e.target.classList.contains('transform-handle') ||
-          e.target.classList.contains('handle-rot') ||
-          e.target.classList.contains('delete-handle') ||
-          e.target.isContentEditable) {
+      if (
+        e.target.classList.contains('transform-handle') ||
+        e.target.classList.contains('handle-rot') ||
+        e.target.classList.contains('delete-handle') ||
+        e.target.isContentEditable
+      ) {
         return;
       }
-      this.startPointerManipulation(e, captionToShow.id, 'drag', null, capEl);
+      this.startPointerManipulation(e, item.id, 'drag', null, capEl, itemType);
     });
 
     // Double-click inline text editing
     textContainer.addEventListener('dblclick', (e) => {
       e.stopPropagation();
-      this.startInlineEditing(textContainer, captionToShow, capEl);
+      this.startInlineEditing(textContainer, item, capEl, itemType);
     });
 
-    // If selected, mount CapCut-style 8-point transform handles, rotation handle, and center pivot
     if (isSelected) {
-      this.mountTransformControls(capEl, captionToShow);
+      this.mountTransformControls(capEl, item, itemType);
     }
 
-    this.overlayLayer.appendChild(capEl);
+    targetLayer.appendChild(capEl);
 
     // Entrance Animation (WAAPI)
-    if (this.isPlaying && captionToShow.animation && captionToShow.animation !== 'none' && captionToShow.animation !== 'karaoke') {
-      const ent = GANA_MOTION.getEntrance(captionToShow.animation);
+    if (this.isPlaying && item.animation && item.animation !== 'none' && item.animation !== 'karaoke') {
+      const ent = GANA_MOTION.getEntrance(item.animation);
       if (ent) {
-        capEl.animate(ent.k, { duration: ent.d, easing: ent.e, fill: 'both' });
+        const speed = item.animSpeed || 1.0;
+        capEl.animate(ent.k, { duration: ent.d / speed, easing: ent.e, fill: 'both' });
       }
     }
+
+    return capEl;
   }
 
   /**
    * Render the 5 Official Premium Caption Templates Overlay
    */
-  renderPremiumTemplateOverlay(captionToShow, templateId, isSelected, project) {
+  renderPremiumTemplateOverlay(captionToShow, templateId, isSelected, project, targetLayer = this.overlayLayer) {
     const capEl = document.createElement('div');
     this.currentRenderedElement = capEl;
     capEl.dataset.captionId = captionToShow.id;
@@ -1855,10 +2033,10 @@ class EditorController {
     });
 
     if (isSelected) {
-      this.mountTransformControls(capEl, captionToShow);
+      this.mountTransformControls(capEl, captionToShow, 'caption');
     }
 
-    this.overlayLayer.appendChild(capEl);
+    (targetLayer || this.overlayLayer).appendChild(capEl);
 
     // Entrance animation
     if (this.isPlaying) {
@@ -1868,20 +2046,21 @@ class EditorController {
         capEl.animate(ent.k, { duration: ent.d, easing: ent.e, fill: 'both' });
       }
     }
+    return capEl;
   }
 
   /**
    * Mount 8-point transform handles, rotation handle with stalk, center pivot, and delete badge
    */
-  mountTransformControls(capEl, caption) {
+  mountTransformControls(capEl, caption, itemType = 'caption') {
     // 4 Corner Handles
     const corners = ['nw', 'ne', 'se', 'sw'];
     corners.forEach(pos => {
       const h = document.createElement('div');
       h.className = `transform-handle handle-${pos}`;
-      h.title = `Scale caption (${pos.toUpperCase()})`;
+      h.title = `Scale layer (${pos.toUpperCase()})`;
       h.addEventListener('pointerdown', (e) => {
-        this.startPointerManipulation(e, caption.id, 'scale-corner', pos, capEl);
+        this.startPointerManipulation(e, caption.id, 'scale-corner', pos, capEl, itemType);
       });
       capEl.appendChild(h);
     });
@@ -1893,7 +2072,7 @@ class EditorController {
       h.className = `transform-handle handle-${pos}`;
       h.title = `Adjust dimension (${pos.toUpperCase()})`;
       h.addEventListener('pointerdown', (e) => {
-        this.startPointerManipulation(e, caption.id, 'scale-edge', pos, capEl);
+        this.startPointerManipulation(e, caption.id, 'scale-edge', pos, capEl, itemType);
       });
       capEl.appendChild(h);
     });
@@ -1901,9 +2080,9 @@ class EditorController {
     // Rotation Handle with Stalk
     const rotHandle = document.createElement('div');
     rotHandle.className = 'handle-rot';
-    rotHandle.title = 'Drag to rotate caption (Snap to 0° near center)';
+    rotHandle.title = 'Drag to rotate (Snap near 0°/90°)';
     rotHandle.addEventListener('pointerdown', (e) => {
-      this.startPointerManipulation(e, caption.id, 'rotate', 'rot', capEl);
+      this.startPointerManipulation(e, caption.id, 'rotate', 'rot', capEl, itemType);
     });
     capEl.appendChild(rotHandle);
 
@@ -1916,10 +2095,11 @@ class EditorController {
     const deleteBtn = document.createElement('div');
     deleteBtn.className = 'delete-handle';
     deleteBtn.innerHTML = '✕';
-    deleteBtn.title = 'Delete caption';
+    deleteBtn.title = itemType === 'text' ? 'Delete text overlay' : 'Delete caption';
     deleteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.deleteCaption(caption.id);
+      if (itemType === 'text') this.deleteTextLayer(caption.id);
+      else this.deleteCaption(caption.id);
     });
     capEl.appendChild(deleteBtn);
 
@@ -1962,38 +2142,40 @@ class EditorController {
 
     toolbar.querySelector('[data-cft="split"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.splitActiveCaptionAtPlayhead();
+      this.splitSelectedAtPlayhead();
     });
 
     toolbar.querySelector('[data-cft="delete"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.deleteCaption(caption.id);
+      if (itemType === 'text') this.deleteTextLayer(caption.id);
+      else this.deleteCaption(caption.id);
     });
 
     capEl.appendChild(toolbar);
   }
 
   /**
-   * Apply a style preset directly to selected caption (or all captions if none selected)
+   * Apply a style preset directly to selected item (caption OR text overlay), or all captions if none selected
    */
   applyCaptionPreset(styleObj, toastMsg) {
     const project = window.appStore.currentProject;
-    if (!project || !project.captions) return;
+    if (!project) return;
 
-    if (this.selectedCaptionId) {
-      const caption = project.captions.find(c => c.id === this.selectedCaptionId);
-      if (caption) {
-        Object.assign(caption, styleObj);
-        window.appStore.updateCurrentProject({ captions: project.captions });
-        this.currentRenderedCaptionId = null;
-        this.renderCaptionOverlay();
-        this.syncInspectorValues();
-        this.renderSidebarList();
-        if (toastMsg) window.showToast(toastMsg);
-      }
-    } else {
+    const sel = this.getSelectedItem();
+    if (sel) {
+      Object.assign(sel.item, styleObj);
+      window.appStore.updateCurrentProject({ [sel.listKey]: project[sel.listKey] });
+      this.renderedLayerSignature = null;
+      this.currentRenderedCaptionId = null;
+      this.renderCaptionOverlay();
+      this.syncInspectorValues();
+      this.renderSidebarList();
+      this.renderTextLayersList();
+      if (toastMsg) window.showToast(toastMsg);
+    } else if (project.captions) {
       project.captions.forEach(c => Object.assign(c, styleObj));
       window.appStore.updateCurrentProject({ captions: project.captions });
+      this.renderedLayerSignature = null;
       this.currentRenderedCaptionId = null;
       this.renderCaptionOverlay();
       this.renderSidebarList();
@@ -2081,49 +2263,54 @@ class EditorController {
    * High-Performance Pointer Manipulation Engine
    * Utilizes setPointerCapture, rAF-isolated style updates, and single-history commit
    */
-  startPointerManipulation(e, captionId, mode, handleType, capEl) {
+  startPointerManipulation(e, itemId, mode, handleType, capEl, itemType = 'caption') {
     e.stopPropagation();
     e.preventDefault();
 
     if (this.activePointerId !== null) return;
-    this.selectCaption(captionId);
+    this.selectItem(itemType, itemId);
 
     const project = window.appStore.currentProject;
-    const caption = project.captions.find(c => c.id === captionId);
-    if (!caption) return;
+    if (!project) return;
+    const listKey = itemType === 'text' ? 'textLayers' : 'captions';
+    const item = (project[listKey] || []).find(c => c.id === itemId);
+    if (!item) return;
 
     const frameRect = this.previewFrame.getBoundingClientRect();
     const capRect = capEl.getBoundingClientRect();
 
-    // Center coordinate in screen space
     const centerX = capRect.left + capRect.width / 2;
     const centerY = capRect.top + capRect.height / 2;
 
     this.activePointerId = e.pointerId;
-    e.target.setPointerCapture(e.pointerId);
+    try {
+      e.target.setPointerCapture(e.pointerId);
+    } catch (_) {}
 
     this.manipulationState = {
       pointerId: e.pointerId,
       targetEl: e.target,
       capEl,
-      captionId,
+      itemId,
+      itemType,
+      listKey,
       mode,
       handleType,
       startX: e.clientX,
       startY: e.clientY,
-      initialX: caption.x !== undefined ? caption.x : 50,
-      initialY: caption.y !== undefined ? caption.y : 78,
-      initialScale: caption.scale || 1.0,
-      initialRotation: caption.rotation || 0,
-      initialFontSize: caption.fontSize || 28,
+      initialX: item.x !== undefined ? item.x : 50,
+      initialY: item.y !== undefined ? item.y : (itemType === 'text' ? 28 : 80),
+      initialScale: item.scale || 1.0,
+      initialRotation: item.rotation || 0,
+      initialFontSize: item.fontSize || 28,
       frameWidth: frameRect.width,
       frameHeight: frameRect.height,
       centerX,
       centerY,
-      currentX: caption.x !== undefined ? caption.x : 50,
-      currentY: caption.y !== undefined ? caption.y : 78,
-      currentScale: caption.scale || 1.0,
-      currentRotation: caption.rotation || 0
+      currentX: item.x !== undefined ? item.x : 50,
+      currentY: item.y !== undefined ? item.y : (itemType === 'text' ? 28 : 80),
+      currentScale: item.scale || 1.0,
+      currentRotation: item.rotation || 0
     };
 
     const onPointerMove = (moveEvent) => {
@@ -2233,12 +2420,12 @@ class EditorController {
       if (!finalState) return;
 
       // Commit finalized values to store (creates exactly 1 undo entry)
-      caption.x = finalState.currentX;
-      caption.y = finalState.currentY;
-      caption.scale = finalState.currentScale;
-      caption.rotation = finalState.currentRotation;
+      item.x = finalState.currentX;
+      item.y = finalState.currentY;
+      item.scale = finalState.currentScale;
+      item.rotation = finalState.currentRotation;
 
-      window.appStore.updateCurrentProject({ captions: project.captions });
+      window.appStore.updateCurrentProject({ [finalState.listKey]: project[finalState.listKey] });
       this.syncInspectorValues();
     };
 
@@ -2279,13 +2466,12 @@ class EditorController {
   }
 
   /**
-   * Inline Double-Click Text Editing
+   * Inline Double-Click Text Editing (Captions + Independent Text Overlays)
    */
-  startInlineEditing(textContainer, caption, capEl) {
+  startInlineEditing(textContainer, item, capEl, itemType = 'caption') {
     textContainer.contentEditable = 'true';
     capEl.classList.add('inline-editing');
 
-    // Select text content
     const range = document.createRange();
     range.selectNodeContents(textContainer);
     const sel = window.getSelection();
@@ -2302,12 +2488,20 @@ class EditorController {
 
       const newText = textContainer.textContent.trim();
       if (newText) {
-        this.applyEditedCaptionText(caption, newText, project.scriptMode);
-        window.appStore.updateCurrentProject({ captions: project.captions });
-        this.renderSidebarList();
+        if (itemType === 'text') {
+          item.text = newText;
+          window.appStore.updateCurrentProject({ textLayers: project.textLayers || [] });
+          this.renderTextLayersList();
+        } else {
+          this.applyEditedCaptionText(item, newText, project.scriptMode);
+          window.appStore.updateCurrentProject({ captions: project.captions });
+          this.renderSidebarList();
+        }
         if (window.timelineController) window.timelineController.render();
       }
+      this.renderedLayerSignature = null;
       this.renderCaptionOverlay();
+      this.syncInspectorValues();
     };
 
     textContainer.addEventListener('blur', commitText, { once: true });
@@ -2318,85 +2512,304 @@ class EditorController {
       }
       if (e.key === 'Escape') {
         e.preventDefault();
+        this.renderedLayerSignature = null;
         this.renderCaptionOverlay();
       }
     });
   }
 
   /**
-   * Split active caption at current playhead position (Shortcut: S)
+   * Add an independent Text Overlay layer (`project.textLayers`) — never stored as a caption
    */
-  splitActiveCaptionAtPlayhead() {
+  addTextLayer(options = {}) {
     const project = window.appStore.currentProject;
-    if (!project || !project.captions) return;
+    if (!project) return null;
 
-    // Find caption spanning current playhead
-    const target = project.captions.find(c => this.currentTime > c.start + 0.15 && this.currentTime < c.end - 0.15);
-    if (!target) {
-      window.showToast('Position playhead inside a caption block to split (Shortcut: S)', 'info');
-      return;
-    }
+    if (!Array.isArray(project.textLayers)) project.textLayers = [];
+    const tracks = Array.isArray(project.captionTracks) ? project.captionTracks : [];
+    const textTracks = tracks.filter(t => t.kind === 'text');
+    const targetTrackId = options.trackId || (textTracks[0]?.id || 'T1');
+    const totalDur = Math.max(2, Number(project.duration) || 10);
+    const startVal = Number(Math.max(0, options.start !== undefined ? options.start : this.currentTime).toFixed(2));
+    const endVal = Number(Math.min(totalDur, Math.max(startVal + 0.5, startVal + (Number(options.duration) || 3.0))).toFixed(2));
+    const maxZ = project.textLayers.reduce((m, t) => Math.max(m, Number(t.zOrder) || 1), 0);
 
-    const splitTime = Number(this.currentTime.toFixed(2));
-    const originalEnd = target.end;
+    const kind = options.presetKind || 'text';
+    const cleanTpl = window.templateManager?.getCleanDefaultTemplate
+      ? window.templateManager.getCleanDefaultTemplate()
+      : null;
 
-    // First half keeps target
-    target.end = splitTime;
-
-    // Second half gets clone of style & attributes
-    const clone = {
-      ...JSON.parse(JSON.stringify(target)),
-      id: `c_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-      start: splitTime,
-      end: originalEnd
+    const baseLayer = {
+      id: `txt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      trackId: targetTrackId,
+      layerType: 'text',
+      presetKind: kind,
+      zOrder: maxZ + 1,
+      start: startVal,
+      end: endVal,
+      text: options.text || (kind === 'headline' ? 'HOOK HEADLINE' : kind === 'subtitle' ? 'Secondary context line' : kind === 'burst' ? 'BOOM!' : 'New Text Overlay'),
+      x: options.x !== undefined ? options.x : 50,
+      y: options.y !== undefined ? options.y : (kind === 'headline' ? 24 : kind === 'subtitle' ? 78 : 50),
+      maxWidthPct: options.maxWidthPct !== undefined ? options.maxWidthPct : 82,
+      scale: options.scale !== undefined ? options.scale : 1.0,
+      rotation: options.rotation !== undefined ? options.rotation : 0,
+      opacity: options.opacity !== undefined ? options.opacity : 1,
+      fontFamily: options.fontFamily || cleanTpl?.fontFamily || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+      fontSize: options.fontSize !== undefined ? options.fontSize : (kind === 'headline' ? 44 : kind === 'burst' ? 42 : 28),
+      fontWeight: options.fontWeight || (kind === 'subtitle' ? '700' : '800'),
+      fontStyle: options.fontStyle || 'normal',
+      textAlign: options.textAlign || 'center',
+      color: options.color || (kind === 'burst' ? '#ffe600' : '#ffffff'),
+      hasOutline: options.hasOutline !== undefined ? options.hasOutline : true,
+      strokeColor: options.strokeColor || '#000000',
+      strokeWidth: options.strokeWidth !== undefined ? options.strokeWidth : (kind === 'subtitle' ? 0 : 2.5),
+      hasShadow: options.hasShadow !== undefined ? options.hasShadow : true,
+      shadowBlur: options.shadowBlur !== undefined ? options.shadowBlur : 10,
+      shadowColor: options.shadowColor || 'rgba(0,0,0,0.85)',
+      shadowX: options.shadowX !== undefined ? options.shadowX : 0,
+      shadowY: options.shadowY !== undefined ? options.shadowY : 3,
+      hasBubble: options.hasBubble !== undefined ? options.hasBubble : (kind === 'subtitle'),
+      bubbleColor: options.bubbleColor || '#000000',
+      bubbleOpacity: options.bubbleOpacity !== undefined ? options.bubbleOpacity : 0.78,
+      bubbleRadius: options.bubbleRadius !== undefined ? options.bubbleRadius : 12,
+      bubblePadX: options.bubblePadX !== undefined ? options.bubblePadX : 16,
+      bubblePadY: options.bubblePadY !== undefined ? options.bubblePadY : 8,
+      animation: options.animation || 'none',
+      exitAnimation: options.exitAnimation || 'none',
+      animSpeed: options.animSpeed || 1.0,
+      behindPerson: options.behindPerson !== undefined ? Boolean(options.behindPerson) : false,
+      templateId: options.templateId || 'clean_default'
     };
 
-    // Split words proportionally
-    if (target.words && target.words.length > 0) {
-      const wordsA = target.words.filter(w => w.end <= splitTime);
-      const wordsB = target.words.filter(w => w.start >= splitTime);
-
-      target.words = wordsA;
-      clone.words = wordsB;
-    }
-
-    const updated = [...project.captions, clone].sort((a, b) => a.start - b.start);
-    window.appStore.updateCurrentProject({ captions: updated });
-    this.selectCaption(clone.id);
-    this.renderSidebarList();
-    if (window.timelineController) window.timelineController.render();
-    window.showToast('Caption split at playhead ✂️');
+    const nextTextLayers = [...project.textLayers, baseLayer].sort((a, b) => a.start - b.start);
+    window.appStore.updateCurrentProject({ textLayers: nextTextLayers });
+    this.selectItem('text', baseLayer.id);
+    window.showToast(`Added ${kind} text layer on ${targetTrackId} ✨`);
+    return baseLayer;
   }
 
   /**
-   * Keyboard arrow nudge selected caption position
+   * Split ANY timeline item (caption OR text overlay) cleanly at `splitTime`
    */
-  nudgeSelectedCaption(dx, dy) {
+  splitItemAtTime(itemType, itemId, splitTime) {
     const project = window.appStore.currentProject;
-    if (!project || !this.selectedCaptionId) return;
+    if (!project) return false;
 
-    const caption = project.captions.find(c => c.id === this.selectedCaptionId);
-    if (!caption) return;
+    const listKey = itemType === 'text' ? 'textLayers' : 'captions';
+    const list = project[listKey] || [];
+    const target = list.find(i => i.id === itemId);
+    if (!target) return false;
 
-    caption.x = Math.max(5, Math.min(95, (caption.x !== undefined ? caption.x : 50) + dx));
-    caption.y = Math.max(5, Math.min(95, (caption.y !== undefined ? caption.y : 78) + dy));
+    const t = Number(Number(splitTime).toFixed(2));
+    if (!(t > target.start + 0.12 && t < target.end - 0.12)) {
+      window.showToast('Place the cut inside the clip (at least 0.12s from edges)', 'info');
+      return false;
+    }
 
-    window.appStore.updateCurrentProject({ captions: project.captions });
+    const originalEnd = target.end;
+    target.end = t;
+
+    const clone = {
+      ...JSON.parse(JSON.stringify(target)),
+      id: `${itemType === 'text' ? 'txt' : 'c'}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      start: t,
+      end: originalEnd
+    };
+
+    if (itemType === 'caption' && Array.isArray(target.words) && target.words.length > 0) {
+      target.words = target.words.filter(w => (w.end !== undefined ? w.end : w.start) <= t + 0.04);
+      clone.words = clone.words.filter(w => (w.start !== undefined ? w.start : 0) >= t - 0.04);
+    }
+
+    const updated = [...list, clone].sort((a, b) => a.start - b.start);
+    window.appStore.updateCurrentProject({ [listKey]: updated });
+    this.selectItem(itemType, clone.id);
+    window.showToast(`${itemType === 'text' ? 'Text overlay' : 'Caption'} split at ${t.toFixed(2)}s ✂️`);
+    return true;
+  }
+
+  /**
+   * Split currently selected item (or active item under playhead) at playhead (Shortcut: S)
+   */
+  splitSelectedAtPlayhead() {
+    const project = window.appStore.currentProject;
+    if (!project) return false;
+
+    const t = Number(this.currentTime.toFixed(2));
+    const sel = this.getSelectedItem();
+    if (sel && t > sel.item.start + 0.12 && t < sel.item.end - 0.12) {
+      return this.splitItemAtTime(sel.itemType, sel.item.id, t);
+    }
+
+    const activeCap = (project.captions || []).find(c => t > c.start + 0.12 && t < c.end - 0.12);
+    if (activeCap) {
+      return this.splitItemAtTime('caption', activeCap.id, t);
+    }
+
+    const activeTxt = (project.textLayers || []).find(tx => t > tx.start + 0.12 && t < tx.end - 0.12);
+    if (activeTxt) {
+      return this.splitItemAtTime('text', activeTxt.id, t);
+    }
+
+    window.showToast('Position playhead inside a caption or text clip to split (S)', 'info');
+    return false;
+  }
+
+  splitActiveCaptionAtPlayhead() {
+    return this.splitSelectedAtPlayhead();
+  }
+
+  duplicateSelectedItem() {
+    const project = window.appStore.currentProject;
+    const sel = this.getSelectedItem();
+    if (!project || !sel) {
+      window.showToast('Select a caption or text overlay to duplicate', 'info');
+      return null;
+    }
+
+    const dur = Math.max(0.25, sel.item.end - sel.item.start);
+    const totalDur = Math.max(dur, Number(project.duration) || (sel.item.end + dur));
+    const nextStart = Number(Math.min(Math.max(0, totalDur - dur), sel.item.end + 0.05).toFixed(2));
+    const nextEnd = Number(Math.min(totalDur + dur, nextStart + dur).toFixed(2));
+
+    const clone = {
+      ...JSON.parse(JSON.stringify(sel.item)),
+      id: `${sel.itemType === 'text' ? 'txt' : 'c'}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      start: nextStart,
+      end: nextEnd
+    };
+
+    const delta = nextStart - sel.item.start;
+    if (Array.isArray(clone.words)) {
+      clone.words = clone.words.map(w => ({
+        ...w,
+        start: Number(((w.start || 0) + delta).toFixed(2)),
+        end: Number(((w.end || 0) + delta).toFixed(2))
+      }));
+    }
+
+    const updated = [...(project[sel.listKey] || []), clone].sort((a, b) => a.start - b.start);
+    window.appStore.updateCurrentProject({ [sel.listKey]: updated });
+    this.selectItem(sel.itemType, clone.id);
+    window.showToast('Duplicated selected clip 📋');
+    return clone;
+  }
+
+  nudgeSelectedItem(dx, dy) {
+    const project = window.appStore.currentProject;
+    const sel = this.getSelectedItem();
+    if (!project || !sel) return;
+
+    sel.item.x = Math.max(5, Math.min(95, (sel.item.x !== undefined ? sel.item.x : 50) + dx));
+    sel.item.y = Math.max(5, Math.min(95, (sel.item.y !== undefined ? sel.item.y : 78) + dy));
+
+    window.appStore.updateCurrentProject({ [sel.listKey]: project[sel.listKey] });
+    this.renderedLayerSignature = null;
     this.renderCaptionOverlay();
     this.syncInspectorValues();
+  }
+
+  nudgeSelectedCaption(dx, dy) {
+    this.nudgeSelectedItem(dx, dy);
   }
 
   deleteCaption(captionId) {
     const project = window.appStore.currentProject;
     if (!project) return;
-    const newCaptions = project.captions.filter(c => c.id !== captionId);
+    const newCaptions = (project.captions || []).filter(c => c.id !== captionId);
     window.appStore.updateCurrentProject({ captions: newCaptions });
-    this.selectCaption(null);
-    this.renderSidebarList();
-    if (window.timelineController) {
-      window.timelineController.render();
-    }
+    this.selectItem(null, null);
     window.showToast('Caption deleted (Undo available)');
+  }
+
+  deleteTextLayer(layerId) {
+    const project = window.appStore.currentProject;
+    if (!project) return;
+    const newLayers = (project.textLayers || []).filter(t => t.id !== layerId);
+    window.appStore.updateCurrentProject({ textLayers: newLayers });
+    this.selectItem(null, null);
+    window.showToast('Text overlay deleted (Undo available)');
+  }
+
+  deleteSelectedItem() {
+    const sel = this.getSelectedItem();
+    if (!sel) return;
+    if (sel.itemType === 'text') this.deleteTextLayer(sel.item.id);
+    else this.deleteCaption(sel.item.id);
+  }
+
+  rippleDeleteSelectedItem() {
+    const project = window.appStore.currentProject;
+    const sel = this.getSelectedItem();
+    if (!project || !sel) return;
+
+    const trackId = sel.item.trackId || (sel.itemType === 'text' ? 'T1' : 'C1');
+    const removedStart = sel.item.start;
+    const removedDur = Math.max(0.1, sel.item.end - sel.item.start);
+
+    const remaining = (project[sel.listKey] || [])
+      .filter(i => i.id !== sel.item.id)
+      .map(i => {
+        const itemTrack = i.trackId || (sel.itemType === 'text' ? 'T1' : 'C1');
+        if (itemTrack === trackId && i.start >= removedStart) {
+          const shiftedStart = Number(Math.max(0, i.start - removedDur).toFixed(2));
+          const shiftedEnd = Number(Math.max(shiftedStart + 0.1, i.end - removedDur).toFixed(2));
+          const updated = { ...i, start: shiftedStart, end: shiftedEnd };
+          if (Array.isArray(updated.words)) {
+            updated.words = updated.words.map(w => ({
+              ...w,
+              start: Number(Math.max(0, (w.start || 0) - removedDur).toFixed(2)),
+              end: Number(Math.max(0, (w.end || 0) - removedDur).toFixed(2))
+            }));
+          }
+          return updated;
+        }
+        return i;
+      });
+
+    window.appStore.updateCurrentProject({ [sel.listKey]: remaining });
+    this.selectItem(null, null);
+    window.showToast(`Ripple deleted & closed ${removedDur.toFixed(2)}s gap on ${trackId}`);
+  }
+
+  renderTextLayersList() {
+    const listEl = document.getElementById('sidebarTextLayersList');
+    if (!listEl) return;
+    const project = window.appStore.currentProject;
+    const layers = project?.textLayers || [];
+
+    listEl.innerHTML = '';
+    if (layers.length === 0) {
+      listEl.innerHTML = '<div style="font-size:0.78rem; color:var(--text-muted); padding: 10px 4px; text-align:center;">No independent text overlays yet. Use + Add Text on the timeline or presets above.</div>';
+      return;
+    }
+
+    layers.forEach((layer) => {
+      const card = document.createElement('div');
+      const isSelected = this.selectedItemType === 'text' && this.selectedItemId === layer.id;
+      card.className = `caption-card-item ${isSelected ? 'selected' : ''}`;
+      card.dataset.textLayerId = layer.id;
+
+      const header = document.createElement('div');
+      header.className = 'caption-card-time';
+      header.innerHTML = `<span>[${layer.trackId || 'T1'}] ${Number(layer.start || 0).toFixed(1)}s - ${Number(layer.end || 0).toFixed(1)}s</span> <span style="cursor:pointer;" title="Delete Text Layer">✕</span>`;
+      header.querySelector('span:last-child').addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.deleteTextLayer(layer.id);
+      });
+
+      const body = document.createElement('div');
+      body.className = 'caption-card-text';
+      body.textContent = layer.text || 'Text Overlay';
+
+      card.appendChild(header);
+      card.appendChild(body);
+      card.addEventListener('click', () => {
+        this.selectItem('text', layer.id);
+        this.seek(layer.start);
+      });
+      listEl.appendChild(card);
+    });
   }
 
   addCaptionAtCurrentTime() {
@@ -2428,11 +2841,7 @@ class EditorController {
 
     const updated = [...project.captions, newCap].sort((a, b) => a.start - b.start);
     window.appStore.updateCurrentProject({ captions: updated });
-    this.selectCaption(newCap.id);
-    this.renderSidebarList();
-    if (window.timelineController) {
-      window.timelineController.render();
-    }
+    this.selectItem('caption', newCap.id);
     window.showToast('Added new caption segment ✨');
   }
 
@@ -2543,23 +2952,73 @@ class EditorController {
   }
 
   /**
-   * Inspector Controls Synchronization
+   * Inspector Controls Synchronization (Context-Sensitive for Captions & Text Overlays)
    */
   initInspectorListeners() {
-    const onStyleChange = (key, value) => {
+    const onStyleChange = (key, value, options = {}) => {
       const project = window.appStore.currentProject;
-      if (!project || !this.selectedCaptionId) return;
+      const sel = this.getSelectedItem();
+      if (!project || !sel) return;
 
-      const caption = project.captions.find(c => c.id === this.selectedCaptionId);
-      if (caption) {
-        caption[key] = value;
-        window.appStore.updateCurrentProject({ captions: project.captions });
-        this.currentRenderedCaptionId = null;
-        this.renderCaptionOverlay();
+      sel.item[key] = value;
+      window.appStore.updateCurrentProject({ [sel.listKey]: project[sel.listKey] }, options.commit !== false);
+      this.renderedLayerSignature = null;
+      this.currentRenderedCaptionId = null;
+      this.renderCaptionOverlay();
+      if (options.refreshLists) {
+        this.renderSidebarList();
+        this.renderTextLayersList();
+        window.timelineController?.render?.();
       }
     };
 
-    // Transform Tab Listeners
+    // Basic & Timing Listeners
+    document.getElementById('inspBasicTextInput')?.addEventListener('input', (e) => {
+      const project = window.appStore.currentProject;
+      const sel = this.getSelectedItem();
+      if (!project || !sel) return;
+      const val = e.target.value;
+      if (sel.itemType === 'text') {
+        sel.item.text = val;
+        window.appStore.updateCurrentProject({ textLayers: project.textLayers }, false);
+        this.renderTextLayersList();
+      } else {
+        this.applyEditedCaptionText(sel.item, val, project.scriptMode);
+        window.appStore.updateCurrentProject({ captions: project.captions }, false);
+        this.renderSidebarList();
+      }
+      this.renderedLayerSignature = null;
+      this.renderCaptionOverlay();
+      window.timelineController?.render?.();
+    });
+
+    document.getElementById('inspBasicStartInput')?.addEventListener('change', (e) => {
+      const sel = this.getSelectedItem();
+      if (!sel) return;
+      const nextStart = Math.max(0, Number(e.target.value) || 0);
+      if (nextStart >= sel.item.end - 0.15) {
+        e.target.value = sel.item.start;
+        return;
+      }
+      onStyleChange('start', Number(nextStart.toFixed(2)), { refreshLists: true });
+    });
+
+    document.getElementById('inspBasicEndInput')?.addEventListener('change', (e) => {
+      const sel = this.getSelectedItem();
+      if (!sel) return;
+      const nextEnd = Math.max(sel.item.start + 0.15, Number(e.target.value) || sel.item.start + 0.25);
+      onStyleChange('end', Number(nextEnd.toFixed(2)), { refreshLists: true });
+    });
+
+    document.getElementById('inspBasicTrackSelect')?.addEventListener('change', (e) => {
+      onStyleChange('trackId', e.target.value, { refreshLists: true });
+    });
+
+    document.getElementById('capBehindPersonInput')?.addEventListener('change', (e) => {
+      onStyleChange('behindPerson', Boolean(e.target.checked));
+    });
+
+    // Transform & Position Listeners
     document.getElementById('posXInput')?.addEventListener('input', (e) => {
       onStyleChange('x', Number(e.target.value));
     });
@@ -2617,6 +3076,26 @@ class EditorController {
     document.getElementById('fontFamilySelect')?.addEventListener('change', (e) => onStyleChange('fontFamily', e.target.value));
 
     document.getElementById('fontWeightSelect')?.addEventListener('change', (e) => onStyleChange('fontWeight', e.target.value));
+
+    document.getElementById('fontItalicToggle')?.addEventListener('change', (e) => {
+      onStyleChange('fontStyle', e.target.checked ? 'italic' : 'normal');
+    });
+
+    document.querySelectorAll('[data-text-align]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-text-align]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        onStyleChange('textAlign', btn.dataset.textAlign || 'center');
+      });
+    });
+
+    document.getElementById('outlineEnableToggle')?.addEventListener('change', (e) => {
+      onStyleChange('hasOutline', Boolean(e.target.checked));
+    });
+
+    document.getElementById('shadowEnableToggle')?.addEventListener('change', (e) => {
+      onStyleChange('hasShadow', Boolean(e.target.checked));
+    });
 
     document.getElementById('textTransformSelect')?.addEventListener('change', (e) => onStyleChange('textTransform', e.target.value));
 
@@ -2770,15 +3249,13 @@ class EditorController {
 
     // Preview Entrance Animation Button
     document.getElementById('previewEntranceBtn')?.addEventListener('click', () => {
-      if (!this.currentRenderedElement) return;
-      const project = window.appStore.currentProject;
-      if (!project || !this.selectedCaptionId) return;
-      const caption = project.captions.find(c => c.id === this.selectedCaptionId);
-      if (!caption) return;
+      const sel = this.getSelectedItem();
+      if (!this.currentRenderedElement || !sel) return;
+      const caption = sel.item;
 
       const ent = GANA_MOTION.getEntrance(caption.animation || 'ovpsr');
       if (ent) {
-        this.currentRenderedCaptionId = null;
+        this.renderedLayerSignature = null;
         this.renderCaptionOverlay();
         setTimeout(() => {
           if (this.currentRenderedElement) {
@@ -2795,11 +3272,9 @@ class EditorController {
 
     // Preview Exit Animation Button
     document.getElementById('previewExitBtn')?.addEventListener('click', () => {
-      if (!this.currentRenderedElement) return;
-      const project = window.appStore.currentProject;
-      if (!project || !this.selectedCaptionId) return;
-      const caption = project.captions.find(c => c.id === this.selectedCaptionId);
-      if (!caption) return;
+      const sel = this.getSelectedItem();
+      if (!this.currentRenderedElement || !sel) return;
+      const caption = sel.item;
 
       const ext = GANA_MOTION.getExit(caption.exitAnimation || 'blurfade');
       if (ext) {
@@ -2810,7 +3285,7 @@ class EditorController {
           fill: 'forwards'
         });
         anim.onfinish = () => {
-          this.currentRenderedCaptionId = null;
+          this.renderedLayerSignature = null;
           this.renderCaptionOverlay();
         };
       }
@@ -2853,32 +3328,34 @@ class EditorController {
       onStyleChange('bubblePadY', val);
     });
 
-    // Apply to All Button
+    // Apply to All Button (applies style across all items of same type)
     document.getElementById('applyAllBtn')?.addEventListener('click', () => {
       const project = window.appStore.currentProject;
-      if (!project || !this.selectedCaptionId) return;
-      const selected = project.captions.find(c => c.id === this.selectedCaptionId);
-      if (!selected) return;
+      const sel = this.getSelectedItem();
+      if (!project || !sel) return;
+      const selected = sel.item;
 
       const styleKeys = [
-        'fontFamily', 'fontSize', 'fontWeight', 'color', 'highlightColor',
-        'strokeColor', 'strokeWidth', 'shadowBlur', 'shadowColor', 'shadowX', 'shadowY',
+        'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'textAlign',
+        'color', 'highlightColor', 'hasOutline', 'strokeColor', 'strokeWidth',
+        'hasShadow', 'shadowBlur', 'shadowColor', 'shadowX', 'shadowY',
         'hasBubble', 'bubbleColor', 'bubbleRadius', 'bubbleOpacity', 'bubblePadX', 'bubblePadY',
         'animation', 'exitAnimation', 'animSpeed',
         'textTransform', 'letterSpacing', 'lineHeight', 'opacity',
-        'y', 'scale', 'rotation'
+        'y', 'scale', 'rotation', 'behindPerson'
       ];
 
-      project.captions.forEach(c => {
+      (project[sel.listKey] || []).forEach(c => {
         styleKeys.forEach(key => {
           if (selected[key] !== undefined) c[key] = selected[key];
         });
       });
 
-      window.appStore.updateCurrentProject({ captions: project.captions });
+      window.appStore.updateCurrentProject({ [sel.listKey]: project[sel.listKey] });
+      this.renderedLayerSignature = null;
       this.currentRenderedCaptionId = null;
       this.renderCaptionOverlay();
-      window.showToast('Applied styling to all captions! ✨');
+      window.showToast(`Applied styling to all ${sel.itemType === 'text' ? 'text overlays' : 'captions'}! ✨`);
     });
 
     // Caption Show Options: One-Click Preset Listeners (Sidebar Effects & Right Inspector)
@@ -2957,10 +3434,23 @@ class EditorController {
 
   syncInspectorValues() {
     const project = window.appStore.currentProject;
-    if (!project || !this.selectedCaptionId) return;
+    const emptyEl = document.getElementById('inspectorEmptyState');
+    const bodyEl = document.getElementById('inspectorAccordionBody');
+    const badgeEl = document.getElementById('inspectorTargetBadge');
+    const sel = this.getSelectedItem();
 
-    const caption = project.captions.find(c => c.id === this.selectedCaptionId);
-    if (!caption) return;
+    if (!project || !sel) {
+      if (emptyEl) emptyEl.style.display = 'block';
+      if (bodyEl) bodyEl.style.display = 'none';
+      if (badgeEl) badgeEl.textContent = 'No Selection';
+      return;
+    }
+
+    if (emptyEl) emptyEl.style.display = 'none';
+    if (bodyEl) bodyEl.style.display = 'block';
+    if (badgeEl) badgeEl.textContent = sel.itemType === 'text' ? 'Text Overlay' : 'Caption Layer';
+
+    const caption = sel.item;
 
     const setVal = (id, val) => {
       const el = document.getElementById(id);
@@ -2972,9 +3462,35 @@ class EditorController {
       if (el) el.textContent = text;
     };
 
-    // Transform Tab
+    // Basic & Timing Section
+    const displayBasicText = sel.itemType === 'text'
+      ? (caption.text || '')
+      : (window.transliterationEngine ? window.transliterationEngine.getCaptionText(caption, project.scriptMode) : (caption.text || ''));
+    setVal('inspBasicTextInput', displayBasicText);
+    setVal('inspBasicStartInput', Number(caption.start || 0).toFixed(2));
+    setVal('inspBasicEndInput', Number(caption.end || 0).toFixed(2));
+
+    const trackSel = document.getElementById('inspBasicTrackSelect');
+    if (trackSel && Array.isArray(project.captionTracks)) {
+      const compatibleTracks = project.captionTracks.filter(t =>
+        sel.itemType === 'text' ? t.kind === 'text' : t.kind === 'caption'
+      );
+      trackSel.innerHTML = '';
+      compatibleTracks.forEach(tr => {
+        const opt = document.createElement('option');
+        opt.value = tr.id;
+        opt.textContent = tr.name || tr.id;
+        trackSel.appendChild(opt);
+      });
+      trackSel.value = caption.trackId || (sel.itemType === 'text' ? 'T1' : 'C1');
+    }
+
+    const behindChk = document.getElementById('capBehindPersonInput');
+    if (behindChk) behindChk.checked = caption.behindPerson !== false;
+
+    // Transform Section
     setVal('posXInput', caption.x !== undefined ? Math.round(caption.x) : 50);
-    setVal('posYInput', caption.y !== undefined ? Math.round(caption.y) : 78);
+    setVal('posYInput', caption.y !== undefined ? Math.round(caption.y) : (sel.itemType === 'text' ? 28 : 80));
     setVal('scaleInput', caption.scale || 1.0);
     setLabel('scaleValueLabel', `${(caption.scale || 1.0).toFixed(2)}x`);
     setVal('rotationInput', caption.rotation || 0);
@@ -2984,11 +3500,17 @@ class EditorController {
     setVal('opacityInput', opacityPct);
     setLabel('opacityValueLabel', `${opacityPct}%`);
 
-    // Font Tab
+    // Typography Section
     setVal('fontSizeInput', caption.fontSize || 28);
     setLabel('fontSizeValueLabel', `${caption.fontSize || 28}px`);
     setVal('fontFamilySelect', caption.fontFamily || "'Plus Jakarta Sans', sans-serif");
     setVal('fontWeightSelect', caption.fontWeight || '800');
+    const italicChk = document.getElementById('fontItalicToggle');
+    if (italicChk) italicChk.checked = caption.fontStyle === 'italic';
+    const textAlignVal = caption.textAlign || 'center';
+    document.querySelectorAll('[data-text-align]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.textAlign === textAlignVal);
+    });
     setVal('textTransformSelect', caption.textTransform || 'none');
 
     const lsVal = caption.letterSpacing ? parseFloat(caption.letterSpacing) : 0;
@@ -3004,19 +3526,17 @@ class EditorController {
       b.classList.toggle('active', b.dataset.pacing === pacingVal);
     });
 
-    // Appearance Tab
+    // Appearance Section
     setVal('textColorInput', caption.color || '#ffffff');
     setLabel('textColorHex', caption.color || '#ffffff');
     setVal('highlightColorInput', caption.highlightColor || '#facc15');
     setLabel('highlightColorHex', caption.highlightColor || '#facc15');
 
-    // Highlight Style Buttons Active State
     const hlStyle = caption.highlightStyle || 'color';
     document.querySelectorAll('[data-highlight-style]').forEach(b => {
       b.classList.toggle('active', b.dataset.highlightStyle === hlStyle);
     });
 
-    // 3D Extrusion
     const threeDToggle = document.getElementById('threeDExtrusionToggle');
     const threeDRow = document.getElementById('threeDControlsRow');
     if (threeDToggle) threeDToggle.checked = Boolean(caption.has3D);
@@ -3024,11 +3544,15 @@ class EditorController {
     setVal('threeDDepthInput', caption.threeDDepth || 4);
     setLabel('threeDDepthLabel', `${caption.threeDDepth || 4}px`);
 
+    const outlineToggle = document.getElementById('outlineEnableToggle');
+    if (outlineToggle) outlineToggle.checked = caption.hasOutline !== false;
     setVal('strokeWidthInput', caption.strokeWidth || 0);
     setLabel('strokeWidthValueLabel', `${caption.strokeWidth || 0}px`);
     setVal('strokeColorInput', caption.strokeColor || '#000000');
     setLabel('strokeColorHex', caption.strokeColor || '#000000');
 
+    const shadowToggle = document.getElementById('shadowEnableToggle');
+    if (shadowToggle) shadowToggle.checked = caption.hasShadow !== false;
     setVal('shadowBlurInput', caption.shadowBlur || 0);
     setLabel('shadowBlurValueLabel', `${caption.shadowBlur || 0}px`);
     setLabel('shadowColorHex', caption.shadowColor || 'rgba(0,0,0,0.8)');
@@ -3038,13 +3562,13 @@ class EditorController {
     setVal('shadowYInput', caption.shadowY !== undefined ? caption.shadowY : 2);
     setLabel('shadowYValueLabel', `${caption.shadowY !== undefined ? caption.shadowY : 2}px`);
 
-    // Effects Tab
-    setVal('animationSelect', caption.animation || 'karaoke');
-    setVal('exitSelect', caption.exitAnimation || 'blurfade');
+    // Animation Section
+    setVal('animationSelect', caption.animation || 'none');
+    setVal('exitSelect', caption.exitAnimation || 'none');
     setVal('animSpeedInput', caption.animSpeed || 1.0);
     setLabel('animSpeedValueLabel', `${(caption.animSpeed || 1.0).toFixed(1)}x`);
 
-    // Bubble Tab
+    // Bubble Section
     const bubbleToggle = document.getElementById('bubbleToggle');
     if (bubbleToggle) bubbleToggle.checked = !!caption.hasBubble;
     setVal('bubbleColorInput', caption.bubbleColor || '#000000');

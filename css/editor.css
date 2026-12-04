@@ -1957,3 +1957,98 @@ body.in-studio #viewEditor {
     font-size: 0.85rem;
   }
 }
+
+/* ==========================================================================
+   PREMIERE-INSPIRED TOOL STRIP & COLLAPSIBLE PROPERTIES INSPECTOR
+   ========================================================================== */
+
+.premiere-editor-toolbar {
+  height: 40px;
+  background: #0e1220;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.premiere-tool-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.premiere-tool-btn {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s ease;
+}
+
+.premiere-tool-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.premiere-tool-btn.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: var(--accent-cyan);
+  color: #ffffff;
+}
+
+.inspector-accordion {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+}
+
+.inspector-accordion summary {
+  padding: 8px 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-primary);
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.03);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.inspector-accordion summary::after {
+  content: '▾';
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.inspector-accordion:not([open]) summary::after {
+  content: '▸';
+}
+
+.inspector-accordion-body {
+  padding: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.interactive-text-overlay {
+  cursor: move;
+}
+
+.interactive-caption.has-text-type {
+  border-color: rgba(232, 121, 249, 0.6);
+}
+

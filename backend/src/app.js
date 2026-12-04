@@ -133,7 +133,12 @@ function createBackendApp(deps = {}) {
     const origin = req.headers.origin;
     const allowed = config?.allowedFrontendOrigins || [];
     if (origin) {
-      if (!allowed.includes(origin)) {
+      let sameOrigin = false;
+      const reqHost = req.headers.host;
+      if (reqHost && !reqHost.includes('*')) {
+        try { sameOrigin = new URL(origin).host === reqHost; } catch (_) {}
+      }
+      if (!sameOrigin && !allowed.includes(origin)) {
         throw new ForbiddenError('CORS origin not allowed.');
       }
       res.setHeader('Access-Control-Allow-Origin', origin);
@@ -190,7 +195,7 @@ function createBackendApp(deps = {}) {
       }
 
       // Safe Public Config (NEVER includes service_role or private API keys)
-      if (pathname === '/api/public-config' && method === 'GET') {
+      if ((pathname === '/api/public-config' || pathname === '/api/config') && method === 'GET') {
         const effectiveStorageMode = config?.storageMode || 'local-first';
         const r2Configured = Boolean(
           effectiveStorageMode === 'optional-r2' &&
@@ -211,6 +216,14 @@ function createBackendApp(deps = {}) {
             r2Configured,
             byosProviders: byosManager.listUserProviders('anonymous')
           }
+        });
+      }
+
+      // Public Non-Sensitive Endpoints
+      if (pathname === '/api/rough-cut/capabilities' && method === 'GET') {
+        return sendJson(res, 200, {
+          success: true,
+          transcription: roughCutService.transcriptPipeline.getCapabilities()
         });
       }
 
@@ -557,13 +570,6 @@ function createBackendApp(deps = {}) {
           options: body.options
         });
         return sendJson(res, 200, { success: true, project });
-      }
-
-      if (pathname === '/api/rough-cut/capabilities' && method === 'GET') {
-        return sendJson(res, 200, {
-          success: true,
-          transcription: roughCutService.transcriptPipeline.getCapabilities()
-        });
       }
 
       const roughCutSuggestionMatch = pathname.match(/^\/api\/rough-cut\/([^/]+)\/suggestions\/([^/]+)\/review$/);

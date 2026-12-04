@@ -6,6 +6,106 @@
 
 const STORAGE_KEY = 'gana_caption_studio_projects';
 
+const DEFAULT_CAPTION_TRACKS = Object.freeze([
+  { id: 'V1', kind: 'video', name: 'V1 Video', visible: true, locked: false, muted: false },
+  { id: 'A1', kind: 'audio', name: 'A1 Audio', visible: true, locked: false, muted: false },
+  { id: 'C1', kind: 'caption', name: 'C1 Captions', visible: true, locked: false },
+  { id: 'T1', kind: 'text', name: 'T1 Text 1', visible: true, locked: false },
+  { id: 'T2', kind: 'text', name: 'T2 Text 2', visible: true, locked: false }
+]);
+
+function normalizeTextLayerItem(layer, index = 0) {
+  const start = Math.max(0, Number(layer?.start) || 0);
+  const end = Math.max(start + 0.25, Number(layer?.end) || (start + 2.5));
+  return {
+    id: layer?.id || `txt_${Date.now()}_${index}_${Math.random().toString(36).slice(2, 6)}`,
+    type: 'text',
+    presetKind: layer?.presetKind || 'text',
+    trackId: layer?.trackId || 'T1',
+    zOrder: Number.isFinite(Number(layer?.zOrder)) ? Number(layer.zOrder) : (10 + index),
+    text: layer?.text !== undefined ? String(layer.text) : 'Text Overlay',
+    start: Number(start.toFixed(2)),
+    end: Number(end.toFixed(2)),
+    x: layer?.x !== undefined ? Number(layer.x) : 50,
+    y: layer?.y !== undefined ? Number(layer.y) : 30,
+    widthPct: Number(layer?.widthPct) || 70,
+    scale: Number(layer?.scale) || 1.0,
+    rotation: Number(layer?.rotation) || 0,
+    opacity: layer?.opacity !== undefined ? Number(layer.opacity) : 1.0,
+    behindPerson: Boolean(layer?.behindPerson),
+    fontFamily: layer?.fontFamily || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+    fontSize: Number(layer?.fontSize) || 36,
+    fontWeight: String(layer?.fontWeight || '800'),
+    fontStyle: layer?.fontStyle || 'normal',
+    textAlign: layer?.textAlign || 'center',
+    letterSpacing: layer?.letterSpacing || '0em',
+    lineHeight: Number(layer?.lineHeight) || 1.2,
+    textTransform: layer?.textTransform || 'none',
+    color: layer?.color || '#ffffff',
+    hasOutline: layer?.hasOutline !== undefined ? Boolean(layer.hasOutline) : (Number(layer?.strokeWidth) > 0),
+    strokeColor: layer?.strokeColor || '#000000',
+    strokeWidth: layer?.strokeWidth !== undefined ? Number(layer.strokeWidth) : 2,
+    hasShadow: layer?.hasShadow !== undefined ? Boolean(layer.hasShadow) : (Number(layer?.shadowBlur) > 0),
+    shadowColor: layer?.shadowColor || 'rgba(0,0,0,0.8)',
+    shadowBlur: layer?.shadowBlur !== undefined ? Number(layer.shadowBlur) : 8,
+    shadowX: Number(layer?.shadowX) || 0,
+    shadowY: layer?.shadowY !== undefined ? Number(layer.shadowY) : 2,
+    hasBubble: Boolean(layer?.hasBubble),
+    bubbleColor: layer?.bubbleColor || 'rgba(0,0,0,0.72)',
+    bubbleOpacity: layer?.bubbleOpacity !== undefined ? Number(layer.bubbleOpacity) : 0.85,
+    bubbleRadius: Number(layer?.bubbleRadius) || 10,
+    bubblePadX: Number(layer?.bubblePadX) || 14,
+    bubblePadY: Number(layer?.bubblePadY) || 8,
+    animation: layer?.animation || 'none',
+    exitAnimation: layer?.exitAnimation || 'none',
+    animationSpeed: Number(layer?.animationSpeed) || 1.0
+  };
+}
+
+function normalizeProjectMultiTrack(project) {
+  if (!project) return project;
+  project.captions = Array.isArray(project.captions)
+    ? project.captions.map((c) => ({
+        ...c,
+        trackId: c?.trackId || 'C1'
+      }))
+    : [];
+  project.textLayers = Array.isArray(project.textLayers)
+    ? project.textLayers.map((t, idx) => normalizeTextLayerItem(t, idx))
+    : [];
+
+  const trackMap = new Map();
+  const baseTracks = Array.isArray(project.captionTracks) && project.captionTracks.length > 0
+    ? project.captionTracks
+    : DEFAULT_CAPTION_TRACKS.map(t => ({ ...t }));
+  baseTracks.forEach(tr => {
+    if (tr && tr.id) trackMap.set(tr.id, { visible: true, locked: false, muted: false, ...tr });
+  });
+  for (const def of DEFAULT_CAPTION_TRACKS) {
+    if (!trackMap.has(def.id)) trackMap.set(def.id, { ...def });
+  }
+  for (const cap of project.captions) {
+    if (cap.trackId && !trackMap.has(cap.trackId)) {
+      trackMap.set(cap.trackId, { id: cap.trackId, kind: 'caption', name: `${cap.trackId} Captions`, visible: true, locked: false });
+    }
+  }
+  for (const txt of project.textLayers) {
+    if (txt.trackId && !trackMap.has(txt.trackId)) {
+      trackMap.set(txt.trackId, { id: txt.trackId, kind: 'text', name: `${txt.trackId} Text`, visible: true, locked: false });
+    }
+  }
+
+  // Keep consistent desktop track stack: V1 -> A1 -> C* -> T*
+  const kindOrder = { video: 0, audio: 1, caption: 2, text: 3 };
+  project.captionTracks = Array.from(trackMap.values()).sort((a, b) => {
+    const ka = kindOrder[a.kind] ?? 9;
+    const kb = kindOrder[b.kind] ?? 9;
+    if (ka !== kb) return ka - kb;
+    return a.id.localeCompare(b.id, undefined, { numeric: true });
+  });
+  return project;
+}
+
 function stripMediaFields(project) {
   if (!project) return null;
   const copy = { ...project };
@@ -93,21 +193,21 @@ class ProjectStore {
       } catch (_) {}
     }
 
-    this.currentProject = meta;
+    this.currentProject = normalizeProjectMultiTrack(meta);
     this.undoStack = [];
     this.redoStack = [];
     this.notify();
     return this.currentProject;
   }
 
-  async createProject({ title, aspectRatio, videoFile, videoSrc, duration, language, captions }) {
+  async createProject({ title, aspectRatio, videoFile, videoSrc, duration, language, captions, textLayers, captionTracks }) {
     const projectId = `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
     if (videoFile && this.db && typeof this.db.saveVideoBlob === 'function') {
       await this.db.saveVideoBlob(projectId, videoFile);
     }
 
-    const newProject = {
+    const newProject = normalizeProjectMultiTrack({
       id: projectId,
       title: title || 'Untitled Caption Project',
       aspectRatio: aspectRatio || '9:16',
@@ -121,8 +221,10 @@ class ProjectStore {
       updatedAt: new Date().toISOString(),
       scriptMode: language || 'original',
       cloudSyncStatus: 'local_draft',
-      captions: Array.isArray(captions) ? captions : []
-    };
+      captions: Array.isArray(captions) ? captions : [],
+      textLayers: Array.isArray(textLayers) ? textLayers : [],
+      captionTracks: Array.isArray(captionTracks) ? captionTracks : DEFAULT_CAPTION_TRACKS.map(t => ({ ...t }))
+    });
 
     this.projects.unshift(stripMediaFields(newProject));
     this.saveToStorage();
@@ -277,7 +379,17 @@ class ProjectStore {
 if (typeof window !== 'undefined') {
   window.ProjectStore = ProjectStore;
   window.appStore = new ProjectStore();
+  window.normalizeProjectMultiTrack = normalizeProjectMultiTrack;
+  window.normalizeTextLayerItem = normalizeTextLayerItem;
+  window.DEFAULT_CAPTION_TRACKS = DEFAULT_CAPTION_TRACKS;
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { ProjectStore, stripMediaFields, STORAGE_KEY };
+  module.exports = {
+    ProjectStore,
+    stripMediaFields,
+    normalizeProjectMultiTrack,
+    normalizeTextLayerItem,
+    DEFAULT_CAPTION_TRACKS,
+    STORAGE_KEY
+  };
 }

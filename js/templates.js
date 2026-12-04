@@ -98,6 +98,50 @@ const GANA_PREMIUM_SPEC = {
   }
 };
 
+const CLEAN_DEFAULT_TEMPLATE = {
+  id: 'clean_default',
+  name: 'Clean Default',
+  category: 'Default',
+  order: 0,
+  desc: 'Crisp white bold text with dark outline, subtle shadow & Telugu fallback — clean starter preset.',
+  style: {
+    templateId: 'clean_default',
+    fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+    fontSize: 30,
+    fontWeight: '800',
+    fontStyle: 'normal',
+    textAlign: 'center',
+    color: '#ffffff',
+    highlightColor: '#ffe600',
+    secondaryColor: '#e2e8f0',
+    highlightStyle: 'color',
+    hasOutline: true,
+    strokeColor: '#000000',
+    strokeWidth: 3,
+    hasShadow: true,
+    shadowBlur: 10,
+    shadowColor: 'rgba(0, 0, 0, 0.85)',
+    shadowX: 0,
+    shadowY: 2,
+    hasBubble: false,
+    bubbleColor: 'rgba(0, 0, 0, 0.72)',
+    bubbleOpacity: 0.85,
+    bubbleRadius: 10,
+    bubblePadX: 16,
+    bubblePadY: 8,
+    animation: 'none',
+    exitAnimation: 'none',
+    animationSpeed: 1.0,
+    textTransform: 'none',
+    letterSpacing: '0em',
+    lineHeight: 1.2,
+    maxWidthPct: 86,
+    y: 80,
+    x: 50,
+    opacity: 1
+  }
+};
+
 /**
  * The 5 Official Premium Caption Templates
  */
@@ -595,14 +639,19 @@ class TemplateManager {
     return [...CAPTION_TEMPLATES, ...this.customTemplates];
   }
 
+  getCleanDefaultTemplate() {
+    return CLEAN_DEFAULT_TEMPLATE;
+  }
+
   getTemplateById(id) {
-    if (!id) return CAPTION_TEMPLATES[0];
+    if (!id || id === 'clean_default') return CLEAN_DEFAULT_TEMPLATE;
     const found = this.getAllTemplates().find(t => t.id === id);
-    return found || CAPTION_TEMPLATES[0];
+    return found || CLEAN_DEFAULT_TEMPLATE;
   }
 
   resolveTemplateId(caption) {
-    if (!caption) return 'gana_editorial_italic';
+    if (!caption) return 'clean_default';
+    if (caption.templateId === 'clean_default') return 'clean_default';
     if (caption.templateId && String(caption.templateId).startsWith('tpl_custom_')) {
       return caption.templateId;
     }
@@ -614,8 +663,9 @@ class TemplateManager {
     if (caption.animation === 'mask_rise') return 'gana_mask_rise';
     if (caption.animation === 'command_bar') return 'gana_command_bar';
     if (caption.animation === 'metric_counter') return 'gana_metric_counter';
-    if (caption.templateId === 'gana_hormozi_bold' || caption.animation === 'pop') return 'gana_hormozi_bold';
-    return 'gana_editorial_italic';
+    if (caption.templateId === 'gana_hormozi_bold') return 'gana_hormozi_bold';
+    if (!caption.templateId && caption.animation === 'pop') return 'gana_hormozi_bold';
+    return 'clean_default';
   }
 
   getTemplatesByCategory(category) {
@@ -634,6 +684,44 @@ class TemplateManager {
     this.customTemplates.unshift(template);
     this.persistCustomTemplates();
     return template;
+  }
+
+  updateCustomTemplate(id, updates) {
+    const idx = this.customTemplates.findIndex(t => t.id === id);
+    if (idx < 0) return null;
+    const prev = this.customTemplates[idx];
+    const merged = {
+      ...prev,
+      ...updates,
+      id: prev.id,
+      category: 'Custom',
+      style: { ...(prev.style || {}), ...(updates.style || {}), templateId: prev.id }
+    };
+    this.customTemplates[idx] = merged;
+    this.persistCustomTemplates();
+    return merged;
+  }
+
+  duplicateCustomTemplate(id) {
+    const src = this.getAllTemplates().find(t => t.id === id) || (id === 'clean_default' ? CLEAN_DEFAULT_TEMPLATE : null);
+    if (!src) return null;
+    const newId = 'tpl_custom_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+    const copy = {
+      ...JSON.parse(JSON.stringify(src)),
+      id: newId,
+      name: `${src.name} (Copy)`,
+      category: 'Custom'
+    };
+    if (copy.style) copy.style.templateId = newId;
+    this.customTemplates.unshift(copy);
+    this.persistCustomTemplates();
+    return copy;
+  }
+
+  renameCustomTemplate(id, newName) {
+    const clean = String(newName || '').trim();
+    if (!clean) return null;
+    return this.updateCustomTemplate(id, { name: clean });
   }
 
   addCustomTemplates(list) {

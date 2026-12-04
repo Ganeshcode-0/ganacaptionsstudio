@@ -1,0 +1,281 @@
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+
+
+def find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def create_sample_video(out_path: Path) -> None:
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-f", "lavfi", "-i", "testsrc=duration=8:size=480x854:rate=30",
+        "-f", "lavfi", "-i", "sine=frequency=440:duration=8",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast",
+        "-c:a", "aac", "-shortest",
+        str(out_path),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"ffmpeg failed creating test video: {res.stderr}")
+
+
+def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url: str, sample_video: Path, temp_dir: Path):
+    print(f"\n=== Running E2E on {browser_name} ===")
+    launch_opts = {"headless": True}
+    if channel:
+        launch_opts["channel"] = channel
+
+    browser = playwright.chromium.launch(**launch_opts)
+    context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+    page = context.new_page()
+
+    console_errors = []
+    page_errors = []
+    bad_responses = []
+
+    def on_console(msg):
+        if msg.type == "error":
+            console_errors.append(msg.text)
+
+    def on_page_error(err):
+        page_errors.append(str(err))
+
+    def on_response(resp):
+        if resp.status >= 500 or (resp.status == 401 and "/api/auth/" not in resp.url and "/api/projects" not in resp.url):
+            bad_responses.append(f"{resp.status} {resp.url}")
+
+    page.on("console", on_console)
+    page.on("pageerror", on_page_error)
+    page.on("response", on_response)
+
+    page.goto(base_url, wait_until="networkidle")
+
+    # 1. Enter Dashboard -> Upload real video via #dashboardNewProjectBtn -> #videoFileInput -> #startProjectBtn
+    page.click("#heroDashboardBtn")
+    page.wait_for_selector("#viewDashboard", state="visible", timeout=5000)
+
+    page.click("#dashboardNewProjectBtn")
+    page.wait_for_selector("#videoDropzone", state="visible", timeout=5000)
+    page.set_input_files("#videoFileInput", str(sample_video))
+    page.wait_for_selector("#fileInfoBar", state="visible", timeout=10000)
+    if page.is_checked("#autoTranscribeCheck"):
+        page.uncheck("#autoTranscribeCheck")
+    page.click("#startProjectBtn")
+
+    page.wait_for_selector("#viewEditor", state="visible", timeout=10000)
+    page.wait_for_function("() => !!window.appStore?.currentProject && document.querySelector('#mainVideoPlayer')?.readyState >= 1", timeout=15000)
+
+    # 2. Verify simplified first-time UI + Premiere multi-track timeline headers
+    clean_slot_text = page.locator("#sidebarCleanDefaultSlot").inner_text()
+    assert "Clean Default" in clean_slot_text, f"Expected Clean Default starter card, got: {clean_slot_text}"
+
+    built_in_open = page.evaluate("() => Boolean(document.getElementById('builtInTemplatesDisclosure')?.open)")
+    assert built_in_open is False, "Built-in templates disclosure must start collapsed"
+
+    track_headers = page.locator("#timelineTrackHeadersList .timeline-track-header-row").all_inner_texts()
+    joined_headers = " | ".join(track_headers)
+    for label in ("V1", "A1", "C1", "T1", "T2"):
+        assert label in joined_headers, f"Missing timeline header {label} in: {joined_headers}"
+
+    # 3. Add a caption on C1 and confirm preview shows it with Clean Default
+    page.click("#timelineAddCaptionBtn")
+    page.wait_for_function("() => (window.appStore?.currentProject?.captions?.length || 0) === 1")
+    overlay_items_1 = page.locator("#captionFrontOverlayLayer .interactive-caption, #captionOverlayLayer .interactive-caption").count()
+    assert overlay_items_1 >= 1, "Expected caption rendered in preview"
+
+    # 4. Add Headline + Burst -> must go to project.textLayers (independent from project.captions)
+    page.click('[data-tab="tabText"]')
+    page.click("#quickAddHeadlineBtn")
+    page.click("#quickAddBurstBtn")
+
+    counts = page.evaluate("() => ({ caps: window.appStore.currentProject.captions.length, texts: window.appStore.currentProject.textLayers.length })")
+    assert counts["caps"] == 1, f"Expected 1 caption (text layers must not pollute captions), got {counts}"
+    assert counts["texts"] == 2, f"Expected 2 textLayers, got {counts}"
+
+    # Seek to 0.5s so caption + both text layers overlap simultaneously and verify all 3 render simultaneously!
+    page.evaluate("() => { window.editorController.seek(0.5); }")
+    simultaneous_count = page.locator("#captionFrontOverlayLayer .interactive-caption, #captionOverlayLayer .interactive-caption").count()
+    assert simultaneous_count == 3, f"Expected 3 simultaneous layers (1 caption + 2 text overlays), got {simultaneous_count}"
+
+    # 5. Edit selected text layer via right Inspector Basic & Timing + Split at playhead (S)
+    page.evaluate("""() => {
+      const layers = window.appStore.currentProject.textLayers;
+      window.editorController.selectItem('text', layers[0].id);
+      window.editorController.seek(1.0);
+    }""")
+    page.wait_for_selector("#inspectorAccordionBody", state="visible")
+    page.fill("#inspBasicTextInput", "INDEPENDENT LAYER 1")
+    page.dispatch_event("#inspBasicTextInput", "input")
+
+    page.click("#timelineSplitBtn")
+    after_split = page.evaluate("() => ({ caps: window.appStore.currentProject.captions.length, texts: window.appStore.currentProject.textLayers.length })")
+    assert after_split["caps"] == 1, f"Splitting text layer must not change caption count: {after_split}"
+    assert after_split["texts"] == 3, f"Expected 3 text layers after split, got: {after_split}"
+
+    # 6. Zoom in/out & Fit verification
+    zoom_before = page.locator("#timelineZoomLabel").inner_text()
+    page.click("#zoomInBtn")
+    zoom_after_in = page.locator("#timelineZoomLabel").inner_text()
+    assert zoom_before != zoom_after_in, f"Zoom In did not change zoom label ({zoom_before} vs {zoom_after_in})"
+    page.click("#zoomOutBtn")
+    page.click("#timelineFitBtn")
+
+    # 7. Reload page & verify IndexedDB persistence of captions + textLayers + captionTracks
+    proj_id = page.evaluate("() => window.appStore.currentProject.id")
+    page.reload(wait_until="networkidle")
+    page.wait_for_function("() => Boolean(document.querySelector('#viewEditor, #viewDashboard, #viewLanding'))", timeout=10000)
+    if page.is_visible("#viewLanding"):
+        page.click("#heroDashboardBtn")
+        page.wait_for_selector("#viewDashboard", state="visible", timeout=5000)
+        page.click(f'.project-card[data-project-id="{proj_id}"] .open-proj-btn')
+    elif page.is_visible("#viewDashboard"):
+        page.click(f'.project-card[data-project-id="{proj_id}"] .open-proj-btn')
+    elif page.is_visible("#viewEditor"):
+        page.click("#backToProjectsBtn")
+        page.wait_for_selector("#viewDashboard", state="visible", timeout=5000)
+        page.click(f'.project-card[data-project-id="{proj_id}"] .open-proj-btn')
+
+    page.wait_for_selector("#viewEditor", state="visible", timeout=10000)
+    page.wait_for_function("() => (window.appStore?.currentProject?.textLayers?.length || 0) === 3", timeout=10000)
+
+    # 8. Custom Template Builder: create, save, edit, duplicate
+    page.click('[data-tab="tabTemplates"]')
+    page.click("#openCustomTemplateBuilderBtn")
+    page.wait_for_selector("#customTemplateModal.active", state="visible")
+    page.fill("#customTplNameInput", "E2E Neon Creator")
+    page.fill("#customTplStrokeInput", "4")
+    page.click("#saveAndApplyCustomTemplateBtn")
+    page.wait_for_selector("#customTemplateModal.active", state="hidden")
+    assert page.locator(".edit-custom-tpl-btn").count() >= 1, "Custom template edit button missing"
+    page.click(".dup-custom-tpl-btn >> nth=0")
+    custom_tpl_count = page.evaluate("() => window.templateManager.customTemplates.length")
+    assert custom_tpl_count >= 2, f"Expected >=2 custom templates after duplicate, got {custom_tpl_count}"
+
+    # 9. Test Burn-in (5s) & verify downloaded video with ffprobe + frame render
+    page.evaluate("() => window.editorController.seek(0.2)")
+    page.click("#testBurnIn5sBtn")
+    page.wait_for_selector("#exportDownloadBtn", state="visible", timeout=35000)
+
+    with page.expect_download() as dl_info:
+        page.click("#exportDownloadBtn")
+    download = dl_info.value
+    exported_path = temp_dir / f"{browser_name}_burnin.webm"
+    download.save_as(str(exported_path))
+    assert exported_path.exists() and exported_path.stat().st_size > 10000, "Exported burn-in video is missing or too small"
+
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(exported_path)],
+        capture_output=True, text=True
+    )
+    assert probe.returncode == 0, f"ffprobe failed on burned-in export: {probe.stderr}"
+    probe_json = json.loads(probe.stdout)
+    stream_types = {s.get("codec_type") for s in probe_json.get("streams", [])}
+    assert "video" in stream_types, f"No video stream in burned-in export: {stream_types}"
+
+    frame_png = temp_dir / f"{browser_name}_frame.png"
+    subprocess.run(
+        ["ffmpeg", "-y", "-ss", "0.5", "-i", str(exported_path), "-frames:v", "1", str(frame_png)],
+        capture_output=True, check=True
+    )
+    assert frame_png.exists() and frame_png.stat().st_size > 1000, "Extracted frame from burned-in video failed"
+
+    page.click("#closeExportModalBtn")
+
+    # 10. Switch workspaces (Rough Cut + NLE Bridge) & confirm zero regressions/401s
+    page.click("#workspaceBtnRoughCut")
+    page.wait_for_selector("#workspaceRoughCut", state="visible")
+    page.click("#workspaceBtnNleBridge")
+    page.wait_for_selector("#workspaceNleBridge", state="visible")
+    page.click("#workspaceBtnCaptions")
+    page.wait_for_selector("#workspaceCaptionStudio", state="visible")
+
+    assert not page_errors, f"{browser_name} page errors: {page_errors}"
+    assert not console_errors, f"{browser_name} console errors: {console_errors}"
+    assert not bad_responses, f"{browser_name} unexpected HTTP responses: {bad_responses}"
+    print(f"PASSED {browser_name}: 3 simultaneous layers, split, reload persistence, custom templates, 5s burn-in ({exported_path.stat().st_size} bytes, streams={sorted(stream_types)}), workspaces.")
+    browser.close()
+
+
+def main():
+    temp_dir = Path(tempfile.mkdtemp(prefix="gana-e2e-"))
+    sample_video = temp_dir / "sample_source.mp4"
+    create_sample_video(sample_video)
+
+    port = find_free_port()
+    env = os.environ.copy()
+    env.update({
+        "NODE_ENV": "test",
+        "HOST": "127.0.0.1",
+        "PORT": str(port),
+        "STORAGE_MODE": "local-first",
+        "ALLOWED_FRONTEND_ORIGINS": f"http://127.0.0.1:{port}",
+        "SUPABASE_URL": "https://example.supabase.co",
+        "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_local_test",
+        "MEDIA_STORAGE_ROOT": str(temp_dir / "media"),
+        "UPLOAD_DIR": str(temp_dir / "uploads"),
+    })
+
+    server_proc = subprocess.Popen(
+        ["node", "backend/src/server.js"],
+        cwd=str(ROOT_DIR),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+
+    try:
+        # Wait for /health
+        import urllib.request
+        base_url = f"http://127.0.0.1:{port}"
+        ready = False
+        for _ in range(40):
+            try:
+                with urllib.request.urlopen(f"{base_url}/health", timeout=1) as r:
+                    if r.status == 200:
+                        ready = True
+                        break
+            except Exception:
+                time.sleep(0.25)
+        if not ready:
+            raise RuntimeError("Local backend server did not become healthy in time.")
+
+        with sync_playwright() as p:
+            run_browser_e2e(p, "Chromium", None, base_url, sample_video, temp_dir)
+            try:
+                run_browser_e2e(p, "Microsoft Edge", "msedge", base_url, sample_video, temp_dir)
+            except Exception as edge_err:
+                if "executable doesn't exist" in str(edge_err).lower():
+                    print(f"SKIP Edge: {edge_err}")
+                else:
+                    raise
+
+    finally:
+        server_proc.terminate()
+        try:
+            out, _ = server_proc.communicate(timeout=5)
+        except subprocess.TimeoutExpired:
+            server_proc.kill()
+            out, _ = server_proc.communicate()
+        shutil.rmtree(temp_dir, ignore_errors=True)
+
+    assert "[object Object]" not in (out or ""), f"Server log contained [object Object]:\n{out}"
+    print("Server logs verified clean (zero [object Object]).")
+
+
+if __name__ == "__main__":
+    main()

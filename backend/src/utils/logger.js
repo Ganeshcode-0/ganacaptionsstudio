@@ -55,14 +55,29 @@ function createLogger(options = {}) {
   const minLevel = LEVEL_WEIGHTS[options.level || 'info'] || LEVEL_WEIGHTS.info;
   const sink = typeof options.sink === 'function' ? options.sink : (line => console.log(line));
 
-  function write(level, message, meta = {}) {
+  function write(level, messageOrObj, meta = {}) {
     if ((LEVEL_WEIGHTS[level] || 20) < minLevel) return;
+    let cleanMessage = '';
+    let mergedMeta = meta && typeof meta === 'object' ? { ...meta } : { detail: meta };
+    if (messageOrObj && typeof messageOrObj === 'object' && !(messageOrObj instanceof Error)) {
+      const obj = messageOrObj;
+      cleanMessage = redactString(obj.msg || obj.message || obj.event || 'log_event');
+      mergedMeta = { ...obj, ...mergedMeta };
+      delete mergedMeta.msg;
+      delete mergedMeta.message;
+    } else if (messageOrObj instanceof Error) {
+      cleanMessage = redactString(messageOrObj.message || messageOrObj.name);
+      mergedMeta = { err: messageOrObj, ...mergedMeta };
+    } else {
+      cleanMessage = redactString(messageOrObj);
+    }
+
     const entry = {
       ts: new Date().toISOString(),
       level,
       service,
-      message: redactString(message),
-      ...redactValue(meta)
+      message: cleanMessage,
+      ...redactValue(mergedMeta)
     };
     sink(JSON.stringify(entry));
   }
