@@ -304,6 +304,38 @@ function createBackendApp(deps = {}) {
       // Protected Routes Require Valid Authenticated User
       const user = await authMiddleware.authenticateRequest(req);
 
+      // Synchronous raw-audio transcription endpoint used by the browser editor.
+      // Audio stays in the user's browser until this authenticated request; it is not
+      // written to Supabase Storage or serialized into the PostgreSQL job queue.
+      if (pathname === '/api/transcribe' && method === 'POST') {
+        const providerName = String(urlObj.searchParams.get('provider') || 'gemini').toLowerCase();
+        const language = String(urlObj.searchParams.get('language') || 'auto').toLowerCase();
+        const allowedLanguages = new Set(['auto', 'te', 'hi', 'ta', 'ml', 'kn', 'en']);
+        if (!allowedLanguages.has(language)) {
+          throw new ValidationError(`Unsupported transcription language "${language}".`);
+        }
+        const provider = providerRegistry?.get(providerName);
+        if (!provider || typeof provider.transcribe !== 'function') {
+          throw new ValidationError('Selected transcription provider is unavailable.');
+        }
+        if (!provider.isConfigured()) {
+          throw new ValidationError(`${providerName} API key is not configured on the server. Select a configured provider or add its key in Render Environment Variables.`);
+        }
+        const audioBuffer = await readRawBody(req, { maxBytes: Math.min(maxBodyBytes, 25 * 1024 * 1024) });
+        if (!audioBuffer.length) throw new ValidationError('Audio upload is empty.');
+        const mimeType = String(req.headers['content-type'] || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+        if (!/^(audio|video)\\/[a-z0-9.+-]+$|^application\\/octet-stream$/.test(mimeType)) {
+          throw new ValidationError('Unsupported audio media type. Please re-extract the audio and try again.');
+        }
+        const rawDuration = Number(urlObj.searchParams.get('durationSec') || 0);
+        const durationSec = Number.isFinite(rawDuration) && rawDuration > 0 ? Math.min(rawDuration, 60 * 60) : undefined;
+        const transcript = await provider.transcribe(audioBuffer, { language, durationSec, mimeType });
+        if (!transcript || !Array.isArray(transcript.segments) || transcript.segments.length === 0) {
+          throw new ValidationError('Speech recognition returned no caption segments. Check that the audio contains clear speech.');
+        }
+        return sendJson(res, 200, { success: true, data: transcript });
+      }
+
       // Projects CRUD
       if (pathname === '/api/projects' && method === 'GET') {
         const { limit, offset } = validatePagination(urlObj.searchParams);
