@@ -64,9 +64,10 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
 
     page.goto(base_url, wait_until="networkidle")
 
-    # 1. Enter Dashboard -> Upload real video via #dashboardNewProjectBtn -> #videoFileInput -> #startProjectBtn
+    # 1. Enter Dashboard -> Verify Hero "+ New editing" Banner -> Upload real video
     page.click("#heroDashboardBtn")
     page.wait_for_selector("#viewDashboard", state="visible", timeout=5000)
+    assert page.is_visible("#dashboardHeroCreateCard"), "Dashboard hero create banner must be visible"
 
     page.click("#dashboardNewProjectBtn")
     page.wait_for_selector("#videoDropzone", state="visible", timeout=5000)
@@ -91,13 +92,30 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     for label in ("V1", "A1", "C1", "T1", "T2"):
         assert label in joined_headers, f"Missing timeline header {label} in: {joined_headers}"
 
-    # 3. Add a caption on C1 and confirm preview shows it with Clean Default
+    # 3. Add captions, verify fixed preview stage does not shift on aspect ratio switch, & test Merge next + 4-corner handles
+    stage_box_916 = page.locator("#fixedPreviewStage").bounding_box()
+    page.select_option("#toolbarAspectRatioSelect", "16:9")
+    stage_box_169 = page.locator("#fixedPreviewStage").bounding_box()
+    assert stage_box_916 and stage_box_169 and abs(stage_box_916["height"] - stage_box_169["height"]) < 2, f"Fixed preview stage shifted on aspect ratio change: {stage_box_916} vs {stage_box_169}"
+    page.select_option("#toolbarAspectRatioSelect", "9:16")
+
     page.click("#timelineAddCaptionBtn")
     page.wait_for_function("() => (window.appStore?.currentProject?.captions?.length || 0) === 1")
+    assert page.locator(".canvas-edit-handle").count() >= 1, "Top-right edit handle missing on selected canvas overlay"
+    assert page.locator(".canvas-dup-handle").count() >= 1, "Bottom-left duplicate handle missing on selected canvas overlay"
+    assert page.locator(".handle-se").count() >= 1, "Bottom-right scale handle missing"
+
+    # Test insert after (+) and Merge next in caption list
+    page.click(".insert-after-cue-btn >> nth=0")
+    page.wait_for_function("() => (window.appStore?.currentProject?.captions?.length || 0) === 2")
+    page.click(".merge-next-cue-btn >> nth=0")
+    page.wait_for_function("() => (window.appStore?.currentProject?.captions?.length || 0) === 1")
+
     overlay_items_1 = page.locator("#captionFrontOverlayLayer .interactive-caption, #captionOverlayLayer .interactive-caption").count()
     assert overlay_items_1 >= 1, "Expected caption rendered in preview"
 
-    # 4. Add Headline + Burst -> must go to project.textLayers (independent from project.captions)
+    # 4. Add Headline + Burst at playhead 0 -> must go to project.textLayers (independent from project.captions)
+    page.evaluate("() => { window.editorController.seek(0.0); }")
     page.click('[data-tab="tabText"]')
     page.click("#quickAddHeadlineBtn")
     page.click("#quickAddBurstBtn")
@@ -152,8 +170,9 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     page.wait_for_selector("#viewEditor", state="visible", timeout=10000)
     page.wait_for_function("() => (window.appStore?.currentProject?.textLayers?.length || 0) === 3", timeout=10000)
 
-    # 8. Custom Template Builder: create, save, edit, duplicate
+    # 8. Custom Template Builder & Case Cycle: create, save, edit, duplicate
     page.click('[data-tab="tabTemplates"]')
+    page.click("#templatesCaseToggleBtn")
     page.click("#openCustomTemplateBuilderBtn")
     page.wait_for_selector("#customTemplateModal.active", state="visible")
     page.fill("#customTplNameInput", "E2E Neon Creator")

@@ -934,6 +934,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  // Template Case Cycle Button (`abc` -> `ABC` -> `lowercase`)
+  const caseToggleBtn = document.getElementById('templatesCaseToggleBtn');
+  caseToggleBtn?.addEventListener('click', () => {
+    const project = window.appStore.currentProject;
+    if (!project) return;
+    const order = ['none', 'uppercase', 'lowercase'];
+    const labels = { none: 'Abc', uppercase: 'ABC', lowercase: 'abc' };
+    const sample = project.captions?.[0]?.textTransform || 'none';
+    const nextCase = order[(order.indexOf(sample) + 1) % order.length];
+    caseToggleBtn.textContent = labels[nextCase];
+    (project.captions || []).forEach(c => { c.textTransform = nextCase; });
+    window.appStore.updateCurrentProject({ captions: project.captions || [] });
+    window.editorController?.renderCaptionOverlay();
+    window.editorController?.syncInspectorValues();
+    window.showToast(`Caption case: ${labels[nextCase]}`);
+  });
+
   // Template Filter Pills Listener
   document.querySelectorAll('.template-pill-btn').forEach(btn => {
     btn.addEventListener('click', () => {

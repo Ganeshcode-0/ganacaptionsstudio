@@ -25,14 +25,14 @@ body.in-studio #viewEditor {
   height: 100%;
   width: 100%;
   max-width: 100%;
-  background: #080a11;
+  background: #06070c;
   overflow: hidden;
 }
 
 /* Application Top Menu Bar */
 .app-header {
   min-height: 52px;
-  background: #0b0e17;
+  background: #0c0e17;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   padding: 6px 12px;
   display: flex;
@@ -284,56 +284,77 @@ body.in-studio #viewEditor {
   outline: none;
 }
 
-/* Center Stage: Video Preview */
+/* Center Stage: Video Preview (Fixed Stage Container Regardless of Aspect Ratio) */
 .editor-stage {
   flex: 1;
   display: flex;
   flex-direction: column;
-  background: #040508;
+  background: #05060a;
   position: relative;
   overflow: hidden;
+  min-height: 0;
 }
 
 .preview-viewport {
   flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 12px 16px;
   position: relative;
+  overflow: hidden;
+}
+
+.fixed-preview-stage {
+  position: relative;
+  width: min(100%, 640px);
+  height: 100%;
+  min-height: 240px;
+  max-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 40%, rgba(20, 24, 38, 0.72) 0%, #040509 100%);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  padding: 6px;
   overflow: hidden;
 }
 
 .preview-frame {
   position: relative;
   container-type: inline-size;
-  background: radial-gradient(circle at 50% 35%, #1e1b4b 0%, #0d1117 65%, #05070d 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: var(--shadow-lg), 0 0 50px rgba(0, 0, 0, 0.9);
-  border-radius: var(--radius-md);
+  background: radial-gradient(circle at 50% 35%, #191d2f 0%, #0a0d16 70%, #040509 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.85);
+  border-radius: 10px;
   overflow: hidden;
   user-select: none;
+  flex-shrink: 0;
   max-height: 100%;
   max-width: 100%;
 }
 
-/* Aspect ratio presets */
+/* Aspect ratio presets all fit strictly inside .fixed-preview-stage without shifting chrome */
 .ratio-9-16 {
   aspect-ratio: 9 / 16;
   height: 100%;
-  max-height: 480px;
+  width: auto;
 }
 
 .ratio-16-9 {
   aspect-ratio: 16 / 9;
   width: 100%;
-  max-width: 720px;
+  height: auto;
+  max-height: 100%;
 }
 
 .ratio-1-1 {
   aspect-ratio: 1 / 1;
   height: 100%;
-  max-height: 480px;
+  width: auto;
+  max-width: 100%;
 }
 
 .video-player {
@@ -369,11 +390,11 @@ body.in-studio #viewEditor {
   cursor: grabbing;
 }
 
-/* Selected Caption Bounding Box & CapCut-Grade 8-Handle Transform System */
+/* Selected Caption Bounding Box & 4-Corner Action / Scale System */
 .interactive-caption.selected {
-  outline: 1.5px solid var(--accent-cyan);
+  outline: 2px solid var(--brand-aqua);
   outline-offset: 4px;
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+  box-shadow: 0 0 18px rgba(6, 226, 216, 0.35);
 }
 
 /* Transform Bounding Handles */
@@ -381,8 +402,8 @@ body.in-studio #viewEditor {
   display: none;
   position: absolute;
   background: #ffffff;
-  border: 1.5px solid var(--accent-cyan);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  border: 1.5px solid var(--brand-aqua);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
   z-index: 12;
   touch-action: none;
   pointer-events: all;
@@ -392,41 +413,57 @@ body.in-studio #viewEditor {
   display: block;
 }
 
-/* 4 Corner Handles (Proportional Resize & Scale) */
+/* 4 Corner Handles (SE Styled as Prominent Scale / Zoom Button) */
 .handle-nw {
   top: -8px;
   left: -8px;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   cursor: nwse-resize;
+  opacity: 0.7;
 }
 
 .handle-ne {
   top: -8px;
   right: -8px;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   cursor: nesw-resize;
+  opacity: 0.7;
 }
 
 .handle-se {
-  bottom: -8px;
-  right: -8px;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
+  bottom: -12px;
+  right: -12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
   cursor: nwse-resize;
+  background: #101522 !important;
+  color: #06e2d8;
+  border: 1.5px solid #06e2d8;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.interactive-caption.selected .handle-se {
+  display: flex;
 }
 
 .handle-sw {
   bottom: -8px;
   left: -8px;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   cursor: nesw-resize;
+  opacity: 0.7;
 }
 
 /* 4 Edge Handles (Width / Height Stretch) */
@@ -504,29 +541,59 @@ body.in-studio #viewEditor {
   display: block;
 }
 
-/* Delete Quick Action */
-.interactive-caption .delete-handle {
+/* 4-Corner Quick Canvas Badges (Delete TL, Edit TR, Duplicate BL) */
+.interactive-caption .delete-handle,
+.interactive-caption .canvas-corner-btn {
   display: none;
   position: absolute;
-  top: -12px;
-  right: -24px;
-  width: 18px;
-  height: 18px;
-  background: #ef4444;
-  color: #fff;
+  width: 22px;
+  height: 22px;
+  background: #101522;
+  color: #ffffff;
   border-radius: 50%;
   font-size: 11px;
   font-weight: 800;
-  display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  border: 1.5px solid #fff;
-  z-index: 14;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  z-index: 15;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  transition: transform 0.14s ease, background 0.14s ease;
 }
 
-.interactive-caption:not(.selected) .delete-handle {
+.interactive-caption.selected .delete-handle,
+.interactive-caption.selected .canvas-corner-btn {
+  display: flex;
+}
+
+.interactive-caption .delete-handle {
+  top: -12px;
+  left: -12px;
+  border: 1.5px solid #ff3b6b;
+  color: #ff6b8b;
+}
+
+.interactive-caption .canvas-edit-handle {
+  top: -12px;
+  right: -12px;
+  border: 1.5px solid #06e2d8;
+  color: #06e2d8;
+}
+
+.interactive-caption .canvas-dup-handle {
+  bottom: -12px;
+  left: -12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  color: #f8fafc;
+}
+
+.interactive-caption .delete-handle:hover,
+.interactive-caption .canvas-corner-btn:hover {
+  transform: scale(1.12);
+}
+
+.interactive-caption:not(.selected) .delete-handle,
+.interactive-caption:not(.selected) .canvas-corner-btn {
   display: none !important;
 }
 
@@ -1142,63 +1209,79 @@ body.in-studio #viewEditor {
   border-color: var(--accent-cyan);
 }
 
+#sidebarTemplateGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .studio-template-card {
-  background: #0d111d;
+  background: #10131e;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
-  padding: 10px 12px;
-  margin-bottom: 10px;
+  border-radius: 12px;
+  padding: 8px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .studio-template-card:hover {
-  border-color: var(--accent-cyan);
-  box-shadow: 0 4px 20px rgba(95, 227, 238, 0.15);
+  border-color: var(--brand-aqua);
+  box-shadow: 0 6px 20px rgba(6, 226, 216, 0.16);
   transform: translateY(-2px);
-  background: #111625;
+  background: #141929;
+}
+
+.studio-template-card.selected {
+  border: 2px solid var(--brand-aqua);
+  box-shadow: 0 0 18px rgba(6, 226, 216, 0.25);
 }
 
 .studio-template-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
+  gap: 4px;
 }
 
 .studio-template-name {
-  font-size: 0.8rem;
+  font-size: 0.74rem;
   font-weight: 700;
   color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .studio-template-badge {
-  font-size: 0.62rem;
+  font-size: 0.56rem;
   font-weight: 700;
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(139, 92, 246, 0.15);
-  color: #c084fc;
-  border: 1px solid rgba(139, 92, 246, 0.25);
+  background: rgba(6, 226, 216, 0.14);
+  color: #5eead4;
+  border: 1px solid rgba(6, 226, 216, 0.25);
   text-transform: uppercase;
+  flex-shrink: 0;
 }
 
 .studio-template-badge.custom-badge {
-  background: rgba(250, 204, 21, 0.15);
-  color: #facc15;
-  border-color: rgba(250, 204, 21, 0.3);
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.35);
 }
 
 .studio-template-preview-canvas {
-  background: radial-gradient(circle at 50% 50%, #161c2d 0%, #080a12 100%);
-  border-radius: 6px;
-  padding: 10px 8px;
+  background: radial-gradient(circle at 50% 45%, #1b2033 0%, #090b12 100%);
+  border-radius: 8px;
+  padding: 10px 6px;
   text-align: center;
-  margin: 6px 0;
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  min-height: 58px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1206,16 +1289,43 @@ body.in-studio #viewEditor {
 }
 
 .studio-template-desc {
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  line-height: 1.4;
-  margin-bottom: 6px;
+  display: none;
 }
 
 .studio-template-tags {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   flex-wrap: wrap;
+}
+
+.caption-cue-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cue-mini-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.cue-mini-btn:hover {
+  background: rgba(6, 226, 216, 0.18);
+  border-color: var(--brand-aqua);
+  color: #ffffff;
+}
+
+.cue-mini-btn.danger:hover {
+  background: rgba(255, 59, 107, 0.22);
+  border-color: #ff3b6b;
+  color: #fecdd3;
 }
 
 /* Transcript Quick Tools Bar */
@@ -1256,17 +1366,17 @@ body.in-studio #viewEditor {
    GLOW BUTTON & HEADER ENHANCEMENTS
    ========================================== */
 .glow-btn {
-  background: linear-gradient(135deg, #8b5cf6, #3b82f6) !important;
+  background: linear-gradient(135deg, #ff3b6b 0%, #d946ef 60%, #7c3aed 100%) !important;
   color: #ffffff !important;
-  font-weight: 700 !important;
-  box-shadow: 0 0 16px rgba(139, 92, 246, 0.45) !important;
+  font-weight: 800 !important;
+  box-shadow: 0 4px 18px rgba(255, 59, 107, 0.36) !important;
   border: 1px solid rgba(255, 255, 255, 0.2) !important;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .glow-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 0 24px rgba(139, 92, 246, 0.7) !important;
+  box-shadow: 0 6px 26px rgba(255, 59, 107, 0.56) !important;
 }
 
 .api-status-pill {

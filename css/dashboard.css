@@ -68,8 +68,84 @@
    ========================================================================== */
 
 .dashboard-section {
-  padding: 40px 0 80px;
+  padding: 28px 0 72px;
   min-height: calc(100vh - var(--navbar-height));
+}
+
+/* Signature Hero "+ New editing" Creation Banner (Matching Creator Studio Flow) */
+.dashboard-hero-create-banner {
+  background: radial-gradient(120% 140% at 15% 15%, rgba(255, 59, 107, 0.92) 0%, rgba(168, 38, 128, 0.85) 42%, rgba(45, 24, 66, 0.96) 100%);
+  border: 1px solid rgba(255, 110, 150, 0.36);
+  border-radius: 20px;
+  padding: 28px 32px;
+  margin-bottom: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 18px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.dashboard-hero-create-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 82% 20%, rgba(6, 226, 216, 0.2), transparent 55%);
+  pointer-events: none;
+}
+
+.dashboard-hero-create-banner:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 22px 52px rgba(255, 59, 107, 0.26), 0 0 26px rgba(6, 226, 216, 0.18);
+}
+
+.dashboard-hero-create-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  position: relative;
+  z-index: 1;
+}
+
+.dashboard-hero-plus-tile {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #160c1d;
+  font-size: 1.75rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+  flex-shrink: 0;
+}
+
+.dashboard-hero-create-copy h1 {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+.dashboard-hero-create-copy p {
+  font-size: 0.88rem;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.dashboard-hero-create-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: relative;
+  z-index: 1;
 }
 
 .dashboard-header {
@@ -77,41 +153,41 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 20px;
-  margin-bottom: 36px;
-  padding-bottom: 24px;
+  gap: 16px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.dashboard-title-group h1 {
-  font-size: 2rem;
+.dashboard-title-group h2 {
+  font-size: 1.15rem;
   font-weight: 800;
-  letter-spacing: -0.02em;
-  margin-bottom: 6px;
+  letter-spacing: -0.01em;
+  margin-bottom: 4px;
 }
 
 .dashboard-title-group p {
-  color: var(--text-secondary);
-  font-size: 0.95rem;
+  color: var(--text-muted);
+  font-size: 0.84rem;
 }
 
 .dashboard-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
-/* Projects Grid */
+/* Projects Grid (Crisp 3-col Visual Draft Cards) */
 .projects-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 18px;
 }
 
 .project-card {
   background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -120,14 +196,14 @@
 }
 
 .project-card:hover {
-  transform: translateY(-4px);
-  border-color: var(--border-glow);
-  box-shadow: var(--shadow-lg), 0 0 20px rgba(139, 92, 246, 0.15);
+  transform: translateY(-3px);
+  border-color: rgba(6, 226, 216, 0.45);
+  box-shadow: var(--shadow-lg), 0 0 22px rgba(6, 226, 216, 0.14);
 }
 
 .project-thumbnail {
-  aspect-ratio: 16 / 9;
-  background: #090c14;
+  aspect-ratio: 16 / 10;
+  background: linear-gradient(145deg, #15192a, #090b12);
   position: relative;
   overflow: hidden;
   display: flex;

@@ -1274,7 +1274,7 @@ class EditorController {
         : (item.templateId || 'clean_default');
       const selFlag = (!this.isPlaying && this.selectedItemType === itemType && this.selectedItemId === item.id) ? '1' : '0';
       const behindFlag = (this.personMaskEnabled && item.behindPerson) ? 'B' : 'F';
-      return `${itemType}:${item.id}:${tpl}:${selFlag}:${behindFlag}:${item.x}:${item.y}:${item.scale}:${item.rotation}:${item.color}:${item.strokeWidth}:${item.shadowBlur}:${item.hasBubble}:${item.fontStyle}:${item.textAlign}:${text}`;
+      return `${itemType}:${item.id}:${tpl}:${selFlag}:${behindFlag}:${item.x}:${item.y}:${item.scale}:${item.rotation}:${item.color}:${item.strokeWidth}:${item.shadowBlur}:${item.hasBubble}:${item.fontStyle}:${item.textAlign}:${item.textTransform}:${text}`;
     });
     const nextSignature = `${this.isPlaying ? 'P' : 'S'}|${this.personMaskEnabled ? 'M' : 'N'}|${activeScriptMode}|${sigParts.join('||')}`;
 
@@ -2053,12 +2053,13 @@ class EditorController {
    * Mount 8-point transform handles, rotation handle with stalk, center pivot, and delete badge
    */
   mountTransformControls(capEl, caption, itemType = 'caption') {
-    // 4 Corner Handles
+    // 4 Corner Handles (SE shows zoom/scale icon ⤢)
     const corners = ['nw', 'ne', 'se', 'sw'];
     corners.forEach(pos => {
       const h = document.createElement('div');
       h.className = `transform-handle handle-${pos}`;
-      h.title = `Scale layer (${pos.toUpperCase()})`;
+      h.title = pos === 'se' ? 'Zoom / Scale layer size' : `Scale layer (${pos.toUpperCase()})`;
+      if (pos === 'se') h.innerHTML = '⤢';
       h.addEventListener('pointerdown', (e) => {
         this.startPointerManipulation(e, caption.id, 'scale-corner', pos, capEl, itemType);
       });
@@ -2091,17 +2092,43 @@ class EditorController {
     pivot.className = 'handle-pivot';
     capEl.appendChild(pivot);
 
-    // Delete Badge
+    // Top-Left: Delete Badge (✕)
     const deleteBtn = document.createElement('div');
     deleteBtn.className = 'delete-handle';
     deleteBtn.innerHTML = '✕';
     deleteBtn.title = itemType === 'text' ? 'Delete text overlay' : 'Delete caption';
+    deleteBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
     deleteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (itemType === 'text') this.deleteTextLayer(caption.id);
       else this.deleteCaption(caption.id);
     });
     capEl.appendChild(deleteBtn);
+
+    // Top-Right: Quick Edit Text / Style Badge (✎)
+    const editBtn = document.createElement('div');
+    editBtn.className = 'canvas-corner-btn canvas-edit-handle';
+    editBtn.innerHTML = '✎';
+    editBtn.title = 'Edit text, font, style or templates';
+    editBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    editBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const targetTextEl = capEl.querySelector('.caption-text-content') || capEl;
+      this.startInlineEditing(targetTextEl, caption, capEl, itemType);
+    });
+    capEl.appendChild(editBtn);
+
+    // Bottom-Left: Quick Duplicate Badge (⧉)
+    const dupBtn = document.createElement('div');
+    dupBtn.className = 'canvas-corner-btn canvas-dup-handle';
+    dupBtn.innerHTML = '⧉';
+    dupBtn.title = 'Duplicate layer';
+    dupBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    dupBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.duplicateSelectedItem();
+    });
+    capEl.appendChild(dupBtn);
 
     // Floating Quick Style Toolbar (CapCut-grade direct action bar)
     const toolbar = document.createElement('div');
@@ -2873,16 +2900,35 @@ class EditorController {
       return;
     }
 
-    project.captions.forEach(cap => {
+    project.captions.forEach((cap, idx) => {
       const card = document.createElement('div');
-      card.className = `caption-card-item ${cap.id === this.selectedCaptionId ? 'selected' : ''}`;
+      const isCardSelected = this.selectedItemType === 'caption' && cap.id === this.selectedCaptionId;
+      card.className = `caption-card-item ${isCardSelected ? 'selected' : ''}`;
       card.dataset.captionId = cap.id;
 
+      const hasNext = idx < project.captions.length - 1;
       const timeSpan = document.createElement('div');
       timeSpan.className = 'caption-card-time';
-      timeSpan.innerHTML = `<span>${cap.start.toFixed(1)}s - ${cap.end.toFixed(1)}s</span> <span style="cursor:pointer;" title="Delete">✕</span>`;
+      timeSpan.innerHTML = `
+        <span>${cap.start.toFixed(1)}s - ${cap.end.toFixed(1)}s</span>
+        <div class="caption-cue-actions">
+          ${hasNext ? '<button type="button" class="cue-mini-btn merge-next-cue-btn" title="Merge with next caption cue">Merge next</button>' : ''}
+          <button type="button" class="cue-mini-btn insert-after-cue-btn" title="Insert a new caption cue right after">+</button>
+          <button type="button" class="cue-mini-btn danger delete-cue-btn" title="Delete caption cue">✕</button>
+        </div>
+      `;
 
-      timeSpan.querySelector('span:last-child').addEventListener('click', (e) => {
+      timeSpan.querySelector('.merge-next-cue-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.mergeCaptionWithNext(cap.id);
+      });
+
+      timeSpan.querySelector('.insert-after-cue-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.insertCaptionAfter(cap.id);
+      });
+
+      timeSpan.querySelector('.delete-cue-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
         this.deleteCaption(cap.id);
       });
@@ -2894,13 +2940,8 @@ class EditorController {
 
       textInput.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (this.selectedCaptionId !== cap.id) {
-          this.selectedCaptionId = cap.id;
-          this.syncInspectorValues();
-          this.renderCaptionOverlay();
-          listContainer.querySelectorAll('.caption-card-item').forEach((el) => {
-            el.classList.toggle('selected', el === card);
-          });
+        if (this.selectedItemType !== 'caption' || this.selectedItemId !== cap.id) {
+          this.selectItem('caption', cap.id);
         }
       });
 
@@ -2916,6 +2957,7 @@ class EditorController {
         if (val) {
           this.applyEditedCaptionText(cap, val, project.scriptMode);
           window.appStore.updateCurrentProject({ captions: project.captions });
+          this.renderedLayerSignature = null;
           this.renderCaptionOverlay();
           if (window.timelineController) window.timelineController.render();
         }
@@ -2927,12 +2969,12 @@ class EditorController {
       // Style badges on transcript card
       const badges = document.createElement('div');
       badges.className = 'caption-card-badges';
-      const animName = cap.animation || 'karaoke';
+      const animName = cap.animation || 'none';
       const strokeLabel = cap.strokeWidth ? `${cap.strokeWidth}px stroke` : 'no stroke';
       const shadowLabel = cap.shadowBlur ? `${cap.shadowBlur}px glow` : 'no shadow';
 
       badges.innerHTML = `
-        <span class="caption-tag-pill" style="border-color: rgba(56,189,248,0.3); color: var(--accent-cyan);">🎬 ${animName}</span>
+        <span class="caption-tag-pill" style="border-color: rgba(6,226,216,0.3); color: var(--brand-aqua);">🎬 ${animName}</span>
         <span class="caption-tag-pill">✏️ ${strokeLabel}</span>
         <span class="caption-tag-pill">🌫️ ${shadowLabel}</span>
         <span class="caption-tag-pill" style="display:flex; align-items:center; gap:3px;">
@@ -2943,12 +2985,70 @@ class EditorController {
       card.appendChild(badges);
 
       card.addEventListener('click', () => {
-        this.selectCaption(cap.id);
+        this.selectItem('caption', cap.id);
         this.seek(cap.start);
       });
 
       listContainer.appendChild(card);
     });
+  }
+
+  mergeCaptionWithNext(captionId) {
+    const project = window.appStore.currentProject;
+    if (!project || !Array.isArray(project.captions)) return false;
+    const idx = project.captions.findIndex(c => c.id === captionId);
+    if (idx === -1 || idx >= project.captions.length - 1) return false;
+
+    const curr = { ...project.captions[idx] };
+    const next = project.captions[idx + 1];
+
+    curr.end = Number(Math.max(curr.end || 0, next.end || 0).toFixed(2));
+    curr.text = [curr.text, next.text].filter(Boolean).join(' ').trim();
+    if (curr.textTelugu || next.textTelugu) {
+      curr.textTelugu = [curr.textTelugu || curr.text, next.textTelugu || next.text].filter(Boolean).join(' ').trim();
+    }
+    if (curr.textEnglish || next.textEnglish) {
+      curr.textEnglish = [curr.textEnglish || curr.text, next.textEnglish || next.text].filter(Boolean).join(' ').trim();
+    }
+    if (curr.textTenglish || next.textTenglish) {
+      curr.textTenglish = [curr.textTenglish || curr.text, next.textTenglish || next.text].filter(Boolean).join(' ').trim();
+    }
+    if (Array.isArray(curr.words) || Array.isArray(next.words)) {
+      curr.words = [...(curr.words || []), ...(next.words || [])];
+    }
+
+    const updated = [
+      ...project.captions.slice(0, idx),
+      curr,
+      ...project.captions.slice(idx + 2)
+    ];
+
+    window.appStore.updateCurrentProject({ captions: updated });
+    this.selectItem('caption', curr.id);
+    window.showToast('Merged with next caption cue 🔗');
+    return true;
+  }
+
+  insertCaptionAfter(captionId) {
+    const project = window.appStore.currentProject;
+    if (!project || !Array.isArray(project.captions)) return null;
+    const idx = project.captions.findIndex(c => c.id === captionId);
+    if (idx === -1) return null;
+
+    const curr = project.captions[idx];
+    const next = project.captions[idx + 1];
+    const start = Number((curr.end || 0).toFixed(2));
+    const maxEnd = next ? Math.max(start + 0.3, next.start) : (start + 2.0);
+    const dur = Math.max(0.3, Math.min(2.0, maxEnd - start));
+    const newCap = window.transcriptionService.createBlankCaption(start, dur);
+    newCap.trackId = curr.trackId || 'C1';
+
+    const updated = [...project.captions, newCap].sort((a, b) => a.start - b.start);
+    window.appStore.updateCurrentProject({ captions: updated });
+    this.selectItem('caption', newCap.id);
+    this.seek(newCap.start);
+    window.showToast('Inserted caption cue after segment ✨');
+    return newCap;
   }
 
   /**
