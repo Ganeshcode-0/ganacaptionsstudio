@@ -132,53 +132,91 @@
       }
 
       grid.innerHTML = '';
+      const exportHistory = typeof globalScope.getExportHistory === 'function' ? globalScope.getExportHistory() : [];
+      const exportedIds = new Set((exportHistory || []).map(e => e.projectId).filter(Boolean));
+
+      const formatDurationMmSs = (secRaw) => {
+        const total = Math.max(0, Math.round(Number(secRaw) || 0));
+        if (!total) return 'Draft';
+        const m = Math.floor(total / 60);
+        const s = total % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      };
+
       filtered.forEach((p) => {
         const badge = this.syncManager ? this.syncManager.getProjectSyncBadge(p) : { status: 'local_draft', label: 'Local Draft' };
+        const isExported = exportedIds.has(p.id);
+        const statusLabel = isExported ? 'Exported' : (badge.status === 'cloud_synced' ? 'Synced' : 'Local Draft');
+        const statusClass = isExported ? 'status-exported' : `sync-${badge.status}`;
         const updatedDate = p.updatedAt
           ? new Date(p.updatedAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
           : 'Just now';
-        const durationSec = p.duration ? `${Math.round(p.duration)}s` : 'Draft';
+        const durationLabel = formatDurationMmSs(p.duration);
         const capCount = Array.isArray(p.captions) ? p.captions.length : 0;
+
+        const thumbHtml = p.thumbnailDataUrl
+          ? `<img src="${this.escapeHtml(p.thumbnailDataUrl)}" alt="${this.escapeHtml(p.title)} thumbnail" loading="lazy">`
+          : `<div class="project-thumbnail-placeholder">
+              <span style="font-size:1.8rem;">▶</span>
+              <span>${this.escapeHtml(p.videoFileName || 'Canvas Draft')}</span>
+            </div>`;
 
         const card = document.createElement('div');
         card.className = 'project-card';
         card.dataset.projectId = p.id;
         card.innerHTML = `
-          <div class="project-thumbnail" data-project-id="${p.id}">
-            <div class="project-thumbnail-placeholder">
-              <span style="font-size:2rem;">▶</span>
-              <span>${durationSec} • ${this.escapeHtml(p.videoFileName || 'Canvas Draft')}</span>
-            </div>
+          <div class="project-thumbnail" data-project-id="${p.id}" title="Click to open in Studio">
+            ${thumbHtml}
+            <span class="project-sync-pill ${statusClass}">${this.escapeHtml(statusLabel)}</span>
             <span class="project-ratio-pill">${this.escapeHtml(p.aspectRatio || '9:16')}</span>
-            <span class="project-sync-pill sync-${badge.status}">${this.escapeHtml(badge.label)}</span>
+            <span class="project-duration-pill">${this.escapeHtml(durationLabel)}</span>
           </div>
-          <div class="project-details">
+          <div class="project-details compact">
             <div class="project-name-row">
-              <h3 class="project-title" title="${this.escapeHtml(p.title)}">${this.escapeHtml(p.title)}</h3>
-              <span class="badge badge-cyan">${this.escapeHtml(p.scriptMode || 'original')}</span>
-            </div>
-            <div class="project-meta">
-              <span>Edited ${updatedDate}</span> • <span>${capCount} caption${capCount === 1 ? '' : 's'}</span>
-            </div>
-            <div class="project-card-actions">
-              <button class="btn btn-primary btn-sm open-proj-btn" type="button">Open Studio</button>
-              <button class="btn btn-ghost btn-sm rename-proj-btn" type="button" title="Rename Project">✏️</button>
-              <button class="btn btn-ghost btn-sm dup-proj-btn" type="button" title="Duplicate Project">⧉</button>
-              <button class="btn btn-ghost btn-sm delete-proj-btn" type="button" title="Delete Project">🗑</button>
+              <div style="min-width:0; flex:1;">
+                <h3 class="project-title" title="${this.escapeHtml(p.title)}">${this.escapeHtml(p.title)}</h3>
+                <div class="project-meta" style="margin-bottom:0; margin-top:3px;">
+                  <span>${updatedDate}</span> • <span>${capCount} cue${capCount === 1 ? '' : 's'}</span>
+                </div>
+              </div>
+              <div class="project-kebab-wrap">
+                <button type="button" class="btn btn-ghost btn-sm proj-kebab-btn" aria-label="Project options" title="Project actions">⋮</button>
+                <div class="project-card-menu" style="display:none;">
+                  <button class="menu-item-btn open-proj-btn" type="button">▶ Open Studio</button>
+                  <button class="menu-item-btn rename-proj-btn" type="button">✏️ Rename</button>
+                  <button class="menu-item-btn dup-proj-btn" type="button">⧉ Duplicate</button>
+                  <button class="menu-item-btn danger delete-proj-btn" type="button">🗑 Delete</button>
+                </div>
+              </div>
             </div>
           </div>
         `;
 
-        card.querySelectorAll('.open-proj-btn, .project-thumbnail').forEach((el) => {
-          el.addEventListener('click', async () => {
-            await this.store.setCurrentProject(p);
-            await window.editorController?.loadProject(this.store.currentProject);
-            window.switchView?.('editor');
+        const openProject = async () => {
+          await this.store.setCurrentProject(p);
+          await window.editorController?.loadProject(this.store.currentProject);
+          window.switchView?.('editor');
+        };
+
+        card.querySelectorAll('.open-proj-btn, .project-thumbnail, .project-title').forEach((el) => {
+          el.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openProject();
           });
+        });
+
+        const kebabBtn = card.querySelector('.proj-kebab-btn');
+        const menuEl = card.querySelector('.project-card-menu');
+        kebabBtn?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = menuEl.style.display === 'none';
+          grid.querySelectorAll('.project-card-menu').forEach(m => { m.style.display = 'none'; });
+          menuEl.style.display = willOpen ? 'flex' : 'none';
         });
 
         card.querySelector('.rename-proj-btn')?.addEventListener('click', (e) => {
           e.stopPropagation();
+          menuEl.style.display = 'none';
           const nextName = prompt('Rename project:', p.title || 'Untitled Project');
           if (nextName && nextName.trim()) {
             this.store.renameProject(p.id, nextName.trim());
@@ -189,6 +227,7 @@
 
         card.querySelector('.dup-proj-btn')?.addEventListener('click', async (e) => {
           e.stopPropagation();
+          menuEl.style.display = 'none';
           const copy = await this.store.duplicateProject(p.id);
           this.render();
           window.showToast?.(`Duplicated "${copy?.title || p.title}"`);
@@ -196,6 +235,7 @@
 
         card.querySelector('.delete-proj-btn')?.addEventListener('click', async (e) => {
           e.stopPropagation();
+          menuEl.style.display = 'none';
           if (confirm(`Delete project "${p.title}" permanently? This removes local media from IndexedDB.`)) {
             await this.store.deleteProject(p.id);
             this.render();
@@ -205,6 +245,13 @@
 
         grid.appendChild(card);
       });
+
+      if (!this._docMenuCloserBound && typeof document !== 'undefined') {
+        this._docMenuCloserBound = true;
+        document.addEventListener('click', () => {
+          document.querySelectorAll('.project-card-menu').forEach(m => { m.style.display = 'none'; });
+        });
+      }
     }
 
     escapeHtml(str) {

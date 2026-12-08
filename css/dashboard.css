@@ -188,7 +188,7 @@
   background: var(--bg-surface);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 16px;
-  overflow: hidden;
+  overflow: visible;
   display: flex;
   flex-direction: column;
   transition: all var(--transition-normal);
@@ -204,12 +204,98 @@
 .project-thumbnail {
   aspect-ratio: 16 / 10;
   background: linear-gradient(145deg, #15192a, #090b12);
+  border-radius: 15px 15px 0 0;
   position: relative;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+
+.project-duration-pill {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  background: rgba(5, 7, 12, 0.78);
+  color: #f8fafc;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-family: monospace;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.project-sync-pill.status-exported {
+  color: #041517;
+  background: var(--brand-aqua);
+  border-color: var(--brand-aqua);
+}
+
+.project-details.compact {
+  padding: 12px 14px;
+}
+
+.project-title {
+  cursor: pointer;
+}
+
+.project-kebab-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.proj-kebab-btn {
+  padding: 3px 8px;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--text-secondary);
+}
+
+.project-card-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  min-width: 148px;
+  background: #141826;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 40;
+}
+
+.menu-item-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu-item-btn:hover {
+  background: rgba(6, 226, 216, 0.15);
+  color: #ffffff;
+}
+
+.menu-item-btn.danger {
+  color: #fda4af;
+}
+
+.menu-item-btn.danger:hover {
+  background: rgba(255, 59, 107, 0.22);
+  color: #ffffff;
 }
 
 .project-thumbnail video, .project-thumbnail img {
