@@ -291,7 +291,8 @@ const server = http.createServer(async (req, res) => {
       geminiConfigured: Boolean(process.env.GEMINI_API_KEY),
       sarvamConfigured: Boolean(process.env.SARVAM_API_KEY),
       groqConfigured: Boolean(process.env.GROQ_API_KEY),
-      elevenlabsConfigured: Boolean(process.env.ELEVENLABS_API_KEY)
+      elevenlabsConfigured: Boolean(process.env.ELEVENLABS_API_KEY),
+      deepgramConfigured: Boolean(process.env.DEEPGRAM_API_KEY)
     }));
   }
 
@@ -341,6 +342,40 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({ success: true, configured: true, provider: 'sarvam', message: 'Sarvam AI key configured! ✅' }));
     }
 
+    if (provider === 'deepgram') {
+      const apiKey = process.env.DEEPGRAM_API_KEY;
+      if (!apiKey) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ success: false, configured: false, error: 'Deepgram API Key is not configured.' }));
+      }
+      const dgReq = https.request({
+        hostname: 'api.deepgram.com',
+        path: '/v1/projects',
+        method: 'GET',
+        headers: { Authorization: `Token ${apiKey}` }
+      }, dgRes => {
+        let dData = '';
+        dgRes.on('data', d => { dData += d; });
+        dgRes.on('end', () => {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          if (dgRes.statusCode >= 200 && dgRes.statusCode < 300) {
+            return res.end(JSON.stringify({ success: true, configured: true, provider: 'deepgram', message: 'Deepgram API is connected & active! ✅' }));
+          }
+          return res.end(JSON.stringify({
+            success: false,
+            configured: true,
+            error: 'Deepgram API rejected key: ' + (dgRes.statusCode === 401 || dgRes.statusCode === 403 ? 'Invalid API Key' : 'Status ' + dgRes.statusCode)
+          }));
+        });
+      });
+      dgReq.on('error', err => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: 'Network error contacting Deepgram: ' + err.message }));
+      });
+      dgReq.end();
+      return;
+    }
+
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ success: true, message: `${provider} status checked.` }));
   }
@@ -356,6 +391,7 @@ const server = http.createServer(async (req, res) => {
         if (config.sarvamApiKey !== undefined) process.env.SARVAM_API_KEY = config.sarvamApiKey.trim();
         if (config.groqApiKey !== undefined) process.env.GROQ_API_KEY = config.groqApiKey.trim();
         if (config.elevenlabsApiKey !== undefined) process.env.ELEVENLABS_API_KEY = config.elevenlabsApiKey.trim();
+        if (config.deepgramApiKey !== undefined) process.env.DEEPGRAM_API_KEY = config.deepgramApiKey.trim();
 
         const out = `# Local development secrets for Gana Caption Studio\n` +
           `# Kept local on machine, never exposed in client code\n` +
@@ -363,6 +399,7 @@ const server = http.createServer(async (req, res) => {
           `SARVAM_API_KEY=${process.env.SARVAM_API_KEY || ''}\n` +
           `GROQ_API_KEY=${process.env.GROQ_API_KEY || ''}\n` +
           `ELEVENLABS_API_KEY=${process.env.ELEVENLABS_API_KEY || ''}\n` +
+          `DEEPGRAM_API_KEY=${process.env.DEEPGRAM_API_KEY || ''}\n` +
           `PORT=${PORT}\n`;
         fs.writeFileSync(envPath, out, 'utf8');
 
@@ -794,6 +831,83 @@ Output ONLY valid JSON:
 
         proxyReq.write(payload);
         proxyReq.end();
+        return;
+      }
+
+      // ==========================================
+      // PROVIDER 5: DEEPGRAM NOVA-3
+      // ==========================================
+      if (provider === 'deepgram') {
+        const apiKey = process.env.DEEPGRAM_API_KEY;
+        if (!apiKey) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({
+            success: false,
+            configured: false,
+            error: 'DEEPGRAM_API_KEY is not configured in .env.local.'
+          }));
+        }
+
+        const langCodeMap = {
+          telugu: 'te',
+          tenglish: 'te',
+          hindi: 'hi',
+          tamil: 'ta',
+          malayalam: 'ml',
+          kannada: 'kn',
+          english: 'en',
+          te: 'te',
+          hi: 'hi',
+          ta: 'ta',
+          ml: 'ml',
+          kn: 'kn',
+          en: 'en'
+        };
+        const dgParams = new URLSearchParams({
+          model: 'nova-3',
+          smart_format: 'true',
+          punctuate: 'true',
+          utterances: 'true'
+        });
+        if (langCodeMap[language]) {
+          dgParams.set('language', langCodeMap[language]);
+        } else {
+          dgParams.set('detect_language', 'true');
+        }
+
+        const dgReq = https.request({
+          hostname: 'api.deepgram.com',
+          path: `/v1/listen?${dgParams.toString()}`,
+          method: 'POST',
+          headers: {
+            Authorization: `Token ${apiKey}`,
+            'Content-Type': 'audio/wav',
+            'Content-Length': cleanWavBuffer.length
+          }
+        }, dgRes => {
+          let apiData = '';
+          dgRes.on('data', d => { apiData += d; });
+          dgRes.on('end', () => {
+            res.writeHead(dgRes.statusCode, { 'Content-Type': 'application/json' });
+            if (dgRes.statusCode >= 200 && dgRes.statusCode < 300) {
+              try {
+                res.end(JSON.stringify({ success: true, provider: 'deepgram', data: JSON.parse(apiData) }));
+              } catch (_) {
+                res.end(JSON.stringify({ success: false, error: 'Failed to parse Deepgram response.' }));
+              }
+            } else {
+              res.end(JSON.stringify({ success: false, error: apiData }));
+            }
+          });
+        });
+
+        dgReq.on('error', err => {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ success: false, error: err.message }));
+        });
+
+        dgReq.write(cleanWavBuffer);
+        dgReq.end();
         return;
       }
 

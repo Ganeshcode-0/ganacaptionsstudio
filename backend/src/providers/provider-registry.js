@@ -7,6 +7,7 @@ const { GeminiProvider } = require('./gemini/gemini-provider');
 const { SarvamProvider } = require('./sarvam/sarvam-provider');
 const { GroqProvider } = require('./groq/groq-provider');
 const { ElevenLabsProvider } = require('./elevenlabs/elevenlabs-provider');
+const { DeepgramProvider } = require('./deepgram/deepgram-provider');
 
 function createProviderRegistry(options = {}) {
   const providerKeys = options.providers || {};
@@ -21,7 +22,8 @@ function createProviderRegistry(options = {}) {
     ['gemini', new GeminiProvider({ ...shared, apiKey: providerKeys.geminiApiKey, baseUrl: options.baseUrls?.gemini })],
     ['sarvam', new SarvamProvider({ ...shared, apiKey: providerKeys.sarvamApiKey, baseUrl: options.baseUrls?.sarvam })],
     ['groq', new GroqProvider({ ...shared, apiKey: providerKeys.groqApiKey, baseUrl: options.baseUrls?.groq })],
-    ['elevenlabs', new ElevenLabsProvider({ ...shared, apiKey: providerKeys.elevenlabsApiKey, baseUrl: options.baseUrls?.elevenlabs })]
+    ['elevenlabs', new ElevenLabsProvider({ ...shared, apiKey: providerKeys.elevenlabsApiKey, baseUrl: options.baseUrls?.elevenlabs })],
+    ['deepgram', new DeepgramProvider({ ...shared, apiKey: providerKeys.deepgramApiKey, baseUrl: options.baseUrls?.deepgram })]
   ]);
 
   function get(name) {

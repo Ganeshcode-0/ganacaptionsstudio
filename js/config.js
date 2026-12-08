@@ -63,7 +63,7 @@
       supabasePublishableKey,
       maxUploadBytes,
       allowedUploadExtensions: ['.mp4', '.webm', '.mov', '.wav', '.mp3'],
-      supportedProviders: ['gemini', 'sarvam', 'groq', 'elevenlabs'],
+      supportedProviders: ['gemini', 'deepgram', 'sarvam', 'groq', 'elevenlabs'],
       requestTimeoutMs: 30_000
     });
   }

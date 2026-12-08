@@ -1594,6 +1594,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  document.getElementById('testDeepgramConnectionBtn')?.addEventListener('click', async () => {
+    const badge = document.getElementById('deepgramStatusBadge');
+    if (badge) badge.textContent = 'Testing...';
+    try {
+      const res = await fetch('/api/test-connection?provider=deepgram');
+      const data = await res.json();
+      if (data.success) {
+        if (badge) {
+          badge.textContent = 'Active ✅';
+          badge.className = 'badge badge-cyan';
+        }
+        window.showToast(data.message || 'Connected to Deepgram API! ✅', 'success');
+      } else {
+        if (badge) {
+          badge.textContent = 'Failed ❌';
+          badge.className = 'badge';
+        }
+        window.showToast(data.error || 'Deepgram connection failed.', 'error');
+      }
+    } catch (err) {
+      window.showToast('Test request failed: ' + err.message, 'error');
+    }
+  });
+
   // ==========================================
   // GENERATE AUTO CAPTIONS WORKFLOW
   // ==========================================
@@ -1662,6 +1686,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const providerNames = {
         gemini: 'Google Gemini',
+        deepgram: 'Deepgram Nova-3',
         sarvam: 'Sarvam AI',
         groq: 'Groq Whisper',
         elevenlabs: 'ElevenLabs Scribe'
@@ -1726,6 +1751,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function checkApiConfig() {
     const cfg = await window.transcriptionService.checkConfig();
     const geminiBadge = document.getElementById('geminiStatusBadge');
+    const deepgramBadge = document.getElementById('deepgramStatusBadge');
     const sarvamBadge = document.getElementById('sarvamStatusBadge');
     const groqBadge = document.getElementById('groqStatusBadge');
     const elevenBadge = document.getElementById('elevenLabsStatusBadge');
@@ -1735,6 +1761,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (geminiBadge) {
       geminiBadge.textContent = cfg.geminiConfigured ? 'Configured ✓' : 'Free Key Needed';
       geminiBadge.className = cfg.geminiConfigured ? 'badge badge-cyan' : 'badge';
+    }
+    if (deepgramBadge) {
+      deepgramBadge.textContent = cfg.deepgramConfigured ? 'Configured ✓' : 'Key Needed';
+      deepgramBadge.className = cfg.deepgramConfigured ? 'badge badge-cyan' : 'badge';
     }
     if (sarvamBadge) {
       sarvamBadge.textContent = cfg.sarvamConfigured ? 'Configured ✓' : 'Key Needed';
@@ -1754,8 +1784,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (!cfg.backendReachable) {
         headerStatus.textContent = '🟡 Backend Offline';
         headerStatus.className = 'btn btn-ghost btn-sm api-status-pill unconfigured';
+      } else if (cfg.geminiConfigured && cfg.deepgramConfigured) {
+        headerStatus.textContent = '🟢 AI: Gemini & Deepgram Ready';
+        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
       } else if (cfg.geminiConfigured && cfg.sarvamConfigured) {
         headerStatus.textContent = '🟢 AI: Gemini & Sarvam Ready';
+        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
+      } else if (cfg.deepgramConfigured) {
+        headerStatus.textContent = '🟢 AI: Deepgram Ready';
         headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
       } else if (cfg.geminiConfigured) {
         headerStatus.textContent = '🟢 AI: Gemini Configured';
@@ -1771,10 +1807,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Auto Captions Sidebar provider status
     if (autoCapStatus) {
+      const configuredList = [
+        cfg.geminiConfigured ? 'Gemini' : null,
+        cfg.deepgramConfigured ? 'Deepgram' : null,
+        cfg.sarvamConfigured ? 'Sarvam' : null,
+        cfg.groqConfigured ? 'Groq' : null,
+        cfg.elevenlabsConfigured ? 'ElevenLabs' : null
+      ].filter(Boolean);
       if (!cfg.backendReachable) {
-        autoCapStatus.innerHTML = '<span style="color: #eab308;">●</span> <span style="color: #eab308;">Backend Offline — Waiting for server.js / Cloud API</span>';
-      } else if (cfg.geminiConfigured) {
-        autoCapStatus.innerHTML = '<span style="color: #22c55e;">●</span> <span style="color: #22c55e;">Backend Reachable • Gemini Key Configured</span>';
+        autoCapStatus.innerHTML = '<span style="color: #eab308;">●</span> <span style="color: #eab308;">Backend Offline — Waiting for server / Cloud API</span>';
+      } else if (configuredList.length > 0) {
+        autoCapStatus.innerHTML = `<span style="color: #22c55e;">●</span> <span style="color: #22c55e;">Backend Reachable • ${configuredList.join(', ')} Ready</span>`;
       } else {
         autoCapStatus.innerHTML = '<span style="color: #eab308;">⚠️</span> <span style="color: #eab308;">Backend Reachable • Configure Provider Key</span>';
       }
@@ -1796,6 +1839,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('saveSettingsBtn')?.addEventListener('click', async () => {
     const geminiKey = document.getElementById('settingsGeminiKey')?.value.trim();
+    const deepgramKey = document.getElementById('settingsDeepgramKey')?.value.trim();
     const sarvamKey = document.getElementById('settingsSarvamKey')?.value.trim();
     const groqKey = document.getElementById('settingsGroqKey')?.value.trim();
     const elevenKey = document.getElementById('settingsElevenLabsKey')?.value.trim();
@@ -1806,6 +1850,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           geminiApiKey: geminiKey || undefined,
+          deepgramApiKey: deepgramKey || undefined,
           sarvamApiKey: sarvamKey || undefined,
           groqApiKey: groqKey || undefined,
           elevenlabsApiKey: elevenKey || undefined
@@ -1817,7 +1862,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         settingsModal.classList.remove('active');
         checkApiConfig();
       } else {
-        window.showToast('Failed to save settings to server.', 'error');
+        const errData = await res.json().catch(() => ({}));
+        window.showToast(errData.error || 'Failed to save settings to server.', 'error');
       }
     } catch (e) {
       window.showToast(`Error saving configuration: ${e.message}`, 'error');

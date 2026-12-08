@@ -34,7 +34,7 @@ test('config.js builds public-only runtime config with local/production detectio
   assert.equal(cfg.supabaseUrl, 'https://bjclzgplwieezifzvhkl.supabase.co');
   assert.equal(cfg.supabasePublishableKey, 'sb_publishable_test');
   assert.ok(Array.isArray(cfg.supportedProviders));
-  assert.deepEqual(cfg.supportedProviders, ['gemini', 'sarvam', 'groq', 'elevenlabs']);
+  assert.deepEqual(cfg.supportedProviders, ['gemini', 'deepgram', 'sarvam', 'groq', 'elevenlabs']);
   assert.equal(Object.isFrozen(cfg), true);
 });
 

@@ -577,3 +577,69 @@ test('graceful shutdown: beginShutdown causes 503 on new requests', async () => 
     await closeServer(server);
   }
 });
+
+test('Deepgram /api/config, /api/test-connection, and /api/transcribe work end-to-end without leaking keys', async () => {
+  const mockDgServer = http.createServer((req, res) => {
+    if (req.url === '/v1/projects') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ projects: [{ project_id: 'dg1' }] }));
+    }
+    if (req.url.startsWith('/v1/listen')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        results: {
+          channels: [{
+            detected_language: 'en',
+            alternatives: [{
+              transcript: 'Deepgram live',
+              words: [
+                { word: 'deepgram', punctuated_word: 'Deepgram', start: 0.0, end: 0.4 },
+                { word: 'live', punctuated_word: 'live', start: 0.45, end: 0.8 }
+              ]
+            }]
+          }]
+        }
+      }));
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  await new Promise((resolve) => mockDgServer.listen(0, '127.0.0.1', resolve));
+  const dgPort = mockDgServer.address().port;
+
+  const dgRegistry = createProviderRegistry({
+    providers: { deepgramApiKey: 'super_secret_dg_key' },
+    baseUrls: { deepgram: `http://127.0.0.1:${dgPort}` }
+  });
+
+  const { server } = await buildTestApp({ providerRegistry: dgRegistry });
+  try {
+    const cfgRes = await request(server, { path: '/api/config' });
+    assert.strictEqual(cfgRes.status, 200);
+    assert.strictEqual(cfgRes.body.deepgramConfigured, true);
+    assert.strictEqual(cfgRes.body.providers.deepgram.configured, true);
+    assert.ok(!JSON.stringify(cfgRes.body).includes('super_secret_dg_key'));
+
+    const pingRes = await request(server, { path: '/api/test-connection?provider=deepgram' });
+    assert.strictEqual(pingRes.status, 200);
+    assert.strictEqual(pingRes.body.success, true);
+    assert.strictEqual(pingRes.body.status, 'connected');
+
+    const port = server.address().port;
+    const wavBuf = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(8), Buffer.from('WAVE'), Buffer.alloc(64)]);
+    const txRes = await fetch(`http://127.0.0.1:${port}/api/transcribe?provider=deepgram&language=english`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'audio/wav' },
+      body: wavBuf
+    });
+    const txJson = await txRes.json();
+    assert.strictEqual(txRes.status, 200);
+    assert.strictEqual(txJson.success, true);
+    assert.strictEqual(txJson.provider, 'deepgram');
+    assert.strictEqual(txJson.timing_source, 'asr_word');
+    assert.strictEqual(txJson.data.segments[0].text, 'Deepgram live');
+  } finally {
+    await closeServer(server);
+    await new Promise((resolve) => mockDgServer.close(resolve));
+  }
+});

@@ -22,11 +22,14 @@ const {
   validateUploadUrlRequest,
   validateTranscriptionRequest,
   validateTranslationRequest,
+  validateSaveConfigPayload,
   validateCheckoutRequest,
   validateVerifyPaymentPayload,
   validatePagination
 } = require('./schemas/api-schemas');
 const { ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
+const { writeEnvFileAtomic } = require('./config/env');
+const { extractAudio } = require('./media/ffmpeg-pipeline');
 const { handleRazorpayWebhook, runPaymentReconciliation } = require('./billing/webhook-handler');
 const { ByosProviderManager } = require('./storage/byos-provider');
 const { RoughCutStudioService, NleBridgeService } = require('./workflows/workflows');
@@ -204,12 +207,18 @@ function createBackendApp(deps = {}) {
           config?.r2?.accessKeyId &&
           config?.r2?.bucketMedia
         );
+        const providersStatus = providerRegistry ? providerRegistry.listStatus() : {};
         return sendJson(res, 200, {
           success: true,
           supabaseUrl: config?.supabase?.url || '',
           supabasePublishableKey: config?.supabase?.publishableKey || '',
           razorpayMode: config?.razorpay?.mode || 'test',
-          providers: providerRegistry ? providerRegistry.listStatus() : {},
+          providers: providersStatus,
+          geminiConfigured: Boolean(providersStatus.gemini?.configured),
+          sarvamConfigured: Boolean(providersStatus.sarvam?.configured),
+          groqConfigured: Boolean(providersStatus.groq?.configured),
+          elevenlabsConfigured: Boolean(providersStatus.elevenlabs?.configured),
+          deepgramConfigured: Boolean(providersStatus.deepgram?.configured),
           storage: {
             mode: effectiveStorageMode,
             localFirst: effectiveStorageMode === 'local-first',
@@ -224,6 +233,106 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, {
           success: true,
           transcription: roughCutService.transcriptPipeline.getCapabilities()
+        });
+      }
+
+      // Provider Connection Diagnostics (no secrets returned)
+      if (pathname === '/api/test-connection' && method === 'GET') {
+        if (!providerRegistry) {
+          return sendJson(res, 503, { success: false, error: 'Provider registry unavailable.' });
+        }
+        const providerName = (urlObj.searchParams.get('provider') || 'gemini').toLowerCase();
+        const providerObj = providerRegistry.get(providerName);
+        try {
+          const result = await providerObj.testConnection();
+          return sendJson(res, 200, result);
+        } catch (connErr) {
+          return sendJson(res, 200, {
+            success: false,
+            configured: providerObj.isConfigured(),
+            provider: providerName,
+            status: 'error',
+            error: connErr.message
+          });
+        }
+      }
+
+      // Local-Loopback Non-Production Env Config Writer
+      if (pathname === '/api/save-config' && method === 'POST') {
+        const isLoopback = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(clientIp);
+        if (config?.mode === 'production' || config?.nodeEnv === 'production' || !isLoopback) {
+          return sendJson(res, 403, {
+            success: false,
+            error: 'Runtime key saving is disabled in production. Set provider keys in Render Environment Variables.'
+          });
+        }
+        const rawBody = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const envUpdates = validateSaveConfigPayload(rawBody);
+        const envPath = path.resolve(frontendDir, '.env.local');
+        await writeEnvFileAtomic(envPath, envUpdates, { targetEnv: process.env });
+        if (providerRegistry) {
+          if (envUpdates.GEMINI_API_KEY !== undefined) providerRegistry.get('gemini').apiKey = envUpdates.GEMINI_API_KEY;
+          if (envUpdates.SARVAM_API_KEY !== undefined) providerRegistry.get('sarvam').apiKey = envUpdates.SARVAM_API_KEY;
+          if (envUpdates.GROQ_API_KEY !== undefined) providerRegistry.get('groq').apiKey = envUpdates.GROQ_API_KEY;
+          if (envUpdates.ELEVENLABS_API_KEY !== undefined) providerRegistry.get('elevenlabs').apiKey = envUpdates.ELEVENLABS_API_KEY;
+          if (envUpdates.DEEPGRAM_API_KEY !== undefined) providerRegistry.get('deepgram').apiKey = envUpdates.DEEPGRAM_API_KEY;
+        }
+        return sendJson(res, 200, { success: true, message: 'Configuration saved to .env.local.' });
+      }
+
+      // Direct Caption Studio Audio/Video Transcription Proxy
+      if (pathname === '/api/transcribe' && method === 'POST') {
+        if (!providerRegistry) {
+          throw new ValidationError('AI provider registry is not configured.');
+        }
+        const providerName = (urlObj.searchParams.get('provider') || 'gemini').toLowerCase();
+        const language = (urlObj.searchParams.get('language') || 'auto').toLowerCase();
+        const providerObj = providerRegistry.get(providerName);
+        providerObj.requireConfigured();
+
+        const rawMedia = await readRawBody(req, { maxBytes: Math.min(maxBodyBytes, 100 * 1024 * 1024) });
+        if (!rawMedia || rawMedia.length === 0) {
+          throw new ValidationError('Uploaded audio/video payload cannot be empty.');
+        }
+
+        const isWav = rawMedia.length > 12 &&
+          rawMedia.toString('ascii', 0, 4) === 'RIFF' &&
+          rawMedia.toString('ascii', 8, 12) === 'WAVE';
+
+        let audioBuffer = rawMedia;
+        let durationSec;
+        let mimeType = req.headers['content-type'] || 'audio/wav';
+
+        if (!isWav) {
+          try {
+            const extractor = typeof deps.mediaTools?.extractAudio === 'function'
+              ? (buf) => deps.mediaTools.extractAudio({ buffer: buf })
+              : (buf) => extractAudio(buf);
+            const extracted = await extractor(rawMedia);
+            audioBuffer = extracted.audioBuffer;
+            durationSec = extracted.durationSec;
+            mimeType = 'audio/wav';
+          } catch (ffErr) {
+            if (providerName !== 'deepgram') {
+              throw ffErr;
+            }
+            // Deepgram natively decodes standard mp3/mp4/webm/ogg streams when FFmpeg extraction is unavailable
+          }
+        } else {
+          durationSec = Math.max(0.5, Math.round(((Math.max(0, rawMedia.length - 44)) / 32000) * 100) / 100);
+          mimeType = 'audio/wav';
+        }
+
+        const result = await providerObj.transcribe(audioBuffer, {
+          language,
+          durationSec,
+          mimeType
+        });
+        return sendJson(res, 200, {
+          success: true,
+          provider: providerName,
+          timing_source: result.timing_source,
+          data: result
         });
       }
 

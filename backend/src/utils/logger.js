@@ -5,6 +5,7 @@
 const SENSITIVE_KEY_PATTERN = /(key|secret|token|password|passwd|authorization|signature|cookie|service_role)/i;
 const SENSITIVE_STRING_PATTERNS = [
   { regex: /(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, replacement: '$1[REDACTED]' },
+  { regex: /(Token\s+)[A-Za-z0-9._~+/=-]+/gi, replacement: '$1[REDACTED]' },
   { regex: /([?&](?:key|api_key|token|signature|X-Amz-Signature|X-Amz-Credential)=)[^&\s]+/gi, replacement: '$1[REDACTED]' },
   { regex: /(postgresql:\/\/[^:]+:)[^@]+(@)/gi, replacement: '$1[REDACTED]$2' }
 ];

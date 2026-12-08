@@ -196,3 +196,91 @@ test('Providers handle transient 503 retries, timeouts, malformed JSON, and Abor
     server.close();
   }
 });
+
+test('DeepgramProvider authenticates with Token header, tests connection, normalizes word timestamps, and fails fast on 401', async () => {
+  let seenAuth = '';
+  let seenUrl = '';
+  const { server, baseUrl } = await startMockServer((req, res) => {
+    seenAuth = req.headers.authorization || '';
+    seenUrl = req.url;
+    if (req.url === '/v1/projects') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ projects: [{ project_id: 'p1', name: 'Default' }] }));
+    }
+    if (req.url.startsWith('/v1/listen')) {
+      if (seenAuth === 'Token bad_key') {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ err_code: 'INVALID_AUTH', err_msg: 'Invalid credentials.' }));
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        metadata: { duration: 1.8 },
+        results: {
+          channels: [{
+            detected_language: 'te',
+            alternatives: [{
+              transcript: 'నమస్కారం గణ',
+              words: [
+                { word: 'నమస్కారం', punctuated_word: 'నమస్కారం', start: 0.1, end: 0.8, confidence: 0.98 },
+                { word: 'గణ', punctuated_word: 'గణ', start: 0.9, end: 1.5, confidence: 0.95 }
+              ]
+            }]
+          }],
+          utterances: [{
+            start: 0.1,
+            end: 1.5,
+            transcript: 'నమస్కారం గణ',
+            words: [
+              { word: 'నమస్కారం', punctuated_word: 'నమస్కారం', start: 0.1, end: 0.8, confidence: 0.98 },
+              { word: 'గణ', punctuated_word: 'గణ', start: 0.9, end: 1.5, confidence: 0.95 }
+            ]
+          }]
+        }
+      }));
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  try {
+    const reg = createProviderRegistry({
+      providers: { deepgramApiKey: 'dg_test_key' },
+      baseUrls: { deepgram: baseUrl },
+      maxRetries: 0
+    });
+
+    const ping = await reg.get('deepgram').testConnection();
+    assert.equal(ping.success, true);
+    assert.equal(ping.configured, true);
+    assert.equal(ping.status, 'connected');
+    assert.equal(seenAuth, 'Token dg_test_key');
+
+    const res = await reg.get('deepgram').transcribe(Buffer.from('RIFF....WAVEfmt '), { language: 'telugu' });
+    assert.equal(res.provider, 'deepgram');
+    assert.equal(res.model, 'nova-3');
+    assert.equal(res.timing_source, 'asr_word');
+    assert.ok(seenUrl.includes('model=nova-3'));
+    assert.ok(seenUrl.includes('language=te'));
+    assert.equal(res.segments.length, 1);
+    assert.equal(res.segments[0].textTelugu, 'నమస్కారం గణ');
+    assert.equal(res.segments[0].words.length, 2);
+    assert.equal(res.segments[0].words[0].timing_source, 'asr_word');
+
+    // Auto-detect sets detect_language=true
+    await reg.get('deepgram').transcribe(Buffer.from('RIFF....WAVEfmt '), { language: 'auto' });
+    assert.ok(seenUrl.includes('detect_language=true'));
+
+    // Fail-fast on 401
+    const badReg = createProviderRegistry({
+      providers: { deepgramApiKey: 'bad_key' },
+      baseUrls: { deepgram: baseUrl },
+      maxRetries: 2
+    });
+    await assert.rejects(
+      badReg.get('deepgram').transcribe(Buffer.from('RIFF'), { language: 'en' }),
+      err => err instanceof ProviderError && err.code === 'PROVIDER_AUTH_FAILED'
+    );
+  } finally {
+    server.close();
+  }
+});

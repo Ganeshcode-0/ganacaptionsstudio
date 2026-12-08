@@ -1,11 +1,12 @@
 /**
  * Gana Caption Studio - Multi-Provider Speech Recognition & SRT Parser
  * Handles:
- * 1. Google Gemini 2.0 Flash (Native audio STT with Telugu & Tenglish)
- * 2. Sarvam AI (saarika:v2 Indic model)
- * 3. Groq (Whisper Large v3)
- * 4. ElevenLabs Scribe
- * 5. SRT and VTT Subtitle file importing
+ * 1. Google Gemini (Native audio STT with Telugu & Tenglish)
+ * 2. Deepgram Nova-3 (Fast multilingual & word-level timestamps)
+ * 3. Sarvam AI (saarika:v2 Indic model)
+ * 4. Groq (Whisper Large v3)
+ * 5. ElevenLabs Scribe
+ * 6. SRT and VTT Subtitle file importing
  * NO fabricated or simulated timestamps.
  */
 
@@ -13,6 +14,7 @@ class TranscriptionService {
   constructor() {
     this.providers = {
       'gemini': 'Google Gemini 3.5 Flash (Free & Indic Optimized)',
+      'deepgram': 'Deepgram Nova-3 (Accurate Word Timestamps)',
       'sarvam': 'Sarvam AI (saarika:v2 Indic Specialized)',
       'groq': 'Groq (Whisper Large v3)',
       'elevenlabs': 'ElevenLabs Scribe'
@@ -28,7 +30,16 @@ class TranscriptionService {
       const res = await fetch(`${base}/api/config`);
       if (res.ok) {
         const data = await res.json();
-        return { backendReachable: true, ...data };
+        const p = data.providers || {};
+        return {
+          backendReachable: true,
+          ...data,
+          geminiConfigured: data.geminiConfigured ?? Boolean(p.gemini?.configured),
+          deepgramConfigured: data.deepgramConfigured ?? Boolean(p.deepgram?.configured),
+          sarvamConfigured: data.sarvamConfigured ?? Boolean(p.sarvam?.configured),
+          groqConfigured: data.groqConfigured ?? Boolean(p.groq?.configured),
+          elevenlabsConfigured: data.elevenlabsConfigured ?? Boolean(p.elevenlabs?.configured)
+        };
       }
     } catch (e) {
       console.warn('Could not contact /api/config', e);
@@ -36,6 +47,7 @@ class TranscriptionService {
     return {
       backendReachable: false,
       geminiConfigured: false,
+      deepgramConfigured: false,
       sarvamConfigured: false,
       groqConfigured: false,
       elevenlabsConfigured: false
@@ -73,8 +85,10 @@ class TranscriptionService {
     const result = await response.json().catch(() => ({}));
 
     if (!response.ok || !result.success) {
-      const msg = result.error || `Transcription request failed with status ${response.status}`;
-      throw new Error(msg);
+      const errText = typeof result.error === 'string'
+        ? result.error
+        : (result.error?.message || `Transcription request failed with status ${response.status}`);
+      throw new Error(errText);
     }
 
     if (onProgress) onProgress(80, 'Processing timestamps and generating Tenglish transliteration...');
@@ -82,11 +96,15 @@ class TranscriptionService {
     // Provider Normalization
     if (provider === 'gemini') {
       return this.normalizeGemini(result.data, language);
+    } else if (provider === 'deepgram') {
+      return this.normalizeDeepgram(result.data, language);
     } else if (provider === 'sarvam') {
+      if (Array.isArray(result.data?.segments)) return this.normalizeGemini(result.data, language);
       return this.normalizeSarvam(result.data, language);
     } else if (provider === 'groq') {
       return this.normalizeGroq(result.data, language);
     } else if (provider === 'elevenlabs') {
+      if (Array.isArray(result.data?.segments)) return this.normalizeGemini(result.data, language);
       return this.normalizeElevenLabs(result.data, language);
     }
 
@@ -379,6 +397,103 @@ class TranscriptionService {
     }
 
     return segments;
+  }
+
+  /**
+   * Normalizes Deepgram Nova-3 output (supports both backend normalized segments and raw Deepgram listen JSON)
+   */
+  normalizeDeepgram(data, language) {
+    if (!data) throw new Error('Empty response from Deepgram.');
+
+    const win = typeof window !== 'undefined' ? window : null;
+    const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
+    const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
+    const toTeng = (txt) => (win?.transliterationEngine ? win.transliterationEngine.toTenglish(txt) : txt);
+
+    const chunkWordList = (wordList) => {
+      const cleanWords = wordList
+        .map(w => ({
+          text: String(w.punctuated_word || w.word || w.text || '').trim(),
+          start: Number(Number(w.start ?? 0).toFixed(2)),
+          end: Number(Number(w.end ?? (Number(w.start || 0) + 0.25)).toFixed(2))
+        }))
+        .filter(w => w.text.length > 0);
+
+      if (cleanWords.length === 0) return [];
+      const segments = [];
+      let bucket = [];
+      let segStart = cleanWords[0].start;
+
+      for (let i = 0; i < cleanWords.length; i++) {
+        const w = cleanWords[i];
+        bucket.push(w);
+        const dur = w.end - segStart;
+        const isPunct = /[.!?]$/.test(w.text);
+        if (isPunct || bucket.length >= 5 || dur >= 2.8 || i === cleanWords.length - 1) {
+          const text = bucket.map(item => item.text).join(' ');
+          const end = bucket[bucket.length - 1].end;
+          segments.push({
+            id: 'cap_' + Date.now() + '_' + segments.length,
+            start: Number(segStart.toFixed(2)),
+            end: Number(Math.max(end, segStart + 0.35).toFixed(2)),
+            text,
+            textTenglish: toTeng(text),
+            words: bucket.map(item => ({
+              text: item.text,
+              textTenglish: toTeng(item.text),
+              start: item.start,
+              end: item.end
+            })),
+            x: 50,
+            y: 80,
+            ...defaultStyle
+          });
+          bucket = [];
+          if (i + 1 < cleanWords.length) {
+            segStart = cleanWords[i + 1].start;
+          }
+        }
+      }
+      return segments;
+    };
+
+    // 1. Raw Deepgram REST JSON (results.channels[0].alternatives[0] / results.utterances)
+    if (data.results?.channels?.[0]?.alternatives?.[0]) {
+      const alt = data.results.channels[0].alternatives[0];
+      const utterances = Array.isArray(data.results.utterances) ? data.results.utterances : [];
+      const allWords = utterances.length > 0
+        ? utterances.flatMap(u => (Array.isArray(u.words) ? u.words : []))
+        : (Array.isArray(alt.words) ? alt.words : []);
+
+      const chunked = chunkWordList(allWords.length > 0 ? allWords : (alt.words || []));
+      if (chunked.length > 0) return chunked;
+
+      const fallbackText = String(alt.transcript || '').trim();
+      if (!fallbackText) throw new Error('No speech detected in audio by Deepgram.');
+      return [{
+        id: 'cap_' + Date.now() + '_0',
+        start: 0,
+        end: Math.max(1.2, Number(data.metadata?.duration) || 3.5),
+        text: fallbackText,
+        textTenglish: toTeng(fallbackText),
+        words: [],
+        x: 50,
+        y: 80,
+        ...defaultStyle
+      }];
+    }
+
+    // 2. Normalized backend ProviderRegistry response ({ segments: [...] })
+    if (Array.isArray(data.segments) && data.segments.length > 0) {
+      const allWords = data.segments.flatMap(s => Array.isArray(s.words) ? s.words : []);
+      if (allWords.length > 0) {
+        const chunked = chunkWordList(allWords);
+        if (chunked.length > 0) return chunked;
+      }
+      return this.normalizeGemini(data, language);
+    }
+
+    throw new Error('No speech detected in audio by Deepgram.');
   }
 
   /**

@@ -166,8 +166,8 @@
             <p>Preserve native Telugu script alongside Tenglish transliteration and English translations without wiping source text on edits.</p>
           </div>
           <div class="landing-feature-card">
-            <h3>🤖 4 Backend AI Adapters</h3>
-            <p>Supports Gemini, Sarvam AI, Groq Whisper, and ElevenLabs via server-side proxies with honest connection &amp; timing status.</p>
+            <h3>🤖 5 Backend AI Adapters</h3>
+            <p>Supports Gemini, Deepgram Nova-3, Sarvam AI, Groq Whisper, and ElevenLabs via server-side proxies with honest connection &amp; timing status.</p>
           </div>
           <div class="landing-feature-card">
             <h3>🎭 Timeline &amp; Subject Mask</h3>
@@ -395,6 +395,7 @@
                   </div>
                   <select id="autoCaptionProviderSelect" class="form-select" style="font-size: 0.78rem; padding: 5px 8px;">
                     <option value="gemini" selected>⚡ Google Gemini (Indic + Tenglish)</option>
+                    <option value="deepgram">🎯 Deepgram Nova-3 (Word Timestamps)</option>
                     <option value="sarvam">🇮🇳 Sarvam AI (saarika:v2 Indic Specialized)</option>
                     <option value="groq">🚀 Groq Whisper Large v3</option>
                     <option value="elevenlabs">🎙️ ElevenLabs Scribe</option>
@@ -1745,6 +1746,7 @@
           <label class="form-label">Transcription Provider</label>
           <select id="uploadProviderSelect" class="form-select">
             <option value="gemini" selected>Google Gemini 3.5 Flash (Free & Recommended)</option>
+            <option value="deepgram">Deepgram Nova-3 (Word Timestamps)</option>
             <option value="sarvam">Sarvam AI (saarika:v2 Indic)</option>
             <option value="groq">Groq (Whisper Large v3)</option>
             <option value="elevenlabs">ElevenLabs Scribe</option>
@@ -1905,6 +1907,17 @@
             </div>
           </div>
           <input type="password" id="settingsGeminiKey" class="form-input" placeholder="Enter new key to update...">
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+            <label class="form-label" style="margin: 0;">Deepgram API Key</label>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <button class="btn btn-ghost btn-sm" id="testDeepgramConnectionBtn" style="font-size: 0.72rem; padding: 2px 8px;">Test</button>
+              <span id="deepgramStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
+            </div>
+          </div>
+          <input type="password" id="settingsDeepgramKey" class="form-input" placeholder="Enter new key to update...">
         </div>
 
         <div class="form-group">

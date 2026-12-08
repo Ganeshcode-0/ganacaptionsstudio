@@ -10,7 +10,26 @@ const PROVIDER_LANGUAGE_MAP = Object.freeze({
   gemini: { auto: 'auto', te: 'Telugu/English', hi: 'Hindi/English', ta: 'Tamil', ml: 'Malayalam', kn: 'Kannada', en: 'English' },
   sarvam: { auto: 'unknown', te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', ml: 'ml-IN', kn: 'kn-IN', en: 'en-IN' },
   groq: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', en: 'en' },
-  elevenlabs: { auto: null, te: 'tel', hi: 'hin', ta: 'tam', ml: 'mal', kn: 'kan', en: 'eng' }
+  elevenlabs: { auto: null, te: 'tel', hi: 'hin', ta: 'tam', ml: 'mal', kn: 'kan', en: 'eng' },
+  deepgram: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', en: 'en' }
+});
+
+const LANGUAGE_ALIASES = Object.freeze({
+  auto: 'auto',
+  te: 'te',
+  telugu: 'te',
+  tenglish: 'te',
+  hi: 'hi',
+  hindi: 'hi',
+  hinglish: 'hi',
+  ta: 'ta',
+  tamil: 'ta',
+  ml: 'ml',
+  malayalam: 'ml',
+  kn: 'kn',
+  kannada: 'kn',
+  en: 'en',
+  english: 'en'
 });
 
 function combineSignals(timeoutMs, externalSignal) {
@@ -123,7 +142,8 @@ class BaseTranscriptionProvider {
   }
 
   mapLanguage(lang = 'auto') {
-    const key = String(lang || 'auto').toLowerCase();
+    const rawKey = String(lang || 'auto').toLowerCase();
+    const key = LANGUAGE_ALIASES[rawKey] || rawKey;
     const map = PROVIDER_LANGUAGE_MAP[this.name];
     if (!map || !Object.prototype.hasOwnProperty.call(map, key)) {
       throw new ValidationError(`Unsupported language "${lang}" for provider "${this.name}".`);

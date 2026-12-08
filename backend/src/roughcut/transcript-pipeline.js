@@ -3,7 +3,7 @@
  *
  * Supports:
  *   1. Local whisper.cpp executable + model (`WHISPER_CPP_BIN` / `WHISPER_CPP_MODEL`)
- *   2. Owner-configured Gana AI ProviderRegistry adapters (gemini, sarvam, groq, elevenlabs)
+ *   2. Owner-configured Gana AI ProviderRegistry adapters (gemini, sarvam, groq, elevenlabs, deepgram)
  *   3. Canonical normalization (word-level timestamps, sentence segmentation, language ID,
  *      confidence, optional speaker labels)
  *   4. Content-addressed caching tied cleanly to source media SHA-256 + model/provider + language

@@ -249,6 +249,41 @@ test('transcription.js validates media blobs cleanly and parses SRT + provider p
   }, 'english');
   assert.equal(elevenCaps.length, 1);
   assert.match(elevenCaps[0].text, /Hi there/);
+
+  const dgRawCaps = svc.normalizeDeepgram({
+    results: {
+      utterances: [{
+        start: 0.1,
+        end: 1.4,
+        transcript: 'Hello Deepgram',
+        words: [
+          { word: 'hello', punctuated_word: 'Hello', start: 0.1, end: 0.6 },
+          { word: 'deepgram', punctuated_word: 'Deepgram', start: 0.7, end: 1.3 }
+        ]
+      }],
+      channels: [{ alternatives: [{ transcript: 'Hello Deepgram', words: [] }] }]
+    }
+  }, 'english');
+  assert.equal(dgRawCaps.length, 1);
+  assert.equal(dgRawCaps[0].text, 'Hello Deepgram');
+  assert.equal(dgRawCaps[0].words.length, 2);
+
+  const dgNormCaps = svc.normalizeDeepgram({
+    provider: 'deepgram',
+    timing_source: 'asr_word',
+    segments: [{
+      start: 0.0,
+      end: 1.0,
+      text: 'Namaskaram bro',
+      words: [
+        { word: 'Namaskaram', start: 0.0, end: 0.5, timing_source: 'asr_word' },
+        { word: 'bro', start: 0.55, end: 0.95, timing_source: 'asr_word' }
+      ]
+    }]
+  }, 'telugu');
+  assert.equal(dgNormCaps.length, 1);
+  assert.equal(dgNormCaps[0].text, 'Namaskaram bro');
+  assert.equal(dgNormCaps[0].words[1].start, 0.55);
 });
 
 test('templates.js exposes the exact 6 built-in templates accurately without inflated counts', () => {
