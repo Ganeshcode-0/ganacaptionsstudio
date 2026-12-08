@@ -3,8 +3,8 @@
    ========================================================================== */
 
 .editor-timeline-wrapper {
-  height: 245px;
-  min-height: 165px;
+  height: 262px;
+  min-height: 175px;
   max-height: 460px;
   background: #080a11;
   border-top: 1px solid var(--border-subtle);
@@ -443,4 +443,46 @@
   clip-path: polygon(0% 0%, 100% 0%, 100% 65%, 50% 100%, 0% 65%);
   cursor: ew-resize;
   pointer-events: all;
+}
+
+/* Bottom Editing Action Bar (Replace, Split, Duplicate, Text-to-Speech, Delete) */
+.timeline-bottom-actions {
+  height: 44px;
+  background: #0c0e17;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.bottom-action-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary);
+  border-radius: 8px;
+  padding: 4px 12px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.bottom-action-btn:hover {
+  background: rgba(6, 226, 216, 0.14);
+  border-color: var(--brand-aqua);
+  color: #ffffff;
+}
+
+.bottom-action-btn.danger:hover {
+  background: rgba(255, 59, 107, 0.18);
+  border-color: #ff3b6b;
+  color: #fecdd3;
 }

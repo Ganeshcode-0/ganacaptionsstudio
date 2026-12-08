@@ -443,7 +443,7 @@ class TranscriptionService {
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     return {
-      id: 'cap_' + Date.now(),
+      id: `cap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       trackId: 'C1',
       start: Number(startTime.toFixed(2)),
       end: Number((startTime + duration).toFixed(2)),

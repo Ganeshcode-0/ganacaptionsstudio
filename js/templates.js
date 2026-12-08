@@ -616,6 +616,387 @@ const CAPTION_TEMPLATES = [
   }
 ];
 
+const STYLE_BROWSER_PRESETS = [
+  // Creators
+  {
+    id: 'preset_aurora',
+    name: 'Aurora',
+    category: 'Creators',
+    desc: 'Crisp mint-cyan creator gradient with clean drop shadow',
+    previewHtml: '<span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:900;font-size:14px;background:linear-gradient(90deg,#ffffff,#06e2d8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">AURORA <span style="color:#06e2d8;-webkit-text-fill-color:#06e2d8;">GLOW</span></span>',
+    style: {
+      templateId: 'preset_aurora',
+      fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+      fontSize: 34,
+      fontWeight: '900',
+      fontStyle: 'normal',
+      textAlign: 'center',
+      color: '#ffffff',
+      highlightColor: '#06e2d8',
+      textGradient: 'linear-gradient(90deg, #ffffff, #06e2d8)',
+      highlightStyle: 'glow',
+      hasOutline: true,
+      strokeColor: '#041418',
+      strokeWidth: 2,
+      hasShadow: true,
+      shadowBlur: 10,
+      shadowColor: 'rgba(0,0,0,0.85)',
+      shadowX: 0,
+      shadowY: 3,
+      hasGlow: true,
+      glowColor: '#06e2d8',
+      glowBlur: 16,
+      hasBubble: false,
+      animation: 'pop',
+      exitAnimation: 'blurfade'
+    }
+  },
+  {
+    id: 'preset_heatwave',
+    name: 'Heatwave',
+    category: 'Creators',
+    desc: 'Coral-amber punchy emphasis for high-retention reels',
+    previewHtml: '<span style="font-family:\'Poppins\',sans-serif;font-weight:900;font-size:14px;color:#fff;text-transform:uppercase;">HEAT <span style="color:#ff5e7d;text-shadow:0 0 12px #ff3b6b;">WAVE</span></span>',
+    style: {
+      templateId: 'preset_heatwave',
+      fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
+      fontSize: 36,
+      fontWeight: '900',
+      fontStyle: 'normal',
+      textAlign: 'center',
+      color: '#ffffff',
+      highlightColor: '#ff5e7d',
+      textGradient: null,
+      highlightStyle: 'glow',
+      hasOutline: true,
+      strokeColor: '#000000',
+      strokeWidth: 3,
+      hasShadow: true,
+      shadowBlur: 10,
+      shadowColor: 'rgba(0,0,0,0.9)',
+      shadowX: 0,
+      shadowY: 3,
+      hasGlow: true,
+      glowColor: '#ff3b6b',
+      glowBlur: 18,
+      hasBubble: false,
+      textTransform: 'uppercase',
+      animation: 'ovpsr',
+      exitAnimation: 'blurfade'
+    }
+  },
+  {
+    id: 'preset_ultraviolet',
+    name: 'Ultraviolet',
+    category: 'Creators',
+    desc: 'Bold electric yellow headline punch on tight dark outline',
+    previewHtml: '<span style="font-family:\'Poppins\',sans-serif;font-weight:900;font-size:13px;color:#facc15;letter-spacing:-0.02em;-webkit-text-stroke:1.5px #000;">QUICK BROWN</span>',
+    style: {
+      templateId: 'preset_ultraviolet',
+      fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
+      fontSize: 34,
+      fontWeight: '900',
+      color: '#facc15',
+      highlightColor: '#ffffff',
+      textGradient: null,
+      highlightStyle: 'color',
+      hasOutline: true,
+      strokeColor: '#000000',
+      strokeWidth: 3.5,
+      hasShadow: true,
+      shadowBlur: 12,
+      shadowColor: 'rgba(0,0,0,0.9)',
+      shadowX: 0,
+      shadowY: 3,
+      hasGlow: false,
+      hasBubble: false,
+      textTransform: 'uppercase',
+      animation: 'ovps',
+      exitAnimation: 'cubic'
+    }
+  },
+  // Desi
+  {
+    id: 'preset_desi_bold',
+    name: 'Desi Bold',
+    category: 'Desi',
+    desc: 'Crushed Telugu & Tenglish clarity with high-contrast amber punch',
+    previewHtml: '<span style="font-family:\'Plus Jakarta Sans\',\'Noto Sans Telugu\',sans-serif;font-weight:900;font-size:13px;color:#fff;">మాట <span style="color:#ffe600;">POWER</span></span>',
+    style: {
+      templateId: 'preset_desi_bold',
+      fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+      fontSize: 34,
+      fontWeight: '900',
+      color: '#ffffff',
+      highlightColor: '#ffe600',
+      highlightStyle: 'color',
+      hasOutline: true,
+      strokeColor: '#000000',
+      strokeWidth: 3.5,
+      hasShadow: true,
+      shadowBlur: 12,
+      shadowColor: 'rgba(0,0,0,0.9)',
+      shadowX: 0,
+      shadowY: 3,
+      hasGlow: false,
+      hasBubble: false,
+      animation: 'pop',
+      exitAnimation: 'blurfade'
+    }
+  },
+  {
+    id: 'preset_property_pop',
+    name: 'Property Pop',
+    category: 'Desi',
+    desc: 'Vibrant magenta pill emphasis built for finance & Telugu explainers',
+    previewHtml: '<span style="font-family:\'Poppins\',sans-serif;font-weight:900;font-size:15px;color:#e879f9;text-shadow:0 0 12px #d946ef;">₹25,000</span>',
+    style: {
+      templateId: 'preset_property_pop',
+      fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
+      fontSize: 36,
+      fontWeight: '900',
+      color: '#f5d0fe',
+      highlightColor: '#e879f9',
+      highlightStyle: 'glow',
+      hasOutline: true,
+      strokeColor: '#1a0624',
+      strokeWidth: 3,
+      hasShadow: true,
+      shadowBlur: 8,
+      shadowColor: 'rgba(0,0,0,0.85)',
+      hasGlow: true,
+      glowColor: '#d946ef',
+      glowBlur: 18,
+      hasBubble: false,
+      animation: 'bounce',
+      exitAnimation: 'blurfade'
+    }
+  },
+  {
+    id: 'preset_vallah',
+    name: 'Vallah',
+    category: 'Desi',
+    desc: 'Warm heritage cream + amber italic storytelling subtitles',
+    previewHtml: '<span style="font-family:\'Instrument Serif\',serif;font-style:italic;font-size:16px;color:#fde68a;">Vallah let\'s go</span>',
+    style: {
+      templateId: 'preset_vallah',
+      fontFamily: "'Instrument Serif', 'Noto Sans Telugu', serif",
+      fontSize: 36,
+      fontWeight: '700',
+      fontStyle: 'italic',
+      color: '#fef3c7',
+      highlightColor: '#f59e0b',
+      highlightStyle: 'color',
+      hasOutline: false,
+      strokeWidth: 0,
+      hasShadow: true,
+      shadowBlur: 14,
+      shadowColor: 'rgba(0,0,0,0.9)',
+      shadowY: 3,
+      hasGlow: false,
+      hasBubble: false,
+      animation: 'fade',
+      exitAnimation: 'cubic'
+    }
+  },
+  // Social
+  {
+    id: 'preset_color_block',
+    name: 'Color Block',
+    category: 'Social',
+    desc: 'Crisp active word color pop on deep pill surface',
+    previewHtml: '<span style="background:rgba(15,23,42,0.9);padding:4px 8px;border-radius:6px;font-weight:800;font-size:12px;color:#fff;">this is a <span style="color:#38bdf8;">choice</span></span>',
+    style: {
+      templateId: 'preset_color_block',
+      fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+      fontSize: 30,
+      fontWeight: '800',
+      color: '#ffffff',
+      highlightColor: '#38bdf8',
+      highlightStyle: 'color',
+      hasOutline: false,
+      strokeWidth: 0,
+      hasShadow: true,
+      shadowBlur: 8,
+      shadowColor: 'rgba(0,0,0,0.65)',
+      hasGlow: false,
+      hasBubble: true,
+      bubbleColor: '#0b0f19',
+      bubbleOpacity: 0.88,
+      bubbleRadius: 10,
+      bubblePadX: 16,
+      bubblePadY: 8,
+      animation: 'karaoke',
+      exitAnimation: 'cubic'
+    }
+  },
+  {
+    id: 'preset_wide_burst',
+    name: 'Wide Burst',
+    category: 'Social',
+    desc: 'Wide golden all-caps viral hook headline box',
+    previewHtml: '<span style="font-family:\'Poppins\',sans-serif;font-weight:900;font-size:11px;color:#fde047;letter-spacing:0.04em;">CHANGE EVERYTHING</span>',
+    style: {
+      templateId: 'preset_wide_burst',
+      fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
+      fontSize: 36,
+      fontWeight: '900',
+      color: '#fde047',
+      highlightColor: '#ffffff',
+      highlightStyle: 'box',
+      hasOutline: true,
+      strokeColor: '#000000',
+      strokeWidth: 3,
+      hasShadow: true,
+      shadowBlur: 14,
+      shadowColor: 'rgba(0,0,0,0.9)',
+      hasGlow: false,
+      hasBubble: false,
+      textTransform: 'uppercase',
+      letterSpacing: '0.03em',
+      animation: 'pop',
+      exitAnimation: 'scaledown'
+    }
+  },
+  // Speakers
+  {
+    id: 'preset_resolve',
+    name: 'Resolve',
+    category: 'Speakers',
+    desc: 'Red signature emphasis with editorial podcast pacing',
+    previewHtml: '<span style="font-weight:700;font-size:13px;color:#fff;">where you <span style="color:#ff3b6b;font-style:italic;">have</span></span>',
+    style: {
+      templateId: 'preset_resolve',
+      fontFamily: "'Inter', 'Noto Sans Telugu', sans-serif",
+      fontSize: 32,
+      fontWeight: '800',
+      color: '#ffffff',
+      highlightColor: '#ff3b6b',
+      highlightStyle: 'glow',
+      hasOutline: false,
+      strokeWidth: 0,
+      hasShadow: true,
+      shadowBlur: 12,
+      shadowColor: 'rgba(0,0,0,0.85)',
+      hasGlow: true,
+      glowColor: '#ff3b6b',
+      glowBlur: 12,
+      hasBubble: false,
+      animation: 'posscale',
+      exitAnimation: 'blurfade'
+    }
+  },
+  {
+    id: 'preset_ink_card',
+    name: 'Ink Card',
+    category: 'Speakers',
+    desc: 'High-contrast clean paper card pill for crisp daylight readability',
+    previewHtml: '<span style="background:#f1efe9;color:#111827;padding:4px 9px;border-radius:6px;font-weight:800;font-size:12px;">words matter</span>',
+    style: {
+      templateId: 'preset_ink_card',
+      fontFamily: "'Inter', 'Noto Sans Telugu', sans-serif",
+      fontSize: 28,
+      fontWeight: '800',
+      color: '#111827',
+      highlightColor: '#ff3b6b',
+      highlightStyle: 'color',
+      hasOutline: false,
+      strokeWidth: 0,
+      hasShadow: false,
+      shadowBlur: 0,
+      hasGlow: false,
+      hasBubble: true,
+      bubbleColor: '#f5f2eb',
+      bubbleOpacity: 0.96,
+      bubbleRadius: 10,
+      bubblePadX: 16,
+      bubblePadY: 8,
+      animation: 'posscale',
+      exitAnimation: 'cubic'
+    }
+  },
+  // Retro
+  {
+    id: 'preset_double_exposure',
+    name: 'Double Exposure',
+    category: 'Retro',
+    desc: 'Two-tone vintage white + punch yellow pop subtitles',
+    previewHtml: '<span style="font-weight:800;font-size:13px;color:#fff;">make it <span style="color:#facc15;">POP</span></span>',
+    style: {
+      templateId: 'preset_double_exposure',
+      fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+      fontSize: 32,
+      fontWeight: '800',
+      color: '#ffffff',
+      highlightColor: '#facc15',
+      highlightStyle: 'color',
+      hasOutline: true,
+      strokeColor: '#000000',
+      strokeWidth: 2,
+      hasShadow: true,
+      shadowBlur: 14,
+      shadowColor: 'rgba(0,0,0,0.85)',
+      hasGlow: true,
+      glowColor: '#facc15',
+      glowBlur: 10,
+      hasBubble: false,
+      animation: 'fade',
+      exitAnimation: 'blurfade'
+    }
+  },
+  {
+    id: 'preset_folio',
+    name: 'Folio',
+    category: 'Retro',
+    desc: 'Classic italic amber story lettering with cinematic softness',
+    previewHtml: '<span style="font-family:\'Inter\',sans-serif;font-weight:600;font-size:12px;color:#f8fafc;">tell your <span style="font-family:\'Instrument Serif\',serif;font-style:italic;color:#fbbf24;font-size:15px;">story</span></span>',
+    style: {
+      templateId: 'preset_folio',
+      fontFamily: "'Instrument Serif', 'Noto Sans Telugu', serif",
+      fontSize: 36,
+      fontWeight: '700',
+      fontStyle: 'italic',
+      color: '#f8fafc',
+      highlightColor: '#fbbf24',
+      highlightStyle: 'color',
+      hasOutline: false,
+      strokeWidth: 0,
+      hasShadow: true,
+      shadowBlur: 16,
+      shadowColor: 'rgba(0,0,0,0.9)',
+      hasGlow: false,
+      hasBubble: false,
+      animation: 'fade',
+      exitAnimation: 'blurfade'
+    }
+  },
+  {
+    id: 'preset_sepia',
+    name: 'Sepia',
+    category: 'Retro',
+    desc: 'Warm film archival cream & bronze monospace aesthetic',
+    previewHtml: '<span style="font-family:\'JetBrains Mono\',monospace;font-size:12px;color:#e7e5e4;">old school <span style="color:#d97706;">type</span></span>',
+    style: {
+      templateId: 'preset_sepia',
+      fontFamily: "'JetBrains Mono', 'Noto Sans Telugu', monospace",
+      fontSize: 28,
+      fontWeight: '700',
+      color: '#f5f5f4',
+      highlightColor: '#f59e0b',
+      highlightStyle: 'color',
+      hasOutline: false,
+      strokeWidth: 0,
+      hasShadow: true,
+      shadowBlur: 10,
+      shadowColor: 'rgba(0,0,0,0.8)',
+      hasGlow: false,
+      hasBubble: false,
+      animation: 'fade',
+      exitAnimation: 'cubic'
+    }
+  }
+];
+
 class TemplateManager {
   constructor() {
     this.storageKey = 'gana_custom_caption_templates_v2';
@@ -645,7 +1026,8 @@ class TemplateManager {
 
   getTemplateById(id) {
     if (!id || id === 'clean_default') return CLEAN_DEFAULT_TEMPLATE;
-    const found = this.getAllTemplates().find(t => t.id === id);
+    const found = this.getAllTemplates().find(t => t.id === id)
+      || STYLE_BROWSER_PRESETS.find(t => t.id === id);
     return found || CLEAN_DEFAULT_TEMPLATE;
   }
 
@@ -655,7 +1037,10 @@ class TemplateManager {
     if (caption.templateId && String(caption.templateId).startsWith('tpl_custom_')) {
       return caption.templateId;
     }
-    if (caption.templateId && CAPTION_TEMPLATES.some(t => t.id === caption.templateId)) {
+    if (caption.templateId && (
+      CAPTION_TEMPLATES.some(t => t.id === caption.templateId) ||
+      STYLE_BROWSER_PRESETS.some(t => t.id === caption.templateId)
+    )) {
       return caption.templateId;
     }
     if (caption.animation === 'editorial_italic') return 'gana_editorial_italic';
@@ -668,14 +1053,51 @@ class TemplateManager {
     return 'clean_default';
   }
 
+  getStyleBrowserCategoryForBuiltIn(tpl) {
+    const map = {
+      gana_editorial_italic: 'Speakers',
+      gana_cinematic_kinetic: 'Creators',
+      gana_mask_rise: 'Speakers',
+      gana_command_bar: 'Social',
+      gana_metric_counter: 'Social',
+      gana_hormozi_bold: 'Creators'
+    };
+    return map[tpl?.id] || 'Creators';
+  }
+
+  getStyleBrowserCategories() {
+    return ['All', 'Creators', 'Desi', 'Social', 'Speakers', 'Retro', 'Custom'];
+  }
+
+  getStyleBrowserTemplates(category = 'All') {
+    const builtInMapped = CAPTION_TEMPLATES.map(t => ({
+      ...t,
+      browserCategory: this.getStyleBrowserCategoryForBuiltIn(t)
+    }));
+    const presetsMapped = STYLE_BROWSER_PRESETS.map(p => ({
+      ...p,
+      browserCategory: p.category
+    }));
+    const customMapped = this.customTemplates.map(c => ({
+      ...c,
+      browserCategory: 'Custom'
+    }));
+    const all = [...customMapped, ...presetsMapped, ...builtInMapped];
+    if (!category || category === 'All') return all;
+    return all.filter(item => item.browserCategory === category || item.category === category);
+  }
+
   getTemplatesByCategory(category) {
+    if (this.getStyleBrowserCategories().includes(category)) {
+      return this.getStyleBrowserTemplates(category);
+    }
     const all = this.getAllTemplates();
     if (!category || category === 'All') return all;
     return all.filter(t => t.category === category);
   }
 
   getCategories() {
-    return ['All', 'Custom', 'Editorial', 'Cinematic', 'Mask FX', 'Command UI', 'Metric Data', 'Viral Pop'];
+    return this.getStyleBrowserCategories();
   }
 
   addCustomTemplate(template) {

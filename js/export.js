@@ -690,11 +690,24 @@ class VideoExporter {
       (caption.animation === 'karaoke' || caption.animation === 'pop' || caption.animation === 'bounce' || Boolean(caption.highlightColor) || Boolean(caption.highlightStyle));
     const outlineActive = caption.hasOutline !== false && Number(caption.strokeWidth || 0) > 0 && caption.strokeColor && caption.strokeColor !== 'transparent';
     const shadowActive = caption.hasShadow !== false && Number(caption.shadowBlur || 0) > 0;
+    const glowActive = Boolean(caption.hasGlow && Number(caption.glowBlur || 0) > 0);
 
     lines.forEach((line, lineIdx) => {
       const lineY = startY + (lineIdx * lineHeight);
 
-      // Shadow
+      // Independent Glow Pass (underlay aura before drop shadow & fill)
+      if (glowActive) {
+        ctx.save();
+        ctx.shadowColor = caption.glowColor || '#06e2d8';
+        ctx.shadowBlur = Number(caption.glowBlur || 16) * scaleFactor;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        ctx.fillStyle = caption.glowColor || '#06e2d8';
+        ctx.fillText(line, posX, lineY);
+        ctx.restore();
+      }
+
+      // Drop Shadow
       if (shadowActive) {
         ctx.shadowColor = caption.shadowColor || 'rgba(0,0,0,0.8)';
         ctx.shadowBlur = caption.shadowBlur * scaleFactor;

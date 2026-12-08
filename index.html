@@ -512,16 +512,15 @@
             <div id="sidebarCleanDefaultSlot" style="margin-bottom: 10px;"></div>
 
             <details id="builtInTemplatesDisclosure" style="margin-top: 6px;">
-              <summary style="cursor: pointer; font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); padding: 6px 4px;">🎨 Built-In &amp; Custom Style Library</summary>
+              <summary style="cursor: pointer; font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); padding: 6px 4px;">🎨 Style Library (Creators, Desi, Social, Speakers, Retro)</summary>
               <div class="template-filter-pills" id="templateFilterPills" style="display: flex; gap: 4px; overflow-x: auto; padding: 6px 0; margin-bottom: 8px; scrollbar-width: none;">
                 <button class="template-pill-btn active" data-filter="All">All</button>
-                <button class="template-pill-btn" data-filter="Custom">⭐ My Templates</button>
-                <button class="template-pill-btn" data-filter="Editorial">✒️ Editorial</button>
-                <button class="template-pill-btn" data-filter="Cinematic">🎬 Kinetic</button>
-                <button class="template-pill-btn" data-filter="Mask FX">🎭 Mask FX</button>
-                <button class="template-pill-btn" data-filter="Command UI">⌘ Command</button>
-                <button class="template-pill-btn" data-filter="Metric Data">📈 Metrics</button>
-                <button class="template-pill-btn" data-filter="Viral Pop">⚡ Hormozi</button>
+                <button class="template-pill-btn" data-filter="Creators">Creators</button>
+                <button class="template-pill-btn" data-filter="Desi">Desi</button>
+                <button class="template-pill-btn" data-filter="Social">Social</button>
+                <button class="template-pill-btn" data-filter="Speakers">Speakers</button>
+                <button class="template-pill-btn" data-filter="Retro">Retro</button>
+                <button class="template-pill-btn" data-filter="Custom">⭐ Custom</button>
               </div>
               <div id="sidebarTemplateGrid"></div>
             </details>
@@ -1127,7 +1126,7 @@
             </details>
 
             <!-- Section 2: Typography -->
-            <details class="inspector-accordion">
+            <details class="inspector-accordion" id="inspectorTypographyAccordion">
               <summary>Typography</summary>
               <div class="inspector-accordion-body">
                 <div class="inspector-group">
@@ -1192,9 +1191,9 @@
               </div>
             </details>
 
-            <!-- Section 3: Appearance (Colors, Outline, Shadow, Background Bubble) -->
-            <details class="inspector-accordion">
-              <summary>Appearance (Fill, Outline, Bubble, Shadow)</summary>
+            <!-- Section 3: Appearance (Colors, Stroke, Bubble, Drop Shadow, Separate Glow) -->
+            <details class="inspector-accordion" id="inspectorAppearanceAccordion">
+              <summary>Appearance (Fill, Stroke, Shadow, Glow)</summary>
               <div class="inspector-accordion-body">
                 <div class="inspector-group">
                   <label class="inspector-label">Text Color</label>
@@ -1247,7 +1246,7 @@
                     <input type="range" id="bubblePadYInput" min="2" max="24" step="2" value="8" class="slider-input">
                   </div>
                 </div>
-                <div class="inspector-group" style="margin-bottom:0;">
+                <div class="inspector-group">
                   <label style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; margin-bottom:6px;">
                     <span class="inspector-label" style="margin:0;">Drop Shadow</span>
                     <input type="checkbox" id="shadowEnableToggle" checked>
@@ -1264,11 +1263,23 @@
                     <input type="range" id="shadowYInput" min="-15" max="15" step="1" value="2" class="slider-input">
                   </div>
                 </div>
+                <div class="inspector-group" style="margin-bottom:0;">
+                  <label style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; margin-bottom:6px;">
+                    <span class="inspector-label" style="margin:0;">Ambient Glow</span>
+                    <input type="checkbox" id="glowEnableToggle">
+                  </label>
+                  <div class="inspector-label"><span>Glow Radius</span><span id="glowBlurValueLabel">16px</span></div>
+                  <input type="range" id="glowBlurInput" min="0" max="45" value="16" class="slider-input">
+                  <div class="color-input-row" style="margin-top:4px;">
+                    <input type="color" id="glowColorInput" value="#06e2d8" class="color-picker">
+                    <span id="glowColorHex" style="font-size:0.74rem; color:var(--text-muted);">#06e2d8</span>
+                  </div>
+                </div>
               </div>
             </details>
 
             <!-- Section 4: Position & Transform -->
-            <details class="inspector-accordion">
+            <details class="inspector-accordion" id="inspectorTransformAccordion">
               <summary>Position &amp; Transform</summary>
               <div class="inspector-accordion-body">
                 <div class="property-row-dual" style="margin-bottom:8px;">
@@ -1308,7 +1319,7 @@
             </details>
 
             <!-- Section 5: Animation -->
-            <details class="inspector-accordion">
+            <details class="inspector-accordion" id="inspectorAnimationAccordion">
               <summary>Animation</summary>
               <div class="inspector-accordion-body">
                 <div class="inspector-group">
@@ -1387,6 +1398,15 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- Bottom Editing Action Bar (Replace, Split, Duplicate, Text-to-Speech, Delete) -->
+        <div class="timeline-bottom-actions" id="timelineBottomActionBar">
+          <button type="button" class="bottom-action-btn" id="actionBarReplaceBtn" title="Replace selected text or swap video"><span>🔄</span><span>Replace</span></button>
+          <button type="button" class="bottom-action-btn" id="actionBarSplitBtn" title="Split selected caption or text overlay at playhead (S)"><span>✂️</span><span>Split</span></button>
+          <button type="button" class="bottom-action-btn" id="actionBarDuplicateBtn" title="Duplicate selected layer (Ctrl+D)"><span>⧉</span><span>Duplicate</span></button>
+          <button type="button" class="bottom-action-btn" id="actionBarTtsBtn" title="Preview spoken Text-to-Speech for selected caption"><span>🗣️</span><span>Text-to-Speech</span></button>
+          <button type="button" class="bottom-action-btn danger" id="actionBarDeleteBtn" title="Delete selected layer"><span>🗑️</span><span>Delete</span></button>
         </div>
       </footer>
     </div>

@@ -64,15 +64,23 @@ function normalizeTextLayerItem(layer, index = 0) {
 
 function normalizeProjectMultiTrack(project) {
   if (!project) return project;
-  project.captions = Array.isArray(project.captions)
-    ? project.captions.map((c) => ({
-        ...c,
-        trackId: c?.trackId || 'C1'
-      }))
-    : [];
-  project.textLayers = Array.isArray(project.textLayers)
-    ? project.textLayers.map((t, idx) => normalizeTextLayerItem(t, idx))
-    : [];
+  if (!Array.isArray(project.captions)) {
+    project.captions = [];
+  } else {
+    project.captions.forEach((c) => {
+      if (c && !c.trackId) c.trackId = 'C1';
+    });
+  }
+  if (!Array.isArray(project.textLayers)) {
+    project.textLayers = [];
+  } else {
+    for (let i = 0; i < project.textLayers.length; i++) {
+      const t = project.textLayers[i];
+      if (!t || !t.id || !t.trackId || t.type !== 'text') {
+        project.textLayers[i] = normalizeTextLayerItem(t, i);
+      }
+    }
+  }
 
   const trackMap = new Map();
   const baseTracks = Array.isArray(project.captionTracks) && project.captionTracks.length > 0

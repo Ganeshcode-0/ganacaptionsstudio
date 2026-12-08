@@ -74,6 +74,12 @@ test('templates.js provides Clean Default starter preset alongside 6 built-in te
   tm.deleteCustomTemplate(added.id);
   assert.equal(tm.customTemplates.length, 1);
   assert.equal(tm.customTemplates[0].id, dup.id);
+
+  assert.deepEqual(tm.getStyleBrowserCategories(), ['All', 'Creators', 'Desi', 'Social', 'Speakers', 'Retro', 'Custom']);
+  const retroCards = tm.getStyleBrowserTemplates('Retro');
+  assert.ok(retroCards.some(t => t.id === 'preset_folio'));
+  assert.ok(tm.getStyleBrowserTemplates('Creators').length >= 3);
+  assert.ok(tm.getStyleBrowserTemplates('Desi').length >= 3);
 });
 
 test('timeline.js computeWaveformPeaksFromSamples extracts normalized audio peaks without fake flat bars', () => {

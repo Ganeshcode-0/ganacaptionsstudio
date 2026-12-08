@@ -542,6 +542,22 @@ class EditorController {
 
     this.videoEl.addEventListener('loadeddata', () => {
       this.renderPersonMaskFrame(true);
+      try {
+        const proj = window.appStore?.currentProject;
+        if (proj && !proj.thumbnailDataUrl && this.videoEl.videoWidth > 0 && this.videoEl.videoHeight > 0) {
+          const thumbCanvas = document.createElement('canvas');
+          const tw = 240;
+          const th = Math.max(90, Math.round((this.videoEl.videoHeight / this.videoEl.videoWidth) * tw));
+          thumbCanvas.width = tw;
+          thumbCanvas.height = th;
+          const tctx = thumbCanvas.getContext('2d');
+          tctx.drawImage(this.videoEl, 0, 0, tw, th);
+          const dataUrl = thumbCanvas.toDataURL('image/jpeg', 0.55);
+          if (dataUrl && dataUrl.startsWith('data:image/')) {
+            window.appStore.updateCurrentProject({ thumbnailDataUrl: dataUrl }, false);
+          }
+        }
+      } catch (_) {}
     });
 
     this.videoEl.addEventListener('loadedmetadata', () => {
@@ -1274,7 +1290,7 @@ class EditorController {
         : (item.templateId || 'clean_default');
       const selFlag = (!this.isPlaying && this.selectedItemType === itemType && this.selectedItemId === item.id) ? '1' : '0';
       const behindFlag = (this.personMaskEnabled && item.behindPerson) ? 'B' : 'F';
-      return `${itemType}:${item.id}:${tpl}:${selFlag}:${behindFlag}:${item.x}:${item.y}:${item.scale}:${item.rotation}:${item.color}:${item.strokeWidth}:${item.shadowBlur}:${item.hasBubble}:${item.fontStyle}:${item.textAlign}:${item.textTransform}:${text}`;
+      return `${itemType}:${item.id}:${tpl}:${selFlag}:${behindFlag}:${item.x}:${item.y}:${item.scale}:${item.rotation}:${item.color}:${item.hasOutline}:${item.strokeWidth}:${item.strokeColor}:${item.hasShadow}:${item.shadowBlur}:${item.shadowColor}:${item.hasGlow}:${item.glowBlur}:${item.glowColor}:${item.hasBubble}:${item.fontFamily}:${item.fontSize}:${item.fontWeight}:${item.fontStyle}:${item.textAlign}:${item.textTransform}:${item.animation}:${text}`;
     });
     const nextSignature = `${this.isPlaying ? 'P' : 'S'}|${this.personMaskEnabled ? 'M' : 'N'}|${activeScriptMode}|${sigParts.join('||')}`;
 
@@ -1416,22 +1432,26 @@ class EditorController {
       capEl.style.webkitTextStroke = '';
     }
 
-    // Appearance: 3D Comic Extrusion Depth or Standard Shadow (respect explicit hasShadow flag)
+    // Appearance: Combine independent 3D/Drop Shadow + Separate Ambient Glow
+    const shadowParts = [];
     if (item.has3D) {
       const depth = item.threeDDepth || 4;
-      const shadows = [];
       for (let d = 1; d <= depth; d++) {
-        shadows.push(`${d}px ${d}px 0 #000000`);
+        shadowParts.push(`${d}px ${d}px 0 #000000`);
       }
-      shadows.push(`${depth + 2}px ${depth + 2}px 14px rgba(0,0,0,0.85)`);
-      capEl.style.textShadow = shadows.join(', ');
+      shadowParts.push(`${depth + 2}px ${depth + 2}px 14px rgba(0,0,0,0.85)`);
     } else if (item.hasShadow !== false && Number(item.shadowBlur || 0) > 0) {
       const sx = item.shadowX || 0;
       const sy = item.shadowY !== undefined ? item.shadowY : 2;
-      capEl.style.textShadow = `${sx}px ${sy}px ${item.shadowBlur}px ${item.shadowColor || 'rgba(0,0,0,0.8)'}`;
-    } else {
-      capEl.style.textShadow = 'none';
+      shadowParts.push(`${sx}px ${sy}px ${item.shadowBlur}px ${item.shadowColor || 'rgba(0,0,0,0.8)'}`);
     }
+    if (item.hasGlow && Number(item.glowBlur || 0) > 0) {
+      const gc = item.glowColor || '#06e2d8';
+      const gb = Number(item.glowBlur || 16);
+      shadowParts.push(`0 0 ${gb}px ${gc}`);
+      shadowParts.push(`0 0 ${Math.round(gb * 1.75)}px ${gc}`);
+    }
+    capEl.style.textShadow = shadowParts.length > 0 ? shadowParts.join(', ') : 'none';
 
     // Background Bubble
     if (item.hasBubble) {
@@ -2130,41 +2150,60 @@ class EditorController {
     });
     capEl.appendChild(dupBtn);
 
-    // Floating Quick Style Toolbar (CapCut-grade direct action bar)
+    // Floating Quick Context Action Bar above selected canvas item
     const toolbar = document.createElement('div');
     toolbar.className = 'caption-floating-toolbar';
     toolbar.innerHTML = `
-      <button class="cft-btn" data-cft="color" title="Cycle Color Theme">🎨 Color</button>
-      <button class="cft-btn" data-cft="stroke" title="Cycle Stroke Outline">✏️ Stroke</button>
-      <button class="cft-btn" data-cft="shadow" title="Cycle Shadow & Glow">🌫️ Glow</button>
-      <button class="cft-btn" data-cft="anim" title="Cycle Entrance Motion">🎬 Motion</button>
+      <button class="cft-btn" data-cft="edit" title="Edit selected caption text">✏️ Edit</button>
+      <button class="cft-btn" data-cft="template" title="Choose another caption template">🎨 Template</button>
+      <button class="cft-btn" data-cft="font" title="Change font & size">🔤 Font</button>
+      <button class="cft-btn" data-cft="anim" title="Change animation">🎬 Anim</button>
+      <button class="cft-btn" data-cft="stroke" title="Configure outline stroke">📐 Stroke</button>
+      <button class="cft-btn" data-cft="shadow" title="Configure drop shadow">🌑 Shadow</button>
+      <button class="cft-btn" data-cft="glow" title="Configure text glow">✨ Glow</button>
       <div class="cft-divider"></div>
-      <button class="cft-btn" data-cft="split" title="Split at Playhead (S)">✂️ Split</button>
-      <button class="cft-btn" data-cft="delete" style="color: #ef4444;" title="Delete Layer">🗑️</button>
+      <button class="cft-btn" data-cft="split" title="Split at Playhead (S)">✂️</button>
+      <button class="cft-btn" data-cft="delete" style="color: #ff6b8b;" title="Delete Layer">🗑️</button>
     `;
 
     // Prevent toolbar click from initiating drag
     toolbar.addEventListener('pointerdown', (e) => e.stopPropagation());
     toolbar.addEventListener('mousedown', (e) => e.stopPropagation());
 
-    toolbar.querySelector('[data-cft="color"]')?.addEventListener('click', (e) => {
+    toolbar.querySelector('[data-cft="edit"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.cycleColorTheme(caption);
+      const targetTextEl = capEl.querySelector('.caption-text-content') || capEl;
+      this.startInlineEditing(targetTextEl, caption, capEl, itemType);
     });
 
-    toolbar.querySelector('[data-cft="stroke"]')?.addEventListener('click', (e) => {
+    toolbar.querySelector('[data-cft="template"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.cycleStroke(caption);
+      document.querySelector('[data-tab="tabTemplates"]')?.click();
     });
 
-    toolbar.querySelector('[data-cft="shadow"]')?.addEventListener('click', (e) => {
+    toolbar.querySelector('[data-cft="font"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.cycleShadow(caption);
+      this.openInspectorSection('inspectorTypographyAccordion', '#fontFamilySelect');
     });
 
     toolbar.querySelector('[data-cft="anim"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.cycleAnimation(caption);
+      this.openInspectorSection('inspectorAnimationAccordion', '#animationSelect');
+    });
+
+    toolbar.querySelector('[data-cft="stroke"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.openInspectorSection('inspectorAppearanceAccordion', '#strokeWidthInput');
+    });
+
+    toolbar.querySelector('[data-cft="shadow"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.openInspectorSection('inspectorAppearanceAccordion', '#shadowBlurInput');
+    });
+
+    toolbar.querySelector('[data-cft="glow"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.openInspectorSection('inspectorAppearanceAccordion', '#glowBlurInput');
     });
 
     toolbar.querySelector('[data-cft="split"]')?.addEventListener('click', (e) => {
@@ -2179,6 +2218,51 @@ class EditorController {
     });
 
     capEl.appendChild(toolbar);
+  }
+
+  openInspectorSection(accordionId, focusSelector) {
+    const acc = document.getElementById(accordionId);
+    if (acc) {
+      acc.open = true;
+      acc.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    if (focusSelector) {
+      const target = document.querySelector(focusSelector);
+      target?.focus?.();
+    }
+  }
+
+  speakSelectedText() {
+    const sel = this.getSelectedItem();
+    if (!sel) {
+      window.showToast('Select a caption or text overlay first for Text-to-Speech', 'info');
+      return false;
+    }
+    const project = window.appStore.currentProject;
+    const text = sel.itemType === 'text'
+      ? (sel.item.text || '')
+      : (window.transliterationEngine
+          ? window.transliterationEngine.getCaptionText(sel.item, project?.scriptMode)
+          : (sel.item.text || ''));
+    if (!text || !text.trim()) {
+      window.showToast('Selected item has no text to speak', 'info');
+      return false;
+    }
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      window.showToast('Browser SpeechSynthesis is unavailable in this environment', 'error');
+      return false;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 1.0;
+      window.speechSynthesis.speak(utter);
+      window.showToast(`Speaking: "${text.slice(0, 32)}${text.length > 32 ? '...' : ''}" 🗣️`);
+      return true;
+    } catch (err) {
+      window.showToast(`Text-to-Speech error: ${err.message}`, 'error');
+      return false;
+    }
   }
 
   /**
@@ -2900,6 +2984,15 @@ class EditorController {
       return;
     }
 
+    const formatCueMmSs = (secRaw) => {
+      const val = Math.max(0, Number(secRaw) || 0);
+      const mins = Math.floor(val / 60);
+      const rem = val % 60;
+      const whole = Math.floor(rem);
+      const tenths = Math.floor((rem - whole) * 10);
+      return `${String(mins).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${tenths}`;
+    };
+
     project.captions.forEach((cap, idx) => {
       const card = document.createElement('div');
       const isCardSelected = this.selectedItemType === 'caption' && cap.id === this.selectedCaptionId;
@@ -2910,7 +3003,11 @@ class EditorController {
       const timeSpan = document.createElement('div');
       timeSpan.className = 'caption-card-time';
       timeSpan.innerHTML = `
-        <span>${cap.start.toFixed(1)}s - ${cap.end.toFixed(1)}s</span>
+        <div class="cue-time-group" title="${formatCueMmSs(cap.start)} – ${formatCueMmSs(cap.end)}">
+          <span class="cue-mmss-badge">${formatCueMmSs(cap.start)}–${formatCueMmSs(cap.end)}</span>
+          <input type="number" step="0.1" min="0" value="${Number(cap.start || 0).toFixed(1)}" class="cue-time-input cue-start-input" title="Edit start time (seconds)">
+          <input type="number" step="0.1" min="0.2" value="${Number(cap.end || 0).toFixed(1)}" class="cue-time-input cue-end-input" title="Edit end time (seconds)">
+        </div>
         <div class="caption-cue-actions">
           ${hasNext ? '<button type="button" class="cue-mini-btn merge-next-cue-btn" title="Merge with next caption cue">Merge next</button>' : ''}
           <button type="button" class="cue-mini-btn insert-after-cue-btn" title="Insert a new caption cue right after">+</button>
@@ -2918,19 +3015,64 @@ class EditorController {
         </div>
       `;
 
+      const startIn = timeSpan.querySelector('.cue-start-input');
+      const endIn = timeSpan.querySelector('.cue-end-input');
+      const badgeEl = timeSpan.querySelector('.cue-mmss-badge');
+      [startIn, endIn].forEach(inp => inp?.addEventListener('click', (e) => e.stopPropagation()));
+
+      const capId = cap.id;
+      const getLiveProjectAndCap = () => {
+        const liveProj = window.appStore.currentProject;
+        const liveCap = liveProj?.captions?.find(c => c.id === capId) || null;
+        return { liveProj, liveCap };
+      };
+
+      startIn?.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const { liveProj, liveCap } = getLiveProjectAndCap();
+        if (!liveProj || !liveCap) return;
+        const nextS = Math.max(0, Number(e.target.value) || 0);
+        if (nextS >= (liveCap.end || 0) - 0.15) {
+          e.target.value = Number(liveCap.start || 0).toFixed(1);
+          window.showToast('Start time must stay before end time', 'info');
+          return;
+        }
+        liveCap.start = Number(nextS.toFixed(2));
+        if (badgeEl) badgeEl.textContent = `${formatCueMmSs(liveCap.start)}–${formatCueMmSs(liveCap.end)}`;
+        window.appStore.updateCurrentProject({ captions: liveProj.captions });
+        this.renderedLayerSignature = null;
+        this.renderCaptionOverlay();
+        this.syncInspectorValues();
+        window.timelineController?.render?.();
+      });
+
+      endIn?.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const { liveProj, liveCap } = getLiveProjectAndCap();
+        if (!liveProj || !liveCap) return;
+        const nextE = Math.max((liveCap.start || 0) + 0.15, Number(e.target.value) || 0.25);
+        liveCap.end = Number(nextE.toFixed(2));
+        if (badgeEl) badgeEl.textContent = `${formatCueMmSs(liveCap.start)}–${formatCueMmSs(liveCap.end)}`;
+        window.appStore.updateCurrentProject({ captions: liveProj.captions });
+        this.renderedLayerSignature = null;
+        this.renderCaptionOverlay();
+        this.syncInspectorValues();
+        window.timelineController?.render?.();
+      });
+
       timeSpan.querySelector('.merge-next-cue-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.mergeCaptionWithNext(cap.id);
+        this.mergeCaptionWithNext(capId);
       });
 
       timeSpan.querySelector('.insert-after-cue-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.insertCaptionAfter(cap.id);
+        this.insertCaptionAfter(capId);
       });
 
       timeSpan.querySelector('.delete-cue-btn')?.addEventListener('click', (e) => {
         e.stopPropagation();
-        this.deleteCaption(cap.id);
+        this.deleteCaption(capId);
       });
 
       const textInput = document.createElement('div');
@@ -2940,8 +3082,24 @@ class EditorController {
 
       textInput.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (this.selectedItemType !== 'caption' || this.selectedItemId !== cap.id) {
-          this.selectItem('caption', cap.id);
+        if (this.selectedItemType !== 'caption' || this.selectedItemId !== capId) {
+          this.selectItem('caption', capId);
+        }
+      });
+
+      textInput.addEventListener('input', () => {
+        const liveVal = textInput.textContent;
+        const { liveProj, liveCap } = getLiveProjectAndCap();
+        if (liveVal !== undefined && liveProj && liveCap) {
+          this.applyEditedCaptionText(liveCap, liveVal, liveProj.scriptMode);
+          window.appStore.updateCurrentProject({ captions: liveProj.captions }, false);
+          this.renderedLayerSignature = null;
+          this.renderCaptionOverlay();
+          if (this.selectedItemType === 'caption' && this.selectedItemId === capId) {
+            const inspText = document.getElementById('inspBasicTextInput');
+            if (inspText && document.activeElement !== inspText) inspText.value = liveVal;
+          }
+          window.timelineController?.render?.();
         }
       });
 
@@ -2954,9 +3112,10 @@ class EditorController {
 
       textInput.addEventListener('blur', () => {
         const val = textInput.textContent.trim();
-        if (val) {
-          this.applyEditedCaptionText(cap, val, project.scriptMode);
-          window.appStore.updateCurrentProject({ captions: project.captions });
+        const { liveProj, liveCap } = getLiveProjectAndCap();
+        if (val && liveProj && liveCap) {
+          this.applyEditedCaptionText(liveCap, val, liveProj.scriptMode);
+          window.appStore.updateCurrentProject({ captions: liveProj.captions });
           this.renderedLayerSignature = null;
           this.renderCaptionOverlay();
           if (window.timelineController) window.timelineController.render();
@@ -2970,13 +3129,15 @@ class EditorController {
       const badges = document.createElement('div');
       badges.className = 'caption-card-badges';
       const animName = cap.animation || 'none';
-      const strokeLabel = cap.strokeWidth ? `${cap.strokeWidth}px stroke` : 'no stroke';
-      const shadowLabel = cap.shadowBlur ? `${cap.shadowBlur}px glow` : 'no shadow';
+      const strokeLabel = cap.hasOutline !== false && cap.strokeWidth ? `${cap.strokeWidth}px stroke` : 'no stroke';
+      const shadowLabel = cap.hasShadow !== false && cap.shadowBlur ? `${cap.shadowBlur}px shadow` : 'no shadow';
+      const glowLabel = cap.hasGlow ? `glow` : null;
 
       badges.innerHTML = `
         <span class="caption-tag-pill" style="border-color: rgba(6,226,216,0.3); color: var(--brand-aqua);">🎬 ${animName}</span>
-        <span class="caption-tag-pill">✏️ ${strokeLabel}</span>
-        <span class="caption-tag-pill">🌫️ ${shadowLabel}</span>
+        <span class="caption-tag-pill">📐 ${strokeLabel}</span>
+        <span class="caption-tag-pill">🌑 ${shadowLabel}</span>
+        ${glowLabel ? '<span class="caption-tag-pill">✨ glow</span>' : ''}
         <span class="caption-tag-pill" style="display:flex; align-items:center; gap:3px;">
           <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${cap.color || '#fff'};"></span>
           <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${cap.highlightColor || '#ffe600'};"></span>
@@ -3196,6 +3357,43 @@ class EditorController {
     document.getElementById('shadowEnableToggle')?.addEventListener('change', (e) => {
       onStyleChange('hasShadow', Boolean(e.target.checked));
     });
+
+    document.getElementById('glowEnableToggle')?.addEventListener('change', (e) => {
+      onStyleChange('hasGlow', Boolean(e.target.checked));
+    });
+
+    document.getElementById('glowBlurInput')?.addEventListener('input', (e) => {
+      const val = Number(e.target.value);
+      const label = document.getElementById('glowBlurValueLabel');
+      if (label) label.textContent = `${val}px`;
+      onStyleChange('hasGlow', true);
+      const glowToggle = document.getElementById('glowEnableToggle');
+      if (glowToggle) glowToggle.checked = true;
+      onStyleChange('glowBlur', val);
+    });
+
+    document.getElementById('glowColorInput')?.addEventListener('input', (e) => {
+      onStyleChange('hasGlow', true);
+      const glowToggle = document.getElementById('glowEnableToggle');
+      if (glowToggle) glowToggle.checked = true;
+      onStyleChange('glowColor', e.target.value);
+      const hex = document.getElementById('glowColorHex');
+      if (hex) hex.textContent = e.target.value;
+    });
+
+    // Bottom Action Bar (Replace, Split, Duplicate, Text-to-Speech, Delete)
+    document.getElementById('actionBarReplaceBtn')?.addEventListener('click', () => {
+      const sel = this.getSelectedItem();
+      if (sel) {
+        this.openInspectorSection('inspectorAccordionBody', '#inspBasicTextInput');
+      } else {
+        document.getElementById('mediaReplaceFileInput')?.click();
+      }
+    });
+    document.getElementById('actionBarSplitBtn')?.addEventListener('click', () => this.splitSelectedAtPlayhead());
+    document.getElementById('actionBarDuplicateBtn')?.addEventListener('click', () => this.duplicateSelectedItem());
+    document.getElementById('actionBarTtsBtn')?.addEventListener('click', () => this.speakSelectedText());
+    document.getElementById('actionBarDeleteBtn')?.addEventListener('click', () => this.deleteSelectedItem());
 
     document.getElementById('textTransformSelect')?.addEventListener('change', (e) => onStyleChange('textTransform', e.target.value));
 
@@ -3661,6 +3859,13 @@ class EditorController {
     setLabel('shadowXValueLabel', `${caption.shadowX || 0}px`);
     setVal('shadowYInput', caption.shadowY !== undefined ? caption.shadowY : 2);
     setLabel('shadowYValueLabel', `${caption.shadowY !== undefined ? caption.shadowY : 2}px`);
+
+    const glowToggle = document.getElementById('glowEnableToggle');
+    if (glowToggle) glowToggle.checked = Boolean(caption.hasGlow);
+    setVal('glowBlurInput', caption.glowBlur || 16);
+    setLabel('glowBlurValueLabel', `${caption.glowBlur || 16}px`);
+    setVal('glowColorInput', caption.glowColor || '#06e2d8');
+    setLabel('glowColorHex', caption.glowColor || '#06e2d8');
 
     // Animation Section
     setVal('animationSelect', caption.animation || 'none');

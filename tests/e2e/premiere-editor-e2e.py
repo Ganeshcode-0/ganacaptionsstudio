@@ -49,9 +49,11 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
 
     def on_console(msg):
         if msg.type == "error":
+            print(f"[{browser_name} CONSOLE ERROR]: {msg.text}")
             console_errors.append(msg.text)
 
     def on_page_error(err):
+        print(f"[{browser_name} PAGE ERROR]: {err}")
         page_errors.append(str(err))
 
     def on_response(resp):
@@ -105,9 +107,36 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     assert page.locator(".canvas-dup-handle").count() >= 1, "Bottom-left duplicate handle missing on selected canvas overlay"
     assert page.locator(".handle-se").count() >= 1, "Bottom-right scale handle missing"
 
-    # Test insert after (+) and Merge next in caption list
+    # Test insert after (+), live text edit, editable start/end time, and Merge next
     page.click(".insert-after-cue-btn >> nth=0")
     page.wait_for_function("() => (window.appStore?.currentProject?.captions?.length || 0) === 2")
+    assert page.locator(".cue-start-input").count() == 2 and page.locator(".cue-end-input").count() == 2, "Editable cue time inputs missing"
+
+    # Edit cue 1 live -> preview & timeline must update immediately without losing cue 2 styling
+    cue1_text = page.locator("#sidebarCaptionList .caption-card-text").first
+    cue1_text.click()
+    cue1_text.fill("LIVE SYNCED TEXT")
+    page.evaluate("() => window.editorController.seek(0.2)")
+    preview_txt = " | ".join(page.locator("#captionFrontOverlayLayer, #captionOverlayLayer").all_inner_texts())
+    caps_dbg = page.evaluate("() => window.appStore.currentProject.captions.map(c => ({id: c.id, text: c.text, start: c.start, end: c.end, scriptMode: window.appStore.currentProject.scriptMode}))")
+    assert "LIVE SYNCED TEXT" in preview_txt, f"Live caption edit did not sync to preview: {preview_txt} | caps={caps_dbg}"
+
+    # Verify independent Glow + Shadow + Bottom Action Bar controls exist
+    assert page.locator("#glowEnableToggle").count() == 1, "Independent Glow toggle missing"
+    assert page.locator("#shadowEnableToggle").count() == 1, "Independent Shadow toggle missing"
+    for act_id in ("#actionBarReplaceBtn", "#actionBarSplitBtn", "#actionBarDuplicateBtn", "#actionBarTtsBtn", "#actionBarDeleteBtn"):
+        assert page.is_visible(act_id), f"Bottom action button missing: {act_id}"
+
+    # Apply Retro template to cue 1 only -> verify independent styling doesn't overwrite cue 2
+    page.evaluate("() => window.editorController.selectItem('caption', window.appStore.currentProject.captions[0].id)")
+    page.click('[data-tab="tabTemplates"]')
+    page.click('.template-pill-btn[data-filter="Retro"]')
+    page.click('.studio-template-card:has-text("Folio")')
+    assert page.locator(".studio-template-selected-check").count() >= 1, "Selected template check state missing"
+    tpl_ids = page.evaluate("() => window.appStore.currentProject.captions.map(c => c.templateId || 'clean_default')")
+    assert tpl_ids[0] == 'preset_folio' and tpl_ids[1] != 'preset_folio', f"Template styling was not independent per caption: {tpl_ids}"
+    page.click('[data-tab="tabCaptions"]')
+
     page.click(".merge-next-cue-btn >> nth=0")
     page.wait_for_function("() => (window.appStore?.currentProject?.captions?.length || 0) === 1")
 
@@ -165,7 +194,8 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     elif page.is_visible("#viewEditor"):
         page.click("#backToProjectsBtn")
         page.wait_for_selector("#viewDashboard", state="visible", timeout=5000)
-        page.click(f'.project-card[data-project-id="{proj_id}"] .open-proj-btn')
+        assert page.locator(f'.project-card[data-project-id="{proj_id}"] .proj-kebab-btn').count() == 1, "Three-dot menu missing on project card"
+        page.click(f'.project-card[data-project-id="{proj_id}"] .project-thumbnail')
 
     page.wait_for_selector("#viewEditor", state="visible", timeout=10000)
     page.wait_for_function("() => (window.appStore?.currentProject?.textLayers?.length || 0) === 3", timeout=10000)

@@ -439,6 +439,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       btn.classList.add('active');
       document.getElementById(btn.dataset.tab)?.classList.add('active');
+      if (btn.dataset.tab === 'tabTemplates') {
+        const disc = document.getElementById('builtInTemplatesDisclosure');
+        if (disc) disc.open = true;
+        renderSidebarTemplates(activeTemplateCategory);
+      }
       const leftAside = document.querySelector('.editor-sidebar-left');
       if (leftAside) leftAside.scrollLeft = 0;
     });
@@ -674,43 +679,52 @@ document.addEventListener('DOMContentLoaded', async () => {
     const project = window.appStore.currentProject;
     if (!project || !tpl) return;
 
-    const sel = window.editorController?.getSelectedItem?.();
-    if (mode === 'selected' && sel) {
-      Object.assign(sel.item, tpl.style);
-      sel.item.templateId = tpl.id;
-      window.appStore.updateCurrentProject({ [sel.listKey]: project[sel.listKey] });
-      window.editorController.renderedLayerSignature = null;
-      window.editorController.renderCaptionOverlay();
-      window.editorController.syncInspectorValues();
-      window.showToast(`Applied "${tpl.name}" to selected item! ✨`);
-      return;
-    }
+    const applyToItemPreservingText = (targetItem) => {
+      const preservedText = targetItem.text;
+      const preservedTelugu = targetItem.textTelugu;
+      const preservedEnglish = targetItem.textEnglish;
+      const preservedTenglish = targetItem.textTenglish;
+      const preservedWords = targetItem.words;
+      const preservedStart = targetItem.start;
+      const preservedEnd = targetItem.end;
+      const preservedTrack = targetItem.trackId;
 
-    if (mode === 'auto' && sel) {
-      Object.assign(sel.item, tpl.style);
-      sel.item.templateId = tpl.id;
+      Object.assign(targetItem, tpl.style);
+      targetItem.templateId = tpl.id;
+      targetItem.text = preservedText;
+      if (preservedTelugu !== undefined) targetItem.textTelugu = preservedTelugu;
+      if (preservedEnglish !== undefined) targetItem.textEnglish = preservedEnglish;
+      if (preservedTenglish !== undefined) targetItem.textTenglish = preservedTenglish;
+      if (preservedWords !== undefined) targetItem.words = preservedWords;
+      targetItem.start = preservedStart;
+      targetItem.end = preservedEnd;
+      targetItem.trackId = preservedTrack;
+    };
+
+    const sel = window.editorController?.getSelectedItem?.();
+    if ((mode === 'selected' || mode === 'auto') && sel) {
+      applyToItemPreservingText(sel.item);
       window.appStore.updateCurrentProject({ [sel.listKey]: project[sel.listKey] });
       window.editorController.renderedLayerSignature = null;
       window.editorController.renderCaptionOverlay();
       window.editorController.syncInspectorValues();
+      renderSidebarTemplates(activeTemplateCategory);
       window.showToast(`Applied "${tpl.name}" to selected item! ✨`);
       return;
     }
 
     if (!project.captions || project.captions.length === 0) {
-      window.showToast('Add or generate captions first to apply template styles', 'info');
+      window.showToast('Add or select a caption first to apply template styles', 'info');
       return;
     }
 
-    project.captions.forEach(c => {
-      Object.assign(c, tpl.style);
-      c.templateId = tpl.id;
-    });
+    project.captions.forEach(c => applyToItemPreservingText(c));
     window.appStore.updateCurrentProject({ captions: project.captions });
     window.editorController.renderedLayerSignature = null;
     window.editorController.renderCaptionOverlay();
     window.editorController.syncInspectorValues();
     window.editorController.renderSidebarList();
+    renderSidebarTemplates(activeTemplateCategory);
     window.showToast(`Applied "${tpl.name}" to all captions! ✨`);
   }
 
@@ -745,17 +759,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     activeTemplateCategory = categoryFilter;
 
     const templates = window.templateManager.getTemplatesByCategory(categoryFilter);
-    const totalCount = window.templateManager.getAllTemplates().length;
+    const totalCount = templates.length;
     const badge = document.getElementById('templateCountBadge');
-    if (badge) badge.textContent = totalCount;
+    if (badge) badge.textContent = `${totalCount} styles`;
+
+    const selItem = window.editorController?.getSelectedItem?.()?.item || null;
+    const activeTplId = selItem?.templateId || null;
 
     sidebarTemplateGrid.innerHTML = '';
 
     if (templates.length === 0) {
       sidebarTemplateGrid.innerHTML = `
-        <div style="text-align: center; padding: 24px 12px; color: var(--text-muted); font-size: 0.8rem;">
+        <div style="grid-column: 1 / -1; text-align: center; padding: 24px 12px; color: var(--text-muted); font-size: 0.8rem;">
           <p style="margin-bottom: 8px;">No templates found in this category.</p>
-          <button class="btn btn-secondary btn-sm" id="emptyImportTplBtn" style="font-size: 0.75rem;">📥 Import 6 Templates</button>
+          <button class="btn btn-secondary btn-sm" id="emptyImportTplBtn" style="font-size: 0.75rem;">📥 Import Templates</button>
         </div>
       `;
       document.getElementById('emptyImportTplBtn')?.addEventListener('click', () => {
@@ -766,7 +783,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     templates.forEach(tpl => {
       const card = document.createElement('div');
-      card.className = 'studio-template-card';
+      const isActiveTpl = activeTplId && tpl.id === activeTplId;
+      card.className = `studio-template-card ${isActiveTpl ? 'selected' : ''}`;
 
       const s = tpl.style || {};
       const isCustom = tpl.category === 'Custom';
@@ -789,7 +807,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       const shineClass = s.shineEffect === 'jitter' ? 'caption-jitter-shine' : (s.shineEffect === 'static' ? 'caption-static-shine' : '');
 
       let previewHtml = '';
-      if (tpl.id === 'gana_editorial_italic') {
+      if (tpl.previewHtml) {
+        previewHtml = tpl.previewHtml;
+      } else if (tpl.id === 'gana_editorial_italic') {
         previewHtml = `
           <div style="display:flex; flex-direction:column; align-items:center; line-height:1.1;">
             <span style="font-family:'Inter',sans-serif; font-size:11px; font-weight:500; color:#f3ede2; letter-spacing:0.04em;">you are not</span>
@@ -860,10 +880,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       card.innerHTML = `
+        ${isActiveTpl ? '<span class="studio-template-selected-check" title="Currently Selected Style">✓</span>' : ''}
         <div class="studio-template-header">
           <span class="studio-template-name">${tpl.name}</span>
           <div style="display: flex; align-items: center; gap: 3px;">
-            <span class="studio-template-badge ${isCustom ? 'custom-badge' : ''}">${tpl.category}</span>
+            <span class="studio-template-badge ${isCustom ? 'custom-badge' : ''}">${tpl.browserCategory || tpl.category}</span>
             ${isCustom ? `
               <button class="btn btn-ghost btn-icon btn-sm edit-custom-tpl-btn" data-tpl-id="${tpl.id}" title="Edit Custom Template" style="padding: 1px 4px; font-size: 0.7rem;">✎</button>
               <button class="btn btn-ghost btn-icon btn-sm dup-custom-tpl-btn" data-tpl-id="${tpl.id}" title="Duplicate Custom Template" style="padding: 1px 4px; font-size: 0.7rem;">⧉</button>
@@ -934,21 +955,32 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Template Case Cycle Button (`abc` -> `ABC` -> `lowercase`)
+  // Template Case Cycle Button (`abc` -> `ABC` -> `lowercase`) — applies independently to selected item when present
   const caseToggleBtn = document.getElementById('templatesCaseToggleBtn');
   caseToggleBtn?.addEventListener('click', () => {
     const project = window.appStore.currentProject;
     if (!project) return;
     const order = ['none', 'uppercase', 'lowercase'];
     const labels = { none: 'Abc', uppercase: 'ABC', lowercase: 'abc' };
-    const sample = project.captions?.[0]?.textTransform || 'none';
+    const sel = window.editorController?.getSelectedItem?.();
+    const targetItem = sel?.item || project.captions?.[0];
+    if (!targetItem) {
+      window.showToast('Add a caption or text overlay first', 'info');
+      return;
+    }
+    const sample = targetItem.textTransform || 'none';
     const nextCase = order[(order.indexOf(sample) + 1) % order.length];
     caseToggleBtn.textContent = labels[nextCase];
-    (project.captions || []).forEach(c => { c.textTransform = nextCase; });
-    window.appStore.updateCurrentProject({ captions: project.captions || [] });
+    if (sel) {
+      sel.item.textTransform = nextCase;
+      window.appStore.updateCurrentProject({ [sel.listKey]: project[sel.listKey] });
+    } else {
+      (project.captions || []).forEach(c => { c.textTransform = nextCase; });
+      window.appStore.updateCurrentProject({ captions: project.captions || [] });
+    }
     window.editorController?.renderCaptionOverlay();
     window.editorController?.syncInspectorValues();
-    window.showToast(`Caption case: ${labels[nextCase]}`);
+    window.showToast(`${sel ? 'Selected' : 'Caption'} case: ${labels[nextCase]}`);
   });
 
   // Template Filter Pills Listener

@@ -305,6 +305,9 @@ class TimelineController {
   }
 
   _ensureProjectTracks(project) {
+    if (Array.isArray(project?.captionTracks) && project.captionTracks.length > 0) {
+      return project.captionTracks;
+    }
     if (typeof window.normalizeProjectMultiTrack === 'function') {
       return window.normalizeProjectMultiTrack(project).captionTracks;
     }
