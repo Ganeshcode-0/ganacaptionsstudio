@@ -291,6 +291,25 @@ test('templates.js exposes the exact 6 built-in templates accurately without inf
   const tm = new TemplateManager();
   assert.equal(tm.getAllTemplates().length, 6);
   assert.equal(tm.getTemplateById('gana_hormozi_bold').name, 'Hormozi Viral Box');
+
+  const curatedIds = [
+    'preset_liquid_glass',
+    'preset_deep_glow',
+    'preset_glitch_pop',
+    'preset_parallax_3d',
+    'preset_filmstrip'
+  ];
+  const browserAll = tm.getStyleBrowserTemplates('All');
+  for (const id of curatedIds) {
+    const tpl = tm.getTemplateById(id);
+    assert.equal(tpl.id, id);
+    assert.ok(browserAll.some(item => item.id === id), `Missing style browser preset ${id}`);
+  }
+  assert.equal(tm.getTemplateById('preset_liquid_glass').style.glassBlur, 14);
+  assert.equal(tm.getTemplateById('preset_glitch_pop').style.chromaticSplit, true);
+  assert.equal(tm.getTemplateById('preset_parallax_3d').style.threeDColor, '#0b2e7a');
+  assert.equal(tm.getTemplateById('preset_deep_glow').style.glowColor, '#ff4ff0');
+  assert.equal(tm.getTemplateById('preset_filmstrip').category, 'Retro');
 });
 
 test('export.js reports honest browser MediaRecorder export capabilities and records export history', () => {

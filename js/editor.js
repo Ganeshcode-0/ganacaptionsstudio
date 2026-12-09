@@ -1290,7 +1290,7 @@ class EditorController {
         : (item.templateId || 'clean_default');
       const selFlag = (!this.isPlaying && this.selectedItemType === itemType && this.selectedItemId === item.id) ? '1' : '0';
       const behindFlag = (this.personMaskEnabled && item.behindPerson) ? 'B' : 'F';
-      return `${itemType}:${item.id}:${tpl}:${selFlag}:${behindFlag}:${item.x}:${item.y}:${item.scale}:${item.rotation}:${item.color}:${item.hasOutline}:${item.strokeWidth}:${item.strokeColor}:${item.hasShadow}:${item.shadowBlur}:${item.shadowColor}:${item.hasGlow}:${item.glowBlur}:${item.glowColor}:${item.hasBubble}:${item.fontFamily}:${item.fontSize}:${item.fontWeight}:${item.fontStyle}:${item.textAlign}:${item.textTransform}:${item.animation}:${text}`;
+      return `${itemType}:${item.id}:${tpl}:${selFlag}:${behindFlag}:${item.x}:${item.y}:${item.scale}:${item.rotation}:${item.color}:${item.hasOutline}:${item.strokeWidth}:${item.strokeColor}:${item.hasShadow}:${item.shadowBlur}:${item.shadowColor}:${item.hasGlow}:${item.glowBlur}:${item.glowColor}:${item.has3D}:${item.threeDColor}:${item.chromaticSplit}:${item.glassBlur}:${item.hasBubble}:${item.fontFamily}:${item.fontSize}:${item.fontWeight}:${item.fontStyle}:${item.textAlign}:${item.textTransform}:${item.animation}:${text}`;
     });
     const nextSignature = `${this.isPlaying ? 'P' : 'S'}|${this.personMaskEnabled ? 'M' : 'N'}|${activeScriptMode}|${sigParts.join('||')}`;
 
@@ -1424,22 +1424,32 @@ class EditorController {
       capEl.classList.add('caption-static-shine');
     }
 
-    // Appearance: Stroke (respect explicit hasOutline flag)
+    // Appearance: Stroke (respect explicit hasOutline flag + paint outer stroke behind fill)
     const outlineActive = item.hasOutline !== false && Number(item.strokeWidth || 0) > 0;
     if (outlineActive) {
       capEl.style.webkitTextStroke = `${item.strokeWidth}px ${item.strokeColor || '#000000'}`;
+      capEl.style.paintOrder = 'stroke fill';
     } else {
       capEl.style.webkitTextStroke = '';
+      capEl.style.paintOrder = '';
     }
 
-    // Appearance: Combine independent 3D/Drop Shadow + Separate Ambient Glow
+    // Appearance: Combine independent Chromatic Split / 3D Extrusion / Drop Shadow + Separate Ambient Glow
     const shadowParts = [];
+    if (item.chromaticSplit) {
+      const offset = Number(item.chromaticOffset) || 2.5;
+      const rightCol = item.chromaticRightColor || '#ff00c8';
+      const leftCol = item.chromaticLeftColor || '#00ffea';
+      shadowParts.push(`${offset}px 0 0 ${rightCol}`);
+      shadowParts.push(`${-offset}px 0 0 ${leftCol}`);
+    }
     if (item.has3D) {
       const depth = item.threeDDepth || 4;
+      const extrudeCol = item.threeDColor || '#000000';
       for (let d = 1; d <= depth; d++) {
-        shadowParts.push(`${d}px ${d}px 0 #000000`);
+        shadowParts.push(`${d}px ${d}px 0 ${extrudeCol}`);
       }
-      shadowParts.push(`${depth + 2}px ${depth + 2}px 14px rgba(0,0,0,0.85)`);
+      shadowParts.push(`${depth + 2}px ${depth + 2}px 14px rgba(0,0,0,0.65)`);
     } else if (item.hasShadow !== false && Number(item.shadowBlur || 0) > 0) {
       const sx = item.shadowX || 0;
       const sy = item.shadowY !== undefined ? item.shadowY : 2;
@@ -1453,7 +1463,7 @@ class EditorController {
     }
     capEl.style.textShadow = shadowParts.length > 0 ? shadowParts.join(', ') : 'none';
 
-    // Background Bubble
+    // Background Bubble / Frosted Liquid Glass
     if (item.hasBubble) {
       const bOpacity = item.bubbleOpacity !== undefined ? item.bubbleOpacity : 0.85;
       const bColor = item.bubbleColor || 'rgba(0,0,0,0.75)';
@@ -1468,6 +1478,22 @@ class EditorController {
       const padX = item.bubblePadX !== undefined ? item.bubblePadX : 16;
       const padY = item.bubblePadY !== undefined ? item.bubblePadY : 8;
       capEl.style.padding = `${padY}px ${padX}px`;
+      if (Number(item.glassBlur || 0) > 0) {
+        capEl.style.backdropFilter = `blur(${Number(item.glassBlur)}px) saturate(140%)`;
+        capEl.style.webkitBackdropFilter = `blur(${Number(item.glassBlur)}px) saturate(140%)`;
+        capEl.style.border = `1px solid ${item.glassBorder || 'rgba(255,255,255,0.35)'}`;
+        capEl.style.boxShadow = '0 8px 28px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.28)';
+      } else {
+        capEl.style.backdropFilter = '';
+        capEl.style.webkitBackdropFilter = '';
+        capEl.style.border = '';
+        capEl.style.boxShadow = '';
+      }
+    } else {
+      capEl.style.backdropFilter = '';
+      capEl.style.webkitBackdropFilter = '';
+      capEl.style.border = '';
+      capEl.style.boxShadow = '';
     }
 
     // Text content container
@@ -3637,6 +3663,10 @@ class EditorController {
         'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'textAlign',
         'color', 'highlightColor', 'hasOutline', 'strokeColor', 'strokeWidth',
         'hasShadow', 'shadowBlur', 'shadowColor', 'shadowX', 'shadowY',
+        'hasGlow', 'glowBlur', 'glowColor',
+        'has3D', 'threeDDepth', 'threeDColor',
+        'chromaticSplit', 'chromaticLeftColor', 'chromaticRightColor', 'chromaticOffset',
+        'glassBlur', 'glassBorder',
         'hasBubble', 'bubbleColor', 'bubbleRadius', 'bubbleOpacity', 'bubblePadX', 'bubblePadY',
         'animation', 'exitAnimation', 'animSpeed',
         'textTransform', 'letterSpacing', 'lineHeight', 'opacity',

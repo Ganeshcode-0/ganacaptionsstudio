@@ -689,6 +689,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       const preservedEnd = targetItem.end;
       const preservedTrack = targetItem.trackId;
 
+      // Clear optional behind-text FX before applying new template so previous effects never bleed over
+      targetItem.has3D = false;
+      targetItem.threeDDepth = 0;
+      targetItem.threeDColor = null;
+      targetItem.chromaticSplit = false;
+      targetItem.chromaticLeftColor = null;
+      targetItem.chromaticRightColor = null;
+      targetItem.chromaticOffset = 0;
+      targetItem.glassBlur = 0;
+      targetItem.glassBorder = null;
+      targetItem.hasGlow = false;
+      targetItem.glowColor = null;
+      targetItem.glowBlur = 0;
+      targetItem.hasBubble = false;
+      targetItem.textGradient = null;
+
       Object.assign(targetItem, tpl.style);
       targetItem.templateId = tpl.id;
       targetItem.text = preservedText;

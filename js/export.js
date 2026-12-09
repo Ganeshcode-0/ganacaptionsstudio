@@ -670,6 +670,16 @@ class VideoExporter {
       ctx.fillStyle = fillColor;
       this.drawRoundedRect(ctx, bX, bY, bWidth, bHeight, bRadius);
       ctx.fill();
+
+      // Frosted Liquid Glass specular border & top highlight rim
+      if (Number(caption.glassBlur || 0) > 0 || caption.glassBorder) {
+        ctx.save();
+        ctx.strokeStyle = caption.glassBorder || 'rgba(255,255,255,0.36)';
+        ctx.lineWidth = Math.max(1, 1.25 * scaleFactor);
+        this.drawRoundedRect(ctx, bX, bY, bWidth, bHeight, bRadius);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Render Text Lines
@@ -751,6 +761,32 @@ class VideoExporter {
             ctx.restore();
           }
 
+          // Chromatic RGB Split (behind word)
+          if (caption.chromaticSplit) {
+            const cOff = (Number(caption.chromaticOffset) || 2.5) * scaleFactor;
+            ctx.save();
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = caption.chromaticLeftColor || '#00ffea';
+            ctx.fillText(word, curX - cOff, lineY);
+            ctx.fillStyle = caption.chromaticRightColor || '#ff00c8';
+            ctx.fillText(word, curX + cOff, lineY);
+            ctx.restore();
+          }
+
+          // Stepped 3D Extrusion Underlay (behind word & stroke)
+          if (caption.has3D || caption.threeDExtrusion) {
+            const depth = Math.max(1, Math.round((caption.threeDDepth || 4) * scaleFactor));
+            ctx.save();
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = caption.threeDColor || '#000000';
+            for (let d = 1; d <= depth; d++) {
+              ctx.fillText(word, curX + d, lineY + d);
+            }
+            ctx.restore();
+          }
+
           // Stroke
           if (outlineActive) {
             ctx.strokeStyle = caption.strokeColor;
@@ -784,11 +820,26 @@ class VideoExporter {
 
         ctx.textAlign = prevAlign;
       } else {
-        // 3D Comic Depth Underlay
-        if (caption.has3D || caption.threeDExtrusion) {
-          const depth = (caption.threeDDepth || 4) * scaleFactor;
+        // Chromatic RGB Split Underlay
+        if (caption.chromaticSplit) {
+          const cOff = (Number(caption.chromaticOffset) || 2.5) * scaleFactor;
           ctx.save();
-          ctx.fillStyle = '#000000';
+          ctx.shadowColor = 'transparent';
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = caption.chromaticLeftColor || '#00ffea';
+          ctx.fillText(line, posX - cOff, lineY);
+          ctx.fillStyle = caption.chromaticRightColor || '#ff00c8';
+          ctx.fillText(line, posX + cOff, lineY);
+          ctx.restore();
+        }
+
+        // 3D Comic / Extrusion Depth Underlay
+        if (caption.has3D || caption.threeDExtrusion) {
+          const depth = Math.max(1, Math.round((caption.threeDDepth || 4) * scaleFactor));
+          ctx.save();
+          ctx.shadowColor = 'transparent';
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = caption.threeDColor || '#000000';
           for (let d = 1; d <= depth; d++) {
             ctx.fillText(line, posX + d, lineY + d);
           }
