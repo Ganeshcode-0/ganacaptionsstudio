@@ -593,6 +593,41 @@ class EditorController {
       }
     });
     this.hudPersonMaskBtn?.addEventListener('click', () => this.togglePersonMask());
+    document.getElementById('railMaskingBtn')?.addEventListener('click', () => this.togglePersonMask());
+    document.getElementById('toggleCaptionToolsBtn')?.addEventListener('click', () => {
+      const drawer = document.getElementById('captionToolsDrawer');
+      const btn = document.getElementById('toggleCaptionToolsBtn');
+      if (!drawer) return;
+      const show = drawer.style.display === 'none';
+      drawer.style.display = show ? 'flex' : 'none';
+      btn?.classList.toggle('active', show);
+    });
+    document.getElementById('captionDelayInput')?.addEventListener('input', (e) => {
+      const lbl = document.getElementById('captionDelayValueLabel');
+      if (lbl) lbl.textContent = `${Number(e.target.value).toFixed(1)}s`;
+    });
+    document.getElementById('applyCaptionDelayBtn')?.addEventListener('click', () => {
+      const delta = Number(document.getElementById('captionDelayInput')?.value || 0);
+      const project = window.appStore.currentProject;
+      if (!project || !Array.isArray(project.captions) || delta === 0) return;
+      project.captions.forEach((c) => {
+        const dur = Math.max(0.2, (c.end || 0) - (c.start || 0));
+        c.start = Number(Math.max(0, (c.start || 0) + delta).toFixed(2));
+        c.end = Number((c.start + dur).toFixed(2));
+        if (Array.isArray(c.words)) {
+          c.words.forEach((w) => {
+            w.start = Number(Math.max(0, (w.start || 0) + delta).toFixed(2));
+            w.end = Number(Math.max(w.start + 0.05, (w.end || 0) + delta).toFixed(2));
+          });
+        }
+      });
+      window.appStore.updateCurrentProject({ captions: project.captions });
+      this.renderedLayerSignature = null;
+      this.renderCaptionOverlay();
+      this.renderSidebarList();
+      window.timelineController?.render?.();
+      window.showToast(`Shifted all captions by ${delta > 0 ? '+' : ''}${delta.toFixed(1)}s`);
+    });
     this.hudSafeZoneBtn?.addEventListener('click', () => this.toggleSafeZone());
     this.hudSnappingBtn?.addEventListener('click', () => this.toggleSnapping());
     this.hudFullscreenBtn?.addEventListener('click', () => this.toggleFullscreen());
@@ -931,6 +966,7 @@ class EditorController {
         this.hudPersonMaskBtn.classList.remove('active');
         this.hudPersonMaskBtn.textContent = '🎭 Mask: OFF';
       }
+      document.getElementById('railMaskingBtn')?.classList.remove('active');
       if (this.personFgCanvas) {
         this.personFgCanvas.style.display = 'none';
       }
@@ -962,6 +998,7 @@ class EditorController {
         this.hudPersonMaskBtn.classList.remove('active');
         this.hudPersonMaskBtn.textContent = '🎭 Mask: OFF';
       }
+      document.getElementById('railMaskingBtn')?.classList.remove('active');
       if (this.personFgCanvas) this.personFgCanvas.style.display = 'none';
       return;
     }
@@ -970,6 +1007,7 @@ class EditorController {
       this.hudPersonMaskBtn.classList.add('active');
       this.hudPersonMaskBtn.textContent = '🎭 Mask: ON';
     }
+    document.getElementById('railMaskingBtn')?.classList.add('active');
 
     window.personMaskEngine.resetCache();
     this.renderPersonMaskFrame(true);
@@ -2253,7 +2291,8 @@ class EditorController {
       acc.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     if (focusSelector) {
-      const target = document.querySelector(focusSelector);
+      const resolvedSelector = focusSelector === '#fontFamilySelect' ? '#kalakarFontTrigger' : focusSelector;
+      const target = document.querySelector(resolvedSelector);
       target?.focus?.();
     }
   }
@@ -3025,27 +3064,6 @@ class EditorController {
       card.className = `caption-card-item ${isCardSelected ? 'selected' : ''}`;
       card.dataset.captionId = cap.id;
 
-      const hasNext = idx < project.captions.length - 1;
-      const timeSpan = document.createElement('div');
-      timeSpan.className = 'caption-card-time';
-      timeSpan.innerHTML = `
-        <div class="cue-time-group" title="${formatCueMmSs(cap.start)} – ${formatCueMmSs(cap.end)}">
-          <span class="cue-mmss-badge">${formatCueMmSs(cap.start)}–${formatCueMmSs(cap.end)}</span>
-          <input type="number" step="0.1" min="0" value="${Number(cap.start || 0).toFixed(1)}" class="cue-time-input cue-start-input" title="Edit start time (seconds)">
-          <input type="number" step="0.1" min="0.2" value="${Number(cap.end || 0).toFixed(1)}" class="cue-time-input cue-end-input" title="Edit end time (seconds)">
-        </div>
-        <div class="caption-cue-actions">
-          ${hasNext ? '<button type="button" class="cue-mini-btn merge-next-cue-btn" title="Merge with next caption cue">Merge next</button>' : ''}
-          <button type="button" class="cue-mini-btn insert-after-cue-btn" title="Insert a new caption cue right after">+</button>
-          <button type="button" class="cue-mini-btn danger delete-cue-btn" title="Delete caption cue">✕</button>
-        </div>
-      `;
-
-      const startIn = timeSpan.querySelector('.cue-start-input');
-      const endIn = timeSpan.querySelector('.cue-end-input');
-      const badgeEl = timeSpan.querySelector('.cue-mmss-badge');
-      [startIn, endIn].forEach(inp => inp?.addEventListener('click', (e) => e.stopPropagation()));
-
       const capId = cap.id;
       const getLiveProjectAndCap = () => {
         const liveProj = window.appStore.currentProject;
@@ -3053,53 +3071,17 @@ class EditorController {
         return { liveProj, liveCap };
       };
 
-      startIn?.addEventListener('change', (e) => {
-        e.stopPropagation();
-        const { liveProj, liveCap } = getLiveProjectAndCap();
-        if (!liveProj || !liveCap) return;
-        const nextS = Math.max(0, Number(e.target.value) || 0);
-        if (nextS >= (liveCap.end || 0) - 0.15) {
-          e.target.value = Number(liveCap.start || 0).toFixed(1);
-          window.showToast('Start time must stay before end time', 'info');
-          return;
-        }
-        liveCap.start = Number(nextS.toFixed(2));
-        if (badgeEl) badgeEl.textContent = `${formatCueMmSs(liveCap.start)}–${formatCueMmSs(liveCap.end)}`;
-        window.appStore.updateCurrentProject({ captions: liveProj.captions });
-        this.renderedLayerSignature = null;
-        this.renderCaptionOverlay();
-        this.syncInspectorValues();
-        window.timelineController?.render?.();
-      });
+      // Kalakar-style Clean Numbered Row + Inline Prose Text + Micro Action Icons
+      const rowMain = document.createElement('div');
+      rowMain.className = 'kalakar-row-main';
 
-      endIn?.addEventListener('change', (e) => {
-        e.stopPropagation();
-        const { liveProj, liveCap } = getLiveProjectAndCap();
-        if (!liveProj || !liveCap) return;
-        const nextE = Math.max((liveCap.start || 0) + 0.15, Number(e.target.value) || 0.25);
-        liveCap.end = Number(nextE.toFixed(2));
-        if (badgeEl) badgeEl.textContent = `${formatCueMmSs(liveCap.start)}–${formatCueMmSs(liveCap.end)}`;
-        window.appStore.updateCurrentProject({ captions: liveProj.captions });
-        this.renderedLayerSignature = null;
-        this.renderCaptionOverlay();
-        this.syncInspectorValues();
-        window.timelineController?.render?.();
-      });
+      const numBadge = document.createElement('span');
+      numBadge.className = 'kalakar-line-num';
+      numBadge.textContent = String(idx + 1);
+      rowMain.appendChild(numBadge);
 
-      timeSpan.querySelector('.merge-next-cue-btn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.mergeCaptionWithNext(capId);
-      });
-
-      timeSpan.querySelector('.insert-after-cue-btn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.insertCaptionAfter(capId);
-      });
-
-      timeSpan.querySelector('.delete-cue-btn')?.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.deleteCaption(capId);
-      });
+      const contentWrap = document.createElement('div');
+      contentWrap.className = 'kalakar-row-content';
 
       const textInput = document.createElement('div');
       textInput.className = 'caption-card-text';
@@ -3148,28 +3130,149 @@ class EditorController {
         }
       });
 
-      card.appendChild(timeSpan);
-      card.appendChild(textInput);
+      contentWrap.appendChild(textInput);
 
-      // Style badges on transcript card
-      const badges = document.createElement('div');
-      badges.className = 'caption-card-badges';
-      const animName = cap.animation || 'none';
-      const strokeLabel = cap.hasOutline !== false && cap.strokeWidth ? `${cap.strokeWidth}px stroke` : 'no stroke';
-      const shadowLabel = cap.hasShadow !== false && cap.shadowBlur ? `${cap.shadowBlur}px shadow` : 'no shadow';
-      const glowLabel = cap.hasGlow ? `glow` : null;
+      // Kalakar-style Clickable Word Tokens Bar (shown on selected row to emphasize/mark words)
+      if (isCardSelected) {
+        const wordList = Array.isArray(cap.words) && cap.words.length > 0
+          ? cap.words
+          : String(textInput.textContent || '').trim().split(/\s+/).filter(Boolean).map(w => ({ text: w }));
+        if (wordList.length > 0) {
+          const wordStrip = document.createElement('div');
+          wordStrip.className = 'kalakar-word-strip';
+          wordList.forEach((wObj, wIdx) => {
+            const wText = String(wObj.text || wObj.word || '').trim();
+            if (!wText) return;
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            const isEmp = Boolean(wObj.isKeyword || wObj.keyword || cap.keywordIndex === wIdx);
+            chip.className = `kalakar-word-chip ${isEmp ? 'emphasized' : ''}`;
+            chip.textContent = wText;
+            chip.title = 'Click to mark/emphasize this word';
+            chip.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const { liveProj, liveCap } = getLiveProjectAndCap();
+              if (!liveProj || !liveCap) return;
+              const splitTokens = String(liveCap.text || '').trim().split(/\s+/).filter(Boolean);
+              if (!Array.isArray(liveCap.words) || liveCap.words.length !== splitTokens.length) {
+                const segStart = Number(liveCap.start || 0);
+                const segDur = Math.max(0.2, Number(liveCap.end || (segStart + 2)) - segStart);
+                const step = segDur / Math.max(1, splitTokens.length);
+                liveCap.words = splitTokens.map((tok, i) => ({
+                  text: tok,
+                  start: Number((segStart + i * step).toFixed(3)),
+                  end: Number((segStart + (i + 1) * step).toFixed(3)),
+                  isKeyword: false
+                }));
+              }
+              const nextOn = !(liveCap.words[wIdx]?.isKeyword || liveCap.keywordIndex === wIdx);
+              liveCap.words.forEach((w, i) => {
+                w.isKeyword = (i === wIdx) ? nextOn : false;
+              });
+              liveCap.keywordIndex = nextOn ? wIdx : -1;
+              window.appStore.updateCurrentProject({ captions: liveProj.captions });
+              this.renderedLayerSignature = null;
+              this.renderCaptionOverlay();
+              this.renderSidebarList();
+              window.showToast(`Word emphasis updated: "${wText}"`);
+            });
+            wordStrip.appendChild(chip);
+          });
+          contentWrap.appendChild(wordStrip);
+        }
+      }
 
-      badges.innerHTML = `
-        <span class="caption-tag-pill" style="border-color: rgba(6,226,216,0.3); color: var(--brand-aqua);">🎬 ${animName}</span>
-        <span class="caption-tag-pill">📐 ${strokeLabel}</span>
-        <span class="caption-tag-pill">🌑 ${shadowLabel}</span>
-        ${glowLabel ? '<span class="caption-tag-pill">✨ glow</span>' : ''}
-        <span class="caption-tag-pill" style="display:flex; align-items:center; gap:3px;">
-          <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${cap.color || '#fff'};"></span>
-          <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${cap.highlightColor || '#ffe600'};"></span>
-        </span>
+      rowMain.appendChild(contentWrap);
+      card.appendChild(rowMain);
+
+      // Compact subtle timestamp row + clean per-line Kalakar action icons on right
+      const rowIcons = document.createElement('div');
+      rowIcons.className = 'kalakar-row-icons';
+      const hasNext = idx < project.captions.length - 1;
+      rowIcons.innerHTML = `
+        <button type="button" class="kalakar-micro-icon ${cap.behindPerson ? 'active' : ''} behind-cue-btn" title="Put behind speaker when Mask is ON">🎭</button>
+        <button type="button" class="kalakar-micro-icon insert-after-cue-btn" title="Insert cue after">+</button>
+        ${hasNext ? '<button type="button" class="kalakar-micro-icon merge-next-cue-btn" title="Merge with next cue">Merge next</button>' : ''}
+        <button type="button" class="kalakar-micro-icon danger delete-cue-btn" title="Delete cue">✕</button>
       `;
-      card.appendChild(badges);
+
+      const timeSpan = document.createElement('div');
+      timeSpan.className = 'kalakar-row-meta';
+      timeSpan.innerHTML = `
+        <div class="cue-time-group" title="${formatCueMmSs(cap.start)} – ${formatCueMmSs(cap.end)}">
+          <span class="cue-mmss-badge">${formatCueMmSs(cap.start)}–${formatCueMmSs(cap.end)}</span>
+          <input type="number" step="0.1" min="0" value="${Number(cap.start || 0).toFixed(1)}" class="cue-time-input cue-start-input" title="Edit start time (seconds)">
+          <input type="number" step="0.1" min="0.2" value="${Number(cap.end || 0).toFixed(1)}" class="cue-time-input cue-end-input" title="Edit end time (seconds)">
+        </div>
+      `;
+      timeSpan.appendChild(rowIcons);
+
+      const startIn = timeSpan.querySelector('.cue-start-input');
+      const endIn = timeSpan.querySelector('.cue-end-input');
+      const badgeEl = timeSpan.querySelector('.cue-mmss-badge');
+      [startIn, endIn].forEach(inp => inp?.addEventListener('click', (e) => e.stopPropagation()));
+
+      startIn?.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const { liveProj, liveCap } = getLiveProjectAndCap();
+        if (!liveProj || !liveCap) return;
+        const nextS = Math.max(0, Number(e.target.value) || 0);
+        if (nextS >= (liveCap.end || 0) - 0.15) {
+          e.target.value = Number(liveCap.start || 0).toFixed(1);
+          window.showToast('Start time must stay before end time', 'info');
+          return;
+        }
+        liveCap.start = Number(nextS.toFixed(2));
+        if (badgeEl) badgeEl.textContent = `${formatCueMmSs(liveCap.start)}–${formatCueMmSs(liveCap.end)}`;
+        window.appStore.updateCurrentProject({ captions: liveProj.captions });
+        this.renderedLayerSignature = null;
+        this.renderCaptionOverlay();
+        this.syncInspectorValues();
+        window.timelineController?.render?.();
+      });
+
+      endIn?.addEventListener('change', (e) => {
+        e.stopPropagation();
+        const { liveProj, liveCap } = getLiveProjectAndCap();
+        if (!liveProj || !liveCap) return;
+        const nextE = Math.max((liveCap.start || 0) + 0.15, Number(e.target.value) || 0.25);
+        liveCap.end = Number(nextE.toFixed(2));
+        if (badgeEl) badgeEl.textContent = `${formatCueMmSs(liveCap.start)}–${formatCueMmSs(liveCap.end)}`;
+        window.appStore.updateCurrentProject({ captions: liveProj.captions });
+        this.renderedLayerSignature = null;
+        this.renderCaptionOverlay();
+        this.syncInspectorValues();
+        window.timelineController?.render?.();
+      });
+
+      rowIcons.querySelector('.behind-cue-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const { liveProj, liveCap } = getLiveProjectAndCap();
+        if (!liveProj || !liveCap) return;
+        liveCap.behindPerson = !liveCap.behindPerson;
+        window.appStore.updateCurrentProject({ captions: liveProj.captions });
+        this.renderedLayerSignature = null;
+        this.renderCaptionOverlay();
+        this.renderSidebarList();
+        this.syncInspectorValues();
+      });
+
+      rowIcons.querySelector('.merge-next-cue-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.mergeCaptionWithNext(capId);
+      });
+
+      rowIcons.querySelector('.insert-after-cue-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.insertCaptionAfter(capId);
+      });
+
+      rowIcons.querySelector('.delete-cue-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.deleteCaption(capId);
+      });
+
+      card.appendChild(timeSpan);
 
       card.addEventListener('click', () => {
         this.selectItem('caption', cap.id);
@@ -3361,6 +3464,62 @@ class EditorController {
     });
 
     document.getElementById('fontFamilySelect')?.addEventListener('change', (e) => onStyleChange('fontFamily', e.target.value));
+
+    // Kalakar Searchable Font Family Picker
+    const fontSelectEl = document.getElementById('fontFamilySelect');
+    const fontPicker = document.getElementById('kalakarFontPicker');
+    const fontTrigger = document.getElementById('kalakarFontTrigger');
+    const fontPopover = document.getElementById('kalakarFontPopover');
+    const fontSearch = document.getElementById('kalakarFontSearchInput');
+    const fontOptsList = document.getElementById('kalakarFontOptionsList');
+    if (fontSelectEl && fontPicker && fontTrigger && fontPopover && fontOptsList) {
+      const renderFontOptions = (query = '') => {
+        const q = query.trim().toLowerCase();
+        const curVal = fontSelectEl.value;
+        fontOptsList.innerHTML = '';
+        Array.from(fontSelectEl.options).forEach((opt) => {
+          if (q && !opt.textContent.toLowerCase().includes(q)) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `kalakar-font-option-btn ${opt.value === curVal ? 'active' : ''}`;
+          btn.style.fontFamily = opt.value;
+          btn.innerHTML = `<span>${opt.textContent}</span>${opt.value === curVal ? '<span>✓</span>' : ''}`;
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fontSelectEl.value = opt.value;
+            const lbl = document.getElementById('kalakarFontTriggerLabel');
+            if (lbl) {
+              lbl.textContent = opt.textContent;
+              lbl.style.fontFamily = opt.value;
+            }
+            fontPopover.style.display = 'none';
+            fontTrigger.setAttribute('aria-expanded', 'false');
+            onStyleChange('fontFamily', opt.value);
+          });
+          fontOptsList.appendChild(btn);
+        });
+      };
+
+      fontTrigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = fontPopover.style.display === 'none';
+        fontPopover.style.display = open ? 'block' : 'none';
+        fontTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+          renderFontOptions(fontSearch?.value || '');
+          fontSearch?.focus();
+        }
+      });
+
+      fontSearch?.addEventListener('input', (e) => renderFontOptions(e.target.value));
+      fontPopover.addEventListener('click', (e) => e.stopPropagation());
+      document.addEventListener('click', (e) => {
+        if (!fontPicker.contains(e.target)) {
+          fontPopover.style.display = 'none';
+          fontTrigger.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
 
     document.getElementById('fontWeightSelect')?.addEventListener('change', (e) => onStyleChange('fontWeight', e.target.value));
 
@@ -3831,7 +3990,15 @@ class EditorController {
     // Typography Section
     setVal('fontSizeInput', caption.fontSize || 28);
     setLabel('fontSizeValueLabel', `${caption.fontSize || 28}px`);
-    setVal('fontFamilySelect', caption.fontFamily || "'Plus Jakarta Sans', sans-serif");
+    const resolvedFont = caption.fontFamily || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif";
+    setVal('fontFamilySelect', resolvedFont);
+    const fontSel = document.getElementById('fontFamilySelect');
+    const kLbl = document.getElementById('kalakarFontTriggerLabel');
+    if (kLbl) {
+      const matchedOpt = fontSel && Array.from(fontSel.options).find(o => o.value === resolvedFont);
+      kLbl.textContent = matchedOpt ? matchedOpt.textContent : resolvedFont.split(',')[0].replace(/['"]/g, '');
+      kLbl.style.fontFamily = resolvedFont;
+    }
     setVal('fontWeightSelect', caption.fontWeight || '800');
     const italicChk = document.getElementById('fontItalicToggle');
     if (italicChk) italicChk.checked = caption.fontStyle === 'italic';

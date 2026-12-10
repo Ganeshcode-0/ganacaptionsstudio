@@ -63,6 +63,8 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     page.on("console", on_console)
     page.on("pageerror", on_page_error)
     page.on("response", on_response)
+    page.route("https://fonts.googleapis.com/**", lambda route: route.fulfill(status=200, content_type="text/css", body=""))
+    page.route("https://fonts.gstatic.com/**", lambda route: route.fulfill(status=200, content_type="font/woff2", body=b""))
 
     page.goto(base_url, wait_until="networkidle")
 
@@ -141,6 +143,34 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     preview_txt = " | ".join(page.locator("#captionFrontOverlayLayer, #captionOverlayLayer").all_inner_texts())
     caps_dbg = page.evaluate("() => window.appStore.currentProject.captions.map(c => ({id: c.id, text: c.text, start: c.start, end: c.end, scriptMode: window.appStore.currentProject.scriptMode}))")
     assert "LIVE SYNCED TEXT" in preview_txt, f"Live caption edit did not sync to preview: {preview_txt} | caps={caps_dbg}"
+
+    # Verify Kalakar UX: Caption Tools drawer, clickable word tokens, searchable font picker, and rail Masking toggle
+    page.click("#toggleCaptionToolsBtn")
+    assert page.is_visible("#captionToolsDrawer"), "Caption Tools drawer did not open"
+    page.click("#toggleCaptionToolsBtn")
+
+    page.evaluate("() => { if (window.personMaskEngine) { window.personMaskEngine.ensureLoaded = async () => false; } }")
+    page.click("#railMaskingBtn")
+    assert page.is_visible("#tabCaptions"), "Clicking #railMaskingBtn must keep Captions tab visible"
+
+    page.evaluate("() => window.editorController.selectItem('caption', window.appStore.currentProject.captions[0].id)")
+    word_chips = page.locator("#sidebarCaptionList .kalakar-word-chip")
+    assert word_chips.count() >= 2, f"Expected clickable word chips for selected caption, got {word_chips.count()}"
+    word_chips.nth(1).click()
+    emphasized_state = page.evaluate("() => Boolean(window.appStore.currentProject.captions[0].words?.[1]?.isKeyword)")
+    assert emphasized_state is True, "Clicking a Kalakar word chip must toggle word emphasis"
+
+    page.click("#kalakarFontTrigger")
+    page.wait_for_selector("#kalakarFontPopover", state="visible")
+    page.fill("#kalakarFontSearchInput", "Oswald")
+    page.click('#kalakarFontOptionsList .kalakar-font-option-btn:has-text("Oswald")')
+    chosen_font = page.evaluate("() => window.appStore.currentProject.captions[0].fontFamily || ''")
+    assert "Oswald" in chosen_font, f"Searchable font picker did not apply Oswald: {chosen_font}"
+
+    if not channel:
+        scratch_dir = Path(r"C:\Users\mogil\.gemini\antigravity\brain\3b7cee40-ab12-4616-b5e0-68f41c290357\scratch")
+        scratch_dir.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(scratch_dir / "studio_kalakar.png"), full_page=False)
 
     # Verify independent Glow + Shadow + Bottom Action Bar controls exist
     assert page.locator("#glowEnableToggle").count() == 1, "Independent Glow toggle missing"

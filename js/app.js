@@ -434,6 +434,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Sidebar Tabs
   document.querySelectorAll('.sidebar-tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (!btn.dataset.tab) return;
       document.querySelectorAll('.sidebar-tab-btn').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.sidebar-tab-content').forEach(c => c.classList.remove('active'));
 

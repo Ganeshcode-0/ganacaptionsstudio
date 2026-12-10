@@ -2264,3 +2264,554 @@ body.in-studio #viewEditor {
   border-color: rgba(232, 121, 249, 0.6);
 }
 
+/* ==========================================================================
+   KALAKAR-INSPIRED CLEAN STUDIO CHROME, TOOL RAIL, TEXT ROWS & FONT PICKER
+   ========================================================================== */
+
+body.in-studio .editor-view {
+  background: #0d0d0d;
+}
+
+body.in-studio .app-header {
+  background: #131316;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  min-height: 44px;
+  padding: 4px 10px;
+  gap: 6px;
+}
+
+@media (min-width: 1120px) {
+  body.in-studio .app-header,
+  body.in-studio .app-header-left,
+  body.in-studio .app-header-center,
+  body.in-studio .app-header-right {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  body.in-studio .app-header .btn-sm,
+  body.in-studio .app-header .script-btn {
+    padding: 4px 7px;
+    font-size: 0.72rem;
+  }
+  body.in-studio .project-title-input {
+    width: 96px;
+    font-size: 0.78rem;
+    padding: 3px 6px;
+  }
+  body.in-studio #saveIndicator {
+    font-size: 0.68rem;
+  }
+  body.in-studio #saveStatusText {
+    display: none;
+  }
+  body.in-studio #headerAiStatusBtn {
+    max-width: 145px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body.in-studio #headerAccountBtn {
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+body.in-studio .caption-floating-toolbar {
+  width: max-content;
+  max-width: 248px;
+  flex-wrap: wrap;
+  justify-content: center;
+  border-radius: 12px;
+  padding: 4px 6px;
+  gap: 3px;
+}
+
+body.in-studio .caption-floating-toolbar .cft-btn {
+  padding: 3px 6px;
+  font-size: 0.65rem;
+}
+
+body.in-studio .caption-floating-toolbar .cft-divider {
+  display: none;
+}
+
+body.in-studio .kalakar-row-meta {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+body.in-studio .kalakar-row-meta .cue-time-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+body.in-studio .kalakar-row-meta .cue-time-input {
+  width: 38px;
+  padding: 1px 4px;
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+body.in-studio .kalakar-row-meta .cue-time-input::-webkit-inner-spin-button,
+body.in-studio .kalakar-row-meta .cue-time-input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+body.in-studio .kalakar-row-meta .cue-mmss-badge {
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+body.in-studio .premiere-editor-toolbar {
+  height: 36px;
+  background: #161619;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 0 10px;
+}
+
+body.in-studio .editor-stage {
+  background: #0b0b0d;
+}
+
+body.in-studio .fixed-preview-stage {
+  background: #0e0e11;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+body.in-studio .editor-sidebar-right {
+  background: #18181b;
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+  width: 340px;
+}
+
+body.in-studio .inspector-header {
+  background: #18181b;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 10px 14px;
+}
+
+body.in-studio .inspector-accordion {
+  background: #1e1e22;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+}
+
+body.in-studio .inspector-accordion summary {
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #a1a1aa;
+  background: transparent;
+  padding: 9px 11px;
+}
+
+/* Left Shell: Vertical Tool Rail + Active Panel Pane */
+.editor-sidebar-left.kalakar-left-shell {
+  width: 392px;
+  background: #18181b;
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+  flex-direction: row;
+  padding: 6px;
+  gap: 6px;
+}
+
+.kalakar-tool-rail {
+  width: 62px;
+  flex-shrink: 0;
+  background: #202024;
+  border-radius: 8px;
+  border-bottom: none !important;
+  padding: 8px 4px;
+  display: flex !important;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.kalakar-tool-rail .sidebar-tab-btn {
+  flex-direction: column;
+  gap: 3px;
+  min-height: 52px;
+  padding: 7px 4px;
+  border-radius: 7px;
+  border-bottom: none !important;
+  color: #a1a1aa;
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+
+.kalakar-tool-rail .sidebar-tab-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.kalakar-tool-rail .sidebar-tab-btn.active {
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+}
+
+.rail-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.rail-label {
+  font-size: 0.64rem;
+  line-height: 1.1;
+}
+
+.kalakar-panel-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #161619;
+}
+
+/* Captions Header + Caption Tools Drawer */
+.kalakar-captions-header {
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kalakar-captions-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.kalakar-panel-heading {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #ffffff;
+  margin: 0;
+}
+
+.kalakar-captions-head-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kalakar-circle-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #232328;
+  color: #e4e4e7;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+}
+
+.kalakar-circle-icon-btn:hover {
+  background: #2d2d34;
+}
+
+.kalakar-pill-tools-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #232328;
+  color: #e4e4e7;
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kalakar-pill-tools-btn:hover,
+.kalakar-pill-tools-btn.active {
+  background: #2d2d34;
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #ffffff;
+}
+
+.kalakar-captions-quickbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kalakar-tools-drawer {
+  padding: 10px 12px;
+  background: #1c1c21;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kalakar-drawer-label {
+  font-size: 0.67rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #a1a1aa;
+  margin-bottom: 5px;
+}
+
+.kalakar-drawer-btnrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* Kalakar Numbered Transcript Rows & Word Tokens */
+.kalakar-caption-list {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kalakar-caption-list .caption-card-item {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 9px 10px;
+  margin-bottom: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.kalakar-caption-list .caption-card-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.kalakar-caption-list .caption-card-item.selected {
+  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(52, 211, 153, 0.35);
+  box-shadow: none;
+}
+
+.kalakar-row-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.kalakar-line-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: #a1a1aa;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.caption-card-item.selected .kalakar-line-num {
+  background: #10b981;
+  color: #052e1e;
+}
+
+.kalakar-row-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.kalakar-caption-list .caption-card-text {
+  font-size: 0.94rem;
+  font-weight: 500;
+  line-height: 1.48;
+  color: #f4f4f5;
+  padding: 1px 4px;
+  border-radius: 5px;
+  transition: background 0.15s ease;
+}
+
+.kalakar-caption-list .caption-card-text:focus {
+  background: rgba(16, 185, 129, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.45);
+}
+
+.kalakar-word-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.kalakar-word-chip {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #d4d4d8;
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.kalakar-word-chip:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.kalakar-word-chip.emphasized {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: #34d399;
+  color: #6ee7b7;
+  font-weight: 700;
+}
+
+.kalakar-row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  padding-left: 31px;
+}
+
+.kalakar-row-icons {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.kalakar-micro-icon {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #a1a1aa;
+  border-radius: 5px;
+  padding: 2px 4px;
+  font-size: 0.68rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.kalakar-micro-icon:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.kalakar-micro-icon.active {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #34d399;
+}
+
+.kalakar-micro-icon.danger:hover {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.15);
+}
+
+/* Kalakar Searchable Font Family Picker */
+.kalakar-font-picker {
+  position: relative;
+}
+
+.kalakar-font-trigger {
+  width: 100%;
+  background: #232328;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 7px;
+  padding: 7px 10px;
+  color: #f4f4f5;
+  font-size: 0.82rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  text-align: left;
+}
+
+.kalakar-font-trigger:hover {
+  border-color: rgba(52, 211, 153, 0.5);
+}
+
+.kalakar-font-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 60;
+  background: #141417;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.75);
+  padding: 8px;
+}
+
+.kalakar-font-search {
+  width: 100%;
+  background: #202025;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 6px 9px;
+  color: #ffffff;
+  font-size: 0.78rem;
+  margin-bottom: 6px;
+  outline: none;
+}
+
+.kalakar-font-search:focus {
+  border-color: #34d399;
+}
+
+.kalakar-font-options {
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kalakar-font-option-btn {
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 7px 9px;
+  color: #e4e4e7;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kalakar-font-option-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.kalakar-font-option-btn.active {
+  background: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+}
+
+@media (max-width: 1180px) {
+  .editor-sidebar-left.kalakar-left-shell {
+    width: 330px;
+  }
+  body.in-studio .editor-sidebar-right {
+    width: 290px;
+  }
+}
+
