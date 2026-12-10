@@ -66,10 +66,31 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
 
     page.goto(base_url, wait_until="networkidle")
 
+    # 0. Verify New Creator-First Landing: Live Hero Dropzone, Template Swatches, Script Toggle, Sticky Dock & Sample Reel
+    assert page.is_visible("#landingDropzone"), "Hero live dropzone missing"
+    assert page.is_visible("#landingTrySampleBtn"), "Try Sample Reel button missing"
+    assert page.locator("#landingTemplatesGrid .landing-swatch-card").count() >= 18, "Landing style swatches missing"
+    if not channel:
+        scratch_dir = Path(r"C:\Users\mogil\.gemini\antigravity\brain\3b7cee40-ab12-4616-b5e0-68f41c290357\scratch")
+        scratch_dir.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(scratch_dir / "landing_hero.png"), full_page=False)
+    page.click('#landingScriptPreviewToggle .script-pill[data-script-sample="telugu"]')
+    assert "వైరల్" in page.locator("#landingTemplatesGrid").inner_text(), "Telugu script preview switch failed on landing"
+    page.click('#landingTemplateFilterPills .landing-tab-pill[data-filter="Retro"]')
+    assert page.locator('#landingTemplatesGrid .landing-swatch-card:has-text("Filmstrip")').count() == 1, "Filmstrip template missing from Retro"
+    page.click('#landingTemplatesGrid .landing-swatch-card:has-text("Filmstrip")')
+    assert "Filmstrip" in page.locator("#landingStyleNameLabel").inner_text()
+    assert page.is_visible("#landingStickyDock"), "Sticky floating create dock did not appear on template select"
+    if not channel:
+        scratch_dir = Path(r"C:\Users\mogil\.gemini\antigravity\brain\3b7cee40-ab12-4616-b5e0-68f41c290357\scratch")
+        scratch_dir.mkdir(parents=True, exist_ok=True)
+        page.screenshot(path=str(scratch_dir / "landing_new.png"), full_page=False)
+
     # 1. Enter Dashboard -> Verify Hero "+ New editing" Banner -> Upload real video
     page.click("#heroDashboardBtn")
     page.wait_for_selector("#viewDashboard", state="visible", timeout=5000)
     assert page.is_visible("#dashboardHeroCreateCard"), "Dashboard hero create banner must be visible"
+    assert page.is_visible("#dashboardTrySampleBtn"), "Dashboard Try Sample Reel button missing"
 
     page.click("#dashboardNewProjectBtn")
     page.wait_for_selector("#videoDropzone", state="visible", timeout=5000)
@@ -244,7 +265,14 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
 
     page.click("#closeExportModalBtn")
 
-    # 10. Switch workspaces (Rough Cut + NLE Bridge) & confirm zero regressions/401s
+    # 10. Verify Safe Zone Social Overlay toggle & workspaces (Rough Cut + NLE Bridge)
+    page.click("#hudSafeZoneBtn")
+    assert page.is_visible("#safeAreaOverlay"), "Safe Zone overlay did not show on click"
+    if not channel:
+        scratch_dir = Path(r"C:\Users\mogil\.gemini\antigravity\brain\3b7cee40-ab12-4616-b5e0-68f41c290357\scratch")
+        page.screenshot(path=str(scratch_dir / "studio_safezone.png"), full_page=False)
+    page.click("#hudSafeZoneBtn")
+
     page.click("#workspaceBtnRoughCut")
     page.wait_for_selector("#workspaceRoughCut", state="visible")
     page.click("#workspaceBtnNleBridge")

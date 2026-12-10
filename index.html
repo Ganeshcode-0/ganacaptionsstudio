@@ -98,121 +98,200 @@
   </header>
 
   <!-- =========================================================================
-       VIEW 1: PUBLIC LANDING PAGE
+       VIEW 1: CREATOR-FIRST INTERACTIVE LANDING & INSTANT STUDIO ENTRY
        ========================================================================= -->
   <main id="viewLanding" class="view-container active" style="display: block;">
-    <nav class="landing-nav" id="landingNav">
+    <nav class="landing-nav landing-pill-nav-wrap" id="landingNav">
       <div class="container landing-nav-inner">
         <a href="#home" class="app-brand" id="landingBrandBtn">
           <img src="assets/logo.svg" alt="Gana Captions Studio" class="app-brand-logo">
-          <span class="app-title">Gana <span class="gradient-text">Captions Studio</span></span>
+          <span class="app-title">Gana <span class="gradient-text">Studio</span></span>
         </a>
-        <div class="landing-nav-links">
-          <a href="#features">Capabilities</a>
+        <div class="landing-pill-links landing-nav-links">
           <a href="#templatesShowcase">Templates</a>
-          <a href="#workflows">Workflow</a>
-          <a href="#projects" id="landingNavDashboardLink">Projects</a>
+          <a href="#features">Tools</a>
+          <a href="#workflows">How It Works</a>
+          <a href="#projects" id="landingNavDashboardLink">My Projects</a>
         </div>
         <div class="landing-nav-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="landingSignInBtn">Account (Later)</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="landingSignInBtn" title="Offline Mode Status">Offline Mode</button>
           <button type="button" class="btn btn-primary btn-sm" id="landingOpenStudioBtn">Open Studio →</button>
         </div>
         <button type="button" class="landing-mobile-toggle" id="landingMobileMenuBtn" aria-label="Toggle Menu">☰</button>
       </div>
     </nav>
 
-    <section class="hero-section">
+    <section class="hero-section hero-creator-grid" id="home">
       <div class="container">
         <div class="hero-content">
-          <span class="badge badge-purple hero-badge">✨ Telugu • Tenglish • Hindi • English Studio</span>
-          <h1 class="hero-title">Studio-Grade <span class="gradient-text">Multilingual Captions</span> Built for Creators</h1>
-          <p class="hero-subtitle">
-            Edit reels locally in IndexedDB with instant Telugu transliteration, AI transcription connectors, subject masking, Rough Cut silence review, and NLE file interchange — local-first by default.
+          <div class="hero-kicker-row">
+            <span class="hero-kicker-pill">✨ Free &amp; Instant • Telugu • తెలుగు • Tenglish • Hindi • English</span>
+          </div>
+          <h1 class="hero-title hero-kinetic-title">
+            Make your reels
+            <span class="hero-cycling-word" id="heroCyclingWord">POP.</span>
+          </h1>
+          <p class="hero-subtitle hero-creator-sub">
+            Drop any clip, pick a caption style, and edit in seconds — with behind-the-person masking, 5 AI speech engines, and instant MP4/WebM export. No signup wall.
           </p>
-          <div class="hero-actions">
-            <button type="button" class="btn btn-primary btn-lg glow-btn" id="heroStartStudioBtn">🚀 Launch Caption Studio</button>
-            <button type="button" class="btn btn-secondary btn-lg" id="heroDashboardBtn">📁 Open My Projects</button>
-            <button type="button" class="btn btn-ghost btn-lg" id="heroRoughCutBtn" data-suite-workspace="rough-cut">✂️ AI Rough Cut</button>
-            <button type="button" class="btn btn-ghost btn-lg" id="heroNleBridgeBtn" data-suite-workspace="nle-bridge">🔗 NLE Bridge</button>
-            <button type="button" class="btn btn-ghost btn-lg" id="heroGetStartedAuthBtn">👤 Account Status (Later)</button>
+
+          <!-- REAL LIVE HERO CREATOR CARD (Zero fake mockup — drops real files or loads Sample Reel) -->
+          <div class="hero-studio-card" id="landingHeroStudioCard">
+            <div class="hero-dropzone" id="landingDropzone" tabindex="0" role="button" aria-label="Drop video or audio file to caption">
+              <input type="file" id="landingFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.mp3,.wav,.m4a" style="display: none;">
+              <div class="hero-dropzone-icons" aria-hidden="true">
+                <span class="hero-icon-tile tile-video">🎬</span>
+                <span class="hero-icon-tile tile-caption">Cc</span>
+              </div>
+              <div class="hero-dropzone-title" id="landingDropTitle">Drop your video or audio</div>
+              <div class="hero-dropzone-sub" id="landingDropSub">MP4, MOV, WebM, MP3, WAV • Private on your device • Free export</div>
+              <div class="hero-dropzone-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="landingChooseFileBtn">⬆ Choose file</button>
+                <button type="button" class="btn btn-ghost btn-sm hero-sample-btn" id="landingTrySampleBtn">▶ Try Sample Reel</button>
+              </div>
+            </div>
+
+            <div class="hero-studio-controls">
+              <div class="hero-selected-style" id="landingSelectedStyleChip" title="Click to browse styles below">
+                <span class="hero-style-thumb" id="landingStyleMiniPreview">Aa</span>
+                <div class="hero-style-meta">
+                  <span class="hero-style-label">Starter Style</span>
+                  <strong id="landingStyleNameLabel">Clean Default</strong>
+                </div>
+                <a href="#templatesShowcase" class="hero-style-change">Change ↓</a>
+              </div>
+
+              <div class="hero-lang-controls">
+                <select id="landingLanguageSelect" class="form-select hero-select" title="Spoken language in your video">
+                  <option value="auto">🌐 Auto-Detect Language</option>
+                  <option value="telugu" selected>Telugu (తెలుగు / Tenglish)</option>
+                  <option value="hindi">Hindi (हिंदी / Hinglish)</option>
+                  <option value="english">English</option>
+                  <option value="tamil">Tamil (தமிழ்)</option>
+                  <option value="kannada">Kannada (ಕನ್ನಡ)</option>
+                  <option value="malayalam">Malayalam (മലയാളം)</option>
+                </select>
+                <label class="hero-auto-toggle" title="Automatically generate timed captions when opening the studio">
+                  <input type="checkbox" id="landingAutoTranscribeCheck" checked>
+                  <span>Auto-Captions</span>
+                </label>
+              </div>
+
+              <button type="button" class="btn btn-primary btn-lg glow-btn hero-create-cta" id="heroStartStudioBtn">Create Captions →</button>
+            </div>
+          </div>
+
+          <!-- Secondary Suite Entry Pills -->
+          <div class="hero-suite-quicklinks">
+            <button type="button" class="suite-quick-pill" id="heroDashboardBtn">📁 My Projects</button>
+            <button type="button" class="suite-quick-pill" id="heroRoughCutBtn" data-suite-workspace="rough-cut">✂️ AI Rough Cut Studio</button>
+            <button type="button" class="suite-quick-pill" id="heroNleBridgeBtn" data-suite-workspace="nle-bridge">🔗 NLE Export (SRT / FCPXML)</button>
+            <button type="button" class="suite-quick-pill subtle" id="heroGetStartedAuthBtn">🔒 100% Local-First (No Login Needed)</button>
           </div>
         </div>
+      </div>
+    </section>
 
-        <div class="hero-preview-wrapper">
-          <div class="hero-preview-inner">
-            <div class="hero-video-mockup">
-              <div class="hero-floating-badge">🎨 Live Preview Canvas • 6 Templates</div>
-              <div style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 56px;">Real-time Caption &amp; Timeline Workspace</div>
-              <div class="hero-caption-demo">
-                <span>Meeru</span>
-                <span class="word-highlight">PRO CREATOR</span>
-                <span>అవుతారు</span>
-              </div>
+    <!-- INTERACTIVE TEMPLATE STYLE BROWSER (Moonshot-inspired live swatches + instant selection) -->
+    <section class="landing-templates-section" id="templatesShowcase">
+      <div class="container">
+        <div class="landing-templates-header">
+          <div>
+            <h2>Pick a Signature Style</h2>
+            <p>Click any look to preview it across scripts — and carry it straight into your reel.</p>
+          </div>
+          <div class="landing-script-switcher" title="Preview styles in English, Telugu, or Tenglish">
+            <span style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">Script Preview:</span>
+            <div class="script-pill-group" id="landingScriptPreviewToggle">
+              <button type="button" class="script-pill active" data-script-sample="english">Abc</button>
+              <button type="button" class="script-pill" data-script-sample="telugu">తెలుగు</button>
+              <button type="button" class="script-pill" data-script-sample="tenglish">Tenglish</button>
             </div>
           </div>
         </div>
+
+        <div class="landing-template-tabs" id="landingTemplateFilterPills">
+          <button type="button" class="landing-tab-pill active" data-filter="All">All Styles</button>
+          <button type="button" class="landing-tab-pill" data-filter="Creators">Creators</button>
+          <button type="button" class="landing-tab-pill" data-filter="Desi">Desi / Telugu</button>
+          <button type="button" class="landing-tab-pill" data-filter="Social">Social &amp; Glass</button>
+          <button type="button" class="landing-tab-pill" data-filter="Speakers">Speakers</button>
+          <button type="button" class="landing-tab-pill" data-filter="Retro">Retro</button>
+        </div>
+
+        <div class="landing-swatch-grid" id="landingTemplatesGrid"></div>
       </div>
     </section>
 
+    <!-- CREATOR TOOLS VALUE SECTION (What works right now, zero paywalls) -->
     <section class="landing-features-section" id="features">
       <div class="container">
         <div class="section-heading">
-          <h2>Engineered End-to-End Without Browser Bloat</h2>
-          <p>Every studio workflow works locally in IndexedDB today and connects cleanly to authenticated cloud infrastructure.</p>
+          <h2>Everything Unlocked Locally — Zero Paywall Popups</h2>
+          <p>Built for Indian &amp; global short-form creators who want clean speed without forced subscriptions.</p>
         </div>
         <div class="landing-cards-grid">
           <div class="landing-feature-card">
-            <h3>🌐 Multi-Script Switching</h3>
-            <p>Preserve native Telugu script alongside Tenglish transliteration and English translations without wiping source text on edits.</p>
+            <span class="feature-card-tag">Script Switcher</span>
+            <h3>🌐 Telugu, Tenglish &amp; English</h3>
+            <p>Transliterate and edit line-by-line or word-by-word without losing your original spoken timing.</p>
           </div>
           <div class="landing-feature-card">
-            <h3>🤖 5 Backend AI Adapters</h3>
-            <p>Supports Gemini, Deepgram Nova-3, Sarvam AI, Groq Whisper, and ElevenLabs via server-side proxies with honest connection &amp; timing status.</p>
+            <span class="feature-card-tag">5 AI Engines</span>
+            <h3>⚡ Deepgram, Gemini, Sarvam &amp; Groq</h3>
+            <p>Connect your preferred speech engine (plus ElevenLabs or .SRT/.VTT import) for word-accurate timing.</p>
           </div>
           <div class="landing-feature-card">
-            <h3>🎭 Timeline &amp; Subject Mask</h3>
-            <p>Magnetic timeline drag/trim, split/merge editing, real PCM audio waveforms, and optional MediaPipe foreground masking.</p>
+            <span class="feature-card-tag">Pro Controls</span>
+            <h3>🎭 Behind-Person Mask &amp; Safe Zone</h3>
+            <p>Layer text behind speakers, preview Reels/Shorts safe zones, split multi-track overlays, and burn in MP4/WebM.</p>
           </div>
           <div class="landing-feature-card">
-            <h3>☁️ Local-First + BYOS Design</h3>
-            <p>Instant offline IndexedDB drafts with personal cloud BYOS design (Google Drive / OneDrive / Dropbox OAuth and account login coming later).</p>
+            <span class="feature-card-tag">3-in-1 Suite</span>
+            <h3>✂️ AI Rough Cut + NLE Bridge</h3>
+            <p>Detect repeated takes, silence, and fillers with Script Match — or export clean SRT/VTT/FCPXML anytime.</p>
           </div>
         </div>
-      </div>
-    </section>
-
-    <section class="landing-templates-section" id="templatesShowcase">
-      <div class="container">
-        <div class="section-heading">
-          <h2>6 Signature Creator Templates + Custom Builder</h2>
-          <p>Every preset in the showcase maps directly to our verified template definitions in <code>js/templates.js</code>.</p>
-        </div>
-        <div class="landing-cards-grid" id="landingTemplatesGrid"></div>
       </div>
     </section>
 
     <section class="landing-workflow-section" id="workflows">
       <div class="container">
         <div class="section-heading">
-          <h2>Three-Step Production Workflow</h2>
-          <p>Upload MP4/WebM/MOV media, transcribe or import SRT/VTT captions, customize typography, and render cleanly.</p>
+          <h2>From Raw Clip to Viral Reel in 3 Steps</h2>
+          <p>Start with your own video or test on our sample reel in one click.</p>
         </div>
         <div class="landing-cards-grid">
           <div class="landing-feature-card">
-            <h3>1. Keep Media Local</h3>
-            <p>Videos remain private inside browser IndexedDB without forced cloud archiving (personal BYOS drive OAuth is deferred pending login).</p>
+            <h3>1. Drop Clip or Load Sample</h3>
+            <p>Your media stays privately on your device inside your browser workspace — zero wait, zero cloud lock-in.</p>
           </div>
           <div class="landing-feature-card">
-            <h3>2. Edit &amp; Transliterate</h3>
-            <p>Fine-tune timing blocks on the timeline, re-chunk pacing, search/replace terms, and apply fonts with undo/redo.</p>
+            <h3>2. Style, Trim &amp; Mask</h3>
+            <p>Click words on the timestamp list or timeline, switch Liquid Glass / Deep Glow / Filmstrip / Desi styles, and add text layers.</p>
           </div>
           <div class="landing-feature-card">
-            <h3>3. Transparent Export</h3>
-            <p>Inspect browser-supported WebM/MP4 MIME capabilities upfront, configure resolution, toggle watermark, and cancel anytime.</p>
+            <h3>3. 5s Test Burn-in or Full Export</h3>
+            <p>Render a quick 5-second preview clip first to verify exact timing and position, then download your full video cleanly.</p>
           </div>
         </div>
       </div>
     </section>
+
+    <!-- Sticky Floating Create Dock (Moonshot-style conversion dock while browsing styles) -->
+    <div class="landing-sticky-dock" id="landingStickyDock" aria-hidden="true">
+      <div class="sticky-dock-left">
+        <span class="sticky-dock-dot" id="stickyDockClipDot"></span>
+        <div>
+          <div class="sticky-dock-title" id="stickyDockClipLabel">No clip yet — try sample or drop video</div>
+          <div class="sticky-dock-sub" id="stickyDockStyleLabel">Style: Clean Default</div>
+        </div>
+      </div>
+      <div class="sticky-dock-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="stickyDockSampleBtn">▶ Try Sample</button>
+        <button type="button" class="btn btn-primary btn-sm" id="stickyDockCreateBtn">Create Captions →</button>
+      </div>
+    </div>
 
     <footer class="landing-footer">
       <div class="container landing-footer-inner">
@@ -259,6 +338,7 @@
             </div>
           </div>
           <div class="dashboard-hero-create-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="dashboardTrySampleBtn" style="background: rgba(6,226,216,0.14); border-color: rgba(6,226,216,0.38); color: #99f6e4;">▶ Try Sample Reel</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); document.getElementById('dashboardBlankDraftBtn')?.click()" style="background: rgba(0,0,0,0.32); border-color: rgba(255,255,255,0.22); color: #fff;">+ Blank Draft</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); document.getElementById('dashboardNewProjectBtn')?.click()">+ Upload Video</button>
           </div>
@@ -999,6 +1079,12 @@
                   <div id="safeAreaOverlay" class="safe-area-overlay">
                     <div class="safe-zone-box"></div>
                     <span class="safe-zone-label">Reels / Shorts Safe Area</span>
+                    <div class="safe-zone-social-rail" aria-hidden="true">
+                      <span class="safe-rail-icon">♥</span>
+                      <span class="safe-rail-icon">💬</span>
+                      <span class="safe-rail-icon">↗</span>
+                    </div>
+                    <div class="safe-zone-bottom-ui" aria-hidden="true">@creator · Keep captions above</div>
                   </div>
                 </div>
               </div>

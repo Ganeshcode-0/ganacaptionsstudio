@@ -655,6 +655,10 @@ body.in-studio #viewEditor {
   z-index: 16;
 }
 
+.safe-area-overlay.active {
+  display: block;
+}
+
 .safe-zone-box {
   position: absolute;
   top: 60px;
@@ -678,6 +682,50 @@ body.in-studio #viewEditor {
   padding: 2px 6px;
   border-radius: 4px;
   text-transform: uppercase;
+}
+
+.safe-zone-social-rail {
+  position: absolute;
+  right: 10px;
+  bottom: 132px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  opacity: 0.72;
+}
+
+.safe-rail-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.safe-zone-bottom-ui {
+  position: absolute;
+  left: 16px;
+  right: 44px;
+  bottom: 14px;
+  height: 52px;
+  border-top: 1px dashed rgba(248, 113, 113, 0.5);
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.06), rgba(0, 0, 0, 0.5));
+  border-radius: 0 0 10px 10px;
+  display: flex;
+  align-items: flex-end;
+  padding: 6px 10px;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: rgba(254, 202, 202, 0.85);
 }
 
 /* Viewport HUD Overlays */
