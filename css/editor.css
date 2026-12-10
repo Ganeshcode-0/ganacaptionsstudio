@@ -2336,21 +2336,23 @@ body.in-studio .caption-floating-toolbar .cft-divider {
 }
 
 body.in-studio .kalakar-row-meta {
-  flex-wrap: wrap;
-  row-gap: 4px;
+  flex-wrap: nowrap;
+  gap: 4px;
 }
 
 body.in-studio .kalakar-row-meta .cue-time-group {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   flex-wrap: nowrap;
+  min-width: 0;
 }
 
 body.in-studio .kalakar-row-meta .cue-time-input {
-  width: 38px;
-  padding: 1px 4px;
-  font-size: 0.68rem;
+  width: 29px;
+  height: 15px;
+  padding: 0 2px;
+  font-size: 0.6rem;
   text-align: center;
 }
 
@@ -2361,7 +2363,7 @@ body.in-studio .kalakar-row-meta .cue-time-input::-webkit-outer-spin-button {
 }
 
 body.in-studio .kalakar-row-meta .cue-mmss-badge {
-  font-size: 0.68rem;
+  font-size: 0.6rem;
   white-space: nowrap;
 }
 
@@ -2573,19 +2575,19 @@ body.in-studio .inspector-accordion summary {
   gap: 5px;
 }
 
-/* Kalakar Numbered Transcript Rows & Word Tokens */
+/* Kalakar Numbered Transcript Rows & Word Tokens (Dense Overview) */
 .kalakar-caption-list {
-  padding: 8px;
+  padding: 5px 6px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .kalakar-caption-list .caption-card-item {
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 10px;
-  padding: 9px 10px;
+  border-radius: 7px;
+  padding: 4px 7px;
   margin-bottom: 0;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -2603,16 +2605,16 @@ body.in-studio .inspector-accordion summary {
 .kalakar-row-main {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 6px;
 }
 
 .kalakar-line-num {
-  width: 22px;
-  height: 22px;
+  width: 17px;
+  height: 17px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.06);
   color: #a1a1aa;
-  font-size: 0.72rem;
+  font-size: 0.62rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -2632,12 +2634,12 @@ body.in-studio .inspector-accordion summary {
 }
 
 .kalakar-caption-list .caption-card-text {
-  font-size: 0.94rem;
+  font-size: 0.81rem;
   font-weight: 500;
-  line-height: 1.48;
+  line-height: 1.28;
   color: #f4f4f5;
-  padding: 1px 4px;
-  border-radius: 5px;
+  padding: 0 3px;
+  border-radius: 4px;
   transition: background 0.15s ease;
 }
 
@@ -2649,18 +2651,19 @@ body.in-studio .inspector-accordion summary {
 .kalakar-word-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 6px;
+  gap: 3px;
+  margin-top: 3px;
 }
 
 .kalakar-word-chip {
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   color: #d4d4d8;
-  font-size: 0.74rem;
+  font-size: 0.64rem;
   font-weight: 500;
-  padding: 2px 7px;
-  border-radius: 6px;
+  padding: 0 5px;
+  line-height: 1.45;
+  border-radius: 4px;
   cursor: pointer;
   transition: all 0.14s ease;
 }
@@ -2681,15 +2684,16 @@ body.in-studio .inspector-accordion summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  margin-top: 6px;
-  padding-left: 31px;
+  gap: 4px;
+  margin-top: 2px;
+  padding-left: 23px;
 }
 
 .kalakar-row-icons {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 .kalakar-micro-icon {

@@ -39,10 +39,13 @@
         <span id="saveStatusText">Local Draft</span>
       </div>
       <div class="header-divider"></div>
-      <div class="suite-workspace-switcher" id="suiteWorkspaceSwitcher" style="display:flex; gap:3px;">
-        <button type="button" class="btn btn-secondary btn-sm active" id="workspaceBtnCaptions" data-suite-workspace="captions">Captions</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnRoughCut" data-suite-workspace="rough-cut">Rough Cut</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnNleBridge" data-suite-workspace="nle-bridge">NLE</button>
+      <div class="studio-ws-menu" id="studioWorkspaceMenu" style="position: relative;">
+        <button type="button" class="btn btn-ghost btn-sm" id="studioWorkspaceMenuBtn" aria-expanded="false" title="Switch Studio Workspace">Studio ▾</button>
+        <div class="suite-workspace-switcher" id="suiteWorkspaceSwitcher" style="display:none; position:absolute; top:calc(100% + 6px); left:0; z-index:90; min-width:168px; flex-direction:column; gap:3px; padding:6px; background:#18181c; border:1px solid rgba(255,255,255,0.14); border-radius:10px; box-shadow:0 16px 36px rgba(0,0,0,0.75);">
+          <button type="button" class="btn btn-secondary btn-sm active" id="workspaceBtnCaptions" data-suite-workspace="captions">📝 Caption Studio</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnRoughCut" data-suite-workspace="rough-cut">✨ Rough Cut AI</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnNleBridge" data-suite-workspace="nle-bridge">🎬 NLE Export</button>
+        </div>
       </div>
     </div>
 
@@ -373,7 +376,7 @@
       <div class="premiere-editor-toolbar" id="premiereEditorToolbar">
         <div class="premiere-tool-group" id="editorToolPalette" title="Editing Tools">
           <button type="button" class="premiere-tool-btn active" id="toolSelectBtn" data-editor-tool="select" title="Selection Tool (V)">🖱️ Select (V)</button>
-          <button type="button" class="premiere-tool-btn" id="toolRazorBtn" data-editor-tool="razor" title="Razor Tool: Click any clip on timeline to split (C)">✂️ Razor (C)</button>
+          <button type="button" class="premiere-tool-btn" id="toolRazorBtn" data-editor-tool="razor" title="Cut Tool (C): Click any clip on the timeline to split it into two parts">✂️ Cut Tool (C)</button>
           <button type="button" class="premiere-tool-btn" id="toolTextBtn" data-editor-tool="text" title="Text Tool: Click T1/T2 track or canvas to add independent text overlay (T)">🔤 Text (T)</button>
           <button type="button" class="premiere-tool-btn" id="toolHandBtn" data-editor-tool="hand" title="Hand Tool: Drag to pan timeline (H)">✋ Hand (H)</button>
         </div>

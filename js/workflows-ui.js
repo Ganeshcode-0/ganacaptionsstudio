@@ -1492,11 +1492,33 @@
       }
     }
 
+    const wsMenuBtn = document.getElementById('studioWorkspaceMenuBtn');
+    const wsSwitcher = document.getElementById('suiteWorkspaceSwitcher');
+    if (wsMenuBtn && wsSwitcher) {
+      wsMenuBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = wsSwitcher.style.display === 'none';
+        wsSwitcher.style.display = open ? 'flex' : 'none';
+        wsMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      document.addEventListener('click', (e) => {
+        if (!wsMenuBtn.contains(e.target) && !wsSwitcher.contains(e.target)) {
+          wsSwitcher.style.display = 'none';
+          wsMenuBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
     document.querySelectorAll('[data-suite-workspace]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.suiteWorkspace;
         globalScope.switchView?.('editor');
         switchSuiteWorkspace(target);
+        if (wsSwitcher) wsSwitcher.style.display = 'none';
+        if (wsMenuBtn) {
+          wsMenuBtn.setAttribute('aria-expanded', 'false');
+          wsMenuBtn.textContent = target === 'rough-cut' ? 'Rough Cut ▾' : target === 'nle-bridge' ? 'NLE ▾' : 'Studio ▾';
+        }
         if (target === 'rough-cut') {
           refreshBackendCapabilitiesNotice();
           renderRoughCutWorkspace();

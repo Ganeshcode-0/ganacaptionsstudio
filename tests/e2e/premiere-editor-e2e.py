@@ -303,10 +303,13 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
         page.screenshot(path=str(scratch_dir / "studio_safezone.png"), full_page=False)
     page.click("#hudSafeZoneBtn")
 
+    page.click("#studioWorkspaceMenuBtn")
     page.click("#workspaceBtnRoughCut")
     page.wait_for_selector("#workspaceRoughCut", state="visible")
+    page.click("#studioWorkspaceMenuBtn")
     page.click("#workspaceBtnNleBridge")
     page.wait_for_selector("#workspaceNleBridge", state="visible")
+    page.click("#studioWorkspaceMenuBtn")
     page.click("#workspaceBtnCaptions")
     page.wait_for_selector("#workspaceCaptionStudio", state="visible")
 

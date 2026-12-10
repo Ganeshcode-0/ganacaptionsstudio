@@ -3192,7 +3192,7 @@ class EditorController {
       rowIcons.innerHTML = `
         <button type="button" class="kalakar-micro-icon ${cap.behindPerson ? 'active' : ''} behind-cue-btn" title="Put behind speaker when Mask is ON">🎭</button>
         <button type="button" class="kalakar-micro-icon insert-after-cue-btn" title="Insert cue after">+</button>
-        ${hasNext ? '<button type="button" class="kalakar-micro-icon merge-next-cue-btn" title="Merge with next cue">Merge next</button>' : ''}
+        ${hasNext ? '<button type="button" class="kalakar-micro-icon merge-next-cue-btn" title="Merge with next cue">Merge</button>' : ''}
         <button type="button" class="kalakar-micro-icon danger delete-cue-btn" title="Delete cue">✕</button>
       `;
 
