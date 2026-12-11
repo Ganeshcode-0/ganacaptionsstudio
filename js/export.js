@@ -209,9 +209,10 @@ class VideoExporter {
       this.exportUrl = null;
     }
 
-    // Determine dimensions based on project aspect ratio + selected resolution preset
+    // Determine dimensions based on project aspect ratio (including 4:5, original & custom WxH) + resolution preset
     const resPreset = this.resolutionSelect ? this.resolutionSelect.value : '720p';
     const scaleMult = resPreset === '1080p' ? 1.5 : 1.0;
+    const ensureEven = (n) => Math.max(240, Math.round(n / 2) * 2);
     let width = Math.round(720 * scaleMult);
     let height = Math.round(1280 * scaleMult); // 9:16 default
     if (project.aspectRatio === '16:9') {
@@ -220,6 +221,19 @@ class VideoExporter {
     } else if (project.aspectRatio === '1:1') {
       width = 1080;
       height = 1080;
+    } else if (project.aspectRatio === '4:5') {
+      width = ensureEven(720 * scaleMult);
+      height = ensureEven(900 * scaleMult);
+    } else if (project.aspectRatio === 'custom') {
+      width = ensureEven(Math.min(2160, Math.max(240, Number(project.customWidth) || 1080)));
+      height = ensureEven(Math.min(2160, Math.max(240, Number(project.customHeight) || 1350)));
+    } else if (project.aspectRatio === 'original' && hasRealVideo && video.videoWidth > 0 && video.videoHeight > 0) {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      const maxDim = resPreset === '1080p' ? 1920 : 1280;
+      const capScale = Math.max(vw, vh) > maxDim ? (maxDim / Math.max(vw, vh)) : 1.0;
+      width = ensureEven(vw * capScale);
+      height = ensureEven(vh * capScale);
     }
 
     const fps = Number(this.fpsSelect?.value || 30) === 60 ? 60 : 30;

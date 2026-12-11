@@ -361,9 +361,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     srtInput.value = '';
   });
 
-  // Aspect ratio switcher in editor toolbar
-  document.getElementById('toolbarAspectRatioSelect')?.addEventListener('change', (e) => {
-    window.editorController.setAspectRatio(e.target.value);
+  // Aspect ratio switcher (Reels, Social, Square, Wide, Original, Custom W×H) + Safe Zone Fit
+  const applyRatioSelection = () => {
+    const ratio = document.getElementById('toolbarAspectRatioSelect')?.value || '9:16';
+    if (ratio === 'custom') {
+      const w = Number(document.getElementById('customRatioWidthInput')?.value || 1080);
+      const h = Number(document.getElementById('customRatioHeightInput')?.value || 1350);
+      window.editorController.setAspectRatio('custom', { width: w, height: h });
+    } else {
+      window.editorController.setAspectRatio(ratio);
+    }
+  };
+  document.getElementById('toolbarAspectRatioSelect')?.addEventListener('change', applyRatioSelection);
+  document.getElementById('applyCustomRatioBtn')?.addEventListener('click', applyRatioSelection);
+  ['customRatioWidthInput', 'customRatioHeightInput'].forEach(id => {
+    document.getElementById(id)?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyRatioSelection();
+    });
+  });
+  document.getElementById('fitCaptionsSafeBtn')?.addEventListener('click', () => {
+    window.editorController.fitCaptionsToAspectSafeArea({ silent: false });
   });
 
   // Script Mode Switcher (Original / Telugu / English / Tenglish)
@@ -1398,6 +1415,34 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('openCustomTemplateBuilderBtn')?.addEventListener('click', () => {
     openCustomTemplateEditor(null);
+  });
+
+  const handleGenerateTextTemplate = () => {
+    const inp = document.getElementById('textToTemplatePromptInput');
+    const prompt = (inp?.value || '').trim();
+    if (!prompt) {
+      window.showToast('Describe a caption style (e.g. "bold white gold highlight glow no stroke") ✨', 'info');
+      inp?.focus();
+      return;
+    }
+    if (!window.templateManager?.createCustomTemplateFromTextPrompt) return;
+    const saved = window.templateManager.createCustomTemplateFromTextPrompt(prompt);
+    const disclosure = document.getElementById('builtInTemplatesDisclosure');
+    if (disclosure) disclosure.open = true;
+    applyTemplateStyleToProject(saved, window.editorController?.getSelectedItem?.() ? 'selected' : 'all');
+    if (saved.style?.behindPerson) {
+      window.editorController?.setPersonMask?.(true, true);
+    }
+    renderSidebarTemplates(activeTemplateCategory);
+    window.editorController?.openRightPropertiesPanel?.(true);
+    window.showToast(`Created & previewing "${saved.name}" — edit any property on the right! ✨`, 'success');
+  };
+  document.getElementById('generateTextTemplateBtn')?.addEventListener('click', handleGenerateTextTemplate);
+  document.getElementById('textToTemplatePromptInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleGenerateTextTemplate();
+    }
   });
 
   [

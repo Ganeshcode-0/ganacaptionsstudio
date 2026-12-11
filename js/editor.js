@@ -613,6 +613,9 @@ class EditorController {
             window.timelineController.render();
           }
         }
+        if (window.appStore.currentProject.aspectRatio === 'original') {
+          this.setAspectRatio('original');
+        }
       }
       this.updateTimeDisplay();
     });
@@ -1149,20 +1152,166 @@ class EditorController {
     }
   }
 
-  setAspectRatio(ratio) {
-    if (!this.previewFrame) return;
-    this.previewFrame.classList.remove('ratio-9-16', 'ratio-16-9', 'ratio-1-1');
+  getEffectiveCanvasMetrics(ratio = '9:16', customDims = null) {
+    const proj = window.appStore?.currentProject;
+    const ensureEven = (n, fallback) => {
+      const num = Number(n);
+      if (!Number.isFinite(num) || num < 240) return fallback;
+      return Math.min(4096, Math.max(240, Math.round(num / 2) * 2));
+    };
+
+    let w = 1080;
+    let h = 1920;
     if (ratio === '16:9') {
-      this.previewFrame.classList.add('ratio-16-9');
+      w = 1920; h = 1080;
     } else if (ratio === '1:1') {
+      w = 1080; h = 1080;
+    } else if (ratio === '4:5') {
+      w = 1080; h = 1350;
+    } else if (ratio === 'original') {
+      const vw = this.videoEl?.videoWidth || proj?.videoWidth || 0;
+      const vh = this.videoEl?.videoHeight || proj?.videoHeight || 0;
+      w = vw > 0 ? ensureEven(vw, 1080) : 1080;
+      h = vh > 0 ? ensureEven(vh, 1920) : 1920;
+    } else if (ratio === 'custom') {
+      w = ensureEven(customDims?.width ?? proj?.customWidth ?? 1080, 1080);
+      h = ensureEven(customDims?.height ?? proj?.customHeight ?? 1350, 1350);
+    }
+
+    const aspect = w / Math.max(1, h);
+    let kind = 'reels';
+    if (aspect > 1.15) kind = 'landscape';
+    else if (aspect >= 0.85) kind = 'square';
+    else if (aspect >= 0.72) kind = 'portrait';
+
+    return { ratio, w, h, aspect, kind };
+  }
+
+  setAspectRatio(ratio, customDims = null) {
+    if (!this.previewFrame) return;
+    const resolvedRatio = ratio || '9:16';
+    const prevKind = this._lastAspectKind || null;
+    const metrics = this.getEffectiveCanvasMetrics(resolvedRatio, customDims);
+
+    this.previewFrame.classList.remove('ratio-9-16', 'ratio-4-5', 'ratio-16-9', 'ratio-1-1', 'ratio-portrait', 'ratio-landscape');
+    if (resolvedRatio === '16:9') {
+      this.previewFrame.classList.add('ratio-16-9');
+    } else if (resolvedRatio === '1:1') {
       this.previewFrame.classList.add('ratio-1-1');
+    } else if (resolvedRatio === '4:5') {
+      this.previewFrame.classList.add('ratio-4-5');
+    } else if (resolvedRatio === 'original' || resolvedRatio === 'custom') {
+      this.previewFrame.classList.add(metrics.kind === 'landscape' ? 'ratio-landscape' : 'ratio-portrait');
     } else {
       this.previewFrame.classList.add('ratio-9-16');
     }
+    this.previewFrame.style.aspectRatio = `${metrics.w} / ${metrics.h}`;
 
-    if (window.appStore.currentProject && window.appStore.currentProject.aspectRatio !== ratio) {
-      window.appStore.updateCurrentProject({ aspectRatio: ratio }, false);
+    if (this.safeAreaOverlay) {
+      this.safeAreaOverlay.setAttribute('data-ratio-kind', metrics.kind);
     }
+
+    const ratioSel = document.getElementById('toolbarAspectRatioSelect');
+    if (ratioSel && ratioSel.value !== resolvedRatio) {
+      ratioSel.value = resolvedRatio;
+    }
+    const customBox = document.getElementById('customRatioControls');
+    if (customBox) {
+      customBox.style.display = resolvedRatio === 'custom' ? 'flex' : 'none';
+    }
+    const cwIn = document.getElementById('customRatioWidthInput');
+    const chIn = document.getElementById('customRatioHeightInput');
+    if (resolvedRatio === 'custom') {
+      if (cwIn) cwIn.value = String(metrics.w);
+      if (chIn) chIn.value = String(metrics.h);
+    }
+
+    const proj = window.appStore.currentProject;
+    if (proj) {
+      const updates = {};
+      if (proj.aspectRatio !== resolvedRatio) updates.aspectRatio = resolvedRatio;
+      if (resolvedRatio === 'custom') {
+        if (proj.customWidth !== metrics.w) updates.customWidth = metrics.w;
+        if (proj.customHeight !== metrics.h) updates.customHeight = metrics.h;
+      }
+      if (Object.keys(updates).length > 0) {
+        window.appStore.updateCurrentProject(updates, false);
+      }
+      if (prevKind && prevKind !== metrics.kind) {
+        this.fitCaptionsToAspectSafeArea({ silent: true, fromKind: prevKind, metrics });
+      } else {
+        this.renderedLayerSignature = null;
+        this.renderCaptionOverlay();
+      }
+    }
+    this._lastAspectKind = metrics.kind;
+  }
+
+  fitCaptionsToAspectSafeArea(options = {}) {
+    const project = window.appStore?.currentProject;
+    if (!project) return 0;
+    const metrics = options.metrics || this.getEffectiveCanvasMetrics(project.aspectRatio || '9:16');
+    const isTallUiSafe = metrics.kind === 'reels' || metrics.kind === 'portrait';
+    const minX = isTallUiSafe ? 16 : 12;
+    const maxY = metrics.kind === 'reels' ? 78 : (metrics.kind === 'portrait' ? 81 : 85);
+    const minY = 14;
+    const fromKind = options.fromKind || null;
+
+    let adjusted = 0;
+    const adaptItem = (item, isText = false) => {
+      if (!item) return;
+      const curX = Number.isFinite(Number(item.x)) ? Number(item.x) : 50;
+      const curY = Number.isFinite(Number(item.y)) ? Number(item.y) : (isText ? 28 : 78);
+      // Avoid bottom @creator profile bar (y > 78%) AND right-side Like/Comment/Share rail (x > 72% when y >= 42%)
+      let nextY = Math.min(maxY, Math.max(minY, curY));
+      const inSocialRailZone = isTallUiSafe && nextY >= 42;
+      const maxX = inSocialRailZone ? 72 : (isTallUiSafe ? 82 : 88);
+      let nextX = Math.min(maxX, Math.max(minX, curX));
+      if (isTallUiSafe && inSocialRailZone && curX > 72 && Math.abs(nextX - 50) <= 24) {
+        nextX = 46;
+      }
+
+      const maxWidthPct = inSocialRailZone ? 74 : (isTallUiSafe ? 82 : 88);
+      const nextWidthPct = Math.min(maxWidthPct, Number(item.widthPct || maxWidthPct));
+
+      let nextFontSize = Number(item.fontSize || 30);
+      if (fromKind && fromKind !== metrics.kind) {
+        if ((fromKind === 'landscape' || fromKind === 'square') && isTallUiSafe) {
+          nextFontSize = Math.max(18, Math.round(nextFontSize * 0.9));
+        } else if ((fromKind === 'reels' || fromKind === 'portrait') && metrics.kind === 'landscape') {
+          nextFontSize = Math.min(128, Math.round(nextFontSize * 1.08));
+        }
+      }
+
+      if (
+        nextX !== item.x ||
+        nextY !== item.y ||
+        nextWidthPct !== item.widthPct ||
+        nextFontSize !== item.fontSize
+      ) {
+        item.x = nextX;
+        item.y = nextY;
+        item.widthPct = nextWidthPct;
+        item.fontSize = nextFontSize;
+        adjusted++;
+      }
+    };
+
+    (project.captions || []).forEach(c => adaptItem(c, false));
+    (project.textLayers || []).forEach(t => adaptItem(t, true));
+
+    window.appStore.updateCurrentProject({
+      captions: project.captions,
+      textLayers: project.textLayers
+    }, !options.silent);
+
+    this.renderedLayerSignature = null;
+    this.renderCaptionOverlay();
+    this.syncInspectorValues();
+    if (!options.silent) {
+      window.showToast?.(`Fitted ${adjusted} layer(s) inside ${metrics.w}×${metrics.h} (${metrics.kind}) safe zone ✨`, 'success');
+    }
+    return adjusted;
   }
 
   isTrackVisible(trackId, fallbackKind = 'caption') {
@@ -1211,6 +1360,12 @@ class EditorController {
 
     this.currentRenderedCaptionId = null;
     this.renderedLayerSignature = null;
+    if (this.selectedItemId) {
+      const appAcc = document.getElementById('inspectorAppearanceAccordion');
+      const typAcc = document.getElementById('inspectorTypographyAccordion');
+      if (appAcc) appAcc.open = true;
+      if (typAcc) typAcc.open = true;
+    }
     this.renderCaptionOverlay();
     this.syncInspectorValues();
     this.renderSidebarList();
@@ -2287,74 +2442,48 @@ class EditorController {
     });
     capEl.appendChild(dupBtn);
 
-    // Floating Quick Context Action Bar above selected canvas item
+    // Single compact floating trigger button -> opens & focuses Right-Side Properties Inspector
     const toolbar = document.createElement('div');
     toolbar.className = 'caption-floating-toolbar';
     toolbar.innerHTML = `
-      <button class="cft-btn" data-cft="edit" title="Edit selected caption text">✏️ Edit</button>
-      <button class="cft-btn" data-cft="template" title="Choose another caption template">🎨 Template</button>
-      <button class="cft-btn" data-cft="font" title="Change font & size">🔤 Font</button>
-      <button class="cft-btn" data-cft="anim" title="Change animation">🎬 Anim</button>
-      <button class="cft-btn" data-cft="stroke" title="Configure outline stroke">📐 Stroke</button>
-      <button class="cft-btn" data-cft="shadow" title="Configure drop shadow">🌑 Shadow</button>
-      <button class="cft-btn" data-cft="glow" title="Configure text glow">✨ Glow</button>
-      <div class="cft-divider"></div>
-      <button class="cft-btn" data-cft="split" title="Split at Playhead (S)">✂️</button>
-      <button class="cft-btn" data-cft="delete" style="color: #ff6b8b;" title="Delete Layer">🗑️</button>
+      <button type="button" class="cft-btn cft-single-props-btn" data-cft="properties" title="Edit font, color, stroke, shadow &amp; animation in Properties">🎛️ Properties</button>
     `;
 
     // Prevent toolbar click from initiating drag
     toolbar.addEventListener('pointerdown', (e) => e.stopPropagation());
     toolbar.addEventListener('mousedown', (e) => e.stopPropagation());
 
-    toolbar.querySelector('[data-cft="edit"]')?.addEventListener('click', (e) => {
+    toolbar.querySelector('[data-cft="properties"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      const targetTextEl = capEl.querySelector('.caption-text-content') || capEl;
-      this.startInlineEditing(targetTextEl, caption, capEl, itemType);
-    });
-
-    toolbar.querySelector('[data-cft="template"]')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      document.querySelector('[data-tab="tabTemplates"]')?.click();
-    });
-
-    toolbar.querySelector('[data-cft="font"]')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.openInspectorSection('inspectorTypographyAccordion', '#fontFamilySelect');
-    });
-
-    toolbar.querySelector('[data-cft="anim"]')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.openInspectorSection('inspectorAnimationAccordion', '#animationSelect');
-    });
-
-    toolbar.querySelector('[data-cft="stroke"]')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.openInspectorSection('inspectorAppearanceAccordion', '#strokeWidthInput');
-    });
-
-    toolbar.querySelector('[data-cft="shadow"]')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.openInspectorSection('inspectorAppearanceAccordion', '#shadowBlurInput');
-    });
-
-    toolbar.querySelector('[data-cft="glow"]')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.openInspectorSection('inspectorAppearanceAccordion', '#glowBlurInput');
-    });
-
-    toolbar.querySelector('[data-cft="split"]')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.splitSelectedAtPlayhead();
-    });
-
-    toolbar.querySelector('[data-cft="delete"]')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (itemType === 'text') this.deleteTextLayer(caption.id);
-      else this.deleteCaption(caption.id);
+      this.openRightPropertiesPanel(true);
     });
 
     capEl.appendChild(toolbar);
+  }
+
+  openRightPropertiesPanel(expandAll = true) {
+    if (window.innerWidth <= 1180) {
+      window.uiStateManager?.openMobilePanel?.('.editor-sidebar-right');
+    }
+    const rightSidebar = document.querySelector('.editor-sidebar-right');
+    if (rightSidebar) {
+      rightSidebar.classList.remove('props-highlight');
+      void rightSidebar.offsetWidth;
+      rightSidebar.classList.add('props-highlight');
+      setTimeout(() => rightSidebar.classList.remove('props-highlight'), 950);
+    }
+    if (expandAll) {
+      [
+        'inspectorTypographyAccordion',
+        'inspectorAppearanceAccordion',
+        'inspectorTransformAccordion',
+        'inspectorAnimationAccordion'
+      ].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.open = true;
+      });
+    }
+    document.getElementById('inspBasicTextInput')?.focus?.();
   }
 
   openInspectorSection(accordionId, focusSelector) {

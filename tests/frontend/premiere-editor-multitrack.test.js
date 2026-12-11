@@ -80,6 +80,18 @@ test('templates.js provides Clean Default starter preset alongside 6 built-in te
   assert.ok(retroCards.some(t => t.id === 'preset_folio'));
   assert.ok(tm.getStyleBrowserTemplates('Creators').length >= 3);
   assert.ok(tm.getStyleBrowserTemplates('Desi').length >= 3);
+
+  const promptTpl = tm.createCustomTemplateFromTextPrompt('bold white gold glow italic uppercase no stroke behind');
+  assert.ok(promptTpl && promptTpl.id.startsWith('tpl_custom_'));
+  assert.equal(promptTpl.style.fontWeight, '800');
+  assert.equal(promptTpl.style.fontStyle, 'italic');
+  assert.equal(promptTpl.style.textTransform, 'uppercase');
+  assert.equal(promptTpl.style.color, '#FFFFFF');
+  assert.equal(promptTpl.style.highlightColor, '#F6B837');
+  assert.equal(promptTpl.style.hasGlow, true);
+  assert.equal(promptTpl.style.hasOutline, false);
+  assert.equal(promptTpl.style.strokeWidth, 0);
+  assert.equal(promptTpl.style.behindPerson, true);
 });
 
 test('timeline.js computeWaveformPeaksFromSamples extracts normalized audio peaks without fake flat bars', () => {

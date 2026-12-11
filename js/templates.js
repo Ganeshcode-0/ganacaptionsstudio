@@ -1484,6 +1484,152 @@ class TemplateManager {
       afterText: afterWords.map(w => w.text).join(' ')
     };
   }
+
+  /**
+   * Deterministically converts a natural-language text description into a real,
+   * editable custom caption template preset saved in TemplateManager.
+   */
+  createCustomTemplateFromTextPrompt(promptText, nameOverride = '') {
+    const raw = String(promptText || '').trim();
+    const p = raw.toLowerCase();
+
+    const style = {
+      fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
+      fontSize: 32,
+      fontWeight: '800',
+      fontStyle: 'normal',
+      textTransform: 'none',
+      color: '#FFFFFF',
+      highlightColor: '#F6B837',
+      highlightStyle: 'color',
+      hasOutline: false,
+      strokeColor: '#000000',
+      strokeWidth: 0,
+      hasBubble: false,
+      bubbleColor: 'rgba(15, 23, 42, 0.85)',
+      bubbleRadius: 12,
+      hasShadow: true,
+      shadowColor: 'rgba(0,0,0,0.68)',
+      shadowBlur: 14,
+      shadowX: 0,
+      shadowY: 3,
+      hasGlow: false,
+      glowColor: '#5DC3D9',
+      glowBlur: 18,
+      animation: 'pop',
+      behindPerson: false
+    };
+
+    if (/\b(serif|editorial|luxury|magazine)\b/.test(p)) {
+      style.fontFamily = "'Playfair Display', 'Noto Sans Telugu', serif";
+    } else if (/\b(oswald|condensed|tall|poster)\b/.test(p)) {
+      style.fontFamily = "'Oswald', 'Noto Sans Telugu', sans-serif";
+    } else if (/\b(mono|code|tech|terminal)\b/.test(p)) {
+      style.fontFamily = "'JetBrains Mono', 'Noto Sans Telugu', monospace";
+    } else if (/\b(script|hand|caveat|brush|marker)\b/.test(p)) {
+      style.fontFamily = "'Permanent Marker', 'Noto Sans Telugu', cursive";
+    } else if (/\b(telugu|indic|desi)\b/.test(p)) {
+      style.fontFamily = "'Noto Sans Telugu', 'Poppins', sans-serif";
+    } else if (/\bmontserrat\b/.test(p)) {
+      style.fontFamily = "'Montserrat', 'Noto Sans Telugu', sans-serif";
+    }
+
+    if (/\b(thin|light|minimal|clean|subtle)\b/.test(p)) {
+      style.fontWeight = '400';
+      style.fontSize = 26;
+    } else if (/\b(heavy|black|extra\s*bold|giant|big)\b/.test(p)) {
+      style.fontWeight = '900';
+      style.fontSize = 38;
+    } else if (/\b(bold)\b/.test(p)) {
+      style.fontWeight = '800';
+    }
+    if (/\bitalic\b/.test(p)) style.fontStyle = 'italic';
+    if (/\b(upper|uppercase|caps|all\s*caps)\b/.test(p)) style.textTransform = 'uppercase';
+    else if (/\b(lower|lowercase)\b/.test(p)) style.textTransform = 'lowercase';
+
+    const colorTable = [
+      ['gold', '#F6B837'],
+      ['yellow', '#ffe600'],
+      ['cyan', '#5DC3D9'],
+      ['aqua', '#06e2d8'],
+      ['teal', '#39CFAF'],
+      ['mint', '#39CFAF'],
+      ['emerald', '#10b981'],
+      ['green', '#22c55e'],
+      ['purple', '#873ED7'],
+      ['violet', '#8b5cf6'],
+      ['pink', '#DD64A1'],
+      ['coral', '#F06543'],
+      ['orange', '#f97316'],
+      ['red', '#ef4444'],
+      ['blue', '#3b82f6'],
+      ['off-white', '#F2F0F0'],
+      ['white', '#FFFFFF'],
+      ['black', '#111827']
+    ];
+    const matchedEntries = [];
+    colorTable.forEach(([token, hex]) => {
+      const m = new RegExp(`\\b${token}\\b`).exec(p);
+      if (m) matchedEntries.push({ idx: m.index, hex });
+    });
+    matchedEntries.sort((a, b) => a.idx - b.idx);
+    const matchedColors = matchedEntries.map(e => e.hex);
+    if (matchedColors.length === 1) {
+      if (matchedColors[0] === '#FFFFFF' || matchedColors[0] === '#F2F0F0') {
+        style.color = matchedColors[0];
+      } else {
+        style.highlightColor = matchedColors[0];
+        style.glowColor = matchedColors[0];
+      }
+    } else if (matchedColors.length >= 2) {
+      style.color = matchedColors[0];
+      style.highlightColor = matchedColors[1];
+      style.glowColor = matchedColors[1];
+    }
+
+    if (/\b(no\s*stroke|borderless|no\s*outline)\b/.test(p)) {
+      style.hasOutline = false;
+      style.strokeWidth = 0;
+    } else if (/\b(thick\s*stroke|heavy\s*stroke|heavy\s*outline)\b/.test(p)) {
+      style.hasOutline = true;
+      style.strokeWidth = 5;
+    } else if (/\b(stroke|outline)\b/.test(p)) {
+      style.hasOutline = true;
+      style.strokeWidth = 3;
+    }
+
+    if (/\b(glow|neon)\b/.test(p)) {
+      style.hasGlow = true;
+      style.glowBlur = 18;
+    }
+    if (/\b(no\s*shadow)\b/.test(p)) {
+      style.hasShadow = false;
+      style.shadowBlur = 0;
+    }
+    if (/\b(bubble|pill|box|card|glass)\b/.test(p)) {
+      style.hasBubble = true;
+      style.bubbleRadius = /\bpill\b/.test(p) ? 24 : 10;
+    }
+    if (/\b(behind|depth|mask)\b/.test(p)) {
+      style.behindPerson = true;
+    }
+
+    if (/\bbounce\b/.test(p)) style.animation = 'bounce';
+    else if (/\bkaraoke\b/.test(p)) style.animation = 'karaoke';
+    else if (/\b(fade|soft)\b/.test(p)) style.animation = 'soft_fade';
+    else if (/\b(slide|horizontal|streak)\b/.test(p)) style.animation = 'horizontal_reveal';
+    else if (/\bcallout\b/.test(p)) style.animation = 'display_callout';
+
+    const cleanName = (nameOverride || '').trim()
+      || (raw ? `Prompt: ${raw.slice(0, 26)}${raw.length > 26 ? '…' : ''}` : 'Prompt Custom Style');
+    const desc = raw ? `Generated from "${raw}" — fully editable in Properties` : 'Custom generated style';
+    return this.addCustomTemplate({
+      name: cleanName,
+      category: 'Custom',
+      desc,
+      style
+    });
+  }
 }
 
 // Single Global Manager

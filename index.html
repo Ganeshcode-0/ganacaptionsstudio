@@ -51,12 +51,22 @@
 
     <div class="app-header-center">
       <!-- Aspect Ratio Dropdown -->
-      <div class="tool-group">
-        <select id="toolbarAspectRatioSelect" class="form-select" style="width: auto; max-width: 96px; white-space: nowrap; padding: 4px 8px; font-size: 0.76rem; background: #1e1e23; border-color: rgba(255,255,255,0.1);" title="Change video canvas aspect ratio">
-          <option value="9:16">9:16</option>
-          <option value="16:9">16:9</option>
-          <option value="1:1">1:1</option>
+      <div class="tool-group" style="display:flex; align-items:center; gap:4px;">
+        <select id="toolbarAspectRatioSelect" class="form-select" style="width: auto; max-width: 108px; white-space: nowrap; padding: 4px 8px; font-size: 0.76rem; background: #1e1e23; border-color: rgba(255,255,255,0.1);" title="Change video canvas aspect ratio (Original, Preset, or Custom)">
+          <option value="9:16">9:16 Reels</option>
+          <option value="4:5">4:5 Social</option>
+          <option value="1:1">1:1 Square</option>
+          <option value="16:9">16:9 Wide</option>
+          <option value="original">Original</option>
+          <option value="custom">Custom W×H</option>
         </select>
+        <div id="customRatioControls" style="display:none; align-items:center; gap:3px;">
+          <input type="number" id="customRatioWidthInput" min="240" max="4096" step="2" value="1080" title="Custom canvas width (px)" style="width:56px; padding:3px 5px; font-size:0.72rem; background:#141722; color:#fff; border:1px solid rgba(255,255,255,0.14); border-radius:6px;">
+          <span style="font-size:0.7rem; color:var(--text-muted);">×</span>
+          <input type="number" id="customRatioHeightInput" min="240" max="4096" step="2" value="1350" title="Custom canvas height (px)" style="width:56px; padding:3px 5px; font-size:0.72rem; background:#141722; color:#fff; border:1px solid rgba(255,255,255,0.14); border-radius:6px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="applyCustomRatioBtn" style="padding:3px 7px; font-size:0.72rem;" title="Apply Custom Ratio & Fit Captions">✓</button>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="fitCaptionsSafeBtn" style="padding:4px 7px; font-size:0.72rem; white-space:nowrap;" title="Auto-fit & arrange captions inside Reels/Shorts safe area (avoids Like, Share & Profile UI)">📐 Fit Safe</button>
       </div>
 
       <!-- Script Mode (Original / Telugu / English / Tenglish) -->
@@ -625,6 +635,14 @@
               </div>
             </div>
 
+            <div style="background:rgba(99,102,241,0.08); border:1px solid rgba(99,102,241,0.28); border-radius:10px; padding:8px; margin-bottom:8px;">
+              <label for="textToTemplatePromptInput" style="display:block; font-size:0.7rem; font-weight:700; color:#c7d2fe; margin-bottom:4px;">🪄 Text-to-Template Studio</label>
+              <div style="display:flex; gap:4px;">
+                <input type="text" id="textToTemplatePromptInput" class="form-input" placeholder="e.g. bold gold cyan glow no stroke behind" style="flex:1; font-size:0.74rem; padding:5px 8px;">
+                <button type="button" class="btn btn-primary btn-sm" id="generateTextTemplateBtn" style="padding:5px 9px; font-size:0.72rem; white-space:nowrap;">Create</button>
+              </div>
+            </div>
+
             <button class="btn btn-primary btn-sm glow-btn" id="openCustomTemplateBuilderBtn" style="width: 100%; font-weight: 700; padding: 8px; margin-bottom: 8px;" title="Build your own visual caption style without JSON">✨ Create My Template</button>
             <button class="btn btn-ghost btn-sm" id="saveActiveAsTemplateBtn" style="width: 100%; font-size: 0.74rem; margin-bottom: 10px;" title="Save selected caption style as a reusable custom template">+ Save Current Style as Custom</button>
 
@@ -1116,15 +1134,16 @@
                 <div id="editorGuidesLayer" class="editor-guides-layer">
                   <div id="guideCenterX" class="alignment-guide guide-v"></div>
                   <div id="guideCenterY" class="alignment-guide guide-h"></div>
-                  <div id="safeAreaOverlay" class="safe-area-overlay">
+                  <div id="safeAreaOverlay" class="safe-area-overlay" data-ratio-kind="reels">
                     <div class="safe-zone-box"></div>
-                    <span class="safe-zone-label">Reels / Shorts Safe Area</span>
+                    <span class="safe-zone-label">Safe Caption Zone</span>
                     <div class="safe-zone-social-rail" aria-hidden="true">
-                      <span class="safe-rail-icon">♥</span>
-                      <span class="safe-rail-icon">💬</span>
-                      <span class="safe-rail-icon">↗</span>
+                      <span class="safe-rail-icon" title="Reel Avatar / Profile Zone">👤</span>
+                      <span class="safe-rail-icon" title="Like Button Zone">♥</span>
+                      <span class="safe-rail-icon" title="Comment Button Zone">💬</span>
+                      <span class="safe-rail-icon" title="Share Button Zone">↗</span>
                     </div>
-                    <div class="safe-zone-bottom-ui" aria-hidden="true">@creator · Keep captions above</div>
+                    <div class="safe-zone-bottom-ui" aria-hidden="true">@creator · Profile, Title &amp; Audio Bar (Keep captions above)</div>
                   </div>
                 </div>
               </div>
@@ -1375,7 +1394,7 @@
             </details>
 
             <!-- Section 3: Appearance (Colors, Stroke, Bubble, Drop Shadow, Separate Glow) -->
-            <details class="inspector-accordion" id="inspectorAppearanceAccordion">
+            <details class="inspector-accordion" id="inspectorAppearanceAccordion" open>
               <summary>Appearance (Fill, Stroke, Shadow, Glow)</summary>
               <div class="inspector-accordion-body">
                 <div class="inspector-group">

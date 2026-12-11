@@ -117,11 +117,20 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     for label in ("V1", "A1", "C1", "T1", "T2"):
         assert label in joined_headers, f"Missing timeline header {label} in: {joined_headers}"
 
-    # 3. Add captions, verify fixed preview stage does not shift on aspect ratio switch, & test Merge next + 4-corner handles
+    # 3. Add captions, verify fixed preview stage does not shift on aspect ratio switch (16:9, custom, original, 9:16), Safe Fit, & single Properties button
     stage_box_916 = page.locator("#fixedPreviewStage").bounding_box()
     page.select_option("#toolbarAspectRatioSelect", "16:9")
     stage_box_169 = page.locator("#fixedPreviewStage").bounding_box()
     assert stage_box_916 and stage_box_169 and abs(stage_box_916["height"] - stage_box_169["height"]) < 2, f"Fixed preview stage shifted on aspect ratio change: {stage_box_916} vs {stage_box_169}"
+    page.select_option("#toolbarAspectRatioSelect", "custom")
+    page.wait_for_selector("#customRatioControls", state="visible")
+    page.fill("#customRatioWidthInput", "1080")
+    page.fill("#customRatioHeightInput", "1350")
+    page.click("#applyCustomRatioBtn")
+    custom_dims = page.evaluate("() => ({ r: window.appStore.currentProject.aspectRatio, w: window.appStore.currentProject.customWidth, h: window.appStore.currentProject.customHeight })")
+    assert custom_dims == {"r": "custom", "w": 1080, "h": 1350}, f"Custom ratio did not persist: {custom_dims}"
+    page.select_option("#toolbarAspectRatioSelect", "original")
+    assert page.evaluate("() => window.appStore.currentProject.aspectRatio") == "original"
     page.select_option("#toolbarAspectRatioSelect", "9:16")
 
     page.click("#timelineAddCaptionBtn")
@@ -129,6 +138,20 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     assert page.locator(".canvas-edit-handle").count() >= 1, "Top-right edit handle missing on selected canvas overlay"
     assert page.locator(".canvas-dup-handle").count() >= 1, "Bottom-left duplicate handle missing on selected canvas overlay"
     assert page.locator(".handle-se").count() >= 1, "Bottom-right scale handle missing"
+    assert page.locator(".caption-floating-toolbar .cft-btn").count() == 1, "Floating canvas toolbar must have only 1 Properties trigger button"
+    assert page.locator('.caption-floating-toolbar [data-cft="properties"]').count() == 1, "Single Properties button missing"
+    page.click('.caption-floating-toolbar [data-cft="properties"]')
+    assert page.evaluate("() => Boolean(document.getElementById('inspectorAppearanceAccordion')?.open)"), "Clicking Properties pill must open Appearance (fill/stroke/shadow/glow) on the right"
+
+    # Verify Safe-Zone Fit clears Like/Share/Profile UI coordinates
+    page.evaluate("""() => {
+      const c = window.appStore.currentProject.captions[0];
+      c.x = 92; c.y = 92;
+      window.editorController.renderCaptionOverlay();
+    }""")
+    page.click("#fitCaptionsSafeBtn")
+    fitted_pos = page.evaluate("() => ({ x: window.appStore.currentProject.captions[0].x, y: window.appStore.currentProject.captions[0].y })")
+    assert fitted_pos["x"] <= 72 and fitted_pos["y"] <= 78, f"Fit Safe did not move caption clear of Reels social/profile UI: {fitted_pos}"
 
     # Test insert after (+), live text edit, editable start/end time, and Merge next
     page.click(".insert-after-cue-btn >> nth=0")
@@ -264,6 +287,12 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     page.click(".dup-custom-tpl-btn >> nth=0")
     custom_tpl_count = page.evaluate("() => window.templateManager.customTemplates.length")
     assert custom_tpl_count >= 2, f"Expected >=2 custom templates after duplicate, got {custom_tpl_count}"
+
+    # Verify Text-to-Template Studio prompt creates an editable custom template & applies live
+    page.fill("#textToTemplatePromptInput", "bold gold cyan glow no stroke")
+    page.click("#generateTextTemplateBtn")
+    prompt_tpl_state = page.evaluate("() => ({ cnt: window.templateManager.customTemplates.length, cap: window.appStore.currentProject.captions[0] })")
+    assert prompt_tpl_state["cnt"] >= 3 and prompt_tpl_state["cap"].get("hasGlow") is True and prompt_tpl_state["cap"].get("strokeWidth") == 0, f"Text-to-Template failed: {prompt_tpl_state}"
 
     # 9. Test Burn-in (5s) & verify downloaded video with ffprobe + frame render
     page.evaluate("() => window.editorController.seek(0.2)")
