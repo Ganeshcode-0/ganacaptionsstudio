@@ -505,19 +505,24 @@
                       <div class="auto-tpl-name">✨ Clean Default</div>
                       <div class="auto-tpl-preview" style="font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif; color: #ffffff; font-size: 12px; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,0.9);">Clean White Text</div>
                     </div>
+                    <div class="auto-tpl-card" data-tpl-id="KINETIC_DUAL_LAYER_REFERENCE_V1">
+                      <div class="auto-tpl-name">🎬 Kinetic Dual-Layer</div>
+                      <div class="auto-tpl-preview" style="font-family: 'Poppins', sans-serif; color: #5DC3D9; font-size: 11px; font-weight: 900; text-shadow: 0 2px 6px rgba(0,0,0,0.9);"><span style="font-style:italic;font-weight:300;color:#F2F0F0;">be a</span> AGENT <span style="color:#F6B837;">$1M</span></div>
+                    </div>
                     <div class="auto-tpl-card" data-tpl-id="gana_editorial_italic">
                       <div class="auto-tpl-name">✒️ Editorial Italic</div>
                       <div class="auto-tpl-preview" style="font-family: 'Instrument Serif', serif; font-style: italic; color: #ffffff; font-size: 13px; font-weight: 400;">editorial STYLE</div>
                     </div>
                     <div class="auto-tpl-card" data-tpl-id="gana_cinematic_kinetic">
-                      <div class="auto-tpl-name">🎬 Cinematic Kinetic</div>
+                      <div class="auto-tpl-name">🎥 Cinematic Kinetic</div>
                       <div class="auto-tpl-preview" style="font-family: 'Poppins'; color: #f3ede2; font-size: 11px; font-weight: 900;">kinetic punch</div>
                     </div>
-                    <div class="auto-tpl-card" data-tpl-id="gana_hormozi_bold">
-                      <div class="auto-tpl-name">⚡ Hormozi Viral</div>
-                      <div class="auto-tpl-preview" style="font-family: 'Poppins'; color: #ffe600; font-size: 11px; font-weight: 900;">VIRAL POP</div>
-                    </div>
                   </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 10px;">
+                  <label class="form-label" style="font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 4px;">Optional Written Script or .SRT (for Forced Alignment)</label>
+                  <textarea id="autoCaptionScriptInput" class="form-textarea" rows="3" placeholder="Paste your exact spoken script or SRT here to preserve wording verbatim &amp; align to speech..." style="font-size: 0.74rem; min-height: 54px;"></textarea>
                 </div>
 
                 <div class="form-group" style="margin-bottom: 8px;">
@@ -650,7 +655,7 @@
             </div>
             <button class="btn btn-secondary btn-sm" id="mediaReplaceVideoBtn" style="width: 100%; margin-bottom: 8px;">📂 Replace Video File</button>
             <button class="btn btn-ghost btn-sm" id="mediaImportSrtBtn" style="width: 100%;">📥 Import Subtitles (.SRT/.VTT)</button>
-            <input type="file" id="mediaReplaceFileInput" accept="video/*" style="display: none;">
+            <input type="file" id="mediaReplaceFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.mp3,.wav,.m4a" style="display: none;">
           </div>
 
           <!-- 4. Independent Text Overlays Tab Content -->
@@ -1143,6 +1148,7 @@
             <span class="quick-bar-label">🎨 ACTIVE PRESET:</span>
             <div class="quick-template-chips-scroll">
               <button class="quick-tpl-chip active" data-tpl-id="clean_default">✨ Clean Default</button>
+              <button class="quick-tpl-chip" data-tpl-id="KINETIC_DUAL_LAYER_REFERENCE_V1" title="Apply Reusable Kinetic Dual-Layer — Reference Match V1">🎬 Kinetic Dual-Layer</button>
               <button type="button" class="quick-tpl-chip" id="quickMoreTemplatesBtn" title="Create Custom Template or Browse Styles">+ Custom / More Styles →</button>
             </div>
           </div>
@@ -1238,11 +1244,47 @@
                   <label class="inspector-label">Assigned Track</label>
                   <select id="inspBasicTrackSelect" class="form-select" style="font-size: 0.78rem;"></select>
                 </div>
-                <div class="inspector-group" style="margin-bottom: 0;">
+                <div class="inspector-group" style="margin-bottom: 8px;">
                   <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.78rem; color:var(--text-secondary);">
                     <input type="checkbox" id="capBehindPersonInput" checked>
                     <span>Layer Behind Speaker (when Mask ON)</span>
                   </label>
+                </div>
+
+                <!-- Kinetic Dual-Layer Item Controls -->
+                <div id="kineticDualLayerInspectorGroup" style="border-top:1px solid rgba(255,255,255,0.08); padding-top:8px; margin-top:4px;">
+                  <label class="inspector-label">Kinetic Layer Role</label>
+                  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-bottom:8px;" id="kineticRoleGroup">
+                    <button type="button" class="btn btn-ghost btn-sm" data-kinetic-role="supporting" style="font-size:0.68rem; padding:4px;">Supporting</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-kinetic-role="emphasis" style="font-size:0.68rem; padding:4px;">Emphasis</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-kinetic-role="callout" style="font-size:0.68rem; padding:4px;">Callout</button>
+                  </div>
+                  <label class="inspector-label">Reference Accent Palette</label>
+                  <div class="kinetic-swatch-grid" id="kineticAccentSwatches" style="margin-bottom:8px;">
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#F2F0F0" style="background:#F2F0F0;" title="Off-White (#F2F0F0)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#5DC3D9" style="background:#5DC3D9;" title="Cyan (#5DC3D9)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#4392A6" style="background:#4392A6;" title="Blue (#4392A6)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#873ED7" style="background:#873ED7;" title="Purple (#873ED7)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#DD64A1" style="background:#DD64A1;" title="Pink (#DD64A1)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#F06543" style="background:#F06543;" title="Coral (#F06543)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#F6B837" style="background:#F6B837;" title="Gold (#F6B837)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#39CFAF" style="background:#39CFAF;" title="Mint (#39CFAF)"></button>
+                  </div>
+                  <div class="inspector-group" style="margin-bottom:6px;">
+                    <label class="inspector-label">Callout Kicker (Optional Top Label)</label>
+                    <input type="text" id="inspKineticKickerInput" class="form-input" placeholder="e.g. PROPERTY or HOME" style="font-size:0.74rem; padding:4px 8px;">
+                  </div>
+                  <div style="display:flex; flex-direction:column; gap:5px; margin-bottom:8px;">
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.75rem; color:var(--text-secondary);">
+                      <input type="checkbox" id="inspMotionStreakToggle">
+                      <span>Horizontal Motion Streak</span>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.75rem; color:var(--text-secondary);">
+                      <input type="checkbox" id="inspStyleLockedToggle">
+                      <span>Lock Style (Keep on Re-analyze)</span>
+                    </label>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="regenerateKineticEmphasisBtn" style="width:100%; font-size:0.72rem;" title="Re-run semantic emphasis without re-transcribing or breaking locked styles">🔁 Re-analyze Kinetic Emphasis</button>
                 </div>
               </div>
             </details>
@@ -1467,6 +1509,10 @@
                   <label class="inspector-label">Entrance</label>
                   <select id="animationSelect" class="form-select" style="font-size:0.78rem;">
                     <option value="none">None (Static)</option>
+                    <option value="pop_entrance">Kinetic Pop (85→108→100%)</option>
+                    <option value="horizontal_reveal">Horizontal Reveal (+Streak)</option>
+                    <option value="display_callout">Display Callout Pop</option>
+                    <option value="soft_fade">Soft Supporting Fade</option>
                     <option value="pop">Dynamic Pop</option>
                     <option value="ovpsr">Overshoot Tilt</option>
                     <option value="ovps">Pop &amp; Scale</option>
@@ -1480,6 +1526,7 @@
                   <label class="inspector-label">Exit</label>
                   <select id="exitSelect" class="form-select" style="font-size:0.78rem;">
                     <option value="none">None</option>
+                    <option value="soft_fade">Soft Fade &amp; Settle</option>
                     <option value="blurfade">Blur Dissolve</option>
                     <option value="cubic">Fade Out</option>
                     <option value="scaledown">Scale Down</option>
@@ -2409,6 +2456,7 @@
   <script src="js/store.js?v=3.0"></script>
   <script src="js/dashboard.js?v=3.0"></script>
   <script src="js/transliteration.js?v=3.0"></script>
+  <script src="js/kinetic-dual-layer.js?v=3.0"></script>
   <script src="js/templates.js?v=3.0"></script>
   <script src="js/transcription.js?v=3.0"></script>
   <script src="js/masking.js?v=3.0"></script>

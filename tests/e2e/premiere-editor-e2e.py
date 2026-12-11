@@ -295,6 +295,63 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
 
     page.click("#closeExportModalBtn")
 
+    # 9b. Test KINETIC_DUAL_LAYER_REFERENCE_V1 reusable preset, 3-layer separation, & real MP4 export
+    page.evaluate("""() => {
+      const words = [
+        { text: 'Being', start: 0.1, end: 0.35, confidence: 0.96 },
+        { text: 'a', start: 0.35, end: 0.5, confidence: 0.95 },
+        { text: 'luxury', start: 0.5, end: 0.95, confidence: 0.98 },
+        { text: 'agent', start: 0.95, end: 1.4, confidence: 0.97 },
+        { text: 'for', start: 1.4, end: 1.6, confidence: 0.94 },
+        { text: 'a', start: 1.6, end: 1.75, confidence: 0.93 },
+        { text: '$300K', start: 1.75, end: 2.45, confidence: 0.99 },
+        { text: 'listing', start: 2.45, end: 3.1, confidence: 0.95 },
+        { text: 'take', start: 3.15, end: 3.45, confidence: 0.96 },
+        { text: 'that', start: 3.45, end: 3.7, confidence: 0.95 },
+        { text: 'step', start: 3.7, end: 4.3, confidence: 0.98 }
+      ];
+      window.appStore.updateCurrentProject({
+        alignedWords: words,
+        captions: [{ id: 'tmp_sup_1', trackId: 'C1', start: 0.1, end: 4.3, text: words.map(w => w.text).join(' '), words }],
+        textLayers: []
+      }, false);
+    }""")
+    page.click('.quick-tpl-chip[data-tpl-id="KINETIC_DUAL_LAYER_REFERENCE_V1"]')
+    page.wait_for_function("() => window.appStore?.currentProject?.activeStylePresetId === 'KINETIC_DUAL_LAYER_REFERENCE_V1'")
+    k_state = page.evaluate("""() => {
+      const p = window.appStore.currentProject;
+      return {
+        preset: p.activeStylePresetId,
+        sup: p.captions.map(c => ({ text: c.text, italic: c.fontStyle, color: c.color, hasBubble: c.hasBubble })),
+        emp: p.textLayers.map(t => ({ text: t.text, role: t.kineticRole, color: t.color, y: t.y, trackId: t.trackId }))
+      };
+    }""")
+    assert len(k_state["sup"]) >= 1 and all(c["italic"] == "italic" and c["color"] == "#F2F0F0" and not c["hasBubble"] for c in k_state["sup"]), f"Invalid supporting layer: {k_state}"
+    assert any(t["text"] == "LUXURY AGENT" for t in k_state["emp"]) and any(t["text"] == "$300K" and t["role"] == "callout" for t in k_state["emp"]), f"Invalid emphasis/callout layers: {k_state}"
+
+    page.evaluate("() => { window.editorController.seek(0.7); window.editorController.renderCaptionOverlay(); }")
+    if not channel:
+        scratch_dir = Path(r"C:\Users\mogil\.gemini\antigravity\brain\3b7cee40-ab12-4616-b5e0-68f41c290357\scratch")
+        page.screenshot(path=str(scratch_dir / "studio_kinetic_dual_layer.png"), full_page=False)
+
+        page.evaluate("() => window.editorController.seek(0.1)")
+        page.click("#testBurnIn5sBtn")
+        page.wait_for_selector("#exportDownloadBtn", state="visible", timeout=35000)
+        with page.expect_download() as kdl_info:
+            page.click("#exportDownloadBtn")
+        k_webm = scratch_dir / "kinetic_dual_layer_demo.webm"
+        k_mp4 = scratch_dir / "kinetic_dual_layer_demo.mp4"
+        kdl_info.value.save_as(str(k_webm))
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", str(k_webm), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", str(k_mp4)],
+            capture_output=True, check=True
+        )
+        assert k_mp4.exists() and k_mp4.stat().st_size > 15000, "Rendered Kinetic Dual-Layer MP4 missing"
+        subprocess.run(["ffmpeg", "-y", "-ss", "0.7", "-i", str(k_mp4), "-frames:v", "1", str(scratch_dir / "kinetic_frame_1.png")], capture_output=True, check=True)
+        subprocess.run(["ffmpeg", "-y", "-ss", "1.95", "-i", str(k_mp4), "-frames:v", "1", str(scratch_dir / "kinetic_frame_2.png")], capture_output=True, check=True)
+        subprocess.run(["ffmpeg", "-y", "-ss", "3.85", "-i", str(k_mp4), "-frames:v", "1", str(scratch_dir / "kinetic_frame_3.png")], capture_output=True, check=True)
+        page.click("#closeExportModalBtn")
+
     # 10. Verify Safe Zone Social Overlay toggle & workspaces (Rough Cut + NLE Bridge)
     page.click("#hudSafeZoneBtn")
     assert page.is_visible("#safeAreaOverlay"), "Safe Zone overlay did not show on click"

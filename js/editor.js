@@ -76,6 +76,41 @@ const GANA_MOTION = {
           e: 'cubic-bezier(.16, 1, .3, 1)',
           d: 500
         };
+      case 'pop_entrance':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.85)', offset: 0 },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1.08)', offset: 0.65 },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 1 }
+          ],
+          e: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          d: 195
+        };
+      case 'display_callout':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.78)', offset: 0 },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1.1)', offset: 0.62 },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 1 }
+          ],
+          e: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          d: 215
+        };
+      case 'horizontal_reveal':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(calc(-50% - 34px), -50%)', offset: 0 },
+            { opacity: 1, transform: 'translate(-50%, -50%)', offset: 1 }
+          ],
+          e: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          d: 185
+        };
+      case 'soft_fade':
+        return {
+          k: [{ opacity: 0 }, { opacity: 1 }],
+          e: 'ease-out',
+          d: 165
+        };
       case 'fade':
         return { k: [{ opacity: 0 }, { opacity: 1 }], e: this.ease.c3, d: 420 };
       case 'pop':
@@ -438,6 +473,15 @@ const GANA_MOTION = {
           ],
           e: this.ease.io3,
           d: 280
+        };
+      case 'soft_fade':
+        return {
+          k: [
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' },
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.96)' }
+          ],
+          e: 'ease-out',
+          d: 150
         };
       case 'smooth':
       default:
@@ -1328,7 +1372,7 @@ class EditorController {
         : (item.templateId || 'clean_default');
       const selFlag = (!this.isPlaying && this.selectedItemType === itemType && this.selectedItemId === item.id) ? '1' : '0';
       const behindFlag = (this.personMaskEnabled && item.behindPerson) ? 'B' : 'F';
-      return `${itemType}:${item.id}:${tpl}:${selFlag}:${behindFlag}:${item.x}:${item.y}:${item.scale}:${item.rotation}:${item.color}:${item.hasOutline}:${item.strokeWidth}:${item.strokeColor}:${item.hasShadow}:${item.shadowBlur}:${item.shadowColor}:${item.hasGlow}:${item.glowBlur}:${item.glowColor}:${item.has3D}:${item.threeDColor}:${item.chromaticSplit}:${item.glassBlur}:${item.hasBubble}:${item.fontFamily}:${item.fontSize}:${item.fontWeight}:${item.fontStyle}:${item.textAlign}:${item.textTransform}:${item.animation}:${text}`;
+      return `${itemType}:${item.id}:${tpl}:${selFlag}:${behindFlag}:${item.x}:${item.y}:${item.scale}:${item.rotation}:${item.color}:${item.hasOutline}:${item.strokeWidth}:${item.strokeColor}:${item.hasShadow}:${item.shadowBlur}:${item.shadowColor}:${item.hasGlow}:${item.glowBlur}:${item.glowColor}:${item.has3D}:${item.threeDColor}:${item.chromaticSplit}:${item.glassBlur}:${item.hasBubble}:${item.fontFamily}:${item.fontSize}:${item.fontWeight}:${item.fontStyle}:${item.textAlign}:${item.textTransform}:${item.animation}:${item.kickerText || ''}:${item.kineticRole || ''}:${item.hasMotionStreak ? 1 : 0}:${item.styleLocked ? 1 : 0}:${text}`;
     });
     const nextSignature = `${this.isPlaying ? 'P' : 'S'}|${this.personMaskEnabled ? 'M' : 'N'}|${activeScriptMode}|${sigParts.join('||')}`;
 
@@ -1428,11 +1472,17 @@ class EditorController {
     if (item.maxWidthPct && Number(item.maxWidthPct) > 0) {
       capEl.style.maxWidth = `${Number(item.maxWidthPct)}%`;
       capEl.style.width = 'max-content';
+    } else if (item.templateId === 'KINETIC_DUAL_LAYER_REFERENCE_V1') {
+      capEl.style.maxWidth = '86%';
+      capEl.style.width = 'max-content';
     }
 
-    // Typography
+    // Typography (use proportional cqw units for Kinetic Dual-Layer so DOM preview matches 720p/1080p MP4 export 1:1)
     capEl.style.fontFamily = item.fontFamily || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif";
-    capEl.style.fontSize = `${item.fontSize || 28}px`;
+    const basePx = Number(item.fontSize || 28);
+    capEl.style.fontSize = item.templateId === 'KINETIC_DUAL_LAYER_REFERENCE_V1'
+      ? `${(basePx / 7.2).toFixed(2)}cqw`
+      : `${basePx}px`;
     capEl.style.fontWeight = item.fontWeight || '800';
     capEl.style.fontStyle = item.fontStyle || 'normal';
     capEl.style.textAlign = item.textAlign || 'center';
@@ -1534,6 +1584,20 @@ class EditorController {
       capEl.style.boxShadow = '';
     }
 
+    // Optional Kinetic Motion Streak underlay (horizontal smear ribbon behind emphasis word)
+    if (item.hasMotionStreak) {
+      capEl.classList.add('kinetic-motion-streak');
+      capEl.style.setProperty('--kinetic-streak-color', item.color || '#F06543');
+    }
+
+    // Optional Callout Kicker above display headline (e.g. PROPERTY / HOME)
+    if (item.kickerText && String(item.kickerText).trim()) {
+      const kickerEl = document.createElement('div');
+      kickerEl.className = 'kinetic-callout-kicker';
+      kickerEl.textContent = String(item.kickerText).trim().toUpperCase();
+      capEl.appendChild(kickerEl);
+    }
+
     // Text content container
     const textContainer = document.createElement('div');
     textContainer.className = 'caption-text-content';
@@ -1545,7 +1609,12 @@ class EditorController {
       const displayText = window.transliterationEngine
         ? window.transliterationEngine.getCaptionText(item, project.scriptMode)
         : (item.text || '');
-      const useTranslatedWords = (
+      const suppressKaraokeSpans = Boolean(
+        item.kineticRole === 'supporting' ||
+        item.animation === 'soft_fade' ||
+        item.templateId === 'KINETIC_DUAL_LAYER_REFERENCE_V1'
+      );
+      const useTranslatedWords = !suppressKaraokeSpans && (
         (project.scriptMode === 'english' && item.textEnglish) ||
         (project.scriptMode === 'telugu' && item.textTelugu) ||
         (project.scriptMode === 'tenglish' && item.textTenglish && (!item.words || !item.words.every(w => w.textTenglish)))
@@ -1570,7 +1639,7 @@ class EditorController {
           this.applyWordHighlight(span, isWordActive, item);
           textContainer.appendChild(span);
         });
-      } else if (item.words && item.words.length > 0 && item.animation !== 'none') {
+      } else if (!suppressKaraokeSpans && item.words && item.words.length > 0 && item.animation !== 'none') {
         item.words.forEach(w => {
           const span = document.createElement('span');
           span.className = 'word-span';
@@ -3408,6 +3477,90 @@ class EditorController {
       onStyleChange('behindPerson', Boolean(e.target.checked));
     });
 
+    // Kinetic Dual-Layer Role / Accent / Kicker / Motion Streak / Lock Controls
+    document.querySelectorAll('#kineticRoleGroup [data-kinetic-role]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sel = this.getSelectedItem();
+        if (!sel || !window.KineticDualLayer) return;
+        const targetRole = btn.dataset.kineticRole;
+        const project = window.appStore.currentProject;
+        if (!project) return;
+        const converted = window.KineticDualLayer.applyKineticRolePreset(sel.item, targetRole);
+        const shouldBeTextLayer = (targetRole === 'emphasis' || targetRole === 'callout');
+        if (shouldBeTextLayer && sel.itemType === 'caption') {
+          project.captions = (project.captions || []).filter(c => c.id !== sel.item.id);
+          converted.type = 'text';
+          project.textLayers = [...(project.textLayers || []), converted];
+          this.selectedItemType = 'text';
+          this.selectedItemId = converted.id;
+        } else if (!shouldBeTextLayer && sel.itemType === 'text') {
+          project.textLayers = (project.textLayers || []).filter(t => t.id !== sel.item.id);
+          delete converted.type;
+          project.captions = [...(project.captions || []), converted];
+          this.selectedItemType = 'caption';
+          this.selectedItemId = converted.id;
+        } else {
+          Object.assign(sel.item, converted);
+        }
+        window.appStore.updateCurrentProject({ captions: project.captions, textLayers: project.textLayers });
+        this.renderedLayerSignature = null;
+        this.renderCaptionOverlay();
+        this.renderSidebarList();
+        this.renderTextLayersList();
+        this.syncInspectorValues();
+        window.timelineController?.render?.();
+        window.showToast(`Converted item to ${targetRole.toUpperCase()} layer ✨`);
+      });
+    });
+
+    document.querySelectorAll('#kineticAccentSwatches [data-accent]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const hex = btn.dataset.accent;
+        if (!hex) return;
+        onStyleChange('color', hex);
+        const tc = document.getElementById('textColorInput');
+        if (tc) tc.value = hex;
+        const thx = document.getElementById('textColorHex');
+        if (thx) thx.textContent = hex;
+        document.querySelectorAll('#kineticAccentSwatches .kinetic-accent-swatch').forEach(b => {
+          b.classList.toggle('active', b.dataset.accent?.toUpperCase() === hex.toUpperCase());
+        });
+      });
+    });
+
+    document.getElementById('inspKineticKickerInput')?.addEventListener('input', (e) => {
+      onStyleChange('kickerText', e.target.value);
+    });
+
+    document.getElementById('inspMotionStreakToggle')?.addEventListener('change', (e) => {
+      onStyleChange('hasMotionStreak', Boolean(e.target.checked));
+    });
+
+    document.getElementById('inspStyleLockedToggle')?.addEventListener('change', (e) => {
+      onStyleChange('styleLocked', Boolean(e.target.checked));
+    });
+
+    document.getElementById('regenerateKineticEmphasisBtn')?.addEventListener('click', () => {
+      const project = window.appStore.currentProject;
+      if (!project || !window.KineticDualLayer) return;
+      const zones = this.personFgCanvas ? window.KineticDualLayer.analyzeMaskProtectedZones(this.personFgCanvas) : [];
+      const res = window.KineticDualLayer.regenerateEmphasisPreservingTranscript(project, { protectedZones: zones });
+      if (!res) return;
+      window.appStore.updateCurrentProject({
+        captions: res.captions,
+        textLayers: res.textLayers,
+        alignedWords: res.alignedWords,
+        activeStylePresetId: window.KineticDualLayer.KINETIC_DUAL_LAYER_PRESET_ID
+      });
+      this.renderedLayerSignature = null;
+      this.renderCaptionOverlay();
+      this.renderSidebarList();
+      this.renderTextLayersList();
+      this.syncInspectorValues();
+      window.timelineController?.render?.();
+      window.showToast('Re-analyzed Kinetic emphasis from preserved transcript ✨');
+    });
+
     // Transform & Position Listeners
     document.getElementById('posXInput')?.addEventListener('input', (e) => {
       onStyleChange('x', Number(e.target.value));
@@ -3974,6 +4127,20 @@ class EditorController {
 
     const behindChk = document.getElementById('capBehindPersonInput');
     if (behindChk) behindChk.checked = caption.behindPerson !== false;
+
+    const kRole = caption.kineticRole || (sel.itemType === 'text' ? 'emphasis' : 'supporting');
+    document.querySelectorAll('#kineticRoleGroup [data-kinetic-role]').forEach(b => {
+      b.classList.toggle('active', b.dataset.kineticRole === kRole);
+    });
+    const curAccent = String(caption.color || '').toUpperCase();
+    document.querySelectorAll('#kineticAccentSwatches .kinetic-accent-swatch').forEach(b => {
+      b.classList.toggle('active', String(b.dataset.accent || '').toUpperCase() === curAccent);
+    });
+    setVal('inspKineticKickerInput', caption.kickerText || '');
+    const streakChk = document.getElementById('inspMotionStreakToggle');
+    if (streakChk) streakChk.checked = Boolean(caption.hasMotionStreak);
+    const lockChk = document.getElementById('inspStyleLockedToggle');
+    if (lockChk) lockChk.checked = Boolean(caption.styleLocked);
 
     // Transform Section
     setVal('posXInput', caption.x !== undefined ? Math.round(caption.x) : 50);

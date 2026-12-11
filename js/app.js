@@ -185,8 +185,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   function handleFileSelected(file) {
-    if (!file.type.startsWith('video/')) {
-      window.showToast('Please select a valid video file (.mp4 or .webm)', 'error');
+    const isVideoOrAudio = Boolean(
+      file && (
+        (file.type && (file.type.startsWith('video/') || file.type.startsWith('audio/'))) ||
+        /\.(mp4|webm|mov|mp3|wav|m4a|ogg|aac)$/i.test(file.name || '')
+      )
+    );
+    if (!isVideoOrAudio) {
+      window.showToast('Please select a valid video or audio file (.mp4, .webm, .mov, .mp3, .wav, .m4a)', 'error');
       return;
     }
 
@@ -200,18 +206,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       titleInput.value = cleanName;
     }
 
-    // Read real video duration & dimensions
-    const tempVideo = document.createElement('video');
-    tempVideo.preload = 'metadata';
-    tempVideo.src = pendingVideoSrc;
-    tempVideo.onloadedmetadata = () => {
-      pendingVideoDuration = tempVideo.duration || 0;
+    const isAudioOnly = (file.type && file.type.startsWith('audio/')) || /\.(mp3|wav|m4a|ogg|aac)$/i.test(file.name || '');
+    const probeEl = document.createElement(isAudioOnly ? 'audio' : 'video');
+    probeEl.preload = 'metadata';
+    probeEl.src = pendingVideoSrc;
+    probeEl.onloadedmetadata = () => {
+      pendingVideoDuration = probeEl.duration || 0;
       fileInfoBar.style.display = 'flex';
-      fileInfoBar.innerHTML = `<span><strong>${file.name}</strong> (${(file.size / (1024 * 1024)).toFixed(1)} MB)</span> <span>${tempVideo.videoWidth}x${tempVideo.videoHeight} • ${pendingVideoDuration.toFixed(1)}s</span>`;
+      const dimsLabel = isAudioOnly ? 'Voice-Over Audio' : `${probeEl.videoWidth}x${probeEl.videoHeight}`;
+      fileInfoBar.innerHTML = `<span><strong>${file.name}</strong> (${(file.size / (1024 * 1024)).toFixed(1)} MB)</span> <span>${dimsLabel} • ${pendingVideoDuration.toFixed(1)}s</span>`;
     };
 
-    tempVideo.onerror = () => {
-      window.showToast('Unable to read video metadata. File might be corrupted or unsupported.', 'error');
+    probeEl.onerror = () => {
+      window.showToast('Unable to read media metadata. File might be corrupted or unsupported.', 'error');
     };
   }
 
@@ -676,9 +683,75 @@ document.addEventListener('DOMContentLoaded', async () => {
   const sidebarTemplateGrid = document.getElementById('sidebarTemplateGrid');
   let activeTemplateCategory = 'All';
 
+  function applyKineticDualLayerToProject(project, options = {}) {
+    if (!project || !window.KineticDualLayer) return false;
+    const zones = window.editorController?.personFgCanvas
+      ? window.KineticDualLayer.analyzeMaskProtectedZones(window.editorController.personFgCanvas)
+      : [];
+    const existingWords = Array.isArray(project.alignedWords) && project.alignedWords.length > 0
+      ? project.alignedWords
+      : (project.captions || []).flatMap((c) => {
+          if (Array.isArray(c.words) && c.words.length > 0) return c.words;
+          const toks = String(c.text || '').trim().split(/\s+/).filter(Boolean);
+          const dur = Math.max(0.2, (c.end || 2.5) - (c.start || 0));
+          const step = dur / Math.max(1, toks.length);
+          return toks.map((tok, i) => ({
+            text: tok,
+            start: Number(((c.start || 0) + i * step).toFixed(3)),
+            end: Number(((c.start || 0) + (i + 1) * step).toFixed(3)),
+            timing_source: 'caption_segment'
+          }));
+        });
+
+    const built = window.KineticDualLayer.buildKineticDualLayerTimeline(existingWords, { protectedZones: zones, ...options });
+    const nonKineticTextLayers = (project.textLayers || []).filter(t => !t.kineticRole && t.templateId !== 'KINETIC_DUAL_LAYER_REFERENCE_V1');
+
+    // Label logical tracks for the 3-layer hierarchy
+    if (Array.isArray(project.captionTracks)) {
+      project.captionTracks.forEach(tr => {
+        if (tr.id === 'C1') tr.name = 'C1 Supporting Speech';
+        if (tr.id === 'T1') tr.name = 'T1 Kinetic Emphasis';
+        if (tr.id === 'T2') tr.name = 'T2 Special Callouts';
+      });
+    }
+
+    project.activeStylePresetId = 'KINETIC_DUAL_LAYER_REFERENCE_V1';
+    project.alignedWords = existingWords;
+    project.captions = built.captions;
+    project.textLayers = [...nonKineticTextLayers, ...built.emphasisOverlays].sort((a, b) => a.start - b.start);
+    return built;
+  }
+
   function applyTemplateStyleToProject(tpl, mode = 'auto') {
     const project = window.appStore.currentProject;
     if (!project || !tpl) return;
+
+    if (tpl.id === 'KINETIC_DUAL_LAYER_REFERENCE_V1' && mode !== 'selected') {
+      project.activeStylePresetId = 'KINETIC_DUAL_LAYER_REFERENCE_V1';
+      if (!project.captions || project.captions.length === 0) {
+        window.appStore.updateCurrentProject({ activeStylePresetId: 'KINETIC_DUAL_LAYER_REFERENCE_V1' });
+        renderSidebarTemplates(activeTemplateCategory);
+        window.showToast('Armed "Kinetic Dual-Layer — Reference Match" for this project ✨');
+        return;
+      }
+      const built = applyKineticDualLayerToProject(project);
+      window.appStore.updateCurrentProject({
+        activeStylePresetId: project.activeStylePresetId,
+        alignedWords: project.alignedWords,
+        captions: project.captions,
+        textLayers: project.textLayers,
+        captionTracks: project.captionTracks
+      });
+      window.editorController.renderedLayerSignature = null;
+      window.editorController.renderCaptionOverlay();
+      window.editorController.syncInspectorValues();
+      window.editorController.renderSidebarList();
+      window.editorController.renderTextLayersList();
+      window.timelineController?.render?.();
+      renderSidebarTemplates(activeTemplateCategory);
+      window.showToast(`Applied Kinetic Dual-Layer (${built.captions.length} supporting + ${built.emphasisOverlays.length} emphasis/callouts) ✨`);
+      return;
+    }
 
     const applyToItemPreservingText = (targetItem) => {
       const preservedText = targetItem.text;
@@ -1645,11 +1718,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const lang = document.getElementById('autoCaptionLangSelect')?.value || 'telugu';
     const provider = document.getElementById('autoCaptionProviderSelect')?.value || 'gemini';
     const activeTplCard = document.querySelector('.auto-tpl-card.active');
-    const tplId = activeTplCard ? activeTplCard.dataset.tplId : 'gana_editorial_italic';
+    const tplId = activeTplCard ? activeTplCard.dataset.tplId : (project.activeStylePresetId || 'clean_default');
     const selectedTpl = window.templateManager.getTemplateById(tplId);
     const pacingMode = document.querySelector('.auto-pacing-btn.active')?.dataset.pacing || 'single';
     const autoEmoji = document.getElementById('autoCaptionEmojiCheck')?.checked;
     const hormoziHighlight = document.getElementById('autoCaptionHormoziCheck')?.checked;
+    const rawScriptOrSrt = (document.getElementById('autoCaptionScriptInput')?.value || '').trim();
 
     const progressBox = document.getElementById('autoCaptionProgressBox');
     const progressTitle = document.getElementById('autoCaptionProgressTitle');
@@ -1709,16 +1783,79 @@ document.addEventListener('DOMContentLoaded', async () => {
         elevenlabs: 'ElevenLabs Scribe'
       };
       const providerLabel = providerNames[provider] || provider;
-      setProgress(50, `🤖 Step 2: Transcribing with ${providerLabel}...`, `Transcribing speech and generating word-level timings...`);
 
-      let captions = await window.transcriptionService.transcribeAudio({
-        audioBlob,
-        language: lang,
-        provider,
-        onProgress: (pct, msg) => setProgress(50 + Math.round(pct * 0.3), `🤖 Step 2: Transcribing...`, msg)
-      });
+      const cacheKey = window.KineticDualLayer
+        ? window.KineticDualLayer.fingerprintMediaSource({
+            name: project.videoFileName || project.title,
+            size: project.videoFileSize || audioBlob.size,
+            provider,
+            language: lang
+          })
+        : null;
 
-      setProgress(85, '🎨 Step 3: Applying Styling & Pacing...', 'Applying template typography, active words & emojis...');
+      let captions = (cacheKey && project.transcriptionCache?.[cacheKey])
+        ? JSON.parse(JSON.stringify(project.transcriptionCache[cacheKey]))
+        : null;
+
+      if (!captions) {
+        setProgress(50, `🤖 Step 2: Transcribing with ${providerLabel}...`, `Transcribing speech and generating word-level timings...`);
+        captions = await window.transcriptionService.transcribeAudio({
+          audioBlob,
+          language: lang,
+          provider,
+          onProgress: (pct, msg) => setProgress(50 + Math.round(pct * 0.3), `🤖 Step 2: Transcribing...`, msg)
+        });
+        if (cacheKey) {
+          project.transcriptionCache = { ...(project.transcriptionCache || {}), [cacheKey]: JSON.parse(JSON.stringify(captions)) };
+        }
+      } else {
+        setProgress(75, '⚡ Using Cached Alignment...', 'Reusing cached word timestamps without redundant API calls...');
+      }
+
+      const rawAsrWords = captions.flatMap(c => (Array.isArray(c.words) && c.words.length > 0 ? c.words : [{
+        text: c.text || '',
+        start: c.start,
+        end: c.end,
+        confidence: 0.9,
+        timing_source: c.timing_source || 'asr_segment'
+      }]));
+
+      setProgress(85, '🎨 Step 3: Building Kinetic Layers & Alignment...', 'Applying word timing, semantic emphasis & design preset...');
+
+      // Support optional Script or SRT forced alignment when provided (modes C & D)
+      let alignedWords = rawAsrWords;
+      if (rawScriptOrSrt && window.KineticDualLayer) {
+        const looksLikeSrt = /\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}/.test(rawScriptOrSrt);
+        if (looksLikeSrt) {
+          const parsedCues = window.transcriptionService.parseSRT(rawScriptOrSrt);
+          alignedWords = window.KineticDualLayer.verifySrtAgainstAudio(parsedCues, rawAsrWords);
+        } else {
+          alignedWords = window.KineticDualLayer.alignScriptToWordTimeline(rawScriptOrSrt, rawAsrWords, project.duration);
+        }
+      }
+
+      if (tplId === 'KINETIC_DUAL_LAYER_REFERENCE_V1' && window.KineticDualLayer) {
+        project.alignedWords = alignedWords;
+        applyKineticDualLayerToProject(project);
+        window.appStore.updateCurrentProject({
+          captions: project.captions,
+          textLayers: project.textLayers,
+          captionTracks: project.captionTracks,
+          alignedWords: project.alignedWords,
+          transcriptionCache: project.transcriptionCache,
+          activeStylePresetId: 'KINETIC_DUAL_LAYER_REFERENCE_V1'
+        });
+        window.editorController.loadProject(project);
+
+        setProgress(100, '✨ Kinetic Dual-Layer Ready!', `Built ${project.captions.length} supporting + ${project.textLayers.length} kinetic emphasis/callout items!`);
+        setTimeout(() => {
+          if (progressBox) progressBox.style.display = 'none';
+          genBtn.disabled = false;
+          document.querySelector('[data-tab="tabCaptions"]')?.click();
+          window.showToast(`✨ Kinetic Dual-Layer generated (${project.captions.length} supporting + ${project.textLayers.length} emphasis/callouts)!`);
+        }, 700);
+        return;
+      }
 
       if (pacingMode === 'single' && window.transliterationEngine) {
         captions = window.transliterationEngine.rechunkCaptions(captions, 1);
@@ -1741,7 +1878,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       // Update project captions
       project.captions = captions;
-      window.appStore.updateCurrentProject({ captions });
+      project.alignedWords = alignedWords;
+      window.appStore.updateCurrentProject({ captions, alignedWords, transcriptionCache: project.transcriptionCache });
       window.editorController.loadProject(project);
 
       setProgress(100, '✨ Complete!', `Generated ${captions.length} synchronized captions!`);

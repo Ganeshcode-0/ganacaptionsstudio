@@ -58,7 +58,17 @@ function normalizeTextLayerItem(layer, index = 0) {
     bubblePadY: Number(layer?.bubblePadY) || 8,
     animation: layer?.animation || 'none',
     exitAnimation: layer?.exitAnimation || 'none',
-    animationSpeed: Number(layer?.animationSpeed) || 1.0
+    animationSpeed: Number(layer?.animationSpeed) || 1.0,
+    ...(layer?.templateId ? { templateId: String(layer.templateId) } : {}),
+    ...(layer?.presetVersion ? { presetVersion: String(layer.presetVersion) } : {}),
+    ...(layer?.kineticRole ? { kineticRole: String(layer.kineticRole) } : {}),
+    ...(layer?.kickerText ? { kickerText: String(layer.kickerText) } : {}),
+    ...(layer?.semanticCategory ? { semanticCategory: String(layer.semanticCategory) } : {}),
+    ...(layer?.sourceTranscriptText ? { sourceTranscriptText: String(layer.sourceTranscriptText) } : {}),
+    ...(layer?.styleLocked !== undefined ? { styleLocked: Boolean(layer.styleLocked) } : {}),
+    ...(layer?.needsReview !== undefined ? { needsReview: Boolean(layer.needsReview) } : {}),
+    ...(layer?.hasMotionStreak !== undefined ? { hasMotionStreak: Boolean(layer.hasMotionStreak) } : {}),
+    ...(Array.isArray(layer?.words) ? { words: layer.words } : {})
   };
 }
 

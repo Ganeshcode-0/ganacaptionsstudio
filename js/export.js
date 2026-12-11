@@ -487,7 +487,7 @@ class VideoExporter {
   }
 
   drawVideoToCanvas(ctx, video, canvasWidth, canvasHeight) {
-    if (!video || !video.src) {
+    if (!video || !video.src || !video.videoWidth || !video.videoHeight) {
       const grad = ctx.createRadialGradient(canvasWidth / 2, canvasHeight * 0.35, 10, canvasWidth / 2, canvasHeight * 0.35, canvasHeight);
       grad.addColorStop(0, '#1e1b4b');
       grad.addColorStop(0.65, '#0d1117');
@@ -539,7 +539,7 @@ class VideoExporter {
 
     // Scale font relative to standard 720p width
     const scaleFactor = canvasWidth / 720;
-    const fontSize = Math.round((caption.fontSize || 28) * scaleFactor);
+    let fontSize = Math.round((caption.fontSize || 28) * scaleFactor);
     const fontWeight = caption.fontWeight || '800';
     const fontStyle = caption.fontStyle === 'italic' ? 'italic ' : '';
     const fontFamily = caption.fontFamily || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif";
@@ -558,19 +558,42 @@ class VideoExporter {
     const posY = (caption.y !== undefined ? caption.y / 100 : (isTextLayer ? 0.28 : 0.8)) * canvasHeight;
 
     // Kinetic Entrance & Exit motion calculations
+    let animOffsetX = 0;
     let animOffsetY = 0;
     let animRotation = (caption.rotation || 0) * (Math.PI / 180);
     let animScale = (caption.scale || 1.0);
     let animAlpha = 1.0;
 
-    const entDur = 0.45;
+    const kineticEntDur = caption.animation === 'display_callout' ? 0.21
+      : caption.animation === 'pop_entrance' ? 0.195
+      : caption.animation === 'horizontal_reveal' ? 0.185
+      : caption.animation === 'soft_fade' ? 0.165
+      : 0.45;
+    const entDur = kineticEntDur;
     const timeSinceStart = curTime - caption.start;
     if (timeSinceStart >= 0 && timeSinceStart < entDur && caption.animation) {
       const p = Math.max(0, Math.min(1, timeSinceStart / entDur));
       const easeOutCubic = 1 - Math.pow(1 - p, 3);
       const easeOvershoot = 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2);
 
-      if (caption.animation === 'ovpsr') {
+      if (caption.animation === 'pop_entrance') {
+        const sPop = p < 0.65
+          ? 0.85 + (0.23 * (p / 0.65))
+          : 1.08 - (0.08 * ((p - 0.65) / 0.35));
+        animScale *= sPop;
+        animAlpha = Math.min(1, p * 3.0);
+      } else if (caption.animation === 'display_callout') {
+        const sCal = p < 0.62
+          ? 0.78 + (0.32 * (p / 0.62))
+          : 1.10 - (0.10 * ((p - 0.62) / 0.38));
+        animScale *= sCal;
+        animAlpha = Math.min(1, p * 3.0);
+      } else if (caption.animation === 'horizontal_reveal') {
+        animOffsetX = -(1 - easeOutCubic) * 44 * scaleFactor;
+        animAlpha = Math.min(1, p * 2.5);
+      } else if (caption.animation === 'soft_fade') {
+        animAlpha = easeOutCubic;
+      } else if (caption.animation === 'ovpsr') {
         animOffsetY = (1 - easeOutCubic) * 55 * scaleFactor;
         animRotation += (1 - easeOutCubic) * -10 * (Math.PI / 180);
         animScale *= (0.85 + (0.15 * easeOvershoot));
@@ -596,12 +619,14 @@ class VideoExporter {
     }
 
     // Exit Transition
-    const exitDur = 0.30;
+    const exitDur = caption.exitAnimation === 'soft_fade' ? 0.15 : 0.30;
     const timeUntilEnd = caption.end - curTime;
     if (timeUntilEnd >= 0 && timeUntilEnd < exitDur && caption.exitAnimation) {
       const pExit = Math.max(0, Math.min(1, timeUntilEnd / exitDur));
       animAlpha *= pExit;
-      if (caption.exitAnimation === 'blurfade' && 'filter' in ctx) {
+      if (caption.exitAnimation === 'soft_fade') {
+        animScale *= (0.96 + (0.04 * pExit));
+      } else if (caption.exitAnimation === 'blurfade' && 'filter' in ctx) {
         const blurPx = ((1 - pExit) * 14 * scaleFactor).toFixed(1);
         ctx.filter = `blur(${blurPx}px)`;
       } else if (caption.exitAnimation === 'scaledown') {
@@ -614,33 +639,81 @@ class VideoExporter {
     const rawOpacity = caption.opacity !== undefined ? Number(caption.opacity) : 1;
     const normOpacity = rawOpacity > 1 ? Math.min(1, rawOpacity / 100) : Math.max(0, Math.min(1, rawOpacity));
     ctx.globalAlpha = animAlpha * normOpacity;
-    ctx.translate(posX, posY + animOffsetY);
+    ctx.translate(posX + animOffsetX, posY + animOffsetY);
     if (animRotation !== 0) ctx.rotate(animRotation);
     if (animScale !== 1.0) ctx.scale(animScale, animScale);
     ctx.translate(-posX, -posY);
 
-    // Word wrapping respecting maxWidthPct
-    const widthPct = Math.max(25, Math.min(98, Number(caption.maxWidthPct) || 85));
+    // Word wrapping respecting maxWidthPct (never squishing horizontally)
+    const widthPct = caption.templateId === 'KINETIC_DUAL_LAYER_REFERENCE_V1'
+      ? 86
+      : Math.max(25, Math.min(98, Number(caption.maxWidthPct) || 85));
     const maxTextWidth = canvasWidth * (widthPct / 100);
     const words = displayText.split(/\s+/).filter(Boolean);
-    const lines = [];
-    let currentLine = words[0] || '';
+    let lines = [];
 
-    for (let i = 1; i < words.length; i++) {
-      const testLine = currentLine + ' ' + words[i];
-      const metrics = ctx.measureText(testLine);
-      if (metrics.width > maxTextWidth) {
-        lines.push(currentLine);
-        currentLine = words[i];
-      } else {
-        currentLine = testLine;
+    if (caption.templateId === 'KINETIC_DUAL_LAYER_REFERENCE_V1' &&
+        (caption.kineticRole === 'emphasis' || caption.kineticRole === 'callout') &&
+        typeof window !== 'undefined' && window.KineticDualLayer?.fitTextToMaxWidth) {
+      const fitted = window.KineticDualLayer.fitTextToMaxWidth(ctx, displayText, {
+        preferredFontSize: fontSize,
+        maxWidthPx: maxTextWidth,
+        maxLines: 2,
+        minFontSize: Math.round(18 * scaleFactor),
+        fontWeight,
+        fontStyle: caption.fontStyle || 'normal',
+        fontFamily
+      });
+      lines = fitted.lines.length > 0 ? fitted.lines : [displayText];
+      fontSize = fitted.fontSize;
+      ctx.font = `${fontStyle}${fontWeight} ${fontSize}px ${fontFamily}`;
+    } else {
+      let currentLine = words[0] || '';
+      for (let i = 1; i < words.length; i++) {
+        const testLine = currentLine + ' ' + words[i];
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxTextWidth) {
+          lines.push(currentLine);
+          currentLine = words[i];
+        } else {
+          currentLine = testLine;
+        }
       }
+      lines.push(currentLine);
     }
-    lines.push(currentLine);
 
     const lineHeight = fontSize * (Number(caption.lineHeight) || 1.3);
     const totalBlockHeight = lines.length * lineHeight;
     const startY = posY - (totalBlockHeight / 2) + (lineHeight / 2);
+
+    // Optional Kinetic Motion Streak underlay on Canvas (matches DOM streak 1:1)
+    if (caption.hasMotionStreak) {
+      ctx.save();
+      const streakW = Math.min(canvasWidth * 0.94, Math.max(canvasWidth * 0.55, maxTextWidth * 1.05));
+      const streakH = Math.max(14 * scaleFactor, fontSize * 0.42);
+      const streakGrad = ctx.createLinearGradient(posX - streakW / 2, posY, posX + streakW / 2, posY);
+      const hex = caption.color || '#F06543';
+      streakGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      streakGrad.addColorStop(0.5, hex.startsWith('#') && hex.length === 7
+        ? `rgba(${parseInt(hex.slice(1,3),16)},${parseInt(hex.slice(3,5),16)},${parseInt(hex.slice(5,7),16)},0.48)`
+        : 'rgba(240,101,67,0.48)');
+      streakGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = streakGrad;
+      ctx.fillRect(posX - streakW / 2, posY - streakH / 2, streakW, streakH);
+      ctx.restore();
+    }
+
+    // Optional Callout Kicker above display text (e.g. PROPERTY / HOME)
+    if (caption.kickerText && String(caption.kickerText).trim()) {
+      ctx.save();
+      const kSize = Math.max(11 * scaleFactor, Math.round(fontSize * 0.28));
+      ctx.font = `700 ${kSize}px 'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif`;
+      ctx.fillStyle = 'rgba(242, 240, 240, 0.92)';
+      ctx.shadowColor = 'rgba(0,0,0,0.75)';
+      ctx.shadowBlur = 8 * scaleFactor;
+      ctx.fillText(String(caption.kickerText).trim().toUpperCase(), posX, startY - (lineHeight * 0.62) - (kSize * 0.45));
+      ctx.restore();
+    }
 
     // Draw background bubble if enabled
     if (caption.hasBubble && caption.bubbleColor && caption.bubbleColor !== 'transparent') {
@@ -696,7 +769,12 @@ class VideoExporter {
         }))
       : caption.words;
 
-    const hasWordTiming = !isTextLayer && exportWords.length > 0 && caption.animation !== 'none' &&
+    const suppressKineticWordTiming = Boolean(
+      caption.kineticRole === 'supporting' ||
+      caption.animation === 'soft_fade' ||
+      caption.templateId === 'KINETIC_DUAL_LAYER_REFERENCE_V1'
+    );
+    const hasWordTiming = !isTextLayer && !suppressKineticWordTiming && exportWords.length > 0 && caption.animation !== 'none' &&
       (caption.animation === 'karaoke' || caption.animation === 'pop' || caption.animation === 'bounce' || Boolean(caption.highlightColor) || Boolean(caption.highlightStyle));
     const outlineActive = caption.hasOutline !== false && Number(caption.strokeWidth || 0) > 0 && caption.strokeColor && caption.strokeColor !== 'transparent';
     const shadowActive = caption.hasShadow !== false && Number(caption.shadowBlur || 0) > 0;

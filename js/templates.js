@@ -617,6 +617,38 @@ const CAPTION_TEMPLATES = [
 ];
 
 const STYLE_BROWSER_PRESETS = [
+  // Flagship Reusable Dual-Layer Preset (Reference Match V1)
+  {
+    id: 'KINETIC_DUAL_LAYER_REFERENCE_V1',
+    name: 'Kinetic Dual-Layer — Reference Match',
+    category: 'Creators',
+    presetVersion: '1.0.0',
+    isKineticDualLayer: true,
+    desc: 'Light italic supporting speech + bold multi-color kinetic emphasis + display number callouts',
+    previewHtml: '<div style="display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.05;"><span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:300;font-style:italic;font-size:10px;color:#F2F0F0;opacity:0.9;">being a</span><span style="font-family:\'Poppins\',sans-serif;font-weight:900;font-size:14px;color:#873ED7;text-shadow:0 2px 6px rgba(0,0,0,0.85);">LUXURY AGENT</span><span style="font-family:\'Poppins\',sans-serif;font-weight:900;font-size:15px;color:#F6B837;text-shadow:0 2px 8px rgba(0,0,0,0.9);">$1M</span></div>',
+    style: {
+      templateId: 'KINETIC_DUAL_LAYER_REFERENCE_V1',
+      presetVersion: '1.0.0',
+      fontFamily: "'Plus Jakarta Sans', 'Inter', 'Noto Sans Telugu', sans-serif",
+      fontSize: 28,
+      fontWeight: '300',
+      fontStyle: 'italic',
+      textAlign: 'center',
+      color: '#F2F0F0',
+      highlightColor: '#5DC3D9',
+      highlightStyle: 'color',
+      hasOutline: false,
+      strokeWidth: 0,
+      hasShadow: true,
+      shadowBlur: 10,
+      shadowColor: 'rgba(0,0,0,0.68)',
+      shadowY: 2,
+      hasGlow: false,
+      hasBubble: false,
+      animation: 'soft_fade',
+      exitAnimation: 'soft_fade'
+    }
+  },
   // Creators
   {
     id: 'preset_aurora',
@@ -1188,6 +1220,10 @@ class TemplateManager {
 
   getCleanDefaultTemplate() {
     return CLEAN_DEFAULT_TEMPLATE;
+  }
+
+  getKineticDualLayerPreset() {
+    return this.getTemplateById('KINETIC_DUAL_LAYER_REFERENCE_V1');
   }
 
   getTemplateById(id) {
