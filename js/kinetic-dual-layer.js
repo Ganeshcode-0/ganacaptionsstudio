@@ -62,18 +62,18 @@
       fontFamily: "'Poppins', 'Montserrat', 'Noto Sans Telugu', sans-serif",
       fontWeight: '900',
       fontStyle: 'normal',
-      singleWordSize1080: 132,
-      twoWordSize1080: 104,
-      phraseSize1080: 84,
-      previewFontSize: 84,
-      maxFrameWidthRatio: 0.86,
+      singleWordSize1080: 148,
+      twoWordSize1080: 108,
+      phraseSize1080: 88,
+      previewFontSize: 96,
+      maxFrameWidthRatio: 0.88,
       maxLines: 2,
       hasBackgroundBox: false,
-      hasOutline: true,
-      strokeColor: 'rgba(8,10,16,0.88)',
-      strokeWidth: 2,
+      hasOutline: false,
+      strokeColor: 'rgba(0,0,0,0)',
+      strokeWidth: 0,
       hasShadow: true,
-      shadowColor: 'rgba(0,0,0,0.82)',
+      shadowColor: 'rgba(0,0,0,0.52)',
       shadowBlur: 18,
       shadowY: 4,
       animations: ['pop_entrance', 'horizontal_reveal'],
@@ -86,18 +86,18 @@
       fontFamily: "'Poppins', 'Montserrat', 'Noto Sans Telugu', sans-serif",
       fontWeight: '900',
       fontStyle: 'normal',
-      displaySize1080: 164,
+      displaySize1080: 172,
       kickerSize1080: 34,
       kickerFontWeight: '700',
-      previewFontSize: 106,
-      maxFrameWidthRatio: 0.86,
+      previewFontSize: 112,
+      maxFrameWidthRatio: 0.88,
       maxLines: 2,
       hasBackgroundBox: false,
-      hasOutline: true,
-      strokeColor: 'rgba(8,10,16,0.9)',
-      strokeWidth: 2,
+      hasOutline: false,
+      strokeColor: 'rgba(0,0,0,0)',
+      strokeWidth: 0,
       hasShadow: true,
-      shadowColor: 'rgba(0,0,0,0.86)',
+      shadowColor: 'rgba(0,0,0,0.56)',
       shadowBlur: 22,
       shadowY: 5,
       animation: 'display_callout',
@@ -533,19 +533,19 @@
     const wordLen = cleanToken(text).length;
     const isShortPunch = wordLen <= 6 || role === 'callout';
 
-    // Editorial alternating candidate anchors across Upper (25%), UpperMiddle (37%), Center (50%), LowerMiddle (62%)
+    // Editorial alternating candidate anchors across Upper Crown/Behind-Head (21–28%), UpperMiddle (30%), Center (50%)
     const cyclePool = isShortPunch
       ? [
-          { y: 26, zoneName: 'upper' },
-          { y: 50, zoneName: 'center' },
-          { y: 36, zoneName: 'upperMiddle' },
-          { y: 24, zoneName: 'upper' }
+          { y: 22, zoneName: 'upper' },
+          { y: 27, zoneName: 'upper' },
+          { y: 20, zoneName: 'upper' },
+          { y: 50, zoneName: 'center' }
         ]
       : [
-          { y: 36, zoneName: 'upperMiddle' },
-          { y: 52, zoneName: 'center' },
-          { y: 26, zoneName: 'upper' },
-          { y: 60, zoneName: 'lowerMiddle' }
+          { y: 23, zoneName: 'upper' },
+          { y: 28, zoneName: 'upperMiddle' },
+          { y: 50, zoneName: 'center' },
+          { y: 21, zoneName: 'upper' }
         ];
 
     const rotated = cyclePool.slice(index % cyclePool.length).concat(cyclePool.slice(0, index % cyclePool.length));
@@ -938,8 +938,8 @@
       empCounter++;
 
       const previewFontSize = isCallout
-        ? 106
-        : (tag.spanLength >= 2 ? 64 : 84);
+        ? 124
+        : (tag.spanLength >= 2 ? 84 : 108);
 
       const overlayItem = {
         id: `kdl_${isCallout ? 'cal' : 'emp'}_${empCounter}`,
@@ -960,7 +960,7 @@
         words: spanWords.map(w => ({ ...w })),
         x: pos.x,
         y: pos.y,
-        widthPct: 86,
+        widthPct: 88,
         scale: 1.0,
         rotation: 0,
         opacity: 1.0,
@@ -970,11 +970,11 @@
         fontWeight: baseLayerStyle.fontWeight,
         fontStyle: baseLayerStyle.fontStyle,
         textAlign: 'center',
-        lineHeight: 1.04,
+        lineHeight: 0.98,
         color: tag.color,
-        hasOutline: true,
+        hasOutline: false,
         strokeColor: baseLayerStyle.strokeColor,
-        strokeWidth: baseLayerStyle.strokeWidth,
+        strokeWidth: 0,
         hasShadow: true,
         shadowColor: baseLayerStyle.shadowColor,
         shadowBlur: baseLayerStyle.shadowBlur,
@@ -1093,9 +1093,9 @@
       next.fontStyle = 'normal';
       next.color = next.color && next.color !== '#F2F0F0' ? next.color : REFERENCE_PALETTE.CYAN;
       next.opacity = 1;
-      next.hasOutline = true;
+      next.hasOutline = false;
       next.strokeColor = e.strokeColor;
-      next.strokeWidth = e.strokeWidth;
+      next.strokeWidth = 0;
       next.behindPerson = true;
       next.animation = 'pop_entrance';
     } else {
@@ -1107,9 +1107,9 @@
       next.fontStyle = 'normal';
       next.color = next.color && next.color !== '#F2F0F0' ? next.color : REFERENCE_PALETTE.GOLD;
       next.opacity = 1;
-      next.hasOutline = true;
+      next.hasOutline = false;
       next.strokeColor = c.strokeColor;
-      next.strokeWidth = c.strokeWidth;
+      next.strokeWidth = 0;
       next.behindPerson = true;
       next.animation = 'display_callout';
     }

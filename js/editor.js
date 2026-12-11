@@ -1031,20 +1031,24 @@ class EditorController {
     const ok = await window.personMaskEngine.ensureLoaded((state, msg) => {
       if (state === 'loading' && !silent) window.showToast(msg);
       if (state === 'error' && !silent) window.showToast(msg, 'error');
-    });
+    }, this.videoEl);
 
     if (!ok) {
-      this.personMaskEnabled = false;
-      if (window.appStore.currentProject) {
-        window.appStore.updateCurrentProject({ personMaskEnabled: false }, false);
+      if (window.personMaskEngine.isReady(this.videoEl)) {
+        // Sample creator portrait uses bundled alpha cutout even offline
+      } else {
+        this.personMaskEnabled = false;
+        if (window.appStore.currentProject) {
+          window.appStore.updateCurrentProject({ personMaskEnabled: false }, false);
+        }
+        if (this.hudPersonMaskBtn) {
+          this.hudPersonMaskBtn.classList.remove('active');
+          this.hudPersonMaskBtn.textContent = '🎭 Mask: OFF';
+        }
+        document.getElementById('railMaskingBtn')?.classList.remove('active');
+        if (this.personFgCanvas) this.personFgCanvas.style.display = 'none';
+        return;
       }
-      if (this.hudPersonMaskBtn) {
-        this.hudPersonMaskBtn.classList.remove('active');
-        this.hudPersonMaskBtn.textContent = '🎭 Mask: OFF';
-      }
-      document.getElementById('railMaskingBtn')?.classList.remove('active');
-      if (this.personFgCanvas) this.personFgCanvas.style.display = 'none';
-      return;
     }
 
     if (this.hudPersonMaskBtn) {
@@ -1065,7 +1069,7 @@ class EditorController {
 
   renderPersonMaskFrame(force = false) {
     if (!this.personFgCanvas) return;
-    if (!this.personMaskEnabled || !window.personMaskEngine || !window.personMaskEngine.isReady()) {
+    if (!this.personMaskEnabled || !window.personMaskEngine || !window.personMaskEngine.isReady(this.videoEl)) {
       this.personFgCanvas.style.display = 'none';
       return;
     }

@@ -716,11 +716,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     project.activeStylePresetId = 'KINETIC_DUAL_LAYER_REFERENCE_V1';
+    project.personMaskEnabled = true;
     project.alignedWords = existingWords;
     project.captions = built.captions;
     project.textLayers = [...nonKineticTextLayers, ...built.emphasisOverlays].sort((a, b) => a.start - b.start);
+    if (window.editorController && typeof window.editorController.setPersonMask === 'function') {
+      window.editorController.setPersonMask(true, true);
+    }
     return built;
   }
+  window.applyKineticDualLayerToProject = applyKineticDualLayerToProject;
 
   function applyTemplateStyleToProject(tpl, mode = 'auto') {
     const project = window.appStore.currentProject;
@@ -728,8 +733,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (tpl.id === 'KINETIC_DUAL_LAYER_REFERENCE_V1' && mode !== 'selected') {
       project.activeStylePresetId = 'KINETIC_DUAL_LAYER_REFERENCE_V1';
+      project.personMaskEnabled = true;
+      window.editorController?.setPersonMask?.(true, true);
       if (!project.captions || project.captions.length === 0) {
-        window.appStore.updateCurrentProject({ activeStylePresetId: 'KINETIC_DUAL_LAYER_REFERENCE_V1' });
+        window.appStore.updateCurrentProject({
+          activeStylePresetId: 'KINETIC_DUAL_LAYER_REFERENCE_V1',
+          personMaskEnabled: true
+        });
         renderSidebarTemplates(activeTemplateCategory);
         window.showToast('Armed "Kinetic Dual-Layer — Reference Match" for this project ✨');
         return;
@@ -737,6 +747,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       const built = applyKineticDualLayerToProject(project);
       window.appStore.updateCurrentProject({
         activeStylePresetId: project.activeStylePresetId,
+        personMaskEnabled: true,
         alignedWords: project.alignedWords,
         captions: project.captions,
         textLayers: project.textLayers,
@@ -874,7 +885,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     templates.forEach(tpl => {
       const card = document.createElement('div');
       const isActiveTpl = activeTplId && tpl.id === activeTplId;
-      card.className = `studio-template-card ${isActiveTpl ? 'selected' : ''}`;
+      const isPortraitDepth = !!tpl.isKineticDualLayer;
+      card.className = `studio-template-card ${isActiveTpl ? 'selected' : ''} ${isPortraitDepth ? 'is-portrait-card' : ''}`;
 
       const s = tpl.style || {};
       const isCustom = tpl.category === 'Custom';
@@ -984,7 +996,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           </div>
         </div>
 
-        <div class="studio-template-preview-canvas">
+        <div class="studio-template-preview-canvas ${isPortraitDepth ? 'is-portrait-depth' : ''}">
           ${previewHtml}
         </div>
 

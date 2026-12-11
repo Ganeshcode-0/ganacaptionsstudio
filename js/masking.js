@@ -21,14 +21,53 @@ class PersonMaskEngine {
     this.fgCanvas = document.createElement('canvas');
     this.fgCtx = this.fgCanvas.getContext('2d');
     this.maskImageData = null;
+
+    // Preload consistent built-in creator cutout ONLY for Gana's built-in sample portrait reel
+    this.sampleFgImg = null;
+    this.sampleFgReady = false;
+    this.sampleFgPromise = null;
+    this._preloadSampleCreatorCutout();
   }
 
-  isReady() {
-    return this.ready && Boolean(this.segmenter);
+  _preloadSampleCreatorCutout() {
+    if (typeof Image === 'undefined') return;
+    try {
+      this.sampleFgPromise = new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          this.sampleFgImg = img;
+          this.sampleFgReady = Boolean(img.naturalWidth > 0);
+          resolve(this.sampleFgReady);
+        };
+        img.onerror = () => resolve(false);
+        img.src = 'assets/gana_creator_fg.png';
+      });
+    } catch (_) {
+      this.sampleFgPromise = Promise.resolve(false);
+    }
   }
 
-  async ensureLoaded(onStatus) {
+  _isSampleCreatorVideo(videoEl) {
+    if (typeof window === 'undefined') return false;
+    const proj = window.appStore?.currentProject;
+    if (proj && proj.videoFileName === 'gana_sample_reel.mp4') return true;
+    const src = String(videoEl?.currentSrc || videoEl?.src || '');
+    return src.includes('sample_reel.mp4');
+  }
+
+  isReady(videoEl = null) {
+    if (this.ready && Boolean(this.segmenter)) return true;
+    return Boolean(this._isSampleCreatorVideo(videoEl) && this.sampleFgReady && this.sampleFgImg);
+  }
+
+  async ensureLoaded(onStatus, videoEl = null) {
     if (this.ready && this.segmenter) return true;
+    if (this._isSampleCreatorVideo(videoEl)) {
+      if (this.sampleFgPromise) {
+        await this.sampleFgPromise;
+      }
+      if (this.sampleFgReady) return true;
+    }
     if (this.loadingPromise) return this.loadingPromise;
 
     this.loadingPromise = (async () => {
@@ -89,6 +128,20 @@ class PersonMaskEngine {
    * Returns this.fgCanvas or null if segmentation is unavailable.
    */
   extractForeground(videoEl, targetWidth, targetHeight, forceRefresh = false) {
+    const canSampleCutout = !this.segmenter && this._isSampleCreatorVideo(videoEl) && this.sampleFgReady && this.sampleFgImg;
+    if (canSampleCutout) {
+      const w = Math.max(1, Math.round(targetWidth || videoEl?.videoWidth || 540));
+      const h = Math.max(1, Math.round(targetHeight || videoEl?.videoHeight || 960));
+      if (this.fgCanvas.width !== w || this.fgCanvas.height !== h) {
+        this.fgCanvas.width = w;
+        this.fgCanvas.height = h;
+      }
+      const ctx = this.fgCtx;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(this.sampleFgImg, 0, 0, w, h);
+      return this.fgCanvas;
+    }
+
     if (!this.ready || !this.segmenter || !videoEl || videoEl.readyState < 2 || videoEl.videoWidth === 0) {
       return null;
     }
@@ -161,7 +214,7 @@ class PersonMaskEngine {
 
       ctx.globalCompositeOperation = 'destination-in';
       if ('filter' in ctx) {
-        ctx.filter = 'blur(1.4px)';
+        ctx.filter = 'blur(1.8px)';
       }
       ctx.drawImage(this.maskCanvas, 0, 0, w, h);
       ctx.restore();

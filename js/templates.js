@@ -624,8 +624,8 @@ const STYLE_BROWSER_PRESETS = [
     category: 'Creators',
     presetVersion: '1.0.0',
     isKineticDualLayer: true,
-    desc: 'Light italic supporting speech + bold multi-color kinetic emphasis + display number callouts',
-    previewHtml: '<div style="display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.05;"><span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:300;font-style:italic;font-size:10px;color:#F2F0F0;opacity:0.9;">being a</span><span style="font-family:\'Poppins\',sans-serif;font-weight:900;font-size:14px;color:#873ED7;text-shadow:0 2px 6px rgba(0,0,0,0.85);">LUXURY AGENT</span><span style="font-family:\'Poppins\',sans-serif;font-weight:900;font-size:15px;color:#F6B837;text-shadow:0 2px 8px rgba(0,0,0,0.9);">$1M</span></div>',
+    desc: 'Consistent creator depth style: bold accent word behind speaker + italic supporting phrase in front',
+    previewHtml: '<div class="kinetic-portrait-depth-card"><img class="kpd-bg" src="assets/gana_creator_portrait.jpg" alt="Creator portrait"><span class="kpd-behind-word">$1M</span><img class="kpd-fg" src="assets/gana_creator_fg.png" alt="Foreground speaker cutout"><span class="kpd-front-sub">being a</span></div>',
     style: {
       templateId: 'KINETIC_DUAL_LAYER_REFERENCE_V1',
       presetVersion: '1.0.0',

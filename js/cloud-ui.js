@@ -167,6 +167,23 @@
     };
     const [leadWord, keyWord] = phrases[scriptSample] || phrases.english;
 
+    if (tpl.isKineticDualLayer) {
+      const depthWords = {
+        english: ['being a', '$1M'],
+        telugu: ['మీ వీడియో', 'వైరల్'],
+        tenglish: ['ee video', 'VIRAL']
+      };
+      const [frontSub, behindWord] = depthWords[scriptSample] || depthWords.english;
+      return `
+        <div class="kinetic-portrait-depth-card">
+          <img class="kpd-bg" src="assets/gana_creator_portrait.jpg" alt="Gana Creator Portrait" loading="lazy" />
+          <span class="kpd-behind-word">${escapeText(behindWord)}</span>
+          <img class="kpd-fg" src="assets/gana_creator_fg.png" alt="" aria-hidden="true" loading="lazy" />
+          <span class="kpd-front-sub">${escapeText(frontSub)}</span>
+        </div>
+      `;
+    }
+
     if (scriptSample === 'english' && tpl.previewHtml) {
       return tpl.previewHtml;
     }
@@ -224,7 +241,8 @@
     templates.forEach((tpl) => {
       const card = document.createElement('div');
       const isSelected = tpl.id === selectedStarterTemplateId;
-      card.className = `landing-swatch-card ${isSelected ? 'selected' : ''}`;
+      const isPortrait = !!tpl.isKineticDualLayer;
+      card.className = `landing-swatch-card ${isSelected ? 'selected' : ''} ${isPortrait ? 'is-portrait-depth' : ''}`;
       card.dataset.landingTplId = tpl.id;
       const catLabel = tpl.browserCategory || tpl.category || 'Creator';
 
@@ -263,19 +281,76 @@
 
       const tplObj = window.templateManager?.getTemplateById(starterTplId || 'clean_default');
       const baseStyle = tplObj?.style || {};
+      const isKineticStarter = tplObj?.id === 'KINETIC_DUAL_LAYER_REFERENCE_V1';
 
-      const sampleCaptions = [
+      const sampleCaptions = isKineticStarter ? [
         {
           id: 'cap_sample_1',
           start: 0.2,
-          end: 2.8,
+          end: 2.6,
+          text: 'Being a luxury agent is not about $300K',
+          textEnglish: 'Being a luxury agent is not about $300K',
+          words: [
+            { text: 'Being', start: 0.2, end: 0.5 },
+            { text: 'a', start: 0.52, end: 0.65 },
+            { text: 'luxury', start: 0.68, end: 1.15 },
+            { text: 'agent', start: 1.18, end: 1.55 },
+            { text: 'is', start: 1.58, end: 1.72 },
+            { text: 'not', start: 1.75, end: 2.0 },
+            { text: 'about', start: 2.02, end: 2.25 },
+            { text: '$300K', start: 2.28, end: 2.6 }
+          ],
+          x: 50,
+          y: 62
+        },
+        {
+          id: 'cap_sample_2',
+          start: 2.8,
+          end: 5.2,
+          text: 'Strategic exposure is what sells homes fast',
+          textEnglish: 'Strategic exposure is what sells homes fast',
+          words: [
+            { text: 'Strategic', start: 2.8, end: 3.35 },
+            { text: 'exposure', start: 3.38, end: 3.9 },
+            { text: 'is', start: 3.92, end: 4.08 },
+            { text: 'what', start: 4.1, end: 4.3 },
+            { text: 'sells', start: 4.32, end: 4.65 },
+            { text: 'homes', start: 4.68, end: 4.95 },
+            { text: 'fast', start: 4.98, end: 5.2 }
+          ],
+          x: 50,
+          y: 62
+        },
+        {
+          id: 'cap_sample_3',
+          start: 5.4,
+          end: 7.8,
+          text: 'Now take that step for $1M growth',
+          textEnglish: 'Now take that step for $1M growth',
+          words: [
+            { text: 'Now', start: 5.4, end: 5.65 },
+            { text: 'take', start: 5.68, end: 5.95 },
+            { text: 'that', start: 5.98, end: 6.2 },
+            { text: 'step', start: 6.22, end: 6.6 },
+            { text: 'for', start: 6.62, end: 6.82 },
+            { text: '$1M', start: 6.85, end: 7.35 },
+            { text: 'growth', start: 7.38, end: 7.8 }
+          ],
+          x: 50,
+          y: 62
+        }
+      ] : [
+        {
+          id: 'cap_sample_1',
+          start: 0.2,
+          end: 2.6,
           text: 'నమస్కారం క్రియేటర్స్',
           textTelugu: 'నమస్కారం క్రియేటర్స్',
           textTenglish: 'Namaskaram Creators',
           textEnglish: 'Hello Creators',
           words: [
-            { text: 'నమస్కారం', textTenglish: 'Namaskaram', start: 0.2, end: 1.4 },
-            { text: 'క్రియేటర్స్', textTenglish: 'Creators', start: 1.45, end: 2.8 }
+            { text: 'నమస్కారం', textTenglish: 'Namaskaram', start: 0.2, end: 1.3 },
+            { text: 'క్రియేటర్స్', textTenglish: 'Creators', start: 1.35, end: 2.6 }
           ],
           x: 50,
           y: 80,
@@ -283,17 +358,17 @@
         },
         {
           id: 'cap_sample_2',
-          start: 3.0,
-          end: 6.2,
+          start: 2.8,
+          end: 5.4,
           text: 'మీ రీల్స్ ని నెక్స్ట్ లెవెల్ కి తీసుకెళ్ళండి',
           textTelugu: 'మీ రీల్స్ ని నెక్స్ట్ లెవెల్ కి తీసుకెళ్ళండి',
           textTenglish: 'Mee reels ni next level ki teesukellandi',
           textEnglish: 'Take your reels to the next level',
           words: [
-            { text: 'మీ', textTenglish: 'Mee', start: 3.0, end: 3.5 },
-            { text: 'రీల్స్', textTenglish: 'reels', start: 3.55, end: 4.3 },
-            { text: 'నెక్స్ట్', textTenglish: 'next', start: 4.35, end: 5.2 },
-            { text: 'లెవెల్', textTenglish: 'level', start: 5.25, end: 6.2 }
+            { text: 'మీ', textTenglish: 'Mee', start: 2.8, end: 3.3 },
+            { text: 'రీల్స్', textTenglish: 'reels', start: 3.35, end: 4.0 },
+            { text: 'నెక్స్ట్', textTenglish: 'next', start: 4.05, end: 4.7 },
+            { text: 'లెవెల్', textTenglish: 'level', start: 4.75, end: 5.4 }
           ],
           x: 50,
           y: 80,
@@ -301,16 +376,16 @@
         },
         {
           id: 'cap_sample_3',
-          start: 6.4,
-          end: 9.5,
+          start: 5.6,
+          end: 7.8,
           text: 'తెలుగు టెంగ్లిష్ లో ఫాస్ట్ ఎడిటింగ్',
           textTelugu: 'తెలుగు టెంగ్లిష్ లో ఫాస్ట్ ఎడిటింగ్',
           textTenglish: 'Telugu Tenglish lo fast editing',
           textEnglish: 'Fast editing in Telugu & Tenglish',
           words: [
-            { text: 'తెలుగు', textTenglish: 'Telugu', start: 6.4, end: 7.4 },
-            { text: 'ఫాస్ట్', textTenglish: 'fast', start: 7.45, end: 8.4 },
-            { text: 'ఎడిటింగ్', textTenglish: 'editing', start: 8.45, end: 9.5 }
+            { text: 'తెలుగు', textTenglish: 'Telugu', start: 5.6, end: 6.3 },
+            { text: 'ఫాస్ట్', textTenglish: 'fast', start: 6.35, end: 7.05 },
+            { text: 'ఎడిటింగ్', textTenglish: 'editing', start: 7.1, end: 7.8 }
           ],
           x: 50,
           y: 80,
@@ -319,20 +394,39 @@
       ];
 
       const project = await window.appStore.createProject({
-        title: 'Sample Reel — Telugu + Tenglish',
+        title: isKineticStarter ? 'Sample Reel — Kinetic Depth' : 'Sample Reel — Telugu + Tenglish',
         aspectRatio: '9:16',
-        language: 'telugu',
-        scriptMode: 'tenglish',
+        language: isKineticStarter ? 'english' : 'telugu',
+        scriptMode: isKineticStarter ? 'english' : 'tenglish',
         videoFile: sampleFile,
         videoSrc: videoUrl,
-        duration: 10.0,
+        duration: 8.0,
+        activeStylePresetId: tplObj?.id || 'clean_default',
+        personMaskEnabled: isKineticStarter,
         captions: sampleCaptions
       });
+
+      if (isKineticStarter && typeof window.applyKineticDualLayerToProject === 'function') {
+        const built = window.applyKineticDualLayerToProject(project);
+        await window.appStore.updateCurrentProject({
+          activeStylePresetId: project.activeStylePresetId,
+          personMaskEnabled: true,
+          alignedWords: project.alignedWords,
+          captions: project.captions,
+          textLayers: project.textLayers,
+          captionTracks: project.captionTracks
+        });
+        if (built) {
+          window.showToast?.(`Loaded Kinetic Depth sample (${built.captions.length} supporting + ${built.emphasisOverlays.length} behind-person layers) ▶`, 'success');
+        }
+      }
 
       window.switchView?.('editor');
       window.editorController?.loadProject(project);
       window.timelineController?.render();
-      window.showToast?.(`Loaded Sample Reel with "${tplObj?.name || 'Clean Default'}"! ▶`, 'success');
+      if (!isKineticStarter) {
+        window.showToast?.(`Loaded Sample Reel with "${tplObj?.name || 'Clean Default'}"! ▶`, 'success');
+      }
     } catch (err) {
       window.showToast?.(`Could not load sample reel: ${err.message}`, 'error');
     }

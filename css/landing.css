@@ -1069,6 +1069,7 @@
   position: absolute;
   top: 7px;
   right: 7px;
+  z-index: 6;
   font-size: 0.62rem;
   font-weight: 800;
   padding: 2px 7px;
@@ -1076,6 +1077,36 @@
   background: rgba(0, 0, 0, 0.55);
   color: #cbd5e1;
   border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.landing-swatch-card.is-portrait-depth .landing-swatch-stage {
+  padding: 0;
+  background: radial-gradient(circle at 50% 35%, #2a2119 0%, #10131e 100%);
+}
+
+.landing-swatch-card.is-portrait-depth .kinetic-portrait-depth-card {
+  width: 116px;
+  height: 112px;
+  aspect-ratio: auto;
+  max-height: 112px;
+  border-radius: 9px;
+  margin: 0 auto;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+}
+
+.landing-swatch-card.is-portrait-depth .kpd-bg,
+.landing-swatch-card.is-portrait-depth .kpd-fg {
+  object-position: 50% 8%;
+}
+
+.landing-swatch-card.is-portrait-depth .kpd-behind-word {
+  font-size: 27px;
+  top: 32%;
+}
+
+.landing-swatch-card.is-portrait-depth .kpd-front-sub {
+  font-size: 11px;
+  top: 78%;
 }
 
 .landing-swatch-meta {

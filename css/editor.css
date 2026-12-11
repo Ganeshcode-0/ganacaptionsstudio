@@ -2810,6 +2810,97 @@ body.in-studio .inspector-accordion summary {
   color: #34d399;
 }
 
+.person-foreground-canvas {
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.48));
+}
+
+.kinetic-portrait-depth-card {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 196px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #1a1816;
+  isolation: isolate;
+}
+
+.kinetic-portrait-depth-card .kpd-bg,
+.kinetic-portrait-depth-card .kpd-fg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  pointer-events: none;
+}
+
+.kinetic-portrait-depth-card .kpd-bg {
+  z-index: 1;
+}
+
+.kinetic-portrait-depth-card .kpd-behind-word {
+  position: absolute;
+  left: 50%;
+  top: 29%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  font-family: 'Poppins', 'Montserrat', sans-serif;
+  font-weight: 900;
+  font-size: 38px;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  color: #F6B837;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.kinetic-portrait-depth-card .kpd-fg {
+  z-index: 3;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.52));
+}
+
+.studio-template-preview-canvas.is-portrait-depth {
+  padding: 0;
+  background: radial-gradient(circle at 50% 35%, #241d17 0%, #090b12 100%);
+}
+
+.studio-template-preview-canvas.is-portrait-depth .kinetic-portrait-depth-card {
+  width: 118px;
+  max-height: 204px;
+  margin: 6px auto;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+
+.studio-template-preview-canvas.is-portrait-depth .kpd-behind-word {
+  font-size: 30px;
+  top: 26%;
+}
+
+.studio-template-preview-canvas.is-portrait-depth .kpd-front-sub {
+  font-size: 12px;
+  top: 68%;
+}
+
+.kinetic-portrait-depth-card .kpd-front-sub {
+  position: absolute;
+  left: 50%;
+  top: 66%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  font-weight: 300;
+  font-style: italic;
+  font-size: 13px;
+  color: #F2F0F0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .kinetic-callout-kicker {
   font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif;
   font-size: 0.28em;

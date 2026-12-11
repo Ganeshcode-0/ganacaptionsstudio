@@ -407,14 +407,20 @@ class VideoExporter {
         this.renderLayerToCanvas(ctx, entry, curTime, project.scriptMode, width, height);
       });
 
-      // 4. Draw person cutout over behind layers if Subject Masking is active
-      if (hasRealVideo && project.personMaskEnabled && window.personMaskEngine && window.personMaskEngine.isReady()) {
+      // 4. Draw person cutout over behind layers with soft silhouette contact shadow if Subject Masking is active
+      if (hasRealVideo && project.personMaskEnabled && window.personMaskEngine && window.personMaskEngine.isReady(video)) {
         const vw = video.videoWidth || width;
         const vh = video.videoHeight || height;
         const fgCanvas = window.personMaskEngine.extractForeground(video, vw, vh);
         if (fgCanvas) {
           const { dx, dy, dWidth, dHeight } = this.computeVideoPlacement(vw, vh, width, height);
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.48)';
+          ctx.shadowBlur = Math.round(16 * (width / 720));
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = Math.round(4 * (width / 720));
           ctx.drawImage(fgCanvas, dx, dy, dWidth, dHeight);
+          ctx.restore();
         }
       }
 

@@ -370,6 +370,68 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     page.click("#workspaceBtnCaptions")
     page.wait_for_selector("#workspaceCaptionStudio", state="visible")
 
+    # 11. Verify Consistent Creator Portrait Depth Compositing via Landing -> Try Sample Reel
+    if not channel:
+        scratch_dir = Path(r"C:\Users\mogil\.gemini\antigravity\brain\3b7cee40-ab12-4616-b5e0-68f41c290357\scratch")
+        page.goto(base_url, wait_until="networkidle")
+        page.wait_for_selector('.landing-swatch-card[data-landing-tpl-id="KINETIC_DUAL_LAYER_REFERENCE_V1"]', state="visible")
+        kinetic_card = page.locator('.landing-swatch-card[data-landing-tpl-id="KINETIC_DUAL_LAYER_REFERENCE_V1"]')
+        kinetic_card.scroll_into_view_if_needed()
+        page.wait_for_function("""() => {
+          const imgs = Array.from(document.querySelectorAll('.landing-swatch-card[data-landing-tpl-id="KINETIC_DUAL_LAYER_REFERENCE_V1"] img'));
+          return imgs.length === 2 && imgs.every(img => img.complete && img.naturalWidth > 0);
+        }""")
+        page.screenshot(path=str(scratch_dir / "landing_templates_portrait.png"), full_page=False)
+
+        kinetic_card.click()
+        page.click("#landingTrySampleBtn")
+        page.wait_for_selector("#viewEditor", state="visible", timeout=15000)
+        page.wait_for_function("() => !!window.appStore?.currentProject && document.querySelector('#mainVideoPlayer')?.readyState >= 2", timeout=15000)
+        page.wait_for_function("() => window.appStore?.currentProject?.personMaskEnabled === true && window.personMaskEngine?.isReady(document.querySelector('#mainVideoPlayer'))", timeout=15000)
+
+        page.evaluate("() => { window.editorController.seek(0.85); window.editorController.renderCaptionOverlay(); window.editorController.renderPersonMaskFrame(); }")
+        page.wait_for_function("""() => {
+          const c = document.getElementById('personForegroundCanvas');
+          if (!c || getComputedStyle(c).display === 'none' || !c.width) return false;
+          const d = c.getContext('2d').getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data;
+          return d[3] > 180;
+        }""", timeout=10000)
+        depth_state = page.evaluate("""() => ({
+          behind: document.getElementById('captionOverlayLayer')?.innerText || '',
+          front: document.getElementById('captionFrontOverlayLayer')?.innerText || '',
+          maskDisplay: getComputedStyle(document.getElementById('personForegroundCanvas')).display
+        })""")
+        assert "LUXURY AGENT" in depth_state["behind"], f"Expected behind-person emphasis in depth layer, got: {depth_state}"
+        assert "BEING" in depth_state["front"].upper() or "Being" in depth_state["front"], f"Expected supporting speech in front layer, got: {depth_state}"
+        page.screenshot(path=str(scratch_dir / "studio_creator_behind_person.png"), full_page=False)
+
+        page.click('.sidebar-tab-btn[data-tab="tabTemplates"]')
+        page.wait_for_selector('#tabTemplates .studio-template-card.is-portrait-card', state="visible")
+        page.wait_for_function("""() => {
+          const imgs = Array.from(document.querySelectorAll('#tabTemplates .studio-template-card.is-portrait-card img'));
+          return imgs.length === 2 && imgs.every(img => img.complete && img.naturalWidth > 0);
+        }""")
+        page.locator('#tabTemplates .studio-template-card.is-portrait-card').scroll_into_view_if_needed()
+        page.screenshot(path=str(scratch_dir / "studio_templates_portrait.png"), full_page=False)
+        page.click('.sidebar-tab-btn[data-tab="tabCaptions"]')
+
+        page.evaluate("() => window.editorController.seek(0.1)")
+        page.click("#testBurnIn5sBtn")
+        page.wait_for_selector("#exportDownloadBtn", state="visible", timeout=35000)
+        with page.expect_download() as cdl_info:
+            page.click("#exportDownloadBtn")
+        c_webm = scratch_dir / "creator_behind_demo.webm"
+        c_mp4 = scratch_dir / "creator_behind_demo.mp4"
+        cdl_info.value.save_as(str(c_webm))
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", str(c_webm), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", str(c_mp4)],
+            capture_output=True, check=True
+        )
+        assert c_mp4.exists() and c_mp4.stat().st_size > 15000, "Rendered creator behind-person MP4 missing"
+        subprocess.run(["ffmpeg", "-y", "-ss", "0.75", "-i", str(c_mp4), "-frames:v", "1", str(scratch_dir / "creator_behind_frame.png")], capture_output=True, check=True)
+        subprocess.run(["ffmpeg", "-y", "-ss", "1.85", "-i", str(c_mp4), "-frames:v", "1", str(scratch_dir / "creator_behind_callout_frame.png")], capture_output=True, check=True)
+        page.click("#closeExportModalBtn")
+
     assert not page_errors, f"{browser_name} page errors: {page_errors}"
     assert not console_errors, f"{browser_name} console errors: {console_errors}"
     assert not bad_responses, f"{browser_name} unexpected HTTP responses: {bad_responses}"
