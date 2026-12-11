@@ -120,6 +120,59 @@ class LocalDatabase {
     if (aud) await this.saveAudioBlob(targetProjectId, aud);
     return { copiedVideo: Boolean(vid), copiedAudio: Boolean(aud) };
   }
+
+  async saveVideoHandle(projectId, handle) {
+    if (!projectId || !handle) return false;
+    await this.readyPromise;
+    if (!this.db || !this.db.objectStoreNames?.contains?.('projects')) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = this.db.transaction('projects', 'readwrite');
+        tx.objectStore('projects').put({ id: `handle:${projectId}`, handle, updatedAt: Date.now() });
+        tx.oncomplete = () => resolve(true);
+        tx.onabort = () => resolve(false);
+        tx.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
+
+  async getVideoHandle(projectId) {
+    if (!projectId) return null;
+    await this.readyPromise;
+    if (!this.db || !this.db.objectStoreNames?.contains?.('projects')) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = this.db.transaction('projects', 'readonly');
+        const req = tx.objectStore('projects').get(`handle:${projectId}`);
+        let handle = null;
+        req.onsuccess = (e) => {
+          handle = e?.target?.result?.handle || null;
+        };
+        tx.oncomplete = () => resolve(handle);
+        tx.onerror = () => resolve(null);
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  async deleteVideoHandle(projectId) {
+    if (!projectId) return true;
+    await this.readyPromise;
+    if (!this.db || !this.db.objectStoreNames?.contains?.('projects')) return true;
+    return new Promise((resolve) => {
+      try {
+        const tx = this.db.transaction('projects', 'readwrite');
+        tx.objectStore('projects').delete(`handle:${projectId}`);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
 }
 
 if (typeof window !== 'undefined') {

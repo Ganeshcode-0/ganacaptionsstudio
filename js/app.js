@@ -1429,7 +1429,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const saved = window.templateManager.createCustomTemplateFromTextPrompt(prompt);
     const disclosure = document.getElementById('builtInTemplatesDisclosure');
     if (disclosure) disclosure.open = true;
-    applyTemplateStyleToProject(saved, window.editorController?.getSelectedItem?.() ? 'selected' : 'all');
+    const sel = window.editorController?.getSelectedItem?.();
+    applyTemplateStyleToProject(saved, sel?.itemType === 'caption' ? 'selected' : 'all');
     if (saved.style?.behindPerson) {
       window.editorController?.setPersonMask?.(true, true);
     }
@@ -2092,10 +2093,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function initializeDefaultProject() {
     let activeProject = window.appStore.currentProject;
 
-    if (!activeProject || !activeProject.captions || activeProject.captions.length === 0) {
+    if (!activeProject) {
       const allProjects = window.appStore.getAllProjects();
-      if (allProjects.length > 0 && allProjects[0].captions && allProjects[0].captions.length > 0) {
-        activeProject = allProjects[0];
+      const lastId = window.appStore.getLastActiveProjectId?.();
+      const targetProj = (lastId ? allProjects.find(p => p.id === lastId) : null) || allProjects[0] || null;
+      if (targetProj) {
+        activeProject = targetProj;
         await window.appStore.setCurrentProject(activeProject);
       } else {
         // Build rich showcase project with synchronized Telugu & Tenglish word timestamps

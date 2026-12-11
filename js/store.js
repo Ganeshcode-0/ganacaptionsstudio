@@ -5,6 +5,7 @@
  */
 
 const STORAGE_KEY = 'gana_caption_studio_projects';
+const ACTIVE_PROJECT_KEY = 'gana_active_project_id_v1';
 
 const DEFAULT_CAPTION_TRACKS = Object.freeze([
   { id: 'V1', kind: 'video', name: 'V1 Video', visible: true, locked: false, muted: false },
@@ -129,6 +130,9 @@ function stripMediaFields(project) {
   const copy = { ...project };
   delete copy.videoFile;
   delete copy.videoBlob;
+  delete copy.videoHandle;
+  delete copy.pendingFileHandle;
+  delete copy.needsHandlePermission;
   delete copy.audioFile;
   delete copy.audioBlob;
   copy.videoSrc = null;
@@ -172,6 +176,39 @@ class ProjectStore {
     return this.projects.find(p => p.id === id);
   }
 
+  getLastActiveProjectId() {
+    try {
+      return this.storage ? this.storage.getItem(ACTIVE_PROJECT_KEY) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  setLastActiveProjectId(id) {
+    try {
+      if (!this.storage) return;
+      if (id) this.storage.setItem(ACTIVE_PROJECT_KEY, id);
+      else this.storage.removeItem(ACTIVE_PROJECT_KEY);
+    } catch (_) {}
+  }
+
+  getResumeCandidate() {
+    if (!Array.isArray(this.projects) || this.projects.length === 0) return null;
+    const preferredId = this.getLastActiveProjectId();
+    const isRealDraft = (p) => p && (
+      p.id !== 'proj_demo_creator' ||
+      Number(p.lastPlayheadTime || 0) > 0 ||
+      (p.captions && p.captions.length > 0 && p.updatedAt !== p.createdAt)
+    );
+    let candidate = preferredId ? this.projects.find(p => p.id === preferredId) : null;
+    if (!candidate || candidate.id === 'proj_demo_creator') {
+      const nonDemo = this.projects.find(p => p && p.id !== 'proj_demo_creator');
+      if (nonDemo) candidate = nonDemo;
+    }
+    if (!isRealDraft(candidate)) return null;
+    return candidate;
+  }
+
   async setCurrentProject(projectOrId) {
     const project = typeof projectOrId === 'string' ? this.getProject(projectOrId) : projectOrId;
     if (!project) return null;
@@ -179,6 +216,7 @@ class ProjectStore {
     meta.videoFile = project.videoFile || project.videoBlob || null;
     meta.videoBlob = meta.videoFile;
     meta.videoSrc = project.videoSrc || null;
+    meta.videoHandle = project.videoHandle || null;
     meta.audioFile = project.audioFile || project.audioBlob || null;
     meta.audioBlob = meta.audioFile;
     meta.audioSrc = project.audioSrc || null;
@@ -198,6 +236,33 @@ class ProjectStore {
       }
     }
 
+    // Hydrate zero-copy FileSystemFileHandle when present
+    if (!meta.videoSrc && this.db && typeof this.db.getVideoHandle === 'function') {
+      try {
+        const handle = meta.videoHandle || await this.db.getVideoHandle(meta.id);
+        if (handle) {
+          meta.pendingFileHandle = handle;
+          const perm = typeof handle.queryPermission === 'function'
+            ? await handle.queryPermission({ mode: 'read' })
+            : 'granted';
+          if (perm === 'granted' && typeof handle.getFile === 'function') {
+            const file = await handle.getFile();
+            meta.videoFile = file;
+            meta.videoBlob = file;
+            meta.videoHandle = handle;
+            meta.needsHandlePermission = false;
+            if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+              meta.videoSrc = URL.createObjectURL(file);
+            }
+          } else {
+            meta.needsHandlePermission = true;
+          }
+        }
+      } catch (handleErr) {
+        console.warn('Could not re-link disk handle cleanly:', handleErr);
+      }
+    }
+
     if (!meta.audioSrc && !meta.audioBlob && this.db && typeof this.db.getAudioBlob === 'function') {
       try {
         const aud = await this.db.getAudioBlob(meta.id);
@@ -212,16 +277,19 @@ class ProjectStore {
     }
 
     this.currentProject = normalizeProjectMultiTrack(meta);
+    this.setLastActiveProjectId(this.currentProject.id);
     this.undoStack = [];
     this.redoStack = [];
     this.notify();
     return this.currentProject;
   }
 
-  async createProject({ title, aspectRatio, videoFile, videoSrc, duration, language, captions, textLayers, captionTracks }) {
+  async createProject({ title, aspectRatio, videoFile, videoSrc, videoHandle, duration, language, captions, textLayers, captionTracks, activeStylePresetId, personMaskEnabled, scriptMode }) {
     const projectId = `proj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-    if (videoFile && this.db && typeof this.db.saveVideoBlob === 'function') {
+    if (videoHandle && this.db && typeof this.db.saveVideoHandle === 'function') {
+      await this.db.saveVideoHandle(projectId, videoHandle);
+    } else if (videoFile && this.db && typeof this.db.saveVideoBlob === 'function') {
       await this.db.saveVideoBlob(projectId, videoFile);
     }
 
@@ -231,13 +299,18 @@ class ProjectStore {
       aspectRatio: aspectRatio || '9:16',
       videoFile: videoFile || null,
       videoBlob: videoFile || null,
+      videoHandle: videoHandle || null,
       videoSrc: videoSrc || null,
       videoFileName: videoFile ? videoFile.name : null,
       videoFileSize: videoFile ? videoFile.size : null,
+      storageSource: videoHandle ? 'local-handle' : (videoFile ? 'indexeddb' : 'virtual'),
       duration: duration || 0,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      scriptMode: language || 'original',
+      lastPlayheadTime: 0,
+      scriptMode: scriptMode || language || 'original',
+      activeStylePresetId: activeStylePresetId || 'clean_default',
+      personMaskEnabled: Boolean(personMaskEnabled),
       cloudSyncStatus: 'local_draft',
       captions: Array.isArray(captions) ? captions : [],
       textLayers: Array.isArray(textLayers) ? textLayers : [],
@@ -370,12 +443,18 @@ class ProjectStore {
     if (this.db && typeof this.db.deleteVideoBlob === 'function') {
       await this.db.deleteVideoBlob(id);
     }
+    if (this.db && typeof this.db.deleteVideoHandle === 'function') {
+      await this.db.deleteVideoHandle(id);
+    }
     if (this.db && typeof this.db.deleteAudioBlob === 'function') {
       await this.db.deleteAudioBlob(id);
     }
 
     this.projects = this.projects.filter(p => p.id !== id);
     this.saveToStorage();
+    if (this.getLastActiveProjectId() === id) {
+      this.setLastActiveProjectId(this.projects[0]?.id || null);
+    }
 
     if (this.currentProject && this.currentProject.id === id) {
       this.currentProject = null;

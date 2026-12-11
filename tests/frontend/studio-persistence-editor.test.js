@@ -153,10 +153,17 @@ test('store.js strips Blobs from localStorage, hydrates Blobs on load, duplicate
   assert.equal(persisted[0].videoBlob, undefined);
   assert.equal(persisted[0].videoSrc, null);
 
+  // Persist playhead / selected layer & resume candidate lookup across reload
+  store.updateCurrentProject({ lastPlayheadTime: 4.25, lastSelectedItemType: 'caption', lastSelectedItemId: 'c1' }, false);
+
   // Hydrate into a fresh store instance (simulating reload)
   const storeReloaded = new ProjectStore({ db });
+  assert.equal(storeReloaded.getLastActiveProjectId(), created.id);
+  const resume = storeReloaded.getResumeCandidate();
+  assert.ok(resume && resume.id === created.id && resume.lastPlayheadTime === 4.25);
   const loaded = await storeReloaded.setCurrentProject(created.id);
   assert.equal(loaded.videoBlob, videoBlob);
+  assert.equal(loaded.lastPlayheadTime, 4.25);
   assert.match(loaded.videoSrc, /^blob:mock\//);
 
   // Rename & Duplicate copy blobs too

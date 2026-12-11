@@ -147,6 +147,7 @@
               <div class="hero-dropzone-actions">
                 <button type="button" class="btn btn-secondary btn-sm" id="landingChooseFileBtn">⬆ Choose file</button>
                 <button type="button" class="btn btn-ghost btn-sm hero-sample-btn" id="landingTrySampleBtn">▶ Try Sample Reel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="landingResumeDraftBtn" style="display:none; background:linear-gradient(135deg,#06e2d8,#3b82f6); color:#041016; font-weight:700;" title="Resume editing right where you stopped">⏯ Resume Draft</button>
               </div>
             </div>
 
@@ -337,6 +338,7 @@
             </div>
           </div>
           <div class="dashboard-hero-create-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="dashboardResumeDraftBtn" style="display:none; background:linear-gradient(135deg,#06e2d8,#3b82f6); color:#041016; font-weight:700;" onclick="event.stopPropagation()">⏯ Resume Draft</button>
             <button type="button" class="btn btn-secondary btn-sm" id="dashboardTrySampleBtn" style="background: rgba(6,226,216,0.14); border-color: rgba(6,226,216,0.38); color: #99f6e4;">▶ Try Sample Reel</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); document.getElementById('dashboardBlankDraftBtn')?.click()" style="background: rgba(0,0,0,0.32); border-color: rgba(255,255,255,0.22); color: #fff;">+ Blank Draft</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); document.getElementById('dashboardNewProjectBtn')?.click()">+ Upload Video</button>
@@ -2087,9 +2089,9 @@
         <div class="form-group">
           <label class="form-label">Local Storage &amp; BYOS Status</label>
           <div id="settingsStorageSummary" style="padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.82rem; color: var(--text-secondary); line-height: 1.55;">
-            <div><strong>Default Mode:</strong> Local-First Browser Storage (IndexedDB Active)</div>
+            <div><strong>Default Mode:</strong> Local-First Browser Storage (IndexedDB + Zero-Copy Local File Handles + Exact Playhead Resume)</div>
             <div><strong>BYOS Personal Drives (Google Drive / OneDrive / Dropbox):</strong> Not Connected — OAuth credential exchange deferred pending Gana account ownership.</div>
-            <div><strong>R2 Archive:</strong> Optional, disabled by default. Supabase stores metadata only.</div>
+            <div><strong>R2 / Pro Cloud Buckets:</strong> Optional &amp; disabled by default (Cloudinary does not provide end-user free BYOS; use Google Drive / OneDrive / user-owned S3/R2). Supabase stores metadata only.</div>
           </div>
         </div>
 
@@ -2172,6 +2174,13 @@
 
       <div id="authStatusBanner" style="display:block; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.84rem; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #e0f2fe;">
         Gana user registration and login are intentionally deferred (AUTH_DEFERRED). All Caption Studio, AI Rough Cut, and NLE Bridge workflows run offline in local-first mode.
+      </div>
+
+      <div style="padding:10px 12px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1); margin-bottom:14px;">
+        <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.78rem; color:var(--text-secondary); cursor:not-allowed; opacity:0.85;">
+          <input type="checkbox" id="googleByosConsentPreviewChk" disabled checked style="margin-top:3px;">
+          <span><strong>Same-Account Google Drive BYOS (Connect Required):</strong> When Google Sign-In is enabled with <code>drive.file</code> permission, creators can save &amp; resume projects in their own Google Drive account at $0 Gana cost.</span>
+        </label>
       </div>
 
       <form id="authForm">

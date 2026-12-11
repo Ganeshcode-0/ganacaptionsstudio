@@ -476,12 +476,57 @@
     document.getElementById('infoDialogModal')?.classList.add('active');
   }
 
+  function refreshResumeButtons() {
+    const candidate = window.appStore?.getResumeCandidate?.();
+    const btns = [
+      document.getElementById('landingResumeDraftBtn'),
+      document.getElementById('dashboardResumeDraftBtn')
+    ];
+    if (!candidate) {
+      btns.forEach(b => { if (b) b.style.display = 'none'; });
+      return;
+    }
+    const sec = Math.max(0, Number(candidate.lastPlayheadTime || 0));
+    const mins = Math.floor(sec / 60).toString().padStart(2, '0');
+    const secs = (sec % 60).toFixed(1).padStart(4, '0');
+    const shortTitle = (candidate.title || 'Draft').slice(0, 18);
+    const label = sec > 0.05
+      ? `⏯ Resume: ${shortTitle} (${mins}:${secs})`
+      : `⏯ Resume: ${shortTitle}`;
+    btns.forEach(b => {
+      if (!b) return;
+      b.style.display = 'inline-flex';
+      b.textContent = label;
+    });
+  }
+
+  async function resumeLastDraft() {
+    const candidate = window.appStore?.getResumeCandidate?.();
+    if (!candidate) return;
+    const proj = await window.appStore.setCurrentProject(candidate.id);
+    window.switchView?.('editor');
+    window.editorController?.loadProject(proj || candidate);
+    window.timelineController?.render();
+    window.showToast?.(`Resumed "${(proj || candidate).title}" right where you left off! ⏯`, 'success');
+  }
+
   function init() {
     renderLandingTemplates();
     startHeroWordCycle();
     renderExportHistory();
     refreshAuthIndicators();
+    refreshResumeButtons();
     window.ganaAuth?.subscribe(refreshAuthIndicators);
+    window.appStore?.subscribe(refreshResumeButtons);
+
+    document.getElementById('landingResumeDraftBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resumeLastDraft();
+    });
+    document.getElementById('dashboardResumeDraftBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resumeLastDraft();
+    });
 
     // Landing Interactive Dropzone + Starter Style + Category Tabs + Sticky Dock
     const landingDropzone = document.getElementById('landingDropzone');

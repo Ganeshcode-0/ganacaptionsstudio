@@ -255,24 +255,29 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     page.click("#zoomOutBtn")
     page.click("#timelineFitBtn")
 
-    # 7. Reload page & verify IndexedDB persistence of captions + textLayers + captionTracks
+    # 7. Reload page & verify IndexedDB persistence of captions + textLayers + captionTracks + Resume Where Stopped
+    page.evaluate("() => window.editorController.seek(1.4)")
     proj_id = page.evaluate("() => window.appStore.currentProject.id")
     page.reload(wait_until="networkidle")
     page.wait_for_function("() => Boolean(document.querySelector('#viewEditor, #viewDashboard, #viewLanding'))", timeout=10000)
     if page.is_visible("#viewLanding"):
+        assert page.is_visible("#landingResumeDraftBtn"), "Resume Draft pill missing on landing"
         page.click("#heroDashboardBtn")
         page.wait_for_selector("#viewDashboard", state="visible", timeout=5000)
         page.click(f'.project-card[data-project-id="{proj_id}"] .open-proj-btn')
     elif page.is_visible("#viewDashboard"):
+        assert page.is_visible("#dashboardResumeDraftBtn"), "Resume Draft pill missing on dashboard"
         page.click(f'.project-card[data-project-id="{proj_id}"] .open-proj-btn')
     elif page.is_visible("#viewEditor"):
         page.click("#backToProjectsBtn")
         page.wait_for_selector("#viewDashboard", state="visible", timeout=5000)
+        assert page.is_visible("#dashboardResumeDraftBtn"), "Resume Draft pill missing on dashboard"
         assert page.locator(f'.project-card[data-project-id="{proj_id}"] .proj-kebab-btn').count() == 1, "Three-dot menu missing on project card"
         page.click(f'.project-card[data-project-id="{proj_id}"] .project-thumbnail')
 
     page.wait_for_selector("#viewEditor", state="visible", timeout=10000)
     page.wait_for_function("() => (window.appStore?.currentProject?.textLayers?.length || 0) === 3", timeout=10000)
+    page.wait_for_function("() => Number(window.editorController?.currentTime || 0) >= 1.2", timeout=10000)
 
     # 8. Custom Template Builder & Case Cycle: create, save, edit, duplicate
     page.click('[data-tab="tabTemplates"]')

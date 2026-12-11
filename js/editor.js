@@ -565,6 +565,7 @@ class EditorController {
       if (this.playPauseBtn) this.playPauseBtn.innerHTML = '▶';
       this.stopVideoPlaybackLoop();
       this.renderCaptionOverlay();
+      this.persistResumePosition();
     });
 
     this.videoEl.addEventListener('ended', () => {
@@ -572,6 +573,7 @@ class EditorController {
       if (this.playPauseBtn) this.playPauseBtn.innerHTML = '▶';
       this.stopVideoPlaybackLoop();
       this.renderCaptionOverlay();
+      this.persistResumePosition();
     });
 
     this.videoEl.addEventListener('seeked', () => {
@@ -582,7 +584,14 @@ class EditorController {
       if (window.timelineController) {
         window.timelineController.updatePlayhead(this.currentTime);
       }
+      if (!this._isRestoringProjectState) {
+        this.persistResumePosition();
+      }
     });
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', () => this.persistResumePosition());
+    }
 
     this.videoEl.addEventListener('loadeddata', () => {
       this.renderPersonMaskFrame(true);
@@ -615,6 +624,11 @@ class EditorController {
         }
         if (window.appStore.currentProject.aspectRatio === 'original') {
           this.setAspectRatio('original');
+        }
+        const pendingTime = Number(this._pendingRestorePlayheadTime);
+        if (Number.isFinite(pendingTime) && pendingTime > 0) {
+          this._pendingRestorePlayheadTime = null;
+          this.seek(Math.min(dur || pendingTime, pendingTime), { skipSave: true });
         }
       }
       this.updateTimeDisplay();
@@ -876,7 +890,26 @@ class EditorController {
     this.seek(this.currentTime + direction * frameDuration);
   }
 
-  seek(time) {
+  persistResumePosition() {
+    const project = window.appStore?.currentProject;
+    if (!project || this._isRestoringProjectState) return;
+    const t = Math.max(0, Number(this.currentTime || 0));
+    const nextTime = Number(t.toFixed(2));
+    if (
+      Math.abs(Number(project.lastPlayheadTime || 0) - nextTime) < 0.05 &&
+      project.lastSelectedItemType === this.selectedItemType &&
+      project.lastSelectedItemId === this.selectedItemId
+    ) {
+      return;
+    }
+    window.appStore.updateCurrentProject({
+      lastPlayheadTime: nextTime,
+      lastSelectedItemType: this.selectedItemType || null,
+      lastSelectedItemId: this.selectedItemId || null
+    }, false);
+  }
+
+  seek(time, options = {}) {
     const project = window.appStore.currentProject;
     const duration = project ? (project.duration || 12) : (this.videoEl?.duration || 12);
     this.currentTime = Math.max(0, Math.min(duration, time));
@@ -892,6 +925,9 @@ class EditorController {
     this.renderCaptionOverlay();
     if (window.timelineController) {
       window.timelineController.updatePlayhead(this.currentTime);
+    }
+    if (!options.skipSave && !this._isRestoringProjectState) {
+      this.persistResumePosition();
     }
   }
 
@@ -1103,52 +1139,101 @@ class EditorController {
 
   loadProject(project) {
     if (!project) return;
+    this._isRestoringProjectState = true;
+    try {
+      this.setAspectRatio(project.aspectRatio || '9:16');
 
-    this.setAspectRatio(project.aspectRatio || '9:16');
+      // Load actual video source
+      if (project.videoSrc) {
+        this.videoEl.src = project.videoSrc;
+        this.videoEl.load();
+      } else {
+        this.videoEl.removeAttribute('src');
+        this.videoEl.load();
+      }
 
-    // Load actual video source
-    if (project.videoSrc) {
-      this.videoEl.src = project.videoSrc;
-      this.videoEl.load();
-    } else {
-      this.videoEl.removeAttribute('src');
-      this.videoEl.load();
-    }
+      // Restore Subject Mask state
+      this.setPersonMask(Boolean(project.personMaskEnabled), true);
 
-    // Restore Subject Mask state
-    this.setPersonMask(Boolean(project.personMaskEnabled), true);
+      // Toggle Empty Canvas Upload / Handle Re-link Card
+      const emptyUploadCard = document.getElementById('canvasEmptyUploadCard');
+      if (emptyUploadCard) {
+        if (project.needsHandlePermission && project.pendingFileHandle) {
+          emptyUploadCard.style.display = 'flex';
+          emptyUploadCard.onclick = async () => {
+            try {
+              const handle = project.pendingFileHandle;
+              const perm = typeof handle.requestPermission === 'function'
+                ? await handle.requestPermission({ mode: 'read' })
+                : 'granted';
+              if (perm === 'granted' && typeof handle.getFile === 'function') {
+                const file = await handle.getFile();
+                const url = URL.createObjectURL(file);
+                window.appStore.updateCurrentProject({
+                  videoFile: file,
+                  videoBlob: file,
+                  videoSrc: url,
+                  needsHandlePermission: false
+                }, false);
+                this.loadProject(window.appStore.currentProject);
+                window.showToast?.(`Resumed "${file.name}" from your disk right where you left off! ▶`, 'success');
+              }
+            } catch (err) {
+              window.showToast?.(`Could not access local file: ${err.message}`, 'error');
+            }
+          };
+          emptyUploadCard.innerHTML = `
+            <div style="font-size:32px; margin-bottom:8px;">🔓</div>
+            <strong style="color:#ffffff; font-size:15px; margin-bottom:4px; display:block;">Resume Local Disk Video</strong>
+            <span style="font-size:12px; color:var(--text-muted);">Click once to re-link "${project.videoFileName || 'your video'}" with zero server upload</span>
+          `;
+        } else {
+          emptyUploadCard.style.display = project.videoSrc ? 'none' : 'flex';
+          emptyUploadCard.onclick = () => window.triggerVideoUpload?.();
+          emptyUploadCard.innerHTML = `
+            <div style="font-size:32px; margin-bottom:8px;">📁</div>
+            <strong style="color:#ffffff; font-size:15px; margin-bottom:4px; display:block;">Click or Drop Video Here</strong>
+            <span style="font-size:12px; color:var(--text-muted);">Upload MP4, WebM, MOV for Reels &amp; Shorts</span>
+          `;
+        }
+      }
 
-    // Toggle Empty Canvas Upload Card
-    const emptyUploadCard = document.getElementById('canvasEmptyUploadCard');
-    if (emptyUploadCard) {
-      emptyUploadCard.style.display = project.videoSrc ? 'none' : 'flex';
-    }
+      // Set title input
+      const titleInput = document.getElementById('projectTitleInput');
+      if (titleInput) titleInput.value = project.title;
 
-    // Set title input
-    const titleInput = document.getElementById('projectTitleInput');
-    if (titleInput) titleInput.value = project.title;
+      // Restore last selected caption or text layer if still present, else select first
+      const hasLastCap = project.lastSelectedItemType === 'caption' && (project.captions || []).some(c => c.id === project.lastSelectedItemId);
+      const hasLastTxt = project.lastSelectedItemType === 'text' && (project.textLayers || []).some(t => t.id === project.lastSelectedItemId);
+      if (hasLastCap) {
+        this.selectItem('caption', project.lastSelectedItemId);
+      } else if (hasLastTxt) {
+        this.selectItem('text', project.lastSelectedItemId);
+      } else if (project.captions && project.captions.length > 0) {
+        this.selectItem('caption', project.captions[0].id);
+      } else if (project.textLayers && project.textLayers.length > 0) {
+        this.selectItem('text', project.textLayers[0].id);
+      } else {
+        this.selectItem(null, null);
+      }
 
-    // Select first caption or text layer by default if exists
-    if (project.captions && project.captions.length > 0) {
-      this.selectItem('caption', project.captions[0].id);
-    } else if (project.textLayers && project.textLayers.length > 0) {
-      this.selectItem('text', project.textLayers[0].id);
-    } else {
-      this.selectItem(null, null);
-    }
+      // Sync script buttons
+      const activeScript = project.scriptMode || 'original';
+      document.querySelectorAll('.script-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.script === activeScript);
+      });
 
-    // Sync script buttons
-    const activeScript = project.scriptMode || 'original';
-    document.querySelectorAll('.script-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.script === activeScript);
-    });
-
-    this.seek(0);
-    this.renderCaptionOverlay();
-    this.renderSidebarList();
-    this.renderTextLayersList();
-    if (window.timelineController) {
-      window.timelineController.render();
+      const savedTime = Math.max(0, Number(project.lastPlayheadTime) || 0);
+      this._pendingRestorePlayheadTime = project.videoSrc ? savedTime : null;
+      this.seek(savedTime, { skipSave: true });
+      this.renderCaptionOverlay();
+      this.renderSidebarList();
+      this.renderTextLayersList();
+      if (window.timelineController) {
+        window.timelineController.render();
+      }
+    } finally {
+      this._isRestoringProjectState = false;
     }
   }
 
@@ -1365,6 +1450,12 @@ class EditorController {
       const typAcc = document.getElementById('inspectorTypographyAccordion');
       if (appAcc) appAcc.open = true;
       if (typAcc) typAcc.open = true;
+    }
+    if (!this._isRestoringProjectState && window.appStore?.currentProject) {
+      window.appStore.updateCurrentProject({
+        lastSelectedItemType: this.selectedItemType || null,
+        lastSelectedItemId: this.selectedItemId || null
+      }, false);
     }
     this.renderCaptionOverlay();
     this.syncInspectorValues();
