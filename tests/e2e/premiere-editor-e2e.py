@@ -68,7 +68,7 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
 
     page.goto(base_url, wait_until="networkidle")
 
-    # 0. Verify New Creator-First Landing: Live Hero Dropzone, Template Swatches, Script Toggle, Sticky Dock & Sample Reel
+    # 0. Verify New Creator-First Landing: Live Hero Dropzone, Google Auth modal, Template Swatches, Script Toggle, Sticky Dock & Sample Reel
     assert page.is_visible("#landingDropzone"), "Hero live dropzone missing"
     assert page.is_visible("#landingTrySampleBtn"), "Try Sample Reel button missing"
     assert page.locator("#landingTemplatesGrid .landing-swatch-card").count() >= 18, "Landing style swatches missing"
@@ -76,6 +76,12 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
         scratch_dir = Path(r"C:\Users\mogil\.gemini\antigravity\brain\3b7cee40-ab12-4616-b5e0-68f41c290357\scratch")
         scratch_dir.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(scratch_dir / "landing_hero.png"), full_page=False)
+    page.click("#landingSignInBtn")
+    page.wait_for_selector("#authModal.active", state="visible")
+    assert page.is_visible("#authGoogleSignInBtn"), "Google Sign-In button missing in auth modal"
+    assert page.is_visible("#googleByosConsentPreviewChk"), "Google Drive BYOS consent toggle missing"
+    page.click("#closeAuthModalBtn")
+    page.wait_for_selector("#authModal.active", state="hidden")
     page.click('#landingScriptPreviewToggle .script-pill[data-script-sample="telugu"]')
     assert "వైరల్" in page.locator("#landingTemplatesGrid").inner_text(), "Telugu script preview switch failed on landing"
     page.click('#landingTemplateFilterPills .landing-tab-pill[data-filter="Retro"]')
@@ -104,6 +110,8 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
 
     page.wait_for_selector("#viewEditor", state="visible", timeout=10000)
     page.wait_for_function("() => !!window.appStore?.currentProject && document.querySelector('#mainVideoPlayer')?.readyState >= 1", timeout=15000)
+    assert not page.is_visible("#headerAiStatusBtn"), "Internal AI provider pill must stay hidden from creator header"
+    assert not page.is_visible('[data-settings-tab="settingsTabProviders"]'), "Internal API provider key tab must stay hidden from creators"
 
     # 2. Verify simplified first-time UI + Premiere multi-track timeline headers
     clean_slot_text = page.locator("#sidebarCleanDefaultSlot").inner_text()

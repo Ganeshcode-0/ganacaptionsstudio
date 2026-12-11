@@ -25,7 +25,14 @@
     document.getElementById('authTabSignUp')?.classList.toggle('active', mode === 'signup');
     document.getElementById('authTabReset')?.classList.toggle('active', mode === 'reset');
 
-    if (title) title.textContent = 'Gana Account — Coming Later (Deferred)';
+    if (title) title.textContent = 'Sign in to Gana Captions Studio';
+    if (banner) {
+      banner.style.display = 'block';
+      banner.style.background = 'rgba(56, 189, 248, 0.14)';
+      banner.style.border = '1px solid rgba(56, 189, 248, 0.35)';
+      banner.style.color = '#e0f2fe';
+      banner.textContent = 'Sign in with Google via Supabase, or continue offline. (Email/password routes remain deferred: AUTH_DEFERRED.)';
+    }
     if (nameGroup) nameGroup.style.display = 'none';
     if (passGroup) passGroup.style.display = 'none';
     if (submitBtn) {
@@ -63,23 +70,23 @@
 
     const label = state.isAuthenticated
       ? `👤 ${state.user?.displayName || state.user?.email || 'Signed In'}`
-      : '👤 Offline Mode';
+      : '👤 Sign In';
 
     if (headerBtn) headerBtn.textContent = label;
     if (dashBtn) dashBtn.textContent = label;
-    if (landingBtn) landingBtn.textContent = state.isAuthenticated ? 'Go to Projects' : 'Offline Mode';
+    if (landingBtn) landingBtn.textContent = state.isAuthenticated ? 'Go to Projects' : 'Sign In';
 
     if (dashSub) {
       dashSub.textContent = state.isAuthenticated
-        ? `Signed in as ${state.user?.email || state.user?.id}. Projects sync alongside local drafts.`
+        ? `Signed in as ${state.user?.email || state.user?.id}${state.driveConnected ? ' • Google Drive BYOS linked' : ''}. Projects sync alongside local drafts.`
         : 'Saved privately on this device. Works offline with zero signup wall.';
     }
 
     if (settingsSummary) {
       if (state.isAuthenticated) {
-        settingsSummary.innerHTML = `<span>Signed in as <strong>${escapeText(state.user?.email || state.user?.id)}</strong></span><span class="badge badge-cyan">Authenticated</span>`;
+        settingsSummary.innerHTML = `<span>Signed in as <strong>${escapeText(state.user?.email || state.user?.id)}</strong></span><span class="badge badge-cyan">${state.driveConnected ? 'Google + Drive' : 'Google Auth'}</span>`;
       } else {
-        settingsSummary.innerHTML = '<span>Local-First Mode (Gana Login Intentionally Deferred)</span><button type="button" class="btn btn-secondary btn-sm" id="settingsOpenAuthInlineBtn">Status</button>';
+        settingsSummary.innerHTML = '<span>Local-First Mode (Google Sign-In Available)</span><button type="button" class="btn btn-primary btn-sm" id="settingsOpenAuthInlineBtn">Sign In</button>';
         document.getElementById('settingsOpenAuthInlineBtn')?.addEventListener('click', () => openAuthModal('signin'));
       }
     }
@@ -516,6 +523,14 @@
     renderExportHistory();
     refreshAuthIndicators();
     refreshResumeButtons();
+    window.ganaAuth?.completeOAuthCallbackFromUrl?.().then((res) => {
+      if (res?.isAuthenticated) {
+        refreshAuthIndicators();
+        window.showToast?.(`Signed in with Google as ${res.user?.email || res.user?.displayName} ✨`, 'success');
+      }
+    }).catch((err) => {
+      showAuthBanner(err.message || 'Google sign-in callback could not complete.', 'error');
+    });
     window.ganaAuth?.subscribe(refreshAuthIndicators);
     window.appStore?.subscribe(refreshResumeButtons);
 
@@ -703,6 +718,19 @@
     document.getElementById('authTabSignUp')?.addEventListener('click', () => setAuthMode('signup'));
     document.getElementById('authTabReset')?.addEventListener('click', () => setAuthMode('reset'));
     document.getElementById('closeAuthModalBtn')?.addEventListener('click', () => document.getElementById('authModal')?.classList.remove('active'));
+    document.getElementById('authGoogleSignInBtn')?.addEventListener('click', async () => {
+      const btn = document.getElementById('authGoogleSignInBtn');
+      const includeDriveScope = Boolean(document.getElementById('googleByosConsentPreviewChk')?.checked);
+      if (btn) btn.disabled = true;
+      showAuthBanner('Checking Supabase Google Sign-In configuration...', 'info');
+      try {
+        await window.ganaAuth.signInWithGoogle({ includeDriveScope });
+      } catch (err) {
+        showAuthBanner(err.message || 'Google Sign-In is not yet active on this Supabase project.', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
     document.getElementById('authContinueOfflineBtn')?.addEventListener('click', () => {
       document.getElementById('authModal')?.classList.remove('active');
       window.switchView?.('dashboard');

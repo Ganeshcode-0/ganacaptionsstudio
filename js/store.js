@@ -196,13 +196,14 @@ class ProjectStore {
     if (!Array.isArray(this.projects) || this.projects.length === 0) return null;
     const preferredId = this.getLastActiveProjectId();
     const isRealDraft = (p) => p && (
-      p.id !== 'proj_demo_creator' ||
+      (p.id !== 'proj_demo_creator' && p.id !== 'proj_starter_blank') ||
       Number(p.lastPlayheadTime || 0) > 0 ||
+      Boolean(p.videoFileName) ||
       (p.captions && p.captions.length > 0 && p.updatedAt !== p.createdAt)
     );
     let candidate = preferredId ? this.projects.find(p => p.id === preferredId) : null;
-    if (!candidate || candidate.id === 'proj_demo_creator') {
-      const nonDemo = this.projects.find(p => p && p.id !== 'proj_demo_creator');
+    if (!candidate || candidate.id === 'proj_demo_creator' || candidate.id === 'proj_starter_blank') {
+      const nonDemo = this.projects.find(p => p && p.id !== 'proj_demo_creator' && p.id !== 'proj_starter_blank');
       if (nonDemo) candidate = nonDemo;
     }
     if (!isRealDraft(candidate)) return null;

@@ -177,6 +177,61 @@ test('auth.js handles signUp verification vs session, signIn, profile update, 40
   assert.equal(storage.getItem(SESSION_STORAGE_KEY), null);
 });
 
+test('auth.js builds genuine Supabase Google PKCE OAuth with Drive scope & rejects paused projects honestly', async () => {
+  const { GanaApiClient } = require(path.join(jsDir, 'api-client.js'));
+  const { AuthManager, SESSION_STORAGE_KEY } = require(path.join(jsDir, 'auth.js'));
+  const storage = createMockStorage();
+
+  // Case 1: Paused Supabase project (HTTP 540 / unreachable) fails honestly
+  const pausedAuth = new AuthManager({
+    apiClient: new GanaApiClient({ baseUrl: 'https://api.test', fetchImpl: async () => jsonResponse({}, 540) }),
+    config: { supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co', supabasePublishableKey: 'sb_pub_test' },
+    fetchImpl: async () => jsonResponse({}, 540),
+    storage
+  });
+  await assert.rejects(() => pausedAuth.signInWithGoogle(), /paused/i);
+
+  // Case 2: Active Supabase project with Google enabled -> genuine PKCE authorize URL + Drive scope + callback
+  const activeAuth = new AuthManager({
+    apiClient: new GanaApiClient({ baseUrl: 'https://api.test', fetchImpl: async () => jsonResponse({}, 200) }),
+    config: { supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co', supabasePublishableKey: 'sb_pub_test' },
+    fetchImpl: async (url) => {
+      if (url.endsWith('/auth/v1/settings')) {
+        return jsonResponse({ external: { google: true } }, 200);
+      }
+      if (url.endsWith('/auth/v1/token?grant_type=pkce')) {
+        return jsonResponse({
+          access_token: 'supa-access-tok',
+          refresh_token: 'supa-ref-tok',
+          provider_token: 'goog-provider-tok-memory-only',
+          user: { id: 'uid-google-1', email: 'creator@gmail.com', user_metadata: { full_name: 'Gana Creator' } }
+        }, 200);
+      }
+      return jsonResponse({}, 404);
+    },
+    storage
+  });
+
+  const { authorizeUrl } = await activeAuth.signInWithGoogle({
+    includeDriveScope: true,
+    redirectTo: 'https://ganacaptionsstudio.onrender.com/'
+  });
+  assert.ok(authorizeUrl.startsWith('https://bjclzgplwieezifzvhkl.supabase.co/auth/v1/authorize?'));
+  assert.ok(authorizeUrl.includes('provider=google'));
+  assert.ok(authorizeUrl.includes('code_challenge='));
+  assert.ok(authorizeUrl.includes('drive.file'));
+
+  global.sessionStorage = createMockStorage();
+  global.sessionStorage.setItem('gana_pkce_state_v1', JSON.stringify({ verifier: 'ver123', includeDriveScope: true }));
+  const callbackState = await activeAuth.completeOAuthCallbackFromUrl('https://ganacaptionsstudio.onrender.com/?code=auth_code_99');
+  assert.equal(callbackState.isAuthenticated, true);
+  assert.equal(callbackState.user.email, 'creator@gmail.com');
+  assert.equal(callbackState.driveConnected, true);
+  // Google provider token must NEVER be persisted into localStorage
+  const storedRaw = storage.getItem(SESSION_STORAGE_KEY);
+  assert.ok(!storedRaw.includes('goog-provider-tok-memory-only'));
+});
+
 test('upload-client.js enforces MIME/extension/size limits, computes SHA-256, and executes signed upload flow', async () => {
   const { UploadClient, validateMediaFile, computeFileSha256Hex } = require(path.join(jsDir, 'upload-client.js'));
   const { GanaApiClient } = require(path.join(jsDir, 'api-client.js'));

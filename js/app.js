@@ -1774,6 +1774,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!project) return;
 
     const lang = document.getElementById('autoCaptionLangSelect')?.value || 'telugu';
+    const outputScript = document.getElementById('autoCaptionOutputScriptSelect')?.value || 'original';
     const provider = document.getElementById('autoCaptionProviderSelect')?.value || 'gemini';
     const activeTplCard = document.querySelector('.auto-tpl-card.active');
     const tplId = activeTplCard ? activeTplCard.dataset.tplId : (project.activeStylePresetId || 'clean_default');
@@ -1934,10 +1935,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         applyAutoEmojisToCaptions(captions);
       }
 
-      // Update project captions
+      // Update project captions & selected output script
       project.captions = captions;
       project.alignedWords = alignedWords;
-      window.appStore.updateCurrentProject({ captions, alignedWords, transcriptionCache: project.transcriptionCache });
+      project.scriptMode = outputScript;
+      window.appStore.updateCurrentProject({ captions, alignedWords, scriptMode: outputScript, transcriptionCache: project.transcriptionCache });
       window.editorController.loadProject(project);
 
       setProgress(100, '✨ Complete!', `Generated ${captions.length} synchronized captions!`);
@@ -1946,18 +1948,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         genBtn.disabled = false;
         // Switch to Captions Transcript tab to show the synchronized list
         document.querySelector('[data-tab="tabCaptions"]')?.click();
-        window.showToast(`✨ Generated ${captions.length} synchronized captions with ${providerLabel}!`);
+        window.showToast(`✨ Generated ${captions.length} synchronized captions!`);
       }, 700);
 
     } catch (err) {
       console.error('Auto Caption Error:', err);
       if (progressBox) progressBox.style.display = 'none';
       genBtn.disabled = false;
-      window.showToast(err.message || 'Auto transcription failed.', 'error');
-      if (err.message && err.message.includes('API')) {
-        checkApiConfig();
-        settingsModal.classList.add('active');
-      }
+      window.showToast(err.message || 'Auto transcription failed. You can also import an .srt file cleanly.', 'error');
     }
   });
 
@@ -1992,47 +1990,35 @@ document.addEventListener('DOMContentLoaded', async () => {
       elevenBadge.className = cfg.elevenlabsConfigured ? 'badge badge-cyan' : 'badge';
     }
 
-    // Top Header AI Status Pill (Honest Backend Reachability & Key Status)
-    if (headerStatus) {
-      if (!cfg.backendReachable) {
-        headerStatus.textContent = '🟡 Backend Offline';
-        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill unconfigured';
-      } else if (cfg.geminiConfigured && cfg.deepgramConfigured) {
-        headerStatus.textContent = '🟢 AI: Gemini & Deepgram Ready';
-        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
-      } else if (cfg.geminiConfigured && cfg.sarvamConfigured) {
-        headerStatus.textContent = '🟢 AI: Gemini & Sarvam Ready';
-        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
-      } else if (cfg.deepgramConfigured) {
-        headerStatus.textContent = '🟢 AI: Deepgram Ready';
-        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
-      } else if (cfg.geminiConfigured) {
-        headerStatus.textContent = '🟢 AI: Gemini Configured';
-        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
-      } else if (cfg.sarvamConfigured || cfg.groqConfigured || cfg.elevenlabsConfigured) {
-        headerStatus.textContent = '🟢 AI: Provider Configured';
-        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill';
-      } else {
-        headerStatus.textContent = '🟡 AI: Key Needed';
-        headerStatus.className = 'btn btn-ghost btn-sm api-status-pill unconfigured';
-      }
+    const providerSel = document.getElementById('autoCaptionProviderSelect');
+    const langSel = document.getElementById('autoCaptionLangSelect');
+    const hasConfiguredEngine = Boolean(
+      cfg.sarvamConfigured || cfg.deepgramConfigured || cfg.geminiConfigured || cfg.groqConfigured || cfg.elevenlabsConfigured
+    );
+
+    // Automatically select the best configured engine internally without exposing API vendor names in UI
+    if (providerSel && cfg.backendReachable) {
+      const langVal = langSel?.value || 'auto';
+      const isIndic = ['telugu', 'hindi', 'tamil', 'kannada', 'malayalam', 'auto'].includes(langVal);
+      if (isIndic && cfg.sarvamConfigured) providerSel.value = 'sarvam';
+      else if (cfg.deepgramConfigured) providerSel.value = 'deepgram';
+      else if (cfg.geminiConfigured) providerSel.value = 'gemini';
+      else if (cfg.groqConfigured) providerSel.value = 'groq';
+      else if (cfg.elevenlabsConfigured) providerSel.value = 'elevenlabs';
     }
 
-    // Auto Captions Sidebar provider status
+    if (headerStatus) {
+      headerStatus.style.display = 'none';
+      headerStatus.textContent = hasConfiguredEngine ? 'Ready' : 'Offline';
+    }
+
     if (autoCapStatus) {
-      const configuredList = [
-        cfg.geminiConfigured ? 'Gemini' : null,
-        cfg.deepgramConfigured ? 'Deepgram' : null,
-        cfg.sarvamConfigured ? 'Sarvam' : null,
-        cfg.groqConfigured ? 'Groq' : null,
-        cfg.elevenlabsConfigured ? 'ElevenLabs' : null
-      ].filter(Boolean);
       if (!cfg.backendReachable) {
-        autoCapStatus.innerHTML = '<span style="color: #eab308;">●</span> <span style="color: #eab308;">Backend Offline — Waiting for server / Cloud API</span>';
-      } else if (configuredList.length > 0) {
-        autoCapStatus.innerHTML = `<span style="color: #22c55e;">●</span> <span style="color: #22c55e;">Backend Reachable • ${configuredList.join(', ')} Ready</span>`;
+        autoCapStatus.innerHTML = '<span style="color: #94a3b8;">●</span> <span style="color: #94a3b8;">Local Offline Mode</span>';
+      } else if (hasConfiguredEngine) {
+        autoCapStatus.innerHTML = '<span style="color: #22c55e;">●</span> <span style="color: #22c55e;">Speech Engine Ready</span>';
       } else {
-        autoCapStatus.innerHTML = '<span style="color: #eab308;">⚠️</span> <span style="color: #eab308;">Backend Reachable • Configure Provider Key</span>';
+        autoCapStatus.innerHTML = '<span style="color: #eab308;">●</span> <span style="color: #eab308;">Speech Engine Unavailable (Import .SRT supported)</span>';
       }
     }
   }
@@ -2101,182 +2087,38 @@ document.addEventListener('DOMContentLoaded', async () => {
         activeProject = targetProj;
         await window.appStore.setCurrentProject(activeProject);
       } else {
-        // Build rich showcase project with synchronized Telugu & Tenglish word timestamps
-        const defaultDemoProject = {
-          id: 'proj_demo_creator',
-          title: 'Gana Creator Masterclass Reel',
-          aspectRatio: '9:16',
-          videoSrc: null,
-          videoFileName: 'studio_demo_canvas.mp4',
-          duration: 12.0,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          scriptMode: 'original',
-          captions: [
-            {
-              id: 'cap_demo_1',
-              start: 0.0,
-              end: 2.8,
-              text: 'ఈ వీడియో చూసిన తర్వాత',
-              textTenglish: 'Ee video choosina tarvaatha',
-              textEnglish: 'After watching this video',
-              words: [
-                { text: 'ఈ', textTenglish: 'Ee', start: 0.0, end: 0.6 },
-                { text: 'వీడియో', textTenglish: 'video', start: 0.6, end: 1.2 },
-                { text: 'చూసిన', textTenglish: 'choosina', start: 1.2, end: 2.0 },
-                { text: 'తర్వాత', textTenglish: 'tarvaatha', start: 2.0, end: 2.8 }
-              ],
-              x: 50,
-              y: 75,
-              scale: 1.0,
-              rotation: 0,
-              opacity: 1,
-              fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
-              fontSize: 34,
-              fontWeight: '900',
-              textTransform: 'lowercase',
-              letterSpacing: -0.04,
-              lineHeight: 1.2,
-              color: '#f4ead5',
-              highlightColor: '#ffffff',
-              strokeWidth: 0,
-              strokeColor: 'transparent',
-              shadowBlur: 14,
-              shadowColor: 'rgba(0, 0, 0, 0.7)',
-              shadowX: 0,
-              shadowY: 3,
-              animation: 'ovpsr',
-              exitAnimation: 'blurfade',
-              hasBubble: false,
-              bubbleColor: 'transparent',
-              bubbleRadius: 0
-            },
-            {
-              id: 'cap_demo_2',
-              start: 2.9,
-              end: 5.7,
-              text: 'మీరు ప్రో క్రియేటర్ అవుతారు',
-              textTenglish: 'Meeru pro creator avuthaaru',
-              textEnglish: 'You will become a pro creator',
-              words: [
-                { text: 'మీరు', textTenglish: 'Meeru', start: 2.9, end: 3.5 },
-                { text: 'ప్రో', textTenglish: 'pro', start: 3.5, end: 4.2 },
-                { text: 'క్రియేటర్', textTenglish: 'creator', start: 4.2, end: 5.0 },
-                { text: 'అవుతారు', textTenglish: 'avuthaaru', start: 5.0, end: 5.7 }
-              ],
-              x: 50,
-              y: 75,
-              scale: 1.0,
-              rotation: 0,
-              opacity: 1,
-              fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
-              fontSize: 32,
-              fontWeight: '900',
-              textTransform: 'uppercase',
-              letterSpacing: 0,
-              lineHeight: 1.2,
-              color: '#ffffff',
-              highlightColor: '#ffe600',
-              strokeWidth: 3,
-              strokeColor: '#000000',
-              shadowBlur: 16,
-              shadowColor: 'rgba(0, 0, 0, 0.9)',
-              shadowX: 0,
-              shadowY: 4,
-              animation: 'pop',
-              exitAnimation: 'scaledown',
-              hasBubble: true,
-              bubbleColor: 'rgba(11, 15, 25, 0.88)',
-              bubbleRadius: 14,
-              bubblePadX: 16,
-              bubblePadY: 8
-            },
-            {
-              id: 'cap_demo_3',
-              start: 5.8,
-              end: 8.6,
-              text: 'ప్రతి ఒక్క పదానికి పర్ఫెక్ట్ టైమింగ్',
-              textTenglish: 'Prathi okka padaaniki perfect timing',
-              textEnglish: 'Perfect timing for every single word',
-              words: [
-                { text: 'ప్రతి', textTenglish: 'Prathi', start: 5.8, end: 6.3 },
-                { text: 'ఒక్క', textTenglish: 'okka', start: 6.3, end: 6.9 },
-                { text: 'పదానికి', textTenglish: 'padaaniki', start: 6.9, end: 7.6 },
-                { text: 'పర్ఫెక్ట్', textTenglish: 'perfect', start: 7.6, end: 8.1 },
-                { text: 'టైమింగ్', textTenglish: 'timing', start: 8.1, end: 8.6 }
-              ],
-              x: 50,
-              y: 75,
-              scale: 1.0,
-              rotation: 0,
-              opacity: 1,
-              fontFamily: "'Poppins', 'Noto Sans Telugu', sans-serif",
-              fontSize: 33,
-              fontWeight: '900',
-              textTransform: 'lowercase',
-              letterSpacing: -0.03,
-              lineHeight: 1.2,
-              color: '#f4ead5',
-              highlightColor: '#5fe3ee',
-              strokeWidth: 0,
-              strokeColor: 'transparent',
-              shadowBlur: 16,
-              shadowColor: 'rgba(0, 0, 0, 0.7)',
-              shadowX: 0,
-              shadowY: 3,
-              animation: 'ovps',
-              exitAnimation: 'blurfade',
-              hasBubble: false,
-              bubbleColor: 'transparent',
-              bubbleRadius: 0
-            },
-            {
-              id: 'cap_demo_4',
-              start: 8.7,
-              end: 11.8,
-              text: 'వైరల్ రీల్స్ ఇప్పుడు చాలా సులువు!',
-              textTenglish: 'Viral reels ippudu chaalaa suluvu!',
-              textEnglish: 'Viral reels are super easy now!',
-              words: [
-                { text: 'వైరల్', textTenglish: 'Viral', start: 8.7, end: 9.3 },
-                { text: 'రీల్స్', textTenglish: 'reels', start: 9.3, end: 10.0 },
-                { text: 'ఇప్పుడు', textTenglish: 'ippudu', start: 10.0, end: 10.6 },
-                { text: 'చాలా', textTenglish: 'chaalaa', start: 10.6, end: 11.2 },
-                { text: 'సులువు!', textTenglish: 'suluvu!', start: 11.2, end: 11.8 }
-              ],
-              x: 50,
-              y: 75,
-              scale: 1.0,
-              rotation: 0,
-              opacity: 1,
-              fontFamily: "'Anton', sans-serif",
-              fontSize: 36,
-              fontWeight: '900',
-              textTransform: 'uppercase',
-              letterSpacing: 0.02,
-              lineHeight: 1.2,
-              color: '#ffffff',
-              highlightColor: '#4ade80',
-              strokeWidth: 2,
-              strokeColor: '#000000',
-              shadowBlur: 16,
-              shadowColor: 'rgba(74, 222, 128, 0.4)',
-              shadowX: 0,
-              shadowY: 4,
-              animation: 'bounce',
-              exitAnimation: 'smooth',
-              hasBubble: true,
-              bubbleColor: 'rgba(0, 0, 0, 0.75)',
-              bubbleRadius: 10,
-              bubblePadX: 18,
-              bubblePadY: 8
-            }
-          ]
-        };
-        window.appStore.projects.unshift(defaultDemoProject);
+        // Start cleanly with an honest empty workspace rather than prefilled fake demo captions
+        const blankStarterProject = window.appStore.projects && window.normalizeProjectMultiTrack
+          ? window.normalizeProjectMultiTrack({
+              id: 'proj_starter_blank',
+              title: 'Untitled Reel',
+              aspectRatio: '9:16',
+              videoSrc: null,
+              videoFileName: null,
+              duration: 10.0,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              scriptMode: 'original',
+              captions: [],
+              textLayers: []
+            })
+          : {
+              id: 'proj_starter_blank',
+              title: 'Untitled Reel',
+              aspectRatio: '9:16',
+              videoSrc: null,
+              videoFileName: null,
+              duration: 10.0,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              scriptMode: 'original',
+              captions: [],
+              textLayers: []
+            };
+        window.appStore.projects.unshift(blankStarterProject);
         window.appStore.saveToStorage();
-        await window.appStore.setCurrentProject(defaultDemoProject);
-        activeProject = defaultDemoProject;
+        await window.appStore.setCurrentProject(blankStarterProject);
+        activeProject = blankStarterProject;
       }
     }
 
@@ -2284,8 +2126,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       window.editorController.loadProject(activeProject);
       const nameEl = document.getElementById('mediaFileName');
       const metaEl = document.getElementById('mediaFileMeta');
-      if (nameEl) nameEl.textContent = activeProject.videoFileName || 'Studio Virtual Canvas (1080x1920)';
-      if (metaEl) metaEl.textContent = `Duration: ${(activeProject.duration || 12).toFixed(1)}s | Ratio: ${activeProject.aspectRatio || '9:16'}`;
+      if (nameEl) nameEl.textContent = activeProject.videoFileName || 'No video uploaded yet';
+      if (metaEl) metaEl.textContent = activeProject.videoSrc
+        ? `Duration: ${(activeProject.duration || 10).toFixed(1)}s | Ratio: ${activeProject.aspectRatio || '9:16'}`
+        : 'Click or drop MP4 / MOV / WebM onto the preview';
     }
   }
 

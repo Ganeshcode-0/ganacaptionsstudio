@@ -33,7 +33,7 @@
           <span class="app-title">Gana</span>
         </div>
       </div>
-      <input type="text" id="projectTitleInput" class="project-title-input" value="Gana Creator Reel" title="Click to rename project">
+      <input type="text" id="projectTitleInput" class="project-title-input" value="Untitled Reel" title="Click to rename project">
       <div class="save-status" id="saveIndicator">
         <span class="save-dot"></span>
         <span id="saveStatusText">Local Draft</span>
@@ -85,10 +85,10 @@
     </div>
 
     <div class="app-header-right">
-      <button class="btn btn-ghost btn-sm api-status-pill" id="headerAiStatusBtn" title="Backend &amp; Speech AI Status">⏳ AI</button>
+      <button class="btn btn-ghost btn-sm api-status-pill" id="headerAiStatusBtn" style="display: none;" aria-hidden="true" title="Speech Engine Status">Ready</button>
       <button class="btn btn-ghost btn-sm" id="navCreateBtn" title="Upload or switch video">📂 Clip</button>
-      <button class="btn btn-ghost btn-sm" id="navSettingsBtn" title="AI API Keys &amp; Settings">⚙️</button>
-      <button class="btn btn-ghost btn-sm" id="headerAccountBtn" title="Offline Mode Status">👤</button>
+      <button class="btn btn-ghost btn-sm" id="navSettingsBtn" title="Account &amp; Studio Settings">⚙️</button>
+      <button class="btn btn-ghost btn-sm" id="headerAccountBtn" title="Account &amp; Sign In">👤 Sign In</button>
       <button class="btn btn-secondary btn-sm" id="testBurnIn5sBtn" style="border-color: rgba(255,255,255,0.14);" title="Render a quick 5-second burned-in preview clip">🔥 5s Test</button>
       <button class="btn btn-primary btn-sm" id="exportProjectBtn">Export</button>
       <!-- Preserved utility IDs synced inside panel/toolbar actions -->
@@ -113,7 +113,7 @@
           <a href="#projects" id="landingNavDashboardLink">My Projects</a>
         </div>
         <div class="landing-nav-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="landingSignInBtn" title="Offline Mode Status">Offline Mode</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="landingSignInBtn" title="Sign in with Google or continue offline">Sign In</button>
           <button type="button" class="btn btn-primary btn-sm" id="landingOpenStudioBtn">Open Studio →</button>
         </div>
         <button type="button" class="landing-mobile-toggle" id="landingMobileMenuBtn" aria-label="Toggle Menu">☰</button>
@@ -131,7 +131,7 @@
             <span class="hero-cycling-word" id="heroCyclingWord">POP.</span>
           </h1>
           <p class="hero-subtitle hero-creator-sub">
-            Drop any clip, pick a caption style, and edit in seconds — with behind-the-person masking, 5 AI speech engines, and instant MP4/WebM export. No signup wall.
+            Drop any clip, pick a caption style, and edit in seconds — with behind-the-person masking, multilingual &amp; Romanized captions, and instant MP4/WebM export. No signup wall.
           </p>
 
           <!-- REAL LIVE HERO CREATOR CARD (Zero fake mockup — drops real files or loads Sample Reel) -->
@@ -447,10 +447,10 @@
             <div class="auto-captions-banner">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
                 <span style="font-size: 0.88rem; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 0.03em;">✨ AI Auto Captions</span>
-                <span class="badge badge-purple" style="font-size: 0.65rem; font-weight: 800;">Gemini 3.5 & Sarvam</span>
+                <span class="badge badge-purple" style="font-size: 0.65rem; font-weight: 800;">Smart Indic Speech</span>
               </div>
               <p style="font-size: 0.74rem; color: var(--text-muted); line-height: 1.4; margin: 0;">
-                Generate synchronized word-by-word animated captions automatically using AI speech recognition.
+                Generate synchronized word-by-word animated captions automatically from your video audio.
               </p>
             </div>
 
@@ -458,20 +458,20 @@
             <div class="auto-caption-source-card" id="autoCaptionSourceCard">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
                 <span style="font-size: 0.74rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase;">Audio Source</span>
-                <span class="badge" id="autoCaptionSourceBadge" style="background: rgba(34,197,94,0.15); color: #22c55e; font-size: 0.65rem; border: 1px solid rgba(34,197,94,0.3);">Video Ready</span>
+                <span class="badge" id="autoCaptionSourceBadge" style="background: rgba(148,163,184,0.16); color: #cbd5e1; font-size: 0.65rem; border: 1px solid rgba(255,255,255,0.16);">Waiting</span>
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
                 <div style="font-size: 1.4rem;">🎬</div>
                 <div style="flex: 1; overflow: hidden;">
-                  <div style="font-size: 0.8rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" id="autoCaptionVideoName">Gana Creator Reel</div>
-                  <div style="font-size: 0.7rem; color: var(--text-muted);" id="autoCaptionVideoMeta">12.0s • High Fidelity Audio</div>
+                  <div style="font-size: 0.8rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" id="autoCaptionVideoName">No video uploaded yet</div>
+                  <div style="font-size: 0.7rem; color: var(--text-muted);" id="autoCaptionVideoMeta">0.0s • Upload a clip first</div>
                 </div>
                 <button class="btn btn-ghost btn-sm" id="autoCaptionChangeVideoBtn" style="font-size: 0.7rem; padding: 2px 6px;">Change</button>
               </div>
             </div>
 
-            <!-- 2. Language Selection + Primary Generate Action (Simplified First-Time Flow) -->
-            <div class="form-group" style="margin-bottom: 12px;">
+            <!-- 2. Language & Output Script Selection -->
+            <div class="form-group" style="margin-bottom: 10px;">
               <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px;">Spoken Language</label>
               <select id="autoCaptionLangSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
                 <option value="auto" selected>🌐 Auto-Detect Spoken Language (Original)</option>
@@ -484,30 +484,34 @@
               </select>
             </div>
 
+            <div class="form-group" style="margin-bottom: 12px;">
+              <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px;">Output Caption Script</label>
+              <select id="autoCaptionOutputScriptSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
+                <option value="original" selected>Native Spoken Script (e.g. తెలుగు / हिंदी / English)</option>
+                <option value="tenglish">Romanized in English Letters (Tenglish / Hinglish)</option>
+                <option value="english">English Translation</option>
+              </select>
+            </div>
+
             <!-- Primary Action Button -->
             <button class="btn btn-primary btn-lg glow-btn" id="generateAutoCaptionsBtn" style="width: 100%; font-size: 0.92rem; font-weight: 800; padding: 11px; margin-bottom: 12px;">
               ⚡ Generate Auto Captions
             </button>
 
-            <!-- Advanced AI & Style Options (Collapsed by default so beginners start cleanly with Clean Default) -->
+            <!-- Advanced Style & Alignment Options (No internal API provider names exposed) -->
             <details id="autoCaptionAdvancedOptions" style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px;">
-              <summary style="cursor: pointer; font-size: 0.76rem; font-weight: 700; color: var(--text-secondary);">⚙️ Advanced Transcription &amp; Style Options</summary>
+              <summary style="cursor: pointer; font-size: 0.76rem; font-weight: 700; color: var(--text-secondary);">⚙️ Advanced Script &amp; Style Options</summary>
               <div style="margin-top: 10px;">
-                <div class="form-group" style="margin-bottom: 10px;">
-                  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-                    <label class="form-label" style="font-size: 0.74rem; color: var(--text-secondary); margin: 0;">AI Engine</label>
-                    <a href="#" id="autoCaptionConfigureKeysLink" style="font-size: 0.7rem; color: var(--accent-cyan); text-decoration: underline;">Configure API Keys</a>
-                  </div>
-                  <select id="autoCaptionProviderSelect" class="form-select" style="font-size: 0.78rem; padding: 5px 8px;">
-                    <option value="gemini" selected>⚡ Google Gemini (Indic + Tenglish)</option>
-                    <option value="deepgram">🎯 Deepgram Nova-3 (Word Timestamps)</option>
-                    <option value="sarvam">🇮🇳 Sarvam AI (saarika:v2 Indic Specialized)</option>
-                    <option value="groq">🚀 Groq Whisper Large v3</option>
-                    <option value="elevenlabs">🎙️ ElevenLabs Scribe</option>
+                <div class="form-group" style="display: none;" aria-hidden="true">
+                  <a href="#" id="autoCaptionConfigureKeysLink" style="display:none;">Configure</a>
+                  <select id="autoCaptionProviderSelect" class="form-select">
+                    <option value="deepgram">Deepgram</option>
+                    <option value="sarvam">Sarvam</option>
+                    <option value="gemini" selected>Default</option>
+                    <option value="groq">Groq</option>
+                    <option value="elevenlabs">ElevenLabs</option>
                   </select>
-                  <div id="autoCaptionProviderStatus" style="font-size: 0.68rem; color: var(--text-secondary); margin-top: 3px; display: flex; align-items: center; gap: 4px;">
-                    <span>⏳</span> <span>Checking backend provider status...</span>
-                  </div>
+                  <div id="autoCaptionProviderStatus"></div>
                 </div>
 
                 <div class="form-group" style="margin-bottom: 10px;">
@@ -2056,7 +2060,7 @@
 
       <div style="display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <button type="button" class="btn btn-secondary btn-sm settings-tab-btn active" data-settings-tab="settingsTabProfile">👤 Profile &amp; Storage</button>
-        <button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-settings-tab="settingsTabProviders">🤖 AI Providers</button>
+        <button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-settings-tab="settingsTabProviders" style="display: none;" aria-hidden="true">Engine</button>
       </div>
 
       <div id="settingsTabProfile" class="settings-tab-panel">
@@ -2168,19 +2172,22 @@
   <div class="modal-overlay" id="authModal">
     <div class="modal-card" style="max-width: 440px;">
       <div class="modal-header">
-        <h2 id="authModalTitle">Gana Account — Coming Later (Deferred)</h2>
+        <h2 id="authModalTitle">Sign in to Gana Captions Studio</h2>
         <button class="modal-close-btn" id="closeAuthModalBtn">✕</button>
       </div>
 
-      <div id="authStatusBanner" style="display:block; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.84rem; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #e0f2fe;">
-        Gana user registration and login are intentionally deferred (AUTH_DEFERRED). All Caption Studio, AI Rough Cut, and NLE Bridge workflows run offline in local-first mode.
+      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
+        <button type="button" class="btn btn-primary" id="authGoogleSignInBtn" style="width:100%; justify-content:center; font-weight:700; padding:10px 14px;">
+          🔵 Continue with Google (Supabase Auth)
+        </button>
+        <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.78rem; color:var(--text-secondary); cursor:pointer; padding:8px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1);">
+          <input type="checkbox" id="googleByosConsentPreviewChk" checked style="margin-top:3px;">
+          <span><strong>Also connect Google Drive (<code>drive.file</code>) from this Google account:</strong> Save &amp; resume projects in your own Google Drive with zero extra account setup.</span>
+        </label>
       </div>
 
-      <div style="padding:10px 12px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1); margin-bottom:14px;">
-        <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.78rem; color:var(--text-secondary); cursor:not-allowed; opacity:0.85;">
-          <input type="checkbox" id="googleByosConsentPreviewChk" disabled checked style="margin-top:3px;">
-          <span><strong>Same-Account Google Drive BYOS (Connect Required):</strong> When Google Sign-In is enabled with <code>drive.file</code> permission, creators can save &amp; resume projects in their own Google Drive account at $0 Gana cost.</span>
-        </label>
+      <div id="authStatusBanner" style="display:block; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.8rem; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #e0f2fe;">
+        Sign in with Google via Supabase, or continue offline. (Email/password routes remain deferred: AUTH_DEFERRED.)
       </div>
 
       <form id="authForm">
@@ -2197,8 +2204,8 @@
           <input type="password" id="authPasswordInput" class="form-input" placeholder="••••••••" disabled>
         </div>
         <div style="display: flex; gap: 10px; margin-top: 16px;">
-          <button type="button" class="btn btn-primary" style="flex:1.4;" id="authContinueOfflineBtn">Continue Offline in Studio →</button>
-          <button type="submit" class="btn btn-ghost" style="flex:1;" id="authSubmitBtn" disabled>Login Deferred</button>
+          <button type="button" class="btn btn-secondary" style="flex:1.4;" id="authContinueOfflineBtn">Continue Offline in Studio →</button>
+          <button type="submit" class="btn btn-ghost" style="flex:1; display:none;" id="authSubmitBtn" disabled>Login Deferred</button>
         </div>
       </form>
     </div>
