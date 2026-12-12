@@ -214,7 +214,7 @@ test('Storage Selection: real default production config defaults to local-first 
   // Real default production env WITHOUT manually injecting STORAGE_MODE or R2 credentials
   const prodConfig = loadAndValidateEnv({
     NODE_ENV: 'production',
-    SUPABASE_URL: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    SUPABASE_URL: 'https://dkehutmpxhriswpfxnvv.supabase.co',
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key',
     SUPABASE_SERVICE_ROLE_KEY: 'sb_service_role_test_only',
     DATABASE_URL: 'postgresql://user:pass@localhost:6543/postgres',
@@ -330,7 +330,7 @@ test('Storage Selection: strictly blocks Supabase Storage adapter from receiving
   const project = await projectRepo.createProject('user-test-1', { title: 'No Supabase Video Project', language: 'te' });
 
   const dummySupabaseStorage = new SupabaseStorageAdapter({
-    supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    supabaseUrl: 'https://dkehutmpxhriswpfxnvv.supabase.co',
     supabaseServiceRoleKey: 'test_service_key',
     buckets: { media: 'gana-media-private' }
   });

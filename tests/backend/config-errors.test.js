@@ -94,9 +94,10 @@ test('loadAndValidateEnv validates production requirements and rejects wildcard 
 
   const prodCfg = loadAndValidateEnv({
     NODE_ENV: 'production',
-    SUPABASE_URL: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    SUPABASE_URL: 'https://dkehutmpxhriswpfxnvv.supabase.co',
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_fixture',
-    SUPABASE_SERVICE_ROLE_KEY: 'svc_fixture',
+    SUPABASE_SECRET_KEY: 'svc_fixture',
+    SUPABASE_JWKS_URL: 'https://dkehutmpxhriswpfxnvv.supabase.co/auth/v1/.well-known/jwks.json',
     DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
     R2_ACCOUNT_ID: 'acc',
     R2_ACCESS_KEY_ID: 'r2id',
@@ -107,6 +108,8 @@ test('loadAndValidateEnv validates production requirements and rejects wildcard 
     ALLOWED_FRONTEND_ORIGINS: 'https://ganacaptions.pages.dev'
   }, { mode: 'production' });
   assert.equal(prodCfg.supabase.publishableKey, 'sb_publishable_test_fixture');
+  assert.equal(prodCfg.supabase.serviceRoleKey, 'svc_fixture');
+  assert.equal(prodCfg.supabase.jwksUrl, 'https://dkehutmpxhriswpfxnvv.supabase.co/auth/v1/.well-known/jwks.json');
   assert.equal(prodCfg.host, '0.0.0.0');
 
   const summary = summarizeConfigForLog(loadAndValidateEnv({ GEMINI_API_KEY: 'secret_val_123' }, { mode: 'local-dev' }));

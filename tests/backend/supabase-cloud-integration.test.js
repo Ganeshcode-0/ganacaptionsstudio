@@ -11,7 +11,7 @@ const { GanaCloudClient } = require('../../js/cloud-client');
 test('SupabaseStorageAdapter targets private buckets and builds owner-scoped object keys', async () => {
   const requests = [];
   const adapter = new SupabaseStorageAdapter({
-    supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    supabaseUrl: 'https://dkehutmpxhriswpfxnvv.supabase.co',
     supabaseServiceRoleKey: 'svc_secret_fixture',
     fetchImpl: async (url, init) => {
       requests.push({ url, method: init.method, headers: init.headers });
@@ -34,7 +34,7 @@ test('SupabaseStorageAdapter targets private buckets and builds owner-scoped obj
   assert.equal(key, 'u1/p1/a1_clip.mp4');
 
   const up = await adapter.createSignedUploadUrl({ bucket: 'source-media', key });
-  assert.ok(up.url.startsWith('https://bjclzgplwieezifzvhkl.supabase.co/storage/v1/object/upload/sign/source-media/'));
+  assert.ok(up.url.startsWith('https://dkehutmpxhriswpfxnvv.supabase.co/storage/v1/object/upload/sign/source-media/'));
   const dl = await adapter.createSignedDownloadUrl({ bucket: 'exported-videos', key: 'u1/p1/out.mp4' });
   assert.ok(dl.url.includes('/object/sign/exported-videos/'));
   const head = await adapter.headObject({ bucket: 'source-media', key });
@@ -46,7 +46,7 @@ test('JWKS ES256 verifier supports Supabase P-256 EC JWK format cleanly', async 
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'edf4c1b2-d0e2-483d-a92d-bf51e77bb312', alg: 'ES256', use: 'sig' };
 
   const resolver = createJwksResolver({
-    jwksUrl: 'https://bjclzgplwieezifzvhkl.supabase.co/auth/v1/.well-known/jwks.json',
+    jwksUrl: 'https://dkehutmpxhriswpfxnvv.supabase.co/auth/v1/.well-known/jwks.json',
     fetchImpl: async () => new Response(JSON.stringify({ keys: [jwk] }), { status: 200 })
   });
 
@@ -76,7 +76,7 @@ test('GanaCloudClient handles signup, login, refresh, direct upload, polling, lo
   let failOnce401 = true;
   const fakeFetch = async (url, init) => {
     if (url.endsWith('/api/public-config')) {
-      return new Response(JSON.stringify({ supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co', supabasePublishableKey: 'sb_pub' }), { status: 200 });
+      return new Response(JSON.stringify({ supabaseUrl: 'https://dkehutmpxhriswpfxnvv.supabase.co', supabasePublishableKey: 'sb_pub' }), { status: 200 });
     }
     if (url.endsWith('/api/auth/login')) {
       return new Response(JSON.stringify({ data: { access_token: 'tok-1', refresh_token: 'ref-1', user: { id: 'u1' } } }), { status: 200 });
@@ -129,7 +129,7 @@ test('GanaCloudClient handles signup, login, refresh, direct upload, polling, lo
 
   // Confirm 003 migration & config.toml exist on disk
   const root = path.resolve(__dirname, '../..');
-  assert.ok(fs.readFileSync(path.join(root, 'supabase/config.toml'), 'utf8').includes('bjclzgplwieezifzvhkl'));
+  assert.ok(fs.readFileSync(path.join(root, 'supabase/config.toml'), 'utf8').includes('dkehutmpxhriswpfxnvv'));
   const m003 = fs.readFileSync(path.join(root, 'backend/database/migrations/003_supabase_auth_and_storage.sql'), 'utf8');
   for (const b of ['source-media', 'processed-media', 'exported-videos', 'user-assets']) {
     assert.ok(m003.includes(`'${b}'`), `Missing bucket ${b} in 003 migration`);

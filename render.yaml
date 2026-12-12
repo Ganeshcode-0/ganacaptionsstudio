@@ -29,11 +29,15 @@ services:
       - key: ENABLE_OPTIONAL_R2_ARCHIVE
         value: "false"
       - key: SUPABASE_URL
-        value: https://bjclzgplwieezifzvhkl.supabase.co
+        value: https://dkehutmpxhriswpfxnvv.supabase.co
       - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      - key: SUPABASE_JWKS_URL
+        value: https://dkehutmpxhriswpfxnvv.supabase.co/auth/v1/.well-known/jwks.json
       - key: DATABASE_URL
         sync: false
       - key: ALLOWED_FRONTEND_ORIGINS

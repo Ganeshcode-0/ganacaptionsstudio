@@ -230,15 +230,18 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
   const allowedFrontendOrigins = parseOriginsList(rawEnv.ALLOWED_FRONTEND_ORIGINS || '');
 
   const supabaseClientKey = rawEnv.SUPABASE_PUBLISHABLE_KEY || rawEnv.SUPABASE_ANON_KEY || '';
+  const supabaseSecretKey = rawEnv.SUPABASE_SERVICE_ROLE_KEY || rawEnv.SUPABASE_SECRET_KEY || '';
 
   if (mode === 'production') {
     const requiredProd = [
       'SUPABASE_URL',
-      'SUPABASE_SERVICE_ROLE_KEY',
       'DATABASE_URL',
       'ALLOWED_FRONTEND_ORIGINS'
     ];
     const missing = requiredProd.filter(k => !rawEnv[k] || String(rawEnv[k]).trim() === '');
+    if (!supabaseSecretKey) {
+      missing.push('SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY)');
+    }
     if (!supabaseClientKey) {
       missing.push('SUPABASE_PUBLISHABLE_KEY (or SUPABASE_ANON_KEY)');
     }
@@ -276,7 +279,8 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       url: rawEnv.SUPABASE_URL || '',
       publishableKey: supabaseClientKey,
       anonKey: rawEnv.SUPABASE_ANON_KEY || supabaseClientKey,
-      serviceRoleKey: rawEnv.SUPABASE_SERVICE_ROLE_KEY || '',
+      serviceRoleKey: supabaseSecretKey,
+      jwksUrl: rawEnv.SUPABASE_JWKS_URL || (rawEnv.SUPABASE_URL ? `${String(rawEnv.SUPABASE_URL).replace(/\/+$/, '')}/auth/v1/.well-known/jwks.json` : ''),
       jwtSecret: rawEnv.SUPABASE_JWT_SECRET || '',
       buckets: {
         source: rawEnv.SUPABASE_BUCKET_SOURCE || 'source-media',

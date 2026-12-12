@@ -24,14 +24,14 @@ test('config.js builds public-only runtime config with local/production detectio
     runtimeConfig: {
       env: 'production',
       apiBaseUrl: 'https://api.example.com/',
-      supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co/',
+      supabaseUrl: 'https://dkehutmpxhriswpfxnvv.supabase.co/',
       supabasePublishableKey: 'sb_publishable_test'
     }
   });
   assert.equal(cfg.env, 'production');
   assert.equal(cfg.isLocalLoopback, false);
   assert.equal(cfg.apiBaseUrl, 'https://api.example.com');
-  assert.equal(cfg.supabaseUrl, 'https://bjclzgplwieezifzvhkl.supabase.co');
+  assert.equal(cfg.supabaseUrl, 'https://dkehutmpxhriswpfxnvv.supabase.co');
   assert.equal(cfg.supabasePublishableKey, 'sb_publishable_test');
   assert.ok(Array.isArray(cfg.supportedProviders));
   assert.deepEqual(cfg.supportedProviders, ['gemini', 'deepgram', 'sarvam', 'groq', 'elevenlabs']);
@@ -288,7 +288,7 @@ test('auth.js builds Google OAuth PKCE URL with optional Drive consent and handl
     apiClient,
     storage,
     sessionStorage,
-    supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    supabaseUrl: 'https://dkehutmpxhriswpfxnvv.supabase.co',
     supabasePublishableKey: 'sb_publishable_test'
   });
 
@@ -297,7 +297,7 @@ test('auth.js builds Google OAuth PKCE URL with optional Drive consent and handl
     requestDriveScope: true
   });
   const parsed = new URL(googleUrl);
-  assert.equal(parsed.origin, 'https://bjclzgplwieezifzvhkl.supabase.co');
+  assert.equal(parsed.origin, 'https://dkehutmpxhriswpfxnvv.supabase.co');
   assert.equal(parsed.pathname, '/auth/v1/authorize');
   assert.equal(parsed.searchParams.get('provider'), 'google');
   assert.equal(parsed.searchParams.get('code_challenge_method'), 's256');
@@ -308,7 +308,7 @@ test('auth.js builds Google OAuth PKCE URL with optional Drive consent and handl
   const hashAuth = new AuthManager({
     apiClient,
     storage: createMockStorage(),
-    supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    supabaseUrl: 'https://dkehutmpxhriswpfxnvv.supabase.co',
     supabasePublishableKey: 'sb_publishable_test',
     fetchImpl: async (url) => {
       if (url.endsWith('/auth/v1/user')) {

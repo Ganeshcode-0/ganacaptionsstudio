@@ -81,7 +81,14 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     page.click("#landingSignInBtn")
     page.wait_for_selector("#authModal", state="visible", timeout=5000)
     assert page.is_visible("#authGoogleSignInBtn"), "Continue with Google button missing in Auth modal"
+    assert page.is_checked("#googleDriveSyncConsentChk"), "Google Drive storage consent must be pre-checked by default"
     assert page.is_enabled("#authSubmitBtn"), "Email sign-in submit button must be active"
+    page.click("#authDriveTermsLink")
+    page.wait_for_selector("#infoDialogModal.active", state="visible", timeout=3000)
+    terms_body = page.locator("#infoDialogBody").inner_text()
+    assert "Google Drive" in terms_body and "drive.file" in terms_body, f"Terms dialog missing Google Drive disclosure: {terms_body}"
+    page.click("#closeInfoDialogBtn")
+    page.wait_for_selector("#infoDialogModal.active", state="hidden", timeout=3000)
     page.click("#closeAuthModalBtn")
     page.wait_for_selector("#authModal", state="hidden", timeout=5000)
 

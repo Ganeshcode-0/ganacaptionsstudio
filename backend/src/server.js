@@ -163,6 +163,7 @@ const authService = new AuthService({
 const authMiddleware = createAuthMiddleware({
   supabaseUrl: config.supabase.url,
   supabasePublishableKey: config.supabase.publishableKey,
+  jwksUrl: config.supabase.jwksUrl,
   jwtSecret: config.supabase.jwtSecret
 });
 

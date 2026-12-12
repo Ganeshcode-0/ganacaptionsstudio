@@ -125,6 +125,10 @@
 
   function openAuthModal(mode = 'signin') {
     setAuthMode(mode);
+    const driveChk = document.getElementById('googleDriveSyncConsentChk');
+    if (driveChk && driveChk.dataset.userToggled !== '1') {
+      driveChk.checked = true;
+    }
     document.getElementById('authModal')?.classList.add('active');
   }
 
@@ -325,22 +329,30 @@
     const docs = {
       privacy: {
         title: 'Privacy & Media Handling',
-        body: 'Videos in local mode are stored privately inside your browser IndexedDB. When cloud features are connected, uploads transfer via private signed URLs and secrets remain exclusively on the backend.'
+        body: 'Videos in local mode stay privately inside your browser IndexedDB. When you sign in with Google with Drive Storage enabled (drive.file scope), Gana Captions Studio saves your projects, captions, and media exclusively inside a dedicated "Gana Captions Studio" folder in your own Google Drive — Gana cannot access unrelated files in your Drive and never archives your source videos on Gana-owned servers.'
       },
       terms: {
-        title: 'Terms & Usage Expectations',
-        body: 'Gana Captions Studio renders local previews and browser-supported exports honestly. Word timestamps are marked as ASR-measured vs estimated where applicable.'
+        title: 'Terms & Conditions',
+        body: '1. Bring Your Own Storage (Google Drive): By signing in with Google, Gana Captions Studio automatically selects personal Google Drive storage (https://www.googleapis.com/auth/drive.file) to store your drafts, project backups, and exported clips in your own "Gana Captions Studio" folder. You retain 100% ownership of your media and may uncheck Drive sync before signing in or revoke access anytime in your Google Account settings.\n\n2. Local & Cloud Metadata: Project metadata syncs privately to your authenticated account while video binaries remain local or in your personal Drive.\n\n3. Honest Captions & Exports: Word timestamps report ASR-measured vs estimated sources honestly, and exports render locally in browser-supported codecs.'
       },
       support: {
         title: 'Support & Diagnostics',
-        body: 'Check backend connectivity via Settings → AI Providers. For bug reports, reference repository Ganeshcode-0/ganacaptionsstudio.'
+        body: 'Check backend connectivity via Settings → App Status. For bug reports, reference repository Ganeshcode-0/ganacaptionsstudio.'
       }
     };
     const item = docs[docKey] || docs.support;
     const titleEl = document.getElementById('infoDialogTitle');
     const bodyEl = document.getElementById('infoDialogBody');
     if (titleEl) titleEl.textContent = item.title;
-    if (bodyEl) bodyEl.textContent = item.body;
+    if (bodyEl) {
+      bodyEl.innerHTML = '';
+      String(item.body).split('\n\n').forEach((para) => {
+        const p = document.createElement('p');
+        p.style.margin = '0 0 10px 0';
+        p.textContent = para;
+        bodyEl.appendChild(p);
+      });
+    }
     document.getElementById('infoDialogModal')?.classList.add('active');
   }
 
@@ -573,6 +585,14 @@
     document.getElementById('authContinueOfflineBtn')?.addEventListener('click', () => {
       document.getElementById('authModal')?.classList.remove('active');
       window.switchView?.('dashboard');
+    });
+
+    document.getElementById('googleDriveSyncConsentChk')?.addEventListener('change', (e) => {
+      e.target.dataset.userToggled = '1';
+    });
+    document.getElementById('authDriveTermsLink')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      openInfoDoc('terms');
     });
 
     document.getElementById('authGoogleSignInBtn')?.addEventListener('click', async () => {

@@ -66,6 +66,8 @@ test('index.html loads valid local assets and contains all required view/modal l
 
   const cloudUiSrc = fs.readFileSync(path.join(rootDir, 'js', 'cloud-ui.js'), 'utf8');
   assert.equal(cloudUiSrc.includes('launchSampleReelIntoStudio'), false, 'Demo launchSampleReelIntoStudio must stay removed from js/cloud-ui.js');
+  assert.ok(cloudUiSrc.includes('Gana Captions Studio') && cloudUiSrc.includes('drive.file'), 'Terms & Conditions in js/cloud-ui.js must disclose Google Drive (drive.file) BYOS storage');
+  assert.ok(/id="googleDriveSyncConsentChk"[^>]*checked/.test(html), 'Google Drive consent checkbox should be pre-selected by default on Google Sign-In');
   const appJsSrc = fs.readFileSync(path.join(rootDir, 'js', 'app.js'), 'utf8');
   assert.equal(appJsSrc.includes('Gana Creator Masterclass Reel'), false, 'Fake startup demo project must stay removed from js/app.js');
 });

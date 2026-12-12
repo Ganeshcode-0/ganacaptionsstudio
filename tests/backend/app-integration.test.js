@@ -34,7 +34,7 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
   const publicJwk = { ...publicKey.export({ format: 'jwk' }), kid: 'kid-1', alg: 'ES256', use: 'sig' };
 
   const cfg = loadAndValidateEnv({
-    SUPABASE_URL: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    SUPABASE_URL: 'https://dkehutmpxhriswpfxnvv.supabase.co',
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key',
     ALLOWED_FRONTEND_ORIGINS: 'http://127.0.0.1:5173',
     STORAGE_MODE: 'optional-r2',
@@ -133,7 +133,7 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
   try {
     // 1. Health & Public Config (no secrets exposed)
     const pub = await (await fetch(`${baseUrl}/api/public-config`)).json();
-    assert.equal(pub.supabaseUrl, 'https://bjclzgplwieezifzvhkl.supabase.co');
+    assert.equal(pub.supabaseUrl, 'https://dkehutmpxhriswpfxnvv.supabase.co');
     assert.equal(pub.supabasePublishableKey, 'sb_publishable_test_key');
     assert.ok(!JSON.stringify(pub).includes('rzp_test_sec'));
 

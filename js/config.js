@@ -39,14 +39,14 @@
     const supabaseUrl = (
       injected.supabaseUrl ||
       metaSupaUrl ||
-      'https://bjclzgplwieezifzvhkl.supabase.co'
+      'https://dkehutmpxhriswpfxnvv.supabase.co'
     ).replace(/\/+$/, '');
 
-    // ONLY public publishable key permitted in browser code — NEVER service_role!
+    // ONLY public publishable key permitted in browser code — NEVER server secret or service_role keys!
     const supabasePublishableKey =
       injected.supabasePublishableKey ||
       metaSupaKey ||
-      'sb_publishable_8znqrcasHeHkaWr7YKdFKw_yNADuZdl';
+      'sb_publishable_GBn6-CQRi-cB0GVMXQQsrA_XViftrMb';
 
     const maxUploadBytes = Number.isFinite(injected.maxUploadBytes)
       ? injected.maxUploadBytes

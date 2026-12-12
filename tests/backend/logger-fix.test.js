@@ -49,7 +49,7 @@ test('logger.js serializes object-style log calls cleanly without [object Object
 test('Public bootstrap routes /api/rough-cut/capabilities and /api/config succeed without 401 before login', async () => {
   const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'gana-pub-routes-'));
   const cfg = loadAndValidateEnv({
-    SUPABASE_URL: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    SUPABASE_URL: 'https://dkehutmpxhriswpfxnvv.supabase.co',
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test_key',
     ALLOWED_FRONTEND_ORIGINS: 'http://127.0.0.1:5173',
     STORAGE_MODE: 'local-first',
