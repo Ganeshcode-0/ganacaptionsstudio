@@ -49,6 +49,9 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
 
     def on_console(msg):
         if msg.type == "error":
+            # MediaPipe TFLite WASM writes its benign C++ INFO delegate line to stderr/console.error
+            if msg.text.startswith("INFO: Created TensorFlow Lite"):
+                return
             print(f"[{browser_name} CONSOLE ERROR]: {msg.text}")
             console_errors.append(msg.text)
 

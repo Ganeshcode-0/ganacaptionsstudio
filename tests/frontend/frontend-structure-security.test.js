@@ -63,6 +63,11 @@ test('index.html loads valid local assets and contains all required view/modal l
   ]) {
     assert.equal(html.includes(`id="${forbiddenId}"`), false, `Internal/demo UI element #${forbiddenId} must not be exposed in index.html`);
   }
+
+  const cloudUiSrc = fs.readFileSync(path.join(rootDir, 'js', 'cloud-ui.js'), 'utf8');
+  assert.equal(cloudUiSrc.includes('launchSampleReelIntoStudio'), false, 'Demo launchSampleReelIntoStudio must stay removed from js/cloud-ui.js');
+  const appJsSrc = fs.readFileSync(path.join(rootDir, 'js', 'app.js'), 'utf8');
+  assert.equal(appJsSrc.includes('Gana Creator Masterclass Reel'), false, 'Fake startup demo project must stay removed from js/app.js');
 });
 
 test('frontend static files never contain service_role, backend secret keys, or live private secrets', () => {
