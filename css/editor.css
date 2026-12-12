@@ -409,9 +409,9 @@ body.in-studio #viewEditor {
 
 /* Selected Caption Bounding Box & 4-Corner Action / Scale System */
 .interactive-caption.selected {
-  outline: 2px solid var(--brand-aqua);
+  outline: 1.5px solid rgba(129, 140, 248, 0.9);
   outline-offset: 4px;
-  box-shadow: 0 0 18px rgba(6, 226, 216, 0.35);
+  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.25);
 }
 
 /* Transform Bounding Handles */

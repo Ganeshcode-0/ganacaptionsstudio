@@ -50,7 +50,7 @@ class PersonMaskEngine {
   _isSampleCreatorVideo(videoEl) {
     if (typeof window === 'undefined') return false;
     const proj = window.appStore?.currentProject;
-    if (proj && proj.videoFileName === 'gana_sample_reel.mp4') return true;
+    if (proj && (proj.videoFileName === 'gana_sample_reel.mp4' || String(proj.videoFileName || '').includes('creator_portrait'))) return true;
     const src = String(videoEl?.currentSrc || videoEl?.src || '');
     return src.includes('sample_reel.mp4');
   }
@@ -69,23 +69,37 @@ class PersonMaskEngine {
       if (this.sampleFgReady) return true;
     }
     if (this.loadingPromise) return this.loadingPromise;
+    if (this.failedCooldownUntil && Date.now() < this.failedCooldownUntil) {
+      return false;
+    }
 
     this.loadingPromise = (async () => {
       try {
         this.error = null;
-        if (onStatus) onStatus('loading', 'Loading AI Subject Masking model...');
+        if (onStatus) onStatus('loading', 'Preparing AI Subject Mask...');
 
-        const visionPkg = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+        const withTimeout = (promise, ms, label) => Promise.race([
+          promise,
+          new Promise((_, reject) => setTimeout(() => reject(new Error(`${label} timed out`)), ms))
+        ]);
+
+        const visionPkg = await withTimeout(
+          import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs'),
+          6500,
+          'Subject mask bundle load'
+        );
         const { FilesetResolver, ImageSegmenter } = visionPkg;
 
-        const vision = await FilesetResolver.forVisionTasks(
-          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+        const vision = await withTimeout(
+          FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'),
+          6500,
+          'Subject mask WASM load'
         );
 
         const modelUrl = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 
         const createWithDelegate = async (delegate) => {
-          return await ImageSegmenter.createFromOptions(vision, {
+          return await withTimeout(ImageSegmenter.createFromOptions(vision, {
             baseOptions: {
               modelAssetPath: modelUrl,
               delegate
@@ -93,7 +107,7 @@ class PersonMaskEngine {
             runningMode: 'VIDEO',
             outputCategoryMask: false,
             outputConfidenceMasks: true
-          });
+          }), 6500, 'Subject mask model init');
         };
 
         try {
@@ -114,7 +128,8 @@ class PersonMaskEngine {
         this.error = err.message || 'Failed to load AI Subject Masking';
         this.ready = false;
         this.loadingPromise = null;
-        console.error('[PersonMask] Initialization failed:', err);
+        this.failedCooldownUntil = Date.now() + 30000;
+        console.warn('[PersonMask] Optional CDN segmentation unavailable (using non-masked compositing):', err?.message || err);
         if (onStatus) onStatus('error', this.error);
         return false;
       }

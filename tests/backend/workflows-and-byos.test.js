@@ -781,29 +781,67 @@ test('Workflow C HTTP Contract: /api/nle-bridge/export accepts caption formats o
   }
 });
 
-// ─── PART 6: Deferred Authentication Boundary Enforcement ────────────────────
+// ─── PART 6: Authentication Endpoint & Supabase Boundary Enforcement ────────
 
-test('Auth Boundary: /api/auth/register and /api/auth/login return HTTP 501 AUTH_DEFERRED', async () => {
-  const app = createBackendApp();
-  const srv = await startTestServer(app);
+test('Auth Endpoints: return 503 AUTH_NOT_CONFIGURED when unconfigured and execute AuthService when configured', async () => {
+  const unconfiguredApp = createBackendApp();
+  const srvUnconf = await startTestServer(unconfiguredApp);
 
   try {
-    const regRes = await fetch(`${srv.baseUrl}/api/auth/register`, {
+    const regRes = await fetch(`${srvUnconf.baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'creator@gana.studio', password: 'SecretPassword123!' })
     });
-    assert.strictEqual(regRes.status, 501);
-    assert.strictEqual((await regRes.json()).error.code, 'AUTH_DEFERRED');
+    assert.strictEqual(regRes.status, 503);
+    assert.strictEqual((await regRes.json()).error.code, 'AUTH_NOT_CONFIGURED');
 
-    const loginRes = await fetch(`${srv.baseUrl}/api/auth/login`, {
+    const loginRes = await fetch(`${srvUnconf.baseUrl}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: 'creator@gana.studio', password: 'SecretPassword123!' })
     });
-    assert.strictEqual(loginRes.status, 501);
-    assert.strictEqual((await loginRes.json()).error.code, 'AUTH_DEFERRED');
+    assert.strictEqual(loginRes.status, 503);
+    assert.strictEqual((await loginRes.json()).error.code, 'AUTH_NOT_CONFIGURED');
   } finally {
-    await srv.close();
+    await srvUnconf.close();
+  }
+
+  const configuredApp = createBackendApp({
+    authService: {
+      supabaseUrl: 'https://supa.test',
+      anonKey: 'anon-key-test',
+      async register({ email, displayName }) {
+        return { user: { id: 'u1', email, displayName }, session: null, emailVerificationRequired: true };
+      },
+      async login({ email }) {
+        return { user: { id: 'u1', email, displayName: 'Creator' }, session: { accessToken: 'jwt-1', refreshToken: 'ref-1', expiresIn: 3600 } };
+      }
+    }
+  });
+  const srvConf = await startTestServer(configuredApp);
+
+  try {
+    const regRes = await fetch(`${srvConf.baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'creator@gana.studio', password: 'SecretPassword123!', displayName: 'Creator' })
+    });
+    assert.strictEqual(regRes.status, 200);
+    const regJson = await regRes.json();
+    assert.strictEqual(regJson.success, true);
+    assert.strictEqual(regJson.data.emailVerificationRequired, true);
+
+    const loginRes = await fetch(`${srvConf.baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'creator@gana.studio', password: 'SecretPassword123!' })
+    });
+    assert.strictEqual(loginRes.status, 200);
+    const loginJson = await loginRes.json();
+    assert.strictEqual(loginJson.success, true);
+    assert.strictEqual(loginJson.data.session.accessToken, 'jwt-1');
+  } finally {
+    await srvConf.close();
   }
 });

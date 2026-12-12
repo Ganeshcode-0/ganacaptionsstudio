@@ -122,9 +122,44 @@ class VideoExporter {
         mp4Opt.textContent = hasMp4 ? 'MP4 (Supported by Browser)' : 'MP4 (Unavailable in this Browser — Use WebM)';
       }
     }
+    this.refreshResolutionOptions();
     if (notice) {
       const labels = supported.map(s => s.label).join(', ') || 'None detected';
       notice.textContent = `Real-time Canvas + MediaRecorder exporter. Supported formats: ${labels}.`;
+    }
+  }
+
+  refreshResolutionOptions() {
+    if (!this.resolutionSelect) return;
+    const video = document.getElementById('mainVideoPlayer');
+    const hasRealVideo = Boolean(video && video.src && video.videoWidth > 0 && video.videoHeight > 0);
+    const sourceShortSide = hasRealVideo ? Math.min(video.videoWidth, video.videoHeight) : null;
+    const tierShorts = { '4k': 2160, '1080p': 1080, '720p': 720, '480p': 480, '360p': 360 };
+
+    const origOpt = this.resolutionSelect.querySelector('option[value="original"]');
+    if (origOpt) {
+      origOpt.textContent = hasRealVideo
+        ? `Original (${video.videoWidth}×${video.videoHeight})`
+        : 'Original Quality';
+    }
+
+    Array.from(this.resolutionSelect.options).forEach((opt) => {
+      const targetShort = tierShorts[opt.value];
+      if (!targetShort) return;
+      const baseLabels = {
+        '4k': '4K (2160p Ultra HD)',
+        '1080p': '1080p Full HD',
+        '720p': '720p HD',
+        '480p': '480p SD',
+        '360p': '360p Compact'
+      };
+      const aboveSource = Boolean(sourceShortSide && targetShort > sourceShortSide + 24);
+      opt.disabled = aboveSource;
+      opt.textContent = aboveSource ? `${baseLabels[opt.value]} (Exceeds Source)` : baseLabels[opt.value];
+    });
+
+    if (this.resolutionSelect.selectedOptions?.[0]?.disabled) {
+      this.resolutionSelect.value = sourceShortSide && sourceShortSide >= 720 ? '720p' : 'original';
     }
   }
 
@@ -144,9 +179,11 @@ class VideoExporter {
     document.getElementById('exportProjectBtn')?.addEventListener('click', () => {
       this.refreshFormatUI();
       if (this.downloadBtn) this.downloadBtn.style.display = 'none';
+      const driveBtn = document.getElementById('exportSaveToDriveBtn');
+      if (driveBtn) driveBtn.style.display = 'none';
       if (this.startConfirmBtn) this.startConfirmBtn.style.display = 'inline-flex';
       if (this.progressBar) this.progressBar.style.width = '0%';
-      if (this.statusText) this.statusText.textContent = 'Configure export resolution & format, then start rendering.';
+      if (this.statusText) this.statusText.textContent = 'Configure export quality & format, then start rendering.';
       this.modal?.classList.add('active');
     });
 
@@ -209,32 +246,62 @@ class VideoExporter {
       this.exportUrl = null;
     }
 
-    // Determine dimensions based on project aspect ratio (including 4:5, original & custom WxH) + resolution preset
+    // Determine dimensions based on project aspect ratio + CapCut-style quality selector
     const resPreset = this.resolutionSelect ? this.resolutionSelect.value : '720p';
-    const scaleMult = resPreset === '1080p' ? 1.5 : 1.0;
     const ensureEven = (n) => Math.max(240, Math.round(n / 2) * 2);
-    let width = Math.round(720 * scaleMult);
-    let height = Math.round(1280 * scaleMult); // 9:16 default
-    if (project.aspectRatio === '16:9') {
-      width = Math.round(1280 * scaleMult);
-      height = Math.round(720 * scaleMult);
-    } else if (project.aspectRatio === '1:1') {
-      width = 1080;
-      height = 1080;
-    } else if (project.aspectRatio === '4:5') {
-      width = ensureEven(720 * scaleMult);
-      height = ensureEven(900 * scaleMult);
-    } else if (project.aspectRatio === 'custom') {
-      width = ensureEven(Math.min(2160, Math.max(240, Number(project.customWidth) || 1080)));
-      height = ensureEven(Math.min(2160, Math.max(240, Number(project.customHeight) || 1350)));
+    const tierShortSide = { '360p': 360, '480p': 480, '720p': 720, '1080p': 1080, '4k': 2160 };
+    const ratioMap = { '9:16': [9, 16], '4:5': [4, 5], '1:1': [1, 1], '16:9': [16, 9] };
+
+    let targetShort = tierShortSide[resPreset];
+    if (resPreset === 'original') {
+      if (hasRealVideo && video.videoWidth > 0 && video.videoHeight > 0) {
+        targetShort = Math.min(video.videoWidth, video.videoHeight);
+      } else if (project.aspectRatio === 'custom') {
+        targetShort = Math.min(Number(project.customWidth) || 1080, Number(project.customHeight) || 1350);
+      } else {
+        targetShort = 1080;
+      }
+    } else if (!targetShort) {
+      targetShort = 720;
+    }
+
+    // Cap to source native resolution unless custom explicitly specified
+    if (hasRealVideo && video.videoWidth > 0 && video.videoHeight > 0 && project.aspectRatio !== 'custom') {
+      const srcShort = Math.min(video.videoWidth, video.videoHeight);
+      targetShort = Math.min(targetShort, Math.max(240, srcShort));
+    }
+
+    let width = 720;
+    let height = 1280;
+    if (project.aspectRatio === 'custom') {
+      const cw = Math.max(240, Number(project.customWidth) || 1080);
+      const ch = Math.max(240, Number(project.customHeight) || 1350);
+      const baseShort = Math.min(cw, ch);
+      const scale = resPreset === 'original' ? 1 : Math.min(1.5, targetShort / baseShort);
+      width = ensureEven(Math.min(3840, cw * scale));
+      height = ensureEven(Math.min(3840, ch * scale));
     } else if (project.aspectRatio === 'original' && hasRealVideo && video.videoWidth > 0 && video.videoHeight > 0) {
       const vw = video.videoWidth;
       const vh = video.videoHeight;
-      const maxDim = resPreset === '1080p' ? 1920 : 1280;
-      const capScale = Math.max(vw, vh) > maxDim ? (maxDim / Math.max(vw, vh)) : 1.0;
-      width = ensureEven(vw * capScale);
-      height = ensureEven(vh * capScale);
+      const scale = resPreset === 'original' ? 1 : (targetShort / Math.min(vw, vh));
+      width = ensureEven(Math.min(3840, vw * scale));
+      height = ensureEven(Math.min(3840, vh * scale));
+    } else {
+      const [rw, rh] = ratioMap[project.aspectRatio] || [9, 16];
+      if (rw >= rh) {
+        height = ensureEven(targetShort);
+        width = ensureEven((targetShort * rw) / rh);
+      } else {
+        width = ensureEven(targetShort);
+        height = ensureEven((targetShort * rh) / rw);
+      }
     }
+
+    const bitrateByShortSide = targetShort >= 2160 ? 18_000_000
+      : targetShort >= 1080 ? 8_000_000
+      : targetShort >= 720 ? 4_500_000
+      : targetShort >= 480 ? 2_200_000
+      : 1_200_000;
 
     const fps = Number(this.fpsSelect?.value || 30) === 60 ? 60 : 30;
     if (this.startConfirmBtn) this.startConfirmBtn.style.display = 'none';
@@ -291,7 +358,7 @@ class VideoExporter {
     try {
       this.mediaRecorder = new MediaRecorder(outputStream, {
         mimeType: selectedMime,
-        videoBitsPerSecond: 6000000 // 6 Mbps high quality
+        videoBitsPerSecond: bitrateByShortSide
       });
     } catch (e) {
       this.statusText.textContent = `MediaRecorder error: ${e.message}`;
@@ -312,14 +379,20 @@ class VideoExporter {
       const blob = new Blob(this.recordedChunks, { type: selectedMime });
       this.exportUrl = URL.createObjectURL(blob);
       const sizeMB = (blob.size / (1024 * 1024)).toFixed(2);
+      const fileExt = selectedMime.includes('mp4') ? 'mp4' : 'webm';
+      const cleanTitle = (project.title || 'captioned_video').replace(/[^a-zA-Z0-9_-]/g, '_');
+      this.lastExportBlob = blob;
+      this.lastExportMime = selectedMime;
+      this.lastExportFileName = isTestClip ? `${cleanTitle}_test5s.${fileExt}` : `${cleanTitle}.${fileExt}`;
 
       if (this.progressBar) this.progressBar.style.width = '100%';
       if (this.downloadBtn) this.downloadBtn.style.display = 'inline-flex';
+      const driveBtn = document.getElementById('exportSaveToDriveBtn');
+      if (driveBtn) driveBtn.style.display = 'inline-flex';
       if (this.cancelBtn) this.cancelBtn.style.display = 'none';
       if (this.startConfirmBtn) this.startConfirmBtn.style.display = 'inline-flex';
       if (this.startTest5sBtn) this.startTest5sBtn.style.display = 'inline-flex';
 
-      const fileExt = selectedMime.includes('mp4') ? 'mp4' : 'webm';
       if (this.statusText) {
         this.statusText.textContent = isTestClip
           ? `5s Test Burn-in Finished (${fileExt.toUpperCase()}, ${width}x${height}, ${sizeMB} MB).`
@@ -342,8 +415,7 @@ class VideoExporter {
         this.downloadBtn.onclick = () => {
           const a = document.createElement('a');
           a.href = this.exportUrl;
-          const cleanTitle = (project.title || 'captioned_video').replace(/[^a-zA-Z0-9_-]/g, '_');
-          a.download = isTestClip ? `${cleanTitle}_test5s.${fileExt}` : `${cleanTitle}.${fileExt}`;
+          a.download = this.lastExportFileName;
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -355,10 +427,10 @@ class VideoExporter {
     // Check watermark preference
     const showWatermark = this.watermarkToggle ? this.watermarkToggle.checked : true;
 
-    // Ensure Person Masking model is loaded if enabled on this project
+    // Ensure Person Masking model is loaded ONLY if enabled on this project (with clean video ref)
     if (hasRealVideo && project.personMaskEnabled && window.personMaskEngine) {
       if (this.statusText) this.statusText.textContent = 'Preparing AI Subject Mask for export...';
-      await window.personMaskEngine.ensureLoaded();
+      await window.personMaskEngine.ensureLoaded(null, video);
     }
 
     const totalDuration = hasRealVideo ? (video.duration || project.duration || 12) : (project.duration || 12);
@@ -573,9 +645,9 @@ class VideoExporter {
       ctx.letterSpacing = typeof caption.letterSpacing === 'number' ? `${caption.letterSpacing}em` : caption.letterSpacing;
     }
 
-    // Position coordinates
-    const posX = (caption.x !== undefined ? caption.x / 100 : 0.5) * canvasWidth;
-    const posY = (caption.y !== undefined ? caption.y / 100 : (isTextLayer ? 0.28 : 0.8)) * canvasHeight;
+    // Position coordinates clamped safely inside canvas boundaries
+    let posX = Math.min(0.88, Math.max(0.12, caption.x !== undefined ? caption.x / 100 : 0.5)) * canvasWidth;
+    let posY = Math.min(0.88, Math.max(0.12, caption.y !== undefined ? caption.y / 100 : (isTextLayer ? 0.28 : 0.76))) * canvasHeight;
 
     // Kinetic Entrance & Exit motion calculations
     let animOffsetX = 0;
@@ -688,22 +760,50 @@ class VideoExporter {
       fontSize = fitted.fontSize;
       ctx.font = `${fontStyle}${fontWeight} ${fontSize}px ${fontFamily}`;
     } else {
-      let currentLine = words[0] || '';
-      for (let i = 1; i < words.length; i++) {
-        const testLine = currentLine + ' ' + words[i];
-        const metrics = ctx.measureText(testLine);
-        if (metrics.width > maxTextWidth) {
-          lines.push(currentLine);
-          currentLine = words[i];
-        } else {
-          currentLine = testLine;
+      const wrapLinesAtFont = (sz) => {
+        ctx.font = `${fontStyle}${fontWeight} ${sz}px ${fontFamily}`;
+        const wrapped = [];
+        let currentLine = words[0] || '';
+        for (let i = 1; i < words.length; i++) {
+          const testLine = currentLine + ' ' + words[i];
+          if (ctx.measureText(testLine).width > maxTextWidth) {
+            if (currentLine) wrapped.push(currentLine);
+            currentLine = words[i];
+          } else {
+            currentLine = testLine;
+          }
         }
+        if (currentLine) wrapped.push(currentLine);
+        return wrapped;
+      };
+      lines = wrapLinesAtFont(fontSize);
+      // Auto-fit shrink if any long word or tall caption exceeds canvas frame width/height
+      const minExportPx = Math.max(12, Math.round(14 * scaleFactor));
+      for (let guard = 0; guard < 12; guard++) {
+        ctx.font = `${fontStyle}${fontWeight} ${fontSize}px ${fontFamily}`;
+        const widest = lines.reduce((m, l) => Math.max(m, ctx.measureText(l).width), 0);
+        const tall = lines.length * fontSize * (Number(caption.lineHeight) || 1.25);
+        if ((widest <= maxTextWidth && tall <= canvasHeight * 0.42) || fontSize <= minExportPx) break;
+        fontSize = Math.max(minExportPx, Math.floor(fontSize * 0.88));
+        lines = wrapLinesAtFont(fontSize);
       }
-      lines.push(currentLine);
+      ctx.font = `${fontStyle}${fontWeight} ${fontSize}px ${fontFamily}`;
     }
 
     const lineHeight = fontSize * (Number(caption.lineHeight) || 1.3);
     const totalBlockHeight = lines.length * lineHeight;
+    let measuredMaxLine = 0;
+    lines.forEach(l => {
+      const w = ctx.measureText(l).width;
+      if (w > measuredMaxLine) measuredMaxLine = w;
+    });
+    const safePadX = (caption.hasBubble ? (caption.bubblePadX || 16) : 10) * scaleFactor;
+    const halfBlockW = (measuredMaxLine / 2) + safePadX;
+    const halfBlockH = (totalBlockHeight / 2) + (10 * scaleFactor);
+    if (align === 'center') {
+      posX = Math.max(halfBlockW + 12 * scaleFactor, Math.min(canvasWidth - halfBlockW - 12 * scaleFactor, posX));
+    }
+    posY = Math.max(halfBlockH + 14 * scaleFactor, Math.min(canvasHeight - halfBlockH - 14 * scaleFactor, posY));
     const startY = posY - (totalBlockHeight / 2) + (lineHeight / 2);
 
     // Optional Kinetic Motion Streak underlay on Canvas (matches DOM streak 1:1)

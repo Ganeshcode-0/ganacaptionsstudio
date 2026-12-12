@@ -257,14 +257,19 @@ test('DeepgramProvider authenticates with Token header, tests connection, normal
 
     const res = await reg.get('deepgram').transcribe(Buffer.from('RIFF....WAVEfmt '), { language: 'telugu' });
     assert.equal(res.provider, 'deepgram');
-    assert.equal(res.model, 'nova-3');
+    assert.equal(res.model, 'nova-2');
     assert.equal(res.timing_source, 'asr_word');
-    assert.ok(seenUrl.includes('model=nova-3'));
+    assert.ok(seenUrl.includes('model=nova-2'));
     assert.ok(seenUrl.includes('language=te'));
     assert.equal(res.segments.length, 1);
     assert.equal(res.segments[0].textTelugu, 'నమస్కారం గణ');
     assert.equal(res.segments[0].words.length, 2);
     assert.equal(res.segments[0].words[0].timing_source, 'asr_word');
+
+    // English uses nova-3
+    const enRes = await reg.get('deepgram').transcribe(Buffer.from('RIFF....WAVEfmt '), { language: 'en' });
+    assert.equal(enRes.model, 'nova-3');
+    assert.ok(seenUrl.includes('model=nova-3'));
 
     // Auto-detect sets detect_language=true
     await reg.get('deepgram').transcribe(Buffer.from('RIFF....WAVEfmt '), { language: 'auto' });
@@ -278,6 +283,84 @@ test('DeepgramProvider authenticates with Token header, tests connection, normal
     });
     await assert.rejects(
       badReg.get('deepgram').transcribe(Buffer.from('RIFF'), { language: 'en' }),
+      err => err instanceof ProviderError && err.code === 'PROVIDER_AUTH_FAILED'
+    );
+  } finally {
+    server.close();
+  }
+});
+
+test('CartesiaProvider sends ink-whisper multipart STT with word timestamps, normalizes Hindi/Telugu, and selects best Indic engine', async () => {
+  let seenAuth = '';
+  let seenCartesiaVersion = '';
+  let seenBody = '';
+  const { server, baseUrl } = await startMockServer((req, res, rawBody) => {
+    seenAuth = req.headers.authorization || '';
+    seenCartesiaVersion = req.headers['cartesia-version'] || '';
+    seenBody = rawBody ? rawBody.toString('utf8') : '';
+
+    if (req.url.startsWith('/voices')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ data: [{ id: 'v1', name: 'Sample Voice' }] }));
+    }
+    if (req.url === '/audio/transcriptions') {
+      if (seenAuth === 'Bearer bad_cartesia_key') {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: { message: 'Invalid Cartesia API key' } }));
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        text: 'नमस्ते दोस्त',
+        language: 'hi',
+        duration: 1.4,
+        words: [
+          { word: 'नमस्ते', start: 0.1, end: 0.7 },
+          { word: 'दोस्त', start: 0.75, end: 1.35 }
+        ]
+      }));
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  try {
+    const reg = createProviderRegistry({
+      providers: { cartesiaApiKey: 'sk_cartesia_test_123' },
+      baseUrls: { cartesia: baseUrl },
+      maxRetries: 0
+    });
+
+    const ping = await reg.get('cartesia').testConnection();
+    assert.equal(ping.success, true);
+    assert.equal(ping.status, 'connected');
+
+    const res = await reg.get('cartesia').transcribe(Buffer.from('RIFF....WAVEfmt '), { language: 'hindi' });
+    assert.equal(res.provider, 'cartesia');
+    assert.equal(res.model, 'ink-whisper');
+    assert.equal(res.timing_source, 'asr_word');
+    assert.equal(seenAuth, 'Bearer sk_cartesia_test_123');
+    assert.equal(seenCartesiaVersion, '2025-04-16');
+    assert.ok(seenBody.includes('ink-whisper'));
+    assert.ok(seenBody.includes('timestamp_granularities[]'));
+    assert.equal(res.segments[0].words.length, 2);
+    assert.equal(res.segments[0].words[0].word, 'नमस्ते');
+    assert.equal(res.segments[0].words[0].timing_source, 'asr_word');
+
+    // Language auto-routing prefers Indic engines when configured
+    const indicReg = createProviderRegistry({
+      providers: { cartesiaApiKey: 'ck', deepgramApiKey: 'dk' },
+      maxRetries: 0
+    });
+    assert.equal(indicReg.selectBestForLanguage('telugu').name, 'cartesia');
+    assert.equal(indicReg.selectBestForLanguage('english').name, 'deepgram');
+
+    const badReg = createProviderRegistry({
+      providers: { cartesiaApiKey: 'bad_cartesia_key' },
+      baseUrls: { cartesia: baseUrl },
+      maxRetries: 1
+    });
+    await assert.rejects(
+      badReg.get('cartesia').transcribe(Buffer.from('RIFF'), { language: 'te' }),
       err => err instanceof ProviderError && err.code === 'PROVIDER_AUTH_FAILED'
     );
   } finally {

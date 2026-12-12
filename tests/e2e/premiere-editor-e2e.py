@@ -68,20 +68,24 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
 
     page.goto(base_url, wait_until="networkidle")
 
-    # 0. Verify New Creator-First Landing: Live Hero Dropzone, Google Auth modal, Template Swatches, Script Toggle, Sticky Dock & Sample Reel
+    # 0. Verify Clean Creator-First Landing: Live Hero Dropzone, Template Swatches, Script Toggle, Auth Modal & Zero Fake/Vendor UI
     assert page.is_visible("#landingDropzone"), "Hero live dropzone missing"
-    assert page.is_visible("#landingTrySampleBtn"), "Try Sample Reel button missing"
+    assert page.locator("#landingTrySampleBtn").count() == 0, "Removed fake Try Sample Reel button should not exist"
+    assert page.locator("#stickyDockSampleBtn").count() == 0, "Removed fake sticky sample button should not exist"
     assert page.locator("#landingTemplatesGrid .landing-swatch-card").count() >= 18, "Landing style swatches missing"
+
+    # Verify real Sign In modal with Google OAuth button & active Email form (no AUTH_DEFERRED)
+    page.click("#landingSignInBtn")
+    page.wait_for_selector("#authModal", state="visible", timeout=5000)
+    assert page.is_visible("#authGoogleSignInBtn"), "Continue with Google button missing in Auth modal"
+    assert page.is_enabled("#authSubmitBtn"), "Email sign-in submit button must be active"
+    page.click("#closeAuthModalBtn")
+    page.wait_for_selector("#authModal", state="hidden", timeout=5000)
+
     if not channel:
         scratch_dir = Path(r"C:\Users\mogil\.gemini\antigravity\brain\3b7cee40-ab12-4616-b5e0-68f41c290357\scratch")
         scratch_dir.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(scratch_dir / "landing_hero.png"), full_page=False)
-    page.click("#landingSignInBtn")
-    page.wait_for_selector("#authModal.active", state="visible")
-    assert page.is_visible("#authGoogleSignInBtn"), "Google Sign-In button missing in auth modal"
-    assert page.is_visible("#googleByosConsentPreviewChk"), "Google Drive BYOS consent toggle missing"
-    page.click("#closeAuthModalBtn")
-    page.wait_for_selector("#authModal.active", state="hidden")
     page.click('#landingScriptPreviewToggle .script-pill[data-script-sample="telugu"]')
     assert "వైరల్" in page.locator("#landingTemplatesGrid").inner_text(), "Telugu script preview switch failed on landing"
     page.click('#landingTemplateFilterPills .landing-tab-pill[data-filter="Retro"]')
@@ -94,11 +98,13 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
         scratch_dir.mkdir(parents=True, exist_ok=True)
         page.screenshot(path=str(scratch_dir / "landing_new.png"), full_page=False)
 
-    # 1. Enter Dashboard -> Verify Hero "+ New editing" Banner -> Upload real video
+    # 1. Enter Dashboard -> Verify Hero "+ New editing" Banner -> Upload real video (no exposed provider/API key UI)
     page.click("#heroDashboardBtn")
     page.wait_for_selector("#viewDashboard", state="visible", timeout=5000)
     assert page.is_visible("#dashboardHeroCreateCard"), "Dashboard hero create banner must be visible"
-    assert page.is_visible("#dashboardTrySampleBtn"), "Dashboard Try Sample Reel button missing"
+    assert page.locator("#dashboardTrySampleBtn").count() == 0, "Removed fake Dashboard Try Sample button should not exist"
+    assert page.locator("#headerAiStatusBtn").count() == 0, "Internal AI vendor pill must stay hidden"
+    assert page.locator("#settingsTabProviders").count() == 0, "Internal API key tab must stay hidden"
 
     page.click("#dashboardNewProjectBtn")
     page.wait_for_selector("#videoDropzone", state="visible", timeout=5000)
@@ -110,8 +116,6 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
 
     page.wait_for_selector("#viewEditor", state="visible", timeout=10000)
     page.wait_for_function("() => !!window.appStore?.currentProject && document.querySelector('#mainVideoPlayer')?.readyState >= 1", timeout=15000)
-    assert not page.is_visible("#headerAiStatusBtn"), "Internal AI provider pill must stay hidden from creator header"
-    assert not page.is_visible('[data-settings-tab="settingsTabProviders"]'), "Internal API provider key tab must stay hidden from creators"
 
     # 2. Verify simplified first-time UI + Premiere multi-track timeline headers
     clean_slot_text = page.locator("#sidebarCleanDefaultSlot").inner_text()
@@ -224,6 +228,24 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
 
     overlay_items_1 = page.locator("#captionFrontOverlayLayer .interactive-caption, #captionOverlayLayer .interactive-caption").count()
     assert overlay_items_1 >= 1, "Expected caption rendered in preview"
+    frame_bounds_check = page.evaluate("""() => {
+      const f = document.getElementById('previewFrame')?.getBoundingClientRect();
+      const caps = Array.from(document.querySelectorAll('#captionFrontOverlayLayer .interactive-caption, #captionOverlayLayer .interactive-caption'));
+      if (!f || caps.length === 0) return { ok: false, reason: 'missing frame or captions' };
+      for (const el of caps) {
+        const r = el.getBoundingClientRect();
+        if (r.width > f.width * 0.96 || r.left < f.left - 6 || r.right > f.right + 6) {
+          return { ok: false, reason: `overflow frame=(${f.left},${f.right}) cap=(${r.left},${r.right}) w=${r.width}/${f.width}` };
+        }
+      }
+      return { ok: true };
+    }""")
+    assert frame_bounds_check["ok"], f"Caption overflowed video frame: {frame_bounds_check}"
+
+    # Verify CapCut-style quality selector options exist inside Export modal
+    quality_opts = page.evaluate("() => Array.from(document.querySelectorAll('#exportResolutionSelect option')).map(o => o.value)")
+    for q_val in ("original", "4k", "1080p", "720p", "480p", "360p"):
+        assert q_val in quality_opts, f"Missing CapCut export quality '{q_val}' in {quality_opts}"
 
     # 4. Add Headline + Burst at playhead 0 -> must go to project.textLayers (independent from project.captions)
     page.evaluate("() => { window.editorController.seek(0.0); }")
@@ -412,9 +434,18 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     page.click("#workspaceBtnCaptions")
     page.wait_for_selector("#workspaceCaptionStudio", state="visible")
 
-    # 11. Verify Consistent Creator Portrait Depth Compositing via Landing -> Try Sample Reel
+    # 11. Verify Consistent Creator Portrait Depth Compositing via Real Video Upload from Landing
     if not channel:
         scratch_dir = Path(r"C:\Users\mogil\.gemini\antigravity\brain\3b7cee40-ab12-4616-b5e0-68f41c290357\scratch")
+        portrait_mp4 = temp_dir / "creator_portrait_test.mp4"
+        portrait_img = ROOT_DIR / "assets" / "gana_creator_portrait.jpg"
+        subprocess.run([
+            "ffmpeg", "-y", "-loop", "1", "-i", str(portrait_img),
+            "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
+            "-vf", "scale=540:960:force_original_aspect_ratio=increase,crop=540:960,format=yuv420p",
+            "-t", "4", "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-shortest", str(portrait_mp4)
+        ], capture_output=True, check=True)
+
         page.goto(base_url, wait_until="networkidle")
         page.wait_for_selector('.landing-swatch-card[data-landing-tpl-id="KINETIC_DUAL_LAYER_REFERENCE_V1"]', state="visible")
         kinetic_card = page.locator('.landing-swatch-card[data-landing-tpl-id="KINETIC_DUAL_LAYER_REFERENCE_V1"]')
@@ -426,9 +457,37 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
         page.screenshot(path=str(scratch_dir / "landing_templates_portrait.png"), full_page=False)
 
         kinetic_card.click()
-        page.click("#landingTrySampleBtn")
+        page.set_input_files("#landingFileInput", str(portrait_mp4))
+        page.wait_for_selector("#landingStickyDock", state="visible", timeout=5000)
+        if page.is_checked("#landingAutoTranscribeCheck"):
+            page.uncheck("#landingAutoTranscribeCheck")
+        page.click("#stickyDockCreateBtn")
         page.wait_for_selector("#viewEditor", state="visible", timeout=15000)
         page.wait_for_function("() => !!window.appStore?.currentProject && document.querySelector('#mainVideoPlayer')?.readyState >= 2", timeout=15000)
+        page.evaluate("""() => {
+          const words = [
+            { text: 'Being', start: 0.1, end: 0.35, confidence: 0.96 },
+            { text: 'a', start: 0.35, end: 0.5, confidence: 0.95 },
+            { text: 'luxury', start: 0.5, end: 0.95, confidence: 0.98 },
+            { text: 'agent', start: 0.95, end: 1.4, confidence: 0.97 },
+            { text: 'for', start: 1.4, end: 1.6, confidence: 0.94 },
+            { text: '$300K', start: 1.6, end: 2.3, confidence: 0.99 },
+            { text: 'take', start: 2.4, end: 2.8, confidence: 0.96 },
+            { text: 'that', start: 2.8, end: 3.1, confidence: 0.95 },
+            { text: 'step', start: 3.1, end: 3.7, confidence: 0.98 }
+          ];
+          window.appStore.updateCurrentProject({
+            alignedWords: words,
+            captions: [{ id: 'tmp_depth_1', trackId: 'C1', start: 0.1, end: 3.7, text: words.map(w => w.text).join(' '), words }],
+            textLayers: []
+          }, false);
+        }""")
+        page.click('.quick-tpl-chip[data-tpl-id="KINETIC_DUAL_LAYER_REFERENCE_V1"]')
+        page.evaluate("""() => {
+          if (!window.appStore?.currentProject?.personMaskEnabled) {
+            document.getElementById('hudPersonMaskBtn')?.click();
+          }
+        }""")
         page.wait_for_function("() => window.appStore?.currentProject?.personMaskEnabled === true && window.personMaskEngine?.isReady(document.querySelector('#mainVideoPlayer'))", timeout=15000)
 
         page.evaluate("() => { window.editorController.seek(0.85); window.editorController.renderCaptionOverlay(); window.editorController.renderPersonMaskFrame(); }")
@@ -448,6 +507,7 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
         page.screenshot(path=str(scratch_dir / "studio_creator_behind_person.png"), full_page=False)
 
         page.click('.sidebar-tab-btn[data-tab="tabTemplates"]')
+        page.evaluate("() => { const d = document.getElementById('builtInTemplatesDisclosure'); if (d) d.open = true; }")
         page.wait_for_selector('#tabTemplates .studio-template-card.is-portrait-card', state="visible")
         page.wait_for_function("""() => {
           const imgs = Array.from(document.querySelectorAll('#tabTemplates .studio-template-card.is-portrait-card img'));

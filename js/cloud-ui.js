@@ -11,33 +11,45 @@
     const title = document.getElementById('authModalTitle');
     const nameGroup = document.getElementById('authDisplayNameGroup');
     const passGroup = document.getElementById('authPasswordGroup');
+    const passInput = document.getElementById('authPasswordInput');
     const submitBtn = document.getElementById('authSubmitBtn');
     const banner = document.getElementById('authStatusBanner');
 
     if (banner) {
-      banner.style.display = 'block';
-      banner.style.background = 'rgba(56, 189, 248, 0.14)';
-      banner.style.border = '1px solid rgba(56, 189, 248, 0.35)';
-      banner.style.color = '#e0f2fe';
-      banner.textContent = 'Gana user registration and cloud login are intentionally deferred (AUTH_DEFERRED). All Caption Studio, AI Rough Cut, and NLE Bridge workflows run offline in local-first mode.';
+      banner.style.display = 'none';
+      banner.textContent = '';
     }
     document.getElementById('authTabSignIn')?.classList.toggle('active', mode === 'signin');
     document.getElementById('authTabSignUp')?.classList.toggle('active', mode === 'signup');
     document.getElementById('authTabReset')?.classList.toggle('active', mode === 'reset');
 
-    if (title) title.textContent = 'Sign in to Gana Captions Studio';
-    if (banner) {
-      banner.style.display = 'block';
-      banner.style.background = 'rgba(56, 189, 248, 0.14)';
-      banner.style.border = '1px solid rgba(56, 189, 248, 0.35)';
-      banner.style.color = '#e0f2fe';
-      banner.textContent = 'Sign in with Google via Supabase, or continue offline. (Email/password routes remain deferred: AUTH_DEFERRED.)';
-    }
-    if (nameGroup) nameGroup.style.display = 'none';
-    if (passGroup) passGroup.style.display = 'none';
-    if (submitBtn) {
-      submitBtn.textContent = 'Account Login Deferred';
-      submitBtn.disabled = true;
+    if (mode === 'signup') {
+      if (title) title.textContent = 'Create your Gana Studio account';
+      if (nameGroup) nameGroup.style.display = 'block';
+      if (passGroup) passGroup.style.display = 'block';
+      if (passInput) passInput.required = true;
+      if (submitBtn) {
+        submitBtn.textContent = 'Create Account';
+        submitBtn.disabled = false;
+      }
+    } else if (mode === 'reset') {
+      if (title) title.textContent = 'Reset Password';
+      if (nameGroup) nameGroup.style.display = 'none';
+      if (passGroup) passGroup.style.display = 'none';
+      if (passInput) passInput.required = false;
+      if (submitBtn) {
+        submitBtn.textContent = 'Send Recovery Link';
+        submitBtn.disabled = false;
+      }
+    } else {
+      if (title) title.textContent = 'Sign in to Gana Studio';
+      if (nameGroup) nameGroup.style.display = 'none';
+      if (passGroup) passGroup.style.display = 'block';
+      if (passInput) passInput.required = true;
+      if (submitBtn) {
+        submitBtn.textContent = 'Sign In with Email';
+        submitBtn.disabled = false;
+      }
     }
   }
 
@@ -68,25 +80,26 @@
     const signOutBtn = document.getElementById('settingsSignOutBtn');
     const saveStatusText = document.getElementById('saveStatusText');
 
+    const displayLabel = state.user?.user_metadata?.full_name || state.user?.displayName || state.user?.email || 'Signed In';
     const label = state.isAuthenticated
-      ? `👤 ${state.user?.displayName || state.user?.email || 'Signed In'}`
-      : '👤 Sign In';
+      ? `👤 ${displayLabel}`
+      : '👤 Sign In / Offline';
 
     if (headerBtn) headerBtn.textContent = label;
     if (dashBtn) dashBtn.textContent = label;
-    if (landingBtn) landingBtn.textContent = state.isAuthenticated ? 'Go to Projects' : 'Sign In';
+    if (landingBtn) landingBtn.textContent = state.isAuthenticated ? 'My Projects' : 'Sign In';
 
     if (dashSub) {
       dashSub.textContent = state.isAuthenticated
-        ? `Signed in as ${state.user?.email || state.user?.id}${state.driveConnected ? ' • Google Drive BYOS linked' : ''}. Projects sync alongside local drafts.`
-        : 'Saved privately on this device. Works offline with zero signup wall.';
+        ? `Signed in as ${state.user?.email || state.user?.id}. Projects sync alongside local drafts.`
+        : 'Saved privately on this device. Works offline with optional Google Sign-In.';
     }
 
     if (settingsSummary) {
       if (state.isAuthenticated) {
-        settingsSummary.innerHTML = `<span>Signed in as <strong>${escapeText(state.user?.email || state.user?.id)}</strong></span><span class="badge badge-cyan">${state.driveConnected ? 'Google + Drive' : 'Google Auth'}</span>`;
+        settingsSummary.innerHTML = `<span>Signed in via Supabase as <strong>${escapeText(state.user?.email || displayLabel)}</strong></span><span class="badge badge-cyan">Connected</span>`;
       } else {
-        settingsSummary.innerHTML = '<span>Local-First Mode (Google Sign-In Available)</span><button type="button" class="btn btn-primary btn-sm" id="settingsOpenAuthInlineBtn">Sign In</button>';
+        settingsSummary.innerHTML = '<span>Local-First Mode (Sign in with Google or Email anytime)</span><button type="button" class="btn btn-secondary btn-sm" id="settingsOpenAuthInlineBtn">Sign In</button>';
         document.getElementById('settingsOpenAuthInlineBtn')?.addEventListener('click', () => openAuthModal('signin'));
       }
     }
@@ -96,6 +109,17 @@
 
     if (saveStatusText && window.ganaProjectSync && window.appStore?.currentProject) {
       saveStatusText.textContent = window.ganaProjectSync.getProjectSyncBadge(window.appStore.currentProject).label;
+    }
+
+    const driveStatusEl = document.getElementById('settingsDriveStatusText');
+    const driveConnectBtn = document.getElementById('settingsDriveConnectBtn');
+    const driveSummary = window.ganaDriveBYOS?.getStatusSummary?.();
+    if (driveStatusEl && driveSummary) {
+      driveStatusEl.textContent = driveSummary.message;
+      driveStatusEl.style.color = driveSummary.connected ? '#34d399' : '';
+    }
+    if (driveConnectBtn && driveSummary) {
+      driveConnectBtn.textContent = driveSummary.connected ? '✓ Google Drive Connected' : '🔗 Authorize Google Drive';
     }
   }
 
@@ -523,14 +547,6 @@
     renderExportHistory();
     refreshAuthIndicators();
     refreshResumeButtons();
-    window.ganaAuth?.completeOAuthCallbackFromUrl?.().then((res) => {
-      if (res?.isAuthenticated) {
-        refreshAuthIndicators();
-        window.showToast?.(`Signed in with Google as ${res.user?.email || res.user?.displayName} ✨`, 'success');
-      }
-    }).catch((err) => {
-      showAuthBanner(err.message || 'Google sign-in callback could not complete.', 'error');
-    });
     window.ganaAuth?.subscribe(refreshAuthIndicators);
     window.appStore?.subscribe(refreshResumeButtons);
 
@@ -599,17 +615,16 @@
       if (e.target.files?.[0]) handleLandingFile(e.target.files[0]);
     });
 
-    document.getElementById('landingTrySampleBtn')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      launchSampleReelIntoStudio(selectedStarterTemplateId);
-    });
-    document.getElementById('stickyDockSampleBtn')?.addEventListener('click', () => {
-      launchSampleReelIntoStudio(selectedStarterTemplateId);
-    });
-    document.getElementById('dashboardTrySampleBtn')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      launchSampleReelIntoStudio(selectedStarterTemplateId);
-    });
+    window.ganaAuth?.handleAuthCallbackFromUrl?.()
+      .then((res) => {
+        if (res?.isAuthenticated) {
+          refreshAuthIndicators();
+          window.showToast?.(`Signed in as ${res.user?.email || 'Creator'}!`, 'success');
+        }
+      })
+      .catch((authErr) => {
+        showAuthBanner(authErr.message || 'Google sign-in could not be completed.', 'error');
+      });
 
     document.querySelectorAll('#landingTemplateFilterPills .landing-tab-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -718,28 +733,49 @@
     document.getElementById('authTabSignUp')?.addEventListener('click', () => setAuthMode('signup'));
     document.getElementById('authTabReset')?.addEventListener('click', () => setAuthMode('reset'));
     document.getElementById('closeAuthModalBtn')?.addEventListener('click', () => document.getElementById('authModal')?.classList.remove('active'));
-    document.getElementById('authGoogleSignInBtn')?.addEventListener('click', async () => {
-      const btn = document.getElementById('authGoogleSignInBtn');
-      const includeDriveScope = Boolean(document.getElementById('googleByosConsentPreviewChk')?.checked);
-      if (btn) btn.disabled = true;
-      showAuthBanner('Checking Supabase Google Sign-In configuration...', 'info');
-      try {
-        await window.ganaAuth.signInWithGoogle({ includeDriveScope });
-      } catch (err) {
-        showAuthBanner(err.message || 'Google Sign-In is not yet active on this Supabase project.', 'error');
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    });
     document.getElementById('authContinueOfflineBtn')?.addEventListener('click', () => {
       document.getElementById('authModal')?.classList.remove('active');
       window.switchView?.('dashboard');
     });
 
+    document.getElementById('authGoogleSignInBtn')?.addEventListener('click', async () => {
+      try {
+        const requestDriveScope = Boolean(document.getElementById('googleDriveSyncConsentChk')?.checked);
+        await window.ganaAuth.signInWithGoogle({ requestDriveScope });
+      } catch (err) {
+        showAuthBanner(err.message || 'Could not start Google Sign-In.', 'error');
+      }
+    });
+
     document.getElementById('authForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      // Registration and login are intentionally deferred; never invoke 501 endpoints or store fake sessions.
-      showAuthBanner('Gana user login and registration are intentionally deferred (AUTH_DEFERRED). Click Continue Offline to work in Local Studio.');
+      const email = document.getElementById('authEmailInput')?.value.trim() || '';
+      const password = document.getElementById('authPasswordInput')?.value || '';
+      const displayName = document.getElementById('authDisplayNameInput')?.value.trim() || '';
+      const submitBtn = document.getElementById('authSubmitBtn');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        if (authMode === 'signup') {
+          const out = await window.ganaAuth.signUp({ email, password, displayName });
+          if (out.verificationRequired) {
+            showAuthBanner('Account created! Check your email inbox to confirm before signing in.', 'info');
+          } else {
+            document.getElementById('authModal')?.classList.remove('active');
+            window.showToast?.('Signed up and connected!', 'success');
+          }
+        } else if (authMode === 'reset') {
+          await window.ganaAuth.requestPasswordReset(email);
+          showAuthBanner('Password reset email sent! Check your inbox.', 'info');
+        } else {
+          await window.ganaAuth.signIn({ email, password });
+          document.getElementById('authModal')?.classList.remove('active');
+          window.showToast?.('Signed in cleanly!', 'success');
+        }
+      } catch (err) {
+        showAuthBanner(err.message || 'Authentication failed.', 'error');
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
 
     // Settings Modal tabs & actions
@@ -764,7 +800,110 @@
 
     document.getElementById('settingsSignOutBtn')?.addEventListener('click', async () => {
       await window.ganaAuth.signOut();
+      refreshAuthIndicators();
       window.showToast?.('Signed out cleanly');
+    });
+
+    // User-Owned Google Drive BYOS Controls (Settings & Export)
+    document.getElementById('settingsDriveConnectBtn')?.addEventListener('click', async () => {
+      try {
+        await window.ganaAuth?.signInWithGoogle?.({ requestDriveScope: true });
+      } catch (err) {
+        window.showToast?.(err.message || 'Could not start Google Drive authorization.', 'error');
+      }
+    });
+
+    document.getElementById('settingsDriveBackupBtn')?.addEventListener('click', async () => {
+      const drive = window.ganaDriveBYOS;
+      const project = window.appStore?.currentProject;
+      if (!drive || !project) return;
+      if (!drive.isAuthorized()) {
+        window.showToast?.('Authorize Google Drive first to back up drafts directly to your Drive.', 'info');
+        await window.ganaAuth?.signInWithGoogle?.({ requestDriveScope: true }).catch(() => {});
+        return;
+      }
+      try {
+        const res = await drive.saveProjectBackup(project);
+        window.showToast?.(`Saved "${res?.name || 'project'}" to your Google Drive! ☁️`);
+      } catch (err) {
+        window.showToast?.(err.message || 'Drive backup failed.', 'error');
+      }
+    });
+
+    document.getElementById('settingsDriveListBtn')?.addEventListener('click', async () => {
+      const drive = window.ganaDriveBYOS;
+      const listEl = document.getElementById('settingsDriveFilesList');
+      if (!drive || !listEl) return;
+      if (!drive.isAuthorized()) {
+        window.showToast?.('Sign in with Google + Drive access first to browse your saved Drive projects.', 'info');
+        return;
+      }
+      listEl.style.display = 'block';
+      listEl.textContent = 'Loading files from your Google Drive...';
+      try {
+        const files = await drive.listAppFiles();
+        if (files.length === 0) {
+          listEl.textContent = 'No Gana Studio backups found in your Drive folder yet.';
+          return;
+        }
+        listEl.innerHTML = '';
+        files.forEach((f) => {
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.06); gap:8px;';
+          const nameSpan = document.createElement('span');
+          nameSpan.textContent = f.name;
+          nameSpan.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+          row.appendChild(nameSpan);
+          if (String(f.name || '').endsWith('.gana.json')) {
+            const loadBtn = document.createElement('button');
+            loadBtn.type = 'button';
+            loadBtn.className = 'btn btn-secondary btn-sm';
+            loadBtn.style.cssText = 'padding:2px 8px; font-size:0.72rem;';
+            loadBtn.textContent = 'Restore';
+            loadBtn.addEventListener('click', async () => {
+              try {
+                const projData = await drive.downloadProjectJson(f.id);
+                if (projData && projData.id) {
+                  await window.appStore.setCurrentProject(projData);
+                  window.editorController?.loadProject(projData);
+                  document.getElementById('settingsModal')?.classList.remove('active');
+                  window.showToast?.(`Restored "${projData.title || f.name}" from Google Drive!`);
+                }
+              } catch (dlErr) {
+                window.showToast?.(dlErr.message || 'Could not load project from Drive.', 'error');
+              }
+            });
+            row.appendChild(loadBtn);
+          }
+          listEl.appendChild(row);
+        });
+      } catch (err) {
+        listEl.textContent = err.message || 'Could not list Drive files.';
+      }
+    });
+
+    document.getElementById('exportSaveToDriveBtn')?.addEventListener('click', async () => {
+      const drive = window.ganaDriveBYOS;
+      const exporter = window.videoExporter;
+      if (!drive || !exporter?.lastExportBlob) {
+        window.showToast?.('Render/export a video first before saving to Google Drive.', 'info');
+        return;
+      }
+      if (!drive.isAuthorized()) {
+        window.showToast?.('Authorize Google Drive in Sign In first to save videos directly to your Drive.', 'info');
+        openAuthModal('signin');
+        return;
+      }
+      try {
+        const res = await drive.uploadFile({
+          name: exporter.lastExportFileName || 'gana_captioned_video.webm',
+          blob: exporter.lastExportBlob,
+          mimeType: exporter.lastExportMime || 'video/webm'
+        });
+        window.showToast?.(`Saved "${res?.name || 'video'}" directly to your Google Drive! ☁️`);
+      } catch (err) {
+        window.showToast?.(err.message || 'Google Drive upload failed.', 'error');
+      }
     });
 
     // Info Footer dialogs & Mobile Backdrop

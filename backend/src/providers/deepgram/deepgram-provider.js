@@ -35,10 +35,14 @@ class DeepgramProvider extends BaseTranscriptionProvider {
   async transcribe(audioBuffer, options = {}) {
     this.requireConfigured();
     this.validateAudioInput(audioBuffer);
-    const mappedLang = this.mapLanguage(options.language || 'auto');
+    const canonicalLang = this.normalizeLanguage(options.language || 'auto');
+    const mappedLang = this.mapLanguage(canonicalLang);
+    // Deepgram Nova-3 does not natively cover Dravidian languages (te/ta/kn/ml); route them to nova-2 for accurate recognition
+    const useNova2 = ['te', 'ta', 'kn', 'ml'].includes(canonicalLang);
+    const selectedModel = options.model || (useNova2 ? 'nova-2' : this.model);
 
     const params = new URLSearchParams({
-      model: options.model || this.model,
+      model: selectedModel,
       smart_format: 'true',
       punctuate: 'true',
       utterances: 'true'
@@ -146,7 +150,7 @@ class DeepgramProvider extends BaseTranscriptionProvider {
 
     return {
       provider: 'deepgram',
-      model: options.model || this.model,
+      model: selectedModel,
       timing_source: hasAnyRealWords ? 'asr_word' : 'estimated',
       detectedLanguage: detectedLang || undefined,
       segments,

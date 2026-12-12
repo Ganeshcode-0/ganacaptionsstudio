@@ -1035,6 +1035,9 @@ class EditorController {
   }
 
   async togglePersonMask() {
+    if (window.appStore?.currentProject) {
+      window.appStore.currentProject.userManualMask = !this.personMaskEnabled;
+    }
     await this.setPersonMask(!this.personMaskEnabled);
   }
 
@@ -1713,26 +1716,27 @@ class EditorController {
     capEl.dataset.itemType = itemType;
     capEl.style.zIndex = String(10 + stackIdx);
 
-    // Position & Transform
-    capEl.style.left = `${item.x !== undefined ? item.x : 50}%`;
-    capEl.style.top = `${item.y !== undefined ? item.y : (itemType === 'text' ? 28 : 80)}%`;
+    // Position & Transform (clamped strictly inside video frame bounds)
+    const clampedX = Math.min(86, Math.max(14, Number(item.x !== undefined ? item.x : 50)));
+    const defaultY = itemType === 'text' ? 28 : 76;
+    const clampedY = Math.min(85, Math.max(14, Number(item.y !== undefined ? item.y : defaultY)));
+    capEl.style.left = `${clampedX}%`;
+    capEl.style.top = `${clampedY}%`;
     const rot = item.rotation || 0;
     const scale = item.scale || 1.0;
     capEl.style.transform = `translate(-50%, -50%) rotate(${rot}deg) scale(${scale})`;
-    if (item.maxWidthPct && Number(item.maxWidthPct) > 0) {
-      capEl.style.maxWidth = `${Number(item.maxWidthPct)}%`;
-      capEl.style.width = 'max-content';
-    } else if (item.templateId === 'KINETIC_DUAL_LAYER_REFERENCE_V1') {
-      capEl.style.maxWidth = '86%';
-      capEl.style.width = 'max-content';
-    }
+    const widthPct = Math.min(88, Math.max(30, Number(item.maxWidthPct || 86)));
+    capEl.style.maxWidth = `${widthPct}%`;
+    capEl.style.width = 'fit-content';
+    capEl.style.boxSizing = 'border-box';
+    capEl.style.overflowWrap = 'break-word';
+    capEl.style.wordBreak = 'normal';
 
-    // Typography (use proportional cqw units for Kinetic Dual-Layer so DOM preview matches 720p/1080p MP4 export 1:1)
+    // Proportional 720px-reference cqw scaling for ALL templates so Preview matches Export 1:1
+    const toCqw = (px) => `${(Number(px || 0) / 7.2).toFixed(3)}cqw`;
     capEl.style.fontFamily = item.fontFamily || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif";
-    const basePx = Number(item.fontSize || 28);
-    capEl.style.fontSize = item.templateId === 'KINETIC_DUAL_LAYER_REFERENCE_V1'
-      ? `${(basePx / 7.2).toFixed(2)}cqw`
-      : `${basePx}px`;
+    const basePx = Math.min(96, Math.max(14, Number(item.fontSize || 28)));
+    capEl.style.fontSize = toCqw(basePx);
     capEl.style.fontWeight = item.fontWeight || '800';
     capEl.style.fontStyle = item.fontStyle || 'normal';
     capEl.style.textAlign = item.textAlign || 'center';
@@ -1762,10 +1766,10 @@ class EditorController {
       capEl.classList.add('caption-static-shine');
     }
 
-    // Appearance: Stroke (respect explicit hasOutline flag + paint outer stroke behind fill)
+    // Appearance: Stroke (proportional cqw + paint outer stroke cleanly behind fill)
     const outlineActive = item.hasOutline !== false && Number(item.strokeWidth || 0) > 0;
     if (outlineActive) {
-      capEl.style.webkitTextStroke = `${item.strokeWidth}px ${item.strokeColor || '#000000'}`;
+      capEl.style.webkitTextStroke = `${toCqw(Number(item.strokeWidth) * 1.4)} ${item.strokeColor || '#000000'}`;
       capEl.style.paintOrder = 'stroke fill';
     } else {
       capEl.style.webkitTextStroke = '';
@@ -1778,30 +1782,30 @@ class EditorController {
       const offset = Number(item.chromaticOffset) || 2.5;
       const rightCol = item.chromaticRightColor || '#ff00c8';
       const leftCol = item.chromaticLeftColor || '#00ffea';
-      shadowParts.push(`${offset}px 0 0 ${rightCol}`);
-      shadowParts.push(`${-offset}px 0 0 ${leftCol}`);
+      shadowParts.push(`${toCqw(offset)} 0 0 ${rightCol}`);
+      shadowParts.push(`${toCqw(-offset)} 0 0 ${leftCol}`);
     }
     if (item.has3D) {
       const depth = item.threeDDepth || 4;
       const extrudeCol = item.threeDColor || '#000000';
       for (let d = 1; d <= depth; d++) {
-        shadowParts.push(`${d}px ${d}px 0 ${extrudeCol}`);
+        shadowParts.push(`${toCqw(d)} ${toCqw(d)} 0 ${extrudeCol}`);
       }
-      shadowParts.push(`${depth + 2}px ${depth + 2}px 14px rgba(0,0,0,0.65)`);
+      shadowParts.push(`${toCqw(depth + 2)} ${toCqw(depth + 2)} ${toCqw(14)} rgba(0,0,0,0.65)`);
     } else if (item.hasShadow !== false && Number(item.shadowBlur || 0) > 0) {
       const sx = item.shadowX || 0;
       const sy = item.shadowY !== undefined ? item.shadowY : 2;
-      shadowParts.push(`${sx}px ${sy}px ${item.shadowBlur}px ${item.shadowColor || 'rgba(0,0,0,0.8)'}`);
+      shadowParts.push(`${toCqw(sx)} ${toCqw(sy)} ${toCqw(item.shadowBlur)} ${item.shadowColor || 'rgba(0,0,0,0.8)'}`);
     }
     if (item.hasGlow && Number(item.glowBlur || 0) > 0) {
-      const gc = item.glowColor || '#06e2d8';
+      const gc = item.glowColor || '#38bdf8';
       const gb = Number(item.glowBlur || 16);
-      shadowParts.push(`0 0 ${gb}px ${gc}`);
-      shadowParts.push(`0 0 ${Math.round(gb * 1.75)}px ${gc}`);
+      shadowParts.push(`0 0 ${toCqw(gb)} ${gc}`);
+      shadowParts.push(`0 0 ${toCqw(Math.round(gb * 1.75))} ${gc}`);
     }
     capEl.style.textShadow = shadowParts.length > 0 ? shadowParts.join(', ') : 'none';
 
-    // Background Bubble / Frosted Liquid Glass
+    // Background Bubble / Frosted Liquid Glass (proportional cqw)
     if (item.hasBubble) {
       const bOpacity = item.bubbleOpacity !== undefined ? item.bubbleOpacity : 0.85;
       const bColor = item.bubbleColor || 'rgba(0,0,0,0.75)';
@@ -1812,10 +1816,10 @@ class EditorController {
         const b = parseInt(bColor.slice(5, 7), 16);
         capEl.style.background = `rgba(${r},${g},${b},${bOpacity})`;
       }
-      capEl.style.borderRadius = `${item.bubbleRadius !== undefined ? item.bubbleRadius : 12}px`;
+      capEl.style.borderRadius = toCqw(item.bubbleRadius !== undefined ? item.bubbleRadius : 12);
       const padX = item.bubblePadX !== undefined ? item.bubblePadX : 16;
       const padY = item.bubblePadY !== undefined ? item.bubblePadY : 8;
-      capEl.style.padding = `${padY}px ${padX}px`;
+      capEl.style.padding = `${toCqw(padY)} ${toCqw(padX)}`;
       if (Number(item.glassBlur || 0) > 0) {
         capEl.style.backdropFilter = `blur(${Number(item.glassBlur)}px) saturate(140%)`;
         capEl.style.webkitBackdropFilter = `blur(${Number(item.glassBlur)}px) saturate(140%)`;
@@ -1828,6 +1832,7 @@ class EditorController {
         capEl.style.boxShadow = '';
       }
     } else {
+      capEl.style.padding = `${toCqw(4)} ${toCqw(10)}`;
       capEl.style.backdropFilter = '';
       capEl.style.webkitBackdropFilter = '';
       capEl.style.border = '';
@@ -1881,7 +1886,7 @@ class EditorController {
           span.className = 'word-span';
           span.dataset.start = wStart;
           span.dataset.end = wEnd;
-          span.style.margin = '0 4px';
+          span.style.margin = '0 0.45cqw';
           span.style.display = 'inline-block';
           span.textContent = pt;
 
@@ -1895,7 +1900,7 @@ class EditorController {
           span.className = 'word-span';
           span.dataset.start = w.start !== undefined ? w.start : item.start;
           span.dataset.end = w.end !== undefined ? w.end : item.end;
-          span.style.margin = '0 4px';
+          span.style.margin = '0 0.45cqw';
           span.style.display = 'inline-block';
 
           const isWordActive = this.currentTime >= w.start && this.currentTime <= w.end;
@@ -1941,6 +1946,7 @@ class EditorController {
     }
 
     targetLayer.appendChild(capEl);
+    this._fitOverlayElementInsideFrame(capEl, basePx);
 
     // Entrance Animation (WAAPI)
     if (this.isPlaying && item.animation && item.animation !== 'none' && item.animation !== 'karaoke') {
@@ -1952,6 +1958,33 @@ class EditorController {
     }
 
     return capEl;
+  }
+
+  _fitOverlayElementInsideFrame(capEl, basePx) {
+    if (!capEl || !this.previewFrame) return;
+    const frameRect = this.previewFrame.getBoundingClientRect();
+    if (!frameRect.width || !frameRect.height) return;
+    let boxRect = capEl.getBoundingClientRect();
+    const maxW = frameRect.width * 0.90;
+    if (boxRect.width > maxW && boxRect.width > 0) {
+      const ratio = Math.max(0.55, maxW / boxRect.width);
+      capEl.style.fontSize = `${((Number(basePx || 28) * ratio) / 7.2).toFixed(3)}cqw`;
+      boxRect = capEl.getBoundingClientRect();
+    }
+    if (boxRect.left < frameRect.left + 4) {
+      const shiftPct = ((frameRect.left + 4 - boxRect.left) / frameRect.width) * 100;
+      capEl.style.left = `${Math.min(82, parseFloat(capEl.style.left || '50') + shiftPct).toFixed(2)}%`;
+    } else if (boxRect.right > frameRect.right - 4) {
+      const shiftPct = ((boxRect.right - (frameRect.right - 4)) / frameRect.width) * 100;
+      capEl.style.left = `${Math.max(18, parseFloat(capEl.style.left || '50') - shiftPct).toFixed(2)}%`;
+    }
+    if (boxRect.top < frameRect.top + 4) {
+      const shiftPct = ((frameRect.top + 4 - boxRect.top) / frameRect.height) * 100;
+      capEl.style.top = `${Math.min(84, parseFloat(capEl.style.top || '76') + shiftPct).toFixed(2)}%`;
+    } else if (boxRect.bottom > frameRect.bottom - 4) {
+      const shiftPct = ((boxRect.bottom - (frameRect.bottom - 4)) / frameRect.height) * 100;
+      capEl.style.top = `${Math.max(14, parseFloat(capEl.style.top || '76') - shiftPct).toFixed(2)}%`;
+    }
   }
 
   /**

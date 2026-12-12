@@ -164,19 +164,152 @@ const POPULAR_TENGLISH_PHRASES = {
   "త్రీ": "three"
 };
 
+const INDIC_SCRIPT_TABLES = Object.freeze({
+  devanagari: {
+    range: /[\u0900-\u097F]/,
+    virama: '\u094D',
+    vowels: {
+      '\u0905': 'a', '\u0906': 'aa', '\u0907': 'i', '\u0908': 'ee', '\u0909': 'u', '\u090A': 'oo',
+      '\u090B': 'ri', '\u090F': 'e', '\u0910': 'ai', '\u0913': 'o', '\u0914': 'au', '\u090D': 'e', '\u0911': 'o'
+    },
+    matras: {
+      '\u093E': 'aa', '\u093F': 'i', '\u0940': 'ee', '\u0941': 'u', '\u0942': 'oo', '\u0943': 'ri',
+      '\u0947': 'e', '\u0948': 'ai', '\u094B': 'o', '\u094C': 'au', '\u0902': 'n', '\u0901': 'n', '\u0903': 'h'
+    },
+    consonants: {
+      '\u0915': 'k', '\u0916': 'kh', '\u0917': 'g', '\u0918': 'gh', '\u0919': 'ng',
+      '\u091A': 'ch', '\u091B': 'chh', '\u091C': 'j', '\u091D': 'jh', '\u091E': 'ny',
+      '\u091F': 't', '\u0920': 'th', '\u0921': 'd', '\u0922': 'dh', '\u0923': 'n',
+      '\u0924': 't', '\u0925': 'th', '\u0926': 'd', '\u0927': 'dh', '\u0928': 'n',
+      '\u092A': 'p', '\u092B': 'ph', '\u092C': 'b', '\u092D': 'bh', '\u092E': 'm',
+      '\u092F': 'y', '\u0930': 'r', '\u0932': 'l', '\u0935': 'v', '\u0936': 'sh',
+      '\u0937': 'sh', '\u0938': 's', '\u0939': 'h', '\u0958': 'q', '\u0959': 'kh',
+      '\u095A': 'gh', '\u095B': 'z', '\u095C': 'r', '\u095D': 'rh', '\u095E': 'f'
+    },
+    endSchwaDrop: true
+  },
+  tamil: {
+    range: /[\u0B80-\u0BFF]/,
+    virama: '\u0BCD',
+    vowels: {
+      '\u0B85': 'a', '\u0B86': 'aa', '\u0B87': 'i', '\u0B88': 'ee', '\u0B89': 'u', '\u0B8A': 'oo',
+      '\u0B8E': 'e', '\u0B8F': 'e', '\u0B90': 'ai', '\u0B92': 'o', '\u0B93': 'o', '\u0B94': 'au'
+    },
+    matras: {
+      '\u0BBE': 'aa', '\u0BBF': 'i', '\u0BC0': 'ee', '\u0BC1': 'u', '\u0BC2': 'oo',
+      '\u0BC6': 'e', '\u0BC7': 'e', '\u0BC8': 'ai', '\u0BCA': 'o', '\u0BCB': 'o', '\u0BCC': 'au', '\u0B82': 'm'
+    },
+    consonants: {
+      '\u0B95': 'k', '\u0B99': 'ng', '\u0B9A': 'ch', '\u0B9C': 'j', '\u0B9E': 'ny',
+      '\u0B9F': 't', '\u0BA3': 'n', '\u0BA4': 'th', '\u0BA8': 'n', '\u0BA9': 'n',
+      '\u0BAA': 'p', '\u0BAE': 'm', '\u0BAF': 'y', '\u0BB0': 'r', '\u0BB1': 'r',
+      '\u0BB2': 'l', '\u0BB3': 'l', '\u0BB4': 'zh', '\u0BB5': 'v', '\u0BB6': 'sh', '\u0BB7': 'sh', '\u0BB8': 's', '\u0BB9': 'h'
+    },
+    endSchwaDrop: false
+  },
+  kannada: {
+    range: /[\u0C80-\u0CFF]/,
+    virama: '\u0CCD',
+    vowels: {
+      '\u0C85': 'a', '\u0C86': 'aa', '\u0C87': 'i', '\u0C88': 'ee', '\u0C89': 'u', '\u0C8A': 'oo',
+      '\u0C8B': 'ru', '\u0C8E': 'e', '\u0C8F': 'e', '\u0C90': 'ai', '\u0C92': 'o', '\u0C93': 'o', '\u0C94': 'au'
+    },
+    matras: {
+      '\u0CBE': 'aa', '\u0CBF': 'i', '\u0CC0': 'ee', '\u0CC1': 'u', '\u0CC2': 'oo', '\u0CC3': 'ru',
+      '\u0CC6': 'e', '\u0CC7': 'e', '\u0CC8': 'ai', '\u0CCA': 'o', '\u0CCB': 'o', '\u0CCC': 'au', '\u0C82': 'm', '\u0C83': 'ha'
+    },
+    consonants: {
+      '\u0C95': 'k', '\u0C96': 'kh', '\u0C97': 'g', '\u0C98': 'gh', '\u0C99': 'ng',
+      '\u0C9A': 'ch', '\u0C9B': 'chh', '\u0C9C': 'j', '\u0C9D': 'jh', '\u0C9E': 'ny',
+      '\u0C9F': 't', '\u0CA0': 'th', '\u0CA1': 'd', '\u0CA2': 'dh', '\u0CA3': 'n',
+      '\u0CA4': 'th', '\u0CA5': 'th', '\u0CA6': 'd', '\u0CA7': 'dh', '\u0CA8': 'n',
+      '\u0CAA': 'p', '\u0CAB': 'ph', '\u0CAC': 'b', '\u0CAD': 'bh', '\u0CAE': 'm',
+      '\u0CAF': 'y', '\u0CB0': 'r', '\u0CB1': 'r', '\u0CB2': 'l', '\u0CB3': 'l',
+      '\u0CB5': 'v', '\u0CB6': 'sh', '\u0CB7': 'sh', '\u0CB8': 's', '\u0CB9': 'h'
+    },
+    endSchwaDrop: false
+  },
+  malayalam: {
+    range: /[\u0D00-\u0D7F]/,
+    virama: '\u0D4D',
+    vowels: {
+      '\u0D05': 'a', '\u0D06': 'aa', '\u0D07': 'i', '\u0D08': 'ee', '\u0D09': 'u', '\u0D0A': 'oo',
+      '\u0D0B': 'ru', '\u0D0E': 'e', '\u0D0F': 'e', '\u0D10': 'ai', '\u0D12': 'o', '\u0D13': 'o', '\u0D14': 'au'
+    },
+    matras: {
+      '\u0D3E': 'aa', '\u0D3F': 'i', '\u0D40': 'ee', '\u0D41': 'u', '\u0D42': 'oo', '\u0D43': 'ru',
+      '\u0D46': 'e', '\u0D47': 'e', '\u0D48': 'ai', '\u0D4A': 'o', '\u0D4B': 'o', '\u0D4C': 'au', '\u0D02': 'm', '\u0D03': 'ha'
+    },
+    consonants: {
+      '\u0D15': 'k', '\u0D16': 'kh', '\u0D17': 'g', '\u0D18': 'gh', '\u0D19': 'ng',
+      '\u0D1A': 'ch', '\u0D1B': 'chh', '\u0D1C': 'j', '\u0D1D': 'jh', '\u0D1E': 'ny',
+      '\u0D1F': 't', '\u0D20': 'th', '\u0D21': 'd', '\u0D22': 'dh', '\u0D23': 'n',
+      '\u0D24': 'th', '\u0D25': 'th', '\u0D26': 'd', '\u0D27': 'dh', '\u0D28': 'n',
+      '\u0D2A': 'p', '\u0D2B': 'ph', '\u0D2C': 'b', '\u0D2D': 'bh', '\u0D2E': 'm',
+      '\u0D2F': 'y', '\u0D30': 'r', '\u0D31': 'r', '\u0D32': 'l', '\u0D33': 'l', '\u0D34': 'zh',
+      '\u0D35': 'v', '\u0D36': 'sh', '\u0D37': 'sh', '\u0D38': 's', '\u0D39': 'h'
+    },
+    endSchwaDrop: false
+  }
+});
+
 class TransliterationEngine {
   /**
-   * Translates or transliterates Telugu text to conversational Tenglish
+   * Translates or transliterates Telugu / Hindi / Tamil / Kannada / Malayalam script
+   * into readable Romanized speech (Tenglish / Hinglish / Tanglish / Kanglish / Manglish).
+   */
+  toRomanized(inputText) {
+    if (!inputText) return '';
+    return this.toTenglish(inputText);
+  }
+
+  _transliterateWithTable(token, table) {
+    let output = '';
+    const len = token.length;
+    for (let i = 0; i < len; i++) {
+      const char = token[i];
+      const nextChar = i + 1 < len ? token[i + 1] : null;
+      if (table.vowels[char]) {
+        output += table.vowels[char];
+        continue;
+      }
+      if (table.consonants[char]) {
+        const cRoman = table.consonants[char];
+        if (nextChar === table.virama) {
+          output += cRoman;
+          i++;
+        } else if (nextChar && table.matras[nextChar]) {
+          output += cRoman + table.matras[nextChar];
+          i++;
+        } else {
+          output += cRoman + (table.endSchwaDrop && i === len - 1 ? '' : 'a');
+        }
+        continue;
+      }
+      if (table.matras[char]) {
+        output += table.matras[char];
+        continue;
+      }
+      output += char;
+    }
+    return output;
+  }
+
+  /**
+   * Translates or transliterates Telugu & Indic script to conversational Romanized (Tenglish/Hinglish)
    */
   toTenglish(teluguText) {
     if (!teluguText) return '';
 
-    // First check exact phrase or token matches
+    const activeTable = Object.values(INDIC_SCRIPT_TABLES).find(t => t.range.test(teluguText)) || null;
     const words = teluguText.split(/(\s+|[.,!?;:])/);
     const resultWords = words.map(w => {
       const cleanW = w.trim();
       if (POPULAR_TENGLISH_PHRASES[cleanW]) {
         return POPULAR_TENGLISH_PHRASES[cleanW];
+      }
+      if (activeTable && activeTable.range.test(w)) {
+        return this._transliterateWithTable(w, activeTable);
       }
       return this.transliterateTeluguToken(w);
     });
@@ -345,9 +478,12 @@ class TransliterationEngine {
   }
 }
 
+const sharedTransliterationEngine = new TransliterationEngine();
 if (typeof window !== 'undefined') {
-  window.transliterationEngine = new TransliterationEngine();
+  window.transliterationEngine = sharedTransliterationEngine;
+} else if (typeof globalThis !== 'undefined' && !globalThis.transliterationEngine) {
+  globalThis.transliterationEngine = sharedTransliterationEngine;
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { TransliterationEngine };
+  module.exports = { TransliterationEngine, transliterationEngine: sharedTransliterationEngine };
 }

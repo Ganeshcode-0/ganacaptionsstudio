@@ -326,37 +326,40 @@
 }
 
 .caption-block {
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0.92), rgba(217, 119, 6, 0.92));
-  border: 1px solid #fbbf24;
-  color: #08090f;
-  font-weight: 700;
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.22);
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.52);
+  color: #fef3c7;
+  font-weight: 600;
+  box-shadow: none;
 }
 
 .caption-block:hover {
-  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+  background: rgba(245, 158, 11, 0.32);
+  border-color: rgba(251, 191, 36, 0.78);
 }
 
 .text-layer-block {
-  background: linear-gradient(90deg, rgba(255, 59, 107, 0.85), rgba(219, 39, 119, 0.88));
-  border: 1px solid rgba(255, 115, 149, 0.85);
-  color: #ffffff;
+  background: rgba(99, 102, 241, 0.24);
+  border: 1px solid rgba(129, 140, 248, 0.55);
+  color: #e0e7ff;
 }
 
 .text-layer-block:hover {
-  background: linear-gradient(90deg, rgba(255, 75, 120, 0.96), rgba(236, 72, 153, 0.96));
+  background: rgba(99, 102, 241, 0.35);
+  border-color: rgba(165, 180, 252, 0.8);
 }
 
 .timeline-track-lane[data-track-id="T2"] .text-layer-block,
 .timeline-track-lane[data-track-id="T3"] .text-layer-block {
-  background: linear-gradient(90deg, rgba(168, 85, 247, 0.88), rgba(99, 102, 241, 0.9));
-  border-color: rgba(196, 181, 253, 0.85);
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.5);
+  color: #e0f2fe;
 }
 
 .caption-block.selected,
 .text-layer-block.selected {
-  border: 2px solid #ffffff;
-  box-shadow: 0 0 0 1px var(--brand-aqua), 0 0 14px rgba(6, 226, 216, 0.5);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.65);
   z-index: 5;
 }
 

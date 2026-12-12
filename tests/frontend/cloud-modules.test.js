@@ -177,61 +177,6 @@ test('auth.js handles signUp verification vs session, signIn, profile update, 40
   assert.equal(storage.getItem(SESSION_STORAGE_KEY), null);
 });
 
-test('auth.js builds genuine Supabase Google PKCE OAuth with Drive scope & rejects paused projects honestly', async () => {
-  const { GanaApiClient } = require(path.join(jsDir, 'api-client.js'));
-  const { AuthManager, SESSION_STORAGE_KEY } = require(path.join(jsDir, 'auth.js'));
-  const storage = createMockStorage();
-
-  // Case 1: Paused Supabase project (HTTP 540 / unreachable) fails honestly
-  const pausedAuth = new AuthManager({
-    apiClient: new GanaApiClient({ baseUrl: 'https://api.test', fetchImpl: async () => jsonResponse({}, 540) }),
-    config: { supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co', supabasePublishableKey: 'sb_pub_test' },
-    fetchImpl: async () => jsonResponse({}, 540),
-    storage
-  });
-  await assert.rejects(() => pausedAuth.signInWithGoogle(), /paused/i);
-
-  // Case 2: Active Supabase project with Google enabled -> genuine PKCE authorize URL + Drive scope + callback
-  const activeAuth = new AuthManager({
-    apiClient: new GanaApiClient({ baseUrl: 'https://api.test', fetchImpl: async () => jsonResponse({}, 200) }),
-    config: { supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co', supabasePublishableKey: 'sb_pub_test' },
-    fetchImpl: async (url) => {
-      if (url.endsWith('/auth/v1/settings')) {
-        return jsonResponse({ external: { google: true } }, 200);
-      }
-      if (url.endsWith('/auth/v1/token?grant_type=pkce')) {
-        return jsonResponse({
-          access_token: 'supa-access-tok',
-          refresh_token: 'supa-ref-tok',
-          provider_token: 'goog-provider-tok-memory-only',
-          user: { id: 'uid-google-1', email: 'creator@gmail.com', user_metadata: { full_name: 'Gana Creator' } }
-        }, 200);
-      }
-      return jsonResponse({}, 404);
-    },
-    storage
-  });
-
-  const { authorizeUrl } = await activeAuth.signInWithGoogle({
-    includeDriveScope: true,
-    redirectTo: 'https://ganacaptionsstudio.onrender.com/'
-  });
-  assert.ok(authorizeUrl.startsWith('https://bjclzgplwieezifzvhkl.supabase.co/auth/v1/authorize?'));
-  assert.ok(authorizeUrl.includes('provider=google'));
-  assert.ok(authorizeUrl.includes('code_challenge='));
-  assert.ok(authorizeUrl.includes('drive.file'));
-
-  global.sessionStorage = createMockStorage();
-  global.sessionStorage.setItem('gana_pkce_state_v1', JSON.stringify({ verifier: 'ver123', includeDriveScope: true }));
-  const callbackState = await activeAuth.completeOAuthCallbackFromUrl('https://ganacaptionsstudio.onrender.com/?code=auth_code_99');
-  assert.equal(callbackState.isAuthenticated, true);
-  assert.equal(callbackState.user.email, 'creator@gmail.com');
-  assert.equal(callbackState.driveConnected, true);
-  // Google provider token must NEVER be persisted into localStorage
-  const storedRaw = storage.getItem(SESSION_STORAGE_KEY);
-  assert.ok(!storedRaw.includes('goog-provider-tok-memory-only'));
-});
-
 test('upload-client.js enforces MIME/extension/size limits, computes SHA-256, and executes signed upload flow', async () => {
   const { UploadClient, validateMediaFile, computeFileSha256Hex } = require(path.join(jsDir, 'upload-client.js'));
   const { GanaApiClient } = require(path.join(jsDir, 'api-client.js'));
@@ -326,4 +271,124 @@ test('project-sync.js and dashboard.js preserve local IndexedDB drafts alongside
   assert.equal(onlyCloud.length, 1);
   assert.equal(onlyLocal.length, 1);
   assert.equal(searchMatch[0].id, 'l1');
+});
+
+test('auth.js builds Google OAuth PKCE URL with optional Drive consent and handles callback tokens', async () => {
+  const { AuthManager } = require(path.join(jsDir, 'auth.js'));
+  const { GanaApiClient } = require(path.join(jsDir, 'api-client.js'));
+
+  const storage = createMockStorage();
+  const sessionStorage = createMockStorage();
+  const apiClient = new GanaApiClient({
+    baseUrl: 'https://api.test',
+    fetchImpl: async () => jsonResponse({ ok: true }, 200)
+  });
+
+  const auth = new AuthManager({
+    apiClient,
+    storage,
+    sessionStorage,
+    supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    supabasePublishableKey: 'sb_publishable_test'
+  });
+
+  const googleUrl = await auth.buildGoogleOAuthUrl({
+    redirectTo: 'http://localhost:3000/studio',
+    requestDriveScope: true
+  });
+  const parsed = new URL(googleUrl);
+  assert.equal(parsed.origin, 'https://bjclzgplwieezifzvhkl.supabase.co');
+  assert.equal(parsed.pathname, '/auth/v1/authorize');
+  assert.equal(parsed.searchParams.get('provider'), 'google');
+  assert.equal(parsed.searchParams.get('code_challenge_method'), 's256');
+  assert.ok(parsed.searchParams.get('code_challenge').length >= 16);
+  assert.ok((parsed.searchParams.get('scopes') || '').includes('drive.file'));
+  assert.ok(sessionStorage.getItem('gana_pkce_verifier_v1'));
+
+  const hashAuth = new AuthManager({
+    apiClient,
+    storage: createMockStorage(),
+    supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    supabasePublishableKey: 'sb_publishable_test',
+    fetchImpl: async (url) => {
+      if (url.endsWith('/auth/v1/user')) {
+        return jsonResponse({ id: 'google-u1', email: 'creator@gmail.com', user_metadata: { full_name: 'Creator Google' } }, 200);
+      }
+      return jsonResponse({}, 404);
+    }
+  });
+  const restored = await hashAuth.handleAuthCallbackFromUrl('http://localhost:3000/#access_token=goog_jwt_1&refresh_token=goog_ref_1&provider_token=goog_drive_tok_1');
+  assert.equal(restored.isAuthenticated, true);
+  assert.equal(restored.hasDriveToken, true);
+  assert.equal(hashAuth.getProviderToken(), 'goog_drive_tok_1');
+  assert.equal(restored.user.email, 'creator@gmail.com');
+});
+
+test('gdrive-byos.js creates app folder, uploads project backup without blobs, and lists backups using user OAuth token', async () => {
+  const { GanaDriveBYOS } = require(path.join(jsDir, 'gdrive-byos.js'));
+  const unauthDrive = new GanaDriveBYOS({ authManager: { getState: () => ({ isAuthenticated: false }), getProviderToken: () => null } });
+  assert.equal(unauthDrive.isAuthorized(), false);
+  assert.equal(unauthDrive.getStatusSummary().code, 'SIGN_IN_REQUIRED');
+
+  const seenRequests = [];
+  const drive = new GanaDriveBYOS({
+    authManager: {
+      getState: () => ({ isAuthenticated: true, user: { email: 'creator@gmail.com' } }),
+      getProviderToken: () => 'goog_drive_tok_1'
+    },
+    fetchImpl: async (url, init) => {
+      seenRequests.push({ url, method: init?.method || 'GET', auth: init?.headers?.get?.('Authorization') });
+      if (url.includes('/drive/v3/files?q=') && !url.includes('in%20parents')) {
+        return jsonResponse({ files: [{ id: 'folder_1', name: 'Gana Captions Studio' }] }, 200);
+      }
+      if (url.includes('/upload/drive/v3/files')) {
+        return jsonResponse({ id: 'file_backup_1', name: 'My_Reel.gana.json' }, 200);
+      }
+      if (url.includes('folder_1')) {
+        return jsonResponse({ files: [{ id: 'file_backup_1', name: 'My_Reel.gana.json' }] }, 200);
+      }
+      return jsonResponse({}, 404);
+    }
+  });
+
+  assert.equal(drive.isAuthorized(), true);
+  assert.equal(drive.getStatusSummary().code, 'CONNECTED');
+  const uploaded = await drive.saveProjectBackup({ id: 'p1', title: 'My Reel', videoBlob: { fake: true }, captions: [{ text: 'Hi' }] });
+  assert.equal(uploaded.id, 'file_backup_1');
+  const listed = await drive.listAppFiles();
+  assert.equal(listed.length, 1);
+  assert.ok(seenRequests.every(r => r.auth === 'Bearer goog_drive_tok_1'));
+});
+
+test('transliteration.js Romanizes Hindi (Hinglish), Tamil (Tanglish), and Telugu cleanly and transcription.js normalizes Cartesia timestamps', () => {
+  const translitMod = require(path.join(jsDir, 'transliteration.js'));
+  const engine = translitMod.transliterationEngine || new translitMod.TransliterationEngine();
+
+  const hindiRoman = engine.toRomanized('नमस्ते');
+  assert.ok(hindiRoman.length >= 4 && !/[\u0900-\u097F]/.test(hindiRoman), `Expected Romanized Hindi, got: ${hindiRoman}`);
+
+  const tamilRoman = engine.toRomanized('வணக்கம்');
+  assert.ok(tamilRoman.length >= 4 && !/[\u0B80-\u0BFF]/.test(tamilRoman), `Expected Romanized Tamil, got: ${tamilRoman}`);
+
+  const teluguRoman = engine.toTenglish('నమస్కారం');
+  assert.equal(teluguRoman.toLowerCase(), 'namaskaram');
+
+  const { TranscriptionService } = require(path.join(jsDir, 'transcription.js'));
+  const svc = new TranscriptionService();
+  const normalized = svc.normalizeCartesia({
+    provider: 'cartesia',
+    segments: [{
+      text: 'నమస్కారం గణ',
+      start: 0.2,
+      end: 1.5,
+      timing_source: 'asr_word',
+      words: [
+        { word: 'నమస్కారం', start: 0.2, end: 0.85 },
+        { word: 'గణ', start: 0.9, end: 1.5 }
+      ]
+    }]
+  });
+  assert.equal(normalized.length, 1);
+  assert.equal(normalized[0].words.length, 2);
+  assert.equal(normalized[0].words[0].textTenglish.toLowerCase(), 'namaskaram');
 });

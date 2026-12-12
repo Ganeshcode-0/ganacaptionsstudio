@@ -326,7 +326,8 @@ const CAPTION_TEMPLATES = [
     name: 'Mask Rise',
     category: 'Mask FX',
     order: 3,
-    desc: 'Editorial headline with glowing dot eyebrow badge, overflow-mask rising words, and gradient underline',
+    supportsPersonDepth: true,
+    desc: 'Behind-subject headline with glowing badge and rising gradient underline',
     style: {
       templateId: 'gana_mask_rise',
       fontFamily: "'Inter', 'Noto Sans Telugu', sans-serif",
@@ -624,6 +625,7 @@ const STYLE_BROWSER_PRESETS = [
     category: 'Creators',
     presetVersion: '1.0.0',
     isKineticDualLayer: true,
+    supportsPersonDepth: true,
     desc: 'Consistent creator depth style: bold accent word behind speaker + italic supporting phrase in front',
     previewHtml: '<div class="kinetic-portrait-depth-card"><img class="kpd-bg" src="assets/gana_creator_portrait.jpg" alt="Creator portrait"><span class="kpd-behind-word">$1M</span><img class="kpd-fg" src="assets/gana_creator_fg.png" alt="Foreground speaker cutout"><span class="kpd-front-sub">being a</span></div>',
     style: {

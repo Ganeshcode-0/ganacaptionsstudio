@@ -30,13 +30,15 @@ function createMockStorage() {
   };
 }
 
-test('Frontend deferred auth policy: login marked deferred, Continue Offline active, three distinct workspaces present', () => {
+test('Frontend auth & workspace policy: Google/Email sign-in + Continue Offline active, no vendor exposure, three distinct workspaces present', () => {
   const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
 
-  // Login deferred indicators & working Continue Offline path
-  assert.ok(html.includes('AUTH_DEFERRED'));
+  // Active Supabase + Google Sign-In + Continue Offline local-first option
+  assert.equal(html.includes('AUTH_DEFERRED'), false);
+  assert.equal(html.includes('Account Login Deferred'), false);
+  assert.ok(html.includes('id="authGoogleSignInBtn"'));
+  assert.ok(html.includes('id="googleDriveSyncConsentChk"'));
   assert.ok(html.includes('id="authContinueOfflineBtn"'));
-  assert.ok(html.includes('Login Deferred'));
 
   // No misleading plugin claims
   assert.equal(/Premiere plugin/i.test(html), false);
@@ -49,7 +51,7 @@ test('Frontend deferred auth policy: login marked deferred, Continue Offline act
 
   // BYOS / OAuth honesty in Settings
   assert.ok(html.includes('BYOS Personal Drives'));
-  assert.ok(html.includes('OAuth credential exchange deferred'));
+  assert.ok(html.includes('Google Drive sync activates once Google OAuth Client credentials are configured'));
 });
 
 test('Frontend RoughCutWorkspaceController: isolates state, runs PCM silence scan, merges overlapping cuts, and promotes cleanly', async () => {

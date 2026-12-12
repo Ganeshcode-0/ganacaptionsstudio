@@ -33,7 +33,7 @@
           <span class="app-title">Gana</span>
         </div>
       </div>
-      <input type="text" id="projectTitleInput" class="project-title-input" value="Untitled Reel" title="Click to rename project">
+      <input type="text" id="projectTitleInput" class="project-title-input" value="Gana Creator Reel" title="Click to rename project">
       <div class="save-status" id="saveIndicator">
         <span class="save-dot"></span>
         <span id="saveStatusText">Local Draft</span>
@@ -85,10 +85,9 @@
     </div>
 
     <div class="app-header-right">
-      <button class="btn btn-ghost btn-sm api-status-pill" id="headerAiStatusBtn" style="display: none;" aria-hidden="true" title="Speech Engine Status">Ready</button>
       <button class="btn btn-ghost btn-sm" id="navCreateBtn" title="Upload or switch video">📂 Clip</button>
-      <button class="btn btn-ghost btn-sm" id="navSettingsBtn" title="Account &amp; Studio Settings">⚙️</button>
-      <button class="btn btn-ghost btn-sm" id="headerAccountBtn" title="Account &amp; Sign In">👤 Sign In</button>
+      <button class="btn btn-ghost btn-sm" id="navSettingsBtn" title="AI API Keys &amp; Settings">⚙️</button>
+      <button class="btn btn-ghost btn-sm" id="headerAccountBtn" title="Offline Mode Status">👤</button>
       <button class="btn btn-secondary btn-sm" id="testBurnIn5sBtn" style="border-color: rgba(255,255,255,0.14);" title="Render a quick 5-second burned-in preview clip">🔥 5s Test</button>
       <button class="btn btn-primary btn-sm" id="exportProjectBtn">Export</button>
       <!-- Preserved utility IDs synced inside panel/toolbar actions -->
@@ -113,7 +112,7 @@
           <a href="#projects" id="landingNavDashboardLink">My Projects</a>
         </div>
         <div class="landing-nav-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="landingSignInBtn" title="Sign in with Google or continue offline">Sign In</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="landingSignInBtn" title="Sign in with Google or Email">Sign In</button>
           <button type="button" class="btn btn-primary btn-sm" id="landingOpenStudioBtn">Open Studio →</button>
         </div>
         <button type="button" class="landing-mobile-toggle" id="landingMobileMenuBtn" aria-label="Toggle Menu">☰</button>
@@ -131,10 +130,10 @@
             <span class="hero-cycling-word" id="heroCyclingWord">POP.</span>
           </h1>
           <p class="hero-subtitle hero-creator-sub">
-            Drop any clip, pick a caption style, and edit in seconds — with behind-the-person masking, multilingual &amp; Romanized captions, and instant MP4/WebM export. No signup wall.
+            Drop any clip, pick a caption style, and edit in seconds — with behind-the-person masking, Romanized Indian scripts (Tenglish / Hinglish), and crisp MP4 export.
           </p>
 
-          <!-- REAL LIVE HERO CREATOR CARD (Zero fake mockup — drops real files or loads Sample Reel) -->
+          <!-- REAL LIVE HERO CREATOR CARD -->
           <div class="hero-studio-card" id="landingHeroStudioCard">
             <div class="hero-dropzone" id="landingDropzone" tabindex="0" role="button" aria-label="Drop video or audio file to caption">
               <input type="file" id="landingFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.mp3,.wav,.m4a" style="display: none;">
@@ -146,7 +145,6 @@
               <div class="hero-dropzone-sub" id="landingDropSub">MP4, MOV, WebM, MP3, WAV • Private on your device • Free export</div>
               <div class="hero-dropzone-actions">
                 <button type="button" class="btn btn-secondary btn-sm" id="landingChooseFileBtn">⬆ Choose file</button>
-                <button type="button" class="btn btn-ghost btn-sm hero-sample-btn" id="landingTrySampleBtn">▶ Try Sample Reel</button>
                 <button type="button" class="btn btn-primary btn-sm" id="landingResumeDraftBtn" style="display:none; background:linear-gradient(135deg,#06e2d8,#3b82f6); color:#041016; font-weight:700;" title="Resume editing right where you stopped">⏯ Resume Draft</button>
               </div>
             </div>
@@ -186,7 +184,7 @@
             <button type="button" class="suite-quick-pill" id="heroDashboardBtn">📁 My Projects</button>
             <button type="button" class="suite-quick-pill" id="heroRoughCutBtn" data-suite-workspace="rough-cut">✂️ AI Rough Cut Studio</button>
             <button type="button" class="suite-quick-pill" id="heroNleBridgeBtn" data-suite-workspace="nle-bridge">🔗 NLE Export (SRT / FCPXML)</button>
-            <button type="button" class="suite-quick-pill subtle" id="heroGetStartedAuthBtn">🔒 100% Local-First (No Login Needed)</button>
+            <button type="button" class="suite-quick-pill subtle" id="heroGetStartedAuthBtn">🔐 Sign in with Google / Sync</button>
           </div>
         </div>
       </div>
@@ -237,9 +235,9 @@
             <p>Transliterate and edit line-by-line or word-by-word without losing your original spoken timing.</p>
           </div>
           <div class="landing-feature-card">
-            <span class="feature-card-tag">5 AI Engines</span>
-            <h3>⚡ Deepgram, Gemini, Sarvam &amp; Groq</h3>
-            <p>Connect your preferred speech engine (plus ElevenLabs or .SRT/.VTT import) for word-accurate timing.</p>
+            <span class="feature-card-tag">Multilingual Sync</span>
+            <h3>⚡ Exact Timing &amp; Romanized Scripts</h3>
+            <p>Generate word-timed captions across Telugu, Hindi, Tamil, Kannada, Malayalam &amp; English with Tenglish / Hinglish output.</p>
           </div>
           <div class="landing-feature-card">
             <span class="feature-card-tag">Pro Controls</span>
@@ -259,11 +257,11 @@
       <div class="container">
         <div class="section-heading">
           <h2>From Raw Clip to Viral Reel in 3 Steps</h2>
-          <p>Start with your own video or test on our sample reel in one click.</p>
+          <p>Drop your video cleanly — edit captions, behind-person depth &amp; custom styles right in your browser.</p>
         </div>
         <div class="landing-cards-grid">
           <div class="landing-feature-card">
-            <h3>1. Drop Clip or Load Sample</h3>
+            <h3>1. Upload Your Video</h3>
             <p>Your media stays privately on your device inside your browser workspace — zero wait, zero cloud lock-in.</p>
           </div>
           <div class="landing-feature-card">
@@ -283,12 +281,11 @@
       <div class="sticky-dock-left">
         <span class="sticky-dock-dot" id="stickyDockClipDot"></span>
         <div>
-          <div class="sticky-dock-title" id="stickyDockClipLabel">No clip yet — try sample or drop video</div>
+          <div class="sticky-dock-title" id="stickyDockClipLabel">No clip yet — drop a video above</div>
           <div class="sticky-dock-sub" id="stickyDockStyleLabel">Style: Clean Default</div>
         </div>
       </div>
       <div class="sticky-dock-actions">
-        <button type="button" class="btn btn-ghost btn-sm" id="stickyDockSampleBtn">▶ Try Sample</button>
         <button type="button" class="btn btn-primary btn-sm" id="stickyDockCreateBtn">Create Captions →</button>
       </div>
     </div>
@@ -339,7 +336,6 @@
           </div>
           <div class="dashboard-hero-create-actions">
             <button type="button" class="btn btn-primary btn-sm" id="dashboardResumeDraftBtn" style="display:none; background:linear-gradient(135deg,#06e2d8,#3b82f6); color:#041016; font-weight:700;" onclick="event.stopPropagation()">⏯ Resume Draft</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="dashboardTrySampleBtn" style="background: rgba(6,226,216,0.14); border-color: rgba(6,226,216,0.38); color: #99f6e4;">▶ Try Sample Reel</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); document.getElementById('dashboardBlankDraftBtn')?.click()" style="background: rgba(0,0,0,0.32); border-color: rgba(255,255,255,0.22); color: #fff;">+ Blank Draft</button>
             <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); document.getElementById('dashboardNewProjectBtn')?.click()">+ Upload Video</button>
           </div>
@@ -384,24 +380,29 @@
     <div id="mobileDrawerBackdrop" class="mobile-drawer-backdrop"></div>
     <div id="workspaceCaptionStudio" class="suite-workspace active" style="height: 100%;">
     <div class="editor-view" style="height: 100%;">
-      <!-- Premiere-Inspired Editor Tool Strip -->
+      <!-- Minimalist Studio Action Strip -->
       <div class="premiere-editor-toolbar" id="premiereEditorToolbar">
         <div class="premiere-tool-group" id="editorToolPalette" title="Editing Tools">
-          <button type="button" class="premiere-tool-btn active" id="toolSelectBtn" data-editor-tool="select" title="Selection Tool (V)">🖱️ Select (V)</button>
-          <button type="button" class="premiere-tool-btn" id="toolRazorBtn" data-editor-tool="razor" title="Cut Tool (C): Click any clip on the timeline to split it into two parts">✂️ Cut Tool (C)</button>
-          <button type="button" class="premiere-tool-btn" id="toolTextBtn" data-editor-tool="text" title="Text Tool: Click T1/T2 track or canvas to add independent text overlay (T)">🔤 Text (T)</button>
-          <button type="button" class="premiere-tool-btn" id="toolHandBtn" data-editor-tool="hand" title="Hand Tool: Drag to pan timeline (H)">✋ Hand (H)</button>
-        </div>
-        <div class="premiere-tool-group">
-          <button type="button" class="premiere-tool-btn" id="toolbarAutoCaptionsBtn" title="Generate AI Captions">✨ Auto Captions</button>
-          <button type="button" class="premiere-tool-btn" id="toolbarTemplatesBtn" title="Browse Templates">🎨 Templates <span id="headerTemplateCountBadge" style="opacity:0.75;">(6)</span></button>
-          <button type="button" class="premiere-tool-btn" id="toolbarSplitPlayheadBtn" title="Split selected caption or text overlay at playhead (S)">✂ Split (S)</button>
+          <button type="button" class="premiere-tool-btn active" id="toolSelectBtn" data-editor-tool="select" title="Selection Tool (V)">Select</button>
+          <button type="button" class="premiere-tool-btn" id="toolbarSplitPlayheadBtn" title="Split selected caption or text overlay at playhead (S)">✂ Split</button>
           <button type="button" class="premiere-tool-btn" id="toolbarDuplicateBtn" title="Duplicate selected item (Ctrl+D)">⧉ Duplicate</button>
           <button type="button" class="premiere-tool-btn" id="toolbarDeleteBtn" title="Delete selected item (Del)">🗑 Delete</button>
-          <button type="button" class="premiere-tool-btn" id="toolbarRippleDeleteBtn" title="Ripple delete selected item &amp; close gap on track">⇽ Ripple</button>
-          <label class="premiere-tool-btn" style="cursor:pointer;" title="Toggle timeline &amp; canvas magnetic snapping">
-            <input type="checkbox" id="timelineSnapToggle" checked style="margin:0;"> 🧲 Snap
-          </label>
+          <div style="position:relative; display:inline-block;">
+            <button type="button" class="premiere-tool-btn" id="toolbarMoreToolsBtn" title="More Editing Tools">⋯ Tools</button>
+            <div id="toolbarMoreToolsMenu" style="display:none; position:absolute; top:calc(100% + 6px); left:0; z-index:95; min-width:170px; flex-direction:column; gap:4px; padding:6px; background:#161821; border:1px solid rgba(255,255,255,0.12); border-radius:10px; box-shadow:0 16px 36px rgba(0,0,0,0.72);">
+              <button type="button" class="premiere-tool-btn" id="toolRazorBtn" data-editor-tool="razor" title="Cut Tool (C): Click any clip on the timeline to split it">✂️ Cut Tool (C)</button>
+              <button type="button" class="premiere-tool-btn" id="toolTextBtn" data-editor-tool="text" title="Add Text Overlay (T)">🔤 Text Tool (T)</button>
+              <button type="button" class="premiere-tool-btn" id="toolHandBtn" data-editor-tool="hand" title="Hand Pan Tool (H)">✋ Hand Pan (H)</button>
+              <button type="button" class="premiere-tool-btn" id="toolbarRippleDeleteBtn" title="Ripple delete &amp; close gap">⇽ Ripple Delete</button>
+              <label class="premiere-tool-btn" style="cursor:pointer;">
+                <input type="checkbox" id="timelineSnapToggle" checked style="margin:0;"> 🧲 Magnetic Snap
+              </label>
+            </div>
+          </div>
+          <button type="button" class="premiere-tool-btn" id="toolbarAutoCaptionsBtn" style="display:none;" aria-hidden="true">Auto Captions</button>
+          <button type="button" class="premiere-tool-btn" id="toolbarTemplatesBtn" style="display:none;" aria-hidden="true">Templates <span id="headerTemplateCountBadge">(6)</span></button>
+        </div>
+        <div class="premiere-tool-group">
           <div class="capcut-view-switcher" id="capcutViewSwitcher" title="Switch between Desktop and Mobile Preview">
             <button type="button" class="view-switch-btn active" id="btnViewPc" onclick="switchStudioViewMode('pc')">💻</button>
             <button type="button" class="view-switch-btn" id="btnViewMobile" onclick="switchStudioViewMode('mobile')">📱</button>
@@ -446,11 +447,11 @@
             <!-- Header Banner -->
             <div class="auto-captions-banner">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-                <span style="font-size: 0.88rem; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 0.03em;">✨ AI Auto Captions</span>
-                <span class="badge badge-purple" style="font-size: 0.65rem; font-weight: 800;">Smart Indic Speech</span>
+                <span style="font-size: 0.88rem; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 0.03em;">✨ Auto Captions</span>
+                <span class="badge badge-cyan" style="font-size: 0.65rem; font-weight: 800;">Word-Timed</span>
               </div>
               <p style="font-size: 0.74rem; color: var(--text-muted); line-height: 1.4; margin: 0;">
-                Generate synchronized word-by-word animated captions automatically from your video audio.
+                Generate synchronized word-by-word captions automatically across Indian &amp; English speech.
               </p>
             </div>
 
@@ -458,15 +459,15 @@
             <div class="auto-caption-source-card" id="autoCaptionSourceCard">
               <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
                 <span style="font-size: 0.74rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase;">Audio Source</span>
-                <span class="badge" id="autoCaptionSourceBadge" style="background: rgba(148,163,184,0.16); color: #cbd5e1; font-size: 0.65rem; border: 1px solid rgba(255,255,255,0.16);">Waiting</span>
+                <span class="badge" id="autoCaptionSourceBadge" style="background: rgba(34,197,94,0.15); color: #22c55e; font-size: 0.65rem; border: 1px solid rgba(34,197,94,0.3);">No Clip Yet</span>
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
                 <div style="font-size: 1.4rem;">🎬</div>
                 <div style="flex: 1; overflow: hidden;">
-                  <div style="font-size: 0.8rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" id="autoCaptionVideoName">No video uploaded yet</div>
-                  <div style="font-size: 0.7rem; color: var(--text-muted);" id="autoCaptionVideoMeta">0.0s • Upload a clip first</div>
+                  <div style="font-size: 0.8rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" id="autoCaptionVideoName">Upload a video</div>
+                  <div style="font-size: 0.7rem; color: var(--text-muted);" id="autoCaptionVideoMeta">Select a clip to transcribe</div>
                 </div>
-                <button class="btn btn-ghost btn-sm" id="autoCaptionChangeVideoBtn" style="font-size: 0.7rem; padding: 2px 6px;">Change</button>
+                <button class="btn btn-ghost btn-sm" id="autoCaptionChangeVideoBtn" style="font-size: 0.7rem; padding: 2px 6px;">Choose</button>
               </div>
             </div>
 
@@ -474,22 +475,21 @@
             <div class="form-group" style="margin-bottom: 10px;">
               <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px;">Spoken Language</label>
               <select id="autoCaptionLangSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
-                <option value="auto" selected>🌐 Auto-Detect Spoken Language (Original)</option>
-                <option value="telugu">Telugu (తెలుగు / Code-mixed)</option>
-                <option value="english">English (Global / Indian Accent)</option>
-                <option value="hindi">Hindi (हिंदी / Hinglish)</option>
+                <option value="auto" selected>🌐 Auto-Detect Spoken Language</option>
+                <option value="telugu">Telugu (తెలుగు)</option>
+                <option value="hindi">Hindi (हिंदी)</option>
                 <option value="tamil">Tamil (தமிழ்)</option>
                 <option value="kannada">Kannada (ಕನ್ನಡ)</option>
                 <option value="malayalam">Malayalam (മലയാളം)</option>
+                <option value="english">English</option>
               </select>
             </div>
-
             <div class="form-group" style="margin-bottom: 12px;">
-              <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px;">Output Caption Script</label>
-              <select id="autoCaptionOutputScriptSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
-                <option value="original" selected>Native Spoken Script (e.g. తెలుగు / हिंदी / English)</option>
-                <option value="tenglish">Romanized in English Letters (Tenglish / Hinglish)</option>
-                <option value="english">English Translation</option>
+              <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px;">Caption Script Style</label>
+              <select id="autoCaptionScriptSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
+                <option value="original" selected>Native Spoken Script (తెలుగు / हिंदी / English)</option>
+                <option value="tenglish">Romanized in English Letters (Tenglish / Hinglish / Tanglish)</option>
+                <option value="english">English</option>
               </select>
             </div>
 
@@ -498,21 +498,10 @@
               ⚡ Generate Auto Captions
             </button>
 
-            <!-- Advanced Style & Alignment Options (No internal API provider names exposed) -->
+            <!-- Advanced Style Options -->
             <details id="autoCaptionAdvancedOptions" style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px;">
-              <summary style="cursor: pointer; font-size: 0.76rem; font-weight: 700; color: var(--text-secondary);">⚙️ Advanced Script &amp; Style Options</summary>
+              <summary style="cursor: pointer; font-size: 0.76rem; font-weight: 700; color: var(--text-secondary);">⚙️ Style &amp; Sync Options</summary>
               <div style="margin-top: 10px;">
-                <div class="form-group" style="display: none;" aria-hidden="true">
-                  <a href="#" id="autoCaptionConfigureKeysLink" style="display:none;">Configure</a>
-                  <select id="autoCaptionProviderSelect" class="form-select">
-                    <option value="deepgram">Deepgram</option>
-                    <option value="sarvam">Sarvam</option>
-                    <option value="gemini" selected>Default</option>
-                    <option value="groq">Groq</option>
-                    <option value="elevenlabs">ElevenLabs</option>
-                  </select>
-                  <div id="autoCaptionProviderStatus"></div>
-                </div>
 
                 <div class="form-group" style="margin-bottom: 10px;">
                   <label class="form-label" style="font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 4px;">Starting Caption Style</label>
@@ -1945,33 +1934,32 @@
         <div class="form-group">
           <label class="form-label">Spoken Language</label>
           <select id="uploadLanguageSelect" class="form-select">
-            <option value="telugu" selected>Telugu (తెలుగు / Tenglish)</option>
-            <option value="hindi">Hindi (हिंदी / Hinglish)</option>
+            <option value="telugu" selected>Telugu (తెలుగు)</option>
+            <option value="hindi">Hindi (हिंदी)</option>
             <option value="tamil">Tamil (தமிழ்)</option>
             <option value="malayalam">Malayalam (മലയാളം)</option>
             <option value="kannada">Kannada (ಕನ್ನಡ)</option>
             <option value="english">English</option>
+            <option value="auto">Auto-Detect</option>
           </select>
         </div>
 
         <div class="form-group">
-          <label class="form-label">Transcription Provider</label>
-          <select id="uploadProviderSelect" class="form-select">
-            <option value="gemini" selected>Google Gemini 3.5 Flash (Free & Recommended)</option>
-            <option value="deepgram">Deepgram Nova-3 (Word Timestamps)</option>
-            <option value="sarvam">Sarvam AI (saarika:v2 Indic)</option>
-            <option value="groq">Groq (Whisper Large v3)</option>
-            <option value="elevenlabs">ElevenLabs Scribe</option>
+          <label class="form-label">Caption Script Format</label>
+          <select id="uploadScriptSelect" class="form-select">
+            <option value="original" selected>Native Spoken Script</option>
+            <option value="tenglish">Romanized (Tenglish / Hinglish)</option>
+            <option value="english">English</option>
           </select>
         </div>
       </div>
       <div class="form-group" style="margin-top: 10px;">
         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; color: var(--text-secondary);">
           <input type="checkbox" id="autoTranscribeCheck" checked>
-          <span>Automatically generate synchronized AI captions upon upload</span>
+          <span>Automatically generate synchronized captions upon upload</span>
         </label>
         <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; margin-left: 24px;">
-          Requires API key in .env.local or Settings. If unconfigured, you can add manual captions or import SRT.
+          Extracts spoken audio timing cleanly, or you can type / import .SRT anytime.
         </p>
       </div>
 
@@ -2000,10 +1988,14 @@
 
         <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; text-align: left;">
           <div>
-            <label class="form-label" style="font-size: 0.72rem;">Resolution</label>
+            <label class="form-label" style="font-size: 0.72rem;">Quality</label>
             <select id="exportResolutionSelect" class="form-select" style="font-size: 0.78rem; padding: 6px;">
-              <option value="720p" selected>720p HD</option>
+              <option value="original">Original Quality</option>
+              <option value="4k">4K (2160p Ultra HD)</option>
               <option value="1080p">1080p Full HD</option>
+              <option value="720p" selected>720p HD</option>
+              <option value="480p">480p SD</option>
+              <option value="360p">360p Compact</option>
             </select>
           </div>
           <div>
@@ -2038,10 +2030,13 @@
 
         <div style="display: flex; gap: 10px; justify-content: center; margin-top: 20px; flex-wrap: wrap;">
           <button class="btn btn-primary" id="startExportRenderBtn">🚀 Start Full Export</button>
-          <button class="btn btn-secondary" id="startTest5sBurnInBtn" style="border-color: rgba(249,115,22,0.45); color: #fdba74;">🔥 Test Burn-in (5s)</button>
+          <button class="btn btn-secondary" id="startTest5sBurnInBtn">🔥 Test Burn-in (5s)</button>
           <button class="btn btn-secondary" id="cancelExportBtn">Cancel</button>
           <button class="btn btn-primary btn-lg" id="exportDownloadBtn" style="display: none;">
             ⬇ Download Captioned Video
+          </button>
+          <button class="btn btn-secondary btn-lg" id="exportSaveToDriveBtn" style="display: none;">
+            ☁️ Save to Google Drive
           </button>
         </div>
       </div>
@@ -2059,8 +2054,7 @@
       </div>
 
       <div style="display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
-        <button type="button" class="btn btn-secondary btn-sm settings-tab-btn active" data-settings-tab="settingsTabProfile">👤 Profile &amp; Storage</button>
-        <button type="button" class="btn btn-ghost btn-sm settings-tab-btn" data-settings-tab="settingsTabProviders" style="display: none;" aria-hidden="true">Engine</button>
+        <button type="button" class="btn btn-secondary btn-sm settings-tab-btn active" data-settings-tab="settingsTabProfile">👤 Account &amp; Storage</button>
       </div>
 
       <div id="settingsTabProfile" class="settings-tab-panel">
@@ -2091,11 +2085,16 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Local Storage &amp; BYOS Status</label>
+          <label class="form-label">Local Storage &amp; Google Drive BYOS</label>
           <div id="settingsStorageSummary" style="padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.82rem; color: var(--text-secondary); line-height: 1.55;">
-            <div><strong>Default Mode:</strong> Local-First Browser Storage (IndexedDB + Zero-Copy Local File Handles + Exact Playhead Resume)</div>
-            <div><strong>BYOS Personal Drives (Google Drive / OneDrive / Dropbox):</strong> Not Connected — OAuth credential exchange deferred pending Gana account ownership.</div>
-            <div><strong>R2 / Pro Cloud Buckets:</strong> Optional &amp; disabled by default (Cloudinary does not provide end-user free BYOS; use Google Drive / OneDrive / user-owned S3/R2). Supabase stores metadata only.</div>
+            <div><strong>Default Mode:</strong> Local-First Browser Storage (IndexedDB + Exact Playhead Resume)</div>
+            <div><strong>BYOS Personal Drives (Google Drive / OneDrive / Dropbox):</strong> <span id="settingsDriveStatusText">Not Connected — Google Drive sync activates once Google OAuth Client credentials are configured and you authorize Drive access.</span></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="settingsDriveConnectBtn">🔗 Authorize Google Drive</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="settingsDriveBackupBtn">☁️ Backup Current Draft to Drive</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="settingsDriveListBtn">📂 Browse My Drive Backups</button>
+            </div>
+            <div id="settingsDriveFilesList" style="margin-top:8px; display:none; font-size:0.78rem;"></div>
           </div>
         </div>
 
@@ -2104,108 +2103,66 @@
           <button type="button" class="btn btn-secondary" style="margin-left:auto;" id="closeSettingsBtn">Close</button>
         </div>
       </div>
-
-      <div id="settingsTabProviders" class="settings-tab-panel" style="display: none;">
-        <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 16px;">
-          Provider secrets live strictly on the Node backend and are never displayed in browser code. In local loopback development, you can save keys to <code>.env.local</code> via <code>server.js</code>.
-        </p>
-
-        <div class="form-group">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-            <label class="form-label" style="margin: 0;">Google Gemini API Key</label>
-            <div style="display: flex; align-items: center; gap: 6px;">
-              <button class="btn btn-ghost btn-sm" id="testGeminiConnectionBtn" style="font-size: 0.72rem; padding: 2px 8px;">Test</button>
-              <span id="geminiStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
-            </div>
-          </div>
-          <input type="password" id="settingsGeminiKey" class="form-input" placeholder="Enter new key to update...">
-        </div>
-
-        <div class="form-group">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-            <label class="form-label" style="margin: 0;">Deepgram API Key</label>
-            <div style="display: flex; align-items: center; gap: 6px;">
-              <button class="btn btn-ghost btn-sm" id="testDeepgramConnectionBtn" style="font-size: 0.72rem; padding: 2px 8px;">Test</button>
-              <span id="deepgramStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
-            </div>
-          </div>
-          <input type="password" id="settingsDeepgramKey" class="form-input" placeholder="Enter new key to update...">
-        </div>
-
-        <div class="form-group">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-            <label class="form-label" style="margin: 0;">Sarvam AI API Key</label>
-            <div style="display: flex; align-items: center; gap: 6px;">
-              <button class="btn btn-ghost btn-sm" id="testSarvamConnectionBtn" style="font-size: 0.72rem; padding: 2px 8px;">Test</button>
-              <span id="sarvamStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
-            </div>
-          </div>
-          <input type="password" id="settingsSarvamKey" class="form-input" placeholder="Enter new key to update...">
-        </div>
-
-        <div class="form-group">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-            <label class="form-label" style="margin: 0;">Groq API Key</label>
-            <span id="groqStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
-          </div>
-          <input type="password" id="settingsGroqKey" class="form-input" placeholder="Enter new key to update...">
-        </div>
-
-        <div class="form-group">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-            <label class="form-label" style="margin: 0;">ElevenLabs API Key</label>
-            <span id="elevenLabsStatusBadge" class="badge" style="font-size: 0.72rem;">Checking...</span>
-          </div>
-          <input type="password" id="settingsElevenLabsKey" class="form-input" placeholder="Enter new key to update...">
-        </div>
-
-        <div style="display: flex; gap: 12px; margin-top: 20px;">
-          <button class="btn btn-primary" style="flex: 1;" id="saveSettingsBtn">Save Local Keys</button>
-        </div>
-      </div>
     </div>
   </div>
 
   <!-- =========================================================================
-       MODAL 6: SUPABASE / BACKEND AUTHENTICATION
+       MODAL 6: SUPABASE AUTHENTICATION & SIGN IN WITH GOOGLE
        ========================================================================= -->
   <div class="modal-overlay" id="authModal">
     <div class="modal-card" style="max-width: 440px;">
       <div class="modal-header">
-        <h2 id="authModalTitle">Sign in to Gana Captions Studio</h2>
+        <h2 id="authModalTitle">Sign in to Gana Studio</h2>
         <button class="modal-close-btn" id="closeAuthModalBtn">✕</button>
       </div>
 
-      <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
-        <button type="button" class="btn btn-primary" id="authGoogleSignInBtn" style="width:100%; justify-content:center; font-weight:700; padding:10px 14px;">
-          🔵 Continue with Google (Supabase Auth)
-        </button>
-        <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.78rem; color:var(--text-secondary); cursor:pointer; padding:8px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1);">
-          <input type="checkbox" id="googleByosConsentPreviewChk" checked style="margin-top:3px;">
-          <span><strong>Also connect Google Drive (<code>drive.file</code>) from this Google account:</strong> Save &amp; resume projects in your own Google Drive with zero extra account setup.</span>
+      <div id="authStatusBanner" style="display:none; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 0.82rem; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #e0f2fe;"></div>
+
+      <button type="button" class="btn btn-secondary" id="authGoogleSignInBtn" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; font-weight: 700; background: #ffffff; color: #111827; border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; margin-bottom: 10px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
+
+      <div style="padding:8px 10px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.09); margin-bottom:12px;">
+        <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.76rem; color:var(--text-secondary); cursor:pointer;">
+          <input type="checkbox" id="googleDriveSyncConsentChk" style="margin-top:2px;">
+          <span>Also request my Google Drive folder permission (<code>drive.file</code>) when Google OAuth is enabled for BYOS backups.</span>
         </label>
       </div>
 
-      <div id="authStatusBanner" style="display:block; padding: 10px 12px; border-radius: 8px; margin-bottom: 14px; font-size: 0.8rem; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #e0f2fe;">
-        Sign in with Google via Supabase, or continue offline. (Email/password routes remain deferred: AUTH_DEFERRED.)
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; color:var(--text-muted); font-size:0.74rem;">
+        <span style="flex:1; height:1px; background:rgba(255,255,255,0.1);"></span>
+        <span>OR WITH EMAIL</span>
+        <span style="flex:1; height:1px; background:rgba(255,255,255,0.1);"></span>
+      </div>
+
+      <div style="display: flex; gap: 6px; margin-bottom: 12px;">
+        <button type="button" class="btn btn-secondary btn-sm active" id="authTabSignIn" style="flex:1;">Sign In</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="authTabSignUp" style="flex:1;">Create Account</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="authTabReset" style="flex:1;">Reset</button>
       </div>
 
       <form id="authForm">
         <div class="form-group" id="authDisplayNameGroup" style="display: none;">
           <label class="form-label">Creator Name</label>
-          <input type="text" id="authDisplayNameInput" class="form-input" placeholder="Your studio name" disabled>
+          <input type="text" id="authDisplayNameInput" class="form-input" placeholder="Your studio name">
         </div>
-        <div class="form-group" style="display: none;">
+        <div class="form-group">
           <label class="form-label">Email Address</label>
-          <input type="email" id="authEmailInput" class="form-input" placeholder="creator@example.com" disabled>
+          <input type="email" id="authEmailInput" class="form-input" placeholder="creator@example.com" required>
         </div>
-        <div class="form-group" id="authPasswordGroup" style="display: none;">
+        <div class="form-group" id="authPasswordGroup">
           <label class="form-label">Password (min 8 chars)</label>
-          <input type="password" id="authPasswordInput" class="form-input" placeholder="••••••••" disabled>
+          <input type="password" id="authPasswordInput" class="form-input" placeholder="••••••••" minlength="8">
         </div>
-        <div style="display: flex; gap: 10px; margin-top: 16px;">
-          <button type="button" class="btn btn-secondary" style="flex:1.4;" id="authContinueOfflineBtn">Continue Offline in Studio →</button>
-          <button type="submit" class="btn btn-ghost" style="flex:1; display:none;" id="authSubmitBtn" disabled>Login Deferred</button>
+        <div style="display: flex; gap: 10px; margin-top: 14px;">
+          <button type="submit" class="btn btn-primary" style="flex:1;" id="authSubmitBtn">Sign In</button>
+          <button type="button" class="btn btn-ghost" style="flex:1.1;" id="authContinueOfflineBtn">Continue Offline →</button>
         </div>
       </form>
     </div>
@@ -2484,6 +2441,7 @@
   <script src="js/ui-state.js?v=3.0"></script>
   <script src="js/api-client.js?v=3.0"></script>
   <script src="js/auth.js?v=3.0"></script>
+  <script src="js/gdrive-byos.js?v=3.0"></script>
   <script src="js/upload-client.js?v=3.0"></script>
   <script src="js/project-sync.js?v=3.0"></script>
   <script src="js/db.js?v=3.0"></script>

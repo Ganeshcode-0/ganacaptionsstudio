@@ -5,19 +5,22 @@
  */
 
 document.addEventListener('DOMContentLoaded', async () => {
-  // Initialize Toast Helper
+  // Initialize Toast Helper (Single clean floating pill — never stacks over timeline)
+  let toastDismissTimer = null;
   window.showToast = (message, type = 'success') => {
     const container = document.getElementById('toastContainer');
     if (!container) return;
+    if (toastDismissTimer) clearTimeout(toastDismissTimer);
+    container.innerHTML = '';
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
     toast.textContent = message;
     container.appendChild(toast);
-    setTimeout(() => {
+    toastDismissTimer = setTimeout(() => {
       toast.style.opacity = '0';
-      toast.style.transform = 'translateX(100%)';
-      setTimeout(() => toast.remove(), 300);
-    }, 3500);
+      toast.style.transform = 'translateY(-8px)';
+      setTimeout(() => toast.remove(), 220);
+    }, 2800);
   };
 
   // Initialize Sub-Controllers
@@ -231,12 +234,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const titleInput = document.getElementById('newProjectTitle');
     const langSelect = document.getElementById('uploadLanguageSelect');
-    const providerSelect = document.getElementById('uploadProviderSelect');
+    const scriptSelect = document.getElementById('uploadScriptSelect');
     const autoTranscribe = document.getElementById('autoTranscribeCheck')?.checked;
 
     const title = titleInput.value.trim() || pendingVideoFile.name.replace(/\.[^/.]+$/, "");
-    const language = langSelect.value;
-    const provider = providerSelect.value;
+    const language = langSelect ? langSelect.value : 'telugu';
+    const scriptMode = scriptSelect ? scriptSelect.value : 'original';
+    const provider = 'auto';
 
     const startBtn = document.getElementById('startProjectBtn');
     startBtn.disabled = true;
@@ -252,7 +256,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           window.showToast(msg, 'success');
         });
 
-        window.showToast(`Requesting transcription from ${provider}...`, 'success');
+        window.showToast('Generating word-synced captions...', 'success');
         generatedCaptions = await window.transcriptionService.transcribeAudio({
           audioBlob,
           language,
@@ -282,12 +286,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       videoFile: pendingVideoFile,
       videoSrc: pendingVideoSrc,
       duration: pendingVideoDuration,
-      language
+      language,
+      scriptMode
     });
 
     if (generatedCaptions.length > 0) {
       project.captions = generatedCaptions;
-      window.appStore.updateCurrentProject({ captions: generatedCaptions }, false);
+      window.appStore.updateCurrentProject({ captions: generatedCaptions, scriptMode }, false);
     }
 
     uploadModal.classList.remove('active');
@@ -748,6 +753,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const project = window.appStore.currentProject;
     if (!project || !tpl) return;
 
+    const wantsDepthMask = Boolean(tpl.supportsPersonDepth);
+
     if (tpl.id === 'KINETIC_DUAL_LAYER_REFERENCE_V1' && mode !== 'selected') {
       project.activeStylePresetId = 'KINETIC_DUAL_LAYER_REFERENCE_V1';
       project.personMaskEnabled = true;
@@ -758,7 +765,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           personMaskEnabled: true
         });
         renderSidebarTemplates(activeTemplateCategory);
-        window.showToast('Armed "Kinetic Dual-Layer — Reference Match" for this project ✨');
+        window.showToast('Armed "Kinetic Dual-Layer" behind-person template ✨');
         return;
       }
       const built = applyKineticDualLayerToProject(project);
@@ -770,6 +777,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         textLayers: project.textLayers,
         captionTracks: project.captionTracks
       });
+      window.editorController?.fitCaptionsToAspectSafeArea?.({ silent: true });
       window.editorController.renderedLayerSignature = null;
       window.editorController.renderCaptionOverlay();
       window.editorController.syncInspectorValues();
@@ -779,6 +787,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       renderSidebarTemplates(activeTemplateCategory);
       window.showToast(`Applied Kinetic Dual-Layer (${built.captions.length} supporting + ${built.emphasisOverlays.length} emphasis/callouts) ✨`);
       return;
+    }
+
+    // Only activate subject masking on templates specifically designed for behind-person depth
+    if (wantsDepthMask) {
+      project.personMaskEnabled = true;
+      window.editorController?.setPersonMask?.(true, true);
+    } else if (!project.userManualMask && project.personMaskEnabled) {
+      project.personMaskEnabled = false;
+      window.editorController?.setPersonMask?.(false, true);
     }
 
     const applyToItemPreservingText = (targetItem) => {
@@ -806,9 +823,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       targetItem.glowBlur = 0;
       targetItem.hasBubble = false;
       targetItem.textGradient = null;
+      targetItem.hasMotionStreak = false;
+      targetItem.kickerText = '';
+      targetItem.kineticRole = null;
 
       Object.assign(targetItem, tpl.style);
       targetItem.templateId = tpl.id;
+      targetItem.behindPerson = wantsDepthMask;
+      targetItem.maxWidthPct = Math.min(86, Math.max(40, Number(tpl.style?.maxWidthPct || targetItem.maxWidthPct || 84)));
+      targetItem.x = Math.min(84, Math.max(16, Number(tpl.style?.x ?? targetItem.x ?? 50)));
+      // Head/mouth-safe default: behind-person templates sit behind head/shoulders, standard templates sit below chin
+      targetItem.y = wantsDepthMask
+        ? Math.min(48, Math.max(18, Number(tpl.style?.y ?? 28)))
+        : Math.min(80, Math.max(66, Number(tpl.style?.y ?? 75)));
       targetItem.text = preservedText;
       if (preservedTelugu !== undefined) targetItem.textTelugu = preservedTelugu;
       if (preservedEnglish !== undefined) targetItem.textEnglish = preservedEnglish;
@@ -822,12 +849,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     const sel = window.editorController?.getSelectedItem?.();
     if ((mode === 'selected' || mode === 'auto') && sel) {
       applyToItemPreservingText(sel.item);
-      window.appStore.updateCurrentProject({ [sel.listKey]: project[sel.listKey] });
+      window.appStore.updateCurrentProject({ activeStylePresetId: tpl.id, [sel.listKey]: project[sel.listKey] });
+      window.editorController?.fitCaptionsToAspectSafeArea?.({ silent: true });
       window.editorController.renderedLayerSignature = null;
       window.editorController.renderCaptionOverlay();
       window.editorController.syncInspectorValues();
       renderSidebarTemplates(activeTemplateCategory);
-      window.showToast(`Applied "${tpl.name}" to selected item! ✨`);
+      window.showToast(`Applied "${tpl.name}" ✨`);
       return;
     }
 
@@ -837,13 +865,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     project.captions.forEach(c => applyToItemPreservingText(c));
-    window.appStore.updateCurrentProject({ captions: project.captions });
+    window.appStore.updateCurrentProject({ activeStylePresetId: tpl.id, captions: project.captions });
+    window.editorController?.fitCaptionsToAspectSafeArea?.({ silent: true });
     window.editorController.renderedLayerSignature = null;
     window.editorController.renderCaptionOverlay();
     window.editorController.syncInspectorValues();
     window.editorController.renderSidebarList();
     renderSidebarTemplates(activeTemplateCategory);
-    window.showToast(`Applied "${tpl.name}" to all captions! ✨`);
+    window.showToast(`Applied "${tpl.name}" to captions ✨`);
   }
 
   function renderCleanDefaultCard() {
@@ -1681,91 +1710,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('mediaReplaceFileInput')?.click();
   });
 
-  // Auto Captions Tab: Configure API Keys link
-  document.getElementById('autoCaptionConfigureKeysLink')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    checkApiConfig();
-    settingsModal.classList.add('active');
-  });
-
-  document.getElementById('headerAiStatusBtn')?.addEventListener('click', () => {
-    checkApiConfig();
-    settingsModal.classList.add('active');
-  });
-
-  // Test Connection Buttons in Settings
-  document.getElementById('testGeminiConnectionBtn')?.addEventListener('click', async () => {
-    const badge = document.getElementById('geminiStatusBadge');
-    if (badge) badge.textContent = 'Testing...';
-    try {
-      const res = await fetch('/api/test-connection?provider=gemini');
-      const data = await res.json();
-      if (data.success) {
-        if (badge) {
-          badge.textContent = 'Active ✅';
-          badge.className = 'badge badge-cyan';
-        }
-        window.showToast(data.message || 'Connected to Gemini 2.0 Flash! ✅', 'success');
-      } else {
-        if (badge) {
-          badge.textContent = 'Failed ❌';
-          badge.className = 'badge';
-        }
-        window.showToast(data.error || 'Connection failed.', 'error');
-      }
-    } catch (err) {
-      window.showToast('Test request failed: ' + err.message, 'error');
-    }
-  });
-
-  document.getElementById('testSarvamConnectionBtn')?.addEventListener('click', async () => {
-    const badge = document.getElementById('sarvamStatusBadge');
-    if (badge) badge.textContent = 'Testing...';
-    try {
-      const res = await fetch('/api/test-connection?provider=sarvam');
-      const data = await res.json();
-      if (data.success) {
-        if (badge) {
-          badge.textContent = 'Active ✅';
-          badge.className = 'badge badge-cyan';
-        }
-        window.showToast(data.message || 'Connected to Sarvam AI! ✅', 'success');
-      } else {
-        if (badge) {
-          badge.textContent = 'Failed ❌';
-          badge.className = 'badge';
-        }
-        window.showToast(data.error || 'Connection failed.', 'error');
-      }
-    } catch (err) {
-      window.showToast('Test request failed: ' + err.message, 'error');
-    }
-  });
-
-  document.getElementById('testDeepgramConnectionBtn')?.addEventListener('click', async () => {
-    const badge = document.getElementById('deepgramStatusBadge');
-    if (badge) badge.textContent = 'Testing...';
-    try {
-      const res = await fetch('/api/test-connection?provider=deepgram');
-      const data = await res.json();
-      if (data.success) {
-        if (badge) {
-          badge.textContent = 'Active ✅';
-          badge.className = 'badge badge-cyan';
-        }
-        window.showToast(data.message || 'Connected to Deepgram API! ✅', 'success');
-      } else {
-        if (badge) {
-          badge.textContent = 'Failed ❌';
-          badge.className = 'badge';
-        }
-        window.showToast(data.error || 'Deepgram connection failed.', 'error');
-      }
-    } catch (err) {
-      window.showToast('Test request failed: ' + err.message, 'error');
-    }
-  });
-
   // ==========================================
   // GENERATE AUTO CAPTIONS WORKFLOW
   // ==========================================
@@ -1774,8 +1718,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!project) return;
 
     const lang = document.getElementById('autoCaptionLangSelect')?.value || 'telugu';
-    const outputScript = document.getElementById('autoCaptionOutputScriptSelect')?.value || 'original';
-    const provider = document.getElementById('autoCaptionProviderSelect')?.value || 'gemini';
+    const targetScriptMode = document.getElementById('autoCaptionScriptSelect')?.value || project.scriptMode || 'original';
+    const provider = 'auto';
     const activeTplCard = document.querySelector('.auto-tpl-card.active');
     const tplId = activeTplCard ? activeTplCard.dataset.tplId : (project.activeStylePresetId || 'clean_default');
     const selectedTpl = window.templateManager.getTemplateById(tplId);
@@ -1834,15 +1778,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         throw new Error('No video file loaded. Please click "Upload Video" to select your video file first.');
       }
 
-      const providerNames = {
-        gemini: 'Google Gemini',
-        deepgram: 'Deepgram Nova-3',
-        sarvam: 'Sarvam AI',
-        groq: 'Groq Whisper',
-        elevenlabs: 'ElevenLabs Scribe'
-      };
-      const providerLabel = providerNames[provider] || provider;
-
       const cacheKey = window.KineticDualLayer
         ? window.KineticDualLayer.fingerprintMediaSource({
             name: project.videoFileName || project.title,
@@ -1857,18 +1792,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         : null;
 
       if (!captions) {
-        setProgress(50, `🤖 Step 2: Transcribing with ${providerLabel}...`, `Transcribing speech and generating word-level timings...`);
+        setProgress(50, '🤖 Step 2: Generating Word-Synced Captions...', 'Transcribing speech and aligning word-level timestamps...');
         captions = await window.transcriptionService.transcribeAudio({
           audioBlob,
           language: lang,
           provider,
-          onProgress: (pct, msg) => setProgress(50 + Math.round(pct * 0.3), `🤖 Step 2: Transcribing...`, msg)
+          onProgress: (pct, msg) => setProgress(50 + Math.round(pct * 0.3), '🤖 Step 2: Generating Word-Synced Captions...', msg)
         });
         if (cacheKey) {
           project.transcriptionCache = { ...(project.transcriptionCache || {}), [cacheKey]: JSON.parse(JSON.stringify(captions)) };
         }
       } else {
-        setProgress(75, '⚡ Using Cached Alignment...', 'Reusing cached word timestamps without redundant API calls...');
+        setProgress(75, '⚡ Using Cached Alignment...', 'Reusing cached word timestamps without redundant calls...');
       }
 
       const rawAsrWords = captions.flatMap(c => (Array.isArray(c.words) && c.words.length > 0 ? c.words : [{
@@ -1935,12 +1870,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         applyAutoEmojisToCaptions(captions);
       }
 
-      // Update project captions & selected output script
+      // Update project captions & target script output (Original / Romanized / English)
       project.captions = captions;
       project.alignedWords = alignedWords;
-      project.scriptMode = outputScript;
-      window.appStore.updateCurrentProject({ captions, alignedWords, scriptMode: outputScript, transcriptionCache: project.transcriptionCache });
+      project.scriptMode = targetScriptMode || project.scriptMode || 'original';
+      window.appStore.updateCurrentProject({ captions, alignedWords, scriptMode: project.scriptMode, transcriptionCache: project.transcriptionCache });
       window.editorController.loadProject(project);
+
+      document.querySelectorAll('.script-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.script === project.scriptMode);
+      });
 
       setProgress(100, '✨ Complete!', `Generated ${captions.length} synchronized captions!`);
       setTimeout(() => {
@@ -1955,77 +1894,27 @@ document.addEventListener('DOMContentLoaded', async () => {
       console.error('Auto Caption Error:', err);
       if (progressBox) progressBox.style.display = 'none';
       genBtn.disabled = false;
-      window.showToast(err.message || 'Auto transcription failed. You can also import an .srt file cleanly.', 'error');
+      window.showToast(err.message || 'Auto transcription failed.', 'error');
     }
   });
 
-  async function checkApiConfig() {
-    const cfg = await window.transcriptionService.checkConfig();
-    const geminiBadge = document.getElementById('geminiStatusBadge');
-    const deepgramBadge = document.getElementById('deepgramStatusBadge');
-    const sarvamBadge = document.getElementById('sarvamStatusBadge');
-    const groqBadge = document.getElementById('groqStatusBadge');
-    const elevenBadge = document.getElementById('elevenLabsStatusBadge');
-    const headerStatus = document.getElementById('headerAiStatusBtn');
-    const autoCapStatus = document.getElementById('autoCaptionProviderStatus');
-
-    if (geminiBadge) {
-      geminiBadge.textContent = cfg.geminiConfigured ? 'Configured ✓' : 'Free Key Needed';
-      geminiBadge.className = cfg.geminiConfigured ? 'badge badge-cyan' : 'badge';
-    }
-    if (deepgramBadge) {
-      deepgramBadge.textContent = cfg.deepgramConfigured ? 'Configured ✓' : 'Key Needed';
-      deepgramBadge.className = cfg.deepgramConfigured ? 'badge badge-cyan' : 'badge';
-    }
-    if (sarvamBadge) {
-      sarvamBadge.textContent = cfg.sarvamConfigured ? 'Configured ✓' : 'Key Needed';
-      sarvamBadge.className = cfg.sarvamConfigured ? 'badge badge-cyan' : 'badge';
-    }
-    if (groqBadge) {
-      groqBadge.textContent = cfg.groqConfigured ? 'Configured ✓' : 'Free Key Needed';
-      groqBadge.className = cfg.groqConfigured ? 'badge badge-cyan' : 'badge';
-    }
-    if (elevenBadge) {
-      elevenBadge.textContent = cfg.elevenlabsConfigured ? 'Configured ✓' : 'Key Needed';
-      elevenBadge.className = cfg.elevenlabsConfigured ? 'badge badge-cyan' : 'badge';
-    }
-
-    const providerSel = document.getElementById('autoCaptionProviderSelect');
-    const langSel = document.getElementById('autoCaptionLangSelect');
-    const hasConfiguredEngine = Boolean(
-      cfg.sarvamConfigured || cfg.deepgramConfigured || cfg.geminiConfigured || cfg.groqConfigured || cfg.elevenlabsConfigured
-    );
-
-    // Automatically select the best configured engine internally without exposing API vendor names in UI
-    if (providerSel && cfg.backendReachable) {
-      const langVal = langSel?.value || 'auto';
-      const isIndic = ['telugu', 'hindi', 'tamil', 'kannada', 'malayalam', 'auto'].includes(langVal);
-      if (isIndic && cfg.sarvamConfigured) providerSel.value = 'sarvam';
-      else if (cfg.deepgramConfigured) providerSel.value = 'deepgram';
-      else if (cfg.geminiConfigured) providerSel.value = 'gemini';
-      else if (cfg.groqConfigured) providerSel.value = 'groq';
-      else if (cfg.elevenlabsConfigured) providerSel.value = 'elevenlabs';
-    }
-
-    if (headerStatus) {
-      headerStatus.style.display = 'none';
-      headerStatus.textContent = hasConfiguredEngine ? 'Ready' : 'Offline';
-    }
-
-    if (autoCapStatus) {
-      if (!cfg.backendReachable) {
-        autoCapStatus.innerHTML = '<span style="color: #94a3b8;">●</span> <span style="color: #94a3b8;">Local Offline Mode</span>';
-      } else if (hasConfiguredEngine) {
-        autoCapStatus.innerHTML = '<span style="color: #22c55e;">●</span> <span style="color: #22c55e;">Speech Engine Ready</span>';
-      } else {
-        autoCapStatus.innerHTML = '<span style="color: #eab308;">●</span> <span style="color: #eab308;">Speech Engine Unavailable (Import .SRT supported)</span>';
-      }
-    }
-  }
-
   document.getElementById('navSettingsBtn')?.addEventListener('click', () => {
-    checkApiConfig();
     settingsModal.classList.add('active');
+  });
+
+  // More Tools Dropdown Menu inside sleek Studio strip
+  const moreToolsBtn = document.getElementById('toolbarMoreToolsBtn');
+  const moreToolsMenu = document.getElementById('toolbarMoreToolsMenu');
+  moreToolsBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!moreToolsMenu) return;
+    const isOpen = moreToolsMenu.style.display === 'flex';
+    moreToolsMenu.style.display = isOpen ? 'none' : 'flex';
+  });
+  document.addEventListener('click', (e) => {
+    if (moreToolsMenu && !e.target.closest('#toolbarMoreToolsBtn') && !e.target.closest('#toolbarMoreToolsMenu')) {
+      moreToolsMenu.style.display = 'none';
+    }
   });
 
   document.getElementById('closeSettingsModalBtn')?.addEventListener('click', () => {
@@ -2036,66 +1925,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     settingsModal.classList.remove('active');
   });
 
-  document.getElementById('saveSettingsBtn')?.addEventListener('click', async () => {
-    const geminiKey = document.getElementById('settingsGeminiKey')?.value.trim();
-    const deepgramKey = document.getElementById('settingsDeepgramKey')?.value.trim();
-    const sarvamKey = document.getElementById('settingsSarvamKey')?.value.trim();
-    const groqKey = document.getElementById('settingsGroqKey')?.value.trim();
-    const elevenKey = document.getElementById('settingsElevenLabsKey')?.value.trim();
-
-    try {
-      const res = await fetch('/api/save-config', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          geminiApiKey: geminiKey || undefined,
-          deepgramApiKey: deepgramKey || undefined,
-          sarvamApiKey: sarvamKey || undefined,
-          groqApiKey: groqKey || undefined,
-          elevenlabsApiKey: elevenKey || undefined
-        })
-      });
-
-      if (res.ok) {
-        window.showToast('API credentials saved securely to .env.local! ✨');
-        settingsModal.classList.remove('active');
-        checkApiConfig();
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        window.showToast(errData.error || 'Failed to save settings to server.', 'error');
-      }
-    } catch (e) {
-      window.showToast(`Error saving configuration: ${e.message}`, 'error');
-    }
-  });
-
-  // Check initial config
-  checkApiConfig();
-
   // ==========================================
-  // DEFAULT DEMO SHOWCASE PROJECT INITIALIZATION
-  // Boots directly into an active, interactive desktop studio
+  // CLEAN STARTER PROJECT INITIALIZATION
+  // Loads existing real drafts or starts an empty upload-ready studio
   // ==========================================
   async function initializeDefaultProject() {
     let activeProject = window.appStore.currentProject;
 
     if (!activeProject) {
-      const allProjects = window.appStore.getAllProjects();
+      const allProjects = window.appStore.getAllProjects().filter(p => p && p.id !== 'proj_demo_creator');
       const lastId = window.appStore.getLastActiveProjectId?.();
-      const targetProj = (lastId ? allProjects.find(p => p.id === lastId) : null) || allProjects[0] || null;
+      const targetProj = (lastId && lastId !== 'proj_demo_creator' ? allProjects.find(p => p.id === lastId) : null) || allProjects[0] || null;
       if (targetProj) {
         activeProject = targetProj;
         await window.appStore.setCurrentProject(activeProject);
       } else {
-        // Start cleanly with an honest empty workspace rather than prefilled fake demo captions
-        const blankStarterProject = window.appStore.projects && window.normalizeProjectMultiTrack
-          ? window.normalizeProjectMultiTrack({
-              id: 'proj_starter_blank',
-              title: 'Untitled Reel',
+        const cleanStarter = window.appStore.normalizeProjectMultiTrack
+          ? window.appStore.normalizeProjectMultiTrack({
+              id: 'proj_starter',
+              title: 'Untitled Caption Project',
               aspectRatio: '9:16',
               videoSrc: null,
-              videoFileName: null,
-              duration: 10.0,
+              videoFileName: '',
+              duration: 0,
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
               scriptMode: 'original',
@@ -2103,22 +1955,17 @@ document.addEventListener('DOMContentLoaded', async () => {
               textLayers: []
             })
           : {
-              id: 'proj_starter_blank',
-              title: 'Untitled Reel',
+              id: 'proj_starter',
+              title: 'Untitled Caption Project',
               aspectRatio: '9:16',
               videoSrc: null,
-              videoFileName: null,
-              duration: 10.0,
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
+              duration: 0,
               scriptMode: 'original',
               captions: [],
               textLayers: []
             };
-        window.appStore.projects.unshift(blankStarterProject);
-        window.appStore.saveToStorage();
-        await window.appStore.setCurrentProject(blankStarterProject);
-        activeProject = blankStarterProject;
+        window.appStore.currentProject = cleanStarter;
+        activeProject = cleanStarter;
       }
     }
 
@@ -2127,9 +1974,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       const nameEl = document.getElementById('mediaFileName');
       const metaEl = document.getElementById('mediaFileMeta');
       if (nameEl) nameEl.textContent = activeProject.videoFileName || 'No video uploaded yet';
-      if (metaEl) metaEl.textContent = activeProject.videoSrc
-        ? `Duration: ${(activeProject.duration || 10).toFixed(1)}s | Ratio: ${activeProject.aspectRatio || '9:16'}`
-        : 'Click or drop MP4 / MOV / WebM onto the preview';
+      if (metaEl) {
+        metaEl.textContent = activeProject.duration > 0
+          ? `Duration: ${activeProject.duration.toFixed(1)}s | Ratio: ${activeProject.aspectRatio || '9:16'}`
+          : `Ratio: ${activeProject.aspectRatio || '9:16'} | Drop a clip to start`;
+      }
     }
   }
 

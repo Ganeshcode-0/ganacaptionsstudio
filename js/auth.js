@@ -6,15 +6,23 @@
 
 (function initGanaAuth(globalScope) {
   const SESSION_STORAGE_KEY = 'gana_auth_session_v1';
+  const PKCE_VERIFIER_KEY = 'gana_pkce_verifier_v1';
+
+  function base64UrlEncode(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const b64 = typeof btoa === 'function' ? btoa(bin) : Buffer.from(bytes).toString('base64');
+    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
 
   class AuthManager {
     constructor(options = {}) {
       this.apiClient = options.apiClient || globalScope.ganaApiClient;
       this.config = options.config || globalScope.GANA_CONFIG || {};
       this.storage = options.storage || (typeof localStorage !== 'undefined' ? localStorage : null);
-      this.fetchImpl = options.fetchImpl || this.apiClient?.fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+      this.sessionStorage = options.sessionStorage || (typeof sessionStorage !== 'undefined' ? sessionStorage : this.storage);
+      this.fetchImpl = options.fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalScope) : null);
       this.session = this._readSession();
-      this.providerAccessToken = null; // In-memory only (never store Google OAuth tokens in localStorage)
       this.status = this.session?.accessToken ? 'authenticated' : 'signed_out';
       this.listeners = new Set();
 
@@ -32,6 +40,134 @@
       }
     }
 
+    _getSupabaseCreds() {
+      const cfg = globalScope.GANA_CONFIG || this.config || {};
+      return {
+        url: String(cfg.supabaseUrl || '').replace(/\/+$/, ''),
+        anonKey: String(cfg.supabasePublishableKey || '')
+      };
+    }
+
+    async _supabaseAuthRequest(path, { method = 'POST', body, accessToken } = {}) {
+      const { url, anonKey } = this._getSupabaseCreds();
+      if (!url || !anonKey || !this.fetchImpl) {
+        throw new Error('Supabase URL and publishable key are not configured.');
+      }
+      const res = await this.fetchImpl(`${url}${path}`, {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: anonKey,
+          Authorization: `Bearer ${accessToken || anonKey}`
+        },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+      });
+      const text = await res.text();
+      const data = text ? JSON.parse(text) : {};
+      if (!res.ok) {
+        throw new Error(data?.error_description || data?.msg || data?.error || `Supabase auth failed (${res.status})`);
+      }
+      return data;
+    }
+
+    async buildGoogleOAuthUrl({ redirectTo, requestDriveScope = false } = {}) {
+      const { url } = this._getSupabaseCreds();
+      if (!url) {
+        throw new Error('Supabase URL is required for Google Sign-In.');
+      }
+      const finalRedirect = redirectTo || (typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : 'http://127.0.0.1:3000/');
+      const cryptoObj = globalScope.crypto;
+      const params = new URLSearchParams({
+        provider: 'google',
+        redirect_to: finalRedirect
+      });
+
+      if (requestDriveScope) {
+        params.set('scopes', 'https://www.googleapis.com/auth/drive.file');
+        params.set('query_params', JSON.stringify({ access_type: 'offline', prompt: 'consent' }));
+      }
+
+      if (cryptoObj?.getRandomValues && cryptoObj?.subtle?.digest) {
+        const raw = new Uint8Array(32);
+        cryptoObj.getRandomValues(raw);
+        const verifier = base64UrlEncode(raw);
+        const digest = await cryptoObj.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+        const challenge = base64UrlEncode(new Uint8Array(digest));
+        try { this.sessionStorage?.setItem(PKCE_VERIFIER_KEY, verifier); } catch (_) {}
+        params.set('code_challenge', challenge);
+        params.set('code_challenge_method', 's256');
+      }
+
+      return `${url}/auth/v1/authorize?${params.toString()}`;
+    }
+
+    async signInWithGoogle(options = {}) {
+      const authUrl = await this.buildGoogleOAuthUrl(options);
+      if (typeof window !== 'undefined' && window.location && !options.dryRun) {
+        window.location.assign(authUrl);
+      }
+      return authUrl;
+    }
+
+    async handleAuthCallbackFromUrl(href = (typeof window !== 'undefined' ? window.location.href : '')) {
+      if (!href) return null;
+      let parsed;
+      try {
+        parsed = new URL(href);
+      } catch (_) {
+        return null;
+      }
+
+      const errMsg = parsed.searchParams.get('error_description') || parsed.searchParams.get('error');
+      if (errMsg) {
+        throw new Error(errMsg);
+      }
+
+      // 1. PKCE authorization code exchange via Supabase /auth/v1/token?grant_type=pkce
+      const code = parsed.searchParams.get('code');
+      if (code) {
+        const verifier = this.sessionStorage?.getItem?.(PKCE_VERIFIER_KEY) || '';
+        const payload = await this._supabaseAuthRequest('/auth/v1/token?grant_type=pkce', {
+          body: { auth_code: code, code_verifier: verifier }
+        });
+        try { this.sessionStorage?.removeItem?.(PKCE_VERIFIER_KEY); } catch (_) {}
+        if (payload?.access_token) {
+          this._saveSession({
+            accessToken: payload.access_token,
+            refreshToken: payload.refresh_token || '',
+            providerToken: payload.provider_token || '',
+            providerRefreshToken: payload.provider_refresh_token || '',
+            user: payload.user || null
+          });
+          if (typeof window !== 'undefined' && window.history?.replaceState) {
+            window.history.replaceState(null, '', parsed.pathname + (parsed.hash || ''));
+          }
+          return this.getState();
+        }
+      }
+
+      // 2. Implicit hash fragment (#access_token=...&provider_token=...)
+      if (parsed.hash && parsed.hash.includes('access_token=')) {
+        const frag = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+        const accessToken = frag.get('access_token');
+        const refreshToken = frag.get('refresh_token') || '';
+        const providerToken = frag.get('provider_token') || '';
+        if (accessToken) {
+          let user = null;
+          try {
+            user = await this._supabaseAuthRequest('/auth/v1/user', { method: 'GET', accessToken });
+          } catch (_) {}
+          this._saveSession({ accessToken, refreshToken, providerToken, user });
+          if (typeof window !== 'undefined' && window.history?.replaceState) {
+            window.history.replaceState(null, '', parsed.pathname);
+          }
+          return this.getState();
+        }
+      }
+
+      return null;
+    }
+
     subscribe(fn) {
       this.listeners.add(fn);
       return () => this.listeners.delete(fn);
@@ -47,152 +183,21 @@
       return {
         status: this.status,
         isAuthenticated: Boolean(this.session?.accessToken),
-        user: this.session?.user || null,
-        driveConnected: Boolean(this.session?.driveScopeGranted && this.providerAccessToken)
+        hasDriveToken: Boolean(this.session?.providerToken),
+        user: this.session?.user || null
       };
-    }
-
-    async _generatePkcePair() {
-      const bytes = new Uint8Array(32);
-      if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-        crypto.getRandomValues(bytes);
-      } else {
-        for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-      }
-      const base64url = (arr) => btoa(String.fromCharCode(...arr)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      const verifier = base64url(bytes);
-      let challenge = verifier;
-      let method = 'plain';
-      if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
-        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
-        challenge = base64url(new Uint8Array(digest));
-        method = 's256';
-      }
-      return { verifier, challenge, method };
-    }
-
-    async checkSupabaseGoogleAvailability() {
-      const supaUrl = (this.config?.supabaseUrl || '').replace(/\/+$/, '');
-      const anonKey = this.config?.supabasePublishableKey || '';
-      if (!supaUrl || !anonKey) {
-        return { ready: false, reason: 'Supabase configuration is missing.' };
-      }
-      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
-      try {
-        const res = await this.fetchImpl(`${supaUrl}/auth/v1/settings`, {
-          headers: { apikey: anonKey },
-          ...(ctrl ? { signal: ctrl.signal } : {})
-        });
-        if (!res.ok) {
-          return {
-            ready: false,
-            status: res.status,
-            reason: `Supabase Auth returned HTTP ${res.status}. Your Supabase project (bjclzgplwieezifzvhkl) may be paused — resume it in Supabase Dashboard first.`
-          };
-        }
-        const settings = await res.json();
-        const googleEnabled = Boolean(settings?.external?.google);
-        if (!googleEnabled) {
-          return {
-            ready: false,
-            reason: 'Google provider is not enabled yet in Supabase Dashboard -> Authentication -> Providers -> Google.'
-          };
-        }
-        return { ready: true, settings };
-      } catch (err) {
-        return {
-          ready: false,
-          reason: `Could not reach Supabase Auth (${err?.name === 'AbortError' ? 'timeout — project may be paused' : err.message}). Resume project bjclzgplwieezifzvhkl in Supabase Dashboard.`
-        };
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
-    }
-
-    async signInWithGoogle({ includeDriveScope = true, redirectTo = null } = {}) {
-      const check = await this.checkSupabaseGoogleAvailability();
-      if (!check.ready) {
-        const err = new Error(check.reason);
-        err.code = 'SUPABASE_GOOGLE_UNAVAILABLE';
-        throw err;
-      }
-      const supaUrl = (this.config?.supabaseUrl || '').replace(/\/+$/, '');
-      const { verifier, challenge, method } = await this._generatePkcePair();
-      const targetRedirect = redirectTo || (typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : '');
-      if (typeof sessionStorage !== 'undefined') {
-        sessionStorage.setItem('gana_pkce_state_v1', JSON.stringify({ verifier, includeDriveScope }));
-      }
-      const params = new URLSearchParams({
-        provider: 'google',
-        redirect_to: targetRedirect,
-        code_challenge: challenge,
-        code_challenge_method: method
-      });
-      if (includeDriveScope) {
-        params.set('scopes', 'https://www.googleapis.com/auth/drive.file');
-      }
-      const authorizeUrl = `${supaUrl}/auth/v1/authorize?${params.toString()}`;
-      if (typeof window !== 'undefined' && window.location) {
-        window.location.assign(authorizeUrl);
-      }
-      return { authorizeUrl };
-    }
-
-    async completeOAuthCallbackFromUrl(urlStr = null) {
-      if (typeof window === 'undefined' && !urlStr) return null;
-      const href = urlStr || window.location.href;
-      const parsed = new URL(href);
-      const code = parsed.searchParams.get('code');
-      if (!code) return null;
-
-      let pkceData = null;
-      try {
-        const raw = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('gana_pkce_state_v1') : null;
-        pkceData = raw ? JSON.parse(raw) : null;
-        if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem('gana_pkce_state_v1');
-      } catch (_) {}
-
-      const supaUrl = (this.config?.supabaseUrl || '').replace(/\/+$/, '');
-      const anonKey = this.config?.supabasePublishableKey || '';
-      if (!supaUrl || !anonKey || !pkceData?.verifier) return null;
-
-      const res = await this.fetchImpl(`${supaUrl}/auth/v1/token?grant_type=pkce`, {
-        method: 'POST',
-        headers: {
-          apikey: anonKey,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ auth_code: code, code_verifier: pkceData.verifier })
-      });
-      if (!res.ok) {
-        throw new Error(`Google OAuth exchange failed (HTTP ${res.status}).`);
-      }
-      const payload = await res.json();
-      if (payload.provider_token) {
-        this.providerAccessToken = payload.provider_token;
-      }
-      if (payload.access_token) {
-        this._saveSession({
-          accessToken: payload.access_token,
-          refreshToken: payload.refresh_token || '',
-          driveScopeGranted: Boolean(pkceData.includeDriveScope && payload.provider_token),
-          user: {
-            id: payload.user?.id,
-            email: payload.user?.email,
-            displayName: payload.user?.user_metadata?.full_name || payload.user?.user_metadata?.name || payload.user?.email
-          }
-        });
-      }
-      if (!urlStr && typeof window !== 'undefined' && window.history?.replaceState) {
-        parsed.searchParams.delete('code');
-        window.history.replaceState(null, '', parsed.pathname + parsed.search + parsed.hash);
-      }
-      return this.getState();
     }
 
     getAccessToken() {
       return this.session?.accessToken || null;
+    }
+
+    getProviderToken() {
+      return this.session?.providerToken || null;
+    }
+
+    hasGoogleDriveAccess() {
+      return Boolean(this.session?.providerToken);
     }
 
     _readSession() {
@@ -222,12 +227,21 @@
       this._notify();
     }
 
-    async signUp({ email, password, displayName }) {
-      const res = await this.apiClient.request('/api/auth/register', {
-        method: 'POST',
-        body: { email, password, displayName }
-      });
-      const payload = res.data || res;
+    async signUp({ email, password, displayName = '' }) {
+      let payload;
+      try {
+        const res = await this.apiClient.request('/api/auth/register', {
+          method: 'POST',
+          body: { email, password, displayName }
+        });
+        payload = res.data || res;
+      } catch (apiErr) {
+        const { url, anonKey } = this._getSupabaseCreds();
+        if (!url || !anonKey) throw apiErr;
+        payload = await this._supabaseAuthRequest('/auth/v1/signup', {
+          body: { email, password, data: { display_name: displayName } }
+        });
+      }
       if (payload.access_token) {
         this._saveSession({
           accessToken: payload.access_token,
@@ -241,11 +255,20 @@
     }
 
     async signIn({ email, password }) {
-      const res = await this.apiClient.request('/api/auth/login', {
-        method: 'POST',
-        body: { email, password }
-      });
-      const payload = res.data || res;
+      let payload;
+      try {
+        const res = await this.apiClient.request('/api/auth/login', {
+          method: 'POST',
+          body: { email, password }
+        });
+        payload = res.data || res;
+      } catch (apiErr) {
+        const { url, anonKey } = this._getSupabaseCreds();
+        if (!url || !anonKey) throw apiErr;
+        payload = await this._supabaseAuthRequest('/auth/v1/token?grant_type=password', {
+          body: { email, password }
+        });
+      }
       if (!payload?.access_token) {
         throw new Error('Backend did not return a valid session token.');
       }
@@ -313,7 +336,6 @@
       } catch (_) {
         // Always clear client session locally even if offline
       } finally {
-        this.providerAccessToken = null;
         this._clearSession('signed_out');
       }
     }

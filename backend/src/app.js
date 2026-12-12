@@ -208,14 +208,17 @@ function createBackendApp(deps = {}) {
           config?.r2?.bucketMedia
         );
         const providersStatus = providerRegistry ? providerRegistry.listStatus() : {};
+        const transcriptionReady = Object.values(providersStatus).some(p => Boolean(p && p.configured));
         return sendJson(res, 200, {
           success: true,
           supabaseUrl: config?.supabase?.url || '',
           supabasePublishableKey: config?.supabase?.publishableKey || '',
           razorpayMode: config?.razorpay?.mode || 'test',
+          transcriptionReady,
           providers: providersStatus,
           geminiConfigured: Boolean(providersStatus.gemini?.configured),
           sarvamConfigured: Boolean(providersStatus.sarvam?.configured),
+          cartesiaConfigured: Boolean(providersStatus.cartesia?.configured),
           groqConfigured: Boolean(providersStatus.groq?.configured),
           elevenlabsConfigured: Boolean(providersStatus.elevenlabs?.configured),
           deepgramConfigured: Boolean(providersStatus.deepgram?.configured),
@@ -273,6 +276,7 @@ function createBackendApp(deps = {}) {
         if (providerRegistry) {
           if (envUpdates.GEMINI_API_KEY !== undefined) providerRegistry.get('gemini').apiKey = envUpdates.GEMINI_API_KEY;
           if (envUpdates.SARVAM_API_KEY !== undefined) providerRegistry.get('sarvam').apiKey = envUpdates.SARVAM_API_KEY;
+          if (envUpdates.CARTESIA_API_KEY !== undefined) providerRegistry.get('cartesia').apiKey = envUpdates.CARTESIA_API_KEY;
           if (envUpdates.GROQ_API_KEY !== undefined) providerRegistry.get('groq').apiKey = envUpdates.GROQ_API_KEY;
           if (envUpdates.ELEVENLABS_API_KEY !== undefined) providerRegistry.get('elevenlabs').apiKey = envUpdates.ELEVENLABS_API_KEY;
           if (envUpdates.DEEPGRAM_API_KEY !== undefined) providerRegistry.get('deepgram').apiKey = envUpdates.DEEPGRAM_API_KEY;
@@ -285,9 +289,12 @@ function createBackendApp(deps = {}) {
         if (!providerRegistry) {
           throw new ValidationError('AI provider registry is not configured.');
         }
-        const providerName = (urlObj.searchParams.get('provider') || 'gemini').toLowerCase();
+        const rawProviderParam = (urlObj.searchParams.get('provider') || 'auto').toLowerCase();
         const language = (urlObj.searchParams.get('language') || 'auto').toLowerCase();
-        const providerObj = providerRegistry.get(providerName);
+        const providerObj = rawProviderParam === 'auto'
+          ? providerRegistry.selectBestForLanguage(language)
+          : providerRegistry.get(rawProviderParam);
+        const providerName = providerObj.name;
         providerObj.requireConfigured();
 
         const rawMedia = await readRawBody(req, { maxBytes: Math.min(maxBodyBytes, 100 * 1024 * 1024) });
@@ -313,10 +320,10 @@ function createBackendApp(deps = {}) {
             durationSec = extracted.durationSec;
             mimeType = 'audio/wav';
           } catch (ffErr) {
-            if (providerName !== 'deepgram') {
+            if (providerName !== 'deepgram' && providerName !== 'cartesia') {
               throw ffErr;
             }
-            // Deepgram natively decodes standard mp3/mp4/webm/ogg streams when FFmpeg extraction is unavailable
+            // Deepgram & Cartesia natively decode standard mp3/mp4/webm/ogg streams when FFmpeg extraction is unavailable
           }
         } else {
           durationSec = Math.max(0.5, Math.round(((Math.max(0, rawMedia.length - 44)) / 32000) * 100) / 100);
@@ -343,24 +350,41 @@ function createBackendApp(deps = {}) {
         throw new NotFoundError(`Endpoint GET ${pathname} not found.`);
       }
 
-      // Auth Routes (Gana account registration and login are intentionally deferred)
+      // Supabase Auth Routes (live REST proxy when configured, 503 AUTH_NOT_CONFIGURED otherwise)
       if (pathname === '/api/auth/register' && method === 'POST') {
-        return sendJson(res, 501, {
-          success: false,
-          error: {
-            code: 'AUTH_DEFERRED',
-            message: 'Gana account registration and login are intentionally deferred. Gana Captions Studio operates in local-first mode without requiring account creation.'
-          }
+        if (!authService?.supabaseUrl || !authService?.anonKey) {
+          return sendJson(res, 503, {
+            success: false,
+            error: {
+              code: 'AUTH_NOT_CONFIGURED',
+              message: 'Supabase authentication credentials are not configured on this server yet.'
+            }
+          });
+        }
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const data = await authService.register({
+          email: body.email,
+          password: body.password,
+          displayName: body.displayName || ''
         });
+        return sendJson(res, 200, { success: true, data });
       }
       if (pathname === '/api/auth/login' && method === 'POST') {
-        return sendJson(res, 501, {
-          success: false,
-          error: {
-            code: 'AUTH_DEFERRED',
-            message: 'Gana account registration and login are intentionally deferred. Gana Captions Studio operates in local-first mode without requiring account creation.'
-          }
+        if (!authService?.supabaseUrl || !authService?.anonKey) {
+          return sendJson(res, 503, {
+            success: false,
+            error: {
+              code: 'AUTH_NOT_CONFIGURED',
+              message: 'Supabase authentication credentials are not configured on this server yet.'
+            }
+          });
+        }
+        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        const data = await authService.login({
+          email: body.email,
+          password: body.password
         });
+        return sendJson(res, 200, { success: true, data });
       }
       if (pathname === '/api/auth/refresh' && method === 'POST') {
         const body = await readJsonBody(req, { maxBytes: 16 * 1024 });

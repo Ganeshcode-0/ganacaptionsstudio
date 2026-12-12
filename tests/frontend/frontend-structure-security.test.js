@@ -45,9 +45,24 @@ test('index.html loads valid local assets and contains all required view/modal l
   }
 
   assert.equal(/66\+/.test(html), false, 'index.html must not contain misleading 66+ templates claim');
-  assert.ok(html.includes('value="elevenlabs"'), 'ElevenLabs provider option missing from auto-caption selector');
-  assert.ok(html.includes('value="deepgram"'), 'Deepgram provider option missing from auto-caption selector');
-  assert.ok(html.includes('id="settingsDeepgramKey"'), 'Deepgram API key input missing from Settings modal');
+  assert.ok(html.includes('id="autoCaptionScriptSelect"'), 'Output script selector (Original / Romanized / English) missing from auto-caption panel');
+  assert.ok(html.includes('id="uploadScriptSelect"'), 'Output script selector missing from upload modal');
+  assert.ok(html.includes('id="authGoogleSignInBtn"'), 'Continue with Google button missing from Auth modal');
+
+  // Internal AI vendors, API key inputs, and fake demo launchers must stay hidden from creators
+  for (const forbiddenId of [
+    'headerAiStatusBtn',
+    'settingsTabProviders',
+    'settingsGeminiKey',
+    'settingsDeepgramKey',
+    'autoCaptionProviderSelect',
+    'uploadProviderSelect',
+    'landingTrySampleBtn',
+    'stickyDockSampleBtn',
+    'dashboardTrySampleBtn'
+  ]) {
+    assert.equal(html.includes(`id="${forbiddenId}"`), false, `Internal/demo UI element #${forbiddenId} must not be exposed in index.html`);
+  }
 });
 
 test('frontend static files never contain service_role, backend secret keys, or live private secrets', () => {

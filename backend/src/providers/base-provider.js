@@ -9,6 +9,7 @@ const { ProviderError, TimeoutError, ValidationError } = require('../errors/app-
 const PROVIDER_LANGUAGE_MAP = Object.freeze({
   gemini: { auto: 'auto', te: 'Telugu/English', hi: 'Hindi/English', ta: 'Tamil', ml: 'Malayalam', kn: 'Kannada', en: 'English' },
   sarvam: { auto: 'unknown', te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', ml: 'ml-IN', kn: 'kn-IN', en: 'en-IN' },
+  cartesia: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', en: 'en' },
   groq: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', en: 'en' },
   elevenlabs: { auto: null, te: 'tel', hi: 'hin', ta: 'tam', ml: 'mal', kn: 'kan', en: 'eng' },
   deepgram: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', en: 'en' }
@@ -141,9 +142,13 @@ class BaseTranscriptionProvider {
     }
   }
 
-  mapLanguage(lang = 'auto') {
+  normalizeLanguage(lang = 'auto') {
     const rawKey = String(lang || 'auto').toLowerCase();
-    const key = LANGUAGE_ALIASES[rawKey] || rawKey;
+    return LANGUAGE_ALIASES[rawKey] || rawKey;
+  }
+
+  mapLanguage(lang = 'auto') {
+    const key = this.normalizeLanguage(lang);
     const map = PROVIDER_LANGUAGE_MAP[this.name];
     if (!map || !Object.prototype.hasOwnProperty.call(map, key)) {
       throw new ValidationError(`Unsupported language "${lang}" for provider "${this.name}".`);

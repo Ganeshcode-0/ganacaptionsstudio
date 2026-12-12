@@ -12,6 +12,7 @@ const { ValidationError } = require('../errors/app-errors');
 const MANAGED_PROVIDER_KEY_MAP = Object.freeze({
   geminiApiKey: 'GEMINI_API_KEY',
   sarvamApiKey: 'SARVAM_API_KEY',
+  cartesiaApiKey: 'CARTESIA_API_KEY',
   groqApiKey: 'GROQ_API_KEY',
   elevenlabsApiKey: 'ELEVENLABS_API_KEY',
   deepgramApiKey: 'DEEPGRAM_API_KEY'
@@ -311,6 +312,7 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
     providers: {
       geminiApiKey: rawEnv.GEMINI_API_KEY || '',
       sarvamApiKey: rawEnv.SARVAM_API_KEY || '',
+      cartesiaApiKey: rawEnv.CARTESIA_API_KEY || '',
       groqApiKey: rawEnv.GROQ_API_KEY || '',
       elevenlabsApiKey: rawEnv.ELEVENLABS_API_KEY || '',
       deepgramApiKey: rawEnv.DEEPGRAM_API_KEY || ''
@@ -336,6 +338,7 @@ function summarizeConfigForLog(cfg) {
     providersConfigured: {
       gemini: Boolean(cfg.providers.geminiApiKey),
       sarvam: Boolean(cfg.providers.sarvamApiKey),
+      cartesia: Boolean(cfg.providers.cartesiaApiKey),
       groq: Boolean(cfg.providers.groqApiKey),
       elevenlabs: Boolean(cfg.providers.elevenlabsApiKey),
       deepgram: Boolean(cfg.providers.deepgramApiKey)

@@ -13,16 +13,18 @@
 class TranscriptionService {
   constructor() {
     this.providers = {
-      'gemini': 'Google Gemini 3.5 Flash (Free & Indic Optimized)',
-      'deepgram': 'Deepgram Nova-3 (Accurate Word Timestamps)',
-      'sarvam': 'Sarvam AI (saarika:v2 Indic Specialized)',
-      'groq': 'Groq (Whisper Large v3)',
-      'elevenlabs': 'ElevenLabs Scribe'
+      'auto': 'Smart Automatic Speech Engine',
+      'cartesia': 'Ink-Whisper Speech Engine',
+      'sarvam': 'Indic Speech Engine',
+      'deepgram': 'Global Speech Engine',
+      'gemini': 'Multilingual Speech Engine',
+      'groq': 'Whisper Speech Engine',
+      'elevenlabs': 'Scribe Speech Engine'
     };
   }
 
   /**
-   * Check configured backend AI providers
+   * Check configured backend speech status
    */
   async checkConfig() {
     const base = (typeof window !== 'undefined' && window.GANA_CONFIG?.apiBaseUrl) ? window.GANA_CONFIG.apiBaseUrl : '';
@@ -34,8 +36,10 @@ class TranscriptionService {
         return {
           backendReachable: true,
           ...data,
+          transcriptionReady: data.transcriptionReady ?? Object.values(p).some(x => Boolean(x?.configured)),
           geminiConfigured: data.geminiConfigured ?? Boolean(p.gemini?.configured),
           deepgramConfigured: data.deepgramConfigured ?? Boolean(p.deepgram?.configured),
+          cartesiaConfigured: data.cartesiaConfigured ?? Boolean(p.cartesia?.configured),
           sarvamConfigured: data.sarvamConfigured ?? Boolean(p.sarvam?.configured),
           groqConfigured: data.groqConfigured ?? Boolean(p.groq?.configured),
           elevenlabsConfigured: data.elevenlabsConfigured ?? Boolean(p.elevenlabs?.configured)
@@ -46,8 +50,10 @@ class TranscriptionService {
     }
     return {
       backendReachable: false,
+      transcriptionReady: false,
       geminiConfigured: false,
       deepgramConfigured: false,
+      cartesiaConfigured: false,
       sarvamConfigured: false,
       groqConfigured: false,
       elevenlabsConfigured: false
@@ -59,13 +65,13 @@ class TranscriptionService {
    * @param {Object} options - { audioBlob, language, provider, onProgress, signal }
    * @returns {Promise<Array>} Normalized captions preserving timing_source
    */
-  async transcribeAudio({ audioBlob, language = 'telugu', provider = 'gemini', onProgress, signal }) {
+  async transcribeAudio({ audioBlob, language = 'auto', provider = 'auto', onProgress, signal }) {
     const isBlobLike = audioBlob && typeof audioBlob.size === 'number' && typeof audioBlob.arrayBuffer === 'function';
     if (!isBlobLike || audioBlob.size === 0) {
       throw new Error('Invalid or empty media file. Please select a valid video or audio file.');
     }
 
-    if (onProgress) onProgress(35, `Connecting to ${this.providers[provider] || provider}...`);
+    if (onProgress) onProgress(35, 'Connecting to Speech Recognition...');
 
     const base = (typeof window !== 'undefined' && window.GANA_CONFIG?.apiBaseUrl) ? window.GANA_CONFIG.apiBaseUrl : '';
     let response;
@@ -91,24 +97,39 @@ class TranscriptionService {
       throw new Error(errText);
     }
 
-    if (onProgress) onProgress(80, 'Processing timestamps and generating Tenglish transliteration...');
+    if (onProgress) onProgress(80, 'Processing word timestamps & Romanized transliteration...');
 
-    // Provider Normalization
-    if (provider === 'gemini') {
+    const resolvedProvider = (result.provider || result.data?.provider || provider || 'gemini').toLowerCase();
+    if (resolvedProvider === 'gemini') {
       return this.normalizeGemini(result.data, language);
-    } else if (provider === 'deepgram') {
+    } else if (resolvedProvider === 'deepgram') {
       return this.normalizeDeepgram(result.data, language);
-    } else if (provider === 'sarvam') {
+    } else if (resolvedProvider === 'cartesia') {
+      return this.normalizeCartesia(result.data, language);
+    } else if (resolvedProvider === 'sarvam') {
       if (Array.isArray(result.data?.segments)) return this.normalizeGemini(result.data, language);
       return this.normalizeSarvam(result.data, language);
-    } else if (provider === 'groq') {
+    } else if (resolvedProvider === 'groq') {
       return this.normalizeGroq(result.data, language);
-    } else if (provider === 'elevenlabs') {
+    } else if (resolvedProvider === 'elevenlabs') {
       if (Array.isArray(result.data?.segments)) return this.normalizeGemini(result.data, language);
       return this.normalizeElevenLabs(result.data, language);
     }
 
-    throw new Error(`Unsupported provider: ${provider}`);
+    if (Array.isArray(result.data?.segments)) {
+      return this.normalizeGemini(result.data, language);
+    }
+    throw new Error(`Unsupported provider: ${resolvedProvider}`);
+  }
+
+  normalizeCartesia(data, language) {
+    if (Array.isArray(data?.segments) && data.segments.length > 0) {
+      return this.normalizeGemini(data, language);
+    }
+    if (Array.isArray(data?.words) && data.words.length > 0) {
+      return this.normalizeDeepgram({ segments: [{ start: data.words[0].start, end: data.words[data.words.length - 1].end, words: data.words }] }, language);
+    }
+    throw new Error('No speech detected in audio by speech engine.');
   }
 
   /**
@@ -135,7 +156,7 @@ class TranscriptionService {
       throw new Error('No speech detected in audio by Gemini.');
     }
 
-    const win = typeof window !== 'undefined' ? window : null;
+    const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
@@ -184,7 +205,7 @@ class TranscriptionService {
       throw new Error('No speech detected in audio by Sarvam AI.');
     }
 
-    const win = typeof window !== 'undefined' ? window : null;
+    const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
@@ -284,7 +305,7 @@ class TranscriptionService {
   normalizeGroq(data, language) {
     if (!data) throw new Error('Empty response from Groq Whisper');
 
-    const win = typeof window !== 'undefined' ? window : null;
+    const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
@@ -334,7 +355,7 @@ class TranscriptionService {
     if (!data) throw new Error('Empty response from ElevenLabs Scribe');
 
     const words = (data.words || []).filter(w => w.type === 'word' || !w.type);
-    const win = typeof window !== 'undefined' ? window : null;
+    const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
@@ -405,7 +426,7 @@ class TranscriptionService {
   normalizeDeepgram(data, language) {
     if (!data) throw new Error('Empty response from Deepgram.');
 
-    const win = typeof window !== 'undefined' ? window : null;
+    const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
     const toTeng = (txt) => (win?.transliterationEngine ? win.transliterationEngine.toTenglish(txt) : txt);
@@ -510,7 +531,7 @@ class TranscriptionService {
       return (parseInt(h || 0, 10) * 3600) + (parseInt(m, 10) * 60) + parseInt(s, 10) + (parseInt(ms, 10) / 1000);
     };
 
-    const win = typeof window !== 'undefined' ? window : null;
+    const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
@@ -553,7 +574,7 @@ class TranscriptionService {
   }
 
   createBlankCaption(startTime = 0, duration = 2.5) {
-    const win = typeof window !== 'undefined' ? window : null;
+    const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 

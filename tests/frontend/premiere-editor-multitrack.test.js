@@ -92,6 +92,20 @@ test('templates.js provides Clean Default starter preset alongside 6 built-in te
   assert.equal(promptTpl.style.hasOutline, false);
   assert.equal(promptTpl.style.strokeWidth, 0);
   assert.equal(promptTpl.style.behindPerson, true);
+
+  // Masking activates only on explicit depth templates, never ordinary styles
+  const kineticTpl = tm.getTemplateById('KINETIC_DUAL_LAYER_REFERENCE_V1');
+  const cleanTpl = tm.getCleanDefaultTemplate();
+  const auroraTpl = tm.getTemplateById('preset_aurora');
+  assert.equal(Boolean(kineticTpl?.supportsPersonDepth), true);
+  assert.equal(Boolean(cleanTpl?.supportsPersonDepth), false);
+  assert.equal(Boolean(auroraTpl?.supportsPersonDepth), false);
+
+  const fs = require('node:fs');
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
+  for (const qualityVal of ['original', '4k', '1080p', '720p', '480p', '360p']) {
+    assert.ok(html.includes(`value="${qualityVal}"`), `Missing CapCut export quality tier: ${qualityVal}`);
+  }
 });
 
 test('timeline.js computeWaveformPeaksFromSamples extracts normalized audio peaks without fake flat bars', () => {
