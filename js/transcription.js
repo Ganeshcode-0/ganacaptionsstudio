@@ -421,6 +421,19 @@ class TranscriptionService {
     return segments;
   }
 
+  _getSafeDefaultPlacement() {
+    const win = typeof window !== 'undefined' ? window : null;
+    const ratio = win?.appStore?.currentProject?.aspectRatio || '9:16';
+    const bounds = win?.editorController?.getSafeZoneBoundsForRatio?.(ratio);
+    if (bounds) {
+      return { x: bounds.defaultX, y: bounds.defaultY, maxWidthPct: bounds.maxWidthPct };
+    }
+    if (ratio === '16:9') return { x: 50, y: 82, maxWidthPct: 84 };
+    if (ratio === '1:1') return { x: 50, y: 80, maxWidthPct: 86 };
+    if (ratio === '4:5') return { x: 50, y: 78, maxWidthPct: 86 };
+    return { x: 47, y: 69, maxWidthPct: 80 };
+  }
+
   /**
    * Normalizes Deepgram Nova-3 output (supports both backend normalized segments and raw Deepgram listen JSON)
    */
@@ -430,7 +443,8 @@ class TranscriptionService {
     const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
-    const toTeng = (txt) => (win?.transliterationEngine ? win.transliterationEngine.toTenglish(txt) : txt);
+    const safePlacement = this._getSafeDefaultPlacement();
+    const toTeng = (txt) => (win?.transliterationEngine ? win.transliterationEngine.toRomanized(txt) : txt);
 
     const chunkWordList = (wordList) => {
       const cleanWords = wordList
@@ -456,11 +470,13 @@ class TranscriptionService {
           const text = bucket.map(item => item.text).join(' ');
           const end = bucket[bucket.length - 1].end;
           const romanizedWords = bucket.map(item => item.romanized || toTeng(item.text));
+          const hasTeluguScript = /[\u0C00-\u0C7F]/.test(text);
           segments.push({
             id: 'cap_' + Date.now() + '_' + segments.length,
             start: Number(segStart.toFixed(2)),
             end: Number(Math.max(end, segStart + 0.35).toFixed(2)),
             text,
+            textTelugu: hasTeluguScript ? text : '',
             textTenglish: romanizedWords.join(' ').trim() || toTeng(text),
             words: bucket.map((item, idx) => ({
               text: item.text,
@@ -468,8 +484,9 @@ class TranscriptionService {
               start: item.start,
               end: item.end
             })),
-            x: 50,
-            y: 80,
+            x: safePlacement.x,
+            y: safePlacement.y,
+            maxWidthPct: safePlacement.maxWidthPct,
             ...defaultStyle
           });
           bucket = [];

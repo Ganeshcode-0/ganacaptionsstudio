@@ -5,6 +5,7 @@
 
 const { BaseTranscriptionProvider, buildEstimatedWords } = require('../base-provider');
 const { ProviderError } = require('../../errors/app-errors');
+const { transliterationEngine } = require('../../../../js/transliteration');
 
 class DeepgramProvider extends BaseTranscriptionProvider {
   constructor(options = {}) {
@@ -37,9 +38,8 @@ class DeepgramProvider extends BaseTranscriptionProvider {
     this.validateAudioInput(audioBuffer);
     const canonicalLang = this.normalizeLanguage(options.language || 'auto');
     const mappedLang = this.mapLanguage(canonicalLang);
-    // Deepgram Nova-3 does not natively cover Dravidian languages (te/ta/kn/ml); route them to nova-2 for accurate recognition
-    const useNova2 = ['te', 'ta', 'kn', 'ml'].includes(canonicalLang);
-    const selectedModel = options.model || (useNova2 ? 'nova-2' : this.model);
+    // Deepgram Nova-3 natively covers English, Hindi, Telugu (te), Tamil (ta), Kannada (kn), Bengali (bn), Marathi (mr), etc.
+    const selectedModel = options.model || this.model;
 
     const params = new URLSearchParams({
       model: selectedModel,
@@ -80,14 +80,20 @@ class DeepgramProvider extends BaseTranscriptionProvider {
       Array.isArray(list)
         ? list
             .filter(w => w && typeof (w.punctuated_word || w.word) === 'string' && Number.isFinite(Number(w.start)) && Number.isFinite(Number(w.end)))
-            .map(w => ({
-              word: String(w.punctuated_word || w.word).trim(),
-              start: Number(w.start),
-              end: Number(w.end),
-              confidence: Number.isFinite(Number(w.confidence)) ? Number(w.confidence) : undefined,
-              speakerId: w.speaker !== undefined && w.speaker !== null ? `speaker_${w.speaker}` : undefined,
-              timing_source: 'asr_word'
-            }))
+            .map(w => {
+              const rawWord = String(w.punctuated_word || w.word).trim();
+              const romanized = transliterationEngine ? transliterationEngine.toRomanized(rawWord) : rawWord;
+              return {
+                word: rawWord,
+                romanized,
+                textTenglish: romanized,
+                start: Number(w.start),
+                end: Number(w.end),
+                confidence: Number.isFinite(Number(w.confidence)) ? Number(w.confidence) : undefined,
+                speakerId: w.speaker !== undefined && w.speaker !== null ? `speaker_${w.speaker}` : undefined,
+                timing_source: 'asr_word'
+              };
+            })
             .filter(w => w.word.length > 0)
         : []
     );
@@ -100,6 +106,7 @@ class DeepgramProvider extends BaseTranscriptionProvider {
     const detectedLang = String(channel?.detected_language || mappedLang || '').toLowerCase();
     const isTelugu = detectedLang === 'te' || detectedLang.startsWith('te-');
     const isEnglish = detectedLang === 'en' || detectedLang.startsWith('en-');
+    const toRoman = (txt) => (transliterationEngine ? transliterationEngine.toRomanized(txt) : txt);
 
     let segments;
     let hasAnyRealWords = false;
@@ -116,13 +123,21 @@ class DeepgramProvider extends BaseTranscriptionProvider {
         }
         const segReal = uttWords.length > 0;
         if (segReal) hasAnyRealWords = true;
-        const resolvedWords = segReal ? uttWords : buildEstimatedWords(segText, uStart, uEnd);
+        const resolvedWords = segReal ? uttWords : buildEstimatedWords(segText, uStart, uEnd).map(w => ({
+          ...w,
+          romanized: toRoman(w.word),
+          textTenglish: toRoman(w.word)
+        }));
+        const segRoman = segReal
+          ? resolvedWords.map(w => w.romanized || toRoman(w.word)).join(' ').trim()
+          : toRoman(segText);
         return {
           start: uStart,
           end: uEnd,
           text: segText,
           textTelugu: isTelugu ? segText : '',
-          textTenglish: '',
+          textTenglish: segRoman,
+          textRomanized: segRoman,
           textEnglish: isEnglish ? segText : '',
           timing_source: segReal ? 'asr_word' : 'estimated',
           words: resolvedWords
@@ -135,13 +150,21 @@ class DeepgramProvider extends BaseTranscriptionProvider {
       const end = hasAnyRealWords
         ? channelWords[channelWords.length - 1].end
         : Math.max(0.5, Number(options.durationSec || data?.metadata?.duration) || 1);
-      const resolvedWords = hasAnyRealWords ? channelWords : buildEstimatedWords(segText, start, end);
+      const resolvedWords = hasAnyRealWords ? channelWords : buildEstimatedWords(segText, start, end).map(w => ({
+        ...w,
+        romanized: toRoman(w.word),
+        textTenglish: toRoman(w.word)
+      }));
+      const segRoman = hasAnyRealWords
+        ? resolvedWords.map(w => w.romanized || toRoman(w.word)).join(' ').trim()
+        : toRoman(segText);
       segments = [{
         start,
         end,
         text: segText,
         textTelugu: isTelugu ? segText : '',
-        textTenglish: '',
+        textTenglish: segRoman,
+        textRomanized: segRoman,
         textEnglish: isEnglish ? segText : '',
         timing_source: hasAnyRealWords ? 'asr_word' : 'estimated',
         words: resolvedWords

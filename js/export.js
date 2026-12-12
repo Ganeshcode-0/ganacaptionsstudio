@@ -601,7 +601,7 @@ class VideoExporter {
 
   renderCaptionToCanvas(ctx, caption, curTime, scriptMode, canvasWidth, canvasHeight, options = {}) {
     const isTextLayer = Boolean(options.isTextLayer || caption.layerType === 'text');
-    const templateId = !isTextLayer && window.templateManager
+    const templateId = !isTextLayer && typeof window !== 'undefined' && window.templateManager
       ? window.templateManager.resolveTemplateId(caption)
       : (caption.templateId || 'clean_default');
     const isPremium = !isTextLayer && [
@@ -617,7 +617,7 @@ class VideoExporter {
       return;
     }
 
-    let displayText = !isTextLayer && window.transliterationEngine
+    let displayText = !isTextLayer && typeof window !== 'undefined' && window.transliterationEngine
       ? window.transliterationEngine.getCaptionText(caption, scriptMode)
       : (caption.text || '');
 
@@ -629,8 +629,8 @@ class VideoExporter {
       displayText = displayText.toLowerCase();
     }
 
-    // Scale font relative to standard 720p width
-    const scaleFactor = canvasWidth / 720;
+    // Scale font proportionally to short-edge 720px reference so 16:9 / 1:1 / 4:5 / 9:16 match 1:1 without oversizing
+    const scaleFactor = Math.min(canvasWidth, canvasHeight) / 720;
     let fontSize = Math.round((caption.fontSize || 28) * scaleFactor);
     const fontWeight = caption.fontWeight || '800';
     const fontStyle = caption.fontStyle === 'italic' ? 'italic ' : '';
@@ -798,12 +798,20 @@ class VideoExporter {
       if (w > measuredMaxLine) measuredMaxLine = w;
     });
     const safePadX = (caption.hasBubble ? (caption.bubblePadX || 16) : 10) * scaleFactor;
+    const edgeMarginX = Math.max(14 * scaleFactor, canvasWidth * 0.035);
+    const edgeMarginY = Math.max(16 * scaleFactor, canvasHeight * 0.035);
     const halfBlockW = (measuredMaxLine / 2) + safePadX;
+    const fullBlockW = measuredMaxLine + (safePadX * 2);
     const halfBlockH = (totalBlockHeight / 2) + (10 * scaleFactor);
-    if (align === 'center') {
-      posX = Math.max(halfBlockW + 12 * scaleFactor, Math.min(canvasWidth - halfBlockW - 12 * scaleFactor, posX));
+    if (align === 'left') {
+      posX = Math.max(edgeMarginX + safePadX, Math.min(canvasWidth - fullBlockW - edgeMarginX, posX));
+    } else if (align === 'right') {
+      posX = Math.max(fullBlockW + edgeMarginX, Math.min(canvasWidth - edgeMarginX - safePadX, posX));
+    } else {
+      posX = Math.max(halfBlockW + edgeMarginX, Math.min(canvasWidth - halfBlockW - edgeMarginX, posX));
     }
-    posY = Math.max(halfBlockH + 14 * scaleFactor, Math.min(canvasHeight - halfBlockH - 14 * scaleFactor, posY));
+    const kickerReserve = (caption.kickerText && String(caption.kickerText).trim()) ? (fontSize * 0.42) : 0;
+    posY = Math.max(halfBlockH + edgeMarginY + kickerReserve, Math.min(canvasHeight - halfBlockH - edgeMarginY, posY));
     const startY = posY - (totalBlockHeight / 2) + (lineHeight / 2);
 
     // Optional Kinetic Motion Streak underlay on Canvas (matches DOM streak 1:1)
@@ -1121,7 +1129,7 @@ class VideoExporter {
 
   renderWatermark(ctx, canvasWidth, canvasHeight) {
     ctx.save();
-    const scaleFactor = canvasWidth / 720;
+    const scaleFactor = Math.min(canvasWidth, canvasHeight) / 720;
     const padding = 18 * scaleFactor;
     const text = 'Gana Studio ✨';
     const fontSize = Math.round(13 * scaleFactor);
@@ -1154,7 +1162,7 @@ class VideoExporter {
    */
   renderPremiumTemplateToCanvas(ctx, caption, templateId, curTime, scriptMode, canvasWidth, canvasHeight) {
     if (!caption) return;
-    const cqw = canvasWidth / 100;
+    const cqw = Math.min(canvasWidth, canvasHeight) / 100;
     const phrase = window.templateManager.splitCaptionIntoPhrase(caption, scriptMode);
     const isTelugu = phrase.isTelugu;
 

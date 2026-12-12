@@ -678,23 +678,37 @@ body.in-studio #viewEditor {
 
 .safe-zone-box {
   position: absolute;
-  top: 10%;
-  bottom: 19%;
-  left: 6%;
-  right: 17%;
-  border: 1.5px dashed rgba(250, 204, 21, 0.72);
-  border-radius: 12px;
-  box-shadow: inset 0 0 24px rgba(250, 204, 21, 0.05);
+  top: 11.5%;
+  bottom: 23.5%;
+  left: 3.5%;
+  right: 10.5%;
+  border: 1.5px dashed rgba(250, 204, 21, 0.78);
+  border-radius: 10px;
+  box-shadow: inset 0 0 24px rgba(250, 204, 21, 0.06);
 }
 
-.safe-area-overlay[data-ratio-kind="landscape"] .safe-zone-box,
+.safe-area-overlay[data-ratio-kind="portrait"] .safe-zone-box {
+  top: 6%;
+  bottom: 12%;
+  left: 4.5%;
+  right: 4.5%;
+}
+
 .safe-area-overlay[data-ratio-kind="square"] .safe-zone-box {
-  top: 7%;
-  bottom: 9%;
+  top: 6%;
+  bottom: 10%;
+  left: 5%;
+  right: 5%;
+}
+
+.safe-area-overlay[data-ratio-kind="landscape"] .safe-zone-box {
+  top: 6%;
+  bottom: 11%;
   left: 6%;
   right: 6%;
 }
 
+.safe-area-overlay[data-ratio-kind="portrait"] .safe-zone-social-rail,
 .safe-area-overlay[data-ratio-kind="landscape"] .safe-zone-social-rail,
 .safe-area-overlay[data-ratio-kind="square"] .safe-zone-social-rail,
 .safe-area-overlay[data-ratio-kind="landscape"] .safe-zone-bottom-ui,
@@ -702,37 +716,52 @@ body.in-studio #viewEditor {
   display: none;
 }
 
+.safe-area-overlay[data-ratio-kind="portrait"] .safe-zone-bottom-ui {
+  height: 11.5%;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
 .safe-zone-label {
   position: absolute;
-  top: 11.5%;
-  left: 8%;
+  top: 12.6%;
+  left: 5%;
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: #facc15;
-  background: rgba(0, 0, 0, 0.72);
-  padding: 2px 6px;
+  background: rgba(0, 0, 0, 0.78);
+  padding: 2px 7px;
   border-radius: 4px;
   text-transform: uppercase;
 }
 
+.safe-area-overlay[data-ratio-kind="portrait"] .safe-zone-label,
+.safe-area-overlay[data-ratio-kind="square"] .safe-zone-label,
+.safe-area-overlay[data-ratio-kind="landscape"] .safe-zone-label {
+  top: 7.4%;
+  left: 6.5%;
+}
+
 .safe-zone-social-rail {
   position: absolute;
-  right: 3%;
-  bottom: 21%;
+  right: 1.5%;
+  bottom: 25%;
+  width: 7.5%;
   display: flex;
   flex-direction: column;
   gap: 8px;
   align-items: center;
-  opacity: 0.78;
+  opacity: 0.85;
 }
 
 .safe-rail-icon {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.52);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   color: #ffffff;
   font-size: 11px;
   display: inline-flex;
@@ -742,22 +771,22 @@ body.in-studio #viewEditor {
 
 .safe-zone-bottom-ui {
   position: absolute;
-  left: 16px;
-  right: 44px;
-  bottom: 14px;
-  height: 52px;
-  border-top: 1px dashed rgba(248, 113, 113, 0.5);
-  background: linear-gradient(180deg, rgba(239, 68, 68, 0.06), rgba(0, 0, 0, 0.5));
-  border-radius: 0 0 10px 10px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 23.5%;
+  border-top: 1px dashed rgba(248, 113, 113, 0.58);
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.08), rgba(0, 0, 0, 0.62));
+  border-radius: 0;
   display: flex;
   align-items: flex-end;
-  padding: 6px 10px;
+  padding: 8px 12px;
   font-size: 9px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: rgba(254, 202, 202, 0.85);
+  color: rgba(254, 202, 202, 0.92);
 }
 
 /* Viewport HUD Overlays */

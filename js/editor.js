@@ -1275,6 +1275,83 @@ class EditorController {
     return { ratio, w, h, aspect, kind };
   }
 
+  getSafeZoneBoundsForRatio(ratioOrMetrics = null) {
+    const metrics = (ratioOrMetrics && typeof ratioOrMetrics === 'object' && ratioOrMetrics.kind)
+      ? ratioOrMetrics
+      : this.getEffectiveCanvasMetrics(
+          (typeof ratioOrMetrics === 'string' && ratioOrMetrics) ||
+          window.appStore?.currentProject?.aspectRatio ||
+          '9:16'
+        );
+    const kind = metrics.kind || 'reels';
+    if (kind === 'landscape') {
+      return {
+        kind,
+        topPct: 6,
+        bottomPct: 11,
+        leftPct: 6,
+        rightPct: 6,
+        minX: 14,
+        maxX: 86,
+        minY: 12,
+        maxY: 84,
+        maxWidthPct: 84,
+        defaultX: 50,
+        defaultY: 82,
+        label: '16:9 Safe Zone · Keep above bottom controls (11%)'
+      };
+    }
+    if (kind === 'square') {
+      return {
+        kind,
+        topPct: 6,
+        bottomPct: 10,
+        leftPct: 5,
+        rightPct: 5,
+        minX: 14,
+        maxX: 86,
+        minY: 12,
+        maxY: 84,
+        maxWidthPct: 86,
+        defaultX: 50,
+        defaultY: 80,
+        label: '1:1 Safe Zone · 5% Sides · 10% Bottom'
+      };
+    }
+    if (kind === 'portrait') {
+      return {
+        kind,
+        topPct: 6,
+        bottomPct: 12,
+        leftPct: 4.5,
+        rightPct: 4.5,
+        minX: 14,
+        maxX: 86,
+        minY: 12,
+        maxY: 82,
+        maxWidthPct: 86,
+        defaultX: 50,
+        defaultY: 78,
+        label: '4:5 Safe Zone · Top 6% · Bottom 12%'
+      };
+    }
+    return {
+      kind: 'reels',
+      topPct: 11.5,
+      bottomPct: 23.5,
+      leftPct: 3.5,
+      rightPct: 10.5,
+      minX: 16,
+      maxX: 74,
+      minY: 16,
+      maxY: 71,
+      maxWidthPct: 80,
+      defaultX: 47,
+      defaultY: 69,
+      label: '9:16 Safe Zone · Top 220px · Bottom 450px · Right 100px'
+    };
+  }
+
   setAspectRatio(ratio, customDims = null) {
     if (!this.previewFrame) return;
     const resolvedRatio = ratio || '9:16';
@@ -1297,6 +1374,10 @@ class EditorController {
 
     if (this.safeAreaOverlay) {
       this.safeAreaOverlay.setAttribute('data-ratio-kind', metrics.kind);
+      const safeLabel = this.safeAreaOverlay.querySelector('.safe-zone-label');
+      if (safeLabel) {
+        safeLabel.textContent = this.getSafeZoneBoundsForRatio(metrics).label;
+      }
     }
 
     const ratioSel = document.getElementById('toolbarAspectRatioSelect');
@@ -1339,47 +1420,48 @@ class EditorController {
     const project = window.appStore?.currentProject;
     if (!project) return 0;
     const metrics = options.metrics || this.getEffectiveCanvasMetrics(project.aspectRatio || '9:16');
+    const bounds = this.getSafeZoneBoundsForRatio(metrics);
     const isTallUiSafe = metrics.kind === 'reels' || metrics.kind === 'portrait';
-    const minX = isTallUiSafe ? 16 : 12;
-    const maxY = metrics.kind === 'reels' ? 78 : (metrics.kind === 'portrait' ? 81 : 85);
-    const minY = 14;
+    const minX = bounds.minX;
+    const maxY = bounds.maxY;
+    const minY = bounds.minY;
     const fromKind = options.fromKind || null;
 
     let adjusted = 0;
     const adaptItem = (item, isText = false) => {
       if (!item) return;
-      const curX = Number.isFinite(Number(item.x)) ? Number(item.x) : 50;
-      const curY = Number.isFinite(Number(item.y)) ? Number(item.y) : (isText ? 28 : 78);
-      // Avoid bottom @creator profile bar (y > 78%) AND right-side Like/Comment/Share rail (x > 72% when y >= 42%)
+      const curX = Number.isFinite(Number(item.x)) ? Number(item.x) : bounds.defaultX;
+      const curY = Number.isFinite(Number(item.y)) ? Number(item.y) : (isText ? 28 : bounds.defaultY);
+      // Avoid top bar (11.5%), bottom @creator bar (23.5% = 450px @ 1920), AND right action rail (10.5% = 100px+ @ 1080)
       let nextY = Math.min(maxY, Math.max(minY, curY));
-      const inSocialRailZone = isTallUiSafe && nextY >= 42;
-      const maxX = inSocialRailZone ? 72 : (isTallUiSafe ? 82 : 88);
+      const inSocialRailZone = metrics.kind === 'reels' && nextY >= 40;
+      const maxX = inSocialRailZone ? Math.min(72, bounds.maxX) : bounds.maxX;
       let nextX = Math.min(maxX, Math.max(minX, curX));
-      if (isTallUiSafe && inSocialRailZone && curX > 72 && Math.abs(nextX - 50) <= 24) {
-        nextX = 46;
+      if (metrics.kind === 'reels' && curX > 48 && inSocialRailZone && Number(item.maxWidthPct || item.widthPct || 80) >= 65) {
+        nextX = bounds.defaultX;
       }
 
-      const maxWidthPct = inSocialRailZone ? 74 : (isTallUiSafe ? 82 : 88);
-      const nextWidthPct = Math.min(maxWidthPct, Number(item.widthPct || maxWidthPct));
+      const nextMaxWidthPct = Math.min(bounds.maxWidthPct, Number(item.maxWidthPct || item.widthPct || bounds.maxWidthPct));
 
       let nextFontSize = Number(item.fontSize || 30);
       if (fromKind && fromKind !== metrics.kind) {
         if ((fromKind === 'landscape' || fromKind === 'square') && isTallUiSafe) {
-          nextFontSize = Math.max(18, Math.round(nextFontSize * 0.9));
+          nextFontSize = Math.max(18, Math.round(nextFontSize * 0.94));
         } else if ((fromKind === 'reels' || fromKind === 'portrait') && metrics.kind === 'landscape') {
-          nextFontSize = Math.min(128, Math.round(nextFontSize * 1.08));
+          nextFontSize = Math.max(18, Math.min(84, Math.round(nextFontSize * 0.96)));
         }
       }
 
       if (
         nextX !== item.x ||
         nextY !== item.y ||
-        nextWidthPct !== item.widthPct ||
+        nextMaxWidthPct !== item.maxWidthPct ||
         nextFontSize !== item.fontSize
       ) {
         item.x = nextX;
         item.y = nextY;
-        item.widthPct = nextWidthPct;
+        item.maxWidthPct = nextMaxWidthPct;
+        item.widthPct = nextMaxWidthPct;
         item.fontSize = nextFontSize;
         adjusted++;
       }
@@ -1759,26 +1841,30 @@ class EditorController {
     capEl.dataset.itemType = itemType;
     capEl.style.zIndex = String(10 + stackIdx);
 
+    const frameMetrics = this.getEffectiveCanvasMetrics(project?.aspectRatio || '9:16');
+    const bounds = this.getSafeZoneBoundsForRatio(frameMetrics);
+    const shortEdgeScale = Math.min(frameMetrics.w, frameMetrics.h) / Math.max(1, frameMetrics.w);
+
     // Position & Transform (clamped strictly inside video frame bounds)
-    const clampedX = Math.min(86, Math.max(14, Number(item.x !== undefined ? item.x : 50)));
-    const defaultY = itemType === 'text' ? 28 : 76;
-    const clampedY = Math.min(85, Math.max(14, Number(item.y !== undefined ? item.y : defaultY)));
+    const clampedX = Math.min(86, Math.max(14, Number(item.x !== undefined ? item.x : bounds.defaultX)));
+    const defaultY = itemType === 'text' ? 28 : bounds.defaultY;
+    const clampedY = Math.min(88, Math.max(12, Number(item.y !== undefined ? item.y : defaultY)));
     capEl.style.left = `${clampedX}%`;
     capEl.style.top = `${clampedY}%`;
     const rot = item.rotation || 0;
     const scale = item.scale || 1.0;
     capEl.style.transform = `translate(-50%, -50%) rotate(${rot}deg) scale(${scale})`;
-    const widthPct = Math.min(88, Math.max(30, Number(item.maxWidthPct || 86)));
+    const widthPct = Math.min(bounds.maxWidthPct, Math.max(28, Number(item.maxWidthPct || item.widthPct || bounds.maxWidthPct)));
     capEl.style.maxWidth = `${widthPct}%`;
     capEl.style.width = 'fit-content';
     capEl.style.boxSizing = 'border-box';
     capEl.style.overflowWrap = 'break-word';
     capEl.style.wordBreak = 'normal';
 
-    // Proportional 720px-reference cqw scaling for ALL templates so Preview matches Export 1:1
-    const toCqw = (px) => `${(Number(px || 0) / 7.2).toFixed(3)}cqw`;
+    // Proportional 720px short-edge scaling so 16:9 / 1:1 / 4:5 / 9:16 match 1:1 without oversizing on wide frames
+    const toCqw = (px) => `${((Number(px || 0) * shortEdgeScale) / 7.2).toFixed(3)}cqw`;
     capEl.style.fontFamily = item.fontFamily || "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif";
-    const basePx = Math.min(96, Math.max(14, Number(item.fontSize || 28)));
+    const basePx = Math.min(124, Math.max(14, Number(item.fontSize || 28)));
     capEl.style.fontSize = toCqw(basePx);
     capEl.style.fontWeight = item.fontWeight || '800';
     capEl.style.fontStyle = item.fontStyle || 'normal';
@@ -1989,7 +2075,7 @@ class EditorController {
     }
 
     targetLayer.appendChild(capEl);
-    this._fitOverlayElementInsideFrame(capEl, basePx);
+    this._fitOverlayElementInsideFrame(capEl, basePx, frameMetrics);
 
     // Entrance Animation (WAAPI)
     if (this.isPlaying && item.animation && item.animation !== 'none' && item.animation !== 'karaoke') {
@@ -2003,30 +2089,48 @@ class EditorController {
     return capEl;
   }
 
-  _fitOverlayElementInsideFrame(capEl, basePx) {
+  _fitOverlayElementInsideFrame(capEl, basePx, metrics = null) {
     if (!capEl || !this.previewFrame) return;
     const frameRect = this.previewFrame.getBoundingClientRect();
     if (!frameRect.width || !frameRect.height) return;
+    const resolvedMetrics = metrics || this.getEffectiveCanvasMetrics(window.appStore?.currentProject?.aspectRatio || '9:16');
+    const bounds = this.getSafeZoneBoundsForRatio(resolvedMetrics);
+    const shortEdgeScale = Math.min(resolvedMetrics.w, resolvedMetrics.h) / Math.max(1, resolvedMetrics.w);
+
     let boxRect = capEl.getBoundingClientRect();
-    const maxW = frameRect.width * 0.90;
+    const maxW = frameRect.width * ((bounds.maxWidthPct + 6) / 100);
+    const maxH = frameRect.height * 0.36;
+
+    let shrinkFactor = 1.0;
     if (boxRect.width > maxW && boxRect.width > 0) {
-      const ratio = Math.max(0.55, maxW / boxRect.width);
-      capEl.style.fontSize = `${((Number(basePx || 28) * ratio) / 7.2).toFixed(3)}cqw`;
+      shrinkFactor = Math.min(shrinkFactor, maxW / boxRect.width);
+    }
+    if (boxRect.height > maxH && boxRect.height > 0) {
+      shrinkFactor = Math.min(shrinkFactor, maxH / boxRect.height);
+    }
+    if (shrinkFactor < 0.99 && basePx) {
+      const clampedScale = Math.max(0.36, shrinkFactor);
+      capEl.style.fontSize = `${(((Number(basePx) * clampedScale) * shortEdgeScale) / 7.2).toFixed(3)}cqw`;
       boxRect = capEl.getBoundingClientRect();
     }
-    if (boxRect.left < frameRect.left + 4) {
-      const shiftPct = ((frameRect.left + 4 - boxRect.left) / frameRect.width) * 100;
-      capEl.style.left = `${Math.min(82, parseFloat(capEl.style.left || '50') + shiftPct).toFixed(2)}%`;
-    } else if (boxRect.right > frameRect.right - 4) {
-      const shiftPct = ((boxRect.right - (frameRect.right - 4)) / frameRect.width) * 100;
-      capEl.style.left = `${Math.max(18, parseFloat(capEl.style.left || '50') - shiftPct).toFixed(2)}%`;
+
+    const padX = Math.max(4, frameRect.width * (bounds.leftPct / 100));
+    const padRight = Math.max(4, frameRect.width * (bounds.leftPct / 100));
+    const padY = Math.max(4, frameRect.height * 0.03);
+
+    if (boxRect.left < frameRect.left + padX) {
+      const shiftPct = ((frameRect.left + padX - boxRect.left) / frameRect.width) * 100;
+      capEl.style.left = `${Math.min(84, parseFloat(capEl.style.left || '50') + shiftPct).toFixed(2)}%`;
+    } else if (boxRect.right > frameRect.right - padRight) {
+      const shiftPct = ((boxRect.right - (frameRect.right - padRight)) / frameRect.width) * 100;
+      capEl.style.left = `${Math.max(16, parseFloat(capEl.style.left || '50') - shiftPct).toFixed(2)}%`;
     }
-    if (boxRect.top < frameRect.top + 4) {
-      const shiftPct = ((frameRect.top + 4 - boxRect.top) / frameRect.height) * 100;
-      capEl.style.top = `${Math.min(84, parseFloat(capEl.style.top || '76') + shiftPct).toFixed(2)}%`;
-    } else if (boxRect.bottom > frameRect.bottom - 4) {
-      const shiftPct = ((boxRect.bottom - (frameRect.bottom - 4)) / frameRect.height) * 100;
-      capEl.style.top = `${Math.max(14, parseFloat(capEl.style.top || '76') - shiftPct).toFixed(2)}%`;
+    if (boxRect.top < frameRect.top + padY) {
+      const shiftPct = ((frameRect.top + padY - boxRect.top) / frameRect.height) * 100;
+      capEl.style.top = `${Math.min(88, parseFloat(capEl.style.top || '70') + shiftPct).toFixed(2)}%`;
+    } else if (boxRect.bottom > frameRect.bottom - padY) {
+      const shiftPct = ((boxRect.bottom - (frameRect.bottom - padY)) / frameRect.height) * 100;
+      capEl.style.top = `${Math.max(12, parseFloat(capEl.style.top || '70') - shiftPct).toFixed(2)}%`;
     }
   }
 
@@ -2515,7 +2619,28 @@ class EditorController {
       this.mountTransformControls(capEl, captionToShow, 'caption');
     }
 
+    // Scale premium template cqw units cleanly to short-edge frame dimensions so 16:9 / 1:1 / Custom never oversize
+    const metrics = this.getEffectiveCanvasMetrics(project?.aspectRatio || '9:16');
+    const shortEdgeScale = Math.min(metrics.w, metrics.h) / Math.max(1, metrics.w);
+    if (shortEdgeScale < 0.995) {
+      const scaleCqwStr = (val) => String(val).replace(/([\d.]+)cqw/gi, (_, num) => `${(parseFloat(num) * shortEdgeScale).toFixed(3)}cqw`);
+      const scaleNodeTree = (node) => {
+        if (!node) return;
+        const inlineStyle = node.getAttribute?.('style');
+        if (inlineStyle && inlineStyle.includes('cqw')) {
+          node.setAttribute('style', scaleCqwStr(inlineStyle));
+        }
+        ['width', 'height'].forEach(attr => {
+          const av = node.getAttribute?.(attr);
+          if (av && av.includes('cqw')) node.setAttribute(attr, scaleCqwStr(av));
+        });
+        if (node.children) Array.from(node.children).forEach(scaleNodeTree);
+      };
+      scaleNodeTree(capEl);
+    }
+
     (targetLayer || this.overlayLayer).appendChild(capEl);
+    this._fitOverlayElementInsideFrame(capEl, null, metrics);
 
     // Entrance animation
     if (this.isPlaying) {

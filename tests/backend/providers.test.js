@@ -257,14 +257,16 @@ test('DeepgramProvider authenticates with Token header, tests connection, normal
 
     const res = await reg.get('deepgram').transcribe(Buffer.from('RIFF....WAVEfmt '), { language: 'telugu' });
     assert.equal(res.provider, 'deepgram');
-    assert.equal(res.model, 'nova-2');
+    assert.equal(res.model, 'nova-3');
     assert.equal(res.timing_source, 'asr_word');
-    assert.ok(seenUrl.includes('model=nova-2'));
+    assert.ok(seenUrl.includes('model=nova-3'));
     assert.ok(seenUrl.includes('language=te'));
     assert.equal(res.segments.length, 1);
     assert.equal(res.segments[0].textTelugu, 'నమస్కారం గణ');
+    assert.equal(res.segments[0].textTenglish.toLowerCase(), 'namaskaram gana');
     assert.equal(res.segments[0].words.length, 2);
     assert.equal(res.segments[0].words[0].timing_source, 'asr_word');
+    assert.equal(res.segments[0].words[0].romanized.toLowerCase(), 'namaskaram');
 
     // English uses nova-3
     const enRes = await reg.get('deepgram').transcribe(Buffer.from('RIFF....WAVEfmt '), { language: 'en' });

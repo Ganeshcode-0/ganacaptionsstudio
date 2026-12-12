@@ -383,6 +383,10 @@ test('transliteration.js Romanizes Hindi (Hinglish), Tamil (Tanglish), and Telug
 
   const teluguRoman = engine.toTenglish('నమస్కారం');
   assert.equal(teluguRoman.toLowerCase(), 'namaskaram');
+  // Verify natural contextual nasalization, word-ending inherent vowels, and colloquial Tenglish/Hinglish
+  assert.equal(engine.toTenglish('మన మంచి వీడియో ఉంది వస్తుంది చెప్పండి తెలుగు').toLowerCase(), 'mana manchi video undi vasthundi cheppandi telugu');
+  assert.equal(engine.toRomanized('हम करते हैं').toLowerCase(), 'hum karte hain');
+  assert.equal(engine.toRomanized('मुंबई').toLowerCase(), 'mumbai');
 
   const { TranscriptionService } = require(path.join(jsDir, 'transcription.js'));
   const svc = new TranscriptionService();

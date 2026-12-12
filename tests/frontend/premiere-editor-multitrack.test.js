@@ -154,3 +154,69 @@ test('export.js getActiveRenderLayers returns ALL overlapping active captions + 
   assert.deepEqual(res.behind.map(l => l.item.id), ['c1']);
   assert.deepEqual(res.front.map(l => l.item.id), ['c2', 't_t1', 't_t2']);
 });
+
+test('export.js scales captions consistently by short-edge across 16:9 and 9:16 without overflowing frame edges', () => {
+  const prevDoc = global.document;
+  global.document = { getElementById: () => null };
+  try {
+  const { VideoExporter } = require(path.join(jsDir, 'export.js'));
+  const exporter = new VideoExporter();
+  const makeMockCtx = () => {
+    const calls = [];
+    return {
+      calls,
+      font: '800 32px sans-serif',
+      textAlign: 'center',
+      textBaseline: 'middle',
+      fillStyle: '#fff',
+      strokeStyle: '#000',
+      lineWidth: 2,
+      globalAlpha: 1,
+      shadowColor: 'transparent',
+      shadowBlur: 0,
+      shadowOffsetX: 0,
+      shadowOffsetY: 0,
+      save() {},
+      restore() {},
+      translate() {},
+      rotate() {},
+      scale() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      quadraticCurveTo() {},
+      closePath() {},
+      fill() {},
+      stroke() {},
+      measureText(txt) {
+        const pxMatch = String(this.font).match(/(\d+(?:\.\d+)?)px/);
+        const sz = pxMatch ? Number(pxMatch[1]) : 32;
+        return { width: String(txt || '').length * (sz * 0.55) };
+      },
+      fillText(txt, x, y) { calls.push({ font: this.font, txt, x, y }); },
+      strokeText() {}
+    };
+  };
+
+  const sampleCap = { id: 'c_fit', start: 0, end: 3, text: 'Consistent Caption', fontSize: 32, x: 50, y: 70, animation: 'none', hasBubble: false };
+  const ctx169 = makeMockCtx();
+  exporter.renderCaptionToCanvas(ctx169, sampleCap, 1.0, 'original', 1920, 1080);
+  const ctx916 = makeMockCtx();
+  exporter.renderCaptionToCanvas(ctx916, sampleCap, 1.0, 'original', 1080, 1920);
+
+  const font169 = Number(ctx169.calls[0].font.match(/(\d+(?:\.\d+)?)px/)[1]);
+  const font916 = Number(ctx916.calls[0].font.match(/(\d+(?:\.\d+)?)px/)[1]);
+  assert.equal(font169, font916);
+  assert.equal(font169, 48);
+
+  // Left-aligned caption near right boundary clamps strictly inside frame width
+  const ctxRight = makeMockCtx();
+  exporter.renderCaptionToCanvas(ctxRight, {
+    id: 'c_edge', start: 0, end: 3, text: 'Never Exit Frame', fontSize: 36, x: 96, y: 95, textAlign: 'left', animation: 'none'
+  }, 1.0, 'original', 1080, 1920);
+  assert.ok(ctxRight.calls[0].x < 1080 - 150, `Expected left-aligned caption to clamp inside right edge, got x=${ctxRight.calls[0].x}`);
+  assert.ok(ctxRight.calls[0].y < 1920 - 40, `Expected low caption to clamp inside bottom edge, got y=${ctxRight.calls[0].y}`);
+  } finally {
+    global.document = prevDoc;
+  }
+});
