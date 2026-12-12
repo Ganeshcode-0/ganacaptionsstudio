@@ -310,6 +310,8 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       endpoint: rawEnv.R2_ENDPOINT || ''
     },
     providers: {
+      indicAsrUrl: rawEnv.INDIC_ASR_URL || '',
+      indicAsrToken: rawEnv.INDIC_ASR_TOKEN || '',
       geminiApiKey: rawEnv.GEMINI_API_KEY || '',
       sarvamApiKey: rawEnv.SARVAM_API_KEY || '',
       cartesiaApiKey: rawEnv.CARTESIA_API_KEY || '',
@@ -336,6 +338,7 @@ function summarizeConfigForLog(cfg) {
     port: cfg.port,
     razorpayMode: cfg.razorpay.mode,
     providersConfigured: {
+      indic_whisperx: /^https?:\/\/.+/.test(cfg.providers.indicAsrUrl || ''),
       gemini: Boolean(cfg.providers.geminiApiKey),
       sarvam: Boolean(cfg.providers.sarvamApiKey),
       cartesia: Boolean(cfg.providers.cartesiaApiKey),

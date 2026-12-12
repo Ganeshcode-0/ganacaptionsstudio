@@ -7,12 +7,13 @@ const crypto = require('crypto');
 const { ProviderError, TimeoutError, ValidationError } = require('../errors/app-errors');
 
 const PROVIDER_LANGUAGE_MAP = Object.freeze({
-  gemini: { auto: 'auto', te: 'Telugu/English', hi: 'Hindi/English', ta: 'Tamil', ml: 'Malayalam', kn: 'Kannada', en: 'English' },
-  sarvam: { auto: 'unknown', te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', ml: 'ml-IN', kn: 'kn-IN', en: 'en-IN' },
-  cartesia: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', en: 'en' },
-  groq: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', en: 'en' },
-  elevenlabs: { auto: null, te: 'tel', hi: 'hin', ta: 'tam', ml: 'mal', kn: 'kan', en: 'eng' },
-  deepgram: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', en: 'en' }
+  gemini: { auto: 'auto', te: 'Telugu/English', hi: 'Hindi/English', ta: 'Tamil', ml: 'Malayalam', kn: 'Kannada', bn: 'Bengali', mr: 'Marathi', gu: 'Gujarati', pa: 'Punjabi', en: 'English' },
+  sarvam: { auto: 'unknown', te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', ml: 'ml-IN', kn: 'kn-IN', bn: 'bn-IN', mr: 'mr-IN', gu: 'gu-IN', pa: 'pa-IN', en: 'en-IN' },
+  cartesia: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', en: 'en' },
+  groq: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', en: 'en' },
+  elevenlabs: { auto: null, te: 'tel', hi: 'hin', ta: 'tam', ml: 'mal', kn: 'kan', bn: 'ben', mr: 'mar', gu: 'guj', pa: 'pan', en: 'eng' },
+  deepgram: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', en: 'en' },
+  indic_whisperx: { auto: 'auto', te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', en: 'en' }
 });
 
 const LANGUAGE_ALIASES = Object.freeze({
@@ -25,10 +26,22 @@ const LANGUAGE_ALIASES = Object.freeze({
   hinglish: 'hi',
   ta: 'ta',
   tamil: 'ta',
+  tanglish: 'ta',
   ml: 'ml',
   malayalam: 'ml',
+  manglish: 'ml',
   kn: 'kn',
   kannada: 'kn',
+  kanglish: 'kn',
+  bn: 'bn',
+  bengali: 'bn',
+  banglish: 'bn',
+  mr: 'mr',
+  marathi: 'mr',
+  gu: 'gu',
+  gujarati: 'gu',
+  pa: 'pa',
+  punjabi: 'pa',
   en: 'en',
   english: 'en'
 });

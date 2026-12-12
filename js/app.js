@@ -388,6 +388,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.editorController.fitCaptionsToAspectSafeArea({ silent: false });
   });
 
+  // Dynamic Indian Language -> Romanized Label Sync (Tenglish / Hinglish / Tanglish / Kanglish / Manglish / Banglish...)
+  function syncRomanizedLabelsForLanguage(rawLang) {
+    const romanLabel = window.transliterationEngine?.getRomanizedLabelForLanguage?.(rawLang || 'telugu') || 'Romanized';
+    const topBtn = document.querySelector('.script-btn[data-script="tenglish"]');
+    if (topBtn) {
+      topBtn.textContent = romanLabel.includes('Romanized') ? 'Romanized' : romanLabel;
+      topBtn.title = `Romanized in English letters (${romanLabel})`;
+    }
+    const autoOpt = document.getElementById('autoCaptionRomanizedOpt');
+    if (autoOpt) {
+      autoOpt.textContent = romanLabel === 'English' ? 'English' : `Romanized — ${romanLabel} (English letters)`;
+    }
+    const uploadOpt = document.getElementById('uploadRomanizedOpt');
+    if (uploadOpt) {
+      uploadOpt.textContent = romanLabel === 'English' ? 'English' : `Romanized — ${romanLabel} (English letters)`;
+    }
+  }
+  ['uploadLanguageSelect', 'autoCaptionLangSelect', 'landingLanguageSelect'].forEach((id) => {
+    const el = document.getElementById(id);
+    el?.addEventListener('change', () => syncRomanizedLabelsForLanguage(el.value));
+  });
+  syncRomanizedLabelsForLanguage(document.getElementById('autoCaptionLangSelect')?.value || 'telugu');
+
   // Script Mode Switcher (Original / Telugu / English / Tenglish)
   let isTranslatingScripts = false;
   document.querySelectorAll('.script-btn').forEach(btn => {

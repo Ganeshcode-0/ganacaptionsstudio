@@ -165,9 +165,13 @@
                   <option value="telugu" selected>Telugu (తెలుగు / Tenglish)</option>
                   <option value="hindi">Hindi (हिंदी / Hinglish)</option>
                   <option value="english">English</option>
-                  <option value="tamil">Tamil (தமிழ்)</option>
-                  <option value="kannada">Kannada (ಕನ್ನಡ)</option>
-                  <option value="malayalam">Malayalam (മലയാളം)</option>
+                  <option value="tamil">Tamil (தமிழ் / Tanglish)</option>
+                  <option value="kannada">Kannada (ಕನ್ನಡ / Kanglish)</option>
+                  <option value="malayalam">Malayalam (മലയാളം / Manglish)</option>
+                  <option value="bengali">Bengali (বাংলা / Banglish)</option>
+                  <option value="marathi">Marathi (मराठी)</option>
+                  <option value="gujarati">Gujarati (ગુજરાતી)</option>
+                  <option value="punjabi">Punjabi (ਪੰਜਾਬੀ)</option>
                 </select>
                 <label class="hero-auto-toggle" title="Automatically generate timed captions when opening the studio">
                   <input type="checkbox" id="landingAutoTranscribeCheck" checked>
@@ -481,14 +485,18 @@
                 <option value="tamil">Tamil (தமிழ்)</option>
                 <option value="kannada">Kannada (ಕನ್ನಡ)</option>
                 <option value="malayalam">Malayalam (മലയാളം)</option>
+                <option value="bengali">Bengali (বাংলা)</option>
+                <option value="marathi">Marathi (मराठी)</option>
+                <option value="gujarati">Gujarati (ગુજરાતી)</option>
+                <option value="punjabi">Punjabi (ਪੰਜਾਬੀ)</option>
                 <option value="english">English</option>
               </select>
             </div>
             <div class="form-group" style="margin-bottom: 12px;">
               <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px;">Caption Script Style</label>
               <select id="autoCaptionScriptSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
-                <option value="original" selected>Native Spoken Script (తెలుగు / हिंदी / English)</option>
-                <option value="tenglish">Romanized in English Letters (Tenglish / Hinglish / Tanglish)</option>
+                <option value="original" selected>Native Spoken Script</option>
+                <option value="tenglish" id="autoCaptionRomanizedOpt">Romanized — Tenglish / Hinglish (English letters)</option>
                 <option value="english">English</option>
               </select>
             </div>
@@ -1523,6 +1531,10 @@
                   <label class="inspector-label">Entrance</label>
                   <select id="animationSelect" class="form-select" style="font-size:0.78rem;">
                     <option value="none">None (Static)</option>
+                    <option value="word_spring">Word Spring Pop</option>
+                    <option value="word_pill_slide">Word Sliding Pill</option>
+                    <option value="word_blur_reveal">Word Blur Reveal</option>
+                    <option value="word_underline_sweep">Word Underline Sweep</option>
                     <option value="pop_entrance">Kinetic Pop (85→108→100%)</option>
                     <option value="horizontal_reveal">Horizontal Reveal (+Streak)</option>
                     <option value="display_callout">Display Callout Pop</option>
@@ -1939,6 +1951,10 @@
             <option value="tamil">Tamil (தமிழ்)</option>
             <option value="malayalam">Malayalam (മലയാളം)</option>
             <option value="kannada">Kannada (ಕನ್ನಡ)</option>
+            <option value="bengali">Bengali (বাংলা)</option>
+            <option value="marathi">Marathi (मराठी)</option>
+            <option value="gujarati">Gujarati (ગુજરાતી)</option>
+            <option value="punjabi">Punjabi (ਪੰਜਾਬੀ)</option>
             <option value="english">English</option>
             <option value="auto">Auto-Detect</option>
           </select>
@@ -1948,7 +1964,7 @@
           <label class="form-label">Caption Script Format</label>
           <select id="uploadScriptSelect" class="form-select">
             <option value="original" selected>Native Spoken Script</option>
-            <option value="tenglish">Romanized (Tenglish / Hinglish)</option>
+            <option value="tenglish" id="uploadRomanizedOpt">Romanized — Tenglish (English letters)</option>
             <option value="english">English</option>
           </select>
         </div>
@@ -2381,6 +2397,10 @@
               <label class="form-label">Entrance</label>
               <select id="customTplAnimSelect" class="form-select">
                 <option value="none" selected>None (Static)</option>
+                <option value="word_spring">Word Spring Pop</option>
+                <option value="word_pill_slide">Word Sliding Pill</option>
+                <option value="word_blur_reveal">Word Blur Reveal</option>
+                <option value="word_underline_sweep">Word Underline Sweep</option>
                 <option value="pop">Dynamic Pop</option>
                 <option value="ovpsr">Overshoot Rotate</option>
                 <option value="karaoke">Karaoke Glow</option>

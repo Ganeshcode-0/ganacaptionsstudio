@@ -250,10 +250,100 @@ const INDIC_SCRIPT_TABLES = Object.freeze({
       '\u0D35': 'v', '\u0D36': 'sh', '\u0D37': 'sh', '\u0D38': 's', '\u0D39': 'h'
     },
     endSchwaDrop: false
+  },
+  bengali: {
+    range: /[\u0980-\u09FF]/,
+    virama: '\u09CD',
+    vowels: {
+      '\u0985': 'o', '\u0986': 'aa', '\u0987': 'i', '\u0988': 'ee', '\u0989': 'u', '\u098A': 'oo',
+      '\u098B': 'ri', '\u098F': 'e', '\u0990': 'oi', '\u0993': 'o', '\u0994': 'ou'
+    },
+    matras: {
+      '\u09BE': 'aa', '\u09BF': 'i', '\u09C0': 'ee', '\u09C1': 'u', '\u09C2': 'oo', '\u09C3': 'ri',
+      '\u09C7': 'e', '\u09C8': 'oi', '\u09CB': 'o', '\u09CC': 'ou', '\u0982': 'ng', '\u0981': 'n', '\u0983': 'h'
+    },
+    consonants: {
+      '\u0995': 'k', '\u0996': 'kh', '\u0997': 'g', '\u0998': 'gh', '\u0999': 'ng',
+      '\u099A': 'ch', '\u099B': 'chh', '\u099C': 'j', '\u099D': 'jh', '\u099E': 'ny',
+      '\u099F': 't', '\u09A0': 'th', '\u09A1': 'd', '\u09A2': 'dh', '\u09A3': 'n',
+      '\u09A4': 't', '\u09A5': 'th', '\u09A6': 'd', '\u09A7': 'dh', '\u09A8': 'n',
+      '\u09AA': 'p', '\u09AB': 'ph', '\u09AC': 'b', '\u09AD': 'bh', '\u09AE': 'm',
+      '\u09AF': 'j', '\u09B0': 'r', '\u09B2': 'l', '\u09B6': 'sh', '\u09B7': 'sh',
+      '\u09B8': 's', '\u09B9': 'h', '\u09DF': 'y', '\u09DC': 'r', '\u09DD': 'rh'
+    },
+    endSchwaDrop: true
+  },
+  gujarati: {
+    range: /[\u0A80-\u0AFF]/,
+    virama: '\u0ACD',
+    vowels: {
+      '\u0A85': 'a', '\u0A86': 'aa', '\u0A87': 'i', '\u0A88': 'ee', '\u0A89': 'u', '\u0A8A': 'oo',
+      '\u0A8F': 'e', '\u0A90': 'ai', '\u0A93': 'o', '\u0A94': 'au'
+    },
+    matras: {
+      '\u0ABE': 'aa', '\u0ABF': 'i', '\u0AC0': 'ee', '\u0AC1': 'u', '\u0AC2': 'oo',
+      '\u0AC7': 'e', '\u0AC8': 'ai', '\u0ACB': 'o', '\u0ACC': 'au', '\u0A82': 'n', '\u0A83': 'h'
+    },
+    consonants: {
+      '\u0A95': 'k', '\u0A96': 'kh', '\u0A97': 'g', '\u0A98': 'gh', '\u0A9A': 'ch', '\u0A9B': 'chh',
+      '\u0A9C': 'j', '\u0A9D': 'jh', '\u0A9F': 't', '\u0AA0': 'th', '\u0AA1': 'd', '\u0AA2': 'dh',
+      '\u0AA3': 'n', '\u0AA4': 't', '\u0AA5': 'th', '\u0AA6': 'd', '\u0AA7': 'dh', '\u0AA8': 'n',
+      '\u0AAA': 'p', '\u0AAB': 'ph', '\u0AAC': 'b', '\u0AAD': 'bh', '\u0AAE': 'm', '\u0AAF': 'y',
+      '\u0AB0': 'r', '\u0AB2': 'l', '\u0AB5': 'v', '\u0AB6': 'sh', '\u0AB7': 'sh', '\u0AB8': 's', '\u0AB9': 'h'
+    },
+    endSchwaDrop: true
+  },
+  gurmukhi: {
+    range: /[\u0A00-\u0A7F]/,
+    virama: '\u0A4D',
+    vowels: {
+      '\u0A05': 'a', '\u0A06': 'aa', '\u0A07': 'i', '\u0A08': 'ee', '\u0A09': 'u', '\u0A0A': 'oo',
+      '\u0A0F': 'e', '\u0A10': 'ai', '\u0A13': 'o', '\u0A14': 'au'
+    },
+    matras: {
+      '\u0A3E': 'aa', '\u0A3F': 'i', '\u0A40': 'ee', '\u0A41': 'u', '\u0A42': 'oo',
+      '\u0A47': 'e', '\u0A48': 'ai', '\u0A4B': 'o', '\u0A4C': 'au', '\u0A02': 'n', '\u0A70': 'n'
+    },
+    consonants: {
+      '\u0A15': 'k', '\u0A16': 'kh', '\u0A17': 'g', '\u0A18': 'gh', '\u0A1A': 'ch', '\u0A1B': 'chh',
+      '\u0A1C': 'j', '\u0A1D': 'jh', '\u0A1F': 't', '\u0A20': 'th', '\u0A21': 'd', '\u0A22': 'dh',
+      '\u0A23': 'n', '\u0A24': 't', '\u0A25': 'th', '\u0A26': 'd', '\u0A27': 'dh', '\u0A28': 'n',
+      '\u0A2A': 'p', '\u0A2B': 'ph', '\u0A2C': 'b', '\u0A2D': 'bh', '\u0A2E': 'm', '\u0A2F': 'y',
+      '\u0A30': 'r', '\u0A32': 'l', '\u0A35': 'v', '\u0A36': 'sh', '\u0A38': 's', '\u0A39': 'h'
+    },
+    endSchwaDrop: true
   }
 });
 
+const ROMANIZED_LABELS_BY_LANG = Object.freeze({
+  auto: 'Romanized (Tenglish / Hinglish)',
+  telugu: 'Tenglish',
+  te: 'Tenglish',
+  hindi: 'Hinglish',
+  hi: 'Hinglish',
+  tamil: 'Tanglish',
+  ta: 'Tanglish',
+  kannada: 'Kanglish',
+  kn: 'Kanglish',
+  malayalam: 'Manglish',
+  ml: 'Manglish',
+  bengali: 'Banglish',
+  bn: 'Banglish',
+  marathi: 'Marathinglish',
+  mr: 'Marathinglish',
+  gujarati: 'Gujlish',
+  gu: 'Gujlish',
+  punjabi: 'Punjablish',
+  pa: 'Punjablish',
+  english: 'English',
+  en: 'English'
+});
+
 class TransliterationEngine {
+  getRomanizedLabelForLanguage(lang = 'telugu') {
+    const key = String(lang || 'telugu').toLowerCase().trim();
+    return ROMANIZED_LABELS_BY_LANG[key] || 'Romanized';
+  }
   /**
    * Translates or transliterates Telugu / Hindi / Tamil / Kannada / Malayalam script
    * into readable Romanized speech (Tenglish / Hinglish / Tanglish / Kanglish / Manglish).

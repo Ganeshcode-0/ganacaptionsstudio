@@ -370,6 +370,17 @@ test('transliteration.js Romanizes Hindi (Hinglish), Tamil (Tanglish), and Telug
   const tamilRoman = engine.toRomanized('வணக்கம்');
   assert.ok(tamilRoman.length >= 4 && !/[\u0B80-\u0BFF]/.test(tamilRoman), `Expected Romanized Tamil, got: ${tamilRoman}`);
 
+  const bengaliRoman = engine.toRomanized('নমস্কার');
+  assert.ok(bengaliRoman.length >= 4 && !/[\u0980-\u09FF]/.test(bengaliRoman), `Expected Romanized Bengali, got: ${bengaliRoman}`);
+  const gujaratiRoman = engine.toRomanized('નમસ્તે');
+  assert.ok(gujaratiRoman.length >= 4 && !/[\u0A80-\u0AFF]/.test(gujaratiRoman), `Expected Romanized Gujarati, got: ${gujaratiRoman}`);
+  const punjabiRoman = engine.toRomanized('ਨਮਸਤੇ');
+  assert.ok(punjabiRoman.length >= 4 && !/[\u0A00-\u0A7F]/.test(punjabiRoman), `Expected Romanized Punjabi, got: ${punjabiRoman}`);
+
+  assert.equal(engine.getRomanizedLabelForLanguage('hindi'), 'Hinglish');
+  assert.equal(engine.getRomanizedLabelForLanguage('tamil'), 'Tanglish');
+  assert.equal(engine.getRomanizedLabelForLanguage('bengali'), 'Banglish');
+
   const teluguRoman = engine.toTenglish('నమస్కారం');
   assert.equal(teluguRoman.toLowerCase(), 'namaskaram');
 

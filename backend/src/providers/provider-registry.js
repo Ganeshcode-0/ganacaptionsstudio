@@ -9,6 +9,7 @@ const { GroqProvider } = require('./groq/groq-provider');
 const { ElevenLabsProvider } = require('./elevenlabs/elevenlabs-provider');
 const { DeepgramProvider } = require('./deepgram/deepgram-provider');
 const { CartesiaProvider } = require('./cartesia/cartesia-provider');
+const { IndicWhisperXProvider } = require('./indic-whisperx/indic-whisperx-provider');
 
 function createProviderRegistry(options = {}) {
   const providerKeys = options.providers || {};
@@ -20,6 +21,7 @@ function createProviderRegistry(options = {}) {
   };
 
   const registry = new Map([
+    ['indic_whisperx', new IndicWhisperXProvider({ ...shared, serviceUrl: providerKeys.indicAsrUrl || options.baseUrls?.indic_whisperx, authToken: providerKeys.indicAsrToken })],
     ['gemini', new GeminiProvider({ ...shared, apiKey: providerKeys.geminiApiKey, baseUrl: options.baseUrls?.gemini })],
     ['sarvam', new SarvamProvider({ ...shared, apiKey: providerKeys.sarvamApiKey, baseUrl: options.baseUrls?.sarvam })],
     ['cartesia', new CartesiaProvider({ ...shared, apiKey: providerKeys.cartesiaApiKey, baseUrl: options.baseUrls?.cartesia })],
@@ -30,15 +32,15 @@ function createProviderRegistry(options = {}) {
 
   function selectBestForLanguage(language = 'auto') {
     const lang = String(language || 'auto').toLowerCase();
-    const isIndic = ['te', 'telugu', 'tenglish', 'hi', 'hindi', 'hinglish', 'ta', 'tamil', 'ml', 'malayalam', 'kn', 'kannada'].includes(lang);
+    const isIndic = ['te', 'telugu', 'tenglish', 'hi', 'hindi', 'hinglish', 'ta', 'tamil', 'tanglish', 'ml', 'malayalam', 'manglish', 'kn', 'kannada', 'kanglish', 'bn', 'bengali', 'banglish', 'mr', 'marathi', 'gu', 'gujarati', 'pa', 'punjabi'].includes(lang);
     const priority = isIndic
-      ? ['sarvam', 'cartesia', 'gemini', 'groq', 'deepgram', 'elevenlabs']
-      : ['deepgram', 'cartesia', 'groq', 'gemini', 'sarvam', 'elevenlabs'];
+      ? ['indic_whisperx', 'sarvam', 'cartesia', 'gemini', 'groq', 'deepgram', 'elevenlabs']
+      : ['deepgram', 'cartesia', 'indic_whisperx', 'groq', 'gemini', 'sarvam', 'elevenlabs'];
     for (const name of priority) {
       const p = registry.get(name);
       if (p && p.isConfigured()) return p;
     }
-    return registry.get(priority[0]);
+    return registry.get(isIndic ? 'sarvam' : 'deepgram');
   }
 
   function get(name) {

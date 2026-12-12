@@ -14,6 +14,7 @@ class TranscriptionService {
   constructor() {
     this.providers = {
       'auto': 'Smart Automatic Speech Engine',
+      'indic_whisperx': 'IndicConformer + WhisperX Alignment Engine',
       'cartesia': 'Ink-Whisper Speech Engine',
       'sarvam': 'Indic Speech Engine',
       'deepgram': 'Global Speech Engine',
@@ -102,7 +103,7 @@ class TranscriptionService {
     const resolvedProvider = (result.provider || result.data?.provider || provider || 'gemini').toLowerCase();
     if (resolvedProvider === 'gemini') {
       return this.normalizeGemini(result.data, language);
-    } else if (resolvedProvider === 'deepgram') {
+    } else if (resolvedProvider === 'deepgram' || resolvedProvider === 'indic_whisperx') {
       return this.normalizeDeepgram(result.data, language);
     } else if (resolvedProvider === 'cartesia') {
       return this.normalizeCartesia(result.data, language);
@@ -435,6 +436,7 @@ class TranscriptionService {
       const cleanWords = wordList
         .map(w => ({
           text: String(w.punctuated_word || w.word || w.text || '').trim(),
+          romanized: String(w.romanized || w.textTenglish || '').trim(),
           start: Number(Number(w.start ?? 0).toFixed(2)),
           end: Number(Number(w.end ?? (Number(w.start || 0) + 0.25)).toFixed(2))
         }))
@@ -453,15 +455,16 @@ class TranscriptionService {
         if (isPunct || bucket.length >= 5 || dur >= 2.8 || i === cleanWords.length - 1) {
           const text = bucket.map(item => item.text).join(' ');
           const end = bucket[bucket.length - 1].end;
+          const romanizedWords = bucket.map(item => item.romanized || toTeng(item.text));
           segments.push({
             id: 'cap_' + Date.now() + '_' + segments.length,
             start: Number(segStart.toFixed(2)),
             end: Number(Math.max(end, segStart + 0.35).toFixed(2)),
             text,
-            textTenglish: toTeng(text),
-            words: bucket.map(item => ({
+            textTenglish: romanizedWords.join(' ').trim() || toTeng(text),
+            words: bucket.map((item, idx) => ({
               text: item.text,
-              textTenglish: toTeng(item.text),
+              textTenglish: romanizedWords[idx] || toTeng(item.text),
               start: item.start,
               end: item.end
             })),

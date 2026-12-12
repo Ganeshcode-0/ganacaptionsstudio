@@ -367,3 +367,62 @@ test('CartesiaProvider sends ink-whisper multipart STT with word timestamps, nor
     server.close();
   }
 });
+
+test('IndicWhisperXProvider connects cleanly to sidecar, aligns word timestamps + IndicXlit Romanization, and leads Indic priority when configured', async () => {
+  let seenAuth = '';
+  const { server, baseUrl } = await startMockServer((req, res) => {
+    seenAuth = req.headers.authorization || '';
+    if (req.url === '/health') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ ok: true, models: ['silero-vad', 'indicconformer', 'whisperx', 'indicxlit'] }));
+    }
+    if (req.url === '/v1/transcribe-align') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        model: 'indicconformer-whisperx',
+        language: 'te',
+        segments: [{
+          start: 0.12,
+          end: 1.48,
+          text: 'నమస్కారం గణ',
+          textRomanized: 'Namaskaram Gana',
+          words: [
+            { word: 'నమస్కారం', romanized: 'Namaskaram', start: 0.12, end: 0.88, confidence: 0.99 },
+            { word: 'గణ', romanized: 'Gana', start: 0.91, end: 1.48, confidence: 0.97 }
+          ]
+        }]
+      }));
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  try {
+    const reg = createProviderRegistry({
+      providers: {
+        indicAsrUrl: baseUrl,
+        indicAsrToken: 'sidecar_secret_1',
+        cartesiaApiKey: 'ck',
+        deepgramApiKey: 'dk'
+      },
+      maxRetries: 0
+    });
+
+    assert.equal(reg.selectBestForLanguage('telugu').name, 'indic_whisperx');
+    assert.equal(reg.selectBestForLanguage('bengali').name, 'indic_whisperx');
+    assert.equal(reg.selectBestForLanguage('english').name, 'deepgram');
+
+    const health = await reg.get('indic_whisperx').testConnection();
+    assert.equal(health.success, true);
+    assert.equal(health.status, 'connected');
+    assert.equal(seenAuth, 'Bearer sidecar_secret_1');
+
+    const out = await reg.get('indic_whisperx').transcribe(Buffer.from('RIFF....WAVEfmt '), { language: 'telugu' });
+    assert.equal(out.provider, 'indic_whisperx');
+    assert.equal(out.timing_source, 'asr_word');
+    assert.equal(out.segments[0].textTenglish, 'Namaskaram Gana');
+    assert.equal(out.segments[0].words[0].romanized, 'Namaskaram');
+  } finally {
+    server.close();
+  }
+});

@@ -106,6 +106,9 @@ test('templates.js provides Clean Default starter preset alongside 6 built-in te
   for (const qualityVal of ['original', '4k', '1080p', '720p', '480p', '360p']) {
     assert.ok(html.includes(`value="${qualityVal}"`), `Missing CapCut export quality tier: ${qualityVal}`);
   }
+  for (const wordAnim of ['word_spring', 'word_pill_slide', 'word_blur_reveal', 'word_underline_sweep']) {
+    assert.ok(html.includes(`value="${wordAnim}"`), `Missing word-level animation preset: ${wordAnim}`);
+  }
 });
 
 test('timeline.js computeWaveformPeaksFromSamples extracts normalized audio peaks without fake flat bars', () => {

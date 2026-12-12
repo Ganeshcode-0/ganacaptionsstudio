@@ -1508,44 +1508,87 @@ class EditorController {
    * Applies active word karaoke and highlighter styles
    * Supports: 'color' (karaoke), 'box' (highlighter marker pill), 'glow' (neon aura), 'bounce' (elastic pop)
    */
-  applyWordHighlight(span, isWordActive, captionToShow) {
+  applyWordHighlight(span, isWordActive, captionToShow, wordMeta = {}) {
     if (!span) return;
     const style = captionToShow.highlightStyle || 'color';
+    const anim = captionToShow.animation || 'none';
     const highlight = captionToShow.highlightColor || '#ffe600';
+    const toCqw = (px) => `${(Number(px || 0) / 7.2).toFixed(3)}cqw`;
+    const wStart = Number(wordMeta.wordStart ?? span.dataset?.start ?? captionToShow.start ?? 0);
+    const wEnd = Number(wordMeta.wordEnd ?? span.dataset?.end ?? captionToShow.end ?? 0);
+    const isUpcoming = Number.isFinite(wStart) && this.currentTime < wStart;
+    const wp = isWordActive && wEnd > wStart
+      ? Math.max(0, Math.min(1, (this.currentTime - wStart) / (wEnd - wStart)))
+      : 0;
+
+    span.style.transition = 'transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.12s ease, filter 0.12s ease';
+    span.style.opacity = '';
+    span.style.filter = '';
+    span.style.borderRadius = '';
+    span.style.boxDecorationBreak = 'clone';
+
+    if (anim === 'word_blur_reveal' && isUpcoming) {
+      span.className = 'word-span';
+      span.style.color = '';
+      span.style.background = '';
+      span.style.padding = '';
+      span.style.transform = 'scale(0.96)';
+      span.style.opacity = '0.34';
+      span.style.filter = 'blur(0.42cqw)';
+      span.style.textShadow = '';
+      span.style.boxShadow = '';
+      span.style.webkitTextStroke = captionToShow.strokeWidth > 0 ? `${toCqw(Number(captionToShow.strokeWidth) * 1.4)} ${captionToShow.strokeColor || '#000000'}` : '';
+      return;
+    }
 
     if (isWordActive) {
-      if (style === 'box') {
+      if (anim === 'word_pill_slide' || style === 'box') {
         span.className = 'word-span highlight-box active-pop';
         span.style.background = highlight;
-        span.style.color = '#05070d';
-        span.style.borderRadius = '4px';
-        span.style.padding = '2px 7px';
+        span.style.color = '#090a0e';
+        span.style.borderRadius = anim === 'word_pill_slide' ? toCqw(18) : toCqw(6);
+        span.style.padding = `${toCqw(2)} ${toCqw(8)}`;
         span.style.webkitTextStroke = '0';
         span.style.textShadow = 'none';
-        span.style.boxShadow = `0 0 14px ${highlight}`;
-        span.style.transform = 'scale(1.08)';
+        span.style.boxShadow = `0 0 ${toCqw(12)} rgba(0, 0, 0, 0.32)`;
+        span.style.transform = 'scale(1.06)';
+      } else if (anim === 'word_underline_sweep') {
+        span.className = 'word-span word-highlight active-pop';
+        span.style.color = highlight;
+        span.style.background = `linear-gradient(90deg, ${highlight} 0%, ${highlight} 100%) left bottom / ${Math.round(Math.max(20, wp * 100))}% ${toCqw(4)} no-repeat`;
+        span.style.padding = `0 0 ${toCqw(4)} 0`;
+        span.style.textShadow = `0 0 ${toCqw(10)} rgba(0, 0, 0, 0.45)`;
+        span.style.transform = 'scale(1.06)';
+      } else if (anim === 'word_spring') {
+        span.className = 'word-span word-highlight active-pop';
+        const springScale = (1.12 + 0.14 * Math.sin(Math.min(1, wp * 1.65) * Math.PI)).toFixed(3);
+        span.style.color = highlight;
+        span.style.background = '';
+        span.style.padding = '';
+        span.style.textShadow = `0 0 ${toCqw(14)} ${highlight}`;
+        span.style.transform = `scale(${springScale}) translateY(-${toCqw(2)})`;
       } else if (style === 'glow') {
         span.className = 'word-span highlight-glow active-pop';
         span.style.color = highlight;
         span.style.background = '';
         span.style.padding = '';
-        span.style.textShadow = `0 0 16px ${highlight}, 0 0 32px ${highlight}`;
-        span.style.transform = 'scale(1.15)';
+        span.style.textShadow = `0 0 ${toCqw(14)} ${highlight}, 0 0 ${toCqw(28)} ${highlight}`;
+        span.style.transform = 'scale(1.14)';
       } else if (style === 'bounce') {
         span.className = 'word-span highlight-bounce active-pop';
         span.style.color = highlight;
         span.style.background = '';
         span.style.padding = '';
-        span.style.textShadow = `0 4px 14px rgba(74, 222, 128, 0.6)`;
-        span.style.transform = 'scale(1.28) translateY(-3px)';
+        span.style.textShadow = `0 ${toCqw(4)} ${toCqw(14)} ${highlight}`;
+        span.style.transform = `scale(1.22) translateY(-${toCqw(3)})`;
       } else {
         // default 'color'
         span.className = 'word-span word-highlight active-pop';
         span.style.color = highlight;
         span.style.background = '';
         span.style.padding = '';
-        span.style.textShadow = `0 0 14px ${highlight}`;
-        span.style.transform = (captionToShow.animation === 'pop' || captionToShow.animation === 'bounce') ? 'scale(1.22)' : 'scale(1.12)';
+        span.style.textShadow = `0 0 ${toCqw(12)} ${highlight}`;
+        span.style.transform = (anim === 'pop' || anim === 'bounce') ? 'scale(1.18)' : 'scale(1.1)';
       }
     } else {
       span.className = 'word-span';
@@ -1556,7 +1599,7 @@ class EditorController {
       span.style.textShadow = '';
       span.style.boxShadow = '';
       if (captionToShow.strokeWidth > 0) {
-        span.style.webkitTextStroke = `${captionToShow.strokeWidth}px ${captionToShow.strokeColor || '#000000'}`;
+        span.style.webkitTextStroke = `${toCqw(Number(captionToShow.strokeWidth) * 1.4)} ${captionToShow.strokeColor || '#000000'}`;
       } else {
         span.style.webkitTextStroke = '';
       }
@@ -1647,7 +1690,7 @@ class EditorController {
             }
             if (wStart !== undefined && wEnd !== undefined) {
               const isWordActive = this.currentTime >= wStart && this.currentTime <= wEnd;
-              this.applyWordHighlight(span, isWordActive, captionToShow);
+              this.applyWordHighlight(span, isWordActive, captionToShow, { wordStart: wStart, wordEnd: wEnd });
             }
           });
         }

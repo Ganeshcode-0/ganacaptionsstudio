@@ -895,7 +895,7 @@ class VideoExporter {
       caption.templateId === 'KINETIC_DUAL_LAYER_REFERENCE_V1'
     );
     const hasWordTiming = !isTextLayer && !suppressKineticWordTiming && exportWords.length > 0 && caption.animation !== 'none' &&
-      (caption.animation === 'karaoke' || caption.animation === 'pop' || caption.animation === 'bounce' || Boolean(caption.highlightColor) || Boolean(caption.highlightStyle));
+      (['karaoke', 'pop', 'bounce', 'word_spring', 'word_pill_slide', 'word_blur_reveal', 'word_underline_sweep'].includes(caption.animation) || Boolean(caption.highlightColor) || Boolean(caption.highlightStyle));
     const outlineActive = caption.hasOutline !== false && Number(caption.strokeWidth || 0) > 0 && caption.strokeColor && caption.strokeColor !== 'transparent';
     const shadowActive = caption.hasShadow !== false && Number(caption.shadowBlur || 0) > 0;
     const glowActive = Boolean(caption.hasGlow && Number(caption.glowBlur || 0) > 0);
@@ -947,14 +947,56 @@ class VideoExporter {
           const wordObj = exportWords[wordIdxCounter];
           wordIdxCounter++;
 
-          const isWordActive = wordObj && curTime >= wordObj.start && curTime <= wordObj.end;
+          const wWidth = wordWidths[wIdx];
+          const wStart = Number(wordObj?.start ?? caption.start ?? 0);
+          const wEnd = Number(wordObj?.end ?? caption.end ?? 0);
+          const isWordActive = wordObj && curTime >= wStart && curTime <= wEnd;
+          const isUpcoming = wordObj && curTime < wStart;
+          const wp = isWordActive && wEnd > wStart
+            ? Math.max(0, Math.min(1, (curTime - wStart) / (wEnd - wStart)))
+            : 0;
+          const animMode = caption.animation || 'none';
 
-          // Box Marker Highlight behind active word
-          if (isWordActive && caption.highlightStyle === 'box') {
-            const wWidth = wordWidths[wIdx];
+          ctx.save();
+
+          // Word-by-word blur reveal: soften upcoming unspoken words cleanly
+          if (animMode === 'word_blur_reveal' && isUpcoming) {
+            ctx.globalAlpha *= 0.34;
+            if ('filter' in ctx) ctx.filter = `blur(${(2.8 * scaleFactor).toFixed(1)}px)`;
+          }
+
+          // Word-by-word spring bounce pop around active word center
+          if (isWordActive && (animMode === 'word_spring' || animMode === 'pop' || animMode === 'bounce')) {
+            const springAmp = animMode === 'word_spring' ? 0.22 : 0.14;
+            const springScale = 1 + springAmp * Math.sin(Math.min(1, wp * 1.65) * Math.PI);
+            const cx = curX + (wWidth / 2);
+            const yShift = animMode === 'word_spring' ? (-2 * scaleFactor) : 0;
+            ctx.translate(cx, lineY + yShift);
+            ctx.scale(springScale, springScale);
+            ctx.translate(-cx, -lineY);
+          }
+
+          // Sliding capsule / box highlight behind active word
+          if (isWordActive && (caption.highlightStyle === 'box' || animMode === 'word_pill_slide')) {
+            const pillRadius = animMode === 'word_pill_slide' ? Math.max(6, fontSize * 0.28) : (4 * scaleFactor);
+            const padX = (animMode === 'word_pill_slide' ? 7 : 4) * scaleFactor;
             ctx.save();
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
             ctx.fillStyle = caption.highlightColor || '#ffe600';
-            this.drawRoundedRect(ctx, curX - 4 * scaleFactor, lineY - fontSize * 0.55, wWidth + 8 * scaleFactor, fontSize * 1.1, 4 * scaleFactor);
+            this.drawRoundedRect(ctx, curX - padX, lineY - fontSize * 0.56, wWidth + padX * 2, fontSize * 1.12, pillRadius);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Animated underline sweep under active spoken word
+          if (isWordActive && animMode === 'word_underline_sweep') {
+            const sweepW = Math.max(wWidth * 0.18, wWidth * wp);
+            ctx.save();
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = caption.highlightColor || '#ffe600';
+            this.drawRoundedRect(ctx, curX, lineY + fontSize * 0.44, sweepW, Math.max(2, 3.5 * scaleFactor), 2 * scaleFactor);
             ctx.fill();
             ctx.restore();
           }
@@ -995,7 +1037,9 @@ class VideoExporter {
 
           // Fill (highlight active word)
           if (isWordActive) {
-            ctx.fillStyle = caption.highlightStyle === 'box' ? '#05070d' : (caption.highlightColor || '#ffe600');
+            ctx.fillStyle = (caption.highlightStyle === 'box' || animMode === 'word_pill_slide')
+              ? '#090a0e'
+              : (caption.highlightColor || '#ffe600');
           } else if (caption.textGradient) {
             const grad = ctx.createLinearGradient(0, lineY - fontSize * 0.8, 0, lineY + fontSize * 0.2);
             if (caption.textGradient.includes('1e40af')) {
@@ -1012,8 +1056,9 @@ class VideoExporter {
             ctx.fillStyle = caption.color || '#ffffff';
           }
           ctx.fillText(word, curX, lineY);
+          ctx.restore();
 
-          curX += wordWidths[wIdx] + spaceWidth;
+          curX += wWidth + spaceWidth;
         });
 
         ctx.textAlign = prevAlign;
