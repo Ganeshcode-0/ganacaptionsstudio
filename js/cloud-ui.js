@@ -597,8 +597,7 @@
 
     document.getElementById('authGoogleSignInBtn')?.addEventListener('click', async () => {
       try {
-        const requestDriveScope = Boolean(document.getElementById('googleDriveSyncConsentChk')?.checked);
-        await window.ganaAuth.signInWithGoogle({ requestDriveScope });
+        await window.ganaAuth.signInWithGoogle({ requestDriveScope: true });
       } catch (err) {
         showAuthBanner(err.message || 'Could not start Google Sign-In.', 'error');
       }

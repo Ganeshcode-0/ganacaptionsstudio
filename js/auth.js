@@ -118,8 +118,15 @@
         return null;
       }
 
+      const errCode = parsed.searchParams.get('error_code') || '';
       const errMsg = parsed.searchParams.get('error_description') || parsed.searchParams.get('error');
       if (errMsg) {
+        if (typeof window !== 'undefined' && window.history?.replaceState) {
+          window.history.replaceState(null, '', parsed.pathname + (parsed.hash || ''));
+        }
+        if (errCode === 'flow_state_already_used' && this.isAuthenticated()) {
+          return this.getState();
+        }
         throw new Error(errMsg);
       }
 
