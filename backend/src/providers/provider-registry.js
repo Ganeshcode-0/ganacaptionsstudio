@@ -2,7 +2,7 @@
  * Central AI provider registry preventing invalid provider fallback and FFmpeg work before provider validation.
  */
 
-const { ValidationError } = require('../errors/app-errors');
+const { ValidationError, ForbiddenError, ProviderError } = require('../errors/app-errors');
 const { GeminiProvider } = require('./gemini/gemini-provider');
 const { SarvamProvider } = require('./sarvam/sarvam-provider');
 const { GroqProvider } = require('./groq/groq-provider');
@@ -52,6 +52,58 @@ function createProviderRegistry(options = {}) {
     return provider;
   }
 
+  function selectForPlan({ planCode = 'free', requestedProvider = 'auto' } = {}) {
+    const plan = String(planCode || 'free').toLowerCase();
+    const req = String(requestedProvider || 'auto').toLowerCase();
+    const isPro = plan === 'pro' || plan === 'creator';
+
+    if (!isPro) {
+      if (req !== 'auto' && req !== 'groq' && req !== 'deepgram') {
+        throw new ForbiddenError(`Provider "${req}" requires a Pro plan. Free creators can use Groq Whisper Large-v3 or Deepgram Nova-3.`);
+      }
+      if (req === 'groq') return { primary: registry.get('groq'), fallback: null };
+      if (req === 'deepgram') return { primary: registry.get('deepgram'), fallback: null };
+      const groq = registry.get('groq');
+      const deepgram = registry.get('deepgram');
+      if (groq?.isConfigured()) return { primary: groq, fallback: deepgram?.isConfigured() ? deepgram : null };
+      if (deepgram?.isConfigured()) return { primary: deepgram, fallback: null };
+      return { primary: groq, fallback: deepgram };
+    }
+
+    // Pro / Creator plan -> Sarvam Saaras v4 (no silent fallback to other paid providers)
+    return { primary: registry.get('sarvam'), fallback: null };
+  }
+
+  async function transcribeWithPlanRouting(audioBuffer, options = {}) {
+    const { primary, fallback } = selectForPlan({
+      planCode: options.planCode || 'free',
+      requestedProvider: options.requestedProvider || 'auto'
+    });
+
+    try {
+      return await primary.transcribe(audioBuffer, options);
+    } catch (primaryErr) {
+      const recoverable = primaryErr && (
+        primaryErr.retryable ||
+        primaryErr.statusCode === 429 ||
+        primaryErr.statusCode === 402 ||
+        primaryErr.statusCode >= 500 ||
+        primaryErr.code === 'PROVIDER_NOT_CONFIGURED'
+      );
+      if (fallback && fallback.isConfigured() && recoverable) {
+        return await fallback.transcribe(audioBuffer, options);
+      }
+      if (primaryErr instanceof ProviderError || primaryErr instanceof ForbiddenError || primaryErr instanceof ValidationError) {
+        throw primaryErr;
+      }
+      throw new ProviderError(primaryErr?.message || 'Transcription failed.', {
+        code: 'PROVIDER_FAILED',
+        statusCode: 502,
+        provider: primary.name
+      });
+    }
+  }
+
   function listStatus() {
     const status = {};
     for (const [name, p] of registry.entries()) {
@@ -60,7 +112,7 @@ function createProviderRegistry(options = {}) {
     return status;
   }
 
-  return { get, selectBestForLanguage, listStatus, names: () => [...registry.keys()] };
+  return { get, selectBestForLanguage, selectForPlan, transcribeWithPlanRouting, listStatus, names: () => [...registry.keys()] };
 }
 
 module.exports = { createProviderRegistry };

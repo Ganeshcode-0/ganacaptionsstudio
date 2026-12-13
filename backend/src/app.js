@@ -284,20 +284,30 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { success: true, message: 'Configuration saved to .env.local.' });
       }
 
-      // Direct Caption Studio Audio/Video Transcription Proxy
+      // Direct Caption Studio Audio/Video Transcription Proxy (with server-side Free/Pro plan routing)
       if (pathname === '/api/transcribe' && method === 'POST') {
         if (!providerRegistry) {
           throw new ValidationError('AI provider registry is not configured.');
         }
         const rawProviderParam = (urlObj.searchParams.get('provider') || 'auto').toLowerCase();
         const language = (urlObj.searchParams.get('language') || 'auto').toLowerCase();
-        const providerObj = rawProviderParam === 'auto'
-          ? providerRegistry.selectBestForLanguage(language)
-          : providerRegistry.get(rawProviderParam);
-        const providerName = providerObj.name;
-        providerObj.requireConfigured();
+        const mode = urlObj.searchParams.get('mode') || undefined;
+        const scriptMode = urlObj.searchParams.get('scriptMode') || undefined;
 
-        const rawMedia = await readRawBody(req, { maxBytes: Math.min(maxBodyBytes, 100 * 1024 * 1024) });
+        // Resolve plan strictly from authenticated user's server-side entitlement (never trust client plan param)
+        let planCode = 'free';
+        if (req.headers?.authorization && authMiddleware?.authenticateRequest) {
+          const authUser = await authMiddleware.authenticateRequest(req);
+          if (entitlementService?.store?.getUserPlan) {
+            planCode = (await entitlementService.store.getUserPlan(authUser.id)) || 'free';
+          }
+        }
+
+        const { primary } = providerRegistry.selectForPlan({ planCode, requestedProvider: rawProviderParam });
+        const providerName = primary.name;
+        primary.requireConfigured();
+
+        const rawMedia = await readRawBody(req, { maxBytes: Math.min(maxBodyBytes, 200 * 1024 * 1024) });
         if (!rawMedia || rawMedia.length === 0) {
           throw new ValidationError('Uploaded audio/video payload cannot be empty.');
         }
@@ -323,21 +333,27 @@ function createBackendApp(deps = {}) {
             if (providerName !== 'deepgram' && providerName !== 'cartesia') {
               throw ffErr;
             }
-            // Deepgram & Cartesia natively decode standard mp3/mp4/webm/ogg streams when FFmpeg extraction is unavailable
           }
         } else {
           durationSec = Math.max(0.5, Math.round(((Math.max(0, rawMedia.length - 44)) / 32000) * 100) / 100);
           mimeType = 'audio/wav';
         }
 
-        const result = await providerObj.transcribe(audioBuffer, {
+        const result = await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
+          planCode,
+          requestedProvider: rawProviderParam,
           language,
+          mode,
+          scriptMode,
           durationSec,
           mimeType
         });
         return sendJson(res, 200, {
           success: true,
-          provider: providerName,
+          planCode,
+          provider: result.provider || providerName,
+          model: result.model,
+          language: result.language || language,
           timing_source: result.timing_source,
           data: result
         });

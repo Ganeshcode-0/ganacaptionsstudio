@@ -428,3 +428,115 @@ test('IndicWhisperXProvider connects cleanly to sidecar, aligns word timestamps 
     server.close();
   }
 });
+
+test('Plan-based routing: Free uses Groq primary -> Deepgram fallback, blocks Sarvam; Pro uses Sarvam Saaras v4 + Batch >30s', async () => {
+  const { ForbiddenError } = require('../../backend/src/errors/app-errors');
+  let groqCalls = 0;
+  let groqFail = false;
+  let sarvamBatchStarted = false;
+  let seenSarvamMode = '';
+
+  const { server, baseUrl } = await startMockServer((req, res) => {
+    if (req.url.includes('/openai/v1/audio/transcriptions')) {
+      groqCalls++;
+      if (groqFail) {
+        res.writeHead(429, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: { message: 'rate limited' } }));
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        text: 'Chunk one two',
+        duration: 2.0,
+        words: [
+          { word: 'Chunk', start: 0.1, end: 0.5 },
+          { word: 'one', start: 0.6, end: 1.0 },
+          { word: 'two', start: 1.1, end: 1.5 }
+        ],
+        segments: [{ start: 0.1, end: 1.5, text: 'Chunk one two' }]
+      }));
+    }
+    if (req.url.includes('/v1/listen')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        results: {
+          channels: [{ detected_language: 'te', alternatives: [{ transcript: 'Deepgram backup', words: [{ word: 'Deepgram', start: 0.1, end: 0.5 }, { word: 'backup', start: 0.6, end: 1.0 }] }] }]
+        }
+      }));
+    }
+    if (req.url === '/speech-to-text/job/v1') {
+      sarvamBatchStarted = true;
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ job_id: 'sarvam_job_1' }));
+    }
+    if (req.url === '/speech-to-text/job/v1/upload-files') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ upload_urls: {} }));
+    }
+    if (req.url.endsWith('/start')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ ok: true }));
+    }
+    if (req.url.endsWith('/status')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        job_state: 'Completed',
+        result: { transcript: 'Batch telugu ok', language_code: 'te-IN', words: [{ text: 'Batch', start: 0.2, end: 0.6 }] }
+      }));
+    }
+    if (req.url === '/speech-to-text') {
+      seenSarvamMode = 'sync';
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({
+        transcript: 'mana video',
+        language_code: 'te-IN',
+        words: [{ text: 'mana', start: 0.1, end: 0.4 }, { text: 'video', start: 0.5, end: 0.9 }]
+      }));
+    }
+    res.writeHead(404);
+    res.end('{}');
+  });
+
+  try {
+    const reg = createProviderRegistry({
+      providers: { groqApiKey: 'gk', deepgramApiKey: 'dk', sarvamApiKey: 'sk' },
+      baseUrls: { groq: baseUrl, deepgram: baseUrl, sarvam: baseUrl },
+      maxRetries: 0
+    });
+
+    // 1. Free user cannot request Sarvam
+    assert.throws(() => reg.selectForPlan({ planCode: 'free', requestedProvider: 'sarvam' }), ForbiddenError);
+
+    // 2. Free user auto uses Groq primary
+    const freeAuto = await reg.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), { planCode: 'free', requestedProvider: 'auto', language: 'te' });
+    assert.equal(freeAuto.provider, 'groq');
+    assert.equal(freeAuto.model, 'whisper-large-v3');
+
+    // 3. Groq rate-limit (429) triggers Deepgram fallback for Free user
+    groqFail = true;
+    const fallbackRes = await reg.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), { planCode: 'free', requestedProvider: 'auto', language: 'te' });
+    assert.equal(fallbackRes.provider, 'deepgram');
+    assert.equal(fallbackRes.model, 'nova-3');
+
+    // 4. Groq chunking (> maxChunkBytes) splits, offsets timestamps, and deduplicates overlap
+    groqFail = false;
+    groqCalls = 0;
+    const bigWav = Buffer.concat([Buffer.from('RIFF0000WAVEfmt '), Buffer.alloc(160000, 1)]);
+    const chunkedRes = await reg.get('groq').transcribe(bigWav, { language: 'en', maxChunkBytes: 70000, overlapSec: 0.5 });
+    assert.ok(groqCalls >= 2, `Expected multiple Groq chunk calls, got ${groqCalls}`);
+    assert.ok(chunkedRes.chunkCount >= 2);
+
+    // 5. Pro user uses Sarvam Saaras v4 (sync <= 30s, Batch > 30s)
+    const proSync = await reg.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), { planCode: 'pro', language: 'te', mode: 'translit', durationSec: 12 });
+    assert.equal(proSync.provider, 'sarvam');
+    assert.equal(proSync.model, 'saaras:v4');
+    assert.equal(proSync.mode, 'translit');
+    assert.equal(seenSarvamMode, 'sync');
+
+    const proBatch = await reg.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), { planCode: 'pro', language: 'te', mode: 'codemix', durationSec: 95, batchPollIntervalMs: 1 });
+    assert.equal(proBatch.provider, 'sarvam');
+    assert.equal(proBatch.batch, true);
+    assert.equal(sarvamBatchStarted, true);
+  } finally {
+    server.close();
+  }
+});
