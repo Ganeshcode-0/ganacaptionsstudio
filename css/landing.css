@@ -1223,3 +1223,22 @@
   .footer-top { flex-direction: column; }
   .footer-links-group { gap: 30px; }
 }
+
+/* Animated Template Preview Loops (synced with GANA_MOTION presets + reduced-motion support) */
+@keyframes ganaSwatchSlideUp { 0%, 100% { transform: translateY(6px); opacity: 0.35; } 25%, 75% { transform: translateY(0); opacity: 1; } }
+@keyframes ganaSwatchBlur { 0%, 100% { filter: blur(4px); opacity: 0.4; } 25%, 75% { filter: blur(0); opacity: 1; } }
+@keyframes ganaSwatchPop { 0%, 100% { transform: scale(0.88); opacity: 0.75; } 30%, 65% { transform: scale(1.08); opacity: 1; } }
+@keyframes ganaSwatchSlideX { 0%, 100% { transform: translateX(-10px); opacity: 0.45; } 25%, 75% { transform: translateX(0); opacity: 1; } }
+
+.landing-swatch-animated { animation: ganaSwatchPop 2.4s ease-in-out infinite; }
+.landing-swatch-animated.gana-anim-soft_fade,
+.landing-swatch-animated.gana-anim-fade { animation: ganaSwatchSlideUp 2.6s ease-in-out infinite; }
+.landing-swatch-animated.gana-anim-word_blur_reveal,
+.landing-swatch-animated.gana-anim-blur { animation: ganaSwatchBlur 2.5s ease-in-out infinite; }
+.landing-swatch-animated.gana-anim-horizontal_reveal { animation: ganaSwatchSlideX 2.4s ease-in-out infinite; }
+.landing-swatch-animated.gana-anim-word_spring .landing-swatch-kw { animation: ganaSwatchPop 1.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-swatch-animated,
+  .landing-swatch-animated .landing-swatch-kw { animation: none !important; }
+}

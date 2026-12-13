@@ -578,6 +578,11 @@ class TransliterationEngine {
     } else if (scriptMode === 'tenglish') {
       // Romanized Tenglish
       return caption.textTenglish || this.toTenglish(caption.textTelugu || caption.text) || caption.text;
+    } else if (scriptMode === 'mixed') {
+      // Mixed Telugu + English: preserve English technical words alongside Telugu native script
+      if (caption.textMixed) return caption.textMixed;
+      const base = caption.text || caption.textTelugu || caption.textTenglish || '';
+      return base;
     }
     return caption.text || caption.textTenglish || '';
   }

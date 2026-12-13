@@ -1121,6 +1121,10 @@
 
             <div class="fixed-preview-stage" id="fixedPreviewStage">
               <div class="preview-frame ratio-9-16" id="previewFrame">
+                <div id="bgTranscriptionStatusPill" style="display:none; position:absolute; top:10px; left:10px; z-index:25; background:rgba(15,23,42,0.88); border:1px solid rgba(56,189,248,0.45); color:#e0f2fe; padding:6px 10px; border-radius:999px; font-size:0.74rem; font-weight:600; align-items:center; gap:8px;">
+                  <span id="bgTranscriptionStatusText">Transcribing in background...</span>
+                  <button type="button" id="bgTranscriptionRetryBtn" class="btn btn-ghost btn-sm" style="display:none; padding:2px 8px; font-size:0.7rem;">Retry</button>
+                </div>
                 <video id="mainVideoPlayer" class="video-player" playsinline></video>
                 <div id="captionOverlayLayer" class="caption-overlay-layer" style="z-index: 5;"></div>
                 <canvas id="personForegroundCanvas" class="person-foreground-canvas" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; z-index: 12; display: none;"></canvas>
@@ -1881,10 +1885,11 @@
           <div class="form-group">
             <label class="form-label">Interchange File Format</label>
             <select id="nleFormatSelect" class="form-select">
-              <option value="srt">SubRip Subtitle (.srt)</option>
+              <option value="srt">SubRip Subtitle (.srt — Premiere Pro / DaVinci Resolve Native Captions)</option>
               <option value="vtt">WebVTT Track (.vtt)</option>
-              <option value="fcpxml">Final Cut Pro XML (.fcpxml)</option>
+              <option value="fcpxml">Final Cut Pro / Resolve XML (.fcpxml)</option>
               <option value="premiere_marker_csv">Premiere Pro Markers CSV (.csv — Comment Markers Only, Not Native Captions)</option>
+              <option value="after_effects_jsx">After Effects Text Layers Script (.jsx — Editable Text Layers + In/Out Timing; Basic Transform Only)</option>
             </select>
           </div>
         </div>
@@ -1937,9 +1942,28 @@
           </div>
           <div class="aspect-option" data-ratio="1:1">
             <span class="aspect-ratio-name">1:1</span>
-            <span class="aspect-ratio-desc">Instagram Square</span>
+            <span class="aspect-ratio-desc">Square</span>
+          </div>
+          <div class="aspect-option" data-ratio="original">
+            <span class="aspect-ratio-name">Original</span>
+            <span class="aspect-ratio-desc">Source Size</span>
+          </div>
+          <div class="aspect-option" data-ratio="custom">
+            <span class="aspect-ratio-name">Custom</span>
+            <span class="aspect-ratio-desc">W × H px</span>
           </div>
         </div>
+        <div id="uploadCustomRatioRow" style="display:none; gap:8px; align-items:center; margin-top:8px;">
+          <input type="number" id="uploadCustomWidthInput" class="form-input" value="1080" min="240" max="4096" style="width:96px;" aria-label="Custom width">
+          <span style="color:var(--text-muted);">×</span>
+          <input type="number" id="uploadCustomHeightInput" class="form-input" value="1350" min="240" max="4096" style="width:96px;" aria-label="Custom height">
+          <span style="font-size:0.76rem; color:var(--text-muted);">px</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Caption Template (Applied Automatically)</label>
+        <select id="uploadTemplateSelect" class="form-select"></select>
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
@@ -1963,8 +1987,9 @@
         <div class="form-group">
           <label class="form-label">Caption Script Format</label>
           <select id="uploadScriptSelect" class="form-select">
-            <option value="original" selected>Native Spoken Script</option>
-            <option value="tenglish" id="uploadRomanizedOpt">Romanized — Tenglish (English letters)</option>
+            <option value="tenglish" id="uploadRomanizedOpt">Romanised Telugu (Tenglish)</option>
+            <option value="original" selected>Telugu Native Script (తెలుగు)</option>
+            <option value="mixed">Mixed Telugu + English</option>
             <option value="english">English</option>
           </select>
         </div>

@@ -1411,7 +1411,19 @@
         return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.9">\n  <resources>\n    <format id="r1" name="FFVideoFormat1080p${fps}" frameDuration="1/${fps}s" width="1920" height="1080"/>\n  </resources>\n  <library>\n    <event name="${title}">\n      <project name="${title}">\n        <sequence format="r1">\n          <spine>\n${cues}\n          </spine>\n        </sequence>\n      </project>\n    </event>\n  </library>\n</fcpxml>\n`;
       }
 
-      throw new Error(`Unsupported NLE caption format "${format}". Supported: srt, vtt, fcpxml, premiere_marker_csv.`);
+      if (norm === 'after_effects_jsx' || norm === 'ae_jsx') {
+        const compName = String(options.title || 'Gana Captions').replace(/["\\]/g, '');
+        const fps = Number(options.fps) || 30;
+        const maxEnd = Math.max(5, ...list.map(c => Number(c.endSec ?? c.end ?? 0) || 0));
+        const layers = list.map((c) => {
+          const start = Math.max(0, Number(c.startSec ?? c.start ?? 0) || 0);
+          const end = Math.max(start + 0.1, Number(c.endSec ?? c.end ?? start + 2) || start + 2);
+          return `  var lyr = comp.layers.addText(${JSON.stringify(String(c.text || '').trim())});\n  lyr.inPoint = ${start.toFixed(3)};\n  lyr.outPoint = ${end.toFixed(3)};`;
+        }).join('\n');
+        return `// Gana Captions Studio — After Effects ExtendScript (.jsx)\n// File -> Scripts -> Run Script File... (Creates editable text layers; custom web effects are not exported)\napp.beginUndoGroup("Import Gana Captions");\nvar comp = app.project.items.addComp(${JSON.stringify(compName)}, 1080, 1920, 1, ${maxEnd.toFixed(2)}, ${fps});\n${layers}\napp.endUndoGroup();\n`;
+      }
+
+      throw new Error(`Unsupported NLE caption format "${format}". Supported: srt, vtt, fcpxml, premiere_marker_csv, after_effects_jsx.`);
     }
   }
 
@@ -2349,7 +2361,7 @@
         document.getElementById('nleGenerateExportBtn')?.click();
       }
       if (!outEl?.value) return;
-      const extMap = { srt: 'srt', vtt: 'vtt', fcpxml: 'fcpxml', premiere_marker_csv: 'csv' };
+      const extMap = { srt: 'srt', vtt: 'vtt', fcpxml: 'fcpxml', premiere_marker_csv: 'csv', after_effects_jsx: 'jsx' };
       const ext = extMap[format] || 'txt';
       const blob = new Blob([outEl.value], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);

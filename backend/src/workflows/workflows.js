@@ -1040,8 +1040,12 @@ class NleBridgeService {
       case 'vtt':
         return NleBridgeService.toVtt(captions);
 
+      case 'after_effects_jsx':
+      case 'ae_jsx':
+        return NleBridgeService.toAfterEffectsJsx(captions, options);
+
       default:
-        throw new ValidationError(`Unsupported caption export format "${format}". Supported: fcpxml, premiere_marker_csv, srt, vtt.`);
+        throw new ValidationError(`Unsupported caption export format "${format}". Supported: fcpxml, premiere_marker_csv, srt, vtt, after_effects_jsx.`);
     }
   }
 
@@ -1193,6 +1197,21 @@ class NleBridgeService {
            `    </event>\n` +
            `  </library>\n` +
            `</fcpxml>\n`;
+  }
+
+  static toAfterEffectsJsx(captions = [], options = {}) {
+    const compName = String(options.title || 'Gana Captions').replace(/["\\]/g, '');
+    const fps = Number(options.fps) || 30;
+    const width = Number(options.width) || 1080;
+    const height = Number(options.height) || 1920;
+    const maxEnd = Math.max(5, ...captions.map(c => Number(c.endSec ?? c.end ?? 0) || 0));
+    const layers = captions.map((c) => {
+      const start = Math.max(0, Number(c.startSec ?? c.start ?? 0) || 0);
+      const end = Math.max(start + 0.1, Number(c.endSec ?? c.end ?? start + 2) || start + 2);
+      const txt = JSON.stringify(String(c.text || '').trim());
+      return `  var lyr = comp.layers.addText(${txt});\n  lyr.inPoint = ${start.toFixed(3)};\n  lyr.outPoint = ${end.toFixed(3)};`;
+    }).join('\n');
+    return `// Gana Captions Studio — After Effects ExtendScript (.jsx)\n// File -> Scripts -> Run Script File... (Creates editable text layers; custom web effects are not exported)\napp.beginUndoGroup("Import Gana Captions");\nvar comp = app.project.items.addComp(${JSON.stringify(compName)}, ${width}, ${height}, 1, ${maxEnd.toFixed(2)}, ${fps});\n${layers}\napp.endUndoGroup();\n`;
   }
 
   static toCmx3600Edl(events = [], options = {}) {

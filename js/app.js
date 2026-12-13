@@ -225,7 +225,101 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
   }
 
-  // Start Project Button
+  // Populate #uploadTemplateSelect from TemplateManager
+  function populateUploadTemplateSelect() {
+    const sel = document.getElementById('uploadTemplateSelect');
+    if (!sel || !window.templateManager) return;
+    const clean = window.templateManager.getCleanDefaultTemplate?.();
+    const list = [
+      ...(clean ? [clean] : []),
+      ...(window.templateManager.getAllTemplates?.() || []),
+      ...(window.templateManager.customTemplates || [])
+    ];
+    sel.innerHTML = '';
+    const seen = new Set();
+    list.forEach((tpl) => {
+      if (!tpl || seen.has(tpl.id)) return;
+      seen.add(tpl.id);
+      const opt = document.createElement('option');
+      opt.value = tpl.id;
+      opt.textContent = tpl.name;
+      sel.appendChild(opt);
+    });
+    const starter = window.__GANA_SELECTED_STARTER_TEMPLATE__;
+    if (starter && seen.has(starter)) sel.value = starter;
+  }
+  populateUploadTemplateSelect();
+
+  document.querySelectorAll('#uploadModal .aspect-option').forEach(opt => {
+    opt.addEventListener('click', () => {
+      const ratio = opt.dataset.ratio || '9:16';
+      selectedModalRatio = ratio;
+      const customRow = document.getElementById('uploadCustomRatioRow');
+      if (customRow) customRow.style.display = ratio === 'custom' ? 'flex' : 'none';
+    });
+  });
+
+  async function runBackgroundProjectTranscription(projectId, mediaFile, { language, scriptMode, selectedTemplateId }) {
+    const pill = document.getElementById('bgTranscriptionStatusPill');
+    const txtEl = document.getElementById('bgTranscriptionStatusText');
+    const retryBtn = document.getElementById('bgTranscriptionRetryBtn');
+    const setPill = (msg, showRetry = false) => {
+      if (!pill || !txtEl) return;
+      pill.style.display = 'inline-flex';
+      txtEl.textContent = msg;
+      if (retryBtn) retryBtn.style.display = showRetry ? 'inline-flex' : 'none';
+    };
+
+    try {
+      setPill('⏳ Extracting audio in background...');
+      const audioBlob = await window.audioExtractor.extractAudio(mediaFile, (pct, msg) => {
+        setPill(`⏳ ${msg || 'Extracting audio...'}`);
+      });
+
+      setPill('🧠 Generating word-synced captions...');
+      const generatedCaptions = await window.transcriptionService.transcribeAudio({
+        audioBlob,
+        language,
+        provider: 'auto',
+        onProgress: (pct, msg) => setPill(`🧠 ${msg || `Transcribing ${pct}%...`}`)
+      });
+
+      const current = window.appStore.currentProject;
+      if (!current || current.id !== projectId) return;
+
+      const originalTranscript = generatedCaptions.map(c => c.text).join(' ').trim();
+      window.appStore.updateCurrentProject({
+        captions: generatedCaptions,
+        originalTranscript,
+        scriptMode,
+        selectedTemplateId,
+        transcriptionStatus: 'completed'
+      }, false);
+
+      // Auto-apply user's pre-selected template
+      if (selectedTemplateId && window.templateManager?.applyTemplateToProject) {
+        window.templateManager.applyTemplateToProject(window.appStore.currentProject, selectedTemplateId);
+      } else if (selectedTemplateId && window.editorController) {
+        const tplCard = document.querySelector(`[data-tpl-id="${selectedTemplateId}"]`);
+        if (tplCard) tplCard.click();
+      }
+
+      window.editorController?.loadProject(window.appStore.currentProject);
+      window.timelineController?.render();
+      if (pill) pill.style.display = 'none';
+      window.showToast?.(`Generated ${generatedCaptions.length} captions with "${selectedTemplateId}"! ✨`, 'success');
+    } catch (transcribeErr) {
+      console.warn('Background transcription error:', transcribeErr);
+      window.appStore.updateCurrentProject({ transcriptionStatus: 'failed' }, false);
+      setPill(`⚠️ Transcription failed: ${transcribeErr.message}`, true);
+      if (retryBtn) {
+        retryBtn.onclick = () => runBackgroundProjectTranscription(projectId, mediaFile, { language, scriptMode, selectedTemplateId });
+      }
+      window.showToast?.(transcribeErr.message, 'error');
+    }
+  }
+
+  // Start Project Button (Non-blocking: creates project, opens editor, runs transcription in background & applies selected template)
   document.getElementById('startProjectBtn')?.addEventListener('click', async () => {
     if (!pendingVideoFile) {
       window.showToast('Please select a video file first', 'error');
@@ -235,74 +329,42 @@ document.addEventListener('DOMContentLoaded', async () => {
     const titleInput = document.getElementById('newProjectTitle');
     const langSelect = document.getElementById('uploadLanguageSelect');
     const scriptSelect = document.getElementById('uploadScriptSelect');
+    const tplSelect = document.getElementById('uploadTemplateSelect');
     const autoTranscribe = document.getElementById('autoTranscribeCheck')?.checked;
 
     const title = titleInput.value.trim() || pendingVideoFile.name.replace(/\.[^/.]+$/, "");
     const language = langSelect ? langSelect.value : 'telugu';
     const scriptMode = scriptSelect ? scriptSelect.value : 'original';
-    const provider = 'auto';
+    const selectedTemplateId = tplSelect ? tplSelect.value : (window.__GANA_SELECTED_STARTER_TEMPLATE__ || 'clean_default');
+    const customWidth = Number(document.getElementById('uploadCustomWidthInput')?.value) || 1080;
+    const customHeight = Number(document.getElementById('uploadCustomHeightInput')?.value) || 1350;
 
-    const startBtn = document.getElementById('startProjectBtn');
-    startBtn.disabled = true;
-    startBtn.textContent = 'Processing Video...';
-
-    let generatedCaptions = [];
-
-    // Run real transcription if requested
-    if (autoTranscribe) {
-      try {
-        window.showToast('Extracting audio track from video...', 'success');
-        const audioBlob = await window.audioExtractor.extractAudio(pendingVideoFile, (pct, msg) => {
-          window.showToast(msg, 'success');
-        });
-
-        window.showToast('Generating word-synced captions...', 'success');
-        generatedCaptions = await window.transcriptionService.transcribeAudio({
-          audioBlob,
-          language,
-          provider,
-          onProgress: (pct, msg) => window.showToast(msg, 'success')
-        });
-
-        window.showToast(`Transcription complete! Found ${generatedCaptions.length} caption segments.`);
-      } catch (transcribeErr) {
-        console.warn('Transcription error:', transcribeErr);
-        window.showToast(transcribeErr.message, 'error');
-
-        // Ask user if they wish to proceed with manual captions
-        const proceed = confirm(`Automatic Transcription Notice:\n\n${transcribeErr.message}\n\nWould you like to continue to the editor with manual captions or SRT import?`);
-        if (!proceed) {
-          startBtn.disabled = false;
-          startBtn.textContent = 'Start Project 🚀';
-          return;
-        }
-      }
-    }
-
-    // Persist real project with video blob into IndexedDB & localStorage
     const project = await window.appStore.createProject({
       title,
       aspectRatio: selectedModalRatio,
+      ...(selectedModalRatio === 'custom' ? { customWidth, customHeight } : {}),
       videoFile: pendingVideoFile,
       videoSrc: pendingVideoSrc,
       duration: pendingVideoDuration,
       language,
-      scriptMode
+      scriptMode,
+      selectedTemplateId,
+      transcriptionStatus: autoTranscribe ? 'running' : 'idle'
     });
 
-    if (generatedCaptions.length > 0) {
-      project.captions = generatedCaptions;
-      window.appStore.updateCurrentProject({ captions: generatedCaptions, scriptMode }, false);
-    }
-
+    const mediaForBg = pendingVideoFile;
     uploadModal.classList.remove('active');
-    startBtn.disabled = false;
-    startBtn.textContent = 'Start Project 🚀';
 
-    // Open real project in Editor
     await window.editorController.loadProject(project);
+    if (selectedModalRatio === 'custom') {
+      window.editorController.setAspectRatio('custom', { width: customWidth, height: customHeight });
+    }
     switchView('editor');
     window.showToast(`Loaded "${project.title}" in Studio! ✨`);
+
+    if (autoTranscribe) {
+      runBackgroundProjectTranscription(project.id, mediaForBg, { language, scriptMode, selectedTemplateId });
+    }
   });
 
   // ==========================================

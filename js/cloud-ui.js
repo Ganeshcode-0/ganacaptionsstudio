@@ -251,9 +251,10 @@
       ? `background: ${s.bubbleColor || 'rgba(0,0,0,0.85)'}; border-radius: ${s.bubbleRadius || 8}px; padding: 5px 12px; ${s.glassBorder ? `border: 1px solid ${s.glassBorder}; backdrop-filter: blur(10px);` : ''}`
       : '';
 
+    const animName = s.animation || 'word_spring';
     return `
-      <span style="display:inline-block; ${boxCss} font-family:${s.fontFamily || "'Plus Jakarta Sans', sans-serif"}; font-weight:${weight}; font-style:${fontStyle}; text-transform:${transform}; font-size:15px; color:${color}; ${strokeCss} ${shadowCss}">
-        ${escapeText(leadWord)} <span style="color:${highlight};">${escapeText(keyWord)}</span>
+      <span class="landing-swatch-animated gana-anim-${escapeText(animName)}" data-anim="${escapeText(animName)}" style="display:inline-block; ${boxCss} font-family:${s.fontFamily || "'Plus Jakarta Sans', sans-serif"}; font-weight:${weight}; font-style:${fontStyle}; text-transform:${transform}; font-size:15px; color:${color}; ${strokeCss} ${shadowCss}">
+        ${escapeText(leadWord)} <span class="landing-swatch-kw" style="display:inline-block; color:${highlight};">${escapeText(keyWord)}</span>
       </span>
     `;
   }
