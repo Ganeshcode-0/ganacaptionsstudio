@@ -1121,8 +1121,15 @@
 
             <div class="fixed-preview-stage" id="fixedPreviewStage">
               <div class="preview-frame ratio-9-16" id="previewFrame">
-                <div id="bgTranscriptionStatusPill" style="display:none; position:absolute; top:10px; left:10px; z-index:25; background:rgba(15,23,42,0.88); border:1px solid rgba(56,189,248,0.45); color:#e0f2fe; padding:6px 10px; border-radius:999px; font-size:0.74rem; font-weight:600; align-items:center; gap:8px;">
-                  <span id="bgTranscriptionStatusText">Transcribing in background...</span>
+                <div id="bgTranscriptionStatusPill" style="display:none; position:absolute; top:10px; left:10px; z-index:25; background:rgba(15,23,42,0.92); border:1px solid rgba(56,189,248,0.45); color:#e0f2fe; padding:6px 12px 6px 8px; border-radius:999px; font-size:0.74rem; font-weight:600; align-items:center; gap:8px; box-shadow:0 6px 20px rgba(0,0,0,0.45);">
+                  <div style="position:relative; width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    <svg width="30" height="30" viewBox="0 0 36 36" style="transform:rotate(-90deg);">
+                      <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="3"></circle>
+                      <circle id="bgTranscriptionProgressCircle" cx="18" cy="18" r="15" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25" style="transition:stroke-dashoffset 0.25s ease;"></circle>
+                    </svg>
+                    <span id="bgTranscriptionPctLabel" style="position:absolute; font-size:8px; font-weight:800; color:#38bdf8;">0%</span>
+                  </div>
+                  <span id="bgTranscriptionStatusText">Generating captions...</span>
                   <button type="button" id="bgTranscriptionRetryBtn" class="btn btn-ghost btn-sm" style="display:none; padding:2px 8px; font-size:0.7rem;">Retry</button>
                 </div>
                 <video id="mainVideoPlayer" class="video-player" playsinline></video>
@@ -1908,11 +1915,12 @@
        MODAL 1: NEW PROJECT & VIDEO UPLOAD
        ========================================================================= -->
   <div class="modal-overlay" id="uploadModal">
-    <div class="modal-card">
-      <div class="modal-header">
+    <div class="modal-card" style="max-height:90vh; display:flex; flex-direction:column; padding:0; overflow:hidden;">
+      <div class="modal-header" style="padding:16px 22px 12px; border-bottom:1px solid rgba(255,255,255,0.08); flex-shrink:0;">
         <h2>Start New Caption Project</h2>
         <button class="modal-close-btn" id="closeUploadModalBtn">✕</button>
       </div>
+      <div style="overflow-y:auto; flex:1; padding:14px 22px;">
 
       <!-- Video File Dropzone -->
       <div class="dropzone" id="videoDropzone">
@@ -1963,7 +1971,21 @@
 
       <div class="form-group">
         <label class="form-label">Caption Template (Applied Automatically)</label>
-        <select id="uploadTemplateSelect" class="form-select"></select>
+        <select id="uploadTemplateSelect" class="form-select" style="display:none;"></select>
+        <div id="uploadSelectedTemplateBar" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12);">
+          <div>
+            <strong id="uploadSelectedTemplateName" style="font-size:0.88rem; color:#ffffff;">Clean Default</strong>
+            <div id="uploadSelectedTemplateDesc" style="font-size:0.74rem; color:var(--text-muted);">Applied automatically after caption generation</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="openUploadTemplateLibraryBtn">Browse Template Library →</button>
+        </div>
+        <div id="uploadTemplateLibraryDrawer" style="display:none; margin-top:10px; padding:10px; border-radius:10px; background:#0b0f19; border:1px solid rgba(56,189,248,0.28); max-height:220px; overflow-y:auto;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:0.78rem; color:var(--accent-cyan);">Select from Template Library</strong>
+            <button type="button" class="btn btn-ghost btn-sm" id="closeUploadTemplateLibraryBtn" style="padding:2px 8px; font-size:0.72rem;">Done</button>
+          </div>
+          <div id="uploadTemplateLibraryGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(135px, 1fr)); gap:8px;"></div>
+        </div>
       </div>
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
@@ -2004,9 +2026,10 @@
         </p>
       </div>
 
-      <div style="display: flex; gap: 12px; margin-top: 24px;">
+      </div>
+      <div style="display:flex; gap:12px; padding:12px 22px 16px; border-top:1px solid rgba(255,255,255,0.1); background:var(--bg-card, #111827); flex-shrink:0;">
         <button class="btn btn-secondary" style="flex: 1;" id="cancelUploadModalBtn">Cancel</button>
-        <button class="btn btn-primary" style="flex: 2;" id="startProjectBtn">Start Project 🚀</button>
+        <button class="btn btn-primary" style="flex: 2;" id="startProjectBtn">Start Project &amp; Generate Captions 🚀</button>
       </div>
     </div>
   </div>

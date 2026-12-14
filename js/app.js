@@ -225,30 +225,84 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
   }
 
-  // Populate #uploadTemplateSelect from TemplateManager
+  // Populate #uploadTemplateSelect & visual Template Library picker
   function populateUploadTemplateSelect() {
     const sel = document.getElementById('uploadTemplateSelect');
+    const grid = document.getElementById('uploadTemplateLibraryGrid');
+    const nameEl = document.getElementById('uploadSelectedTemplateName');
+    const descEl = document.getElementById('uploadSelectedTemplateDesc');
     if (!sel || !window.templateManager) return;
     const clean = window.templateManager.getCleanDefaultTemplate?.();
+    const browserList = window.templateManager.getStyleBrowserTemplates?.('All') || [];
     const list = [
       ...(clean ? [clean] : []),
       ...(window.templateManager.getAllTemplates?.() || []),
+      ...browserList,
       ...(window.templateManager.customTemplates || [])
     ];
     sel.innerHTML = '';
+    if (grid) grid.innerHTML = '';
     const seen = new Set();
+    const uniqueTemplates = [];
     list.forEach((tpl) => {
       if (!tpl || seen.has(tpl.id)) return;
       seen.add(tpl.id);
+      uniqueTemplates.push(tpl);
       const opt = document.createElement('option');
       opt.value = tpl.id;
       opt.textContent = tpl.name;
       sel.appendChild(opt);
     });
+
+    const selectTpl = (tpl) => {
+      if (!tpl) return;
+      sel.value = tpl.id;
+      if (nameEl) nameEl.textContent = tpl.name;
+      if (descEl) descEl.textContent = tpl.desc || 'Applied automatically after caption generation';
+      if (grid) {
+        grid.querySelectorAll('.upload-tpl-card').forEach(c => {
+          const active = c.dataset.tplId === tpl.id;
+          c.style.borderColor = active ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.12)';
+          c.style.background = active ? 'rgba(56,189,248,0.14)' : 'rgba(255,255,255,0.03)';
+        });
+      }
+    };
+
+    if (grid) {
+      uniqueTemplates.forEach((tpl) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'upload-tpl-card';
+        card.dataset.tplId = tpl.id;
+        card.style.cssText = 'text-align:left; padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.03); cursor:pointer; color:#fff;';
+        card.innerHTML = `
+          <div style="min-height:28px; display:flex; align-items:center; justify-content:center; margin-bottom:5px; font-size:12px;">${tpl.previewHtml || tpl.name}</div>
+          <div style="font-size:0.74rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${tpl.name}</div>
+        `;
+        card.addEventListener('click', () => {
+          selectTpl(tpl);
+          const drawer = document.getElementById('uploadTemplateLibraryDrawer');
+          if (drawer) drawer.style.display = 'none';
+        });
+        grid.appendChild(card);
+      });
+    }
+
     const starter = window.__GANA_SELECTED_STARTER_TEMPLATE__;
-    if (starter && seen.has(starter)) sel.value = starter;
+    const initial = uniqueTemplates.find(t => t.id === starter) || uniqueTemplates[0];
+    if (initial) selectTpl(initial);
   }
   populateUploadTemplateSelect();
+
+  document.getElementById('openUploadTemplateLibraryBtn')?.addEventListener('click', () => {
+    populateUploadTemplateSelect();
+    const drawer = document.getElementById('uploadTemplateLibraryDrawer');
+    if (drawer) drawer.style.display = drawer.style.display === 'none' ? 'block' : 'none';
+  });
+  document.getElementById('closeUploadTemplateLibraryBtn')?.addEventListener('click', () => {
+    const drawer = document.getElementById('uploadTemplateLibraryDrawer');
+    if (drawer) drawer.style.display = 'none';
+  });
 
   document.querySelectorAll('#uploadModal .aspect-option').forEach(opt => {
     opt.addEventListener('click', () => {
@@ -262,31 +316,37 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function runBackgroundProjectTranscription(projectId, mediaFile, { language, scriptMode, selectedTemplateId }) {
     const pill = document.getElementById('bgTranscriptionStatusPill');
     const txtEl = document.getElementById('bgTranscriptionStatusText');
+    const pctEl = document.getElementById('bgTranscriptionPctLabel');
+    const ringEl = document.getElementById('bgTranscriptionProgressCircle');
     const retryBtn = document.getElementById('bgTranscriptionRetryBtn');
-    const setPill = (msg, showRetry = false) => {
+    const setPill = (msg, pct = 0, showRetry = false) => {
       if (!pill || !txtEl) return;
       pill.style.display = 'inline-flex';
       txtEl.textContent = msg;
+      const clamped = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+      if (pctEl) pctEl.textContent = `${clamped}%`;
+      if (ringEl) ringEl.style.strokeDashoffset = String((94.25 * (1 - clamped / 100)).toFixed(2));
       if (retryBtn) retryBtn.style.display = showRetry ? 'inline-flex' : 'none';
     };
 
     try {
-      setPill('⏳ Extracting audio in background...');
+      setPill('Extracting audio...', 12);
       const audioBlob = await window.audioExtractor.extractAudio(mediaFile, (pct, msg) => {
-        setPill(`⏳ ${msg || 'Extracting audio...'}`);
+        setPill(msg || 'Extracting audio...', Math.min(40, Math.max(10, Math.round((pct || 25) * 0.4))));
       });
 
-      setPill('🧠 Generating word-synced captions...');
+      setPill('Generating word-synced captions...', 45);
       const generatedCaptions = await window.transcriptionService.transcribeAudio({
         audioBlob,
         language,
         provider: 'auto',
-        onProgress: (pct, msg) => setPill(`🧠 ${msg || `Transcribing ${pct}%...`}`)
+        onProgress: (pct, msg) => setPill(msg || 'Transcribing...', Math.min(92, 45 + Math.round((pct || 50) * 0.45)))
       });
 
       const current = window.appStore.currentProject;
       if (!current || current.id !== projectId) return;
 
+      setPill('Applying template...', 96);
       const originalTranscript = generatedCaptions.map(c => c.text).join(' ').trim();
       window.appStore.updateCurrentProject({
         captions: generatedCaptions,
@@ -296,7 +356,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         transcriptionStatus: 'completed'
       }, false);
 
-      // Auto-apply user's pre-selected template
+      // Auto-apply user's pre-selected template across all caption layers
       if (selectedTemplateId && window.templateManager?.applyTemplateToProject) {
         window.templateManager.applyTemplateToProject(window.appStore.currentProject, selectedTemplateId);
       } else if (selectedTemplateId && window.editorController) {
@@ -305,13 +365,15 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
 
       window.editorController?.loadProject(window.appStore.currentProject);
+      window.editorController?.renderCaptionOverlay();
       window.timelineController?.render();
-      if (pill) pill.style.display = 'none';
+      setPill('Done!', 100);
+      setTimeout(() => { if (pill) pill.style.display = 'none'; }, 1200);
       window.showToast?.(`Generated ${generatedCaptions.length} captions with "${selectedTemplateId}"! ✨`, 'success');
     } catch (transcribeErr) {
       console.warn('Background transcription error:', transcribeErr);
       window.appStore.updateCurrentProject({ transcriptionStatus: 'failed' }, false);
-      setPill(`⚠️ Transcription failed: ${transcribeErr.message}`, true);
+      setPill(`Transcription failed: ${transcribeErr.message}`, 0, true);
       if (retryBtn) {
         retryBtn.onclick = () => runBackgroundProjectTranscription(projectId, mediaFile, { language, scriptMode, selectedTemplateId });
       }

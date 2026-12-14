@@ -653,6 +653,36 @@ const STYLE_BROWSER_PRESETS = [
   },
   // Creators
   {
+    id: 'preset_gana_unsaid',
+    name: 'Gana Unsaid',
+    category: 'Creators',
+    desc: 'Signature Gana editorial contrast with crisp white, warm gold emphasis & smooth word spring',
+    previewHtml: '<span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:800;font-size:14px;color:#ffffff;text-shadow:0 2px 10px rgba(0,0,0,0.85);">GANA <span style="color:#facc15;">UNSAID</span></span>',
+    style: {
+      templateId: 'preset_gana_unsaid',
+      fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
+      fontSize: 32,
+      fontWeight: '800',
+      fontStyle: 'normal',
+      textAlign: 'center',
+      color: '#ffffff',
+      highlightColor: '#facc15',
+      highlightStyle: 'color',
+      hasOutline: true,
+      strokeColor: '#090b10',
+      strokeWidth: 2.5,
+      hasShadow: true,
+      shadowBlur: 12,
+      shadowColor: 'rgba(0,0,0,0.88)',
+      shadowX: 0,
+      shadowY: 3,
+      hasGlow: false,
+      hasBubble: false,
+      animation: 'word_spring',
+      exitAnimation: 'soft_fade'
+    }
+  },
+  {
     id: 'preset_aurora',
     name: 'Aurora',
     category: 'Creators',
