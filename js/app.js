@@ -2388,9 +2388,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const hash = (window.location.hash || '').toLowerCase();
+  const isSignedIn = Boolean(window.ganaAuth?.getState?.()?.isAuthenticated);
   if (hash === '#studio' || hash === '#editor') {
     window.switchView('editor', { updateHash: false });
-  } else if (hash === '#projects' || hash === '#dashboard') {
+  } else if (hash === '#projects' || hash === '#dashboard' || isSignedIn) {
     window.switchView('dashboard', { updateHash: false });
     window.dashboardController?.render();
     window.cloudUI?.renderExportHistory();

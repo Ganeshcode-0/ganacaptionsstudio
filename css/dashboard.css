@@ -72,10 +72,10 @@
   min-height: calc(100vh - var(--navbar-height));
 }
 
-/* Signature Hero "+ New editing" Creation Banner (Matching Creator Studio Flow) */
+/* Signature Hero "+ New editing" Creation Banner (Vermilion-Amber over Obsidian) */
 .dashboard-hero-create-banner {
-  background: radial-gradient(120% 140% at 15% 15%, rgba(255, 59, 107, 0.92) 0%, rgba(168, 38, 128, 0.85) 42%, rgba(45, 24, 66, 0.96) 100%);
-  border: 1px solid rgba(255, 110, 150, 0.36);
+  background: radial-gradient(120% 145% at 12% 14%, rgba(255, 59, 92, 0.92) 0%, rgba(255, 159, 28, 0.72) 38%, rgba(17, 20, 30, 0.98) 100%);
+  border: 1px solid rgba(255, 159, 28, 0.42);
   border-radius: 20px;
   padding: 28px 32px;
   margin-bottom: 28px;
@@ -84,7 +84,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 18px;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   cursor: pointer;
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease;
   position: relative;
@@ -95,13 +95,13 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 82% 20%, rgba(6, 226, 216, 0.2), transparent 55%);
+  background: radial-gradient(circle at 84% 18%, rgba(0, 229, 184, 0.24), transparent 55%);
   pointer-events: none;
 }
 
 .dashboard-hero-create-banner:hover {
   transform: translateY(-2px);
-  box-shadow: 0 22px 52px rgba(255, 59, 107, 0.26), 0 0 26px rgba(6, 226, 216, 0.18);
+  box-shadow: 0 22px 52px rgba(255, 59, 92, 0.28), 0 0 26px rgba(0, 229, 184, 0.2);
 }
 
 .dashboard-hero-create-left {

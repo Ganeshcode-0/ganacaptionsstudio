@@ -397,7 +397,17 @@
     renderExportHistory();
     refreshAuthIndicators();
     refreshResumeButtons();
-    window.ganaAuth?.subscribe(refreshAuthIndicators);
+    let wasAuthed = Boolean(window.ganaAuth?.getState?.()?.isAuthenticated);
+    window.ganaAuth?.subscribe((nextState) => {
+      refreshAuthIndicators();
+      const nowAuthed = Boolean(nextState?.isAuthenticated);
+      if (nowAuthed && !wasAuthed && window.uiStateManager?.currentView === 'landing') {
+        window.dashboardController?.render();
+        renderExportHistory();
+        window.switchView?.('dashboard');
+      }
+      wasAuthed = nowAuthed;
+    });
     window.appStore?.subscribe(refreshResumeButtons);
 
     document.getElementById('landingResumeDraftBtn')?.addEventListener('click', (e) => {
@@ -658,6 +668,8 @@
     document.getElementById('settingsSignOutBtn')?.addEventListener('click', async () => {
       await window.ganaAuth.signOut();
       refreshAuthIndicators();
+      document.getElementById('settingsModal')?.classList.remove('active');
+      window.switchView?.('landing');
       window.showToast?.('Signed out cleanly');
     });
 
