@@ -300,11 +300,12 @@ test('templates.js exposes the exact 6 built-in templates accurately without inf
   assert.equal(tm.getTemplateById('gana_hormozi_bold').name, 'Hormozi Viral Box');
 
   const curatedIds = [
+    'KINETIC_DUAL_LAYER_REFERENCE_V1',
+    'preset_gana_unsaid',
+    'preset_desi_bold',
     'preset_liquid_glass',
     'preset_deep_glow',
-    'preset_glitch_pop',
-    'preset_parallax_3d',
-    'preset_filmstrip'
+    'preset_folio'
   ];
   const browserAll = tm.getStyleBrowserTemplates('All');
   for (const id of curatedIds) {
@@ -312,11 +313,10 @@ test('templates.js exposes the exact 6 built-in templates accurately without inf
     assert.equal(tpl.id, id);
     assert.ok(browserAll.some(item => item.id === id), `Missing style browser preset ${id}`);
   }
+  assert.equal(browserAll.length, curatedIds.length);
   assert.equal(tm.getTemplateById('preset_liquid_glass').style.glassBlur, 14);
-  assert.equal(tm.getTemplateById('preset_glitch_pop').style.chromaticSplit, true);
-  assert.equal(tm.getTemplateById('preset_parallax_3d').style.threeDColor, '#0b2e7a');
   assert.equal(tm.getTemplateById('preset_deep_glow').style.glowColor, '#ff4ff0');
-  assert.equal(tm.getTemplateById('preset_filmstrip').category, 'Retro');
+  assert.equal(tm.getTemplateById('preset_folio').category, 'Retro');
 });
 
 test('export.js reports honest browser MediaRecorder export capabilities and records export history', () => {

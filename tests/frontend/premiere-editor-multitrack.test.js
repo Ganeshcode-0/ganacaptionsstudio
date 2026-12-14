@@ -79,7 +79,7 @@ test('templates.js provides Clean Default starter preset alongside 6 built-in te
   const retroCards = tm.getStyleBrowserTemplates('Retro');
   assert.ok(retroCards.some(t => t.id === 'preset_folio'));
   assert.ok(tm.getStyleBrowserTemplates('Creators').length >= 3);
-  assert.ok(tm.getStyleBrowserTemplates('Desi').length >= 3);
+  assert.ok(tm.getStyleBrowserTemplates('Desi').length >= 1);
 
   const promptTpl = tm.createCustomTemplateFromTextPrompt('bold white gold glow italic uppercase no stroke behind');
   assert.ok(promptTpl && promptTpl.id.startsWith('tpl_custom_'));
@@ -96,10 +96,10 @@ test('templates.js provides Clean Default starter preset alongside 6 built-in te
   // Masking activates only on explicit depth templates, never ordinary styles
   const kineticTpl = tm.getTemplateById('KINETIC_DUAL_LAYER_REFERENCE_V1');
   const cleanTpl = tm.getCleanDefaultTemplate();
-  const auroraTpl = tm.getTemplateById('preset_aurora');
+  const folioTpl = tm.getTemplateById('preset_folio');
   assert.equal(Boolean(kineticTpl?.supportsPersonDepth), true);
   assert.equal(Boolean(cleanTpl?.supportsPersonDepth), false);
-  assert.equal(Boolean(auroraTpl?.supportsPersonDepth), false);
+  assert.equal(Boolean(folioTpl?.supportsPersonDepth), false);
 
   const fs = require('node:fs');
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
