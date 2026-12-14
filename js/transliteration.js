@@ -96,6 +96,7 @@ const POPULAR_TENGLISH_PHRASES = {
   "నేను": "nenu",
   "నువ్వు": "nuvvu",
   "వీడియో": "video",
+  "వీడియోను": "video",
   "వీడియోలు": "videolu",
   "వీడియోలను": "videolanu",
   "వైరల్": "viral",
@@ -205,7 +206,14 @@ const POPULAR_TENGLISH_PHRASES = {
   "ఫోన్": "phone",
   "క్యాప్షన్": "caption",
   "క్యాప్షన్స్": "captions",
-  "ఇంగ్లీష్": "English",
+  "ఇంగ్లీష్": "english",
+  "ప్రాజెక్ట్": "project",
+  "అతను": "atanu",
+  "అర్థమైంది": "artham ayyindi",
+  "వృథా": "vrudhaa",
+  "చేయకుండా": "cheyakunda",
+  "త్వరగా": "tvaraga",
+  "పూర్తి": "poorthi",
   "స్టార్ట్": "start",
   "యూట్యూబ్": "YouTube",
   "ఇన్స్టాగ్రామ్": "Instagram",
@@ -762,6 +770,36 @@ class TransliterationEngine {
   }
 }
 
+const TELUGU_TENGLISH_GOLDEN_DATASET = Object.freeze([
+  { telugu: 'నేను బాగున్నాను.', tenglish: 'nenu baagunnaanu.' },
+  { telugu: 'కొత్త వీడియో చాలా బాగుంది.', tenglish: 'kotta video chaala baagundi.' },
+  { telugu: 'మీరు ఈరోజు ఎక్కడికి వెళ్తున్నారు?', tenglish: 'meeru eeroju ekkadiki veltunnaaru?' },
+  { telugu: 'నాకు తెలుగు మరియు ఇంగ్లీష్ రెండూ తెలుసు.', tenglish: 'naaku telugu mariyu english rendoo telusu.' },
+  { telugu: 'మనం రేపు కొత్త ప్రాజెక్ట్ ప్రారంభిద్దాం.', tenglish: 'manam repu kotta project praarambhiddaam.' },
+  { telugu: 'దయచేసి వీడియోను అప్లోడ్ చేయండి.', tenglish: 'dayachesi video upload cheyandi.' },
+  { telugu: 'చిన్న పిల్లలు బయట ఆడుకుంటున్నారు.', tenglish: 'chinna pillalu bayata aadukuntunnaaru.' },
+  { telugu: 'అతను చెప్పిన మాట నాకు అర్థమైంది.', tenglish: 'atanu cheppina maata naaku artham ayyindi.' },
+  { telugu: 'మొత్తం సమయం వృథా చేయకుండా త్వరగా పని పూర్తి చేయాలి.', tenglish: 'mottam samayam vrudhaa cheyakunda tvaraga pani poorthi cheyaali.' },
+  { telugu: 'సబ్‌స్క్రైబ్ చేయండి, కొత్త వీడియోలు వస్తాయి.', tenglish: 'subscribe cheyandi, kotta videolu vastaayi.' }
+]);
+
+function buildTenglishRomanizationPrompt(teluguText) {
+  const examples = TELUGU_TENGLISH_GOLDEN_DATASET
+    .map((p, idx) => `${idx + 1}. Input: ${p.telugu}\n   Output: ${p.tenglish}`)
+    .join('\n');
+  return [
+    '# ROLE: GANA TELUGU-TENGLISH ROMANIZATION ENGINE',
+    'Convert Telugu text into natural, readable Romanised Telugu (Tenglish). Preserve exact meaning and word order; do NOT translate.',
+    'Rules: aa/ee/oo for long vowels; tt/cch/pp/kk/nn/ll for doubled consonants; handle virama/conjuncts/zero-width chars; preserve punctuation and English loanwords (video, project, upload, subscribe).',
+    '',
+    '## TRAINING EXAMPLES',
+    examples,
+    '',
+    'Return only the romanised Tenglish text.',
+    `Input:\n${String(teluguText || '')}`
+  ].join('\n');
+}
+
 const sharedTransliterationEngine = new TransliterationEngine();
 if (typeof window !== 'undefined') {
   window.transliterationEngine = sharedTransliterationEngine;
@@ -769,5 +807,10 @@ if (typeof window !== 'undefined') {
   globalThis.transliterationEngine = sharedTransliterationEngine;
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { TransliterationEngine, transliterationEngine: sharedTransliterationEngine };
+  module.exports = {
+    TransliterationEngine,
+    transliterationEngine: sharedTransliterationEngine,
+    TELUGU_TENGLISH_GOLDEN_DATASET,
+    buildTenglishRomanizationPrompt
+  };
 }
