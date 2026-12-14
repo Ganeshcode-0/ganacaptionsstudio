@@ -511,6 +511,7 @@ class EditorController {
     this.hudSnappingBtn = document.getElementById('hudSnappingBtn');
     this.hudPersonMaskBtn = document.getElementById('hudPersonMaskBtn');
     this.personFgCanvas = document.getElementById('personForegroundCanvas');
+    this.fixedPreviewStage = document.getElementById('fixedPreviewStage');
     this.hudFullscreenBtn = document.getElementById('hudFullscreenBtn');
     this.sidebarSafeZoneToggle = document.getElementById('sidebarSafeZoneToggle');
     this.sidebarSnappingToggle = document.getElementById('sidebarSnappingToggle');
@@ -692,6 +693,14 @@ class EditorController {
     this.hudSafeZoneBtn?.addEventListener('click', () => this.toggleSafeZone());
     this.hudSnappingBtn?.addEventListener('click', () => this.toggleSnapping());
     this.hudFullscreenBtn?.addEventListener('click', () => this.toggleFullscreen());
+    document.addEventListener('fullscreenchange', () => {
+      const stage = this.fixedPreviewStage || this.previewFrame;
+      if (!document.fullscreenElement && stage) {
+        stage.classList.remove('is-stage-fullscreen');
+      }
+      this.renderedLayerSignature = null;
+      this.renderCaptionOverlay();
+    });
 
     // Sidebar Toggles
     this.sidebarSafeZoneToggle?.addEventListener('change', (e) => this.setSafeZone(e.target.checked));
@@ -711,6 +720,14 @@ class EditorController {
 
     // Global Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.fixedPreviewStage?.classList.contains('is-stage-fullscreen')) {
+        e.preventDefault();
+        this.fixedPreviewStage.classList.remove('is-stage-fullscreen');
+        document.getElementById('stageFullscreenExitBtn')?.remove();
+        this.renderedLayerSignature = null;
+        this.renderCaptionOverlay();
+        return;
+      }
       // Don't trigger shortcuts when typing in inputs, selects, or contentEditable
       if (
         e.target.tagName === 'INPUT' ||
@@ -1024,13 +1041,50 @@ class EditorController {
   }
 
   toggleFullscreen() {
-    if (!this.previewFrame) return;
+    const stage = this.fixedPreviewStage || this.previewFrame;
+    if (!stage) return;
+
+    const exitFallback = () => {
+      stage.classList.remove('is-stage-fullscreen');
+      const exitBtn = document.getElementById('stageFullscreenExitBtn');
+      if (exitBtn) exitBtn.remove();
+      this.renderedLayerSignature = null;
+      this.renderCaptionOverlay();
+    };
+
+    const enterFallback = () => {
+      stage.classList.add('is-stage-fullscreen');
+      if (!document.getElementById('stageFullscreenExitBtn')) {
+        const btn = document.createElement('button');
+        btn.id = 'stageFullscreenExitBtn';
+        btn.type = 'button';
+        btn.className = 'stage-fullscreen-exit-btn';
+        btn.textContent = '✕ Exit Fullscreen (Esc)';
+        btn.addEventListener('click', exitFallback);
+        stage.appendChild(btn);
+      }
+      this.renderedLayerSignature = null;
+      this.renderCaptionOverlay();
+    };
+
+    if (stage.classList.contains('is-stage-fullscreen')) {
+      exitFallback();
+      return;
+    }
+
     if (!document.fullscreenElement) {
-      this.previewFrame.requestFullscreen().catch(err => {
-        window.showToast(`Fullscreen failed: ${err.message}`, 'error');
-      });
+      if (typeof stage.requestFullscreen === 'function') {
+        stage.requestFullscreen().then(() => {
+          this.renderedLayerSignature = null;
+          this.renderCaptionOverlay();
+        }).catch(() => {
+          enterFallback();
+        });
+      } else {
+        enterFallback();
+      }
     } else {
-      document.exitFullscreen();
+      document.exitFullscreen().catch(() => exitFallback());
     }
   }
 

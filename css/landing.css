@@ -1,6 +1,12 @@
 /* ==========================================================================
    LANDING TOP NAVIGATION & SECTIONS
    ========================================================================== */
+section[id],
+main[id],
+#home {
+  scroll-margin-top: 76px;
+}
+
 .landing-nav {
   position: sticky;
   top: 0;

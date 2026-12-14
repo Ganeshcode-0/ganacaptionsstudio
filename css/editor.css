@@ -299,18 +299,21 @@ body.in-studio #viewEditor {
   flex: 1;
   min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 12px 16px;
+  gap: 8px;
+  padding: 8px 16px 12px;
   position: relative;
   overflow: hidden;
 }
 
 .fixed-preview-stage {
   position: relative;
+  flex: 1;
   width: min(100%, 640px);
-  height: 100%;
-  min-height: 240px;
+  height: auto;
+  min-height: 220px;
   max-height: 100%;
   display: flex;
   align-items: center;
@@ -320,6 +323,45 @@ body.in-studio #viewEditor {
   border-radius: 14px;
   padding: 6px;
   overflow: hidden;
+}
+
+.fixed-preview-stage:fullscreen,
+.fixed-preview-stage.is-stage-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9999 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  border-radius: 0 !important;
+  border: none !important;
+  padding: 16px !important;
+  background: #000000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.stage-fullscreen-exit-btn {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 10010;
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.stage-fullscreen-exit-btn:hover {
+  background: rgba(30, 41, 59, 0.98);
+  border-color: var(--accent-cyan);
 }
 
 .preview-frame {
@@ -789,16 +831,21 @@ body.in-studio #viewEditor {
   color: rgba(254, 202, 202, 0.92);
 }
 
-/* Viewport HUD Overlays */
+/* Viewport HUD Overlays (Docked cleanly above stage so it never overlaps video canvas) */
 .viewport-hud {
-  position: absolute;
-  top: 12px;
-  right: 12px;
+  position: relative;
+  top: auto;
+  right: auto;
+  align-self: flex-end;
+  flex-shrink: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
   z-index: 20;
-  background: rgba(15, 23, 42, 0.82);
+  background: rgba(15, 23, 42, 0.88);
   backdrop-filter: blur(8px);
   padding: 4px 8px;
   border-radius: var(--radius-sm);
@@ -809,14 +856,16 @@ body.in-studio #viewEditor {
   background: transparent;
   border: none;
   color: var(--text-secondary);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
   padding: 4px 8px;
   border-radius: 4px;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: all var(--transition-fast);
 }
 
@@ -1577,13 +1626,14 @@ body.in-studio #viewEditor {
 .quick-template-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   padding: 6px 14px;
+  max-width: 100%;
   background: rgba(11, 14, 23, 0.95);
   border-top: 1px solid var(--border-subtle);
   border-bottom: 1px solid var(--border-subtle);
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow: hidden;
   z-index: 15;
 }
 
@@ -1603,9 +1653,10 @@ body.in-studio #viewEditor {
 .quick-template-chips-scroll {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 
 .quick-tpl-chip {
@@ -2342,12 +2393,19 @@ body.in-studio .app-header {
 }
 
 @media (min-width: 1120px) {
-  body.in-studio .app-header,
+  body.in-studio .app-header {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
   body.in-studio .app-header-left,
   body.in-studio .app-header-center,
   body.in-studio .app-header-right {
     flex-wrap: nowrap;
     gap: 4px;
+    min-width: 0;
+  }
+  body.in-studio #customRatioControls input[type="number"] {
+    width: 48px !important;
   }
   body.in-studio .app-header .btn-sm,
   body.in-studio .app-header .script-btn {

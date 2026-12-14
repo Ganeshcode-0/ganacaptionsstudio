@@ -339,6 +339,39 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     prompt_tpl_state = page.evaluate("() => ({ cnt: window.templateManager.customTemplates.length, cap: window.appStore.currentProject.captions[0] })")
     assert prompt_tpl_state["cnt"] >= 3 and prompt_tpl_state["cap"].get("hasGlow") is True and prompt_tpl_state["cap"].get("strokeWidth") == 0, f"Text-to-Template failed: {prompt_tpl_state}"
 
+    # Verify HUD toolbar sits above #previewFrame without overlapping, and fullscreen preserves 9:16 aspect ratio
+    hud_check = page.evaluate("""() => {
+      const hud = document.querySelector('.viewport-hud')?.getBoundingClientRect();
+      const frame = document.getElementById('previewFrame')?.getBoundingClientRect();
+      return { hudBottom: hud?.bottom ?? 0, frameTop: frame?.top ?? 0 };
+    }""")
+    assert hud_check["hudBottom"] <= hud_check["frameTop"] + 2, f"HUD overlaps previewFrame: {hud_check}"
+
+    page.click("#hudFullscreenBtn")
+    page.wait_for_function("() => Boolean(document.fullscreenElement) || document.getElementById('fixedPreviewStage')?.classList.contains('is-stage-fullscreen')", timeout=5000)
+    fs_ratio = page.evaluate("""() => {
+      const fsFrame = document.getElementById('previewFrame')?.getBoundingClientRect();
+      return fsFrame ? (fsFrame.width / Math.max(1, fsFrame.height)) : 0;
+    }""")
+    assert 0.50 <= fs_ratio <= 0.62, f"Fullscreen broke 9:16 ratio: {fs_ratio}"
+    page.evaluate("""() => {
+      if (document.fullscreenElement) return document.exitFullscreen();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    }""")
+    page.wait_for_function("() => !document.fullscreenElement && !document.getElementById('fixedPreviewStage')?.classList.contains('is-stage-fullscreen')", timeout=5000)
+
+    # Verify Gana Unsaid applies and stays inside 9:16 safe zone
+    unsaid_check = page.evaluate("""() => {
+      const tpl = window.templateManager?.getTemplateById?.('preset_gana_unsaid');
+      if (!tpl) return { ok: false, reason: 'missing preset_gana_unsaid' };
+      const cap = window.appStore.currentProject.captions[0];
+      if (cap) window.editorController.selectItem('caption', cap.id);
+      const btn = document.querySelector('[data-tpl-id="preset_gana_unsaid"]');
+      if (btn) btn.click();
+      return { ok: true, y: window.appStore.currentProject.captions[0]?.y, font: window.appStore.currentProject.captions[0]?.fontFamily };
+    }""")
+    assert unsaid_check.get("ok") and float(unsaid_check.get("y") or 99) <= 72, f"Gana Unsaid safe-zone check failed: {unsaid_check}"
+
     # 9. Test Burn-in (5s) & verify downloaded video with ffprobe + frame render
     page.evaluate("() => window.editorController.seek(0.2)")
     page.click("#testBurnIn5sBtn")

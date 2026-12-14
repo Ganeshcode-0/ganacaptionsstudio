@@ -3,7 +3,7 @@
    ========================================================================== */
 
 .editor-timeline-wrapper {
-  height: 262px;
+  height: 280px;
   min-height: 175px;
   max-height: 460px;
   background: #080a11;
@@ -226,11 +226,16 @@
   pointer-events: none;
 }
 
+.ruler-mark:first-child {
+  padding-left: 6px;
+}
+
 /* Track Lanes */
 .timeline-tracks {
   display: flex;
   flex-direction: column;
   position: relative;
+  padding-bottom: 14px;
 }
 
 .timeline-track-lane,

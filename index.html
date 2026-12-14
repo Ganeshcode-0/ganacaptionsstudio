@@ -654,7 +654,7 @@
 
             <details id="builtInTemplatesDisclosure" style="margin-top: 6px;">
               <summary style="cursor: pointer; font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); padding: 6px 4px;">🎨 Style Library (Creators, Desi, Social, Speakers, Retro)</summary>
-              <div class="template-filter-pills" id="templateFilterPills" style="display: flex; gap: 4px; overflow-x: auto; padding: 6px 0; margin-bottom: 8px; scrollbar-width: none;">
+              <div class="template-filter-pills" id="templateFilterPills" style="display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 0; margin-bottom: 8px;">
                 <button class="template-pill-btn active" data-filter="All">All</button>
                 <button class="template-pill-btn" data-filter="Creators">Creators</button>
                 <button class="template-pill-btn" data-filter="Desi">Desi</button>
@@ -1979,7 +1979,7 @@
           </div>
           <button type="button" class="btn btn-secondary btn-sm" id="openUploadTemplateLibraryBtn">Browse Template Library →</button>
         </div>
-        <div id="uploadTemplateLibraryDrawer" style="display:none; margin-top:10px; padding:10px; border-radius:10px; background:#0b0f19; border:1px solid rgba(56,189,248,0.28); max-height:220px; overflow-y:auto;">
+        <div id="uploadTemplateLibraryDrawer" style="display:none; margin-top:10px; padding:10px; border-radius:10px; background:#0b0f19; border:1px solid rgba(56,189,248,0.28);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
             <strong style="font-size:0.78rem; color:var(--accent-cyan);">Select from Template Library</strong>
             <button type="button" class="btn btn-ghost btn-sm" id="closeUploadTemplateLibraryBtn" style="padding:2px 8px; font-size:0.72rem;">Done</button>
@@ -2008,7 +2008,7 @@
 
         <div class="form-group">
           <label class="form-label">Caption Script Format</label>
-          <select id="uploadScriptSelect" class="form-select">
+          <select id="uploadScriptSelect" class="form-select" style="white-space: nowrap; text-overflow: ellipsis;">
             <option value="tenglish" id="uploadRomanizedOpt">Romanised Telugu (Tenglish)</option>
             <option value="original" selected>Telugu Native Script (తెలుగు)</option>
             <option value="mixed">Mixed Telugu + English</option>

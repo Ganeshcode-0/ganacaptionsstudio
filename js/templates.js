@@ -135,8 +135,8 @@ const CLEAN_DEFAULT_TEMPLATE = {
     textTransform: 'none',
     letterSpacing: '0em',
     lineHeight: 1.2,
-    maxWidthPct: 86,
-    y: 80,
+    maxWidthPct: 78,
+    y: 69,
     x: 50,
     opacity: 1
   }

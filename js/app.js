@@ -275,8 +275,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         card.className = 'upload-tpl-card';
         card.dataset.tplId = tpl.id;
         card.style.cssText = 'text-align:left; padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.03); cursor:pointer; color:#fff;';
+        const fallbackPreview = `<span style="font-family:${tpl.style?.fontFamily || 'Inter, sans-serif'}; color:${tpl.style?.color || '#ffffff'}; font-weight:${tpl.style?.fontWeight || 700}; text-shadow:0 1px 4px rgba(0,0,0,0.85);">Abc</span>`;
         card.innerHTML = `
-          <div style="min-height:28px; display:flex; align-items:center; justify-content:center; margin-bottom:5px; font-size:12px;">${tpl.previewHtml || tpl.name}</div>
+          <div style="min-height:28px; display:flex; align-items:center; justify-content:center; margin-bottom:5px; font-size:12px;">${tpl.previewHtml || fallbackPreview}</div>
           <div style="font-size:0.74rem; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${tpl.name}</div>
         `;
         card.addEventListener('click', () => {
@@ -357,8 +358,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       }, false);
 
       // Auto-apply user's pre-selected template across all caption layers
-      if (selectedTemplateId && window.templateManager?.applyTemplateToProject) {
-        window.templateManager.applyTemplateToProject(window.appStore.currentProject, selectedTemplateId);
+      const preSelectedTpl = selectedTemplateId ? window.templateManager?.getTemplateById?.(selectedTemplateId) : null;
+      if (preSelectedTpl) {
+        applyTemplateStyleToProject(preSelectedTpl, 'all');
       } else if (selectedTemplateId && window.editorController) {
         const tplCard = document.querySelector(`[data-tpl-id="${selectedTemplateId}"]`);
         if (tplCard) tplCard.click();
@@ -977,12 +979,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       Object.assign(targetItem, tpl.style);
       targetItem.templateId = tpl.id;
       targetItem.behindPerson = wantsDepthMask;
-      targetItem.maxWidthPct = Math.min(86, Math.max(40, Number(tpl.style?.maxWidthPct || targetItem.maxWidthPct || 84)));
-      targetItem.x = Math.min(84, Math.max(16, Number(tpl.style?.x ?? targetItem.x ?? 50)));
-      // Head/mouth-safe default: behind-person templates sit behind head/shoulders, standard templates sit below chin
+      const safeBounds = window.editorController?.getSafeZoneBoundsForRatio?.() || { minX: 16, maxX: 84, minY: 16, maxY: 71, defaultY: 69, maxWidthPct: 78 };
+      targetItem.maxWidthPct = Math.min(safeBounds.maxWidthPct || 86, Math.max(40, Number(tpl.style?.maxWidthPct || targetItem.maxWidthPct || 78)));
+      targetItem.x = Math.min(safeBounds.maxX ?? 84, Math.max(safeBounds.minX ?? 16, Number(tpl.style?.x ?? targetItem.x ?? 50)));
+      // Head/mouth-safe default: behind-person templates sit behind head/shoulders, standard templates sit in safe lower third
       targetItem.y = wantsDepthMask
-        ? Math.min(48, Math.max(18, Number(tpl.style?.y ?? 28)))
-        : Math.min(80, Math.max(66, Number(tpl.style?.y ?? 75)));
+        ? Math.min(48, Math.max(safeBounds.minY ?? 18, Number(tpl.style?.y ?? 28)))
+        : Math.min(safeBounds.maxY ?? 71, Math.max(60, Number(tpl.style?.y ?? safeBounds.defaultY ?? 69)));
       targetItem.text = preservedText;
       if (preservedTelugu !== undefined) targetItem.textTelugu = preservedTelugu;
       if (preservedEnglish !== undefined) targetItem.textEnglish = preservedEnglish;
@@ -1014,6 +1017,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     project.captions.forEach(c => applyToItemPreservingText(c));
     window.appStore.updateCurrentProject({ activeStylePresetId: tpl.id, captions: project.captions });
     window.editorController?.fitCaptionsToAspectSafeArea?.({ silent: true });
+    if (window.editorController && !window.editorController.getSelectedItem?.() && project.captions.length > 0) {
+      window.editorController.selectItem('caption', project.captions[0].id);
+    }
     window.editorController.renderedLayerSignature = null;
     window.editorController.renderCaptionOverlay();
     window.editorController.syncInspectorValues();
