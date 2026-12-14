@@ -3839,17 +3839,19 @@ class EditorController {
 
     const curr = { ...project.captions[idx] };
     const next = project.captions[idx + 1];
+    const origCurrText = curr.text;
 
+    curr.start = Number(Math.min(curr.start ?? 0, next.start ?? 0).toFixed(2));
     curr.end = Number(Math.max(curr.end || 0, next.end || 0).toFixed(2));
-    curr.text = [curr.text, next.text].filter(Boolean).join(' ').trim();
+    curr.text = [origCurrText, next.text].filter(Boolean).join(' ').trim();
     if (curr.textTelugu || next.textTelugu) {
-      curr.textTelugu = [curr.textTelugu || curr.text, next.textTelugu || next.text].filter(Boolean).join(' ').trim();
+      curr.textTelugu = [curr.textTelugu || origCurrText, next.textTelugu || next.text].filter(Boolean).join(' ').trim();
     }
     if (curr.textEnglish || next.textEnglish) {
-      curr.textEnglish = [curr.textEnglish || curr.text, next.textEnglish || next.text].filter(Boolean).join(' ').trim();
+      curr.textEnglish = [curr.textEnglish || origCurrText, next.textEnglish || next.text].filter(Boolean).join(' ').trim();
     }
     if (curr.textTenglish || next.textTenglish) {
-      curr.textTenglish = [curr.textTenglish || curr.text, next.textTenglish || next.text].filter(Boolean).join(' ').trim();
+      curr.textTenglish = [curr.textTenglish || origCurrText, next.textTenglish || next.text].filter(Boolean).join(' ').trim();
     }
     if (Array.isArray(curr.words) || Array.isArray(next.words)) {
       curr.words = [...(curr.words || []), ...(next.words || [])];

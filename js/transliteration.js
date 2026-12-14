@@ -114,6 +114,7 @@ const POPULAR_TENGLISH_PHRASES = {
   "ఉన్నారు": "unnaru",
   "ఫ్రెండ్స్": "friends",
   "సబ్‌స్క్రైబ్": "subscribe",
+  "సబ్స్క్రైబ్": "subscribe",
   "లైక్": "like",
   "షేర్": "share",
   "కామెంట్": "comment",
@@ -183,6 +184,48 @@ const POPULAR_TENGLISH_PHRASES = {
   "చేస్తున్నాను": "chestunnanu",
   "అందరికీ": "andariki",
   "అందరూ": "andaroo",
+  "కొత్త": "kotta",
+  "మొత్తం": "mottam",
+  "అంతా": "antaa",
+  "అవుతుంది": "avuthundi",
+  "ఉంటాయి": "untaayi",
+  "మాత్రమే": "maathrame",
+  "వచ్చింది": "vacchindi",
+  "వచ్చాను": "vacchaanu",
+  "ఎందుకు": "enduku",
+  "ఎక్కడ": "ekkada",
+  "ఎప్పుడు": "eppudu",
+  "ఎవరు": "evaru",
+  "ఏంటి": "enti",
+  "కానీ": "kaani",
+  "అయితే": "aithe",
+  "కూడా": "kooda",
+  "తెలుసు": "telusu",
+  "టైమ్": "time",
+  "ఫోన్": "phone",
+  "క్యాప్షన్": "caption",
+  "క్యాప్షన్స్": "captions",
+  "ఇంగ్లీష్": "English",
+  "స్టార్ట్": "start",
+  "యూట్యూబ్": "YouTube",
+  "ఇన్స్టాగ్రామ్": "Instagram",
+  "రీల్": "reel",
+  "రీల్స్": "reels",
+  "ఎడిట్": "edit",
+  "ఎడిటింగ్": "editing",
+  "అప్లోడ్": "upload",
+  "డౌన్లోడ్": "download",
+  "ఫ్రీ": "free",
+  "ప్రో": "pro",
+  "టెంప్లేట్": "template",
+  "టెంప్లేట్స్": "templates",
+  "ఆడియో": "audio",
+  "వాయిస్": "voice",
+  "కెమెరా": "camera",
+  "స్క్రీన్": "screen",
+  "షాట్": "shot",
+  "క్వాలిటీ": "quality",
+  "వీడియోలో": "video lo",
   "मैं": "main",
   "हूँ": "hoon",
   "हूं": "hoon",
@@ -413,10 +456,12 @@ class TransliterationEngine {
 
   _transliterateWithTable(token, table) {
     let output = '';
-    const len = token.length;
+    const cleanToken = String(token || '').replace(/[\u200B-\u200D\uFEFF]/g, '');
+    const len = cleanToken.length;
+    const NUKTA_MAP = { '\u0915': 'q', '\u0916': 'kh', '\u0917': 'gh', '\u091C': 'z', '\u0921': 'r', '\u0922': 'rh', '\u092B': 'f' };
     for (let i = 0; i < len; i++) {
-      const char = token[i];
-      const nextChar = i + 1 < len ? token[i + 1] : null;
+      let char = cleanToken[i];
+      let nextChar = i + 1 < len ? cleanToken[i + 1] : null;
       if (table.vowels[char]) {
         // Devanagari word-final long ई after another vowel reads as conversational 'i' (भाई -> bhai, मुंबई -> mumbai)
         if (char === '\u0908' && i === len - 1 && i > 0) {
@@ -427,14 +472,19 @@ class TransliterationEngine {
         continue;
       }
       if (table.consonants[char]) {
-        const cRoman = table.consonants[char];
+        let cRoman = table.consonants[char];
+        if (nextChar === '\u093C') {
+          cRoman = NUKTA_MAP[char] || cRoman;
+          i++;
+          nextChar = i + 1 < len ? cleanToken[i + 1] : null;
+        }
         if (nextChar === table.virama) {
           output += cRoman;
           i++;
         } else if (nextChar && table.matras[nextChar]) {
           // Contextual nasalization for Devanagari/Indic anusvara inside a word
           if (nextChar === '\u0902' || nextChar === '\u0901') {
-            const afterNasal = i + 2 < len ? token[i + 2] : null;
+            const afterNasal = i + 2 < len ? cleanToken[i + 2] : null;
             const nasal = afterNasal
               ? (this._isIndicLabial(afterNasal) ? 'm' : 'n')
               : (table === INDIC_SCRIPT_TABLES.devanagari ? 'n' : 'm');
@@ -446,7 +496,7 @@ class TransliterationEngine {
         } else {
           // Medial schwa syncope in Hindi/Devanagari when a simple CV syllable follows a bare C
           const nextIsConsonant = nextChar && Boolean(table.consonants[nextChar]);
-          const afterNext = i + 2 < len ? token[i + 2] : null;
+          const afterNext = i + 2 < len ? cleanToken[i + 2] : null;
           const nextHasVowelOrMatra = Boolean(afterNext && table.matras[afterNext] && afterNext !== table.virama);
           const prevEndedWithVowel = /[aeiou]$/.test(output);
           const shouldDropMedialSchwa = Boolean(
@@ -488,16 +538,17 @@ class TransliterationEngine {
   toTenglish(teluguText) {
     if (!teluguText) return '';
 
-    const activeTable = Object.values(INDIC_SCRIPT_TABLES).find(t => t.range.test(teluguText)) || null;
-    const words = teluguText.split(/(\s+|[.,!?;:])/);
+    const normalizedText = String(teluguText).replace(/[\u200B-\u200D\uFEFF]/g, '');
+    const words = normalizedText.split(/(\s+|[.,!?;:"'()\[\]{}“”‘’—\-])/);
     const resultWords = words.map(w => {
       const cleanW = w.trim();
       if (!cleanW) return w;
       if (POPULAR_TENGLISH_PHRASES[cleanW]) {
         return POPULAR_TENGLISH_PHRASES[cleanW];
       }
-      if (activeTable && activeTable.range.test(w)) {
-        return this._transliterateWithTable(w, activeTable);
+      const tokenTable = Object.values(INDIC_SCRIPT_TABLES).find(t => t.range.test(cleanW)) || null;
+      if (tokenTable) {
+        return this._transliterateWithTable(cleanW, tokenTable);
       }
       return this.transliterateTeluguToken(w);
     });
@@ -507,11 +558,13 @@ class TransliterationEngine {
 
   transliterateTeluguToken(token) {
     let output = '';
-    const len = token.length;
+    const cleanToken = String(token || '').replace(/[\u200B-\u200D\uFEFF]/g, '');
+    const len = cleanToken.length;
 
     for (let i = 0; i < len; i++) {
-      const char = token[i];
-      const nextChar = i + 1 < len ? token[i + 1] : null;
+      const char = cleanToken[i];
+      const prevChar = i > 0 ? cleanToken[i - 1] : null;
+      const nextChar = i + 1 < len ? cleanToken[i + 1] : null;
 
       // Independent Vowel
       if (TELUGU_VOWELS[char]) {
@@ -522,9 +575,35 @@ class TransliterationEngine {
       // Consonant
       if (TELUGU_CONSONANTS[char]) {
         let cRoman = TELUGU_CONSONANTS[char];
-        // Conversational word-initial త (తెలుగు -> telugu, తర్వాత -> tarvaatha) reads naturally as 't'
-        if (i === 0 && char === '\u0C24') {
+        // Conversational word-initial త and post-virama conjunct త (భక్తి, గుర్తు, నమస్తే, కొత్త) read as 't'
+        if (char === '\u0C24' && (i === 0 || prevChar === VIRAMA)) {
           cRoman = 't';
+        }
+        // Geminate త్త -> 'tt' (not 'thth')
+        if (char === '\u0C24' && nextChar === VIRAMA && i + 2 < len && cleanToken[i + 2] === '\u0C24') {
+          cRoman = 't';
+        }
+        // Geminate చ్చ -> 'cch' (first చ -> 'c' before చ్చ)
+        if (char === '\u0C1A' && nextChar === VIRAMA && i + 2 < len && cleanToken[i + 2] === '\u0C1A') {
+          cRoman = 'c';
+        }
+        // Conjunct జ్ఞ -> 'gny'
+        if (char === '\u0C1C' && nextChar === VIRAMA && i + 2 < len && cleanToken[i + 2] === '\u0C1E') {
+          output += 'gny';
+          i += 2;
+          const afterJna = i + 1 < len ? cleanToken[i + 1] : null;
+          if (afterJna && TELUGU_MATRAS[afterJna]) {
+            if (afterJna === '\u0C02') {
+              const afterSunna = i + 2 < len ? cleanToken[i + 2] : null;
+              output += 'a' + ((!afterSunna || this._isTeluguLabial(afterSunna)) ? 'm' : 'n');
+            } else {
+              output += TELUGU_MATRAS[afterJna];
+            }
+            i++;
+          } else {
+            output += 'a';
+          }
+          continue;
         }
 
         if (nextChar === VIRAMA) {
@@ -532,7 +611,7 @@ class TransliterationEngine {
           i++;
         } else if (nextChar && TELUGU_MATRAS[nextChar]) {
           if (nextChar === '\u0C02') {
-            const afterSunna = i + 2 < len ? token[i + 2] : null;
+            const afterSunna = i + 2 < len ? cleanToken[i + 2] : null;
             const nasal = (!afterSunna || this._isTeluguLabial(afterSunna)) ? 'm' : 'n';
             output += cRoman + 'a' + nasal;
           } else {
