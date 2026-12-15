@@ -19,13 +19,32 @@
   const KINETIC_DUAL_LAYER_PRESET_NAME = 'Kinetic Dual-Layer — Reference Match';
 
   const REFERENCE_PALETTE = Object.freeze({
-    CYAN: '#5DC3D9',
-    BLUE: '#4392A6',
-    PURPLE: '#873ED7',
-    PINK: '#DD64A1',
-    CORAL: '#F06543',
-    GOLD: '#F6B837',
-    MINT: '#39CFAF'
+    BLUE: '#66A4E4',
+    CYAN: '#66A4E4',
+    PINK: '#F76997',
+    PURPLE: '#9746C9',
+    MAGENTA: '#F06CF0',
+    YELLOW: '#F9C33C',
+    GOLD: '#F9C33C',
+    ORANGE: '#ED7B4A',
+    CORAL: '#ED7B4A',
+    TEAL: '#51B19C',
+    MINT: '#51B19C',
+    WHITE: '#F5F5F5',
+    RED: '#FF4D6D'
+  });
+
+  const KINETIC_ROLE_PRESETS = Object.freeze({
+    SUBTITLE_ITALIC: { fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif", fontWeight: '300', fontStyle: 'italic', color: '#F5F5F5', shadowColor: 'rgba(0,0,0,0.38)', shadowBlur: 10, shadowY: 4, strokeWidth: 0, behindPerson: false, animation: 'fade_up' },
+    KEYWORD_BLUE: { fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif", fontWeight: '900', fontStyle: 'normal', color: '#66A4E4', shadowColor: 'rgba(22,50,92,0.85)', shadowBlur: 10, shadowY: 4, strokeWidth: 0, behindPerson: true, animation: 'slide_up' },
+    KEYWORD_PINK: { fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif", fontWeight: '900', fontStyle: 'normal', color: '#F76997', shadowColor: 'rgba(92,16,48,0.85)', shadowBlur: 10, shadowY: 4, strokeWidth: 0, behindPerson: true, animation: 'pop_scale' },
+    KEYWORD_PURPLE: { fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif", fontWeight: '900', fontStyle: 'normal', color: '#F06CF0', textGradient: 'linear-gradient(135deg, #9746C9 0%, #F06CF0 100%)', shadowColor: 'rgba(56,18,89,0.85)', shadowBlur: 10, shadowY: 4, strokeWidth: 0, behindPerson: true, animation: 'gradient_reveal' },
+    KEYWORD_RED: { fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif", fontWeight: '900', fontStyle: 'normal', color: '#FF4D6D', shadowColor: 'rgba(84,12,28,0.85)', shadowBlur: 10, shadowY: 4, strokeWidth: 0, behindPerson: true, animation: 'pop_scale' },
+    KEYWORD_TEAL: { fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif", fontWeight: '800', fontStyle: 'normal', color: '#51B19C', shadowColor: 'rgba(12,48,40,0.85)', shadowBlur: 10, shadowY: 4, strokeWidth: 0, behindPerson: true, animation: 'slide_up' },
+    PRICE_YELLOW: { fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif", fontWeight: '900', fontStyle: 'normal', color: '#F9C33C', shadowColor: 'rgba(0,0,0,0.45)', shadowBlur: 12, shadowY: 5, strokeWidth: 0, behindPerson: true, animation: 'oversized_pop' },
+    PRICE_ORANGE: { fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif", fontWeight: '900', fontStyle: 'normal', color: '#ED7B4A', shadowColor: 'rgba(0,0,0,0.45)', shadowBlur: 12, shadowY: 5, strokeWidth: 0, behindPerson: true, animation: 'oversized_pop' },
+    PRICE_PINK: { fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif", fontWeight: '900', fontStyle: 'normal', color: '#F76997', shadowColor: 'rgba(92,16,48,0.85)', shadowBlur: 12, shadowY: 5, strokeWidth: 0, behindPerson: true, animation: 'oversized_pop' },
+    CTA_ORANGE: { fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif", fontWeight: '900', fontStyle: 'normal', color: '#ED7B4A', shadowColor: 'rgba(0,0,0,0.45)', shadowBlur: 10, shadowY: 4, strokeWidth: 0, behindPerson: true, animation: 'wipe_reveal' }
   });
 
   const KINETIC_DUAL_LAYER_REFERENCE_V1 = Object.freeze({
@@ -36,30 +55,30 @@
     supportingLayer: {
       trackId: 'C1',
       trackName: 'Supporting Speech',
-      fontFamily: "'Plus Jakarta Sans', 'Inter', 'Noto Sans Telugu', sans-serif",
+      fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif",
       fontWeight: '300',
       fontStyle: 'italic',
-      color: '#F2F0F0',
-      opacity: 0.94,
+      color: '#F5F5F5',
+      opacity: 0.96,
       baseSize1080: 42,
       previewFontSize: 28,
       textAlign: 'center',
       hasBackgroundBox: false,
       hasOutline: false,
       hasShadow: true,
-      shadowColor: 'rgba(0,0,0,0.68)',
+      shadowColor: 'rgba(0,0,0,0.38)',
       shadowBlur: 10,
-      shadowY: 2,
-      defaultY: 62,
+      shadowY: 4,
+      defaultY: 60,
       minY: 48,
-      maxY: 72,
-      animation: 'soft_fade',
+      maxY: 70,
+      animation: 'fade_up',
       exitAnimation: 'soft_fade'
     },
     emphasisLayer: {
       trackId: 'T1',
       trackName: 'Kinetic Emphasis',
-      fontFamily: "'Poppins', 'Montserrat', 'Noto Sans Telugu', sans-serif",
+      fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif",
       fontWeight: '900',
       fontStyle: 'normal',
       singleWordSize1080: 148,
@@ -73,22 +92,22 @@
       strokeColor: 'rgba(0,0,0,0)',
       strokeWidth: 0,
       hasShadow: true,
-      shadowColor: 'rgba(0,0,0,0.52)',
-      shadowBlur: 18,
+      shadowColor: 'rgba(22,50,92,0.72)',
+      shadowBlur: 10,
       shadowY: 4,
-      animations: ['pop_entrance', 'horizontal_reveal'],
+      animations: ['pop_scale', 'slide_up', 'slide_blur', 'gradient_reveal'],
       exitAnimation: 'soft_fade',
       defaultBehindPerson: true
     },
     calloutLayer: {
       trackId: 'T2',
       trackName: 'Special Callouts',
-      fontFamily: "'Poppins', 'Montserrat', 'Noto Sans Telugu', sans-serif",
+      fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif",
       fontWeight: '900',
       fontStyle: 'normal',
       displaySize1080: 172,
       kickerSize1080: 34,
-      kickerFontWeight: '700',
+      kickerFontWeight: '500',
       previewFontSize: 112,
       maxFrameWidthRatio: 0.88,
       maxLines: 2,
@@ -97,10 +116,10 @@
       strokeColor: 'rgba(0,0,0,0)',
       strokeWidth: 0,
       hasShadow: true,
-      shadowColor: 'rgba(0,0,0,0.56)',
-      shadowBlur: 22,
+      shadowColor: 'rgba(0,0,0,0.45)',
+      shadowBlur: 12,
       shadowY: 5,
-      animation: 'display_callout',
+      animation: 'oversized_pop',
       exitAnimation: 'soft_fade',
       defaultBehindPerson: true
     },
@@ -941,6 +960,17 @@
         ? 124
         : (tag.spanLength >= 2 ? 84 : 108);
 
+      const matchingShadow = tag.color === REFERENCE_PALETTE.BLUE
+        ? 'rgba(22,50,92,0.85)'
+        : tag.color === REFERENCE_PALETTE.PINK
+          ? 'rgba(92,16,48,0.85)'
+          : tag.color === REFERENCE_PALETTE.PURPLE
+            ? 'rgba(56,18,89,0.85)'
+            : baseLayerStyle.shadowColor;
+      const matchingGradient = tag.semanticCategory === 'concept_luxury'
+        ? 'linear-gradient(135deg, #9746C9 0%, #F06CF0 100%)'
+        : null;
+
       const overlayItem = {
         id: `kdl_${isCallout ? 'cal' : 'emp'}_${empCounter}`,
         type: 'text',
@@ -972,11 +1002,12 @@
         textAlign: 'center',
         lineHeight: 0.98,
         color: tag.color,
+        textGradient: matchingGradient,
         hasOutline: false,
         strokeColor: baseLayerStyle.strokeColor,
         strokeWidth: 0,
         hasShadow: true,
-        shadowColor: baseLayerStyle.shadowColor,
+        shadowColor: matchingShadow,
         shadowBlur: baseLayerStyle.shadowBlur,
         shadowY: baseLayerStyle.shadowY,
         hasBubble: false,
@@ -1120,6 +1151,7 @@
     KINETIC_DUAL_LAYER_PRESET_ID,
     KINETIC_DUAL_LAYER_PRESET_NAME,
     KINETIC_DUAL_LAYER_REFERENCE_V1,
+    KINETIC_ROLE_PRESETS,
     REFERENCE_PALETTE,
     fingerprintMediaSource,
     alignScriptToWordTimeline,

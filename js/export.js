@@ -656,10 +656,11 @@ class VideoExporter {
     let animScale = (caption.scale || 1.0);
     let animAlpha = 1.0;
 
-    const kineticEntDur = caption.animation === 'display_callout' ? 0.21
-      : caption.animation === 'pop_entrance' ? 0.195
-      : caption.animation === 'horizontal_reveal' ? 0.185
-      : caption.animation === 'soft_fade' ? 0.165
+    const kineticEntDur = (caption.animation === 'display_callout' || caption.animation === 'oversized_pop') ? 0.24
+      : (caption.animation === 'pop_entrance' || caption.animation === 'pop_scale') ? 0.22
+      : (caption.animation === 'horizontal_reveal' || caption.animation === 'slide_blur' || caption.animation === 'wipe_reveal') ? 0.22
+      : (caption.animation === 'slide_up' || caption.animation === 'gradient_reveal') ? 0.23
+      : (caption.animation === 'soft_fade' || caption.animation === 'fade_up') ? 0.20
       : 0.45;
     const entDur = kineticEntDur;
     const timeSinceStart = curTime - caption.start;
@@ -668,22 +669,26 @@ class VideoExporter {
       const easeOutCubic = 1 - Math.pow(1 - p, 3);
       const easeOvershoot = 1 + 2.70158 * Math.pow(p - 1, 3) + 1.70158 * Math.pow(p - 1, 2);
 
-      if (caption.animation === 'pop_entrance') {
+      if (caption.animation === 'pop_entrance' || caption.animation === 'pop_scale') {
         const sPop = p < 0.65
-          ? 0.85 + (0.23 * (p / 0.65))
+          ? 0.84 + (0.24 * (p / 0.65))
           : 1.08 - (0.08 * ((p - 0.65) / 0.35));
         animScale *= sPop;
         animAlpha = Math.min(1, p * 3.0);
-      } else if (caption.animation === 'display_callout') {
+      } else if (caption.animation === 'display_callout' || caption.animation === 'oversized_pop') {
         const sCal = p < 0.62
-          ? 0.78 + (0.32 * (p / 0.62))
+          ? 0.76 + (0.34 * (p / 0.62))
           : 1.10 - (0.10 * ((p - 0.62) / 0.38));
         animScale *= sCal;
         animAlpha = Math.min(1, p * 3.0);
-      } else if (caption.animation === 'horizontal_reveal') {
+      } else if (caption.animation === 'horizontal_reveal' || caption.animation === 'slide_blur' || caption.animation === 'wipe_reveal') {
         animOffsetX = -(1 - easeOutCubic) * 44 * scaleFactor;
         animAlpha = Math.min(1, p * 2.5);
-      } else if (caption.animation === 'soft_fade') {
+      } else if (caption.animation === 'slide_up' || caption.animation === 'gradient_reveal') {
+        animOffsetY = (1 - easeOutCubic) * 26 * scaleFactor;
+        animAlpha = Math.min(1, p * 2.5);
+      } else if (caption.animation === 'soft_fade' || caption.animation === 'fade_up') {
+        animOffsetY = (1 - easeOutCubic) * 8 * scaleFactor;
         animAlpha = easeOutCubic;
       } else if (caption.animation === 'ovpsr') {
         animOffsetY = (1 - easeOutCubic) * 55 * scaleFactor;

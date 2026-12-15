@@ -77,39 +77,57 @@ const GANA_MOTION = {
           d: 500
         };
       case 'pop_entrance':
+      case 'pop_scale':
         return {
           k: [
-            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.85)', offset: 0 },
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.84)', offset: 0 },
             { opacity: 1, transform: 'translate(-50%, -50%) scale(1.08)', offset: 0.65 },
             { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 1 }
           ],
           e: 'cubic-bezier(0.22, 1, 0.36, 1)',
-          d: 195
+          d: 220
         };
       case 'display_callout':
+      case 'oversized_pop':
         return {
           k: [
-            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.78)', offset: 0 },
+            { opacity: 0, transform: 'translate(-50%, -50%) scale(0.76)', offset: 0 },
             { opacity: 1, transform: 'translate(-50%, -50%) scale(1.1)', offset: 0.62 },
             { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 1 }
           ],
           e: 'cubic-bezier(0.22, 1, 0.36, 1)',
-          d: 215
+          d: 240
         };
       case 'horizontal_reveal':
+      case 'slide_blur':
+      case 'wipe_reveal':
         return {
           k: [
-            { opacity: 0, transform: 'translate(calc(-50% - 34px), -50%)', offset: 0 },
+            { opacity: 0, transform: 'translate(calc(-50% - 36px), -50%)', filter: 'blur(6px)', offset: 0 },
+            { opacity: 1, transform: 'translate(-50%, -50%)', filter: 'blur(0px)', offset: 1 }
+          ],
+          e: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          d: 220
+        };
+      case 'slide_up':
+      case 'gradient_reveal':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 22px))', offset: 0 },
             { opacity: 1, transform: 'translate(-50%, -50%)', offset: 1 }
           ],
           e: 'cubic-bezier(0.16, 1, 0.3, 1)',
-          d: 185
+          d: 230
         };
       case 'soft_fade':
+      case 'fade_up':
         return {
-          k: [{ opacity: 0 }, { opacity: 1 }],
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 8px))' },
+            { opacity: 1, transform: 'translate(-50%, -50%)' }
+          ],
           e: 'ease-out',
-          d: 165
+          d: 200
         };
       case 'fade':
         return { k: [{ opacity: 0 }, { opacity: 1 }], e: this.ease.c3, d: 420 };

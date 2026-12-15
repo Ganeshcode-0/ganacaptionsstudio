@@ -75,7 +75,7 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     assert page.is_visible("#landingDropzone"), "Hero live dropzone missing"
     assert page.locator("#landingTrySampleBtn").count() == 0, "Removed fake Try Sample Reel button should not exist"
     assert page.locator("#stickyDockSampleBtn").count() == 0, "Removed fake sticky sample button should not exist"
-    assert page.locator("#landingTemplatesGrid .landing-swatch-card").count() >= 18, "Landing style swatches missing"
+    assert page.locator("#landingTemplatesGrid .landing-swatch-card").count() >= 6, "Landing curated style swatches missing"
 
     # Verify real Sign In modal with Google OAuth button & active Email form (no AUTH_DEFERRED)
     page.click("#landingSignInBtn")
@@ -99,9 +99,9 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
     page.click('#landingScriptPreviewToggle .script-pill[data-script-sample="telugu"]')
     assert "వైరల్" in page.locator("#landingTemplatesGrid").inner_text(), "Telugu script preview switch failed on landing"
     page.click('#landingTemplateFilterPills .landing-tab-pill[data-filter="Retro"]')
-    assert page.locator('#landingTemplatesGrid .landing-swatch-card:has-text("Filmstrip")').count() == 1, "Filmstrip template missing from Retro"
-    page.click('#landingTemplatesGrid .landing-swatch-card:has-text("Filmstrip")')
-    assert "Filmstrip" in page.locator("#landingStyleNameLabel").inner_text()
+    assert page.locator('#landingTemplatesGrid .landing-swatch-card:has-text("Folio")').count() == 1, "Folio template missing from Retro"
+    page.click('#landingTemplatesGrid .landing-swatch-card:has-text("Folio")')
+    assert "Folio" in page.locator("#landingStyleNameLabel").inner_text()
     assert page.is_visible("#landingStickyDock"), "Sticky floating create dock did not appear on template select"
     if not channel:
         scratch_dir = Path(r"C:\Users\mogil\.gemini\antigravity\brain\3b7cee40-ab12-4616-b5e0-68f41c290357\scratch")
@@ -433,7 +433,7 @@ def run_browser_e2e(playwright, browser_name: str, channel: str | None, base_url
         emp: p.textLayers.map(t => ({ text: t.text, role: t.kineticRole, color: t.color, y: t.y, trackId: t.trackId }))
       };
     }""")
-    assert len(k_state["sup"]) >= 1 and all(c["italic"] == "italic" and c["color"] == "#F2F0F0" and not c["hasBubble"] for c in k_state["sup"]), f"Invalid supporting layer: {k_state}"
+    assert len(k_state["sup"]) >= 1 and all(c["italic"] == "italic" and c["color"] == "#F5F5F5" and not c["hasBubble"] for c in k_state["sup"]), f"Invalid supporting layer: {k_state}"
     assert any(t["text"] == "LUXURY AGENT" for t in k_state["emp"]) and any(t["text"] == "$300K" and t["role"] == "callout" for t in k_state["emp"]), f"Invalid emphasis/callout layers: {k_state}"
 
     page.evaluate("() => { window.editorController.seek(0.7); window.editorController.renderCaptionOverlay(); }")

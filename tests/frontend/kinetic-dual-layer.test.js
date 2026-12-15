@@ -80,8 +80,9 @@ test('Test 1 & 2: Different voice-overs & lengths keep consistent 3-layer identi
     resA.emphasisOverlays.map(e => e.text).join(' '),
     resB.emphasisOverlays.map(e => e.text).join(' ')
   );
-  assert.ok(resA.captions.every(c => c.fontStyle === 'italic' && c.color === '#F2F0F0' && c.hasBubble === false));
-  assert.ok(resB.captions.every(c => c.fontStyle === 'italic' && c.color === '#F2F0F0' && c.hasBubble === false));
+  assert.ok(resA.captions.every(c => c.fontStyle === 'italic' && c.color === '#F5F5F5' && c.hasBubble === false));
+  assert.ok(resB.captions.every(c => c.fontStyle === 'italic' && c.color === '#F5F5F5' && c.hasBubble === false));
+  assert.equal(Object.keys(KineticDualLayer.KINETIC_ROLE_PRESETS || {}).length, 10);
   assert.ok(resA.emphasisOverlays.some(e => e.kineticRole === 'callout' && e.text === '$300K'));
   assert.ok(resB.emphasisOverlays.length >= 1);
 
