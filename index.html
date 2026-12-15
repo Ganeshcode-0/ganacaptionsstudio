@@ -12,7 +12,7 @@
   <!-- Google Fonts for Telugu & Modern Creator Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Bebas+Neue&family=Caveat:wght@700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Montserrat:ital,wght@0,600;0,700;0,800;1,800&family=Noto+Sans+Telugu:wght@600;800&family=Noto+Serif+Telugu:wght@600;700&family=Oswald:wght@600;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,700;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Poppins:wght@600;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Bangers&family=Bebas+Neue&family=Caveat:wght@700&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Montserrat:ital,wght@0,600;0,700;0,800;1,800&family=Noto+Sans+Telugu:wght@600;800&family=Noto+Serif+Telugu:wght@600;700&family=Oswald:wght@600;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,700;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Poppins:wght@600;800;900&display=swap" rel="stylesheet">
 
   <!-- CSS Stylesheets -->
   <link rel="stylesheet" href="css/main.css">
@@ -534,8 +534,13 @@
                 </div>
 
                 <div class="form-group" style="margin-bottom: 10px;">
-                  <label class="form-label" style="font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 4px;">Optional Written Script or .SRT (for Forced Alignment)</label>
-                  <textarea id="autoCaptionScriptInput" class="form-textarea" rows="3" placeholder="Paste your exact spoken script or SRT here to preserve wording verbatim &amp; align to speech..." style="font-size: 0.74rem; min-height: 54px;"></textarea>
+                  <label class="form-label" style="font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 4px;">Reference Script / .SRT (Alignment &amp; Spelling Check)</label>
+                  <textarea id="autoCaptionScriptInput" class="form-textarea" rows="3" placeholder="Paste your exact English, Tenglish, or Telugu script here to check spelling mistakes &amp; align captions..." style="font-size: 0.74rem; min-height: 58px;"></textarea>
+                  <div style="display:flex; gap:6px; margin-top:6px;">
+                    <button type="button" id="btnCheckScriptSpelling" class="btn btn-secondary btn-sm" style="flex:1; font-size:0.72rem;">🔍 Check Spelling</button>
+                    <button type="button" id="btnApplyScriptFixes" class="btn btn-primary btn-sm" style="flex:1; font-size:0.72rem; display:none;">✨ Fix All Spelling</button>
+                  </div>
+                  <div id="scriptSpellCheckReport" style="display:none; margin-top:6px; padding:8px; border-radius:8px; background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.3); font-size:0.72rem; max-height:140px; overflow-y:auto;"></div>
                 </div>
 
                 <div class="form-group" style="margin-bottom: 8px;">

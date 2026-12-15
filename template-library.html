@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gana Captions Studio — Exact Clip Template Library</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Bebas+Neue&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500;1,800&family=Noto+Sans+Telugu:wght@500;700;800&family=Oswald:wght@700&family=Playfair+Display:ital,wght@1,600;1,700&family=Poppins:ital,wght@0,600;0,700;0,800;1,700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-pure: #030406;
+      --box-bg: #07080B;
+      --box-border: rgba(255, 255, 255, 0.12);
+      --accent-amber: #FF9F1C;
+      --accent-mint: #00E5B8;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg-pure);
+      color: #F4F6FA;
+      font-family: 'Inter', 'Noto Sans Telugu', sans-serif;
+    }
+
+    /* Reference 38449.jpg style rectangular dark template box */
+    .tpl-rect {
+      position: relative;
+      background: var(--box-bg);
+      border: 1px solid var(--box-border);
+      border-radius: 5px;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .tpl-rect:hover {
+      border-color: rgba(255, 255, 255, 0.38);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
+    }
+    .tpl-rect.active {
+      border-color: #FF9F1C;
+      box-shadow: 0 0 0 1px #FF9F1C, 0 10px 30px rgba(255, 159, 28, 0.22);
+    }
+
+    /* Four-point star sparkle SVG helper */
+    .sparkle-star {
+      position: absolute;
+      pointer-events: none;
+      filter: drop-shadow(0 0 5px #FFFFFF) drop-shadow(0 0 10px rgba(255,255,255,0.7));
+      animation: sparkleTwinkle var(--dur, 2.8s) ease-in-out infinite;
+    }
+    @keyframes sparkleTwinkle {
+      0%, 55% { opacity: 1; transform: scale(1) rotate(0deg); }
+      72% { opacity: 0.15; transform: scale(0.45) rotate(35deg); }
+      88%, 100% { opacity: 1; transform: scale(1.1) rotate(0deg); }
+    }
+
+    /* ==================== EXACT FRAME-VERIFIED MOTION CHOREOGRAPHIES ==================== */
+
+    /* CLIP 1: Sapphire Script Glow (inside of / Premiere / Pro + stars) */
+    @keyframes c1Top {
+      0%, 56% { opacity: 0.92; filter: blur(0px); transform: scale(1); }
+      68% { opacity: 0.25; filter: blur(8px); transform: scale(0.92); }
+      82%, 100% { opacity: 0.92; filter: blur(0px); transform: scale(1); }
+    }
+    @keyframes c1Script {
+      0%, 56% { opacity: 1; filter: blur(0px); transform: scale(1); }
+      72% { opacity: 0.15; filter: blur(7px); transform: scale(0.90) translateY(5px); }
+      88%, 100% { opacity: 1; filter: blur(0px); transform: scale(1); }
+    }
+    .k-c1-top { animation: c1Top var(--dur, 2.8s) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    .k-c1-script { animation: c1Script var(--dur, 2.8s) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+    /* CLIP 2: Molten Gold Sparkle (The Audio / Muffle / effect + stars) */
+    @keyframes c2Top {
+      0%, 52% { opacity: 1; filter: blur(0px); transform: translateY(0); }
+      66% { opacity: 0.15; filter: blur(6px); transform: translateY(4px); }
+      80%, 100% { opacity: 1; filter: blur(0px); transform: translateY(0); }
+    }
+    @keyframes c2Gold {
+      0%, 52% { opacity: 1; filter: blur(0px) drop-shadow(0 0 12px rgba(245,158,11,0.75)); transform: scale(1); }
+      70% { opacity: 0.12; filter: blur(7px); transform: scale(0.92); }
+      86%, 100% { opacity: 1; filter: blur(0px) drop-shadow(0 0 12px rgba(245,158,11,0.75)); transform: scale(1); }
+    }
+    @keyframes c2Effect {
+      0%, 62% { opacity: 1; transform: translateY(0); }
+      76% { opacity: 0.18; transform: translateY(6px); }
+      90%, 100% { opacity: 1; transform: translateY(0); }
+    }
+    .k-c2-top { animation: c2Top var(--dur, 3.0s) ease-out infinite; }
+    .k-c2-gold { animation: c2Gold var(--dur, 3.0s) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    .k-c2-eff { animation: c2Effect var(--dur, 3.0s) ease-out infinite; }
+
+    /* CLIP 3: Flame Dot Creator (here's how / you can. / Create) */
+    @keyframes c3Stack {
+      0%, 54% { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+      68% { opacity: 0.15; filter: blur(5px); transform: translateY(8px) scale(0.94); }
+      82% { opacity: 1; filter: blur(0); transform: translateY(-2px) scale(1.03); }
+      90%, 100% { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); }
+    }
+    @keyframes c3Cursive {
+      0%, 54% { opacity: 1; clip-path: inset(0 0 0 0); transform: translateY(0); }
+      72% { opacity: 0.2; clip-path: inset(0 75% 0 0); transform: translateY(5px); }
+      90%, 100% { opacity: 1; clip-path: inset(0 0 0 0); transform: translateY(0); }
+    }
+    .k-c3-stack { animation: c3Stack var(--dur, 2.7s) cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+    .k-c3-cursive { animation: c3Cursive var(--dur, 2.7s) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+    /* CLIP 4: Clean Word Drop (I wouldn't / even — crisp 2-step drop) */
+    @keyframes c4Drop1 {
+      0%, 58% { opacity: 1; transform: translateY(0); }
+      70% { opacity: 0.15; transform: translateY(10px); }
+      82%, 100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes c4Drop2 {
+      0%, 58% { opacity: 1; transform: translateY(0); }
+      76% { opacity: 0.1; transform: translateY(12px); }
+      88%, 100% { opacity: 1; transform: translateY(0); }
+    }
+    .k-c4-1 { animation: c4Drop1 var(--dur, 2.4s) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    .k-c4-2 { animation: c4Drop2 var(--dur, 2.4s) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+    /* CLIP 5: Asymmetric 3D Editorial (this / 3D text / effect — upward scroll push) */
+    @keyframes c5Push {
+      0%, 55% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+      68% { opacity: 0.15; transform: translateY(-18px) scale(0.95); filter: blur(4px); }
+      72% { opacity: 0.15; transform: translateY(20px) scale(0.94); filter: blur(4px); }
+      88%, 100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    }
+    .k-c5-push { animation: c5Push var(--dur, 2.9s) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+    /* CLIP 6: Electric Blue Hero (all done / automatically — blur-zoom snap + neon bloom) */
+    @keyframes c6Hero {
+      0%, 56% { opacity: 1; transform: scale(1); filter: blur(0); }
+      70% { opacity: 0.2; transform: scale(1.20); filter: blur(6px); }
+      84%, 100% { opacity: 1; transform: scale(1); filter: blur(0); }
+    }
+    @keyframes c6GlowPulse {
+      0%, 100% { text-shadow: 0 0 14px rgba(59,107,255,0.9), 0 0 30px rgba(59,107,255,0.55); }
+      50% { text-shadow: 0 0 22px rgba(96,142,255,1), 0 0 44px rgba(59,107,255,0.8); }
+    }
+    .k-c6-hero { animation: c6Hero var(--dur, 2.5s) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    .k-c6-glow { animation: c6GlowPulse 1.5s ease-in-out infinite; }
+
+    /* CLIP 7: Condensed Impact Block (for LOGO / design / inspiration — hard flush-left lock) */
+    @keyframes c7Slam {
+      0%, 58% { opacity: 1; transform: scale(1); }
+      70% { opacity: 0.15; transform: scale(1.22); }
+      80%, 100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes c7Sub {
+      0%, 58% { opacity: 1; transform: translateX(0); }
+      75% { opacity: 0.15; transform: translateX(-8px); }
+      86%, 100% { opacity: 1; transform: translateX(0); }
+    }
+    .k-c7-slam { animation: c7Slam var(--dur, 2.3s) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+    .k-c7-sub { animation: c7Sub var(--dur, 2.3s) ease-out infinite; }
+
+    /* CLIP 8: Neon Violet Type-Script (Premium typed letter-by-letter + white cursive Captions sweep) */
+    @keyframes c8Type {
+      0%, 56% { clip-path: inset(0 0 0 0); opacity: 1; }
+      68% { clip-path: inset(0 100% 0 0); opacity: 0.4; }
+      86%, 100% { clip-path: inset(0 0 0 0); opacity: 1; }
+    }
+    @keyframes c8Script {
+      0%, 56% { opacity: 1; clip-path: inset(0 0 0 0); transform: translateX(0); }
+      74% { opacity: 0.15; clip-path: inset(0 100% 0 0); transform: translateX(-6px); }
+      92%, 100% { opacity: 1; clip-path: inset(0 0 0 0); transform: translateX(0); }
+    }
+    .k-c8-type { animation: c8Type var(--dur, 2.6s) steps(12, end) infinite; }
+    .k-c8-script { animation: c8Script var(--dur, 2.6s) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+    /* CLIP 9: Kinetic Dual-Layer ($300K / My service is based on — 160ms directional blur-snap) */
+    @keyframes c9Snap {
+      0%, 60% { opacity: 1; filter: blur(0); transform: translateX(0) scale(1); }
+      72% { opacity: 0.2; filter: blur(8px); transform: translateX(-22px) scale(0.92); }
+      82% { opacity: 1; filter: blur(0); transform: translateX(3px) scale(1.07); }
+      90%, 100% { opacity: 1; filter: blur(0); transform: translateX(0) scale(1); }
+    }
+    .k-c9-snap { animation: c9Snap var(--dur, 2.4s) cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+    .motion-paused * { animation-play-state: paused !important; }
+  </style>
+</head>
+<body class="bg-[#030406] text-slate-100">
+
+  <!-- Slim Header -->
+  <header class="sticky top-0 z-40 bg-[#030406]/95 backdrop-blur border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 h-13 py-2 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-[#FF9F1C] to-[#FF3B5C] flex items-center justify-center font-black text-[#030406] text-xs">GC</div>
+        <div>
+          <h1 class="text-sm font-bold text-white leading-none">Gana Captions — Exact Clip Template Library</h1>
+          <p class="text-[11px] text-slate-400 mt-0.5">Frame-matched 1-to-1 from your 8 clips + Kinetic Dual-Layer · Pure caption focus</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnToggleMotion" type="button" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-semibold text-slate-200 hover:border-white/30 transition">⏸ Pause</button>
+        <button id="btnExportLibrary" type="button" class="px-3 py-1.5 rounded-lg bg-[#00E5B8] text-[#030406] font-bold text-xs hover:brightness-110 transition">Export Library JSON</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-4 space-y-5">
+
+    <!-- 1. RECTANGULAR TEMPLATE LIBRARY GRID FIRST (Exactly like 38449.jpg!) -->
+    <section class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 text-xs font-semibold overflow-x-auto">
+          <button type="button" data-cat="all" class="cat-btn px-3 py-1 rounded-md bg-white text-[#030406]">All Templates (9)</button>
+          <button type="button" data-cat="script" class="cat-btn px-3 py-1 rounded-md bg-white/5 text-slate-300 hover:bg-white/10">Calligraphy &amp; Glow</button>
+          <button type="button" data-cat="creator" class="cat-btn px-3 py-1 rounded-md bg-white/5 text-slate-300 hover:bg-white/10">Creator &amp; Editorial</button>
+          <button type="button" data-cat="impact" class="cat-btn px-3 py-1 rounded-md bg-white/5 text-slate-300 hover:bg-white/10">Clean &amp; Impact</button>
+        </div>
+        <span class="text-[11px] text-slate-500">Tap any box to customize text, speed &amp; export</span>
+      </div>
+
+      <!-- 3-Column Dark Rectangular Box Grid -->
+      <div id="libraryGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- 2. SELECTED TEMPLATE LIVE TESTER & EXACT SPEC INSPECTOR -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 bg-[#080A0F] border border-white/10 rounded-xl p-4">
+      <div class="lg:col-span-7 flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span id="stageClipTag" class="px-2 py-0.5 rounded bg-[#FF9F1C]/15 border border-[#FF9F1C]/40 text-[#FF9F1C] text-[10px] font-bold uppercase">Clip 1</span>
+            <h2 id="stageTitle" class="text-sm sm:text-base font-bold text-white">Sapphire Script Glow</h2>
+          </div>
+          <button id="btnReplayStage" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white">↻ Replay</button>
+        </div>
+
+        <div id="liveStage" class="w-full h-[220px] sm:h-[250px] rounded-lg bg-[#030406] border border-white/10 relative overflow-hidden flex items-center justify-center p-4">
+          <div id="liveStageInner" class="w-full h-full flex items-center justify-center"></div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 flex flex-col justify-between gap-3 bg-[#050609] border border-white/10 rounded-lg p-3.5">
+        <div class="space-y-2.5">
+          <div class="grid grid-cols-1 gap-2">
+            <div>
+              <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Line 1 (Top / Primary)</label>
+              <input id="inpL1" type="text" class="w-full rounded-lg bg-[#0E121B] border border-white/10 px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#FF9F1C]" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Line 2 (Hero / Script)</label>
+                <input id="inpL2" type="text" class="w-full rounded-lg bg-[#0E121B] border border-white/10 px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#FF9F1C]" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Line 3 (Bottom / Sub)</label>
+                <input id="inpL3" type="text" class="w-full rounded-lg bg-[#0E121B] border border-white/10 px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#FF9F1C]" />
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-400 mb-1"><span>Speed</span><span id="lblSpeed" class="text-white font-mono">1.0×</span></div>
+              <input id="rngSpeed" type="range" min="0.5" max="1.8" step="0.1" value="1.0" class="w-full accent-[#FF9F1C]" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-400 mb-1"><span>Scale</span><span id="lblScale" class="text-white font-mono">100%</span></div>
+              <input id="rngScale" type="range" min="75" max="130" step="5" value="100" class="w-full accent-[#FF9F1C]" />
+            </div>
+          </div>
+
+          <div class="rounded-lg bg-[#0B0E15] border border-white/10 p-2.5 space-y-1 text-[11px]">
+            <div class="flex justify-between gap-2"><span class="text-slate-400">Fonts</span><span id="specFont" class="text-white font-medium text-right">—</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-400">Colors</span><span id="specColor" class="text-white font-mono text-right">—</span></div>
+            <div class="flex justify-between gap-2"><span class="text-slate-400">Motion</span><span id="specMotion" class="text-[#00E5B8] font-medium text-right">—</span></div>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="btnCopyJson" type="button" class="flex-1 py-2 rounded-lg bg-[#FF9F1C] text-[#030406] font-bold text-xs hover:brightness-110 transition">Copy Template JSON</button>
+          <button id="btnResetTpl" type="button" class="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-semibold text-slate-300 hover:bg-white/10">Reset</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#141824] border border-[#00E5B8]/50 text-xs font-semibold text-white shadow-2xl"></div>
+
+  <script>
+    (function () {
+      const STAR_SVG = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M12 0L14.4 9.6L24 12L14.4 14.4L12 24L9.6 14.4L0 12L9.6 9.6L12 0Z"/></svg>`;
+
+      function esc(str) {
+        return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      // ==================== 9 FRAME-MATCHED CONSISTENT TEMPLATES ====================
+      const TEMPLATES = [
+        {
+          id: 'sapphire_script_glow',
+          clipRef: 'Clip 1 · VID_220041',
+          name: 'Sapphire Script Glow',
+          category: 'script',
+          l1: 'inside of',
+          l2: 'Premiere',
+          l3: 'Pro',
+          fonts: 'Montserrat Bold + Great Vibes Script',
+          colors: '#F5F7FA + #3B5BFF Indigo Glow',
+          motion: 'Soft Blur-In + Indigo Script Bloom + Sparkles',
+          baseDur: 2.8,
+          schema: {
+            line1: { font: 'Montserrat', weight: 700, color: '#F5F7FA', opacity: 0.9 },
+            line2: { font: 'Great Vibes', color: '#4B6BFF', glow: '0 0 18px #3B5BFF', overlap: true },
+            line3: { font: 'Great Vibes', color: '#FFFFFF', align: 'right', sparkles: true },
+            motion: 'blur_focus_script_bloom'
+          },
+          render(l1, l2, l3, big) {
+            const s1 = big ? '34px' : '21px';
+            const s2 = big ? '54px' : '34px';
+            const s3 = big ? '34px' : '21px';
+            const st = big ? 16 : 11;
+            return `
+              <div class="relative inline-flex flex-col items-center justify-center select-none leading-none">
+                <div class="k-c1-top" style="font-family:'Montserrat','Noto Sans Telugu',sans-serif;font-weight:700;font-size:${s1};letter-spacing:-0.02em;color:#F5F7FA;text-shadow:0 0 12px rgba(255,255,255,0.35),0 4px 14px rgba(0,0,0,0.9);">${esc(l1)}</div>
+                <div class="k-c1-script relative" style="margin-top:-0.42em;font-family:'Great Vibes','Alex Brush','Noto Sans Telugu',cursive;font-size:${s2};color:#4B6BFF;text-shadow:0 0 16px rgba(59,91,255,0.95),0 0 32px rgba(59,91,255,0.65),0 4px 12px rgba(0,0,0,0.95);">${esc(l2)}</div>
+                ${l3 ? `<div class="k-c1-script" style="margin-top:-0.36em;margin-left:1.9em;font-family:'Great Vibes','Noto Sans Telugu',cursive;font-size:${s3};color:#FFFFFF;text-shadow:0 0 12px rgba(255,255,255,0.7),0 3px 10px rgba(0,0,0,0.95);">${esc(l3)}</div>` : ''}
+                <span class="sparkle-star" style="top:18%;right:-10%;">${STAR_SVG(st)}</span>
+                <span class="sparkle-star" style="bottom:8%;left:-12%;animation-delay:0.35s;">${STAR_SVG(Math.round(st * 0.8))}</span>
+              </div>
+            `;
+          }
+        },
+        {
+          id: 'molten_gold_sparkle',
+          clipRef: 'Clip 2 · VID_215949',
+          name: 'Molten Gold Sparkle',
+          category: 'script',
+          l1: 'The Audio',
+          l2: 'Muffle',
+          l3: 'effect',
+          fonts: 'Inter Bold + Great Vibes Gold Script',
+          colors: '#FFFFFF + #FCD34D→#EA580C Gold',
+          motion: 'Deblur Rise + Molten Gold Bloom + Stars',
+          baseDur: 3.0,
+          schema: {
+            line1: { font: 'Inter', weight: 700, color: '#FFFFFF' },
+            line2: { font: 'Great Vibes', gradient: ['#FEF08A', '#F59E0B', '#EA580C'], glow: 'rgba(245,158,11,0.75)', sparkles: true },
+            line3: { font: 'Inter', weight: 700, color: '#FFFFFF', tuckedBelow: true },
+            motion: 'noir_gold_deblur_sparkle'
+          },
+          render(l1, l2, l3, big) {
+            const s1 = big ? '38px' : '23px';
+            const s2 = big ? '58px' : '36px';
+            const s3 = big ? '24px' : '15px';
+            const st = big ? 16 : 11;
+            return `
+              <div class="relative inline-flex flex-col items-center justify-center select-none leading-none">
+                <div class="k-c2-top" style="font-family:'Inter','Noto Sans Telugu',sans-serif;font-weight:700;font-size:${s1};letter-spacing:-0.02em;color:#FFFFFF;text-shadow:0 4px 16px rgba(0,0,0,0.95);">${esc(l1)}</div>
+                <div class="k-c2-gold" style="margin-top:-0.34em;font-family:'Great Vibes','Noto Sans Telugu',cursive;font-size:${s2};background:linear-gradient(180deg,#FEF08A 10%,#F59E0B 55%,#EA580C 100%);-webkit-background-clip:text;background-clip:text;color:transparent;padding:0 6px;">${esc(l2)}</div>
+                ${l3 ? `<div class="k-c2-eff" style="margin-top:-0.65em;font-family:'Inter','Noto Sans Telugu',sans-serif;font-weight:700;font-size:${s3};color:#FFFFFF;text-shadow:0 3px 12px rgba(0,0,0,0.95);position:relative;z-index:2;">${esc(l3)}</div>` : ''}
+                <span class="sparkle-star" style="top:32%;left:4%;">${STAR_SVG(st)}</span>
+                <span class="sparkle-star" style="bottom:6%;right:-6%;animation-delay:0.3s;">${STAR_SVG(Math.round(st * 0.85))}</span>
+              </div>
+            `;
+          }
+        },
+        {
+          id: 'flame_dot_creator',
+          clipRef: 'Clip 3 · VID_215859',
+          name: 'Flame Dot Creator',
+          category: 'creator',
+          l1: "here's how",
+          l2: 'you can',
+          l3: 'Create',
+          fonts: 'Poppins ExtraBold + Dancing Script',
+          colors: '#FFFFFF + #FF6B1A Flame + Dot',
+          motion: 'Tight Stack Pop + Orange Dot + Cursive Sweep',
+          baseDur: 2.7,
+          schema: {
+            line1: { font: 'Poppins', weight: 800, color: '#FFFFFF', sizeRatio: 0.72 },
+            line2: { font: 'Poppins', weight: 800, color: '#FFFFFF', accentPeriod: '#FF6B1A' },
+            line3: { font: 'Dancing Script', weight: 700, color: '#FF6B1A', overlap: true },
+            motion: 'creator_pop_blur_out'
+          },
+          render(l1, l2, l3, big) {
+            const s1 = big ? '26px' : '16px';
+            const s2 = big ? '38px' : '24px';
+            const s3 = big ? '42px' : '27px';
+            return `
+              <div class="inline-flex flex-col items-center justify-center text-center select-none leading-[0.86]">
+                <div class="k-c3-stack" style="font-family:'Poppins','Noto Sans Telugu',sans-serif;font-weight:800;font-size:${s1};letter-spacing:-0.03em;color:#FFFFFF;text-shadow:0 3px 12px rgba(0,0,0,0.9);">${esc(l1)}</div>
+                <div class="k-c3-stack" style="font-family:'Poppins','Noto Sans Telugu',sans-serif;font-weight:800;font-size:${s2};letter-spacing:-0.03em;color:#FFFFFF;text-shadow:0 4px 16px rgba(0,0,0,0.95);">${esc(l2)}<span style="color:#FF6B1A;">.</span></div>
+                ${l3 ? `<div class="k-c3-cursive" style="margin-top:-0.28em;font-family:'Dancing Script','Noto Sans Telugu',cursive;font-weight:700;font-size:${s3};color:#FF6B1A;text-shadow:0 0 14px rgba(255,107,26,0.5),0 4px 12px rgba(0,0,0,0.95);">${esc(l3)}</div>` : ''}
+              </div>
+            `;
+          }
+        },
+        {
+          id: 'clean_word_drop',
+          clipRef: 'Clip 4 · VID_215821',
+          name: 'Clean Word Drop',
+          category: 'impact',
+          l1: "I wouldn't",
+          l2: 'even',
+          l3: '',
+          fonts: 'Poppins ExtraBold (Pure Minimal)',
+          colors: '#FFFFFF Pure Crisp + Soft Shadow',
+          motion: '2-Beat Rapid Word Drop',
+          baseDur: 2.4,
+          schema: {
+            font: 'Poppins', weight: 800, color: '#FFFFFF', lineHeight: 0.94,
+            shadow: '0 4px 18px rgba(0,0,0,0.65)', motion: 'rapid_word_drop'
+          },
+          render(l1, l2, l3, big) {
+            const s = big ? '38px' : '24px';
+            return `
+              <div class="inline-flex flex-col items-center justify-center text-center select-none leading-[0.95]">
+                <div class="k-c4-1" style="font-family:'Poppins','Noto Sans Telugu',sans-serif;font-weight:800;font-size:${s};letter-spacing:-0.03em;color:#FFFFFF;text-shadow:0 4px 16px rgba(0,0,0,0.85);">${esc(l1)}</div>
+                ${l2 ? `<div class="k-c4-2" style="font-family:'Poppins','Noto Sans Telugu',sans-serif;font-weight:800;font-size:${s};letter-spacing:-0.03em;color:#FFFFFF;text-shadow:0 4px 16px rgba(0,0,0,0.85);">${esc(l2)}</div>` : ''}
+                ${l3 ? `<div class="k-c4-2" style="font-family:'Poppins','Noto Sans Telugu',sans-serif;font-weight:800;font-size:${s};letter-spacing:-0.03em;color:#FFFFFF;">${esc(l3)}</div>` : ''}
+              </div>
+            `;
+          }
+        },
+        {
+          id: 'asymmetric_3d_editorial',
+          clipRef: 'Clip 5 · VID_215744',
+          name: 'Asymmetric 3D Editorial',
+          category: 'creator',
+          l1: 'this',
+          l2: '3D text',
+          l3: 'effect',
+          fonts: 'Playfair Italic + Montserrat Black',
+          colors: '#FFFFFF + #FF951C Warm Orange',
+          motion: 'Vertical Kinetic Scroll Push',
+          baseDur: 2.9,
+          schema: {
+            line1: { font: 'Playfair Display', italic: true, color: '#FFFFFF', align: 'left' },
+            line2: { font: 'Montserrat', weight: 900, color: '#FF951C', align: 'center' },
+            line3: { font: 'Montserrat', weight: 900, color: '#FFFFFF', align: 'right' },
+            motion: 'vertical_scroll_push'
+          },
+          render(l1, l2, l3, big) {
+            const s1 = big ? '40px' : '25px';
+            const s2 = big ? '38px' : '24px';
+            const s3 = big ? '34px' : '21px';
+            return `
+              <div class="k-c5-push inline-flex flex-col select-none leading-[0.86]" style="min-width:${big ? '230px' : '150px'};">
+                <div style="align-self:flex-start;font-family:'Playfair Display','Noto Sans Telugu',serif;font-style:italic;font-weight:600;font-size:${s1};color:#FFFFFF;text-shadow:0 4px 14px rgba(0,0,0,0.9);margin-bottom:-0.14em;">${esc(l1)}</div>
+                <div style="align-self:center;font-family:'Montserrat','Noto Sans Telugu',sans-serif;font-weight:900;font-size:${s2};letter-spacing:-0.03em;color:#FF951C;text-shadow:0 5px 18px rgba(0,0,0,0.95);">${esc(l2)}</div>
+                ${l3 ? `<div style="align-self:flex-end;font-family:'Montserrat','Noto Sans Telugu',sans-serif;font-weight:900;font-size:${s3};letter-spacing:-0.03em;color:#FFFFFF;text-shadow:0 4px 14px rgba(0,0,0,0.95);margin-top:-0.08em;">${esc(l3)}</div>` : ''}
+              </div>
+            `;
+          }
+        },
+        {
+          id: 'electric_blue_hero',
+          clipRef: 'Clip 6 · VID_215657',
+          name: 'Electric Blue Hero',
+          category: 'script',
+          l1: 'all done',
+          l2: 'automatically',
+          l3: '',
+          fonts: 'Inter Regular + Inter Black',
+          colors: '#FFFFFF Thin + #3D6BFF Cobalt Glow',
+          motion: 'Blur-Zoom Hero Snap + Neon Bloom',
+          baseDur: 2.5,
+          schema: {
+            line1: { font: 'Inter', weight: 500, color: '#E5E7EB' },
+            line2: { font: 'Inter', weight: 900, color: '#4B7BFF', glow: '0 0 24px #3D6BFF' },
+            motion: 'blur_zoom_cobalt_bloom'
+          },
+          render(l1, l2, l3, big) {
+            const s1 = big ? '20px' : '13px';
+            const s2 = big ? '38px' : '23px';
+            return `
+              <div class="k-c6-hero inline-flex flex-col items-center justify-center text-center select-none leading-[0.95] px-2">
+                <div style="font-family:'Inter','Noto Sans Telugu',sans-serif;font-weight:500;font-size:${s1};color:#F3F4F6;letter-spacing:-0.01em;">${esc(l1)}</div>
+                <div class="k-c6-glow" style="font-family:'Inter','Noto Sans Telugu',sans-serif;font-weight:900;font-size:${s2};letter-spacing:-0.03em;color:#4F7DFF;">${esc(l2)}</div>
+                ${l3 ? `<div style="font-family:'Inter','Noto Sans Telugu',sans-serif;font-weight:500;font-size:${s1};color:#E5E7EB;">${esc(l3)}</div>` : ''}
+              </div>
+            `;
+          }
+        },
+        {
+          id: 'condensed_impact_block',
+          clipRef: 'Clip 7 · VID_215452',
+          name: 'Condensed Impact Block',
+          category: 'impact',
+          l1: 'for',
+          l2: 'LOGO',
+          l3: 'design inspiration',
+          fonts: 'Bebas Neue / Oswald + Inter Bold',
+          colors: '#FFFFFF Flush-Left Editorial Stack',
+          motion: '140ms Hard Scale Slam + Flush Lock',
+          baseDur: 2.3,
+          schema: {
+            prefix: { font: 'Inter', weight: 700, color: '#FFFFFF' },
+            hero: { font: 'Oswald', weight: 700, uppercase: true, color: '#FFFFFF', lineHeight: 0.82 },
+            sub: { font: 'Inter', weight: 700, color: '#FFFFFF', align: 'left' },
+            motion: 'hard_impact_slam'
+          },
+          render(l1, l2, l3, big) {
+            const sPre = big ? '22px' : '14px';
+            const sHero = big ? '60px' : '38px';
+            const sSub = big ? '21px' : '13px';
+            return `
+              <div class="inline-flex flex-col items-start justify-center select-none leading-[0.84]">
+                <div class="flex items-baseline gap-1.5">
+                  ${l1 ? `<span class="k-c7-sub" style="font-family:'Inter','Noto Sans Telugu',sans-serif;font-weight:700;font-size:${sPre};color:#FFFFFF;">${esc(l1)}</span>` : ''}
+                  <span class="k-c7-slam" style="font-family:'Oswald','Bebas Neue','Noto Sans Telugu',sans-serif;font-weight:700;text-transform:uppercase;font-size:${sHero};letter-spacing:-0.01em;color:#FFFFFF;text-shadow:0 5px 18px rgba(0,0,0,0.95);">${esc(l2)}</span>
+                </div>
+                ${l3 ? `<div class="k-c7-sub" style="font-family:'Inter','Noto Sans Telugu',sans-serif;font-weight:700;font-size:${sSub};letter-spacing:-0.02em;color:#FFFFFF;margin-top:3px;text-shadow:0 3px 12px rgba(0,0,0,0.9);">${esc(l3)}</div>` : ''}
+              </div>
+            `;
+          }
+        },
+        {
+          id: 'neon_violet_typescript',
+          clipRef: 'Clip 8 · VID_215412',
+          name: 'Neon Violet Type-Script',
+          category: 'script',
+          l1: 'Premium',
+          l2: 'Captions',
+          l3: '',
+          fonts: 'Montserrat ExtraBold + Alex Brush',
+          colors: '#A855F7 Violet Glow + #FFFFFF Cursive',
+          motion: 'Letter-by-Letter Type + Script Sweep',
+          baseDur: 2.6,
+          schema: {
+            line1: { font: 'Montserrat', weight: 800, color: '#A855F7', glow: '0 0 24px rgba(168,85,247,0.95)', typeReveal: true },
+            line2: { font: 'Alex Brush', color: '#FFFFFF', overlapBottomRight: true },
+            motion: 'violet_type_script_sweep'
+          },
+          render(l1, l2, l3, big) {
+            const s1 = big ? '44px' : '27px';
+            const s2 = big ? '36px' : '22px';
+            return `
+              <div class="relative inline-flex flex-col items-center justify-center select-none leading-none">
+                <div class="k-c8-type" style="font-family:'Montserrat','Noto Sans Telugu',sans-serif;font-weight:800;font-size:${s1};letter-spacing:-0.02em;color:#A855F7;text-shadow:0 0 18px rgba(168,85,247,0.98),0 0 38px rgba(147,51,234,0.7);">${esc(l1)}</div>
+                ${l2 ? `<div class="k-c8-script" style="margin-top:-0.36em;margin-left:1.55em;font-family:'Alex Brush','Great Vibes','Noto Sans Telugu',cursive;font-size:${s2};color:#FFFFFF;text-shadow:0 0 10px rgba(255,255,255,0.6),0 3px 12px rgba(0,0,0,0.95);">${esc(l2)}</div>` : ''}
+              </div>
+            `;
+          }
+        },
+        {
+          id: 'kinetic_dual_layer',
+          clipRef: 'Flagship · Luxury Reference',
+          name: 'Kinetic Dual-Layer',
+          category: 'impact',
+          l1: '$300K',
+          l2: 'My service is based on',
+          l3: '',
+          fonts: 'Montserrat Black + Light Italic',
+          colors: '#FF6293 Punch + #F5F5F5 Italic',
+          motion: '160ms Directional Blur-Snap (107%)',
+          baseDur: 2.4,
+          schema: {
+            punch: { font: 'Montserrat', weight: 900, color: '#FF6293', entryMs: 160, overshoot: 1.07 },
+            subtitle: { font: 'Montserrat', weight: 300, italic: true, color: '#F5F5F5' },
+            motion: 'directional_blur_snap_160ms'
+          },
+          render(l1, l2, l3, big) {
+            const s1 = big ? '54px' : '32px';
+            const s2 = big ? '18px' : '11px';
+            return `
+              <div class="inline-flex flex-col items-center justify-center text-center select-none leading-tight">
+                <div class="k-c9-snap" style="font-family:'Montserrat','Noto Sans Telugu',sans-serif;font-weight:900;font-size:${s1};letter-spacing:-0.03em;color:#FF6293;text-shadow:0 6px 18px rgba(0,0,0,0.9);">${esc(l1)}</div>
+                ${l2 ? `<div style="font-family:'Montserrat','Noto Sans Telugu',sans-serif;font-weight:300;font-style:italic;font-size:${s2};color:#F5F5F5;margin-top:4px;text-shadow:0 2px 8px rgba(0,0,0,0.95);">${esc(l2)}</div>` : ''}
+              </div>
+            `;
+          }
+        }
+      ];
+
+      let activeId = TEMPLATES[0].id;
+      let activeCat = 'all';
+      let paused = false;
+      let speedMult = 1.0;
+      let scalePct = 100;
+      let customMap = {};
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+      }
+
+      function getTpl(id) { return TEMPLATES.find(t => t.id === id) || TEMPLATES[0]; }
+      function getLines(t) { return customMap[t.id] || { l1: t.l1, l2: t.l2, l3: t.l3 }; }
+
+      function renderLibraryGrid() {
+        const grid = document.getElementById('libraryGrid');
+        const list = activeCat === 'all' ? TEMPLATES : TEMPLATES.filter(t => t.category === activeCat);
+        grid.innerHTML = list.map(t => {
+          const isAct = t.id === activeId;
+          const dur = (t.baseDur / speedMult).toFixed(2) + 's';
+          return `
+            <div class="flex flex-col gap-1.5">
+              <div class="tpl-rect ${isAct ? 'active' : ''}" data-pick="${t.id}" style="--dur:${dur};">
+                ${t.render(t.l1, t.l2, t.l3, false)}
+              </div>
+              <div class="flex items-center justify-between px-0.5">
+                <span class="text-xs font-semibold ${isAct ? 'text-[#FF9F1C]' : 'text-slate-200'}">${esc(t.name)}</span>
+                <span class="text-[10px] text-slate-500 font-mono">${esc(t.clipRef.split('·')[0].trim())}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('[data-pick]').forEach(el => {
+          el.addEventListener('click', () => selectTemplate(el.getAttribute('data-pick')));
+        });
+      }
+
+      function renderLiveStage(replay = false) {
+        const t = getTpl(activeId);
+        const { l1, l2, l3 } = getLines(t);
+        document.getElementById('stageClipTag').textContent = t.clipRef;
+        document.getElementById('stageTitle').textContent = t.name;
+        document.getElementById('specFont').textContent = t.fonts;
+        document.getElementById('specColor').textContent = t.colors;
+        document.getElementById('specMotion').textContent = t.motion;
+
+        const inner = document.getElementById('liveStageInner');
+        inner.style.setProperty('--dur', (t.baseDur / speedMult).toFixed(2) + 's');
+        inner.style.transform = `scale(${scalePct / 100})`;
+        if (replay) {
+          inner.innerHTML = '';
+          void inner.offsetWidth;
+        }
+        inner.innerHTML = t.render(l1, l2, l3, true);
+      }
+
+      function selectTemplate(id) {
+        activeId = id;
+        const t = getTpl(id);
+        const { l1, l2, l3 } = getLines(t);
+        document.getElementById('inpL1').value = l1;
+        document.getElementById('inpL2').value = l2;
+        document.getElementById('inpL3').value = l3;
+        renderLibraryGrid();
+        renderLiveStage(true);
+      }
+
+      // Events
+      ['inpL1', 'inpL2', 'inpL3'].forEach((id, idx) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          const t = getTpl(activeId);
+          const cur = Object.assign({}, getLines(t));
+          cur['l' + (idx + 1)] = e.target.value;
+          customMap[t.id] = cur;
+          renderLiveStage(false);
+        });
+      });
+
+      document.getElementById('btnResetTpl').addEventListener('click', () => {
+        delete customMap[activeId];
+        selectTemplate(activeId);
+      });
+      document.getElementById('btnReplayStage').addEventListener('click', () => renderLiveStage(true));
+
+      document.getElementById('rngSpeed').addEventListener('input', (e) => {
+        speedMult = Number(e.target.value);
+        document.getElementById('lblSpeed').textContent = speedMult.toFixed(1) + '×';
+        renderLiveStage(true);
+        renderLibraryGrid();
+      });
+      document.getElementById('rngScale').addEventListener('input', (e) => {
+        scalePct = Number(e.target.value);
+        document.getElementById('lblScale').textContent = scalePct + '%';
+        renderLiveStage(false);
+      });
+
+      document.getElementById('btnToggleMotion').addEventListener('click', () => {
+        paused = !paused;
+        document.body.classList.toggle('motion-paused', paused);
+        document.getElementById('btnToggleMotion').textContent = paused ? '▶ Play' : '⏸ Pause';
+      });
+
+      document.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeCat = btn.getAttribute('data-cat');
+          document.querySelectorAll('.cat-btn').forEach(b => {
+            const act = b.getAttribute('data-cat') === activeCat;
+            b.className = 'cat-btn px-3 py-1 rounded-md ' + (act ? 'bg-white text-[#030406]' : 'bg-white/5 text-slate-300 hover:bg-white/10');
+          });
+          renderLibraryGrid();
+        });
+      });
+
+      function copySafe(txt) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).catch(() => fallbackCopy(txt));
+        } else fallbackCopy(txt);
+      }
+      function fallbackCopy(txt) {
+        const ta = document.createElement('textarea');
+        ta.value = txt; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        ta.remove();
+      }
+
+      document.getElementById('btnCopyJson').addEventListener('click', () => {
+        const t = getTpl(activeId);
+        copySafe(JSON.stringify({ id: t.id, name: t.name, clipRef: t.clipRef, spec: t.schema }, null, 2));
+        showToast(`Copied "${t.name}" JSON`);
+      });
+
+      document.getElementById('btnExportLibrary').addEventListener('click', () => {
+        const payload = JSON.stringify({
+          library: 'Gana Captions Studio — Frame-Matched Templates',
+          templates: TEMPLATES.map(t => ({ id: t.id, name: t.name, clipRef: t.clipRef, category: t.category, spec: t.schema }))
+        }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'gana-exact-clip-templates.json'; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Exported all 9 exact templates (.JSON)');
+      });
+
+      selectTemplate(TEMPLATES[0].id);
+    })();
+  </script>
+</body>
+</html>

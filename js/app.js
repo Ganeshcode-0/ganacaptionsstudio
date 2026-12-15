@@ -2374,6 +2374,118 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (e) {}
   });
 
+  // Reference Script Spelling Checker (English, Tenglish, Telugu & Indic scripts)
+  (function initScriptSpellChecker() {
+    const checkBtn = document.getElementById('btnCheckScriptSpelling');
+    const fixBtn = document.getElementById('btnApplyScriptFixes');
+    const reportEl = document.getElementById('scriptSpellCheckReport');
+    const scriptInput = document.getElementById('autoCaptionScriptInput');
+    if (!checkBtn || !scriptInput || !reportEl) return;
+
+    let pendingFixes = [];
+    const normalizeWord = (w) => String(w || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+    const levenshtein = (a, b) => {
+      if (a === b) return 0;
+      if (!a.length) return b.length;
+      if (!b.length) return a.length;
+      const dp = Array.from({ length: a.length + 1 }, (_, i) => i);
+      for (let j = 1; j <= b.length; j++) {
+        let prev = dp[0];
+        dp[0] = j;
+        for (let i = 1; i <= a.length; i++) {
+          const tmp = dp[i];
+          dp[i] = Math.min(dp[i] + 1, dp[i - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+          prev = tmp;
+        }
+      }
+      return dp[a.length];
+    };
+
+    checkBtn.addEventListener('click', () => {
+      const refText = scriptInput.value.trim();
+      const project = window.appStore?.currentProject;
+      const captions = project?.captions || [];
+      if (!refText) {
+        window.showToast?.('Paste your reference script first to check spelling.', 'warning');
+        return;
+      }
+      if (!captions.length) {
+        window.showToast?.('Generate or add captions first before running spell check.', 'warning');
+        return;
+      }
+      const refTokens = refText.split(/\s+/).filter(Boolean);
+      const refNorms = refTokens.map(normalizeWord);
+      pendingFixes = [];
+      let refCursor = 0;
+
+      captions.forEach((cap) => {
+        const words = String(cap.text || '').split(/\s+/).filter(Boolean);
+        const fixedWords = words.map((w) => {
+          const nw = normalizeWord(w);
+          if (!nw) return w;
+          const searchEnd = Math.min(refTokens.length, refCursor + 12);
+          let bestIdx = -1;
+          let bestDist = Infinity;
+          for (let i = Math.max(0, refCursor - 2); i < searchEnd; i++) {
+            const rn = refNorms[i];
+            if (!rn) continue;
+            const d = levenshtein(nw, rn);
+            if (d < bestDist) {
+              bestDist = d;
+              bestIdx = i;
+              if (d === 0) break;
+            }
+          }
+          const maxAllowed = Math.max(1, Math.floor(nw.length * 0.4));
+          if (bestIdx !== -1 && bestDist > 0 && bestDist <= maxAllowed) {
+            refCursor = bestIdx + 1;
+            pendingFixes.push({ captionId: cap.id, from: w, to: refTokens[bestIdx] });
+            return refTokens[bestIdx];
+          }
+          if (bestIdx !== -1 && bestDist === 0) {
+            refCursor = bestIdx + 1;
+          }
+          return w;
+        });
+        cap._suggestedSpellText = fixedWords.join(' ');
+      });
+
+      reportEl.style.display = 'block';
+      if (!pendingFixes.length) {
+        reportEl.innerHTML = '<div style="color:#00E5B8; font-weight:600;">✅ All captions match your reference script — no spelling mistakes found.</div>';
+        if (fixBtn) fixBtn.style.display = 'none';
+      } else {
+        const items = pendingFixes.slice(0, 15).map(f =>
+          `<div style="display:flex; justify-content:space-between; gap:6px; padding:2px 0; border-bottom:1px solid rgba(148,163,184,0.12);"><span style="color:#fda4af; text-decoration:line-through;">${f.from}</span><span>&rarr;</span><span style="color:#6ee7b7; font-weight:600;">${f.to}</span></div>`
+        ).join('');
+        reportEl.innerHTML = `<div style="color:#fbbf24; font-weight:600; margin-bottom:4px;">Found ${pendingFixes.length} spelling difference(s):</div>${items}`;
+        if (fixBtn) fixBtn.style.display = 'inline-flex';
+      }
+    });
+
+    if (fixBtn) {
+      fixBtn.addEventListener('click', () => {
+        const project = window.appStore?.currentProject;
+        if (!project || !project.captions) return;
+        let changed = 0;
+        project.captions.forEach((cap) => {
+          if (cap._suggestedSpellText && cap._suggestedSpellText !== cap.text) {
+            cap.text = cap._suggestedSpellText;
+            changed++;
+          }
+          delete cap._suggestedSpellText;
+        });
+        window.appStore.updateCurrentProject({ captions: project.captions });
+        window.editorController?.renderCaptionOverlay?.();
+        window.editorController?.renderSidebarList?.();
+        window.timelineController?.render?.();
+        reportEl.innerHTML = `<div style="color:#00E5B8; font-weight:600;">✨ Fixed spelling across ${changed} caption block(s) while keeping exact timestamps.</div>`;
+        fixBtn.style.display = 'none';
+        window.showToast?.(`Fixed spelling in ${changed} caption(s)!`, 'success');
+      });
+    }
+  })();
+
   await initializeDefaultProject();
 
   // Synchronize header template counter dynamically with true TemplateManager count

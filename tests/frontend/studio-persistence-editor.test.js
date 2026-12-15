@@ -305,7 +305,15 @@ test('templates.js exposes the exact 6 built-in templates accurately without inf
     'preset_desi_bold',
     'preset_liquid_glass',
     'preset_deep_glow',
-    'preset_folio'
+    'preset_folio',
+    'sapphire_script_glow',
+    'molten_gold_sparkle',
+    'flame_dot_creator',
+    'clean_word_drop',
+    'asymmetric_3d_editorial',
+    'electric_blue_hero',
+    'condensed_impact_block',
+    'neon_violet_typescript'
   ];
   const browserAll = tm.getStyleBrowserTemplates('All');
   for (const id of curatedIds) {

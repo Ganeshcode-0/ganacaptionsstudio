@@ -76,7 +76,10 @@
         throw new Error('Supabase URL is required for Google Sign-In.');
       }
       const finalRedirect = redirectTo || (typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : 'http://127.0.0.1:3000/');
-      const cryptoObj = globalScope.crypto;
+      let cryptoObj = (globalScope && globalScope.crypto && globalScope.crypto.subtle) ? globalScope.crypto : (typeof crypto !== 'undefined' && crypto.subtle ? crypto : null);
+      if (!cryptoObj && typeof require === 'function') {
+        try { cryptoObj = require('crypto').webcrypto; } catch (_) {}
+      }
       const params = new URLSearchParams({
         provider: 'google',
         redirect_to: finalRedirect

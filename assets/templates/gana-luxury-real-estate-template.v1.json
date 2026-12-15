@@ -1,0 +1,258 @@
+{
+  "schemaVersion": "1.0.0",
+  "id": "gana_luxury_real_estate_9x16",
+  "name": "Luxury Real Estate Promo (9:16 Exact Match)",
+  "category": "promotional-kinetic",
+  "aspectRatio": "9:16",
+  "fps": 30,
+  "fonts": [
+    {
+      "family": "Montserrat",
+      "googleFontsUrl": "https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,200;0,300;0,500;0,800;0,900;1,300;1,500&display=swap"
+    }
+  ],
+  "timing": {
+    "entrySeconds": 0.16,
+    "exitSeconds": 0.10,
+    "overshootScale": 1.07,
+    "rapidBeatSeconds": 0.20
+  },
+  "layerStack": [
+    { "id": "V1", "role": "background_footage", "zIndex": 10 },
+    { "id": "V5", "role": "behind_head_graphics", "zIndex": 20 },
+    { "id": "ROTO", "role": "presenter_cutout_mask", "zIndex": 30 },
+    { "id": "V3", "role": "front_italic_subtitles", "zIndex": 40 },
+    { "id": "V4", "role": "front_torso_keywords", "zIndex": 50 },
+    { "id": "V6", "role": "top_right_brand_watermark", "zIndex": 60 }
+  ],
+  "animations": {
+    "slide-blur": {
+      "in": [
+        { "transform": "translateX(-14cqw) scaleX(1.35)", "filter": "blur(11px)", "opacity": 0 },
+        { "transform": "translateX(0) scaleX(1)", "filter": "blur(0px)", "opacity": 1 }
+      ],
+      "out": [
+        { "transform": "translateX(0) scaleX(1)", "filter": "blur(0px)", "opacity": 1 },
+        { "transform": "translateX(12cqw) scaleX(1.28)", "filter": "blur(9px)", "opacity": 0 }
+      ],
+      "easing": "cubic-bezier(0.16, 1, 0.3, 1)"
+    },
+    "pop-up": {
+      "in": [
+        { "transform": "scale(0.55)", "opacity": 0 },
+        { "transform": "scale(1.07)", "opacity": 1, "offset": 0.7 },
+        { "transform": "scale(1)", "opacity": 1 }
+      ],
+      "out": [
+        { "transform": "scale(1)", "opacity": 1 },
+        { "transform": "scale(0.9)", "opacity": 0 }
+      ],
+      "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    "oversized-pop": {
+      "in": [
+        { "transform": "translateY(3cqw) scale(0.45)", "opacity": 0 },
+        { "transform": "translateY(0) scale(1.10)", "opacity": 1, "offset": 0.72 },
+        { "transform": "translateY(0) scale(1)", "opacity": 1 }
+      ],
+      "out": [
+        { "transform": "scale(1)", "opacity": 1 },
+        { "transform": "scale(0.92)", "opacity": 0 }
+      ],
+      "easing": "cubic-bezier(0.22, 1, 0.36, 1)"
+    },
+    "slide-up": {
+      "in": [
+        { "transform": "translateY(6cqw)", "opacity": 0 },
+        { "transform": "translateY(0)", "opacity": 1 }
+      ],
+      "out": [
+        { "transform": "translateY(0)", "opacity": 1 },
+        { "transform": "translateY(-2.5cqw)", "opacity": 0 }
+      ],
+      "easing": "cubic-bezier(0.16, 1, 0.3, 1)"
+    }
+  },
+  "presets": {
+    "SUBTITLE_ITALIC": {
+      "layer": "V3",
+      "depth": "front",
+      "fontFamily": "Montserrat",
+      "fontWeight": 300,
+      "fontStyle": "italic",
+      "fontSizeCqw": 4.1,
+      "color": "#F5F5F5",
+      "textShadow": "0 2px 10px rgba(10,15,30,0.5)",
+      "yPercent": 54,
+      "defaultAnimation": "slide-blur"
+    },
+    "KEYWORD_BLUE": {
+      "layer": "V4",
+      "depth": "front",
+      "fontFamily": "Montserrat",
+      "fontWeight": 800,
+      "fontStyle": "normal",
+      "fontSizeCqw": 8.2,
+      "gradient": ["#67AAED", "#A6CDE9"],
+      "depthExtrusionColor": "#1E4C7A",
+      "textShadow": "0 4px 10px rgba(12,38,76,0.55)",
+      "yPercent": 55,
+      "defaultAnimation": "slide-blur"
+    },
+    "KEYWORD_PURPLE": {
+      "layer": "V4",
+      "depth": "front",
+      "fontFamily": "Montserrat",
+      "fontWeight": 900,
+      "fontStyle": "normal",
+      "fontSizeCqw": 8.5,
+      "gradient": ["#8F34EE", "#E84FE0"],
+      "depthExtrusionColor": "#481478",
+      "textShadow": "0 4px 10px rgba(42,12,68,0.5)",
+      "yPercent": 54,
+      "defaultAnimation": "slide-blur"
+    },
+    "KEYWORD_VIOLET": {
+      "layer": "V5",
+      "depth": "behind",
+      "fontFamily": "Montserrat",
+      "fontWeight": 800,
+      "fontStyle": "normal",
+      "fontSizeCqw": 7.8,
+      "gradient": ["#6E34FD", "#9C6BFF"],
+      "depthExtrusionColor": "#36148A",
+      "textShadow": "0 4px 10px rgba(28,12,76,0.45)",
+      "yPercent": 25,
+      "defaultAnimation": "slide-up"
+    },
+    "NOT_CRIMSON": {
+      "layer": "V5",
+      "depth": "behind",
+      "fontFamily": "Montserrat",
+      "fontWeight": 900,
+      "fontStyle": "normal",
+      "fontSizeCqw": 15.2,
+      "gradient": ["#F91B35", "#FF4757"],
+      "depthExtrusionColor": "#7D0B18",
+      "textShadow": "0 5px 12px rgba(72,6,14,0.55)",
+      "yPercent": 23,
+      "defaultAnimation": "pop-up"
+    },
+    "KEYWORD_RED": {
+      "layer": "V4",
+      "depth": "front",
+      "fontFamily": "Montserrat",
+      "fontWeight": 900,
+      "fontStyle": "normal",
+      "fontSizeCqw": 8.3,
+      "gradient": ["#F34D4B", "#F76769"],
+      "depthExtrusionColor": "#691418",
+      "textShadow": "0 4px 10px rgba(72,12,16,0.55)",
+      "yPercent": 57,
+      "defaultAnimation": "slide-blur"
+    },
+    "KEYWORD_PINK": {
+      "layer": "V4",
+      "depth": "front",
+      "fontFamily": "Montserrat",
+      "fontWeight": 800,
+      "fontStyle": "normal",
+      "fontSizeCqw": 8.5,
+      "gradient": ["#E1466A", "#FF6B93"],
+      "depthExtrusionColor": "#751A36",
+      "textShadow": "0 4px 10px rgba(84,16,42,0.5)",
+      "yPercent": 58,
+      "defaultAnimation": "slide-blur"
+    },
+    "KEYWORD_MAGENTA": {
+      "layer": "V5",
+      "depth": "behind",
+      "fontFamily": "Montserrat",
+      "fontWeight": 900,
+      "fontStyle": "normal",
+      "fontSizeCqw": 11.8,
+      "gradient": ["#D657B8", "#F27CE0"],
+      "depthExtrusionColor": "#691E5A",
+      "textShadow": "0 4px 10px rgba(72,16,62,0.45)",
+      "yPercent": 29,
+      "defaultAnimation": "pop-up"
+    },
+    "KEYWORD_TEAL": {
+      "layer": "V5",
+      "depth": "behind",
+      "fontFamily": "Montserrat",
+      "fontWeight": 800,
+      "fontStyle": "normal",
+      "fontSizeCqw": 8.2,
+      "gradient": ["#19DFBA", "#4FF0D2"],
+      "depthExtrusionColor": "#0E6B5A",
+      "textShadow": "0 4px 10px rgba(8,46,40,0.45)",
+      "yPercent": 28,
+      "defaultAnimation": "slide-up"
+    },
+    "PRICE_PINK": {
+      "layer": "V5",
+      "depth": "behind",
+      "fontFamily": "Montserrat",
+      "fontWeight": 900,
+      "fontStyle": "normal",
+      "fontSizeCqw": 13.0,
+      "gradient": ["#FF6293", "#FF8AB0"],
+      "depthExtrusionColor": "#7A1842",
+      "textShadow": "0 5px 14px rgba(84,15,48,0.45)",
+      "yPercent": 24,
+      "defaultAnimation": "oversized-pop"
+    },
+    "PRICE_YELLOW": {
+      "layer": "V5",
+      "depth": "behind",
+      "fontFamily": "Montserrat",
+      "fontWeight": 900,
+      "fontStyle": "normal",
+      "fontSizeCqw": 15.5,
+      "gradient": ["#FDB02C", "#FFD060"],
+      "depthExtrusionColor": "#8A5A0A",
+      "textShadow": "0 5px 14px rgba(64,40,5,0.45)",
+      "yPercent": 25,
+      "defaultAnimation": "oversized-pop"
+    },
+    "PRICE_ORANGE": {
+      "layer": "V5",
+      "depth": "behind",
+      "fontFamily": "Montserrat",
+      "fontWeight": 900,
+      "fontStyle": "normal",
+      "fontSizeCqw": 13.3,
+      "gradient": ["#FD7034", "#FF9866"],
+      "depthExtrusionColor": "#7A2C10",
+      "textShadow": "0 5px 14px rgba(70,24,8,0.45)",
+      "yPercent": 27,
+      "defaultAnimation": "oversized-pop"
+    },
+    "CTA_ORANGE": {
+      "layer": "V5",
+      "depth": "behind",
+      "fontFamily": "Montserrat",
+      "fontWeight": 900,
+      "fontStyle": "normal",
+      "fontSizeCqw": 11.1,
+      "gradient": ["#F4962E", "#FFB85C"],
+      "depthExtrusionColor": "#7A3E0C",
+      "textShadow": "0 4px 10px rgba(64,24,8,0.5)",
+      "yPercent": 33,
+      "defaultAnimation": "slide-blur"
+    },
+    "ACCENT_THIN": {
+      "layer": "V5",
+      "depth": "behind",
+      "fontFamily": "Montserrat",
+      "fontWeight": 200,
+      "fontStyle": "normal",
+      "fontSizeCqw": 13.0,
+      "color": "#FFFFFF",
+      "textShadow": "0 2px 8px rgba(0,0,0,0.35)",
+      "yPercent": 25,
+      "defaultAnimation": "pop-up"
+    }
+  }
+}

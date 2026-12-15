@@ -9,12 +9,22 @@
   const ALLOWED_EXTENSIONS = ['.mp4', '.webm', '.mov', '.wav', '.mp3'];
   const ALLOWED_MIME_PREFIXES = ['video/', 'audio/'];
 
+  function getWebCrypto() {
+    if (typeof globalScope !== 'undefined' && globalScope.crypto && globalScope.crypto.subtle) return globalScope.crypto;
+    if (typeof crypto !== 'undefined' && crypto.subtle) return crypto;
+    try {
+      if (typeof require === 'function') return require('crypto').webcrypto;
+    } catch (_) {}
+    return null;
+  }
+
   async function computeFileSha256Hex(file) {
-    if (!file || typeof file.arrayBuffer !== 'function' || typeof crypto === 'undefined' || !crypto.subtle) {
+    const webCrypto = getWebCrypto();
+    if (!file || typeof file.arrayBuffer !== 'function' || !webCrypto || !webCrypto.subtle) {
       return null;
     }
     const buf = await file.arrayBuffer();
-    const hash = await crypto.subtle.digest('SHA-256', buf);
+    const hash = await webCrypto.subtle.digest('SHA-256', buf);
     return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
   }
 
