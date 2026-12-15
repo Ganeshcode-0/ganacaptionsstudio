@@ -314,7 +314,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  async function runBackgroundProjectTranscription(projectId, mediaFile, { language, scriptMode, selectedTemplateId }) {
+  async function runBackgroundProjectTranscription(projectId, mediaFile, { language, scriptMode, selectedTemplateId, referenceScript = '' }) {
     const pill = document.getElementById('bgTranscriptionStatusPill');
     const txtEl = document.getElementById('bgTranscriptionStatusText');
     const pctEl = document.getElementById('bgTranscriptionPctLabel');
@@ -347,6 +347,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       const current = window.appStore.currentProject;
       if (!current || current.id !== projectId) return;
 
+      const scriptForSpelling = String(referenceScript || document.getElementById('autoCaptionScriptInput')?.value || '').trim();
+      let scriptFixedCount = 0;
+      if (scriptForSpelling && typeof window.applyScriptSpellingToCaptions === 'function') {
+        const res = window.applyScriptSpellingToCaptions(generatedCaptions, scriptForSpelling, { apply: true, scriptMode });
+        scriptFixedCount = res.fixedCount || 0;
+      }
+
       setPill('Applying template...', 96);
       const originalTranscript = generatedCaptions.map(c => c.text).join(' ').trim();
       window.appStore.updateCurrentProject({
@@ -371,7 +378,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       window.timelineController?.render();
       setPill('Done!', 100);
       setTimeout(() => { if (pill) pill.style.display = 'none'; }, 1200);
-      window.showToast?.(`Generated ${generatedCaptions.length} captions with "${selectedTemplateId}"! ✨`, 'success');
+      window.showToast?.(
+        scriptFixedCount > 0
+          ? `Generated ${generatedCaptions.length} captions & matched ${scriptFixedCount} block(s) to your script! ✨`
+          : `Generated ${generatedCaptions.length} captions with "${selectedTemplateId}"! ✨`,
+        'success'
+      );
     } catch (transcribeErr) {
       console.warn('Background transcription error:', transcribeErr);
       window.appStore.updateCurrentProject({ transcriptionStatus: 'failed' }, false);
@@ -403,6 +415,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const customWidth = Number(document.getElementById('uploadCustomWidthInput')?.value) || 1080;
     const customHeight = Number(document.getElementById('uploadCustomHeightInput')?.value) || 1350;
 
+    const referenceScript = document.getElementById('uploadScriptTextInput')?.value.trim() || '';
     const project = await window.appStore.createProject({
       title,
       aspectRatio: selectedModalRatio,
@@ -413,11 +426,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       language,
       scriptMode,
       selectedTemplateId,
+      referenceScript,
       transcriptionStatus: autoTranscribe ? 'running' : 'idle'
     });
 
     const mediaForBg = pendingVideoFile;
     uploadModal.classList.remove('active');
+    const sidebarScriptEl = document.getElementById('autoCaptionScriptInput');
+    if (sidebarScriptEl && referenceScript) sidebarScriptEl.value = referenceScript;
 
     await window.editorController.loadProject(project);
     if (selectedModalRatio === 'custom') {
@@ -427,7 +443,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.showToast(`Loaded "${project.title}" in Studio! ✨`);
 
     if (autoTranscribe) {
-      runBackgroundProjectTranscription(project.id, mediaForBg, { language, scriptMode, selectedTemplateId });
+      runBackgroundProjectTranscription(project.id, mediaForBg, { language, scriptMode, selectedTemplateId, referenceScript });
     }
   });
 
@@ -2374,15 +2390,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch (e) {}
   });
 
-  // Reference Script Spelling Checker (English, Tenglish, Telugu & Indic scripts)
-  (function initScriptSpellChecker() {
-    const checkBtn = document.getElementById('btnCheckScriptSpelling');
-    const fixBtn = document.getElementById('btnApplyScriptFixes');
-    const reportEl = document.getElementById('scriptSpellCheckReport');
-    const scriptInput = document.getElementById('autoCaptionScriptInput');
-    if (!checkBtn || !scriptInput || !reportEl) return;
-
-    let pendingFixes = [];
+  // Shared Reference Script Spelling Matcher & Aligner (syncs caption text, word timings, and Tenglish)
+  window.applyScriptSpellingToCaptions = function applyScriptSpellingToCaptions(captions, refText, { apply = false, scriptMode = 'original' } = {}) {
+    if (!Array.isArray(captions) || !refText || !String(refText).trim()) {
+      return { pendingFixes: [], fixedCount: 0 };
+    }
     const normalizeWord = (w) => String(w || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
     const levenshtein = (a, b) => {
       if (a === b) return 0;
@@ -2401,6 +2413,87 @@ document.addEventListener('DOMContentLoaded', async () => {
       return dp[a.length];
     };
 
+    const refTokens = String(refText).trim().split(/\s+/).filter(Boolean);
+    const refNorms = refTokens.map(normalizeWord);
+    const pendingFixes = [];
+    let refCursor = 0;
+    let fixedCount = 0;
+
+    captions.forEach((cap) => {
+      const sourceWords = Array.isArray(cap.words) && cap.words.length > 0
+        ? cap.words.map(w => String(w.text || w.word || ''))
+        : String(cap.text || '').split(/\s+/).filter(Boolean);
+
+      const updatedWords = sourceWords.map((w) => {
+        const nw = normalizeWord(w);
+        if (!nw) return w;
+        const searchEnd = Math.min(refTokens.length, refCursor + 12);
+        let bestIdx = -1;
+        let bestDist = Infinity;
+        for (let i = Math.max(0, refCursor - 2); i < searchEnd; i++) {
+          const rn = refNorms[i];
+          if (!rn) continue;
+          const d = levenshtein(nw, rn);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+            if (d === 0) break;
+          }
+        }
+        const maxAllowed = Math.max(1, Math.floor(nw.length * 0.45));
+        if (bestIdx !== -1 && bestDist > 0 && bestDist <= maxAllowed) {
+          refCursor = bestIdx + 1;
+          pendingFixes.push({ captionId: cap.id, from: w, to: refTokens[bestIdx] });
+          return refTokens[bestIdx];
+        }
+        if (bestIdx !== -1 && bestDist === 0) {
+          refCursor = bestIdx + 1;
+        }
+        return w;
+      });
+
+      const suggestedText = updatedWords.join(' ').trim();
+      if (!apply) {
+        cap._suggestedSpellText = suggestedText;
+        cap._suggestedSpellWords = updatedWords;
+        return;
+      }
+
+      if (suggestedText && suggestedText !== cap.text) {
+        cap.text = suggestedText;
+        fixedCount++;
+      }
+      if (Array.isArray(cap.words) && cap.words.length === updatedWords.length) {
+        cap.words = cap.words.map((wObj, idx) => {
+          const nextWord = updatedWords[idx];
+          const nextTeng = window.transliterationEngine ? window.transliterationEngine.toTenglish(nextWord) : nextWord;
+          return {
+            ...wObj,
+            text: nextWord,
+            textTenglish: scriptMode === 'tenglish' ? nextWord : nextTeng
+          };
+        });
+      }
+      if (scriptMode === 'tenglish') {
+        cap.textTenglish = suggestedText;
+      } else if (window.transliterationEngine) {
+        cap.textTenglish = window.transliterationEngine.toTenglish(suggestedText);
+      }
+      delete cap._suggestedSpellText;
+      delete cap._suggestedSpellWords;
+    });
+
+    return { pendingFixes, fixedCount };
+  };
+
+  // Reference Script Spelling Checker (English, Tenglish, Telugu & Indic scripts)
+  (function initScriptSpellChecker() {
+    const checkBtn = document.getElementById('btnCheckScriptSpelling');
+    const fixBtn = document.getElementById('btnApplyScriptFixes');
+    const reportEl = document.getElementById('scriptSpellCheckReport');
+    const scriptInput = document.getElementById('autoCaptionScriptInput');
+    if (!checkBtn || !scriptInput || !reportEl) return;
+
     checkBtn.addEventListener('click', () => {
       const refText = scriptInput.value.trim();
       const project = window.appStore?.currentProject;
@@ -2413,41 +2506,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         window.showToast?.('Generate or add captions first before running spell check.', 'warning');
         return;
       }
-      const refTokens = refText.split(/\s+/).filter(Boolean);
-      const refNorms = refTokens.map(normalizeWord);
-      pendingFixes = [];
-      let refCursor = 0;
-
-      captions.forEach((cap) => {
-        const words = String(cap.text || '').split(/\s+/).filter(Boolean);
-        const fixedWords = words.map((w) => {
-          const nw = normalizeWord(w);
-          if (!nw) return w;
-          const searchEnd = Math.min(refTokens.length, refCursor + 12);
-          let bestIdx = -1;
-          let bestDist = Infinity;
-          for (let i = Math.max(0, refCursor - 2); i < searchEnd; i++) {
-            const rn = refNorms[i];
-            if (!rn) continue;
-            const d = levenshtein(nw, rn);
-            if (d < bestDist) {
-              bestDist = d;
-              bestIdx = i;
-              if (d === 0) break;
-            }
-          }
-          const maxAllowed = Math.max(1, Math.floor(nw.length * 0.4));
-          if (bestIdx !== -1 && bestDist > 0 && bestDist <= maxAllowed) {
-            refCursor = bestIdx + 1;
-            pendingFixes.push({ captionId: cap.id, from: w, to: refTokens[bestIdx] });
-            return refTokens[bestIdx];
-          }
-          if (bestIdx !== -1 && bestDist === 0) {
-            refCursor = bestIdx + 1;
-          }
-          return w;
-        });
-        cap._suggestedSpellText = fixedWords.join(' ');
+      const { pendingFixes } = window.applyScriptSpellingToCaptions(captions, refText, {
+        apply: false,
+        scriptMode: project.scriptMode || 'original'
       });
 
       reportEl.style.display = 'block';
@@ -2466,22 +2527,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (fixBtn) {
       fixBtn.addEventListener('click', () => {
         const project = window.appStore?.currentProject;
-        if (!project || !project.captions) return;
-        let changed = 0;
-        project.captions.forEach((cap) => {
-          if (cap._suggestedSpellText && cap._suggestedSpellText !== cap.text) {
-            cap.text = cap._suggestedSpellText;
-            changed++;
-          }
-          delete cap._suggestedSpellText;
+        const refText = scriptInput.value.trim();
+        if (!project || !project.captions || !refText) return;
+        const { fixedCount } = window.applyScriptSpellingToCaptions(project.captions, refText, {
+          apply: true,
+          scriptMode: project.scriptMode || 'original'
         });
         window.appStore.updateCurrentProject({ captions: project.captions });
         window.editorController?.renderCaptionOverlay?.();
         window.editorController?.renderSidebarList?.();
         window.timelineController?.render?.();
-        reportEl.innerHTML = `<div style="color:#00E5B8; font-weight:600;">✨ Fixed spelling across ${changed} caption block(s) while keeping exact timestamps.</div>`;
+        reportEl.innerHTML = `<div style="color:#00E5B8; font-weight:600;">✨ Fixed spelling across ${fixedCount} caption block(s) &amp; synced word timings.</div>`;
         fixBtn.style.display = 'none';
-        window.showToast?.(`Fixed spelling in ${changed} caption(s)!`, 'success');
+        window.showToast?.(`Fixed spelling in ${fixedCount} caption(s)!`, 'success');
       });
     }
   })();
