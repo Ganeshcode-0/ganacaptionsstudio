@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500&family=Noto+Sans+Telugu:wght@400;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Bebas+Neue&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500&family=Noto+Sans+Telugu:wght@400;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,600&family=Poppins:wght@600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg-obsidian: #07090F;
@@ -298,6 +298,26 @@
       display: flex !important;
       flex-direction: column !important;
     }
+
+    /* Continuous Live Motion Preview Keyframes for Template Cards */
+    @keyframes tplPrevSapphire { 0%,55%{opacity:1;filter:blur(0);transform:scale(1);} 72%{opacity:0.2;filter:blur(5px);transform:scale(0.9);} 88%,100%{opacity:1;filter:blur(0);transform:scale(1);} }
+    @keyframes tplPrevGold { 0%,52%{opacity:1;filter:blur(0) drop-shadow(0 0 8px rgba(245,158,11,0.75));transform:scale(1);} 70%{opacity:0.18;filter:blur(5px);transform:scale(0.92);} 88%,100%{opacity:1;filter:blur(0) drop-shadow(0 0 8px rgba(245,158,11,0.75));transform:scale(1);} }
+    @keyframes tplPrevFlame { 0%,55%{opacity:1;transform:translateY(0) scale(1);} 70%{opacity:0.2;transform:translateY(6px) scale(0.9);} 84%{opacity:1;transform:translateY(-2px) scale(1.06);} 92%,100%{opacity:1;transform:translateY(0) scale(1);} }
+    @keyframes tplPrevDrop { 0%,58%{opacity:1;transform:translateY(0);} 72%{opacity:0.15;transform:translateY(8px);} 86%,100%{opacity:1;transform:translateY(0);} }
+    @keyframes tplPrev3D { 0%,55%{opacity:1;transform:translateY(0) scale(1);} 68%{opacity:0.15;transform:translateY(-10px) scale(0.94);} 72%{opacity:0.15;transform:translateY(10px) scale(0.94);} 88%,100%{opacity:1;transform:translateY(0) scale(1);} }
+    @keyframes tplPrevBlue { 0%,56%{opacity:1;transform:scale(1);text-shadow:0 0 12px #3D6BFF;} 70%{opacity:0.25;transform:scale(1.16);filter:blur(3px);} 85%,100%{opacity:1;transform:scale(1);filter:blur(0);text-shadow:0 0 18px #4F7DFF;} }
+    @keyframes tplPrevSlam { 0%,58%{opacity:1;transform:scale(1);} 70%{opacity:0.2;transform:scale(1.22);} 82%,100%{opacity:1;transform:scale(1);} }
+    @keyframes tplPrevViolet { 0%,55%{clip-path:inset(0 0 0 0);opacity:1;} 68%{clip-path:inset(0 100% 0 0);opacity:0.4;} 86%,100%{clip-path:inset(0 0 0 0);opacity:1;} }
+    @keyframes tplPrevKinetic { 0%,58%{opacity:1;filter:blur(0);transform:translateX(0) scale(1);} 72%{opacity:0.2;filter:blur(6px);transform:translateX(-14px) scale(0.92);} 82%{opacity:1;filter:blur(0);transform:translateX(2px) scale(1.07);} 90%,100%{opacity:1;filter:blur(0);transform:translateX(0) scale(1);} }
+    .tp-sapphire { animation: tplPrevSapphire 2.6s cubic-bezier(0.22,1,0.36,1) infinite; }
+    .tp-gold { animation: tplPrevGold 2.8s cubic-bezier(0.22,1,0.36,1) infinite; }
+    .tp-flame { animation: tplPrevFlame 2.5s cubic-bezier(0.34,1.56,0.64,1) infinite; }
+    .tp-drop { animation: tplPrevDrop 2.3s cubic-bezier(0.22,1,0.36,1) infinite; }
+    .tp-3d { animation: tplPrev3D 2.7s cubic-bezier(0.22,1,0.36,1) infinite; }
+    .tp-blue { animation: tplPrevBlue 2.4s cubic-bezier(0.22,1,0.36,1) infinite; }
+    .tp-slam { animation: tplPrevSlam 2.2s cubic-bezier(0.22,1,0.36,1) infinite; }
+    .tp-violet { animation: tplPrevViolet 2.5s steps(10,end) infinite; }
+    .tp-kinetic { animation: tplPrevKinetic 2.3s cubic-bezier(0.22,1,0.36,1) infinite; }
   </style>
 </head>
 <body>
@@ -769,15 +789,60 @@
       ];
 
       const EXACT_MATCH_CARDS = [
-        { id: 'em_subtitle', name: 'White Italic', preview: 'My service', style: { color: '#F5F5F5', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 400, italic: true, uppercase: false, fontSize: 19, y: 58, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 8, shadowDist: 3, shadowColor: '#000000', glowIntensity: 0, glowRange: 12, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'fade', animDur: 0.14 } },
-        { id: 'em_red_not', name: 'Red Punch', preview: 'NOT', style: { color: '#F91B35', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 48, y: 24, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 70, shadowBlur: 12, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 14, glowColor: '#F91B35', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.16 } },
-        { id: 'em_blue_bold', name: 'Blue Bold', preview: 'home', style: { color: '#67AAED', gradient: true, gradTo: '#A6CDE9', fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: false, fontSize: 38, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 70, shadowBlur: 10, shadowDist: 4, shadowColor: '#000000', glowIntensity: 0, glowRange: 14, glowColor: '#67AAED', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.16 } },
-        { id: 'em_purple_grad', name: 'Luxury Grad', preview: 'luxury\nagent', style: { color: '#8F34EE', gradient: true, gradTo: '#E84FE0', fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: false, fontSize: 36, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 72, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 20, glowRange: 14, glowColor: '#E84FE0', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 } },
-        { id: 'em_pink_price', name: 'Pink Price', preview: '$300K', style: { color: '#FF6293', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 52, y: 24, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 68, shadowBlur: 12, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 14, glowColor: '#FF6293', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.18 } },
-        { id: 'em_gold_price', name: 'Gold Price', preview: '$1M', style: { color: '#FDB02C', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 54, y: 25, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 68, shadowBlur: 12, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 14, glowColor: '#FDB02C', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.18 } },
-        { id: 'em_teal_head', name: 'Teal Header', preview: 'OPEN\nHOUSES', style: { color: '#19DFBA', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 38, y: 27, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 65, shadowBlur: 10, shadowDist: 4, shadowColor: '#000000', glowIntensity: 15, glowRange: 14, glowColor: '#19DFBA', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.18 } },
-        { id: 'em_orange_cta', name: 'Orange CTA', preview: 'STEP', style: { color: '#F4962E', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 52, y: 31, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 70, shadowBlur: 12, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 14, glowColor: '#F4962E', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.16 } },
-        { id: 'em_magenta', name: 'Magenta', preview: 'GOALS', style: { color: '#D657B8', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 48, y: 29, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 70, shadowBlur: 12, shadowDist: 5, shadowColor: '#000000', glowIntensity: 10, glowRange: 14, glowColor: '#D657B8', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.16 } }
+        {
+          id: 'sapphire_script_glow',
+          name: 'Sapphire Script',
+          previewHtml: `<div class="tp-sapphire flex flex-col items-center leading-none"><span style="font-family:'Montserrat',sans-serif;font-weight:700;font-size:10px;color:#F5F7FA;">inside of</span><span style="font-family:'Great Vibes',cursive;font-size:18px;color:#4B6BFF;text-shadow:0 0 10px #3B5BFF;margin-top:-4px;">Premiere</span></div>`,
+          style: { color: '#4B6BFF', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 34, y: 45, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 75, glowRange: 18, glowColor: '#3B5BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.24 }
+        },
+        {
+          id: 'molten_gold_sparkle',
+          name: 'Molten Gold',
+          previewHtml: `<div class="tp-gold flex flex-col items-center leading-none"><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:10px;color:#FFFFFF;">The Audio</span><span style="font-family:'Great Vibes',cursive;font-size:19px;color:#F59E0B;margin-top:-4px;">Muffle</span><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:8px;color:#FFFFFF;margin-top:-5px;">effect</span></div>`,
+          style: { color: '#F59E0B', gradient: true, gradTo: '#FEF08A', fontFamily: "'Great Vibes', cursive", fontWeight: 700, italic: false, uppercase: false, fontSize: 44, y: 48, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 14, shadowDist: 4, shadowColor: '#000000', glowIntensity: 70, glowRange: 18, glowColor: '#F59E0B', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'fade', animDur: 0.28 }
+        },
+        {
+          id: 'flame_dot_creator',
+          name: 'Flame Dot',
+          previewHtml: `<div class="tp-flame flex flex-col items-center leading-[0.88]"><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:8px;color:#FFFFFF;">here's how</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#FFFFFF;">you can<span style="color:#FF6B1A;">.</span></span><span style="font-family:'Dancing Script',cursive;font-weight:700;font-size:14px;color:#FF6B1A;margin-top:-3px;">Create</span></div>`,
+          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 34, y: 55, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 25, glowRange: 12, glowColor: '#FF6B1A', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 }
+        },
+        {
+          id: 'clean_word_drop',
+          name: 'Clean Drop',
+          previewHtml: `<div class="tp-drop flex flex-col items-center leading-[0.95]"><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#FFFFFF;">I wouldn't</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#FFFFFF;">even</span></div>`,
+          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 34, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 65, shadowBlur: 14, shadowDist: 4, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.18 }
+        },
+        {
+          id: 'asymmetric_3d_editorial',
+          name: '3D Editorial',
+          previewHtml: `<div class="tp-3d flex flex-col items-center leading-[0.86]"><span style="font-family:'Playfair Display',serif;font-style:italic;font-size:11px;color:#FFFFFF;align-self:flex-start;">this</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:13px;color:#FF951C;">3D text</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:10px;color:#FFFFFF;align-self:flex-end;">effect</span></div>`,
+          style: { color: '#FF951C', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: false, fontSize: 38, y: 50, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 12, glowColor: '#FF951C', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
+        },
+        {
+          id: 'electric_blue_hero',
+          name: 'Cobalt Hero',
+          previewHtml: `<div class="tp-blue flex flex-col items-center leading-[0.95]"><span style="font-family:'Inter',sans-serif;font-weight:500;font-size:8px;color:#F3F4F6;">all done</span><span style="font-family:'Inter',sans-serif;font-weight:900;font-size:11px;color:#4F7DFF;">automatically</span></div>`,
+          style: { color: '#4F7DFF', gradient: false, fontFamily: "'Inter', sans-serif", fontWeight: 900, italic: false, uppercase: false, fontSize: 36, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#3D6BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.18 }
+        },
+        {
+          id: 'condensed_impact_block',
+          name: 'Impact Stack',
+          previewHtml: `<div class="tp-slam flex flex-col items-start leading-[0.84]"><span style="font-family:'Oswald',sans-serif;font-weight:700;font-size:19px;color:#FFFFFF;">LOGO</span><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:8px;color:#FFFFFF;">design</span></div>`,
+          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Oswald', sans-serif", fontWeight: 700, italic: false, uppercase: true, fontSize: 52, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.14 }
+        },
+        {
+          id: 'neon_violet_typescript',
+          name: 'Violet Type',
+          previewHtml: `<div class="flex flex-col items-center leading-[0.86]"><span class="tp-violet" style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:13px;color:#A855F7;text-shadow:0 0 10px rgba(168,85,247,0.95);">Premium</span><span style="font-family:'Alex Brush',cursive;font-size:13px;color:#FFFFFF;margin-top:-3px;margin-left:14px;">Captions</span></div>`,
+          style: { color: '#A855F7', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#A855F7', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'wipe', animDur: 0.22 }
+        },
+        {
+          id: 'em_pink_price',
+          name: 'Kinetic Dual',
+          previewHtml: `<div class="tp-kinetic flex flex-col items-center leading-tight"><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:18px;color:#FF6293;">$300K</span><span style="font-family:'Montserrat',sans-serif;font-style:italic;font-size:7px;color:#F5F5F5;">My service</span></div>`,
+          style: { color: '#FF6293', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 52, y: 24, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 70, shadowBlur: 12, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 14, glowColor: '#FF6293', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.16 }
+        }
       ];
 
       const ANIM_OPTIONS = {
@@ -1138,14 +1203,14 @@
       function classifySmartStyle(text, idx) {
         const t = text.trim();
         const isTelugu = /[\u0C00-\u0C7F]/.test(t);
-        let tplId = 'em_subtitle';
+        let tplId = 'clean_word_drop';
         if (/[$₹]\s*\d/.test(t) || /\d+[KMB%]/i.test(t)) {
-          tplId = idx % 2 === 0 ? 'em_pink_price' : 'em_gold_price';
+          tplId = 'em_pink_price';
         } else if (/^(NOT|STOP|FREE|NEW|NOW|STEP|TAKE|NEXT|NEVER|YES|NO)$/i.test(t) || (t === t.toUpperCase() && t.length >= 2 && t.length <= 14 && /[A-Z]/.test(t))) {
-          const punchPool = ['em_red_not', 'em_orange_cta', 'em_teal_head', 'em_magenta'];
+          const punchPool = ['condensed_impact_block', 'electric_blue_hero', 'neon_violet_typescript', 'asymmetric_3d_editorial'];
           tplId = punchPool[idx % punchPool.length];
         } else if (t.split(/\s+/).length <= 2 && idx % 3 === 1) {
-          tplId = idx % 2 === 0 ? 'em_blue_bold' : 'em_purple_grad';
+          tplId = idx % 2 === 0 ? 'sapphire_script_glow' : 'molten_gold_sparkle';
         }
         const card = EXACT_MATCH_CARDS.find(c => c.id === tplId) || EXACT_MATCH_CARDS[0];
         const st = JSON.parse(JSON.stringify(card.style));
@@ -1527,9 +1592,9 @@
             : `color:${st.color};`;
           return `
             <button type="button" data-apply-tpl="${card.id}" class="flex flex-col items-center gap-1 group text-left">
-              <div class="w-full aspect-[4/3] rounded-xl bg-[#181B22] border-2 ${isActive ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30'} relative flex items-center justify-center p-1.5 overflow-hidden transition">
+              <div class="w-full aspect-[4/3] rounded-xl bg-[#07080B] border-2 ${isActive ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30'} relative flex items-center justify-center p-1.5 overflow-hidden transition">
                 ${isActive ? '<span class="absolute top-1 left-1 w-4 h-4 rounded-full bg-[#FF9F1C] text-[#07090F] text-[10px] font-black flex items-center justify-center">✓</span>' : ''}
-                <span class="text-center leading-tight whitespace-pre-line break-words" style="font-family:${st.fontFamily};font-weight:${st.fontWeight};font-style:${st.italic ? 'italic' : 'normal'};font-size:13px;${colorCss}">${escapeHtml(card.preview || card.name)}</span>
+                ${card.previewHtml ? card.previewHtml : `<span class="tp-flame text-center leading-tight whitespace-pre-line break-words" style="font-family:${st.fontFamily};font-weight:${st.fontWeight};font-style:${st.italic ? 'italic' : 'normal'};font-size:13px;${colorCss}">${escapeHtml(card.preview || card.name)}</span>`}
               </div>
               <span class="text-[10px] text-slate-300 font-medium truncate w-full text-center">${escapeHtml(card.name)}</span>
             </button>
@@ -1865,7 +1930,7 @@
           end: Math.max(startT + 0.3, endT),
           text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'NEW TEXT',
           fontFamily: state.lang === 'te' ? "'Noto Sans Telugu', sans-serif" : "'Montserrat', sans-serif",
-          tplId: 'em_red_not',
+          tplId: 'em_pink_price',
           x: 50,
           animOut: 'fade_out',
           animLoop: 'none'
