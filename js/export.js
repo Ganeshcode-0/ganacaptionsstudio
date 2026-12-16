@@ -984,14 +984,20 @@ class VideoExporter {
         const prevAlign = ctx.textAlign;
         ctx.textAlign = 'left';
 
-        lineWords.forEach((word, wIdx) => {
+          const anyLineWordActive = lineWords.some((_, idx) => {
+            const wo = exportWords[wordIdxCounter + idx];
+            return wo && curTime >= Number(wo.start ?? caption.start ?? 0) && curTime <= Number(wo.end ?? caption.end ?? 0);
+          });
+          const isExactMultiTier = Boolean(caption.accentFontFamily || (Array.isArray(caption.gradientColors) && caption.gradientColors.length >= 2) || caption.templateId === 'electric_blue_hero');
+
+          lineWords.forEach((word, wIdx) => {
           const wordObj = exportWords[wordIdxCounter];
           wordIdxCounter++;
 
           const wWidth = wordWidths[wIdx];
           const wStart = Number(wordObj?.start ?? caption.start ?? 0);
           const wEnd = Number(wordObj?.end ?? caption.end ?? 0);
-          const isWordActive = wordObj && curTime >= wStart && curTime <= wEnd;
+          const isWordActive = (wordObj && curTime >= wStart && curTime <= wEnd) || (isExactMultiTier && !anyLineWordActive && wIdx === lineWords.length - 1);
           const isUpcoming = wordObj && curTime < wStart;
           const wp = isWordActive && wEnd > wStart
             ? Math.max(0, Math.min(1, (curTime - wStart) / (wEnd - wStart)))

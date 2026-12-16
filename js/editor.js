@@ -2165,7 +2165,100 @@ class EditorController {
         (project.scriptMode === 'tenglish' && item.textTenglish && (!item.words || !item.words.every(w => w.textTenglish)))
       );
 
-      if (useTranslatedWords) {
+      const isMultiTierExactClip = Boolean(
+        item.accentFontFamily ||
+        item.serifFontFamily ||
+        item.secondaryFontFamily ||
+        (Array.isArray(item.gradientColors) && item.gradientColors.length >= 2) ||
+        ['sapphire_script_glow', 'molten_gold_sparkle', 'flame_dot_creator', 'asymmetric_3d_editorial', 'electric_blue_hero', 'condensed_impact_block', 'neon_violet_typescript'].includes(item.templateId)
+      );
+
+      if (isMultiTierExactClip) {
+        const rawWords = (Array.isArray(item.words) && item.words.length > 0 && !useTranslatedWords)
+          ? item.words
+          : (displayText || '').trim().split(/\s+/).filter(Boolean).map((txt, idx, arr) => {
+              const dur = Math.max(0.1, (item.end || 0) - (item.start || 0));
+              const perWord = arr.length > 0 ? dur / arr.length : dur;
+              return { text: txt, start: (item.start || 0) + idx * perWord, end: (item.start || 0) + (idx + 1) * perWord };
+            });
+        const anyWordActive = rawWords.some(w => this.currentTime >= (w.start ?? item.start) && this.currentTime <= (w.end ?? item.end));
+        const getWordLabel = (w) => {
+          if (typeof w === 'string') return w;
+          if (project.scriptMode === 'original' || project.scriptMode === 'telugu') return w.textTelugu || w.text || w.word || '';
+          if (project.scriptMode === 'english') return w.textEnglish || w.textTenglish || w.text || w.word || '';
+          return w.textTenglish || (w.text && !/[a-zA-Z]/.test(w.text) && window.transliterationEngine ? window.transliterationEngine.toTenglish(w.text) : (w.text || w.word || ''));
+        };
+
+        textContainer.style.display = 'flex';
+        textContainer.style.flexDirection = 'column';
+        textContainer.style.alignItems = item.textAlign === 'left' ? 'flex-start' : 'center';
+        textContainer.style.lineHeight = '0.94';
+
+        if (item.templateId === 'condensed_impact_block' && rawWords.length >= 2) {
+          const heroSpan = document.createElement('div');
+          heroSpan.textContent = getWordLabel(rawWords[0]).toUpperCase();
+          heroSpan.style.fontFamily = item.fontFamily;
+          heroSpan.style.fontWeight = '700';
+          heroSpan.style.fontSize = '1.35em';
+          heroSpan.style.lineHeight = '0.88';
+          const subSpan = document.createElement('div');
+          subSpan.textContent = rawWords.slice(1).map(getWordLabel).join(' ');
+          subSpan.style.fontFamily = item.secondaryFontFamily || "'Inter', sans-serif";
+          subSpan.style.fontWeight = '700';
+          subSpan.style.fontSize = '0.52em';
+          subSpan.style.marginTop = '0.2em';
+          textContainer.appendChild(heroSpan);
+          textContainer.appendChild(subSpan);
+        } else {
+          const heroIdx = anyWordActive
+            ? rawWords.findIndex(w => this.currentTime >= (w.start ?? item.start) && this.currentTime <= (w.end ?? item.end))
+            : Math.max(0, rawWords.length - 1);
+          const leadWords = rawWords.slice(0, heroIdx);
+          const heroWord = rawWords[heroIdx];
+          const tailWords = rawWords.slice(heroIdx + 1);
+
+          if (leadWords.length > 0) {
+            const leadLine = document.createElement('div');
+            leadLine.style.fontFamily = item.serifFontFamily || item.fontFamily;
+            leadLine.style.fontStyle = item.serifFontFamily ? 'italic' : (item.fontStyle || 'normal');
+            leadLine.style.fontWeight = item.serifFontFamily ? '600' : '600';
+            leadLine.style.fontSize = item.templateId === 'electric_blue_hero' ? '0.58em' : '0.72em';
+            leadLine.style.color = item.color || '#F5F7FA';
+            leadLine.textContent = leadWords.map(getWordLabel).join(' ');
+            textContainer.appendChild(leadLine);
+          }
+
+          if (heroWord) {
+            const heroSpan = document.createElement('div');
+            heroSpan.textContent = getWordLabel(heroWord);
+            heroSpan.style.fontFamily = item.accentFontFamily || item.fontFamily;
+            heroSpan.style.fontWeight = item.accentFontFamily ? '400' : '900';
+            heroSpan.style.fontSize = item.accentFontFamily ? '1.38em' : '1.15em';
+            heroSpan.style.lineHeight = '0.96';
+            if (Array.isArray(item.gradientColors) && item.gradientColors.length >= 2) {
+              heroSpan.style.background = `linear-gradient(135deg, ${item.gradientColors.join(', ')})`;
+              heroSpan.style.webkitBackgroundClip = 'text';
+              heroSpan.style.backgroundClip = 'text';
+              heroSpan.style.webkitTextFillColor = 'transparent';
+            } else {
+              heroSpan.style.color = item.highlightColor || '#4B6BFF';
+            }
+            if (item.hasGlow && item.glowColor) {
+              heroSpan.style.textShadow = `0 0 ${toCqw(item.glowBlur || 16)} ${item.glowColor}`;
+            }
+            textContainer.appendChild(heroSpan);
+          }
+
+          if (tailWords.length > 0) {
+            const tailLine = document.createElement('div');
+            tailLine.style.fontSize = '0.68em';
+            tailLine.style.fontWeight = '700';
+            tailLine.style.color = item.color || '#FFFFFF';
+            tailLine.textContent = tailWords.map(getWordLabel).join(' ');
+            textContainer.appendChild(tailLine);
+          }
+        }
+      } else if (useTranslatedWords) {
         const parts = (displayText || '').trim().split(/\s+/).filter(Boolean);
         const dur = Math.max(0.1, (item.end || 0) - (item.start || 0));
         const perWord = parts.length > 0 ? dur / parts.length : dur;
