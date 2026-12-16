@@ -494,3 +494,50 @@
   border-color: #ff3b6b;
   color: #fecdd3;
 }
+
+.timeline-inout-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 229, 184, 0.22);
+  border-left: 2px solid #00e5b8;
+  border-right: 2px solid #00e5b8;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.timeline-context-menu {
+  position: fixed;
+  z-index: 9500;
+  min-width: 180px;
+  background: #141824;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.timeline-ctx-btn {
+  background: transparent;
+  border: none;
+  color: #e2e8f0;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.timeline-ctx-btn:hover {
+  background: rgba(0, 229, 184, 0.14);
+  color: #ffffff;
+}
+
+.timeline-ctx-btn.danger:hover {
+  background: rgba(255, 59, 92, 0.2);
+  color: #fecdd3;
+}

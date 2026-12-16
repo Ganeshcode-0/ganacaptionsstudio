@@ -45,6 +45,9 @@
           <button type="button" class="btn btn-secondary btn-sm active" id="workspaceBtnCaptions" data-suite-workspace="captions">📝 Caption Studio</button>
           <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnRoughCut" data-suite-workspace="rough-cut">✨ Rough Cut AI</button>
           <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnNleBridge" data-suite-workspace="nle-bridge">🎬 NLE Export</button>
+          <div style="height:1px; background:rgba(255,255,255,0.08); margin:3px 0;"></div>
+          <a href="studio-v2.html" class="btn btn-ghost btn-sm" style="justify-content:flex-start; text-decoration:none;">⚡ Studio v2 (CapCut UI)</a>
+          <a href="template-library.html" class="btn btn-ghost btn-sm" style="justify-content:flex-start; text-decoration:none;">🎨 Exact Template Library</a>
         </div>
       </div>
     </div>
@@ -87,6 +90,7 @@
     <div class="app-header-right">
       <button class="btn btn-ghost btn-sm" id="navCreateBtn" title="Upload or switch video">📂 Clip</button>
       <button class="btn btn-ghost btn-sm" id="navSettingsBtn" title="AI API Keys &amp; Settings">⚙️</button>
+      <button class="btn btn-ghost btn-sm" id="headerShortcutsBtn" title="Keyboard Shortcuts (?)" onclick="document.getElementById('shortcutsModal')?.classList.add('active')">⌨️</button>
       <button class="btn btn-ghost btn-sm" id="headerAccountBtn" title="Offline Mode Status">👤</button>
       <button class="btn btn-secondary btn-sm" id="testBurnIn5sBtn" style="border-color: rgba(255,255,255,0.14);" title="Render a quick 5-second burned-in preview clip">🔥 5s Test</button>
       <button class="btn btn-primary btn-sm" id="exportProjectBtn">Export</button>
@@ -2506,6 +2510,30 @@
         <button class="btn btn-secondary" style="flex: 1;" id="saveCustomTemplateOnlyBtn">Save Template</button>
         <button class="btn btn-secondary" style="flex: 1.2;" id="saveAndApplySelectedTemplateBtn">Apply to Selected</button>
         <button class="btn btn-primary" style="flex: 1.4;" id="saveAndApplyCustomTemplateBtn">Save &amp; Apply to All ✨</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div class="modal-overlay" id="shortcutsModal">
+    <div class="modal-card" style="max-width: 520px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h2 style="margin:0; font-size:1.1rem;">⌨️ Keyboard Shortcuts</h2>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('shortcutsModal')?.classList.remove('active')">✕</button>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; font-size:0.82rem; color:var(--text-secondary);">
+        <div><kbd>Space</kbd> Play / Pause</div>
+        <div><kbd>S</kbd> Split at Playhead</div>
+        <div><kbd>Ctrl+Z</kbd> Undo</div>
+        <div><kbd>Ctrl+Shift+Z</kbd> Redo</div>
+        <div><kbd>Ctrl+D</kbd> Duplicate Layer</div>
+        <div><kbd>Del</kbd> Delete Selected</div>
+        <div><kbd>I</kbd> / <kbd>O</kbd> Set In / Out Point</div>
+        <div><kbd>Shift+X</kbd> Clear In / Out</div>
+        <div><kbd>V</kbd> / <kbd>C</kbd> / <kbd>T</kbd> / <kbd>H</kbd> Tools</div>
+        <div><kbd>,</kbd> / <kbd>.</kbd> Step Frame ∓1</div>
+        <div><kbd>M</kbd> Toggle Snapping</div>
+        <div><kbd>?</kbd> Toggle Shortcuts</div>
       </div>
     </div>
   </div>

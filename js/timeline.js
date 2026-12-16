@@ -52,9 +52,98 @@ class TimelineController {
 
     this.isScrubbing = false;
     this.trimmingState = null;
+    this.inPoint = null;
+    this.outPoint = null;
     this._waveformCache = new Map();
 
     this.initEvents();
+    document.addEventListener('click', () => this._hideClipContextMenu());
+  }
+
+  setInPoint(sec) {
+    const t = Math.max(0, Number((sec ?? window.editorController?.currentTime ?? 0).toFixed(2)));
+    this.inPoint = t;
+    if (this.outPoint !== null && this.outPoint < this.inPoint) {
+      this.outPoint = null;
+    }
+    this._renderInOutRange();
+    window.showToast?.(`In point set at ${t.toFixed(2)}s (I)`);
+  }
+
+  setOutPoint(sec) {
+    const t = Math.max(0, Number((sec ?? window.editorController?.currentTime ?? 0).toFixed(2)));
+    this.outPoint = t;
+    if (this.inPoint !== null && this.outPoint < this.inPoint) {
+      this.inPoint = Math.max(0, Number((t - 0.5).toFixed(2)));
+    }
+    this._renderInOutRange();
+    window.showToast?.(`Out point set at ${t.toFixed(2)}s (O)`);
+  }
+
+  clearInOutPoints() {
+    this.inPoint = null;
+    this.outPoint = null;
+    this._renderInOutRange();
+    window.showToast?.('Cleared In/Out range (Shift+X)');
+  }
+
+  _renderInOutRange() {
+    if (!this.ruler) return;
+    let rangeEl = document.getElementById('timelineInOutRange');
+    if (this.inPoint === null && this.outPoint === null) {
+      if (rangeEl) rangeEl.style.display = 'none';
+      return;
+    }
+    if (!rangeEl) {
+      rangeEl = document.createElement('div');
+      rangeEl.id = 'timelineInOutRange';
+      rangeEl.className = 'timeline-inout-range';
+      this.ruler.appendChild(rangeEl);
+    }
+    const startSec = this.inPoint ?? 0;
+    const endSec = this.outPoint ?? Math.max(startSec + 0.5, window.appStore?.currentProject?.duration || startSec + 2);
+    rangeEl.style.display = 'block';
+    rangeEl.style.left = `${startSec * this.pixelsPerSecond}px`;
+    rangeEl.style.width = `${Math.max(4, (endSec - startSec) * this.pixelsPerSecond)}px`;
+  }
+
+  _hideClipContextMenu() {
+    document.getElementById('timelineClipContextMenu')?.remove();
+  }
+
+  _showClipContextMenu(e, itemType, item, track) {
+    e.preventDefault();
+    e.stopPropagation();
+    this._hideClipContextMenu();
+    window.editorController?.selectItem?.(itemType, item.id);
+
+    const menu = document.createElement('div');
+    menu.id = 'timelineClipContextMenu';
+    menu.className = 'timeline-context-menu';
+    menu.style.left = `${Math.min(window.innerWidth - 190, e.clientX)}px`;
+    menu.style.top = `${Math.min(window.innerHeight - 210, e.clientY)}px`;
+
+    const actions = [
+      { label: '✂️ Split at Playhead (S)', fn: () => window.editorController?.splitSelectedAtPlayhead?.() },
+      { label: '⧉ Duplicate (Ctrl+D)', fn: () => window.editorController?.duplicateSelectedItem?.() },
+      ...(itemType === 'caption' ? [{ label: '🔗 Merge Next', fn: () => window.editorController?.mergeCaptionWithNext?.(item.id) }] : []),
+      { label: '🧹 Ripple Delete', fn: () => window.editorController?.rippleDeleteSelectedItem?.() },
+      { label: '🗑️ Delete (Del)', danger: true, fn: () => window.editorController?.deleteSelectedItem?.() }
+    ];
+
+    actions.forEach((act) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `timeline-ctx-btn ${act.danger ? 'danger' : ''}`;
+      btn.textContent = act.label;
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this._hideClipContextMenu();
+        act.fn();
+      });
+      menu.appendChild(btn);
+    });
+    document.body.appendChild(menu);
   }
 
   initEvents() {
@@ -551,6 +640,7 @@ class TimelineController {
     if (window.editorController) {
       this.updatePlayhead(window.editorController.currentTime);
     }
+    this._renderInOutRange();
   }
 
   _buildClipBlock({ item, itemType, track, label, isSelected }) {
@@ -560,6 +650,8 @@ class TimelineController {
     else block.dataset.captionId = item.id;
     block.dataset.itemType = itemType;
     block.dataset.trackId = track.id;
+    block.setAttribute('aria-label', `${itemType === 'text' ? 'Text layer' : 'Caption'}: ${label}`);
+    block.addEventListener('contextmenu', (e) => this._showClipContextMenu(e, itemType, item, track));
 
     const left = (item.start || 0) * this.pixelsPerSecond;
     const width = Math.max(22, ((item.end || 0) - (item.start || 0)) * this.pixelsPerSecond);

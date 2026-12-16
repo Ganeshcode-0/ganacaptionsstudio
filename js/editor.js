@@ -843,6 +843,18 @@ class EditorController {
       } else if (e.code === 'KeyM' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         this.toggleSnapping();
+      } else if (e.code === 'KeyI' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        window.timelineController?.setInPoint?.(this.currentTime);
+      } else if (e.code === 'KeyO' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        window.timelineController?.setOutPoint?.(this.currentTime);
+      } else if (e.code === 'KeyX' && e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        window.timelineController?.clearInOutPoints?.();
+      } else if (e.key === '?' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        document.getElementById('shortcutsModal')?.classList.toggle('active');
       } else if (e.key === ',' || e.code === 'Comma') {
         e.preventDefault();
         this.stepFrame(-1);
