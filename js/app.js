@@ -1084,7 +1084,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (badge) badge.textContent = `${totalCount} styles`;
 
     const selItem = window.editorController?.getSelectedItem?.()?.item || null;
-    const activeTplId = selItem?.templateId || null;
+    const activeTplId = selItem?.templateId || window.appStore?.currentProject?.activeStylePresetId || null;
+
+    document.querySelectorAll('.quick-tpl-chip[data-tpl-id]').forEach(chip => {
+      chip.classList.toggle('active', Boolean(activeTplId && chip.dataset.tplId === activeTplId));
+    });
 
     sidebarTemplateGrid.innerHTML = '';
 
