@@ -657,9 +657,11 @@ class VideoExporter {
     let animAlpha = 1.0;
 
     const kineticEntDur = (caption.animation === 'display_callout' || caption.animation === 'oversized_pop') ? 0.24
-      : (caption.animation === 'pop_entrance' || caption.animation === 'pop_scale') ? 0.22
-      : (caption.animation === 'horizontal_reveal' || caption.animation === 'slide_blur' || caption.animation === 'wipe_reveal') ? 0.22
-      : (caption.animation === 'slide_up' || caption.animation === 'gradient_reveal') ? 0.23
+      : (caption.animation === 'pop_entrance' || caption.animation === 'pop_scale' || caption.animation === 'creator_pop_blur_out') ? 0.22
+      : (caption.animation === 'horizontal_reveal' || caption.animation === 'slide_blur' || caption.animation === 'wipe_reveal' || caption.animation === 'violet_type_script_sweep') ? 0.24
+      : (caption.animation === 'slide_up' || caption.animation === 'gradient_reveal' || caption.animation === 'vertical_scroll_push') ? 0.24
+      : (caption.animation === 'blur_focus_script_bloom' || caption.animation === 'noir_gold_deblur_sparkle' || caption.animation === 'blur_zoom_cobalt_bloom') ? 0.28
+      : (caption.animation === 'rapid_word_drop' || caption.animation === 'hard_impact_slam') ? 0.19
       : (caption.animation === 'soft_fade' || caption.animation === 'fade_up') ? 0.20
       : 0.45;
     const entDur = kineticEntDur;
@@ -690,6 +692,32 @@ class VideoExporter {
       } else if (caption.animation === 'soft_fade' || caption.animation === 'fade_up') {
         animOffsetY = (1 - easeOutCubic) * 8 * scaleFactor;
         animAlpha = easeOutCubic;
+      } else if (caption.animation === 'blur_focus_script_bloom' || caption.animation === 'noir_gold_deblur_sparkle') {
+        animScale *= (0.90 + (0.10 * easeOutCubic));
+        animOffsetY = (1 - easeOutCubic) * 5 * scaleFactor;
+        animAlpha = 0.15 + (0.85 * easeOutCubic);
+        if ('filter' in ctx && p < 0.95) ctx.filter = `blur(${((1 - easeOutCubic) * 6 * scaleFactor).toFixed(1)}px)`;
+      } else if (caption.animation === 'creator_pop_blur_out') {
+        const sCre = p < 0.68 ? 0.88 + (0.18 * (p / 0.68)) : 1.06 - (0.06 * ((p - 0.68) / 0.32));
+        animScale *= sCre;
+        animOffsetY = (1 - easeOutCubic) * 6 * scaleFactor;
+        animAlpha = Math.min(1, p * 2.6);
+      } else if (caption.animation === 'rapid_word_drop') {
+        animOffsetY = -(1 - easeOutCubic) * 10 * scaleFactor;
+        animAlpha = easeOutCubic;
+      } else if (caption.animation === 'vertical_scroll_push') {
+        animOffsetY = (1 - easeOutCubic) * 18 * scaleFactor;
+        animScale *= (0.94 + (0.06 * easeOutCubic));
+        animAlpha = easeOutCubic;
+      } else if (caption.animation === 'blur_zoom_cobalt_bloom' || caption.animation === 'hard_impact_slam') {
+        animScale *= (1.20 - (0.20 * easeOutCubic));
+        animAlpha = 0.2 + (0.8 * easeOutCubic);
+        if (caption.animation === 'blur_zoom_cobalt_bloom' && 'filter' in ctx && p < 0.95) {
+          ctx.filter = `blur(${((1 - easeOutCubic) * 4 * scaleFactor).toFixed(1)}px)`;
+        }
+      } else if (caption.animation === 'violet_type_script_sweep') {
+        animOffsetX = -(1 - easeOutCubic) * 28 * scaleFactor;
+        animAlpha = 0.35 + (0.65 * easeOutCubic);
       } else if (caption.animation === 'ovpsr') {
         animOffsetY = (1 - easeOutCubic) * 55 * scaleFactor;
         animRotation += (1 - easeOutCubic) * -10 * (Math.PI / 180);
@@ -1048,14 +1076,26 @@ class VideoExporter {
             ctx.strokeText(word, curX, lineY);
           }
 
-          // Fill (highlight active word)
-          if (isWordActive) {
+          // Fill (highlight active word, with cursive accent font & gradient support)
+          if (isWordActive && caption.accentFontFamily) {
+            ctx.font = `400 ${Math.round(fontSize * 1.22)}px ${caption.accentFontFamily}`;
+          }
+          if (isWordActive && Array.isArray(caption.gradientColors) && caption.gradientColors.length >= 2) {
+            const wGrad = ctx.createLinearGradient(curX, lineY - fontSize * 0.75, curX + wWidth, lineY + fontSize * 0.25);
+            caption.gradientColors.forEach((hex, gIdx) => {
+              wGrad.addColorStop(gIdx / (caption.gradientColors.length - 1), hex);
+            });
+            ctx.fillStyle = wGrad;
+          } else if (isWordActive) {
             ctx.fillStyle = (caption.highlightStyle === 'box' || animMode === 'word_pill_slide')
               ? '#090a0e'
               : (caption.highlightColor || '#ffe600');
           } else if (caption.textGradient) {
             const grad = ctx.createLinearGradient(0, lineY - fontSize * 0.8, 0, lineY + fontSize * 0.2);
-            if (caption.textGradient.includes('1e40af')) {
+            if (caption.textGradient.includes('9746C9') || caption.textGradient.includes('F06CF0')) {
+              grad.addColorStop(0, '#9746C9');
+              grad.addColorStop(1, '#F06CF0');
+            } else if (caption.textGradient.includes('1e40af')) {
               grad.addColorStop(0, '#ffffff');
               grad.addColorStop(0.55, '#38bdf8');
               grad.addColorStop(1, '#1e40af');

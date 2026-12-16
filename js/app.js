@@ -988,6 +988,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       targetItem.glowBlur = 0;
       targetItem.hasBubble = false;
       targetItem.textGradient = null;
+      targetItem.gradientColors = null;
+      targetItem.accentFontFamily = null;
+      targetItem.serifFontFamily = null;
+      targetItem.secondaryFontFamily = null;
       targetItem.hasMotionStreak = false;
       targetItem.kickerText = '';
       targetItem.kineticRole = null;
@@ -1192,6 +1196,39 @@ document.addEventListener('DOMContentLoaded', async () => {
             <span class="${shineClass}" style="font-family: ${font}; font-size: 15px; font-weight: ${weight}; color: ${color}; text-transform: ${transform}; ${strokeStyle} ${shadowStyle} ${gradStyle}">
               Ee video <span style="${hasGrad ? '' : `color: ${highlight}; text-shadow: 0 0 10px ${highlight};`}">VIRAL</span>
             </span>
+          </div>
+        `;
+      }
+
+      const curProj = window.appStore?.currentProject;
+      const speechCap = (selItem && selItem.text) ? selItem : (curProj?.captions?.[0] || null);
+      const speechRaw = speechCap
+        ? (window.transliterationEngine?.getCaptionText?.(speechCap, curProj?.scriptMode) || speechCap.text || '')
+        : '';
+      const speechWords = speechRaw.trim().split(/\s+/).filter(Boolean).slice(0, 4);
+      if (speechWords.length > 0 && !isPortraitDepth) {
+        const lastWord = speechWords[speechWords.length - 1];
+        const leadWords = speechWords.slice(0, -1).join(' ');
+        const escapeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const accentFont = s.accentFontFamily || font;
+        const gradFill = Array.isArray(s.gradientColors) && s.gradientColors.length >= 2
+          ? `background:linear-gradient(135deg,${s.gradientColors.join(',')});-webkit-background-clip:text;-webkit-text-fill-color:transparent;`
+          : (hasGrad ? gradStyle : `color:${highlight};`);
+        const animClassMap = {
+          blur_focus_script_bloom: 'tp-sapphire',
+          noir_gold_deblur_sparkle: 'tp-gold',
+          creator_pop_blur_out: 'tp-flame',
+          rapid_word_drop: 'tp-drop',
+          vertical_scroll_push: 'tp-3d',
+          blur_zoom_cobalt_bloom: 'tp-blue',
+          hard_impact_slam: 'tp-slam',
+          violet_type_script_sweep: 'tp-violet'
+        };
+        const animCls = animClassMap[s.animation] || '';
+        previewHtml = `
+          <div class="${animCls} ${shineClass}" style="background:${bubbleBg};border-radius:${bubbleRad}px;padding:${bubblePad};display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;max-width:95%;overflow:hidden;">
+            ${leadWords ? `<span style="font-family:${font};font-weight:${weight};font-size:12px;color:${color};text-transform:${transform};${strokeStyle}${shadowStyle}">${escapeHtml(leadWords)}</span>` : ''}
+            <span style="font-family:${accentFont};font-weight:${s.accentFontFamily ? '400' : weight};font-size:${s.accentFontFamily ? '20px' : '15px'};${gradFill}${shadowStyle}">${escapeHtml(lastWord)}</span>
           </div>
         `;
       }

@@ -129,6 +129,71 @@ const GANA_MOTION = {
           e: 'ease-out',
           d: 200
         };
+      case 'blur_focus_script_bloom':
+      case 'noir_gold_deblur_sparkle':
+        return {
+          k: [
+            { opacity: 0.15, transform: 'translate(-50%, calc(-50% + 5px)) scale(0.9)', filter: 'blur(7px)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', filter: 'blur(0px)' }
+          ],
+          e: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          d: 280
+        };
+      case 'creator_pop_blur_out':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 6px)) scale(0.88)', offset: 0 },
+            { opacity: 1, transform: 'translate(-50%, calc(-50% - 2px)) scale(1.06)', offset: 0.68 },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 1 }
+          ],
+          e: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+          d: 240
+        };
+      case 'rapid_word_drop':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% - 10px))' },
+            { opacity: 1, transform: 'translate(-50%, -50%)' }
+          ],
+          e: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          d: 180
+        };
+      case 'vertical_scroll_push':
+        return {
+          k: [
+            { opacity: 0, transform: 'translate(-50%, calc(-50% + 18px)) scale(0.94)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          d: 260
+        };
+      case 'blur_zoom_cobalt_bloom':
+        return {
+          k: [
+            { opacity: 0.25, transform: 'translate(-50%, -50%) scale(1.16)', filter: 'blur(4px)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', filter: 'blur(0px)' }
+          ],
+          e: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          d: 240
+        };
+      case 'hard_impact_slam':
+        return {
+          k: [
+            { opacity: 0.2, transform: 'translate(-50%, -50%) scale(1.24)' },
+            { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }
+          ],
+          e: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          d: 200
+        };
+      case 'violet_type_script_sweep':
+        return {
+          k: [
+            { opacity: 0.4, clipPath: 'inset(0 100% 0 0)' },
+            { opacity: 1, clipPath: 'inset(0 0 0 0)' }
+          ],
+          e: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          d: 260
+        };
       case 'fade':
         return { k: [{ opacity: 0 }, { opacity: 1 }], e: this.ease.c3, d: 420 };
       case 'pop':
@@ -1743,6 +1808,18 @@ class EditorController {
         span.style.padding = '';
         span.style.textShadow = `0 0 ${toCqw(12)} ${highlight}`;
         span.style.transform = (anim === 'pop' || anim === 'bounce') ? 'scale(1.18)' : 'scale(1.1)';
+      }
+
+      if (captionToShow.accentFontFamily) {
+        span.style.fontFamily = captionToShow.accentFontFamily;
+        span.style.fontSize = '1.22em';
+        span.style.fontWeight = '400';
+      }
+      if (Array.isArray(captionToShow.gradientColors) && captionToShow.gradientColors.length >= 2) {
+        span.style.background = `linear-gradient(135deg, ${captionToShow.gradientColors.join(', ')})`;
+        span.style.webkitBackgroundClip = 'text';
+        span.style.backgroundClip = 'text';
+        span.style.webkitTextFillColor = 'transparent';
       }
     } else {
       span.className = 'word-span';
