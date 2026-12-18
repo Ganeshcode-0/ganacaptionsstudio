@@ -792,6 +792,7 @@
             <option value="captions_green">Captions Only (Green Screen)</option>
           </select>
         </div>
+        <div id="exportQualityReport" class="rounded-xl p-2.5 text-[11px] space-y-1.5 bg-[#0B0E16] border border-white/10"></div>
       </div>
       <button id="btnExportVideo" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#FF9F1C] to-[#FF3B5C] text-[#07090F] font-bold text-xs hover:brightness-110 transition">Render &amp; Download Video (.WebM)</button>
       <div id="exportProgressWrap" class="hidden space-y-1">
@@ -1626,7 +1627,7 @@
           inp.addEventListener('input', (e) => {
             const c = getCaptions().find(x => x.id === inp.getAttribute('data-edit-cue'));
             if (c) {
-              c.text = e.target.value;
+              syncCueWordsPreserveTiming(c, e.target.value);
               renderStageCaptions(false);
               renderTimeline();
               if (state.selectedId === c.id) document.getElementById('styleTextInput').value = c.text;
@@ -2053,12 +2054,248 @@
         showToast('Added text layer');
       }
 
-      // ==================== REAL CLIENT-SIDE VIDEO + CAPTION BURN-IN EXPORT ====================
+      // ==================== SHARED CANVAS RENDERER (1:1 PREVIEW == EXPORT PARITY) ====================
+      function wrapCanvasLines(ctx, text, maxW) {
+        const rawLines = String(text || '').split('\n');
+        const out = [];
+        rawLines.forEach(line => {
+          const words = line.split(/\s+/).filter(Boolean);
+          if (!words.length) { out.push(''); return; }
+          let cur = words[0];
+          for (let i = 1; i < words.length; i++) {
+            const test = cur + ' ' + words[i];
+            if (ctx.measureText(test).width <= maxW) cur = test;
+            else { out.push(cur); cur = words[i]; }
+          }
+          out.push(cur);
+        });
+        return out;
+      }
+
+      function computeCueAnimState(c, t) {
+        const elapsed = Math.max(0, t - c.start);
+        const remaining = Math.max(0, c.end - t);
+        const dur = Math.max(0.08, c.animDur || 0.24);
+        const p = Math.min(1, elapsed / dur);
+        let alpha = 1, dx = 0, dy = 0, scale = 1, rot = 0, blur = 0, wipeRatio = 1;
+
+        if (p < 1) {
+          switch (c.animIn) {
+            case 'blur_snap':
+              alpha = Math.min(1, p / 0.68);
+              blur = p < 0.68 ? 9 * (1 - p / 0.68) : 0;
+              dx = p < 0.68 ? -28 + 31 * (p / 0.68) : 3 * (1 - (p - 0.68) / 0.32);
+              scale = p < 0.68 ? 0.92 + 0.15 * (p / 0.68) : 1.07 - 0.07 * ((p - 0.68) / 0.32);
+              break;
+            case 'pop_scale':
+              alpha = Math.min(1, p / 0.7);
+              scale = p < 0.7 ? 0.55 + 0.54 * (p / 0.7) : 1.09 - 0.09 * ((p - 0.7) / 0.3);
+              break;
+            case 'slide_up':
+              alpha = p;
+              dy = 22 * (1 - p);
+              break;
+            case 'oversized_pop':
+              alpha = Math.min(1, p / 0.75);
+              blur = p < 0.75 ? 5 * (1 - p / 0.75) : 0;
+              scale = p < 0.75 ? 1.42 - 0.45 * (p / 0.75) : 0.97 + 0.03 * ((p - 0.75) / 0.25);
+              break;
+            case 'bounce_in':
+              alpha = Math.min(1, p / 0.6);
+              dy = p < 0.6 ? -24 + 29 * (p / 0.6) : 5 * (1 - (p - 0.6) / 0.4);
+              scale = p < 0.6 ? 0.9 + 0.14 * (p / 0.6) : 1.04 - 0.04 * ((p - 0.6) / 0.4);
+              break;
+            case 'wipe':
+              alpha = p;
+              wipeRatio = p;
+              break;
+            case 'fade':
+              alpha = p;
+              break;
+          }
+        } else if (c.animLoop === 'float') {
+          dy = -4 * Math.sin((elapsed * Math.PI * 2) / 1.4);
+        } else if (c.animLoop === 'pulse') {
+          scale = 1 + 0.05 * (0.5 - 0.5 * Math.cos((elapsed * Math.PI * 2) / 1.1));
+        } else if (c.animLoop === 'wiggle') {
+          rot = 0.035 * Math.sin((elapsed * Math.PI * 2) / 0.9);
+        }
+
+        if (c.animOut === 'fade_out' && remaining < 0.14 && (c.end - c.start) > 0.28) {
+          alpha = Math.min(alpha, Math.max(0, remaining / 0.14));
+        }
+        return { alpha, dx, dy, scale, rot, blur, wipeRatio };
+      }
+
+      function renderCaptionCueToCanvas(ctx, c, t, w, h) {
+        const refScale = h / 390;
+        const fontPx = Math.round((c.fontSize || 32) * refScale);
+        const anim = computeCueAnimState(c, t);
+        if (anim.alpha <= 0.01) return;
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, anim.alpha));
+        if (anim.blur > 0.2 && 'filter' in ctx) ctx.filter = `blur(${anim.blur.toFixed(1)}px)`;
+
+        const tx = ((c.x || 50) / 100) * w + anim.dx * refScale;
+        const ty = (c.y / 100) * h + anim.dy * refScale;
+        ctx.translate(tx, ty);
+        if (anim.rot) ctx.rotate(anim.rot);
+        if (anim.scale !== 1) ctx.scale(anim.scale, anim.scale);
+
+        ctx.font = `${c.italic ? 'italic ' : ''}${c.fontWeight || 800} ${fontPx}px ${c.fontFamily || 'Montserrat, sans-serif'}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const txt = c.uppercase ? (c.text || '').toUpperCase() : (c.text || '');
+        const lines = wrapCanvasLines(ctx, txt, w * 0.88);
+        const lineH = fontPx * 1.08;
+        const maxLineW = lines.reduce((m, ln) => Math.max(m, ctx.measureText(ln).width), 0);
+        const totalH = lines.length * lineH;
+
+        if (anim.wipeRatio < 0.999) {
+          ctx.beginPath();
+          ctx.rect(-w / 2, -totalH, w * anim.wipeRatio, totalH * 2);
+          ctx.clip();
+        }
+
+        if (c.bgOpacity > 0) {
+          const padX = 12 * refScale;
+          const padY = 5 * refScale;
+          const rw = maxLineW + padX * 2;
+          const rh = totalH + padY * 2;
+          const r = Math.min((c.bgRadius || 8) * refScale, rh / 2);
+          ctx.save();
+          ctx.fillStyle = hexToRgba(c.bgColor || '#07090F', c.bgOpacity / 100);
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(-rw / 2, -rh / 2, rw, rh, r);
+          else ctx.rect(-rw / 2, -rh / 2, rw, rh);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        const startY = -((lines.length - 1) * lineH) / 2;
+
+        if (c.glowIntensity > 0) {
+          ctx.save();
+          ctx.shadowColor = hexToRgba(c.glowColor || c.color || '#FF9F1C', Math.min(1, (c.glowIntensity / 100) * 0.95));
+          ctx.shadowBlur = (c.glowRange || 14) * refScale;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 0;
+          ctx.fillStyle = c.color || '#FFFFFF';
+          lines.forEach((ln, idx) => ctx.fillText(ln, 0, startY + idx * lineH));
+          ctx.restore();
+        }
+
+        if (c.shadowOpacity > 0) {
+          ctx.shadowColor = hexToRgba(c.shadowColor || '#000000', c.shadowOpacity / 100);
+          ctx.shadowBlur = (c.shadowBlur || 10) * refScale;
+          ctx.shadowOffsetY = (c.shadowDist || 4) * refScale;
+        }
+
+        if (c.strokeWidth > 0) {
+          ctx.lineWidth = c.strokeWidth * 2 * refScale;
+          ctx.strokeStyle = c.strokeColor || '#07090F';
+          ctx.lineJoin = 'round';
+          lines.forEach((ln, idx) => ctx.strokeText(ln, 0, startY + idx * lineH));
+        }
+
+        if (c.gradient) {
+          const grad = ctx.createLinearGradient(-maxLineW / 2, 0, maxLineW / 2, 0);
+          grad.addColorStop(0, c.color || '#6E34FD');
+          grad.addColorStop(1, c.gradTo || '#E84FE0');
+          ctx.fillStyle = grad;
+        } else {
+          ctx.fillStyle = c.color || '#FFFFFF';
+        }
+        lines.forEach((ln, idx) => ctx.fillText(ln, 0, startY + idx * lineH));
+        ctx.restore();
+      }
+      window.__ganaRenderCaptionToCanvas = renderCaptionCueToCanvas;
+
+      function syncCueWordsPreserveTiming(cue, newText) {
+        if (!cue) return;
+        const oldWords = Array.isArray(cue.words) ? cue.words : [];
+        const tokens = String(newText || '').trim().split(/\s+/).filter(Boolean);
+        cue.text = newText;
+        if (!tokens.length) { cue.words = []; return; }
+        const start = Number(cue.start) || 0;
+        const end = Math.max(start + 0.1, Number(cue.end) || start + 1);
+        const total = end - start;
+        const oldByIdx = oldWords;
+        cue.words = tokens.map((tok, i) => {
+          const prev = oldByIdx[i];
+          if (prev && prev.text === tok && typeof prev.start === 'number' && typeof prev.end === 'number') {
+            return { id: prev.id || `${cue.id}_w${i}`, text: tok, start: prev.start, end: prev.end };
+          }
+          const ws = +(start + (total * i) / tokens.length).toFixed(3);
+          const we = +(start + (total * (i + 1)) / tokens.length).toFixed(3);
+          return { id: `${cue.id}_w${i}`, text: tok, start: ws, end: Math.max(ws + 0.02, we) };
+        });
+      }
+
+      // ==================== EXPORT QUALITY INSPECTOR ====================
+      function runExportQualityCheck() {
+        const box = document.getElementById('exportQualityReport');
+        const p = getActiveProject();
+        if (!box || !p) return [];
+        const issues = [];
+        const vid = document.getElementById('stageVideo');
+        const mode = document.getElementById('exportRenderMode')?.value || 'video';
+        if (mode === 'video' && (!vid || !vid.src)) {
+          issues.push({ type: 'warn', msg: 'No video attached for Video + Captions (use Captions Only or attach video).', time: 0 });
+        }
+        const maxSafeY = state.aspect === '9:16' ? 76 : state.aspect === '4:5' ? 80 : 84;
+        const sorted = [...(p.captions || [])].sort((a, b) => a.start - b.start);
+        sorted.forEach((c, i) => {
+          if (!String(c.text || '').trim()) {
+            issues.push({ type: 'warn', cueId: c.id, time: c.start, msg: `${fmtShortTime(c.start)} · Empty caption text` });
+          }
+          if (c.end <= c.start) {
+            issues.push({ type: 'error', cueId: c.id, time: c.start, msg: `${fmtShortTime(c.start)} · Invalid timing (end <= start)` });
+          }
+          if (c.y < 14 || c.y > maxSafeY) {
+            issues.push({ type: 'warn', cueId: c.id, time: c.start, msg: `${fmtShortTime(c.start)} · Outside Safe Zone (Y=${Math.round(c.y)}%)` });
+          }
+          if ((c.text || '').length > 26 && (c.fontSize || 32) > 34) {
+            issues.push({ type: 'warn', cueId: c.id, time: c.start, msg: `${fmtShortTime(c.start)} · Long line may wrap tightly` });
+          }
+          if (i < sorted.length - 1 && c.end > sorted[i + 1].start + 0.02) {
+            issues.push({ type: 'warn', cueId: c.id, time: c.start, msg: `${fmtShortTime(c.start)} · Overlaps next cue (${fmtShortTime(sorted[i + 1].start)})` });
+          }
+        });
+
+        if (!issues.length) {
+          box.className = 'rounded-xl p-2.5 text-[11px] bg-[#00E5B8]/10 border border-[#00E5B8]/30 text-[#00E5B8] font-semibold';
+          box.innerHTML = '✓ Pre-Export Check: All clear — captions synced &amp; inside safe zone.';
+        } else {
+          box.className = 'rounded-xl p-2.5 text-[11px] space-y-1.5 bg-[#FF9F1C]/10 border border-[#FF9F1C]/35 text-amber-200 max-h-28 overflow-y-auto';
+          box.innerHTML = `<div class="font-bold text-[#FF9F1C]">⚠ ${issues.length} Pre-Export Issue${issues.length > 1 ? 's' : ''}</div>` +
+            issues.slice(0, 6).map(iss => `
+              <div class="flex items-center justify-between gap-2">
+                <span class="truncate">${escapeHtml(iss.msg)}</span>
+                ${iss.cueId ? `<button type="button" data-jump-issue="${iss.cueId}" data-jump-t="${iss.time}" class="shrink-0 px-1.5 py-0.5 rounded bg-white/15 hover:bg-white/25 text-[10px] font-bold text-white">Fix</button>` : ''}
+              </div>
+            `).join('');
+          box.querySelectorAll('[data-jump-issue]').forEach(b => {
+            b.addEventListener('click', () => {
+              document.getElementById('modalExport').classList.add('hidden');
+              state.currentTime = Number(b.getAttribute('data-jump-t')) || 0;
+              selectCaption(b.getAttribute('data-jump-issue'), true);
+            });
+          });
+        }
+        return issues;
+      }
+
+      // ==================== EXPORT MODAL ====================
       async function exportBurnedInVideo() {
         const vid = document.getElementById('stageVideo');
         const proj = getActiveProject();
-        if (!vid.src || !proj) {
-          showToast('Attach a video file first to render video');
+        const renderMode = document.getElementById('exportRenderMode')?.value || 'video';
+        const captionsOnly = renderMode === 'captions_green' || renderMode === 'captions_black';
+        if (!proj || (!vid.src && !captionsOnly)) {
+          showToast('Attach a video file first (or select Captions Only)');
           return;
         }
         if (typeof MediaRecorder === 'undefined') {
@@ -2071,8 +2308,11 @@
         const pct = document.getElementById('exportPct');
         progressWrap.classList.remove('hidden');
 
-        const w = vid.videoWidth || 720;
-        const h = vid.videoHeight || 1280;
+        const [baseW, baseH] = getExportDims();
+        const qVal = document.getElementById('qualitySelect')?.value || '1080p';
+        const qScale = qVal === '4k' ? 2 : qVal === '720p' ? (2 / 3) : 1;
+        const w = Math.round(baseW * qScale);
+        const h = Math.round(baseH * qScale);
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
@@ -2089,63 +2329,53 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `${proj.name}-captioned.webm`;
+            a.download = `${proj.name}${captionsOnly ? '-captions-only' : '-captioned'}.webm`;
             a.click();
             setTimeout(() => URL.revokeObjectURL(url), 1500);
             resolve();
           };
         });
 
-        vid.currentTime = 0;
-        vid.muted = true;
-        recorder.start();
-        await vid.play().catch(() => {});
+        const totalDur = (vid.src && isFinite(vid.duration) && vid.duration > 0) ? vid.duration : state.duration;
+        if (vid.src) {
+          vid.currentTime = 0;
+          vid.muted = true;
+          recorder.start();
+          await vid.play().catch(() => {});
+        } else {
+          recorder.start();
+        }
 
+        const startWall = performance.now();
         const drawLoop = () => {
-          const t = vid.currentTime;
-          const p = Math.min(100, Math.round((t / (vid.duration || state.duration)) * 100));
+          const t = vid.src ? vid.currentTime : ((performance.now() - startWall) / 1000);
+          const p = Math.min(100, Math.round((t / totalDur) * 100));
           bar.style.width = p + '%';
           pct.textContent = p + '%';
 
-          const renderMode = document.getElementById('exportRenderMode')?.value || 'video';
           if (renderMode === 'captions_green') {
             ctx.fillStyle = '#00FF00';
             ctx.fillRect(0, 0, w, h);
-          } else if (renderMode === 'captions_black' || state.hideVideo) {
+          } else if (renderMode === 'captions_black' || state.hideVideo || !vid.src) {
             ctx.fillStyle = '#000000';
             ctx.fillRect(0, 0, w, h);
           } else {
-            ctx.drawImage(vid, 0, 0, w, h);
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, w, h);
+            const vw = vid.videoWidth || w, vh = vid.videoHeight || h;
+            const scale = Math.min(w / vw, h / vh);
+            const dw = vw * scale, dh = vh * scale;
+            ctx.drawImage(vid, (w - dw) / 2, (h - dh) / 2, dw, dh);
           }
-          const active = proj.captions.filter(c => t >= c.start && t <= c.end);
-          active.forEach(c => {
-            const fontPx = Math.round((c.fontSize || 32) * (h / 390));
-            ctx.save();
-            ctx.font = `${c.italic ? 'italic ' : ''}${c.fontWeight || 800} ${fontPx}px ${c.fontFamily || 'Montserrat, sans-serif'}`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            const tx = ((c.x || 50) / 100) * w;
-            const ty = (c.y / 100) * h;
-            const txt = c.uppercase ? c.text.toUpperCase() : c.text;
-            if (c.shadowOpacity > 0) {
-              ctx.shadowColor = `rgba(0,0,0,${(c.shadowOpacity / 100).toFixed(2)})`;
-              ctx.shadowBlur = (c.shadowBlur || 10) * (h / 390);
-              ctx.shadowOffsetY = (c.shadowDist || 4) * (h / 390);
-            }
-            if (c.strokeWidth > 0) {
-              ctx.lineWidth = c.strokeWidth * 2 * (h / 390);
-              ctx.strokeStyle = c.strokeColor || '#07090F';
-              ctx.strokeText(txt, tx, ty);
-            }
-            ctx.fillStyle = c.color || '#FFFFFF';
-            ctx.fillText(txt, tx, ty);
-            ctx.restore();
-          });
 
-          if (!vid.ended && t < (vid.duration || state.duration) - 0.04) {
+          const active = proj.captions.filter(c => t >= c.start && t <= c.end);
+          active.forEach(c => renderCaptionCueToCanvas(ctx, c, t, w, h));
+
+          const finished = vid.src ? (vid.ended || t >= totalDur - 0.04) : (t >= totalDur);
+          if (!finished) {
             requestAnimationFrame(drawLoop);
           } else {
-            vid.pause();
+            if (vid.src) vid.pause();
             recorder.stop();
           }
         };
@@ -2544,8 +2774,10 @@
         const qText = qSel && qSel.options[qSel.selectedIndex] ? qSel.options[qSel.selectedIndex].text : '1080p 30fps';
         const qEl = document.getElementById('expQualityLabel');
         if (qEl) qEl.textContent = qText;
+        runExportQualityCheck();
         document.getElementById('modalExport').classList.remove('hidden');
       });
+      document.getElementById('exportRenderMode')?.addEventListener('change', runExportQualityCheck);
       document.getElementById('closeExportModal').addEventListener('click', () => document.getElementById('modalExport').classList.add('hidden'));
       document.getElementById('btnExportVideo').addEventListener('click', exportBurnedInVideo);
 
