@@ -589,6 +589,7 @@
                 <button id="subTabScriptSync" type="button" class="px-2 py-1 rounded-md text-slate-400">Script / SRT</button>
               </div>
               <div class="flex items-center gap-1">
+                <button id="btnAutoCaptionsTop" type="button" title="Auto-generate timed captions from video audio" class="px-2 py-1 rounded-lg bg-[#00E5B8]/15 text-[#00E5B8] border border-[#00E5B8]/35 text-[11px] font-bold hover:bg-[#00E5B8]/25">✨ Auto</button>
                 <button id="btnAddCaptionTop" type="button" class="px-2 py-1 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/30 text-[11px] font-bold hover:bg-[#FF9F1C]/25">+ Add</button>
                 <button id="btnSplitSelectedTop" type="button" class="px-2 py-1 rounded-lg bg-white/5 text-slate-300 border border-white/10 text-[11px] font-semibold hover:bg-white/10">Split</button>
               </div>
@@ -625,12 +626,7 @@
               <button id="btnSaveCustomTemplate" type="button" class="px-2.5 py-1 rounded-lg bg-[#00E5B8]/15 text-[#00E5B8] border border-[#00E5B8]/30 text-[11px] font-bold shrink-0">+ Save Custom</button>
             </div>
 
-            <div id="templateCardGrid" class="grid grid-cols-3 gap-2"></div>
-
-            <div class="p-2.5 rounded-xl bg-[#0B0E16] border border-white/10 text-[11px] text-slate-400 space-y-2">
-              <div>Automatically classify every caption on your timeline into <strong class="text-white">Behind-Head Punch</strong>, <strong class="text-white">Price Pop</strong>, and <strong class="text-white">Front Italic Subtitle</strong> layers in one click.</div>
-              <button id="btnAutoKineticStyle" type="button" class="w-full py-2 rounded-lg bg-gradient-to-r from-[#FF9F1C] to-[#FF3B5C] text-[#07090F] font-bold text-xs hover:brightness-110 transition">✦ Auto-Style All Captions (Kinetic Dual-Layer)</button>
-            </div>
+            <div id="templateCardGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
           </div>
 
           <!-- TAB 3: CAPCUT SMOOTH STYLE SHEET -->
@@ -654,19 +650,21 @@
 
             <div id="stabText" class="space-y-3">
               <div>
-                <div class="text-[11px] text-slate-400 mb-1.5">Color</div>
-                <div id="textColorSwatches" class="flex flex-wrap gap-2"></div>
-              </div>
-              <div class="bg-[#0B0E16] p-2.5 rounded-xl border border-white/10 space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-semibold text-slate-300">300 Pro Palettes</span>
-                  <select id="paletteFamilySelect" class="bg-[#141824] border border-white/10 rounded-lg px-2 py-0.5 text-[10px] text-slate-200 outline-none"></select>
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-[11px] text-slate-400">Color</span>
+                  <label class="flex items-center gap-1.5 text-[10px] text-slate-300 cursor-pointer">
+                    <span>Custom</span>
+                    <input id="customColorPicker" type="color" value="#FFFFFF" class="w-5 h-5 rounded border border-white/20 bg-transparent cursor-pointer p-0" />
+                  </label>
                 </div>
-                <div id="proPaletteStrip" class="flex gap-1.5 overflow-x-auto pb-1"></div>
+                <div id="textColorSwatches" class="flex flex-wrap gap-2"></div>
               </div>
               <div class="flex items-center justify-between bg-[#0B0E16] p-2.5 rounded-xl border border-white/10">
                 <span class="text-xs font-medium text-slate-200">Gradient Fill</span>
-                <button id="btnToggleGradient" type="button" class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-slate-300">OFF</button>
+                <div class="flex items-center gap-2">
+                  <input id="customGradToPicker" type="color" value="#E84FE0" title="Gradient End Color" class="hidden w-6 h-6 rounded border border-white/20 bg-transparent cursor-pointer p-0" />
+                  <button id="btnToggleGradient" type="button" class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-slate-300">OFF</button>
+                </div>
               </div>
               <div class="space-y-1">
                 <div class="flex justify-between text-[11px] text-slate-400"><span>Font Size</span><span id="lblFontSize" class="text-white font-mono">36px</span></div>
@@ -871,134 +869,62 @@
         {
           id: 'clip5a_orange_3d_editorial',
           name: 'Orange 3D Editorial',
-          previewHtml: `<div class="tp-3d flex flex-col items-center leading-[0.86]"><span style="font-family:'Playfair Display',serif;font-style:italic;font-size:10px;color:#FFFFFF;align-self:flex-start;">this</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:12px;color:#FF981A;">3D text</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:9px;color:#FFFFFF;align-self:flex-end;">effect</span></div>`,
+          previewHtml: `<div class="tp-3d flex flex-col items-center leading-[0.86]"><span style="font-family:'Playfair Display',serif;font-style:italic;font-size:11px;color:#FFFFFF;align-self:flex-start;">this</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:14px;color:#FF981A;">3D text</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:10px;color:#FFFFFF;align-self:flex-end;">effect</span></div>`,
           style: { color: '#FF981A', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: false, fontSize: 38, y: 50, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 15, glowRange: 12, glowColor: '#FF981A', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
         },
         {
           id: 'clip6a_periwinkle_glow_stack',
-          name: 'Periwinkle Glow Stack',
-          previewHtml: `<div class="tp-blue flex flex-col items-center leading-[0.92]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:8px;color:#FFFFFF;">all done</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:11px;color:#85A5FF;text-shadow:0 0 10px #85A5FF;">automatically</span></div>`,
+          name: 'Periwinkle Glow',
+          previewHtml: `<div class="tp-blue flex flex-col items-center leading-[0.92]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:9px;color:#FFFFFF;">all done</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#85A5FF;text-shadow:0 0 12px #85A5FF;">automatically</span></div>`,
           style: { color: '#85A5FF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 36, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#85A5FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.20 }
-        },
-        {
-          id: 'clip6b_tri_layer_blue_sandwich',
-          name: 'Tri-Layer Blue Sandwich',
-          previewHtml: `<div class="flex flex-col items-center leading-[0.88]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:7px;color:#FFFFFF;">MAKE IT</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#85A5FF;text-shadow:0 0 10px #85A5FF;">POP</span><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:7px;color:#FFFFFF;">ON REELS</span></div>`,
-          style: { color: '#85A5FF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: true, fontSize: 38, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 80, glowRange: 20, glowColor: '#85A5FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 }
         },
         {
           id: 'clip7_condensed_slam_sequence',
           name: 'Condensed Slam',
-          previewHtml: `<div class="tp-slam flex flex-col items-start leading-[0.84]"><span style="font-family:'Anton',sans-serif;font-size:18px;color:#FFFFFF;letter-spacing:0.02em;">LOGO</span><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:8px;color:#FFFFFF;">design</span></div>`,
+          previewHtml: `<div class="tp-slam flex flex-col items-start leading-[0.84]"><span style="font-family:'Anton',sans-serif;font-size:20px;color:#FFFFFF;letter-spacing:0.02em;">LOGO</span><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:9px;color:#FFFFFF;">design</span></div>`,
           style: { color: '#FFFFFF', gradient: false, fontFamily: "'Anton', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 50, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.14 }
         },
         {
           id: 'clip8_violet_type_script',
-          name: 'Violet Type & Script',
-          previewHtml: `<div class="flex flex-col items-center leading-[0.86]"><span class="tp-violet" style="font-family:'Poppins',sans-serif;font-weight:700;font-size:12px;color:#A77BFF;text-shadow:0 0 10px rgba(167,123,255,0.95);">Premium</span><span style="font-family:'Allura',cursive;font-size:15px;color:#FFFFFF;margin-top:-3px;margin-left:14px;">Captions</span></div>`,
+          name: 'Violet Script',
+          previewHtml: `<div class="tp-kinetic flex flex-col items-center leading-[0.86]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:13px;color:#A77BFF;text-shadow:0 0 12px rgba(167,123,255,0.95);">Premium</span><span style="font-family:'Allura',cursive;font-size:17px;color:#FFFFFF;margin-top:-4px;margin-left:14px;">Captions</span></div>`,
           style: { color: '#A77BFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#A77BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'wipe', animDur: 0.22 }
         },
         {
           id: 'ac_beast_vermilion_red',
-          name: 'Beast Vermilion Red',
-          previewHtml: `<div class="flex flex-col items-center leading-[0.88]"><span style="font-family:'Inter Tight',sans-serif;font-weight:800;font-size:9px;color:#FFFFFF;">STOP</span><span style="font-family:'Dancing Script',cursive;font-weight:700;font-size:16px;color:#EA4E33;text-shadow:0 0 10px rgba(234,78,51,0.8);">Scrolling</span></div>`,
+          name: 'Beast Vermilion',
+          previewHtml: `<div class="tp-flame flex flex-col items-center leading-[0.88]"><span style="font-family:'Inter Tight',sans-serif;font-weight:800;font-size:10px;color:#FFFFFF;">STOP</span><span style="font-family:'Dancing Script',cursive;font-weight:700;font-size:18px;color:#EA4E33;text-shadow:0 0 12px rgba(234,78,51,0.85);">Scrolling</span></div>`,
           style: { color: '#EA4E33', gradient: false, fontFamily: "'Inter Tight', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 65, glowRange: 18, glowColor: '#EA4E33', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.18 }
         },
         {
           id: 'ac_purple_glow',
-          name: 'Purple Glow',
-          previewHtml: `<div class="flex flex-col items-center leading-[0.9]"><span style="font-family:'Inter',sans-serif;font-weight:500;font-size:8px;color:#FFFFFF;">next level</span><span style="font-family:'Bowlby One SC',sans-serif;font-size:12px;color:#BB00FF;text-shadow:0 0 12px #BB00FF;">NEON</span></div>`,
+          name: 'Purple Neon',
+          previewHtml: `<div class="tp-sapphire flex flex-col items-center leading-[0.9]"><span style="font-family:'Inter',sans-serif;font-weight:600;font-size:9px;color:#FFFFFF;">next level</span><span style="font-family:'Bowlby One SC',sans-serif;font-size:13px;color:#BB00FF;text-shadow:0 0 14px #BB00FF;">NEON</span></div>`,
           style: { color: '#BB00FF', gradient: false, fontFamily: "'Bowlby One SC', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 38, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 90, glowRange: 24, glowColor: '#BB00FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 }
         },
         {
           id: 'ac_yellow_glow_bg',
-          name: 'Yellow Glow BG',
-          previewHtml: `<div class="px-2 py-1 rounded-md bg-black/70 border border-white/10"><span style="font-family:'Cookie',cursive;font-size:16px;color:#FBFF00;text-shadow:0 0 10px rgba(251,255,0,0.6);">Golden Hook</span></div>`,
-          style: { color: '#FBFF00', gradient: false, fontFamily: "'Cookie', cursive", fontWeight: 400, italic: false, uppercase: false, fontSize: 42, y: 58, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 55, glowRange: 14, glowColor: '#FBFF00', bgOpacity: 72, bgColor: '#07090F', bgRadius: 10, animIn: 'blur_snap', animDur: 0.20 }
+          name: 'Yellow Dark Pill',
+          previewHtml: `<div class="tp-drop px-2.5 py-1 rounded-md bg-black/80 border border-white/15"><span style="font-family:'Cookie',cursive;font-size:18px;color:#FBFF00;text-shadow:0 0 10px rgba(251,255,0,0.65);">Golden Hook</span></div>`,
+          style: { color: '#FBFF00', gradient: false, fontFamily: "'Cookie', cursive", fontWeight: 400, italic: false, uppercase: false, fontSize: 42, y: 58, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 55, glowRange: 14, glowColor: '#FBFF00', bgOpacity: 75, bgColor: '#07090F', bgRadius: 10, animIn: 'blur_snap', animDur: 0.20 }
         },
         {
           id: 'ac_auto_cap_2_red',
-          name: 'Auto Cap 2 Red',
-          previewHtml: `<div class="flex items-baseline gap-1"><span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:11px;color:#FFFFFF;">auto</span><span style="font-family:'Playfair Display',serif;font-weight:700;font-style:italic;font-size:14px;color:#FA232D;">caption</span></div>`,
+          name: 'Crimson Italic',
+          previewHtml: `<div class="tp-kinetic flex items-baseline gap-1"><span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:12px;color:#FFFFFF;">auto</span><span style="font-family:'Playfair Display',serif;font-weight:700;font-style:italic;font-size:15px;color:#FA232D;">caption</span></div>`,
           style: { color: '#FA232D', gradient: false, fontFamily: "'Playfair Display', serif", fontWeight: 700, italic: true, uppercase: false, fontSize: 38, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 25, glowRange: 12, glowColor: '#FA232D', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.16 }
         },
         {
           id: 'ac_blockbuster',
           name: 'Blockbuster',
-          previewHtml: `<div class="flex flex-col items-center leading-[0.86]"><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:12px;color:#D72828;text-shadow:0 0 10px rgba(215,40,40,0.8);">CINEMA</span><span style="font-family:'Alex Brush',cursive;font-size:14px;color:#FFFFFF;margin-top:-3px;">Story</span></div>`,
+          previewHtml: `<div class="tp-slam flex flex-col items-center leading-[0.86]"><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:13px;color:#D72828;text-shadow:0 0 12px rgba(215,40,40,0.85);">CINEMA</span><span style="font-family:'Alex Brush',cursive;font-size:16px;color:#FFFFFF;margin-top:-3px;">Story</span></div>`,
           style: { color: '#D72828', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 44, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 55, glowRange: 18, glowColor: '#D72828', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
         },
         {
           id: 'ac_rose_love',
-          name: 'Rose Love',
-          previewHtml: `<div class="flex flex-col items-center leading-[0.88]"><span style="font-family:'Great Vibes',cursive;font-size:15px;color:#FF0095;">$300K</span><span style="font-family:'DM Serif Display',serif;font-size:10px;color:#FFCD61;margin-top:-3px;">Luxury</span></div>`,
+          name: 'Rose Luxury',
+          previewHtml: `<div class="tp-gold flex flex-col items-center leading-[0.88]"><span style="font-family:'Great Vibes',cursive;font-size:16px;color:#FF0095;">$300K</span><span style="font-family:'DM Serif Display',serif;font-size:11px;color:#FFCD61;margin-top:-3px;">Luxury</span></div>`,
           style: { color: '#FF0095', gradient: true, gradTo: '#FFCD61', fontFamily: "'DM Serif Display', serif", fontWeight: 400, italic: false, uppercase: false, fontSize: 44, y: 26, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 45, glowRange: 16, glowColor: '#FF0095', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.16 }
-        },
-        {
-          id: 'clip9_emerald_serif_editorial',
-          name: 'Emerald Serif Editorial',
-          previewHtml: `<div class="flex items-baseline gap-1"><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:10px;color:#F5F7FA;">pure</span><span style="font-family:'Playfair Display',serif;font-weight:700;font-style:italic;font-size:13px;color:#10B981;">Growth</span></div>`,
-          style: { color: '#10B981', gradient: false, fontFamily: "'Playfair Display', serif", fontWeight: 700, italic: true, uppercase: false, fontSize: 38, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 25, glowRange: 12, glowColor: '#10B981', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.22 }
-        },
-        {
-          id: 'luxury_editorial',
-          name: 'Luxury Editorial',
-          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Playfair Display',serif;font-weight:700;font-size:12px;color:#F5F5F5;">Luxury</span><span style="font-family:'Manrope',sans-serif;font-size:8px;color:#CBD5E1;">Editorial</span></div>`,
-          style: { color: '#F5F5F5', gradient: false, fontFamily: "'Playfair Display', serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 38, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'fade', animDur: 0.24 }
-        },
-        {
-          id: 'modern_impact',
-          name: 'Modern Impact',
-          previewHtml: `<div class="flex flex-col items-center leading-none"><span style="font-family:'Bebas Neue',sans-serif;font-size:17px;color:#FDB02C;letter-spacing:0.04em;">MODERN</span><span style="font-family:'Inter',sans-serif;font-size:8px;color:#FFFFFF;">impact</span></div>`,
-          style: { color: '#FDB02C', gradient: false, fontFamily: "'Bebas Neue', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 48, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 20, glowRange: 12, glowColor: '#FDB02C', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.16 }
-        },
-        {
-          id: 'cinematic',
-          name: 'Cinematic',
-          previewHtml: `<div class="flex flex-col items-center leading-none"><span style="font-family:'Oswald',sans-serif;font-weight:700;font-size:15px;color:#FFFFFF;">CINEMA</span><span style="font-family:'Montserrat',sans-serif;font-size:8px;color:#94A3B8;">story</span></div>`,
-          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Oswald', sans-serif", fontWeight: 700, italic: false, uppercase: true, fontSize: 44, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 14, shadowDist: 4, shadowColor: '#000000', glowIntensity: 0, glowRange: 12, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.20 }
-        },
-        {
-          id: 'premium_minimal',
-          name: 'Premium Minimal',
-          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Sora',sans-serif;font-weight:700;font-size:11px;color:#F5F7FA;">Minimal</span><span style="font-family:'DM Sans',sans-serif;font-size:8px;color:#94A3B8;">clean</span></div>`,
-          style: { color: '#F5F7FA', gradient: false, fontFamily: "'Sora', sans-serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 32, y: 66, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 65, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.18 }
-        },
-        {
-          id: 'bold_social',
-          name: 'Bold Social',
-          previewHtml: `<div class="flex flex-col items-center leading-none"><span style="font-family:'Anton',sans-serif;font-size:15px;color:#FF9F1C;">VIRAL</span><span style="font-family:'Poppins',sans-serif;font-size:8px;color:#FFFFFF;">social</span></div>`,
-          style: { color: '#FF9F1C', gradient: false, fontFamily: "'Anton', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 44, y: 54, behindPerson: false, strokeWidth: 1.5, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FF9F1C', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.16 }
-        },
-        {
-          id: 'fashion_editorial',
-          name: 'Fashion Editorial',
-          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Bodoni Moda',serif;font-weight:700;font-size:12px;color:#FFFFFF;">VOGUE</span><span style="font-family:'Inter',sans-serif;font-size:8px;color:#CBD5E1;">style</span></div>`,
-          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Bodoni Moda', serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 38, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'fade', animDur: 0.24 }
-        },
-        {
-          id: 'emotional_story',
-          name: 'Emotional Story',
-          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Cormorant Garamond',serif;font-weight:700;font-size:13px;color:#FEF08A;">Memories</span><span style="font-family:'Lora',serif;font-size:8px;color:#E2E8F0;">forever</span></div>`,
-          style: { color: '#FEF08A', gradient: false, fontFamily: "'Cormorant Garamond', serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 38, y: 58, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 20, glowRange: 12, glowColor: '#FEF08A', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.24 }
-        },
-        {
-          id: 'tech_premium',
-          name: 'Tech Premium',
-          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Michroma',sans-serif;font-size:10px;color:#00E5B8;">TECH AI</span><span style="font-family:'Rajdhani',sans-serif;font-weight:600;font-size:9px;color:#FFFFFF;">FUTURE</span></div>`,
-          style: { color: '#00E5B8', gradient: false, fontFamily: "'Michroma', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 32, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 60, glowRange: 16, glowColor: '#00E5B8', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'wipe', animDur: 0.20 }
-        },
-        {
-          id: 'experimental',
-          name: 'Experimental',
-          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Syne',sans-serif;font-weight:800;font-size:12px;color:#A77BFF;">AVANT</span><span style="font-family:'Manrope',sans-serif;font-size:8px;color:#FFFFFF;">garde</span></div>`,
-          style: { color: '#A77BFF', gradient: true, gradTo: '#00E5B8', fontFamily: "'Syne', sans-serif", fontWeight: 800, italic: false, uppercase: true, fontSize: 38, y: 50, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 40, glowRange: 16, glowColor: '#A77BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.18 }
-        },
-        {
-          id: 'clean_corporate',
-          name: 'Clean Corporate',
-          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:12px;color:#FFFFFF;">BUSINESS</span><span style="font-family:'DM Sans',sans-serif;font-size:8px;color:#94A3B8;">clarity</span></div>`,
-          style: { color: '#FFFFFF', gradient: false, fontFamily: "'League Spartan', sans-serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 34, y: 64, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 70, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 55, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.18 }
         }
       ];
 
@@ -1027,8 +953,9 @@
         ]
       };
 
-      // Runtime-only map of projectId -> active Blob URL (since Blob URLs don't survive page reloads)
+      // Runtime-only map of projectId -> active Blob URL & File
       const sessionVideoUrls = new Map();
+      const sessionVideoFiles = new Map();
 
       let state = {
         view: 'home',
@@ -1327,6 +1254,7 @@
           const oldUrl = sessionVideoUrls.get(proj.id);
           if (oldUrl) URL.revokeObjectURL(oldUrl);
           sessionVideoUrls.set(proj.id, meta.url);
+          sessionVideoFiles.set(proj.id, file);
           proj.durationSec = meta.duration;
           proj.durationLabel = fmtMmSs(meta.duration);
           proj.sizeLabel = sizeLabel;
@@ -1343,6 +1271,7 @@
 
         const id = 'proj_' + Date.now();
         sessionVideoUrls.set(id, meta.url);
+        sessionVideoFiles.set(id, file);
         const cleanName = file.name.replace(/\.[^.]+$/, '').slice(0, 24) || ('Project_' + (state.projects.length + 1));
         const newProj = {
           id,
@@ -1718,13 +1647,15 @@
           container.innerHTML = `
             <div class="p-4 rounded-xl bg-[#0B0E16] border border-dashed border-white/15 text-center space-y-2.5">
               <div class="text-xs font-semibold text-white">No captions on this video yet</div>
-              <div class="text-[11px] text-slate-400">Add a caption at the playhead, or switch to <strong>Script / SRT</strong> to auto-sync your script in 1 click.</div>
-              <div class="flex gap-2 justify-center">
-                <button type="button" id="btnEmptyAddCue" class="px-3 py-1.5 rounded-lg bg-[#FF9F1C] text-[#07090F] font-bold text-xs">+ Add Caption</button>
-                <button type="button" id="btnEmptyOpenScript" class="px-3 py-1.5 rounded-lg bg-white/10 text-white font-semibold text-xs">Paste Script / SRT</button>
+              <div class="text-[11px] text-slate-400">Auto-generate captions from your video audio, add manually, or paste a script.</div>
+              <div class="flex flex-wrap gap-2 justify-center">
+                <button type="button" id="btnEmptyAutoCaptions" class="px-3 py-1.5 rounded-lg bg-[#00E5B8] text-[#07090F] font-bold text-xs">✨ Auto-Generate</button>
+                <button type="button" id="btnEmptyAddCue" class="px-3 py-1.5 rounded-lg bg-[#FF9F1C] text-[#07090F] font-bold text-xs">+ Add</button>
+                <button type="button" id="btnEmptyOpenScript" class="px-3 py-1.5 rounded-lg bg-white/10 text-white font-semibold text-xs">Script / SRT</button>
               </div>
             </div>
           `;
+          document.getElementById('btnEmptyAutoCaptions').addEventListener('click', autoGenerateCaptionsFromVideo);
           document.getElementById('btnEmptyAddCue').addEventListener('click', addNewCaptionAtPlayhead);
           document.getElementById('btnEmptyOpenScript').addEventListener('click', () => document.getElementById('subTabScriptSync').click());
           return;
@@ -1954,39 +1885,12 @@
           });
         }
 
-        const famSel = document.getElementById('paletteFamilySelect');
-        const palStrip = document.getElementById('proPaletteStrip');
-        if (window.GanaColorPalettes && famSel && palStrip) {
-          if (!famSel.options.length) {
-            famSel.innerHTML = window.GanaColorPalettes.families.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
-            famSel.value = state.activePaletteFamily;
-            famSel.addEventListener('change', (e) => { state.activePaletteFamily = e.target.value; syncStyleControls(); });
-          }
-          const pals = window.GanaColorPalettes.getByFamily(state.activePaletteFamily);
-          palStrip.innerHTML = pals.slice(0, 18).map(pal => `
-            <button type="button" data-pick-pal="${pal.id}" title="${escapeHtml(pal.name)}" class="shrink-0 w-12 h-9 rounded-lg border border-white/15 flex flex-col items-center justify-center p-1 hover:border-[#FF9F1C] transition" style="background:linear-gradient(135deg,${pal.mainStart},${pal.mainEnd})">
-              <span class="text-[8px] font-black px-1 rounded bg-black/60 text-white truncate max-w-full">${escapeHtml(pal.name.split(' ')[0])}</span>
-            </button>
-          `).join('');
-          palStrip.querySelectorAll('[data-pick-pal]').forEach(btn => {
-            btn.addEventListener('click', () => {
-              const pal = window.GanaColorPalettes.getById(btn.getAttribute('data-pick-pal'));
-              if (!pal) return;
-              pushUndo();
-              c.color = pal.mainStart;
-              c.gradTo = pal.mainEnd;
-              c.gradient = true;
-              c.strokeColor = pal.strokeColor || '#07090F';
-              c.strokeWidth = pal.strokeWidth || 1.5;
-              c.shadowColor = pal.shadowColor || '#000000';
-              c.shadowOpacity = Math.round((pal.shadowOpacity || 0.6) * 100);
-              c.glowColor = pal.glowColor || pal.accent;
-              c.glowIntensity = Math.round((pal.glowOpacity || 0.3) * 100);
-              renderStageCaptions(false);
-              syncStyleControls();
-              showToast(`Applied "${pal.name}" palette`);
-            });
-          });
+        const cPicker = document.getElementById('customColorPicker');
+        if (cPicker) cPicker.value = /^#[0-9A-Fa-f]{6}$/.test(c.color) ? c.color : '#FFFFFF';
+        const gPicker = document.getElementById('customGradToPicker');
+        if (gPicker) {
+          gPicker.classList.toggle('hidden', !c.gradient);
+          gPicker.value = /^#[0-9A-Fa-f]{6}$/.test(c.gradTo || '') ? c.gradTo : '#E84FE0';
         }
       }
 
@@ -2855,16 +2759,89 @@
         showToast(`Saved "${name}"`);
       });
 
-      document.getElementById('btnAutoKineticStyle').addEventListener('click', () => {
-        const list = getCaptions();
-        if (!list.length) { showToast('Add or sync captions first'); return; }
-        pushUndo();
-        list.forEach((c, i) => {
-          const { tplId, style } = classifySmartStyle(c.text, i);
-          Object.assign(c, style, { tplId });
-        });
-        renderAll();
-        showToast('Auto-styled all captions with Kinetic Dual-Layer');
+      async function autoGenerateCaptionsFromVideo() {
+        const proj = getActiveProject();
+        if (!proj) return;
+        const file = sessionVideoFiles.get(proj.id);
+        if (!file) {
+          showToast('Attach a video file first (or paste Script / SRT)');
+          document.getElementById('subTabScriptSync').click();
+          return;
+        }
+        const apiBase = (window.GANA_CONFIG && window.GANA_CONFIG.apiBaseUrl) || '';
+        const langParam = state.lang === 'te' ? 'te' : (state.lang === 'tenglish' ? 'te' : 'auto');
+        const scriptMode = state.lang === 'tenglish' ? 'tenglish' : 'original';
+        showToast('Generating captions from audio...');
+        try {
+          const resp = await fetch(`${apiBase}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`, {
+            method: 'POST',
+            headers: { 'Content-Type': file.type || 'video/mp4' },
+            body: file
+          });
+          const json = await resp.json().catch(() => ({}));
+          if (!resp.ok || !json.success) {
+            throw new Error(json.error || json.message || `HTTP ${resp.status}`);
+          }
+          const payload = json.data || json;
+          const segs = Array.isArray(payload.segments) && payload.segments.length ? payload.segments : (Array.isArray(payload.captions) ? payload.captions : []);
+          if (!segs.length && Array.isArray(payload.words) && payload.words.length) {
+            for (let i = 0; i < payload.words.length; i += 3) {
+              const slice = payload.words.slice(i, i + 3);
+              segs.push({
+                start: slice[0].start,
+                end: slice[slice.length - 1].end,
+                text: slice.map(w => w.word || w.text).join(' '),
+                words: slice
+              });
+            }
+          }
+          if (!segs.length) throw new Error('No speech segments detected');
+          pushUndo();
+          const baseTpl = EXACT_MATCH_CARDS[0].style;
+          proj.captions = segs.map((s, idx) => {
+            let txt = String(s.text || '').trim();
+            if (state.lang === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(txt)) {
+              txt = window.transliterationEngine.toTenglish(txt);
+            }
+            return Object.assign(JSON.parse(JSON.stringify(baseTpl)), {
+              id: 'auto_' + Date.now() + '_' + idx,
+              start: +Number(s.start || 0).toFixed(2),
+              end: +Math.max(Number(s.start || 0) + 0.25, Number(s.end || 1)).toFixed(2),
+              text: txt,
+              _origText: String(s.text || '').trim(),
+              words: Array.isArray(s.words) ? s.words : undefined,
+              tplId: EXACT_MATCH_CARDS[0].id,
+              x: 50,
+              y: 62,
+              behindPerson: false,
+              animOut: 'fade_out',
+              animLoop: 'none'
+            });
+          });
+          saveStorage();
+          selectCaption(proj.captions[0].id, true);
+          renderAll();
+          showToast(`Generated ${proj.captions.length} timed captions`);
+        } catch (err) {
+          showToast(`Auto-captions: ${err.message || 'Check backend / use Script'}`);
+        }
+      }
+
+      document.getElementById('btnAutoCaptionsTop').addEventListener('click', autoGenerateCaptionsFromVideo);
+
+      document.getElementById('customColorPicker')?.addEventListener('input', (e) => {
+        const c = getSelectedCaption();
+        if (!c) return;
+        c.color = e.target.value;
+        renderStageCaptions(false);
+        syncStyleControls();
+      });
+      document.getElementById('customGradToPicker')?.addEventListener('input', (e) => {
+        const c = getSelectedCaption();
+        if (!c) return;
+        c.gradTo = e.target.value;
+        renderStageCaptions(false);
+        syncStyleControls();
       });
 
       // Style controls
