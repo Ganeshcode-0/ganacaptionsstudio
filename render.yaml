@@ -41,4 +41,4 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: ALLOWED_FRONTEND_ORIGINS
-        value: https://ganacaptionsstudio.onrender.com,https://ganacaptionsstudio.pages.dev
+        value: https://ganacaptionsstudio.onrender.com,https://ganacaptionsstudio.pages.dev,https://ganacaptionsstudio.ganacaptionsstudio.workers.dev
