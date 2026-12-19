@@ -1,4 +1,5 @@
 # Gana Captions Studio — Clean Entry Shortcuts
-/        /studio-v2  302
-/studio  /studio-v2  302
-/projects /studio-v2 302
+# Root (/) serves index.html (landing page + Google Sign-In).
+/studio   /studio-v2  302
+/projects /studio-v2  302
+/admin    /admin.html 200
