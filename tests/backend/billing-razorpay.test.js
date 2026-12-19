@@ -17,21 +17,49 @@ const {
 } = require('../../backend/src/billing/webhook-handler');
 const { ForbiddenError, QuotaExceededError, WebhookSignatureError } = require('../../backend/src/errors/app-errors');
 
-test('EntitlementService enforces plan limits and deduplicates retries via idempotency key', async () => {
+test('EntitlementService enforces approved 5 min Free limit and deduplicates retries via idempotency key', async () => {
   const store = new InMemoryEntitlementStore();
   const svc = new EntitlementService(store);
 
-  assert.equal(svc.getUserEntitlements('u1').remaining.aiMinutes, 30);
-  await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-1', metricType: 'ai_minutes', units: 20 });
+  assert.equal(svc.getUserEntitlements('u1').remaining.aiMinutes, 5);
+  await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-1', metricType: 'ai_minutes', units: 3 });
   // Replay/retry for same job-1 must NOT charge twice
-  const retry = await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-1', metricType: 'ai_minutes', units: 20 });
+  const retry = await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-1', metricType: 'ai_minutes', units: 3 });
   assert.equal(retry.deduplicated, true);
-  assert.equal(svc.getUserEntitlements('u1').usage.aiMinutesUsed, 20);
+  assert.equal(svc.getUserEntitlements('u1').usage.aiMinutesUsed, 3);
 
   await assert.rejects(
-    svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-2', metricType: 'ai_minutes', units: 15 }),
+    svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-2', metricType: 'ai_minutes', units: 3 }),
     QuotaExceededError
   );
+});
+
+test('Approved INR plan catalog exposes exact pricing, behind-person masking, and keeps USD disabled', () => {
+  const catalog = createPlanCatalog();
+  const free = catalog.getPlan('free');
+  const creator = catalog.getPlan('creator');
+  const pro = catalog.getPlan('pro_creator');
+  const studio = catalog.getPlan('studio');
+
+  assert.equal(free.amountPaise, 0);
+  assert.equal(free.aiMinutesLimit, 5);
+  assert.equal(free.behindPersonMasking, false);
+
+  assert.equal(creator.amountPaise, 19900);
+  assert.equal(creator.annualAmountPaise, 199000);
+  assert.equal(creator.behindPersonMasking, false);
+
+  assert.equal(pro.amountPaise, 49900);
+  assert.equal(pro.annualAmountPaise, 499000);
+  assert.equal(pro.behindPersonMasking, true);
+  assert.equal(catalog.getPlan('pro').planCode, 'pro_creator');
+
+  assert.equal(studio.amountPaise, 149900);
+  assert.equal(studio.annualAmountPaise, 1499000);
+  assert.equal(studio.behindPersonMasking, true);
+
+  assert.equal(catalog.isUsdCheckoutEnabled('creator'), false);
+  assert.equal(catalog.isUsdCheckoutEnabled('pro_creator'), false);
 });
 
 test('Razorpay checkout signatures validate DB-stored subscription & order IDs and block live keys in test mode', async () => {

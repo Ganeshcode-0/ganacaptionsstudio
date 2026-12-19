@@ -874,6 +874,10 @@ function createBackendApp(deps = {}) {
       }
 
       // User Billing & Usage Routes
+      if (pathname === '/api/billing/plans' && method === 'GET') {
+        const plans = planCatalog ? planCatalog.listPlans() : [];
+        return sendJson(res, 200, { success: true, plans });
+      }
       if (pathname === '/api/billing/usage' && method === 'GET') {
         return sendJson(res, 200, {
           success: true,
@@ -893,6 +897,15 @@ function createBackendApp(deps = {}) {
           });
         }
         const body = validateCheckoutRequest(await readJsonBody(req, { maxBytes: 16 * 1024 }));
+        if (String(body.currency || 'INR').toUpperCase() === 'USD' && (!planCatalog || !planCatalog.isUsdCheckoutEnabled(body.planCode))) {
+          return sendJson(res, 400, {
+            success: false,
+            error: {
+              code: 'USD_PRICING_NOT_CONFIGURED',
+              message: 'USD checkout is disabled until approved USD prices are configured.'
+            }
+          });
+        }
         const checkout = await billingService.createCheckout(user.id, body);
         return sendJson(res, 201, { success: true, checkout });
       }
