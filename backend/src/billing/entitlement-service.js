@@ -35,7 +35,14 @@ class InMemoryEntitlementStore {
   getCounter(userId, period = currentBillingPeriodStart()) {
     const key = `${userId}:${period}`;
     if (!this.counters.has(key)) {
-      this.counters.set(key, { userId, periodStart: period, aiMinutesUsed: 0, exportsCount: 0, storageBytesUsed: 0 });
+      this.counters.set(key, {
+        userId,
+        periodStart: period,
+        aiMinutesUsed: 0,
+        roughCutMinutesUsed: 0,
+        exportsCount: 0,
+        storageBytesUsed: 0
+      });
     }
     return this.counters.get(key);
   }
@@ -46,11 +53,37 @@ class EntitlementService {
     this.store = store || new InMemoryEntitlementStore();
   }
 
-  getUserEntitlements(userId, period = currentBillingPeriodStart()) {
-    const plan = this.store.getEffectivePlan(userId);
+  getUserEntitlements(userId, period = currentBillingPeriodStart(), options = {}) {
     const usage = this.store.getCounter(userId, period);
+    if (options.isOwnerAdmin === true) {
+      return {
+        planCode: 'owner_admin',
+        unlimited: true,
+        limits: {
+          aiMinutesLimit: null,
+          roughCutMinutesLimit: null,
+          maxProjects: null,
+          maxBrandKits: null,
+          maxStorageBytes: null,
+          maxExportsPerMonth: null,
+          retentionDays: null,
+          exportTier: 'unlimited'
+        },
+        usage: { ...usage },
+        remaining: {
+          aiMinutes: null,
+          roughCutMinutes: null,
+          exports: null,
+          storageBytes: null
+        },
+        note: 'Unlimited application entitlements; physical Google Drive space and third-party API quotas still apply.'
+      };
+    }
+
+    const plan = this.store.getEffectivePlan(userId);
     return {
       planCode: plan.planCode,
+      unlimited: false,
       limits: {
         aiMinutesLimit: plan.aiMinutesLimit,
         maxProjects: plan.maxProjects,
@@ -69,7 +102,10 @@ class EntitlementService {
     };
   }
 
-  assertCanCreateProject(userId, currentProjectCount) {
+  assertCanCreateProject(userId, currentProjectCount, options = {}) {
+    if (options.isOwnerAdmin === true) {
+      return;
+    }
     const plan = this.store.getEffectivePlan(userId);
     if (currentProjectCount >= plan.maxProjects) {
       throw new QuotaExceededError(`Project limit reached (${plan.maxProjects}) for plan "${plan.planCode}".`, {
@@ -82,14 +118,34 @@ class EntitlementService {
   /**
    * Idempotently checks quota and records usage once per (jobId, metricType).
    * Safe against background worker retries or duplicate clicks.
+   * Failed jobs must NOT call this method (or pass jobSucceeded: false) so no credits are deducted.
    */
-  async assertAndConsumeQuota({ userId, jobId, metricType, units, period = currentBillingPeriodStart() }) {
+  async assertAndConsumeQuota({
+    userId,
+    jobId,
+    metricType,
+    units,
+    period = currentBillingPeriodStart(),
+    isOwnerAdmin = false,
+    jobSucceeded = true
+  }) {
     if (!userId || !jobId || !Number.isInteger(units) || units <= 0) {
       throw new ValidationError('userId, jobId, and positive integer units are required.');
     }
+    if (jobSucceeded === false) {
+      return { deduplicated: false, deducted: false, skippedReason: 'job_failed' };
+    }
+    if (isOwnerAdmin === true) {
+      return {
+        deduplicated: false,
+        deducted: false,
+        ownerBypass: true,
+        entry: { userId, jobId, metricType, deltaUnits: 0, billingPeriodStart: period, idempotencyKey: `${jobId}:${metricType}:owner` }
+      };
+    }
     const idempotencyKey = `${jobId}:${metricType}`;
     if (this.store.ledgerByKey.has(idempotencyKey)) {
-      return { deduplicated: true, entry: this.store.ledgerByKey.get(idempotencyKey) };
+      return { deduplicated: true, deducted: false, entry: this.store.ledgerByKey.get(idempotencyKey) };
     }
 
     const plan = this.store.getEffectivePlan(userId);
@@ -104,6 +160,8 @@ class EntitlementService {
         });
       }
       counter.aiMinutesUsed += units;
+    } else if (metricType === 'rough_cut_minutes') {
+      counter.roughCutMinutesUsed = (counter.roughCutMinutesUsed || 0) + units;
     } else if (metricType === 'exports') {
       if (counter.exportsCount + units > plan.maxExportsPerMonth) {
         throw new QuotaExceededError('Monthly export limit exceeded.', {
@@ -128,7 +186,7 @@ class EntitlementService {
 
     const entry = { userId, jobId, metricType, deltaUnits: units, billingPeriodStart: period, idempotencyKey };
     this.store.ledgerByKey.set(idempotencyKey, entry);
-    return { deduplicated: false, entry, counter: { ...counter } };
+    return { deduplicated: false, deducted: true, entry, counter: { ...counter } };
   }
 }
 

@@ -9,6 +9,8 @@
   <title>Gana Captions Studio</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/gdrive-byos.js"></script>
   <script src="js/transliteration.js"></script>
   <script src="js/animation-engine.js"></script>
   <script src="js/font-library.js"></script>
@@ -590,9 +592,11 @@
               </div>
               <div class="flex items-center gap-1">
                 <button id="btnAutoCaptionsTop" type="button" title="Auto-generate timed captions from video audio" class="px-2 py-1 rounded-lg bg-[#00E5B8]/15 text-[#00E5B8] border border-[#00E5B8]/35 text-[11px] font-bold hover:bg-[#00E5B8]/25">✨ Auto</button>
+                <button id="btnSaveDriveSync" type="button" title="Save active project to your personal Google Drive" class="px-2 py-1 rounded-lg bg-white/5 text-slate-300 border border-white/10 text-[11px] font-semibold hover:bg-white/10">Drive</button>
                 <button id="btnAddCaptionTop" type="button" class="px-2 py-1 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/30 text-[11px] font-bold hover:bg-[#FF9F1C]/25">+ Add</button>
                 <button id="btnSplitSelectedTop" type="button" class="px-2 py-1 rounded-lg bg-white/5 text-slate-300 border border-white/10 text-[11px] font-semibold hover:bg-white/10">Split</button>
               </div>
+              <div id="driveSyncStatusBadge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full border border-white/10 bg-[#0B0E16] text-slate-400"></div>
             </div>
 
             <!-- Sub-panel A: Timecoded Captions List -->
@@ -2828,6 +2832,48 @@
       }
 
       document.getElementById('btnAutoCaptionsTop').addEventListener('click', autoGenerateCaptionsFromVideo);
+      const btnSaveDriveSync = document.getElementById('btnSaveDriveSync');
+      const driveSyncBadge = document.getElementById('driveSyncStatusBadge');
+      function updateDriveBadge(status, message) {
+        if (!driveSyncBadge) return;
+        driveSyncBadge.classList.remove('hidden', 'text-emerald-300', 'text-amber-300', 'text-rose-300', 'text-slate-400');
+        driveSyncBadge.textContent = message || status;
+        if (status === 'synced') driveSyncBadge.classList.add('text-emerald-300');
+        else if (status === 'uploading' || status === 'saving') driveSyncBadge.classList.add('text-amber-300');
+        else if (status === 'failed') driveSyncBadge.classList.add('text-rose-300');
+        else driveSyncBadge.classList.add('text-slate-400');
+      }
+      if (window.ganaDriveBYOS) {
+        window.ganaDriveBYOS.onSyncChange = (st) => updateDriveBadge(st.status, st.message);
+      }
+      if (btnSaveDriveSync) {
+        btnSaveDriveSync.addEventListener('click', async () => {
+          const drive = window.ganaDriveBYOS;
+          if (!drive) {
+            updateDriveBadge('failed', 'Drive client unavailable.');
+            return;
+          }
+          if (!drive.isAuthorized()) {
+            updateDriveBadge('failed', 'Sign in with Google & grant Drive access first.');
+            return;
+          }
+          const proj = typeof activeProject !== 'undefined' ? activeProject : null;
+          if (!proj) {
+            updateDriveBadge('failed', 'No active project to save.');
+            return;
+          }
+          try {
+            updateDriveBadge('saving', 'Saving to Drive…');
+            const res = await drive.saveProjectToDrive(proj);
+            if (res?.manifestFile?.id) proj.manifestDriveId = res.manifestFile.id;
+            if (res?.folders?.projectFolderId) proj.driveFolderId = res.folders.projectFolderId;
+            if (res?.sourceVideo?.id) proj.sourceVideoDriveId = res.sourceVideo.id;
+            updateDriveBadge('synced', 'Saved to Drive');
+          } catch (err) {
+            updateDriveBadge('failed', err?.userMessage || err?.message || 'Sync Failed');
+          }
+        });
+      }
 
       document.getElementById('customColorPicker')?.addEventListener('input', (e) => {
         const c = getSelectedCaption();
