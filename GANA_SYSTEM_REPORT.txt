@@ -1,0 +1,261 @@
+================================================================================
+GANA CAPTIONS STUDIO — COMPLETE SYSTEM, ARCHITECTURE, API & ROADMAP REPORT
+Generated: 2026-12-18 (Branch: deploy/render-docker-repair, HEAD: a1e9190)
+================================================================================
+
+1. EXECUTIVE SUMMARY (WHAT IS BUILT & WORKING RIGHT NOW)
+--------------------------------------------------------------------------------
+Gana Captions Studio is a multi-workflow web video-captioning and rough-cut
+platform built with:
+- Frontend Studio v2 (`studio-v2.html`): CapCut-style desktop + mobile studio
+  with Home/Local Drafts, fixed-position aspect-ratio stage (`9:16`, `4:5`, `1:1`,
+  `16:9`), multi-track timeline (`V1` filmstrip + hide-video toggle, `Behind`
+  and `Front` caption tracks, `A1` real audio waveform), animated templates,
+  Telugu/Tenglish/EN script switcher, 1:1 preview-to-export canvas renderer,
+  Pre-Export Quality Inspector, and NLE exports (`.SRT`, `.JSON`, `.XML`,
+  `.JSX`, `.ASS`, `.WebM`).
+- Full Legacy/Cloud Workspace (`index.html` + `js/*`): Includes Caption Studio,
+  AI Rough Cut Studio, NLE Bridge, Google OAuth + Google Drive BYOS backup,
+  MediaPipe/canvas person masking, and cloud API client.
+- Node.js Production Backend (`backend/src/*`): HTTP API server, PostgreSQL
+  repositories & job queue, FFmpeg/FFprobe media pipeline, Supabase JWT auth,
+  Razorpay billing/entitlements, and multi-provider AI transcription routing.
+
+Latest Verified Test & Build Status (commit `a1e9190` on `deploy/render-docker-repair`):
+- `npm run syntax-check`: PASSED (exit code 0 across all backend & `js/` files)
+- `npm test`: PASSED (127 / 127 tests passing, 0 failed, 0 skipped)
+- `git diff --check`: PASSED (exit code 0)
+- Playwright Chromium Desktop (`1360x840`) & Mobile (`390x844`): PASSED
+  (`PLAYWRIGHT_STUDIO_V2_OK`, `PLAYWRIGHT_FLUXO_UPGRADES_OK`,
+  `PLAYWRIGHT_SYNC_AND_INSPECTOR_OK`) with 0 local/app errors.
+
+--------------------------------------------------------------------------------
+2. COMPLETE FUNCTION-BY-FUNCTION & LOGIC EXPLANATION (`studio-v2.html`)
+--------------------------------------------------------------------------------
+A. Storage, State & Undo/Redo Logic
+- `loadStorage()` / `saveStorage()`:
+  Loads and saves project metadata/captions (`gana_studio_real_projects_v1`) and
+  custom templates (`gana_studio_custom_tpls_v1`) in `localStorage`. Blobs/object
+  URLs stay in `sessionVideoUrls` (`Map`) so `localStorage` never hits quota.
+- `getActiveProject()`, `getCaptions()`, `getSelectedCaption()`:
+  Safe lookups returning the active project, its `captions` array, or the
+  currently selected cue object.
+- `pushUndo()` / `updateUndoButtons()`:
+  Snapshots JSON-serialized `captions` onto `state.undoStack`, clears `redoStack`,
+  and updates Undo/Redo button disabled states.
+
+B. Video Upload, Filmstrip & Real Audio Waveform Extraction
+- `extractVideoMetadataAndFrames(file)`:
+  1. Creates a temporary `<video>` from `URL.createObjectURL(file)`.
+  2. Reads `videoWidth`, `videoHeight`, `duration`, and auto-detects `aspect`
+     (`16:9`, `1:1`, `4:5`, or `9:16`).
+  3. Seeks across 8 timestamps and draws frames to an offscreen `<canvas>` to
+     generate `thumb` and `filmstrip` JPEG thumbnails.
+  4. Uses `AudioContext.decodeAudioData(arrayBuffer)` (up to 80 MB) to extract
+     80 normalized PCM peaks (`0.1..1.0`) for the `A1` waveform track.
+- `handleNewVideoUpload(file, replaceCurrent)`:
+  Creates a new project (or replaces video on the active project), saves to
+  `localStorage`, opens the editor, and renders `V1` + `A1`.
+
+C. Fixed Preview Stage, Aspect Ratio & Safe Zone Logic
+- `resizeFixedStage()`:
+  Reads `#fixedStageBox` available space, calculates exact width/height for
+  `state.aspect` (`9:16`, `4:5`, `1:1`, `16:9`), sets `#videoFrame` dimensions,
+  and stores `dataset.computedWidth`, `dataset.computedHeight`, `dataset.aspect`
+  so caption scaling stays accurate even during CSS transitions.
+- Safe Zone & Grid Toggles (`#btnToggleSafeZone`, `#btnToggleGrid`):
+  Toggles `#safeZoneOverlay` (Reels/Shorts top/bottom/right-rail safe margins)
+  and `#gridOverlay` (rule-of-thirds lines) inside `#videoFrame`.
+- `V1` Hide Video Toggle (`#btnToggleHideVideo`):
+  Hides `#stageVideo` (`opacity: 0`) so creators can preview `Captions Only`
+  over a clean dark/keyed background.
+
+D. Script Auto-Sync, Spell-Check, SRT Import & Transliteration
+- `classifySmartStyle(text, idx)`:
+  Rule-based Kinetic Dual-Layer classifier: `$` / `₹` / numeric stats get
+  `em_pink_price`; short ALL-CAPS punch words (`NOT`, `FREE`, `STOP`, etc.) get
+  bold impact presets; short 1-2 word phrases alternate cursive/glow accents;
+  everything else gets clean supporting subtitle styling.
+- `generateCaptionsFromScript(rawScript)`:
+  Splits pasted script into natural 2-4 word chunks, distributes timestamps
+  across `state.duration`, applies `classifySmartStyle()`, and renders stage +
+  timeline.
+- `parseSrtContent(srtText)`:
+  Parses `.srt` / `.vtt` timecodes (`HH:MM:SS,mmm --> HH:MM:SS,mmm`) into timed
+  caption cues.
+- `runReferenceSpellCheck()`:
+  Compares caption cues against the pasted reference script and highlights
+  spelling mismatches.
+- Language Switcher (`.lang-btn`: `EN` / `Tenglish` / `తెలుగు`):
+  Uses `window.transliterationEngine.toTenglish()` (from `js/transliteration.js`)
+  to convert Telugu script cues into Romanized Tenglish while preserving
+  `_origText` so switching back to `తెలుగు` or `EN` restores original text
+  without losing cue timings.
+- `syncCueWordsPreserveTiming(cue, newText)`:
+  Non-destructive word-level timing lock. When caption text is edited, `cue.start`
+  and `cue.end` never shift; matching words keep their existing `[start, end]`
+  and modified words are redistributed cleanly inside `[cue.start, cue.end]`.
+
+E. Stage Caption Rendering, Bounding Box & Timeline Controls
+- `buildCaptionStyleString(c, replayAnim)` & `renderStageCaptions(replayAnim)`:
+  Builds CSS styles (font, weight, italic, uppercase, gradient text fill,
+  stroke, multi-layer drop shadow, glow, background pill, entry/exit/loop
+  keyframe animations) scaled by `#videoFrame` height, and updates the CapCut
+  on-canvas `#canvasSelectionBox` (`✕` delete, `✎` edit, `⧉` duplicate, `⤢`
+  scale handle).
+- `setupCanvasBboxInteractions()`:
+  Handles pointer drag (clamped to `14%..86%` X and `12%..88%` Y with magnetic
+  50% center snap guides) and corner drag-to-scale font size.
+- `renderTimeline()` & `renderFilmstrip(frames, waveform)`:
+  Draws second ticks on `#timelineRuler`, `V1` filmstrip, `Behind` and `Front`
+  draggable/trimmable caption clips, and `A1` waveform bars.
+- `renderCueList()`:
+  Renders timecoded caption cards with inline text editing, `⊞ Merge next`, and
+  non-overlapping `+` cue insertion (fits into gaps or shifts subsequent cues
+  forward without overlap).
+- `deleteSelectedCaption()`, `duplicateSelectedCaption()`, `splitSelectedCaption()`,
+  `addNewCaptionAtPlayhead()`:
+  Full cue CRUD operations with Undo/Redo snapshots.
+- `Auto-Fit` (`#btnAutoFitAll`):
+  Clamps all cues into safe `x` (`20%..80%`) and `y` (`16%..74%` for `9:16`)
+  and scales down oversized long lines so captions never clip.
+
+F. 1:1 Preview-to-Export Canvas Renderer & Pre-Export Quality Inspector
+- `wrapCanvasLines(ctx, text, maxW)`:
+  Word-wraps caption text to `88%` of export canvas width so long lines match
+  CSS preview wrapping.
+- `computeCueAnimState(c, t)`:
+  Computes exact per-frame animation state (`alpha`, `dx`, `dy`, `scale`, `rot`,
+  `blur`, `wipeRatio`) for `blur_snap`, `pop_scale`, `slide_up`,
+  `oversized_pop`, `bounce_in`, `wipe`, `fade`, `fade_out`, and `float`/`pulse`/
+  `wiggle` loops.
+- `renderCaptionCueToCanvas(ctx, c, t, w, h)` (`window.__ganaRenderCaptionToCanvas`):
+  Renders background rounded pills, blur/transforms, glow, drop shadow, stroke,
+  and linear gradient fills identically to the browser stage preview.
+- `runExportQualityCheck()`:
+  Pre-Export Quality Inspector inside `#modalExport`. Scans all cues before
+  export for missing video, out-of-safe-zone `y`, tight-wrapping long lines,
+  overlapping cues, empty text, or invalid `end <= start` timings, and renders
+  clickable `Fix` buttons that seek & select the problem cue.
+- `exportBurnedInVideo()`:
+  Captures 30fps `<canvas>` stream via `MediaRecorder` (`video/webm`) using
+  `getExportDims()` + `qualitySelect` (`720p`, `1080p`, `4k`) and supports 3
+  render modes: `Video + Captions`, `Captions Only (Black Key)`, and
+  `Captions Only (Green Screen #00FF00)`.
+- NLE & Subtitle Exporters:
+  - `.SRT`: Standard SubRip timecoded subtitles (free, no paywall).
+  - `Template .JSON`: Project captions + custom templates JSON.
+  - `Premiere .XML`: `<xmeml version="4">` sequence with `<generatoritem>` text
+    cues for Premiere Pro & DaVinci Resolve.
+  - `AE .JSX`: ExtendScript generating an After Effects comp with styled,
+    positioned, animated (`Opacity` + `Scale` keyframes) `TextLayer`s.
+  - `Styled .ASS`: SubStation Alpha (`v4.00+`) with `\pos(x,y)`, font size, and
+    color tags.
+
+--------------------------------------------------------------------------------
+3. OTHER FRONTEND MODULES (`js/*`) & BACKEND (`backend/src/*`)
+--------------------------------------------------------------------------------
+A. Frontend Modules (`js/`)
+- `js/transliteration.js`: `TransliterationEngine` (10/10 golden Telugu ->
+  Tenglish benchmark parity), `buildTenglishRomanizationPrompt()`, plus
+  Hinglish/Tanglish support.
+- `js/kinetic-dual-layer.js`: `KINETIC_DUAL_LAYER_REFERENCE_V1` preset, forced
+  script alignment, subject/face avoidance, `fitTextToMaxWidth`.
+- `js/templates.js`, `js/editor.js`, `js/timeline.js`, `js/export.js`,
+  `js/store.js`, `js/db.js`: Multi-track (`V1/A1/C1/T1/T2`) IndexedDB-backed
+  editor engine used by `index.html`.
+- `js/masking.js`: Browser person segmentation / behind-person masking layer.
+- `js/roughcut-studio-engine.js`, `js/workflows-ui.js`: AI Rough Cut UI & NLE
+  Bridge controller.
+- `js/auth.js`, `js/gdrive-byos.js`, `js/project-sync.js`, `js/api-client.js`,
+  `js/upload-client.js`, `js/cloud-ui.js`, `js/config.js`, `js/ui-state.js`:
+  Supabase PKCE Google OAuth (with Google Drive BYOS consent & backup/restore)
+  and backend API client.
+
+B. Backend Modules (`backend/src/`)
+- `server.js` & `app.js`: HTTP API server, CORS, static hosting, `/api/config`,
+  `/api/rough-cut/*`, `/api/nle-bridge/*`, `/api/auth/*`, `/api/projects/*`,
+  `/api/jobs/*`, `/api/billing/*`.
+- `providers/provider-registry.js` & `providers/*`:
+  - Free plan routing: Groq Whisper (`groq-provider.js`) primary -> Deepgram
+    Nova-3 (`deepgram-provider.js`) fallback; Sarvam blocked for Free users.
+  - Pro plan routing: Sarvam Saaras v4 (`sarvam-provider.js`) with synchronous
+    (`<=30s`) and Batch (`>30s`) support + modes (`transcribe`, `translit`,
+    `codemix`, `translate`, `verbatim`).
+  - Additional adapters present: `gemini-provider.js`, `cartesia-provider.js`,
+    `elevenlabs-provider.js`, `indic-whisperx-provider.js`.
+- `media/ffmpeg-pipeline.js`: FFmpeg/FFprobe probing, 16kHz mono WAV extraction,
+  temp cleanup, timeout & AbortSignal cancellation.
+- `roughcut/*`: `roughcut-engine.js`, `script-matcher.js`, `timeline-document.js`,
+  `transcript-pipeline.js`, plus 7 analyzers (`best-take-recommender.js`,
+  `false-start-detector.js`, `filler-detector.js`, `pause-detector.js`,
+  `repeated-take-detector.js`, `semantic-repetition-detector.js`,
+  `topic-scene-analyzer.js`).
+- `billing/*`: `plans.js`, `entitlement-service.js`, `razorpay.js`,
+  `webhook-handler.js`.
+- `storage/*`: `byos-provider.js`, `local.storage.js`, `r2.storage.js` (optional),
+  `supabase.storage.js` (metadata/not primary video archive).
+- `queue/*`, `workers/*`, `repositories/*`, `database/*`, `middleware/*`:
+  PostgreSQL `FOR UPDATE SKIP LOCKED` job queue, lease recovery, JWT/JWKS auth,
+  rate limiting, IDOR-safe ownership checks.
+
+--------------------------------------------------------------------------------
+4. APIS, KEYS & INFRASTRUCTURE (CURRENT + PLANNED)
+--------------------------------------------------------------------------------
+- Transcription (Free Plan): `GROQ_API_KEY` (Groq Whisper Large-v3, 25 MB audio
+  limit) + `DEEPGRAM_API_KEY` (Deepgram Nova-3 Multilingual, up to 2 GB).
+- Transcription & Transliteration (Pro Plan): `SARVAM_API_KEY` (Sarvam Saaras
+  v4: `transcribe`, `translit`, `codemix`, `translate`, `verbatim`).
+- Auth & Metadata DB: Supabase (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`,
+  `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL`) + Google OAuth with
+  `drive.file` scope for Bring-Your-Own-Storage (BYOS).
+- Payments: Razorpay (`razorpay.js` + `webhook-handler.js`).
+- Hosting / Deployment: Render (`render.yaml`, `Dockerfile`, branch
+  `deploy/render-docker-repair`, live URL `https://ganacaptionsstudio.onrender.com`)
+  + optional Cloudflare Pages headers/redirects (`_headers`, `_redirects`).
+
+--------------------------------------------------------------------------------
+5. REMAINING PROBLEMS & HONEST GAPS (WHAT STILL NEEDS WORK)
+--------------------------------------------------------------------------------
+1. Client-Side `.WebM` vs Server MP4 Export:
+   `studio-v2.html` exports `.webm` via browser `MediaRecorder` (which does not
+   yet mux original video audio into the `canvas.captureStream(30)` stream or
+   output `.mp4` directly in Safari/iOS). Server-side FFmpeg MP4 burn-in or
+   WebCodecs/audio-track muxing is needed for 100% iOS/client-ready `.mp4`.
+2. Unconnected `studio-v2.html` -> Backend AI Transcription:
+   `studio-v2.html` currently creates captions via pasted script, `.SRT` import,
+   or manual `+ Add`. It needs to be wired to `/api/jobs` / transcription
+   endpoints (Groq/Deepgram for Free, Sarvam Saaras v4 for Pro) + Google Login
+   session inside `studio-v2.html` so audio auto-transcribes inside the new UI.
+3. Google OAuth Consent Verification:
+   Google OAuth with `drive.file` scope requires completing Google Cloud OAuth
+   consent screen verification (Privacy Policy, Terms of Service, Authorised
+   Domains) for external public users beyond test users.
+4. Native NLE Plugins & Real-Host Testing:
+   `Premiere .XML` and `AE .JSX` are generated, but have not yet been opened and
+   verified inside actual Adobe Premiere Pro, After Effects, and DaVinci
+   Resolve installations; native Adobe CEP/UXP extension and Resolve Python
+   script (`Workspace > Scripts`) are not yet built.
+5. Client Brand Profiles & Bulk Editing Workstation:
+   Multi-select bulk style editing, global Find & Replace, and per-client saved
+   Brand Profiles (Client Name, Font, Colors, Ratio) are planned next.
+6. Git Branch Alignment:
+   Latest work (`a1e9190`) is on `deploy/render-docker-repair`, not merged into
+   `main` / `master`. Also `package.json` has local uncommitted changes in the
+   working tree that should be reviewed/cleaned or committed intentionally.
+
+--------------------------------------------------------------------------------
+6. WHAT WE ARE MAKING NEXT (RECOMMENDED BUILD ORDER)
+--------------------------------------------------------------------------------
+1. Wire `studio-v2.html` to Backend Transcription (Groq/Deepgram Free + Sarvam
+   Saaras v4 Pro) + Audio Extraction + Google Sign-In / Drive BYOS sync.
+2. Add Audio Track Muxing to `exportBurnedInVideo()` (and `.mp4` export path via
+   backend FFmpeg when needed).
+3. Build Client Brand Profiles + Bulk Multi-Select Editing + Global Find &
+   Replace inside `studio-v2.html`.
+4. Test `Premiere .XML`, `AE .JSX`, and `Captions Only` in real Premiere Pro /
+   After Effects / DaVinci Resolve, then package Phase-2 native NLE bridge
+   scripts/extensions.
+5. Merge `deploy/render-docker-repair` -> `main` once live Render verification is
+   complete.
+================================================================================
