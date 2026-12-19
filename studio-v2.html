@@ -12,7 +12,7 @@
   <script src="js/transliteration.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Bebas+Neue&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500&family=Noto+Sans+Telugu:wght@400;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,600&family=Poppins:wght@600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Anton&family=Bebas+Neue&family=Bodoni+Moda:wght@700&family=Bowlby+One+SC&family=Caveat:wght@500;700&family=Cookie&family=Cormorant+Garamond:wght@700&family=DM+Sans:wght@500;700&family=DM+Serif+Display:ital@0;1&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter+Tight:wght@400;600;700;800&family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600&family=JetBrains+Mono:wght@600;700&family=League+Spartan:wght@700&family=Lora:wght@500&family=Manrope:wght@500&family=Michroma&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500;1,800&family=Noto+Sans+Telugu:wght@400;500;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,400;1,500;1,600;1,700&family=Poppins:ital,wght@0,600;0,700;0,800;1,700&family=Rajdhani:wght@600&family=Sora:wght@700&family=Space+Grotesk:wght@600;700&family=Syne:wght@800&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg-obsidian: #07090F;
@@ -834,67 +834,181 @@
 
       const FONTS = [
         { name: 'Montserrat', css: "'Montserrat', sans-serif", sample: 'BOLD' },
-        { name: 'Noto Telugu', css: "'Noto Sans Telugu', sans-serif", sample: 'తెలుగు' },
+        { name: 'Poppins', css: "'Poppins', sans-serif", sample: 'Creator' },
         { name: 'Inter', css: "'Inter', sans-serif", sample: 'Clean' },
+        { name: 'Inter Tight', css: "'Inter Tight', sans-serif", sample: 'Tight' },
+        { name: 'Bebas Neue', css: "'Bebas Neue', sans-serif", sample: 'IMPACT' },
+        { name: 'Anton', css: "'Anton', sans-serif", sample: 'SLAM' },
         { name: 'Oswald', css: "'Oswald', sans-serif", sample: 'TALL' },
         { name: 'Playfair', css: "'Playfair Display', serif", sample: 'Editorial' },
+        { name: 'DM Serif', css: "'DM Serif Display', serif", sample: 'Luxury' },
+        { name: 'Great Vibes', css: "'Great Vibes', cursive", sample: 'Premiere' },
+        { name: 'Dancing Script', css: "'Dancing Script', cursive", sample: 'Create' },
+        { name: 'Alex Brush', css: "'Alex Brush', cursive", sample: 'Script' },
+        { name: 'Allura', css: "'Allura', cursive", sample: 'Airy' },
+        { name: 'Cookie', css: "'Cookie', cursive", sample: 'Yellow' },
+        { name: 'Caveat', css: "'Caveat', cursive", sample: 'Hand' },
+        { name: 'Bowlby One', css: "'Bowlby One SC', sans-serif", sample: 'GLOW' },
+        { name: 'Noto Telugu', css: "'Noto Sans Telugu', sans-serif", sample: 'తెలుగు' },
         { name: 'Space Grotesk', css: "'Space Grotesk', sans-serif", sample: 'Modern' }
       ];
 
       const EXACT_MATCH_CARDS = [
         {
           id: 'sapphire_script_glow',
-          name: 'Sapphire Script',
-          previewHtml: `<div class="tp-sapphire flex flex-col items-center leading-none"><span style="font-family:'Montserrat',sans-serif;font-weight:700;font-size:10px;color:#F5F7FA;">inside of</span><span style="font-family:'Great Vibes',cursive;font-size:18px;color:#4B6BFF;text-shadow:0 0 10px #3B5BFF;margin-top:-4px;">Premiere</span></div>`,
-          style: { color: '#4B6BFF', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 34, y: 45, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 75, glowRange: 18, glowColor: '#3B5BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.24 }
+          name: 'Sapphire Script Glow',
+          previewHtml: `<div class="tp-sapphire flex flex-col items-center leading-none"><span style="font-family:'Montserrat',sans-serif;font-weight:700;font-size:9px;color:#F5F7FA;">inside of</span><span style="font-family:'Great Vibes',cursive;font-size:18px;color:#4B6BFF;text-shadow:0 0 12px #3B5BFF;margin-top:-4px;">Premiere</span><span style="font-family:'Great Vibes',cursive;font-size:11px;color:#FFFFFF;margin-top:-5px;margin-left:18px;">Pro</span></div>`,
+          style: { color: '#4B6BFF', gradient: false, fontFamily: "'Great Vibes', cursive", fontWeight: 700, italic: false, uppercase: false, fontSize: 42, y: 48, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 80, glowRange: 18, glowColor: '#3B5BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.24 }
         },
         {
           id: 'molten_gold_sparkle',
-          name: 'Molten Gold',
-          previewHtml: `<div class="tp-gold flex flex-col items-center leading-none"><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:10px;color:#FFFFFF;">The Audio</span><span style="font-family:'Great Vibes',cursive;font-size:19px;color:#F59E0B;margin-top:-4px;">Muffle</span><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:8px;color:#FFFFFF;margin-top:-5px;">effect</span></div>`,
-          style: { color: '#F59E0B', gradient: true, gradTo: '#FEF08A', fontFamily: "'Great Vibes', cursive", fontWeight: 700, italic: false, uppercase: false, fontSize: 44, y: 48, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 14, shadowDist: 4, shadowColor: '#000000', glowIntensity: 70, glowRange: 18, glowColor: '#F59E0B', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'fade', animDur: 0.28 }
+          name: 'Molten Gold Sparkle',
+          previewHtml: `<div class="tp-gold flex flex-col items-center leading-none"><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:9px;color:#FFFFFF;">The Audio</span><span style="font-family:'Great Vibes',cursive;font-size:19px;color:#F59E0B;margin-top:-4px;">Muffle</span><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:8px;color:#FFFFFF;margin-top:-5px;">effect</span></div>`,
+          style: { color: '#F59E0B', gradient: true, gradTo: '#FEF08A', fontFamily: "'Great Vibes', cursive", fontWeight: 700, italic: false, uppercase: false, fontSize: 44, y: 48, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 4, shadowColor: '#000000', glowIntensity: 75, glowRange: 18, glowColor: '#F59E0B', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'fade', animDur: 0.28 }
         },
         {
           id: 'flame_dot_creator',
-          name: 'Flame Dot',
-          previewHtml: `<div class="tp-flame flex flex-col items-center leading-[0.88]"><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:8px;color:#FFFFFF;">here's how</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#FFFFFF;">you can<span style="color:#FF6B1A;">.</span></span><span style="font-family:'Dancing Script',cursive;font-weight:700;font-size:14px;color:#FF6B1A;margin-top:-3px;">Create</span></div>`,
-          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 34, y: 55, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 25, glowRange: 12, glowColor: '#FF6B1A', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 }
+          name: 'Flame Dot Creator',
+          previewHtml: `<div class="tp-flame flex flex-col items-center leading-[0.88]"><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:8px;color:#FFFFFF;">here's how</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:11px;color:#FFFFFF;">you can<span style="color:#FF6B1A;">.</span></span><span style="font-family:'Dancing Script',cursive;font-weight:700;font-size:14px;color:#FF6B1A;margin-top:-3px;">Create</span></div>`,
+          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 34, y: 55, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 30, glowRange: 12, glowColor: '#FF6B1A', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 }
         },
         {
           id: 'clean_word_drop',
-          name: 'Clean Drop',
-          previewHtml: `<div class="tp-drop flex flex-col items-center leading-[0.95]"><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#FFFFFF;">I wouldn't</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#FFFFFF;">even</span></div>`,
-          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 34, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 65, shadowBlur: 14, shadowDist: 4, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.18 }
+          name: 'Clean Word Drop',
+          previewHtml: `<div class="tp-drop flex flex-col items-center leading-[0.95]"><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:11px;color:#FFFFFF;">I wouldn't</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:11px;color:#FFFFFF;">even</span></div>`,
+          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 34, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 70, shadowBlur: 14, shadowDist: 4, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.18 }
         },
         {
-          id: 'asymmetric_3d_editorial',
-          name: '3D Editorial',
-          previewHtml: `<div class="tp-3d flex flex-col items-center leading-[0.86]"><span style="font-family:'Playfair Display',serif;font-style:italic;font-size:11px;color:#FFFFFF;align-self:flex-start;">this</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:13px;color:#FF951C;">3D text</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:10px;color:#FFFFFF;align-self:flex-end;">effect</span></div>`,
-          style: { color: '#FF951C', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: false, fontSize: 38, y: 50, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 12, glowColor: '#FF951C', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
+          id: 'clip5a_orange_3d_editorial',
+          name: 'Orange 3D Editorial',
+          previewHtml: `<div class="tp-3d flex flex-col items-center leading-[0.86]"><span style="font-family:'Playfair Display',serif;font-style:italic;font-size:10px;color:#FFFFFF;align-self:flex-start;">this</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:12px;color:#FF981A;">3D text</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:9px;color:#FFFFFF;align-self:flex-end;">effect</span></div>`,
+          style: { color: '#FF981A', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: false, fontSize: 38, y: 50, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 15, glowRange: 12, glowColor: '#FF981A', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
         },
         {
-          id: 'electric_blue_hero',
-          name: 'Cobalt Hero',
-          previewHtml: `<div class="tp-blue flex flex-col items-center leading-[0.95]"><span style="font-family:'Inter',sans-serif;font-weight:500;font-size:8px;color:#F3F4F6;">all done</span><span style="font-family:'Inter',sans-serif;font-weight:900;font-size:11px;color:#4F7DFF;">automatically</span></div>`,
-          style: { color: '#4F7DFF', gradient: false, fontFamily: "'Inter', sans-serif", fontWeight: 900, italic: false, uppercase: false, fontSize: 36, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#3D6BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.18 }
+          id: 'clip6a_periwinkle_glow_stack',
+          name: 'Periwinkle Glow Stack',
+          previewHtml: `<div class="tp-blue flex flex-col items-center leading-[0.92]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:8px;color:#FFFFFF;">all done</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:11px;color:#85A5FF;text-shadow:0 0 10px #85A5FF;">automatically</span></div>`,
+          style: { color: '#85A5FF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 36, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#85A5FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.20 }
         },
         {
-          id: 'condensed_impact_block',
-          name: 'Impact Stack',
-          previewHtml: `<div class="tp-slam flex flex-col items-start leading-[0.84]"><span style="font-family:'Oswald',sans-serif;font-weight:700;font-size:19px;color:#FFFFFF;">LOGO</span><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:8px;color:#FFFFFF;">design</span></div>`,
-          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Oswald', sans-serif", fontWeight: 700, italic: false, uppercase: true, fontSize: 52, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.14 }
+          id: 'clip6b_tri_layer_blue_sandwich',
+          name: 'Tri-Layer Blue Sandwich',
+          previewHtml: `<div class="flex flex-col items-center leading-[0.88]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:7px;color:#FFFFFF;">MAKE IT</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#85A5FF;text-shadow:0 0 10px #85A5FF;">POP</span><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:7px;color:#FFFFFF;">ON REELS</span></div>`,
+          style: { color: '#85A5FF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: true, fontSize: 38, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 80, glowRange: 20, glowColor: '#85A5FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 }
         },
         {
-          id: 'neon_violet_typescript',
-          name: 'Violet Type',
-          previewHtml: `<div class="flex flex-col items-center leading-[0.86]"><span class="tp-violet" style="font-family:'Montserrat',sans-serif;font-weight:800;font-size:13px;color:#A855F7;text-shadow:0 0 10px rgba(168,85,247,0.95);">Premium</span><span style="font-family:'Alex Brush',cursive;font-size:13px;color:#FFFFFF;margin-top:-3px;margin-left:14px;">Captions</span></div>`,
-          style: { color: '#A855F7', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#A855F7', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'wipe', animDur: 0.22 }
+          id: 'clip7_condensed_slam_sequence',
+          name: 'Condensed Slam',
+          previewHtml: `<div class="tp-slam flex flex-col items-start leading-[0.84]"><span style="font-family:'Anton',sans-serif;font-size:18px;color:#FFFFFF;letter-spacing:0.02em;">LOGO</span><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:8px;color:#FFFFFF;">design</span></div>`,
+          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Anton', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 50, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.14 }
         },
         {
-          id: 'em_pink_price',
-          name: 'Kinetic Dual',
-          previewHtml: `<div class="tp-kinetic flex flex-col items-center leading-tight"><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:18px;color:#FF6293;">$300K</span><span style="font-family:'Montserrat',sans-serif;font-style:italic;font-size:7px;color:#F5F5F5;">My service</span></div>`,
-          style: { color: '#FF6293', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 52, y: 24, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 70, shadowBlur: 12, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 14, glowColor: '#FF6293', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.16 }
+          id: 'clip8_violet_type_script',
+          name: 'Violet Type & Script',
+          previewHtml: `<div class="flex flex-col items-center leading-[0.86]"><span class="tp-violet" style="font-family:'Poppins',sans-serif;font-weight:700;font-size:12px;color:#A77BFF;text-shadow:0 0 10px rgba(167,123,255,0.95);">Premium</span><span style="font-family:'Allura',cursive;font-size:15px;color:#FFFFFF;margin-top:-3px;margin-left:14px;">Captions</span></div>`,
+          style: { color: '#A77BFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#A77BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'wipe', animDur: 0.22 }
+        },
+        {
+          id: 'ac_beast_vermilion_red',
+          name: 'Beast Vermilion Red',
+          previewHtml: `<div class="flex flex-col items-center leading-[0.88]"><span style="font-family:'Inter Tight',sans-serif;font-weight:800;font-size:9px;color:#FFFFFF;">STOP</span><span style="font-family:'Dancing Script',cursive;font-weight:700;font-size:16px;color:#EA4E33;text-shadow:0 0 10px rgba(234,78,51,0.8);">Scrolling</span></div>`,
+          style: { color: '#EA4E33', gradient: false, fontFamily: "'Inter Tight', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 65, glowRange: 18, glowColor: '#EA4E33', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.18 }
+        },
+        {
+          id: 'ac_purple_glow',
+          name: 'Purple Glow',
+          previewHtml: `<div class="flex flex-col items-center leading-[0.9]"><span style="font-family:'Inter',sans-serif;font-weight:500;font-size:8px;color:#FFFFFF;">next level</span><span style="font-family:'Bowlby One SC',sans-serif;font-size:12px;color:#BB00FF;text-shadow:0 0 12px #BB00FF;">NEON</span></div>`,
+          style: { color: '#BB00FF', gradient: false, fontFamily: "'Bowlby One SC', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 38, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 90, glowRange: 24, glowColor: '#BB00FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 }
+        },
+        {
+          id: 'ac_yellow_glow_bg',
+          name: 'Yellow Glow BG',
+          previewHtml: `<div class="px-2 py-1 rounded-md bg-black/70 border border-white/10"><span style="font-family:'Cookie',cursive;font-size:16px;color:#FBFF00;text-shadow:0 0 10px rgba(251,255,0,0.6);">Golden Hook</span></div>`,
+          style: { color: '#FBFF00', gradient: false, fontFamily: "'Cookie', cursive", fontWeight: 400, italic: false, uppercase: false, fontSize: 42, y: 58, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 55, glowRange: 14, glowColor: '#FBFF00', bgOpacity: 72, bgColor: '#07090F', bgRadius: 10, animIn: 'blur_snap', animDur: 0.20 }
+        },
+        {
+          id: 'ac_auto_cap_2_red',
+          name: 'Auto Cap 2 Red',
+          previewHtml: `<div class="flex items-baseline gap-1"><span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:11px;color:#FFFFFF;">auto</span><span style="font-family:'Playfair Display',serif;font-weight:700;font-style:italic;font-size:14px;color:#FA232D;">caption</span></div>`,
+          style: { color: '#FA232D', gradient: false, fontFamily: "'Playfair Display', serif", fontWeight: 700, italic: true, uppercase: false, fontSize: 38, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 25, glowRange: 12, glowColor: '#FA232D', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.16 }
+        },
+        {
+          id: 'ac_blockbuster',
+          name: 'Blockbuster',
+          previewHtml: `<div class="flex flex-col items-center leading-[0.86]"><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:12px;color:#D72828;text-shadow:0 0 10px rgba(215,40,40,0.8);">CINEMA</span><span style="font-family:'Alex Brush',cursive;font-size:14px;color:#FFFFFF;margin-top:-3px;">Story</span></div>`,
+          style: { color: '#D72828', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 44, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 55, glowRange: 18, glowColor: '#D72828', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
+        },
+        {
+          id: 'ac_rose_love',
+          name: 'Rose Love',
+          previewHtml: `<div class="flex flex-col items-center leading-[0.88]"><span style="font-family:'Great Vibes',cursive;font-size:15px;color:#FF0095;">$300K</span><span style="font-family:'DM Serif Display',serif;font-size:10px;color:#FFCD61;margin-top:-3px;">Luxury</span></div>`,
+          style: { color: '#FF0095', gradient: true, gradTo: '#FFCD61', fontFamily: "'DM Serif Display', serif", fontWeight: 400, italic: false, uppercase: false, fontSize: 44, y: 26, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 45, glowRange: 16, glowColor: '#FF0095', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.16 }
+        },
+        {
+          id: 'clip9_emerald_serif_editorial',
+          name: 'Emerald Serif Editorial',
+          previewHtml: `<div class="flex items-baseline gap-1"><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:10px;color:#F5F7FA;">pure</span><span style="font-family:'Playfair Display',serif;font-weight:700;font-style:italic;font-size:13px;color:#10B981;">Growth</span></div>`,
+          style: { color: '#10B981', gradient: false, fontFamily: "'Playfair Display', serif", fontWeight: 700, italic: true, uppercase: false, fontSize: 38, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 25, glowRange: 12, glowColor: '#10B981', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.22 }
+        },
+        {
+          id: 'luxury_editorial',
+          name: 'Luxury Editorial',
+          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Playfair Display',serif;font-weight:700;font-size:12px;color:#F5F5F5;">Luxury</span><span style="font-family:'Manrope',sans-serif;font-size:8px;color:#CBD5E1;">Editorial</span></div>`,
+          style: { color: '#F5F5F5', gradient: false, fontFamily: "'Playfair Display', serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 38, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'fade', animDur: 0.24 }
+        },
+        {
+          id: 'modern_impact',
+          name: 'Modern Impact',
+          previewHtml: `<div class="flex flex-col items-center leading-none"><span style="font-family:'Bebas Neue',sans-serif;font-size:17px;color:#FDB02C;letter-spacing:0.04em;">MODERN</span><span style="font-family:'Inter',sans-serif;font-size:8px;color:#FFFFFF;">impact</span></div>`,
+          style: { color: '#FDB02C', gradient: false, fontFamily: "'Bebas Neue', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 48, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 20, glowRange: 12, glowColor: '#FDB02C', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.16 }
+        },
+        {
+          id: 'cinematic',
+          name: 'Cinematic',
+          previewHtml: `<div class="flex flex-col items-center leading-none"><span style="font-family:'Oswald',sans-serif;font-weight:700;font-size:15px;color:#FFFFFF;">CINEMA</span><span style="font-family:'Montserrat',sans-serif;font-size:8px;color:#94A3B8;">story</span></div>`,
+          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Oswald', sans-serif", fontWeight: 700, italic: false, uppercase: true, fontSize: 44, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 14, shadowDist: 4, shadowColor: '#000000', glowIntensity: 0, glowRange: 12, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.20 }
+        },
+        {
+          id: 'premium_minimal',
+          name: 'Premium Minimal',
+          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Sora',sans-serif;font-weight:700;font-size:11px;color:#F5F7FA;">Minimal</span><span style="font-family:'DM Sans',sans-serif;font-size:8px;color:#94A3B8;">clean</span></div>`,
+          style: { color: '#F5F7FA', gradient: false, fontFamily: "'Sora', sans-serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 32, y: 66, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 65, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.18 }
+        },
+        {
+          id: 'bold_social',
+          name: 'Bold Social',
+          previewHtml: `<div class="flex flex-col items-center leading-none"><span style="font-family:'Anton',sans-serif;font-size:15px;color:#FF9F1C;">VIRAL</span><span style="font-family:'Poppins',sans-serif;font-size:8px;color:#FFFFFF;">social</span></div>`,
+          style: { color: '#FF9F1C', gradient: false, fontFamily: "'Anton', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 44, y: 54, behindPerson: false, strokeWidth: 1.5, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FF9F1C', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.16 }
+        },
+        {
+          id: 'fashion_editorial',
+          name: 'Fashion Editorial',
+          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Bodoni Moda',serif;font-weight:700;font-size:12px;color:#FFFFFF;">VOGUE</span><span style="font-family:'Inter',sans-serif;font-size:8px;color:#CBD5E1;">style</span></div>`,
+          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Bodoni Moda', serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 38, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'fade', animDur: 0.24 }
+        },
+        {
+          id: 'emotional_story',
+          name: 'Emotional Story',
+          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Cormorant Garamond',serif;font-weight:700;font-size:13px;color:#FEF08A;">Memories</span><span style="font-family:'Lora',serif;font-size:8px;color:#E2E8F0;">forever</span></div>`,
+          style: { color: '#FEF08A', gradient: false, fontFamily: "'Cormorant Garamond', serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 38, y: 58, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 20, glowRange: 12, glowColor: '#FEF08A', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.24 }
+        },
+        {
+          id: 'tech_premium',
+          name: 'Tech Premium',
+          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Michroma',sans-serif;font-size:10px;color:#00E5B8;">TECH AI</span><span style="font-family:'Rajdhani',sans-serif;font-weight:600;font-size:9px;color:#FFFFFF;">FUTURE</span></div>`,
+          style: { color: '#00E5B8', gradient: false, fontFamily: "'Michroma', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 32, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 60, glowRange: 16, glowColor: '#00E5B8', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'wipe', animDur: 0.20 }
+        },
+        {
+          id: 'experimental',
+          name: 'Experimental',
+          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'Syne',sans-serif;font-weight:800;font-size:12px;color:#A77BFF;">AVANT</span><span style="font-family:'Manrope',sans-serif;font-size:8px;color:#FFFFFF;">garde</span></div>`,
+          style: { color: '#A77BFF', gradient: true, gradTo: '#00E5B8', fontFamily: "'Syne', sans-serif", fontWeight: 800, italic: false, uppercase: true, fontSize: 38, y: 50, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 40, glowRange: 16, glowColor: '#A77BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.18 }
+        },
+        {
+          id: 'clean_corporate',
+          name: 'Clean Corporate',
+          previewHtml: `<div class="flex flex-col items-center leading-tight"><span style="font-family:'League Spartan',sans-serif;font-weight:700;font-size:12px;color:#FFFFFF;">BUSINESS</span><span style="font-family:'DM Sans',sans-serif;font-size:8px;color:#94A3B8;">clarity</span></div>`,
+          style: { color: '#FFFFFF', gradient: false, fontFamily: "'League Spartan', sans-serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 34, y: 64, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 70, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 55, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.18 }
         }
       ];
 
@@ -1300,9 +1414,9 @@
         const isTelugu = /[\u0C00-\u0C7F]/.test(t);
         let tplId = 'clean_word_drop';
         if (/[$₹]\s*\d/.test(t) || /\d+[KMB%]/i.test(t)) {
-          tplId = 'em_pink_price';
+          tplId = 'ac_rose_love';
         } else if (/^(NOT|STOP|FREE|NEW|NOW|STEP|TAKE|NEXT|NEVER|YES|NO)$/i.test(t) || (t === t.toUpperCase() && t.length >= 2 && t.length <= 14 && /[A-Z]/.test(t))) {
-          const punchPool = ['condensed_impact_block', 'electric_blue_hero', 'neon_violet_typescript', 'asymmetric_3d_editorial'];
+          const punchPool = ['clip7_condensed_slam_sequence', 'clip6a_periwinkle_glow_stack', 'clip8_violet_type_script', 'clip5a_orange_3d_editorial'];
           tplId = punchPool[idx % punchPool.length];
         } else if (t.split(/\s+/).length <= 2 && idx % 3 === 1) {
           tplId = idx % 2 === 0 ? 'sapphire_script_glow' : 'molten_gold_sparkle';
@@ -2037,7 +2151,7 @@
         const proj = getActiveProject();
         if (!proj) return;
         pushUndo();
-        const base = EXACT_MATCH_CARDS[1].style;
+        const base = EXACT_MATCH_CARDS[14].style;
         const startT = +state.currentTime.toFixed(2);
         const endT = +Math.min(state.duration, startT + 1.2).toFixed(2);
         const cue = Object.assign(JSON.parse(JSON.stringify(base)), {
@@ -2046,7 +2160,7 @@
           end: Math.max(startT + 0.3, endT),
           text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'NEW TEXT',
           fontFamily: state.lang === 'te' ? "'Noto Sans Telugu', sans-serif" : "'Montserrat', sans-serif",
-          tplId: 'em_pink_price',
+          tplId: 'ac_rose_love',
           x: 50,
           animOut: 'fade_out',
           animLoop: 'none'
