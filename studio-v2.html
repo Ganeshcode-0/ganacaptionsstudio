@@ -855,30 +855,6 @@
 
       const EXACT_MATCH_CARDS = [
         {
-          id: 'sapphire_script_glow',
-          name: 'Sapphire Script Glow',
-          previewHtml: `<div class="tp-sapphire flex flex-col items-center leading-none"><span style="font-family:'Montserrat',sans-serif;font-weight:700;font-size:9px;color:#F5F7FA;">inside of</span><span style="font-family:'Great Vibes',cursive;font-size:18px;color:#4B6BFF;text-shadow:0 0 12px #3B5BFF;margin-top:-4px;">Premiere</span><span style="font-family:'Great Vibes',cursive;font-size:11px;color:#FFFFFF;margin-top:-5px;margin-left:18px;">Pro</span></div>`,
-          style: { color: '#4B6BFF', gradient: false, fontFamily: "'Great Vibes', cursive", fontWeight: 700, italic: false, uppercase: false, fontSize: 42, y: 48, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 80, glowRange: 18, glowColor: '#3B5BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.24 }
-        },
-        {
-          id: 'molten_gold_sparkle',
-          name: 'Molten Gold Sparkle',
-          previewHtml: `<div class="tp-gold flex flex-col items-center leading-none"><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:9px;color:#FFFFFF;">The Audio</span><span style="font-family:'Great Vibes',cursive;font-size:19px;color:#F59E0B;margin-top:-4px;">Muffle</span><span style="font-family:'Inter',sans-serif;font-weight:700;font-size:8px;color:#FFFFFF;margin-top:-5px;">effect</span></div>`,
-          style: { color: '#F59E0B', gradient: true, gradTo: '#FEF08A', fontFamily: "'Great Vibes', cursive", fontWeight: 700, italic: false, uppercase: false, fontSize: 44, y: 48, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 4, shadowColor: '#000000', glowIntensity: 75, glowRange: 18, glowColor: '#F59E0B', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'fade', animDur: 0.28 }
-        },
-        {
-          id: 'flame_dot_creator',
-          name: 'Flame Dot Creator',
-          previewHtml: `<div class="tp-flame flex flex-col items-center leading-[0.88]"><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:8px;color:#FFFFFF;">here's how</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:11px;color:#FFFFFF;">you can<span style="color:#FF6B1A;">.</span></span><span style="font-family:'Dancing Script',cursive;font-weight:700;font-size:14px;color:#FF6B1A;margin-top:-3px;">Create</span></div>`,
-          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 34, y: 55, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 30, glowRange: 12, glowColor: '#FF6B1A', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 }
-        },
-        {
-          id: 'clean_word_drop',
-          name: 'Clean Word Drop',
-          previewHtml: `<div class="tp-drop flex flex-col items-center leading-[0.95]"><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:11px;color:#FFFFFF;">I wouldn't</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:11px;color:#FFFFFF;">even</span></div>`,
-          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 34, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 70, shadowBlur: 14, shadowDist: 4, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.18 }
-        },
-        {
           id: 'clip5a_orange_3d_editorial',
           name: 'Orange 3D Editorial',
           previewHtml: `<div class="tp-3d flex flex-col items-center leading-[0.86]"><span style="font-family:'Playfair Display',serif;font-style:italic;font-size:10px;color:#FFFFFF;align-self:flex-start;">this</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:12px;color:#FF981A;">3D text</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:9px;color:#FFFFFF;align-self:flex-end;">effect</span></div>`,
@@ -1412,14 +1388,14 @@
       function classifySmartStyle(text, idx) {
         const t = text.trim();
         const isTelugu = /[\u0C00-\u0C7F]/.test(t);
-        let tplId = 'clean_word_drop';
+        let tplId = 'premium_minimal';
         if (/[$₹]\s*\d/.test(t) || /\d+[KMB%]/i.test(t)) {
           tplId = 'ac_rose_love';
         } else if (/^(NOT|STOP|FREE|NEW|NOW|STEP|TAKE|NEXT|NEVER|YES|NO)$/i.test(t) || (t === t.toUpperCase() && t.length >= 2 && t.length <= 14 && /[A-Z]/.test(t))) {
           const punchPool = ['clip7_condensed_slam_sequence', 'clip6a_periwinkle_glow_stack', 'clip8_violet_type_script', 'clip5a_orange_3d_editorial'];
           tplId = punchPool[idx % punchPool.length];
         } else if (t.split(/\s+/).length <= 2 && idx % 3 === 1) {
-          tplId = idx % 2 === 0 ? 'sapphire_script_glow' : 'molten_gold_sparkle';
+          tplId = idx % 2 === 0 ? 'ac_yellow_glow_bg' : 'clip9_emerald_serif_editorial';
         }
         const card = EXACT_MATCH_CARDS.find(c => c.id === tplId) || EXACT_MATCH_CARDS[0];
         const st = JSON.parse(JSON.stringify(card.style));
@@ -2151,7 +2127,7 @@
         const proj = getActiveProject();
         if (!proj) return;
         pushUndo();
-        const base = EXACT_MATCH_CARDS[14].style;
+        const base = (EXACT_MATCH_CARDS.find(c => c.id === 'ac_rose_love') || EXACT_MATCH_CARDS[0]).style;
         const startT = +state.currentTime.toFixed(2);
         const endT = +Math.min(state.duration, startT + 1.2).toFixed(2);
         const cue = Object.assign(JSON.parse(JSON.stringify(base)), {
