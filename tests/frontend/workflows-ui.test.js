@@ -31,7 +31,7 @@ function createMockStorage() {
 }
 
 test('Frontend auth & workspace policy: Google/Email sign-in + Continue Offline active, no vendor exposure, three distinct workspaces present', () => {
-  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(rootDir, 'legacy-studio.html'), 'utf8');
 
   // Active Supabase + Google Sign-In + Continue Offline local-first option
   assert.equal(html.includes('AUTH_DEFERRED'), false);
@@ -116,7 +116,7 @@ test('Frontend NleBridgeWorkspaceController: formats caption interchange only an
 });
 
 test('Frontend RoughCut Intelligence UI: parses SRT/timed scripts, detects retakes/false starts/fillers, supports bulk review + undo/redo + OTIO + remapped promotion', async () => {
-  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(rootDir, 'legacy-studio.html'), 'utf8');
   for (const id of [
     'rcVideoPlayer', 'rcPreviewModeBeforeBtn', 'rcPreviewModeAfterBtn',
     'rcTimelineVisualBar', 'rcTranscriptImportInput', 'rcRunTranscriptAnalysisBtn',
@@ -193,7 +193,7 @@ test('Frontend RoughCut Intelligence UI: parses SRT/timed scripts, detects retak
 });
 
 test('Frontend RoughCut Expansion UI: Script Match, Multi-Track B-Roll, Jump-Cut Cover presets, Unified Undo/Redo & Canvas Compositing consistency', () => {
-  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(rootDir, 'legacy-studio.html'), 'utf8');
   for (const id of [
     'rcGalleryImportInput', 'rcMediaLibraryList', 'rcScriptTextarea', 'rcScriptImportFileInput',
     'rcRunScriptMatchBtn', 'rcScriptMatchPanel', 'rcCompositeCanvas', 'rcMultiTrackContainer',

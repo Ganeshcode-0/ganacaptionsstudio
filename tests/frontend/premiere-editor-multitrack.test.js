@@ -102,7 +102,7 @@ test('templates.js provides Clean Default starter preset alongside 6 built-in te
   assert.equal(Boolean(folioTpl?.supportsPersonDepth), false);
 
   const fs = require('node:fs');
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'legacy-studio.html'), 'utf8');
   for (const qualityVal of ['original', '4k', '1080p', '720p', '480p', '360p']) {
     assert.ok(html.includes(`value="${qualityVal}"`), `Missing CapCut export quality tier: ${qualityVal}`);
   }
