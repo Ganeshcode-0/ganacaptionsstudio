@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gana Captions Studio — Admin Control Center</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <style>
+    body { background: #07090F; color: #E2E8F0; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    .card { background: #0E121C; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; }
+    .nav-btn.active { background: rgba(0, 229, 184, 0.14); color: #00E5B8; border-color: rgba(0, 229, 184, 0.35); }
+    .input { background: #07090F; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 8px 12px; color: #F8FAFC; width: 100%; font-size: 13px; }
+    .input:focus { outline: none; border-color: #00E5B8; }
+    .btn { border-radius: 10px; padding: 8px 14px; font-size: 12px; font-weight: 600; transition: all .15s; cursor: pointer; }
+    .btn-primary { background: #00E5B8; color: #07090F; }
+    .btn-primary:hover { background: #2cf3cb; }
+    .btn-ghost { background: rgba(255,255,255,0.05); color: #CBD5E1; border: 1px solid rgba(255,255,255,0.12); }
+    .btn-ghost:hover { background: rgba(255,255,255,0.1); }
+    .btn-danger { background: rgba(244,63,94,0.15); color: #FDA4AF; border: 1px solid rgba(244,63,94,0.3); }
+    .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Auth Gate -->
+  <div id="authGate" class="min-h-screen flex items-center justify-center p-6">
+    <div class="card max-w-md w-full p-7 text-center space-y-4">
+      <div class="w-12 h-12 rounded-2xl bg-[#00E5B8]/15 border border-[#00E5B8]/35 text-[#00E5B8] flex items-center justify-center mx-auto font-black text-lg">G</div>
+      <div>
+        <h1 class="text-xl font-bold text-white">Admin Control Center</h1>
+        <p class="text-xs text-slate-400 mt-1">Restricted to verified owner account <span class="text-slate-200 font-semibold">ganacaptionsstudio@gmail.com</span>. Access is verified server-side on every request.</p>
+      </div>
+      <div id="gateMessage" class="text-xs text-amber-300 hidden"></div>
+      <button id="btnAdminGoogleSignIn" type="button" class="btn btn-primary w-full py-2.5 text-sm">Sign in with Google</button>
+      <a href="/studio-v2" class="block text-xs text-slate-400 hover:text-slate-200">← Back to Studio</a>
+    </div>
+  </div>
+
+  <!-- Admin Shell -->
+  <div id="adminShell" class="hidden min-h-screen flex flex-col md:flex-row">
+    <aside class="w-full md:w-64 bg-[#0B0E16] border-b md:border-b-0 md:border-r border-white/10 p-4 flex flex-col gap-2">
+      <div class="flex items-center justify-between px-2 pb-3 border-b border-white/10">
+        <div>
+          <div class="text-sm font-bold text-white">Gana Admin</div>
+          <div id="adminEmailLabel" class="text-[11px] text-[#00E5B8] truncate max-w-[170px]"></div>
+        </div>
+        <button id="btnAdminSignOut" type="button" class="btn btn-ghost px-2 py-1 text-[11px]">Out</button>
+      </div>
+      <nav class="flex md:flex-col gap-1 overflow-x-auto py-1">
+        <button data-section="overview" class="nav-btn active btn btn-ghost text-left justify-start whitespace-nowrap">Overview</button>
+        <button data-section="users" class="nav-btn btn btn-ghost text-left justify-start whitespace-nowrap">Users</button>
+        <button data-section="subscriptions" class="nav-btn btn btn-ghost text-left justify-start whitespace-nowrap">Subscriptions</button>
+        <button data-section="usage" class="nav-btn btn btn-ghost text-left justify-start whitespace-nowrap">Usage &amp; Credits</button>
+        <button data-section="providers" class="nav-btn btn btn-ghost text-left justify-start whitespace-nowrap">Transcription Models</button>
+        <button data-section="knowledge" class="nav-btn btn btn-ghost text-left justify-start whitespace-nowrap">Knowledge Base</button>
+        <button data-section="integrations" class="nav-btn btn btn-ghost text-left justify-start whitespace-nowrap">Integrations</button>
+        <button data-section="payments" class="nav-btn btn btn-ghost text-left justify-start whitespace-nowrap">Payments</button>
+        <button data-section="audit" class="nav-btn btn btn-ghost text-left justify-start whitespace-nowrap">Audit Logs</button>
+      </nav>
+      <div class="mt-auto pt-3 border-t border-white/10 text-[11px] text-slate-500 space-y-1">
+        <div>Coupons: <span class="text-slate-400">Excluded</span></div>
+        <div>Problem Reports: <span class="text-amber-300/80">On Hold</span></div>
+        <a href="/studio-v2" class="block text-[#00E5B8] hover:underline pt-1">Open Studio →</a>
+      </div>
+    </aside>
+
+    <main class="flex-1 p-5 md:p-7 overflow-y-auto space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="sectionTitle" class="text-lg font-bold text-white">Overview</h2>
+        <div class="flex items-center gap-2">
+          <span id="statusBanner" class="text-xs text-slate-400"></span>
+          <button id="btnRefreshSection" type="button" class="btn btn-ghost">Refresh</button>
+        </div>
+      </div>
+
+      <!-- Overview -->
+      <section id="sec-overview" class="space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="overviewCards"></div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="card p-4 space-y-2">
+            <h3 class="text-sm font-bold text-white">Plan Distribution</h3>
+            <div id="planCountsBox" class="text-xs text-slate-300 space-y-1"></div>
+          </div>
+          <div class="card p-4 space-y-2">
+            <h3 class="text-sm font-bold text-white">Module Scope &amp; Holds</h3>
+            <div class="text-xs text-slate-300 space-y-1.5">
+              <div class="flex justify-between"><span>Google Drive Primary Storage</span><span class="badge bg-emerald-500/15 text-emerald-300">Active</span></div>
+              <div class="flex justify-between"><span>Active Transcription Provider</span><span id="overviewProviderBadge" class="badge bg-[#00E5B8]/15 text-[#00E5B8]">groq</span></div>
+              <div class="flex justify-between"><span>Coupon Management</span><span class="badge bg-slate-500/20 text-slate-300">Excluded</span></div>
+              <div class="flex justify-between"><span>User Problem Reports</span><span class="badge bg-amber-500/15 text-amber-300">On Hold</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Users -->
+      <section id="sec-users" class="hidden space-y-3">
+        <div class="card p-4 overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 border-b border-white/10">
+              <tr><th class="py-2">User ID</th><th>Plan</th><th>Status</th><th>AI Min</th><th>Rough Cut Min</th><th>Exports</th></tr>
+            </thead>
+            <tbody id="usersTableBody" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Subscriptions -->
+      <section id="sec-subscriptions" class="hidden space-y-3">
+        <div class="card p-4 overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 border-b border-white/10">
+              <tr><th class="py-2">Subscription ID</th><th>User</th><th>Plan</th><th>Status</th></tr>
+            </thead>
+            <tbody id="subsTableBody" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Usage -->
+      <section id="sec-usage" class="hidden space-y-3">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="usageSummaryCards"></div>
+        <div class="card p-4 overflow-x-auto">
+          <h3 class="text-sm font-bold text-white mb-2">Recent Idempotent Usage Ledger</h3>
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 border-b border-white/10">
+              <tr><th class="py-2">Idempotency Key</th><th>User</th><th>Metric</th><th>Units</th><th>Period</th></tr>
+            </thead>
+            <tbody id="usageLedgerBody" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Transcription Providers -->
+      <section id="sec-providers" class="hidden space-y-3">
+        <div class="card p-4 text-xs text-slate-300">
+          <strong class="text-white">Routing preserved:</strong> Active default transcription provider remains <code class="text-[#00E5B8]">groq</code>. Key values are never displayed or returned by the API.
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="providersGrid"></div>
+      </section>
+
+      <!-- Knowledge Base CRUD -->
+      <section id="sec-knowledge" class="hidden space-y-4">
+        <form id="kbForm" class="card p-4 space-y-2.5">
+          <h3 class="text-sm font-bold text-white">Add Architecture / Dev Note</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <input id="kbTitle" class="input" placeholder="Title" required />
+            <input id="kbCategory" class="input" placeholder="Category (e.g. architecture, storage, ai)" value="architecture" />
+          </div>
+          <textarea id="kbContent" class="input min-h-[80px]" placeholder="Markdown notes..."></textarea>
+          <button type="submit" class="btn btn-primary">Save Note</button>
+        </form>
+        <div id="kbList" class="space-y-2.5"></div>
+      </section>
+
+      <!-- Integrations CRUD -->
+      <section id="sec-integrations" class="hidden space-y-4">
+        <form id="intForm" class="card p-4 space-y-2.5">
+          <h3 class="text-sm font-bold text-white">Add Integration (Env Var Names Only — Never Secret Values)</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <input id="intServiceKey" class="input" placeholder="service_key" required />
+            <input id="intDisplayName" class="input" placeholder="Display Name" required />
+            <select id="intStatus" class="input">
+              <option value="active">active</option>
+              <option value="configured" selected>configured</option>
+              <option value="planned">planned</option>
+              <option value="disabled">disabled</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <input id="intPurpose" class="input" placeholder="Purpose" />
+            <input id="intEnvVars" class="input" placeholder="Env var names (comma-separated)" />
+          </div>
+          <button type="submit" class="btn btn-primary">Add Integration</button>
+        </form>
+        <div id="intList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </section>
+
+      <!-- Payments -->
+      <section id="sec-payments" class="hidden space-y-3">
+        <div class="grid grid-cols-2 gap-3" id="revenueCards"></div>
+        <div class="card p-4 overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 border-b border-white/10">
+              <tr><th class="py-2">Payment ID</th><th>User</th><th>Amount</th><th>Status</th></tr>
+            </thead>
+            <tbody id="paymentsTableBody" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Audit Logs -->
+      <section id="sec-audit" class="hidden space-y-3">
+        <div class="card p-4 overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 border-b border-white/10">
+              <tr><th class="py-2">Time</th><th>Actor</th><th>Action</th><th>Target</th></tr>
+            </thead>
+            <tbody id="auditTableBody" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function initAdminCenter() {
+      const apiBase = (document.querySelector('meta[name="gana-api-base-url"]')?.content || window.GANA_API_BASE_URL || '').replace(/\/+$/, '');
+      const state = { section: 'overview', token: null };
+
+      function esc(str) {
+        return String(str ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      }
+
+      async function adminFetch(path, init = {}) {
+        const headers = new Headers(init.headers || {});
+        if (state.token) headers.set('Authorization', `Bearer ${state.token}`);
+        if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+        const res = await fetch(`${apiBase}${path}`, { ...init, headers });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const msg = json?.error?.message || `HTTP ${res.status}`;
+          throw new Error(msg);
+        }
+        return json;
+      }
+
+      function setBanner(msg, isError = false) {
+        const el = document.getElementById('statusBanner');
+        el.textContent = msg || '';
+        el.className = `text-xs ${isError ? 'text-rose-300' : 'text-slate-400'}`;
+      }
+
+      function switchSection(name) {
+        state.section = name;
+        document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
+        const target = document.getElementById(`sec-${name}`);
+        if (target) target.classList.remove('hidden');
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.section === name));
+        const titles = {
+          overview: 'Overview', users: 'User Management', subscriptions: 'Subscription Management',
+          usage: 'Usage & Credits', providers: 'Transcription Models', knowledge: 'Architecture Knowledge Base',
+          integrations: 'Integrations & Tools', payments: 'Payment Records', audit: 'Audit Logs'
+        };
+        document.getElementById('sectionTitle').textContent = titles[name] || name;
+        loadSection(name);
+      }
+
+      async function loadSection(name) {
+        setBanner('Loading…');
+        try {
+          if (name === 'overview') {
+            const { overview } = await adminFetch('/api/admin/overview');
+            const t = overview.totals || {};
+            document.getElementById('overviewProviderBadge').textContent = overview.activeTranscriptionProvider || 'groq';
+            document.getElementById('overviewCards').innerHTML = [
+              ['Tracked Users', t.trackedUsers ?? 0],
+              ['Total Projects', t.totalProjects ?? 0],
+              ['Active Subs', t.activeSubscriptions ?? 0],
+              ['AI Minutes Used', t.aiMinutesUsed ?? 0]
+            ].map(([label, val]) => `<div class="card p-4"><div class="text-[11px] text-slate-400">${esc(label)}</div><div class="text-2xl font-bold text-white mt-1">${esc(val)}</div></div>`).join('');
+            document.getElementById('planCountsBox').innerHTML = Object.entries(overview.planCounts || {})
+              .map(([k, v]) => `<div class="flex justify-between"><span class="capitalize">${esc(k)}</span><span class="font-semibold text-white">${esc(v)}</span></div>`).join('');
+          } else if (name === 'users') {
+            const { users } = await adminFetch('/api/admin/users');
+            document.getElementById('usersTableBody').innerHTML = users.length
+              ? users.map(u => `<tr><td class="py-2 font-mono">${esc(u.userId)}</td><td>${esc(u.planCode)}</td><td>${esc(u.subscriptionStatus)}</td><td>${esc(u.usage?.aiMinutesUsed ?? 0)}</td><td>${esc(u.usage?.roughCutMinutesUsed ?? 0)}</td><td>${esc(u.usage?.exportsCount ?? 0)}</td></tr>`).join('')
+              : `<tr><td colspan="6" class="py-4 text-center text-slate-500">No tracked users yet.</td></tr>`;
+          } else if (name === 'subscriptions') {
+            const { subscriptions } = await adminFetch('/api/admin/subscriptions');
+            document.getElementById('subsTableBody').innerHTML = subscriptions.length
+              ? subscriptions.map(s => `<tr><td class="py-2 font-mono">${esc(s.id || s.razorpaySubscriptionId || '-')}</td><td>${esc(s.userId || s.user_id || '-')}</td><td>${esc(s.planCode || '-')}</td><td>${esc(s.status || '-')}</td></tr>`).join('')
+              : `<tr><td colspan="4" class="py-4 text-center text-slate-500">No subscriptions recorded yet.</td></tr>`;
+          } else if (name === 'usage') {
+            const { usage } = await adminFetch('/api/admin/usage');
+            const t = usage.totals || {};
+            document.getElementById('usageSummaryCards').innerHTML = [
+              ['AI Minutes', t.aiMinutesUsed ?? 0],
+              ['Rough Cut Min', t.roughCutMinutesUsed ?? 0],
+              ['Exports', t.exportsCount ?? 0],
+              ['Ledger Entries', t.ledgerEntriesCount ?? 0]
+            ].map(([l, v]) => `<div class="card p-4"><div class="text-[11px] text-slate-400">${esc(l)}</div><div class="text-xl font-bold text-white mt-1">${esc(v)}</div></div>`).join('');
+            document.getElementById('usageLedgerBody').innerHTML = (usage.recentLedger || []).length
+              ? usage.recentLedger.map(e => `<tr><td class="py-2 font-mono">${esc(e.idempotencyKey)}</td><td>${esc(e.userId)}</td><td>${esc(e.metricType)}</td><td>${esc(e.deltaUnits)}</td><td>${esc(e.billingPeriodStart)}</td></tr>`).join('')
+              : `<tr><td colspan="5" class="py-4 text-center text-slate-500">No usage ledger entries yet.</td></tr>`;
+          } else if (name === 'providers') {
+            const { providers } = await adminFetch('/api/admin/providers');
+            document.getElementById('providersGrid').innerHTML = (providers.providers || []).map(p => `
+              <div class="card p-4 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="text-sm font-bold text-white">${esc(p.name)}</div>
+                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#00E5B8]/15 text-[#00E5B8]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Saved Default' : 'Standby'}</span>
+                </div>
+                <div class="text-xs text-slate-400">Env key present: <span class="${p.configured ? 'text-emerald-300' : 'text-amber-300'} font-semibold">${p.configured ? 'Present (untested)' : 'Not set'}</span></div>
+                <div class="text-[11px] text-slate-500">Runtime routing: <code>groq</code> preserved • Adapter ID: <code>${esc(p.id)}</code></div>
+              </div>`).join('');
+          } else if (name === 'knowledge') {
+            const { docs } = await adminFetch('/api/admin/knowledge');
+            document.getElementById('kbList').innerHTML = docs.map(d => `
+              <div class="card p-4 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-bold text-white">${esc(d.title)}</div>
+                    <div class="text-[11px] text-slate-400">${esc(d.category)} • Updated ${esc((d.updatedAt || '').slice(0, 10))}</div>
+                  </div>
+                  <button data-del-kb="${esc(d.id)}" class="btn btn-danger text-[11px] px-2 py-1">Delete</button>
+                </div>
+                <pre class="text-xs text-slate-300 whitespace-pre-wrap font-sans">${esc(d.contentMd)}</pre>
+              </div>`).join('');
+            document.querySelectorAll('[data-del-kb]').forEach(btn => {
+              btn.addEventListener('click', async () => {
+                await adminFetch(`/api/admin/knowledge/${encodeURIComponent(btn.dataset.delKb)}`, { method: 'DELETE' });
+                loadSection('knowledge');
+              });
+            });
+          } else if (name === 'integrations') {
+            const { integrations } = await adminFetch('/api/admin/integrations');
+            document.getElementById('intList').innerHTML = integrations.map(i => `
+              <div class="card p-4 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="text-sm font-bold text-white">${esc(i.displayName)}</div>
+                  <span class="badge bg-white/10 text-slate-200">${esc(i.status)}</span>
+                </div>
+                <div class="text-xs text-slate-400">${esc(i.purpose)}</div>
+                <div class="text-[11px] text-slate-500">Env vars: ${(i.envVarNames || []).length ? i.envVarNames.map(v => `<code>${esc(v)}</code>`).join(', ') : 'none'}</div>
+                <div class="pt-1 flex justify-end">
+                  <button data-del-int="${esc(i.id)}" class="btn btn-danger text-[11px] px-2 py-1">Remove</button>
+                </div>
+              </div>`).join('');
+            document.querySelectorAll('[data-del-int]').forEach(btn => {
+              btn.addEventListener('click', async () => {
+                await adminFetch(`/api/admin/integrations/${encodeURIComponent(btn.dataset.delInt)}`, { method: 'DELETE' });
+                loadSection('integrations');
+              });
+            });
+          } else if (name === 'payments') {
+            const data = await adminFetch('/api/admin/payments');
+            const rev = data.revenue || {};
+            document.getElementById('revenueCards').innerHTML = [
+              ['INR Captured', `₹${((rev.inrPaise || 0) / 100).toFixed(2)}`],
+              ['USD Captured', `$${((rev.usdCents || 0) / 100).toFixed(2)}`]
+            ].map(([l, v]) => `<div class="card p-4"><div class="text-[11px] text-slate-400">${esc(l)}</div><div class="text-xl font-bold text-white mt-1">${esc(v)}</div></div>`).join('');
+            const rows = data.payments || [];
+            document.getElementById('paymentsTableBody').innerHTML = rows.length
+              ? rows.map(p => `<tr><td class="py-2 font-mono">${esc(p.id || p.razorpayPaymentId || '-')}</td><td>${esc(p.userId || p.user_id || '-')}</td><td>${esc(p.currency || 'INR')} ${esc((Number(p.amountPaise || p.amount_paise || 0) / 100).toFixed(2))}</td><td>${esc(p.status || '-')}</td></tr>`).join('')
+              : `<tr><td colspan="4" class="py-4 text-center text-slate-500">No payment records yet.</td></tr>`;
+          } else if (name === 'audit') {
+            const { logs } = await adminFetch('/api/admin/audit-logs?limit=100');
+            document.getElementById('auditTableBody').innerHTML = logs.length
+              ? logs.map(l => `<tr><td class="py-2 text-slate-400">${esc((l.createdAt || '').replace('T', ' ').slice(0, 19))}</td><td>${esc(l.actorEmail || l.actorUserId || '-')}</td><td class="font-mono text-[#00E5B8]">${esc(l.action)}</td><td>${esc(l.targetType)}:${esc(l.targetId)}</td></tr>`).join('')
+              : `<tr><td colspan="4" class="py-4 text-center text-slate-500">No admin mutations recorded yet.</td></tr>`;
+          }
+          setBanner('Synced');
+        } catch (err) {
+          setBanner(err.message, true);
+        }
+      }
+
+      async function verifyAndEnter() {
+        const auth = window.ganaAuth;
+        const gateMsg = document.getElementById('gateMessage');
+        const authState = auth?.getState?.() || {};
+        state.token = auth?.getAccessToken?.() || authState.accessToken || null;
+        if (!state.token) {
+          gateMsg.classList.add('hidden');
+          return;
+        }
+        try {
+          await adminFetch('/api/admin/overview');
+          document.getElementById('authGate').classList.add('hidden');
+          document.getElementById('adminShell').classList.remove('hidden');
+          document.getElementById('adminEmailLabel').textContent = authState.user?.email || 'Verified Admin';
+          loadSection('overview');
+        } catch (err) {
+          gateMsg.textContent = `Access denied: ${err.message}`;
+          gateMsg.classList.remove('hidden');
+        }
+      }
+
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchSection(btn.dataset.section)));
+      document.getElementById('btnRefreshSection').addEventListener('click', () => loadSection(state.section));
+      document.getElementById('btnAdminGoogleSignIn').addEventListener('click', () => {
+        if (window.ganaAuth?.signInWithGoogle) {
+          window.ganaAuth.signInWithGoogle({ requestDriveScope: true });
+        }
+      });
+      document.getElementById('btnAdminSignOut').addEventListener('click', async () => {
+        if (window.ganaAuth?.signOut) await window.ganaAuth.signOut();
+        window.location.reload();
+      });
+
+      document.getElementById('kbForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await adminFetch('/api/admin/knowledge', {
+            method: 'POST',
+            body: JSON.stringify({
+              title: document.getElementById('kbTitle').value,
+              category: document.getElementById('kbCategory').value,
+              contentMd: document.getElementById('kbContent').value
+            })
+          });
+          e.target.reset();
+          loadSection('knowledge');
+        } catch (err) {
+          setBanner(err.message, true);
+        }
+      });
+
+      document.getElementById('intForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const envRaw = document.getElementById('intEnvVars').value;
+        try {
+          await adminFetch('/api/admin/integrations', {
+            method: 'POST',
+            body: JSON.stringify({
+              serviceKey: document.getElementById('intServiceKey').value,
+              displayName: document.getElementById('intDisplayName').value,
+              status: document.getElementById('intStatus').value,
+              purpose: document.getElementById('intPurpose').value,
+              envVarNames: envRaw ? envRaw.split(',').map(s => s.trim()).filter(Boolean) : []
+            })
+          });
+          e.target.reset();
+          loadSection('integrations');
+        } catch (err) {
+          setBanner(err.message, true);
+        }
+      });
+
+      verifyAndEnter();
+    })();
+  </script>
+</body>
+</html>

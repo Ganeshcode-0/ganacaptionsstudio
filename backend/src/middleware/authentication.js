@@ -103,10 +103,12 @@ function verifyJwtToken(token, options = {}) {
 
   // Only trust app_metadata.role (never user_metadata)
   const role = payload.app_metadata?.role === 'admin' ? 'admin' : 'user';
+  const emailVerified = payload.email_verified === true;
 
   return {
     id: payload.sub,
     email: payload.email || '',
+    emailVerified,
     role,
     claims: payload
   };
