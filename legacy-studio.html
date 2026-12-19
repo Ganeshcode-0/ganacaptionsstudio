@@ -1,0 +1,2569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="gana-api-base-url" content="https://ganacaptionsstudio.onrender.com">
+  <meta name="gana-supabase-url" content="https://dkehutmpxhriswpfxnvv.supabase.co">
+  <meta name="gana-supabase-publishable-key" content="sb_publishable_GBn6-CQRi-cB0GVMXQQsrA_XViftrMb">
+  <title>Gana Captions Studio — AI Multilingual Video &amp; Caption Platform</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  
+  <!-- Google Fonts for Telugu & Modern Creator Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Bangers&family=Bebas+Neue&family=Caveat:wght@700&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Montserrat:ital,wght@0,600;0,700;0,800;1,800&family=Noto+Sans+Telugu:wght@600;800&family=Noto+Serif+Telugu:wght@600;700&family=Oswald:wght@600;700&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,700;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Poppins:wght@600;800;900&display=swap" rel="stylesheet">
+
+  <!-- CSS Stylesheets -->
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/landing.css">
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="stylesheet" href="css/editor.css">
+  <link rel="stylesheet" href="css/timeline.css">
+</head>
+<body>
+
+  <!-- Desktop Application Suite Header Toolbar (Kalakar-clean Single Row in Studio View) -->
+  <header class="app-header" id="studioHeader" style="display: none;">
+    <div class="app-header-left">
+      <button class="btn btn-ghost btn-sm" id="backToProjectsBtn" title="Home / Projects Dashboard">🏠 Projects</button>
+      <div class="app-brand" id="brandLogoBtn" style="cursor: pointer;" title="Go to Landing Page">
+        <img src="assets/logo.svg" alt="Gana Captions Studio Logo" class="app-brand-logo">
+        <div class="app-brand-text">
+          <span class="app-title">Gana</span>
+        </div>
+      </div>
+      <input type="text" id="projectTitleInput" class="project-title-input" value="Gana Creator Reel" title="Click to rename project">
+      <div class="save-status" id="saveIndicator">
+        <span class="save-dot"></span>
+        <span id="saveStatusText">Local Draft</span>
+      </div>
+      <div class="header-divider"></div>
+      <div class="studio-ws-menu" id="studioWorkspaceMenu" style="position: relative;">
+        <button type="button" class="btn btn-ghost btn-sm" id="studioWorkspaceMenuBtn" aria-expanded="false" title="Switch Studio Workspace">Studio ▾</button>
+        <div class="suite-workspace-switcher" id="suiteWorkspaceSwitcher" style="display:none; position:absolute; top:calc(100% + 6px); left:0; z-index:90; min-width:168px; flex-direction:column; gap:3px; padding:6px; background:#18181c; border:1px solid rgba(255,255,255,0.14); border-radius:10px; box-shadow:0 16px 36px rgba(0,0,0,0.75);">
+          <button type="button" class="btn btn-secondary btn-sm active" id="workspaceBtnCaptions" data-suite-workspace="captions">📝 Caption Studio</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnRoughCut" data-suite-workspace="rough-cut">✨ Rough Cut AI</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnNleBridge" data-suite-workspace="nle-bridge">🎬 NLE Export</button>
+          <div style="height:1px; background:rgba(255,255,255,0.08); margin:3px 0;"></div>
+          <a href="studio-v2.html" class="btn btn-ghost btn-sm" style="justify-content:flex-start; text-decoration:none;">⚡ Studio v2 (CapCut UI)</a>
+          <a href="template-library.html" class="btn btn-ghost btn-sm" style="justify-content:flex-start; text-decoration:none;">🎨 Exact Template Library</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="app-header-center">
+      <!-- Aspect Ratio Dropdown -->
+      <div class="tool-group" style="display:flex; align-items:center; gap:4px;">
+        <select id="toolbarAspectRatioSelect" class="form-select" style="width: auto; max-width: 108px; white-space: nowrap; padding: 4px 8px; font-size: 0.76rem; background: #1e1e23; border-color: rgba(255,255,255,0.1);" title="Change video canvas aspect ratio (Original, Preset, or Custom)">
+          <option value="9:16">9:16 Reels</option>
+          <option value="4:5">4:5 Social</option>
+          <option value="1:1">1:1 Square</option>
+          <option value="16:9">16:9 Wide</option>
+          <option value="original">Original</option>
+          <option value="custom">Custom W×H</option>
+        </select>
+        <div id="customRatioControls" style="display:none; align-items:center; gap:3px;">
+          <input type="number" id="customRatioWidthInput" min="240" max="4096" step="2" value="1080" title="Custom canvas width (px)" style="width:56px; padding:3px 5px; font-size:0.72rem; background:#141722; color:#fff; border:1px solid rgba(255,255,255,0.14); border-radius:6px;">
+          <span style="font-size:0.7rem; color:var(--text-muted);">×</span>
+          <input type="number" id="customRatioHeightInput" min="240" max="4096" step="2" value="1350" title="Custom canvas height (px)" style="width:56px; padding:3px 5px; font-size:0.72rem; background:#141722; color:#fff; border:1px solid rgba(255,255,255,0.14); border-radius:6px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="applyCustomRatioBtn" style="padding:3px 7px; font-size:0.72rem;" title="Apply Custom Ratio & Fit Captions">✓</button>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="fitCaptionsSafeBtn" style="padding:4px 7px; font-size:0.72rem; white-space:nowrap;" title="Auto-fit & arrange captions inside Reels/Shorts safe area (avoids Like, Share & Profile UI)">📐 Fit Safe</button>
+      </div>
+
+      <!-- Script Mode (Original / Telugu / English / Tenglish) -->
+      <div class="script-mode-selector" title="Switch subtitle language script">
+        <button class="script-btn active" data-script="original" title="Original spoken words verbatim">Original</button>
+        <button class="script-btn" data-script="telugu" title="Native Telugu script">తెలుగు</button>
+        <button class="script-btn" data-script="english" title="English">English</button>
+        <button class="script-btn" data-script="tenglish" title="Romanized Tenglish">Tenglish</button>
+      </div>
+
+      <!-- History Controls -->
+      <div style="display:flex; gap:2px;">
+        <button class="btn btn-icon btn-ghost btn-sm" id="undoBtn" title="Undo (Ctrl+Z)">↩</button>
+        <button class="btn btn-icon btn-ghost btn-sm" id="redoBtn" title="Redo (Ctrl+Y)">↪</button>
+      </div>
+    </div>
+
+    <div class="app-header-right">
+      <button class="btn btn-ghost btn-sm" id="navCreateBtn" title="Upload or switch video">📂 Clip</button>
+      <button class="btn btn-ghost btn-sm" id="navSettingsBtn" title="AI API Keys &amp; Settings">⚙️</button>
+      <button class="btn btn-ghost btn-sm" id="headerShortcutsBtn" title="Keyboard Shortcuts (?)" onclick="document.getElementById('shortcutsModal')?.classList.add('active')">⌨️</button>
+      <button class="btn btn-ghost btn-sm" id="headerAccountBtn" title="Offline Mode Status">👤</button>
+      <button class="btn btn-secondary btn-sm" id="testBurnIn5sBtn" style="border-color: rgba(255,255,255,0.14);" title="Render a quick 5-second burned-in preview clip">🔥 5s Test</button>
+      <button class="btn btn-primary btn-sm" id="exportProjectBtn">Export</button>
+      <!-- Preserved utility IDs synced inside panel/toolbar actions -->
+      <input type="file" id="subtitlesFileInput" accept=".srt,.vtt" style="display: none;">
+    </div>
+  </header>
+
+  <!-- =========================================================================
+       VIEW 1: CREATOR-FIRST INTERACTIVE LANDING & INSTANT STUDIO ENTRY
+       ========================================================================= -->
+  <main id="viewLanding" class="view-container active" style="display: block;">
+    <nav class="landing-nav landing-pill-nav-wrap" id="landingNav">
+      <div class="container landing-nav-inner">
+        <a href="#home" class="app-brand" id="landingBrandBtn">
+          <img src="assets/logo.svg" alt="Gana Captions Studio" class="app-brand-logo">
+          <span class="app-title">Gana <span class="gradient-text">Studio</span></span>
+        </a>
+        <div class="landing-pill-links landing-nav-links">
+          <a href="#templatesShowcase">Templates</a>
+          <a href="#features">Tools</a>
+          <a href="#workflows">How It Works</a>
+          <a href="#projects" id="landingNavDashboardLink">My Projects</a>
+        </div>
+        <div class="landing-nav-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="landingSignInBtn" title="Sign in with Google or Email">Sign In</button>
+          <button type="button" class="btn btn-primary btn-sm" id="landingOpenStudioBtn">Open Studio →</button>
+        </div>
+        <button type="button" class="landing-mobile-toggle" id="landingMobileMenuBtn" aria-label="Toggle Menu">☰</button>
+      </div>
+    </nav>
+
+    <section class="hero-section hero-creator-grid" id="home">
+      <div class="container">
+        <div class="hero-content">
+          <div class="hero-kicker-row">
+            <span class="hero-kicker-pill">✨ Free &amp; Instant • Telugu • తెలుగు • Tenglish • Hindi • English</span>
+          </div>
+          <h1 class="hero-title hero-kinetic-title">
+            Make your reels
+            <span class="hero-cycling-word" id="heroCyclingWord">POP.</span>
+          </h1>
+          <p class="hero-subtitle hero-creator-sub">
+            Drop any clip, pick a caption style, and edit in seconds — with behind-the-person masking, Romanized Indian scripts (Tenglish / Hinglish), and crisp MP4 export.
+          </p>
+
+          <!-- REAL LIVE HERO CREATOR CARD -->
+          <div class="hero-studio-card" id="landingHeroStudioCard">
+            <div class="hero-dropzone" id="landingDropzone" tabindex="0" role="button" aria-label="Drop video or audio file to caption">
+              <input type="file" id="landingFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.mp3,.wav,.m4a" style="display: none;">
+              <div class="hero-dropzone-icons" aria-hidden="true">
+                <span class="hero-icon-tile tile-video">🎬</span>
+                <span class="hero-icon-tile tile-caption">Cc</span>
+              </div>
+              <div class="hero-dropzone-title" id="landingDropTitle">Drop your video or audio</div>
+              <div class="hero-dropzone-sub" id="landingDropSub">MP4, MOV, WebM, MP3, WAV • Private on your device • Free export</div>
+              <div class="hero-dropzone-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="landingChooseFileBtn">⬆ Choose file</button>
+                <button type="button" class="btn btn-primary btn-sm" id="landingResumeDraftBtn" style="display:none; background:linear-gradient(135deg,#06e2d8,#3b82f6); color:#041016; font-weight:700;" title="Resume editing right where you stopped">⏯ Resume Draft</button>
+              </div>
+            </div>
+
+            <div class="hero-studio-controls">
+              <div class="hero-selected-style" id="landingSelectedStyleChip" title="Click to browse styles below">
+                <span class="hero-style-thumb" id="landingStyleMiniPreview">Aa</span>
+                <div class="hero-style-meta">
+                  <span class="hero-style-label">Starter Style</span>
+                  <strong id="landingStyleNameLabel">Clean Default</strong>
+                </div>
+                <a href="#templatesShowcase" class="hero-style-change">Change ↓</a>
+              </div>
+
+              <div class="hero-lang-controls">
+                <select id="landingLanguageSelect" class="form-select hero-select" title="Spoken language in your video">
+                  <option value="auto">🌐 Auto-Detect Language</option>
+                  <option value="telugu" selected>Telugu (తెలుగు / Tenglish)</option>
+                  <option value="hindi">Hindi (हिंदी / Hinglish)</option>
+                  <option value="english">English</option>
+                  <option value="tamil">Tamil (தமிழ் / Tanglish)</option>
+                  <option value="kannada">Kannada (ಕನ್ನಡ / Kanglish)</option>
+                  <option value="malayalam">Malayalam (മലയാളം / Manglish)</option>
+                  <option value="bengali">Bengali (বাংলা / Banglish)</option>
+                  <option value="marathi">Marathi (मराठी)</option>
+                  <option value="gujarati">Gujarati (ગુજરાતી)</option>
+                  <option value="punjabi">Punjabi (ਪੰਜਾਬੀ)</option>
+                </select>
+                <label class="hero-auto-toggle" title="Automatically generate timed captions when opening the studio">
+                  <input type="checkbox" id="landingAutoTranscribeCheck" checked>
+                  <span>Auto-Captions</span>
+                </label>
+              </div>
+
+              <button type="button" class="btn btn-primary btn-lg glow-btn hero-create-cta" id="heroStartStudioBtn">Create Captions →</button>
+            </div>
+          </div>
+
+          <!-- Secondary Suite Entry Pills -->
+          <div class="hero-suite-quicklinks">
+            <button type="button" class="suite-quick-pill" id="heroDashboardBtn">📁 My Projects</button>
+            <button type="button" class="suite-quick-pill" id="heroRoughCutBtn" data-suite-workspace="rough-cut">✂️ AI Rough Cut Studio</button>
+            <button type="button" class="suite-quick-pill" id="heroNleBridgeBtn" data-suite-workspace="nle-bridge">🔗 NLE Export (SRT / FCPXML)</button>
+            <button type="button" class="suite-quick-pill subtle" id="heroGetStartedAuthBtn">🔐 Sign in with Google / Sync</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE TEMPLATE STYLE BROWSER (Moonshot-inspired live swatches + instant selection) -->
+    <section class="landing-templates-section" id="templatesShowcase">
+      <div class="container">
+        <div class="landing-templates-header">
+          <div>
+            <h2>Pick a Signature Style</h2>
+            <p>Click any look to preview it across scripts — and carry it straight into your reel.</p>
+          </div>
+          <div class="landing-script-switcher" title="Preview styles in English, Telugu, or Tenglish">
+            <span style="font-size:0.75rem; color:var(--text-muted); font-weight:700;">Script Preview:</span>
+            <div class="script-pill-group" id="landingScriptPreviewToggle">
+              <button type="button" class="script-pill active" data-script-sample="english">Abc</button>
+              <button type="button" class="script-pill" data-script-sample="telugu">తెలుగు</button>
+              <button type="button" class="script-pill" data-script-sample="tenglish">Tenglish</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="landing-template-tabs" id="landingTemplateFilterPills">
+          <button type="button" class="landing-tab-pill active" data-filter="All">All Styles</button>
+          <button type="button" class="landing-tab-pill" data-filter="Creators">Creators</button>
+          <button type="button" class="landing-tab-pill" data-filter="Desi">Desi / Telugu</button>
+          <button type="button" class="landing-tab-pill" data-filter="Social">Social &amp; Glass</button>
+          <button type="button" class="landing-tab-pill" data-filter="Speakers">Speakers</button>
+          <button type="button" class="landing-tab-pill" data-filter="Retro">Retro</button>
+        </div>
+
+        <div class="landing-swatch-grid" id="landingTemplatesGrid"></div>
+      </div>
+    </section>
+
+    <!-- CREATOR TOOLS VALUE SECTION (What works right now, zero paywalls) -->
+    <section class="landing-features-section" id="features">
+      <div class="container">
+        <div class="section-heading">
+          <h2>Everything Unlocked Locally — Zero Paywall Popups</h2>
+          <p>Built for Indian &amp; global short-form creators who want clean speed without forced subscriptions.</p>
+        </div>
+        <div class="landing-cards-grid">
+          <div class="landing-feature-card">
+            <span class="feature-card-tag">Script Switcher</span>
+            <h3>🌐 Telugu, Tenglish &amp; English</h3>
+            <p>Transliterate and edit line-by-line or word-by-word without losing your original spoken timing.</p>
+          </div>
+          <div class="landing-feature-card">
+            <span class="feature-card-tag">Multilingual Sync</span>
+            <h3>⚡ Exact Timing &amp; Romanized Scripts</h3>
+            <p>Generate word-timed captions across Telugu, Hindi, Tamil, Kannada, Malayalam &amp; English with Tenglish / Hinglish output.</p>
+          </div>
+          <div class="landing-feature-card">
+            <span class="feature-card-tag">Pro Controls</span>
+            <h3>🎭 Behind-Person Mask &amp; Safe Zone</h3>
+            <p>Layer text behind speakers, preview Reels/Shorts safe zones, split multi-track overlays, and burn in MP4/WebM.</p>
+          </div>
+          <div class="landing-feature-card">
+            <span class="feature-card-tag">3-in-1 Suite</span>
+            <h3>✂️ AI Rough Cut + NLE Bridge</h3>
+            <p>Detect repeated takes, silence, and fillers with Script Match — or export clean SRT/VTT/FCPXML anytime.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="landing-workflow-section" id="workflows">
+      <div class="container">
+        <div class="section-heading">
+          <h2>From Raw Clip to Viral Reel in 3 Steps</h2>
+          <p>Drop your video cleanly — edit captions, behind-person depth &amp; custom styles right in your browser.</p>
+        </div>
+        <div class="landing-cards-grid">
+          <div class="landing-feature-card">
+            <h3>1. Upload Your Video</h3>
+            <p>Your media stays privately on your device inside your browser workspace — zero wait, zero cloud lock-in.</p>
+          </div>
+          <div class="landing-feature-card">
+            <h3>2. Style, Trim &amp; Mask</h3>
+            <p>Click words on the timestamp list or timeline, switch Liquid Glass / Deep Glow / Filmstrip / Desi styles, and add text layers.</p>
+          </div>
+          <div class="landing-feature-card">
+            <h3>3. 5s Test Burn-in or Full Export</h3>
+            <p>Render a quick 5-second preview clip first to verify exact timing and position, then download your full video cleanly.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sticky Floating Create Dock (Moonshot-style conversion dock while browsing styles) -->
+    <div class="landing-sticky-dock" id="landingStickyDock" aria-hidden="true">
+      <div class="sticky-dock-left">
+        <span class="sticky-dock-dot" id="stickyDockClipDot"></span>
+        <div>
+          <div class="sticky-dock-title" id="stickyDockClipLabel">No clip yet — drop a video above</div>
+          <div class="sticky-dock-sub" id="stickyDockStyleLabel">Style: Clean Default</div>
+        </div>
+      </div>
+      <div class="sticky-dock-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="stickyDockCreateBtn">Create Captions →</button>
+      </div>
+    </div>
+
+    <footer class="landing-footer">
+      <div class="container landing-footer-inner">
+        <span>Gana Captions Studio • Built for Creators</span>
+        <div class="landing-footer-links">
+          <a href="#" data-info-doc="privacy">Privacy</a>
+          <a href="#" data-info-doc="terms">Terms</a>
+          <a href="#" data-info-doc="support">Support</a>
+        </div>
+      </div>
+    </footer>
+  </main>
+
+  <!-- =========================================================================
+       VIEW 2: USER PROJECT DASHBOARD
+       ========================================================================= -->
+  <main id="viewDashboard" class="view-container" style="display: none;">
+    <nav class="landing-nav">
+      <div class="container landing-nav-inner">
+        <a href="#home" class="app-brand" id="dashboardBrandBtn">
+          <img src="assets/logo.svg" alt="Gana Captions Studio" class="app-brand-logo">
+          <span class="app-title">Gana <span class="gradient-text">Projects</span></span>
+        </a>
+        <div class="landing-nav-actions dashboard-nav-actions" style="display:flex;">
+          <button type="button" class="btn btn-ghost btn-sm" data-suite-workspace="rough-cut">✂️ Rough Cut Studio</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-suite-workspace="nle-bridge">🔗 NLE Bridge</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dashboardAuthBtn">👤 Offline Mode</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="dashboardSettingsBtn">⚙️ Settings</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="dashboardBlankDraftBtn">+ Blank Draft</button>
+          <button type="button" class="btn btn-primary btn-sm" id="dashboardNewProjectBtn">+ Upload Video</button>
+        </div>
+      </div>
+    </nav>
+
+    <section class="dashboard-section">
+      <div class="container">
+        <!-- Hero "+ New editing" Banner Card (Start New Project Immediately) -->
+        <div class="dashboard-hero-create-banner" id="dashboardHeroCreateCard" role="button" tabindex="0" onclick="if(!event.target.closest('button')) document.getElementById('dashboardNewProjectBtn')?.click()">
+          <div class="dashboard-hero-create-left">
+            <div class="dashboard-hero-plus-tile">+</div>
+            <div class="dashboard-hero-create-copy">
+              <h1>New editing</h1>
+              <p>Upload raw video for instant captions, multi-layer text tracks, Rough Cut editing &amp; 5s burn-in preview.</p>
+            </div>
+          </div>
+          <div class="dashboard-hero-create-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="dashboardResumeDraftBtn" style="display:none; background:linear-gradient(135deg,#06e2d8,#3b82f6); color:#041016; font-weight:700;" onclick="event.stopPropagation()">⏯ Resume Draft</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation(); document.getElementById('dashboardBlankDraftBtn')?.click()" style="background: rgba(0,0,0,0.32); border-color: rgba(255,255,255,0.22); color: #fff;">+ Blank Draft</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); document.getElementById('dashboardNewProjectBtn')?.click()">+ Upload Video</button>
+          </div>
+        </div>
+
+        <div class="dashboard-header">
+          <div class="dashboard-title-group">
+            <h2>Local Draft</h2>
+            <p id="dashboardAccountSubtitle">Saved offline in IndexedDB with instant preview &amp; multi-track edits. Cloud sync is optional.</p>
+          </div>
+          <div class="dashboard-actions">
+            <span class="badge badge-cyan" id="dashboardProjectCount">0 projects</span>
+            <button type="button" class="btn btn-ghost btn-sm" id="dashboardRetrySyncBtn">☁️ Sync Status</button>
+          </div>
+        </div>
+
+        <div id="dashboardSyncBanner" class="dashboard-banner dashboard-banner-info" style="display: none;"></div>
+
+        <div class="dashboard-controls-bar">
+          <input type="search" id="dashboardSearchInput" class="form-input" style="max-width: 340px;" placeholder="Search projects by title or filename...">
+          <div class="dashboard-filter-pills">
+            <button type="button" class="btn btn-secondary btn-sm active" data-dashboard-filter="all">All Projects</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-dashboard-filter="local">Local Drafts</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-dashboard-filter="cloud">Cloud Synced</button>
+          </div>
+        </div>
+
+        <div class="projects-grid" id="projectsGrid"></div>
+
+        <div style="margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--border-subtle);">
+          <h3 style="font-size: 1.05rem; margin-bottom: 12px;">Recent Export History</h3>
+          <div id="dashboardExportHistoryList" style="color: var(--text-secondary); font-size: 0.86rem;">No exported videos recorded in this browser yet.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =========================================================================
+       VIEW 3: MAIN DESKTOP VIDEO & CAPTION STUDIO WORKSPACE
+       ========================================================================= -->
+  <main id="viewEditor" class="view-container" style="display: none; width: 100%; max-width: 100%; height: calc(100vh - 52px); overflow: hidden;">
+    <div id="mobileDrawerBackdrop" class="mobile-drawer-backdrop"></div>
+    <div id="workspaceCaptionStudio" class="suite-workspace active" style="height: 100%;">
+    <div class="editor-view" style="height: 100%;">
+      <!-- Minimalist Studio Action Strip -->
+      <div class="premiere-editor-toolbar" id="premiereEditorToolbar">
+        <div class="premiere-tool-group" id="editorToolPalette" title="Editing Tools">
+          <button type="button" class="premiere-tool-btn active" id="toolSelectBtn" data-editor-tool="select" title="Selection Tool (V)">Select</button>
+          <button type="button" class="premiere-tool-btn" id="toolbarSplitPlayheadBtn" title="Split selected caption or text overlay at playhead (S)">✂ Split</button>
+          <button type="button" class="premiere-tool-btn" id="toolbarDuplicateBtn" title="Duplicate selected item (Ctrl+D)">⧉ Duplicate</button>
+          <button type="button" class="premiere-tool-btn" id="toolbarDeleteBtn" title="Delete selected item (Del)">🗑 Delete</button>
+          <div style="position:relative; display:inline-block;">
+            <button type="button" class="premiere-tool-btn" id="toolbarMoreToolsBtn" title="More Editing Tools">⋯ Tools</button>
+            <div id="toolbarMoreToolsMenu" style="display:none; position:absolute; top:calc(100% + 6px); left:0; z-index:95; min-width:170px; flex-direction:column; gap:4px; padding:6px; background:#161821; border:1px solid rgba(255,255,255,0.12); border-radius:10px; box-shadow:0 16px 36px rgba(0,0,0,0.72);">
+              <button type="button" class="premiere-tool-btn" id="toolRazorBtn" data-editor-tool="razor" title="Cut Tool (C): Click any clip on the timeline to split it">✂️ Cut Tool (C)</button>
+              <button type="button" class="premiere-tool-btn" id="toolTextBtn" data-editor-tool="text" title="Add Text Overlay (T)">🔤 Text Tool (T)</button>
+              <button type="button" class="premiere-tool-btn" id="toolHandBtn" data-editor-tool="hand" title="Hand Pan Tool (H)">✋ Hand Pan (H)</button>
+              <button type="button" class="premiere-tool-btn" id="toolbarRippleDeleteBtn" title="Ripple delete &amp; close gap">⇽ Ripple Delete</button>
+              <label class="premiere-tool-btn" style="cursor:pointer;">
+                <input type="checkbox" id="timelineSnapToggle" checked style="margin:0;"> 🧲 Magnetic Snap
+              </label>
+            </div>
+          </div>
+          <button type="button" class="premiere-tool-btn" id="toolbarAutoCaptionsBtn" style="display:none;" aria-hidden="true">Auto Captions</button>
+          <button type="button" class="premiere-tool-btn" id="toolbarTemplatesBtn" style="display:none;" aria-hidden="true">Templates <span id="headerTemplateCountBadge">(6)</span></button>
+        </div>
+        <div class="premiere-tool-group">
+          <div class="capcut-view-switcher" id="capcutViewSwitcher" title="Switch between Desktop and Mobile Preview">
+            <button type="button" class="view-switch-btn active" id="btnViewPc" onclick="switchStudioViewMode('pc')">💻</button>
+            <button type="button" class="view-switch-btn" id="btnViewMobile" onclick="switchStudioViewMode('mobile')">📱</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Editor Body -->
+      <div class="editor-body">
+        
+        <!-- Left Sidebar: Kalakar Vertical Tool Rail + Active Panel -->
+        <aside class="editor-sidebar-left kalakar-left-shell">
+          <div class="sidebar-tabs kalakar-tool-rail" role="navigation" aria-label="Editing Tools">
+            <button class="sidebar-tab-btn active" data-tab="tabCaptions" title="Captions &amp; Word Editor">
+              <span class="rail-icon">📝</span>
+              <span class="rail-label">Captions</span>
+            </button>
+            <button class="sidebar-tab-btn" data-tab="tabTemplates" title="Caption Styles &amp; Builder">
+              <span class="rail-icon">🎨</span>
+              <span class="rail-label">Templates</span>
+            </button>
+            <button class="sidebar-tab-btn" data-tab="tabText" title="Independent Text Overlays (T1/T2)">
+              <span class="rail-icon">🔤</span>
+              <span class="rail-label">Text</span>
+            </button>
+            <button class="sidebar-tab-btn" data-tab="tabMedia" title="Video File &amp; SRT">
+              <span class="rail-icon">🎬</span>
+              <span class="rail-label">Media</span>
+            </button>
+            <button type="button" class="sidebar-tab-btn kalakar-rail-action" id="railMaskingBtn" title="Put captions behind speaker (Subject Mask)">
+              <span class="rail-icon">🎭</span>
+              <span class="rail-label">Masking</span>
+            </button>
+            <button class="sidebar-tab-btn" data-tab="tabAutoCaptions" style="display:none;" aria-hidden="true">✨ Auto</button>
+            <button class="sidebar-tab-btn" data-tab="tabEffectsSidebar" style="display:none;" aria-hidden="true">⚡ Effects</button>
+          </div>
+
+          <div class="kalakar-panel-pane">
+
+          <!-- 0. AI Auto Captions Tab Content (Hero Feature) -->
+          <div class="sidebar-tab-content" id="tabAutoCaptions" style="padding: 14px; overflow-y: auto;">
+            <!-- Header Banner -->
+            <div class="auto-captions-banner">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                <span style="font-size: 0.88rem; font-weight: 800; color: #fff; text-transform: uppercase; letter-spacing: 0.03em;">✨ Auto Captions</span>
+                <span class="badge badge-cyan" style="font-size: 0.65rem; font-weight: 800;">Word-Timed</span>
+              </div>
+              <p style="font-size: 0.74rem; color: var(--text-muted); line-height: 1.4; margin: 0;">
+                Generate synchronized word-by-word captions automatically across Indian &amp; English speech.
+              </p>
+            </div>
+
+            <!-- 1. Video / Audio Source State Card -->
+            <div class="auto-caption-source-card" id="autoCaptionSourceCard">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                <span style="font-size: 0.74rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase;">Audio Source</span>
+                <span class="badge" id="autoCaptionSourceBadge" style="background: rgba(34,197,94,0.15); color: #22c55e; font-size: 0.65rem; border: 1px solid rgba(34,197,94,0.3);">No Clip Yet</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="font-size: 1.4rem;">🎬</div>
+                <div style="flex: 1; overflow: hidden;">
+                  <div style="font-size: 0.8rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" id="autoCaptionVideoName">Upload a video</div>
+                  <div style="font-size: 0.7rem; color: var(--text-muted);" id="autoCaptionVideoMeta">Select a clip to transcribe</div>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="autoCaptionChangeVideoBtn" style="font-size: 0.7rem; padding: 2px 6px;">Choose</button>
+              </div>
+            </div>
+
+            <!-- 2. Language & Output Script Selection -->
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px;">Spoken Language</label>
+              <select id="autoCaptionLangSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
+                <option value="auto" selected>🌐 Auto-Detect Spoken Language</option>
+                <option value="telugu">Telugu (తెలుగు)</option>
+                <option value="hindi">Hindi (हिंदी)</option>
+                <option value="tamil">Tamil (தமிழ்)</option>
+                <option value="kannada">Kannada (ಕನ್ನಡ)</option>
+                <option value="malayalam">Malayalam (മലയാളം)</option>
+                <option value="bengali">Bengali (বাংলা)</option>
+                <option value="marathi">Marathi (मराठी)</option>
+                <option value="gujarati">Gujarati (ગુજરાતી)</option>
+                <option value="punjabi">Punjabi (ਪੰਜਾਬੀ)</option>
+                <option value="english">English</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 12px;">
+              <label class="form-label" style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 4px;">Caption Script Style</label>
+              <select id="autoCaptionScriptSelect" class="form-select" style="font-size: 0.8rem; padding: 6px 10px;">
+                <option value="original" selected>Native Spoken Script</option>
+                <option value="tenglish" id="autoCaptionRomanizedOpt">Romanized — Tenglish / Hinglish (English letters)</option>
+                <option value="english">English</option>
+              </select>
+            </div>
+
+            <!-- Primary Action Button -->
+            <button class="btn btn-primary btn-lg glow-btn" id="generateAutoCaptionsBtn" style="width: 100%; font-size: 0.92rem; font-weight: 800; padding: 11px; margin-bottom: 12px;">
+              ⚡ Generate Auto Captions
+            </button>
+
+            <!-- Advanced Style Options -->
+            <details id="autoCaptionAdvancedOptions" style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 8px 10px; margin-bottom: 12px;">
+              <summary style="cursor: pointer; font-size: 0.76rem; font-weight: 700; color: var(--text-secondary);">⚙️ Style &amp; Sync Options</summary>
+              <div style="margin-top: 10px;">
+
+                <div class="form-group" style="margin-bottom: 10px;">
+                  <label class="form-label" style="font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 4px;">Starting Caption Style</label>
+                  <div class="auto-caption-tpl-grid">
+                    <div class="auto-tpl-card active" data-tpl-id="clean_default">
+                      <div class="auto-tpl-name">✨ Clean Default</div>
+                      <div class="auto-tpl-preview" style="font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif; color: #ffffff; font-size: 12px; font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,0.9);">Clean White Text</div>
+                    </div>
+                    <div class="auto-tpl-card" data-tpl-id="KINETIC_DUAL_LAYER_REFERENCE_V1">
+                      <div class="auto-tpl-name">🎬 Kinetic Dual-Layer</div>
+                      <div class="auto-tpl-preview" style="font-family: 'Poppins', sans-serif; color: #5DC3D9; font-size: 11px; font-weight: 900; text-shadow: 0 2px 6px rgba(0,0,0,0.9);"><span style="font-style:italic;font-weight:300;color:#F2F0F0;">be a</span> AGENT <span style="color:#F6B837;">$1M</span></div>
+                    </div>
+                    <div class="auto-tpl-card" data-tpl-id="gana_editorial_italic">
+                      <div class="auto-tpl-name">✒️ Editorial Italic</div>
+                      <div class="auto-tpl-preview" style="font-family: 'Instrument Serif', serif; font-style: italic; color: #ffffff; font-size: 13px; font-weight: 400;">editorial STYLE</div>
+                    </div>
+                    <div class="auto-tpl-card" data-tpl-id="gana_cinematic_kinetic">
+                      <div class="auto-tpl-name">🎥 Cinematic Kinetic</div>
+                      <div class="auto-tpl-preview" style="font-family: 'Poppins'; color: #f3ede2; font-size: 11px; font-weight: 900;">kinetic punch</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 10px;">
+                  <label class="form-label" style="font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 4px;">Reference Script / .SRT (Alignment &amp; Spelling Check)</label>
+                  <textarea id="autoCaptionScriptInput" class="form-textarea" rows="3" placeholder="Paste your exact English, Tenglish, or Telugu script here to check spelling mistakes &amp; align captions..." style="font-size: 0.74rem; min-height: 58px;"></textarea>
+                  <div style="display:flex; gap:6px; margin-top:6px;">
+                    <button type="button" id="btnCheckScriptSpelling" class="btn btn-secondary btn-sm" style="flex:1; font-size:0.72rem;">🔍 Check Spelling</button>
+                    <button type="button" id="btnApplyScriptFixes" class="btn btn-primary btn-sm" style="flex:1; font-size:0.72rem; display:none;">✨ Fix All Spelling</button>
+                  </div>
+                  <div id="scriptSpellCheckReport" style="display:none; margin-top:6px; padding:8px; border-radius:8px; background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.3); font-size:0.72rem; max-height:140px; overflow-y:auto;"></div>
+                </div>
+
+                <div class="form-group" style="margin-bottom: 8px;">
+                  <label class="form-label" style="font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 4px;">Words Per Screen</label>
+                  <div class="preset-options-grid-3">
+                    <button class="btn btn-ghost btn-sm auto-pacing-btn active" data-pacing="single" style="font-size: 0.7rem; padding: 4px 2px;">⚡ 1 Word</button>
+                    <button class="btn btn-ghost btn-sm auto-pacing-btn" data-pacing="pair" style="font-size: 0.7rem; padding: 4px 2px;">🎯 2-3 Words</button>
+                    <button class="btn btn-ghost btn-sm auto-pacing-btn" data-pacing="full" style="font-size: 0.7rem; padding: 4px 2px;">📜 Full Line</button>
+                  </div>
+                </div>
+
+                <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 6px; cursor: pointer;">
+                  <span>🔥 Auto-insert emojis</span>
+                  <input type="checkbox" id="autoCaptionEmojiCheck">
+                </label>
+                <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.74rem; color: var(--text-secondary); cursor: pointer;">
+                  <span>🔲 Active word highlighter box</span>
+                  <input type="checkbox" id="autoCaptionHormoziCheck">
+                </label>
+              </div>
+            </details>
+
+            <!-- 8. Progress Box (Hidden until generation starts) -->
+            <div id="autoCaptionProgressBox" style="display: none; background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 8px; padding: 12px;">
+              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                <div class="spinner-small" style="width: 16px; height: 16px; border: 2px solid var(--accent-cyan); border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite;"></div>
+                <span style="font-size: 0.78rem; font-weight: 700; color: #fff;" id="autoCaptionProgressTitle">Extracting Audio Track...</span>
+              </div>
+              <div class="progress-bar-container" style="height: 6px; margin-bottom: 8px;">
+                <div class="progress-bar-fill" id="autoCaptionProgressBar" style="width: 20%; background: linear-gradient(90deg, var(--accent-cyan), var(--primary-purple));"></div>
+              </div>
+              <div style="font-size: 0.72rem; color: var(--text-muted);" id="autoCaptionProgressStatus">Extracting audio track from loaded video...</div>
+            </div>
+          </div>
+
+          <!-- 1. Captions List Tab Content (Kalakar-style clean rows + Caption Tools drawer) -->
+          <div class="sidebar-tab-content active" id="tabCaptions" style="padding: 0;">
+            <div class="kalakar-captions-header">
+              <div class="kalakar-captions-title-row">
+                <h2 class="kalakar-panel-heading">Captions</h2>
+                <div class="kalakar-captions-head-btns">
+                  <button type="button" class="kalakar-circle-icon-btn" id="toggleSearchReplaceBtn" title="Search &amp; Replace">🔍</button>
+                  <button type="button" class="kalakar-pill-tools-btn" id="toggleCaptionToolsBtn" title="Display Settings, Actions &amp; Delay">⚙ Caption Tools ⌄</button>
+                </div>
+              </div>
+              <div class="kalakar-captions-quickbar">
+                <button class="btn btn-primary btn-sm" id="captionsTabAutoGenerateBtn" style="flex:1; font-weight:700; padding:6px 10px;">✨ Auto Captions</button>
+                <button class="btn btn-secondary btn-sm" id="sidebarAddCaptionHeaderBtn" style="padding: 6px 10px;">+ Cue</button>
+              </div>
+            </div>
+
+            <!-- Collapsible Kalakar-style Caption Tools Drawer -->
+            <div id="captionToolsDrawer" class="kalakar-tools-drawer" style="display: none;">
+              <div class="kalakar-drawer-sec">
+                <div class="kalakar-drawer-label">Display Words Per Line</div>
+                <div class="kalakar-drawer-btnrow">
+                  <button class="btn btn-ghost btn-sm" id="quickRechunk1Btn">1 Word</button>
+                  <button class="btn btn-ghost btn-sm" id="quickRechunk3Btn">2–3 Words</button>
+                  <button class="btn btn-ghost btn-sm" id="quickAutoEmojiBtn">✨ Emojis</button>
+                </div>
+              </div>
+              <div class="kalakar-drawer-sec">
+                <div class="kalakar-drawer-label">Subtitles &amp; Timing Shift</div>
+                <div class="kalakar-drawer-btnrow" style="margin-bottom:8px;">
+                  <button class="btn btn-ghost btn-sm" id="toolbarImportSubtitlesBtn">📥 Import SRT</button>
+                  <button class="btn btn-ghost btn-sm" id="toolbarExportSrtBtn">📤 Export SRT</button>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span style="font-size:0.72rem; color:var(--text-muted); white-space:nowrap;">Delay: <strong id="captionDelayValueLabel" style="color:#fff;">0.0s</strong></span>
+                  <input type="range" id="captionDelayInput" min="-5" max="5" step="0.1" value="0" class="slider-input" style="flex:1;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="applyCaptionDelayBtn" style="font-size:0.7rem; padding:3px 8px;">Apply</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Search & Replace Inline Drawer -->
+            <div id="searchReplacePanel" style="display: none; padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.07); background: rgba(255,255,255,0.02);">
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px;">
+                <input type="text" id="findTextInput" class="form-input" style="font-size: 0.75rem; padding: 5px 8px;" placeholder="Find word...">
+                <input type="text" id="replaceTextInput" class="form-input" style="font-size: 0.75rem; padding: 5px 8px;" placeholder="Replace with...">
+              </div>
+              <div style="display: flex; justify-content: flex-end; gap: 6px;">
+                <button class="btn btn-secondary btn-sm" id="executeReplaceBtn" style="font-size: 0.72rem; padding: 3px 10px;">Replace All</button>
+              </div>
+            </div>
+
+            <div id="sidebarCaptionList" class="kalakar-caption-list"></div>
+          </div>
+
+          <!-- 2. Templates Tab Content -->
+          <div class="sidebar-tab-content" id="tabTemplates" style="padding: 12px 14px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+              <div>
+                <span style="font-size: 0.8rem; font-weight: 800; color: #fff; text-transform: uppercase;">Templates</span>
+                <span class="badge badge-cyan" style="font-size: 0.65rem; margin-left: 4px;" id="templateCountBadge">Clean Default</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:4px;">
+                <button type="button" class="btn btn-ghost btn-sm" id="templatesCaseToggleBtn" style="padding: 2px 7px; font-size: 0.72rem; font-weight:700;" title="Cycle text case across captions (abc / UPPERCASE / lowercase)">abc</button>
+                <button class="btn btn-ghost btn-sm" id="openImportTemplatesModalBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Import templates JSON">📥 Import</button>
+              </div>
+            </div>
+
+            <div style="background:rgba(99,102,241,0.08); border:1px solid rgba(99,102,241,0.28); border-radius:10px; padding:8px; margin-bottom:8px;">
+              <label for="textToTemplatePromptInput" style="display:block; font-size:0.7rem; font-weight:700; color:#c7d2fe; margin-bottom:4px;">🪄 Text-to-Template Studio</label>
+              <div style="display:flex; gap:4px;">
+                <input type="text" id="textToTemplatePromptInput" class="form-input" placeholder="e.g. bold gold cyan glow no stroke behind" style="flex:1; font-size:0.74rem; padding:5px 8px;">
+                <button type="button" class="btn btn-primary btn-sm" id="generateTextTemplateBtn" style="padding:5px 9px; font-size:0.72rem; white-space:nowrap;">Create</button>
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-sm glow-btn" id="openCustomTemplateBuilderBtn" style="width: 100%; font-weight: 700; padding: 8px; margin-bottom: 8px;" title="Build your own visual caption style without JSON">✨ Create My Template</button>
+            <button class="btn btn-ghost btn-sm" id="saveActiveAsTemplateBtn" style="width: 100%; font-size: 0.74rem; margin-bottom: 10px;" title="Save selected caption style as a reusable custom template">+ Save Current Style as Custom</button>
+
+            <!-- Starter Preset Card: Clean Default + User Custom Templates -->
+            <div id="sidebarCleanDefaultSlot" style="margin-bottom: 10px;"></div>
+
+            <details id="builtInTemplatesDisclosure" style="margin-top: 6px;">
+              <summary style="cursor: pointer; font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); padding: 6px 4px;">🎨 Style Library (Creators, Desi, Social, Speakers, Retro)</summary>
+              <div class="template-filter-pills" id="templateFilterPills" style="display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 0; margin-bottom: 8px;">
+                <button class="template-pill-btn active" data-filter="All">All</button>
+                <button class="template-pill-btn" data-filter="Creators">Creators</button>
+                <button class="template-pill-btn" data-filter="Desi">Desi</button>
+                <button class="template-pill-btn" data-filter="Social">Social</button>
+                <button class="template-pill-btn" data-filter="Speakers">Speakers</button>
+                <button class="template-pill-btn" data-filter="Retro">Retro</button>
+                <button class="template-pill-btn" data-filter="Custom">⭐ Custom</button>
+              </div>
+              <div id="sidebarTemplateGrid"></div>
+            </details>
+          </div>
+
+          <!-- 3. Media Tab Content -->
+          <div class="sidebar-tab-content" id="tabMedia" style="padding: 16px;">
+            <div style="font-size: 0.85rem; font-weight: 700; color: #fff; margin-bottom: 12px;">Active Project Video</div>
+            <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
+              <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 6px;" id="mediaFileName">No video loaded</div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.6;" id="mediaFileMeta">Duration: 0.0s | Format: MP4</div>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="mediaReplaceVideoBtn" style="width: 100%; margin-bottom: 8px;">📂 Replace Video File</button>
+            <button class="btn btn-ghost btn-sm" id="mediaImportSrtBtn" style="width: 100%;">📥 Import Subtitles (.SRT/.VTT)</button>
+            <input type="file" id="mediaReplaceFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.mp3,.wav,.m4a" style="display: none;">
+          </div>
+
+          <!-- 4. Independent Text Overlays Tab Content -->
+          <div class="sidebar-tab-content" id="tabText" style="padding: 14px;">
+            <div style="font-size: 0.84rem; font-weight: 800; color: #fff; margin-bottom: 4px;">Independent Text Overlays</div>
+            <p style="font-size: 0.72rem; color: var(--text-muted); margin-bottom: 10px;">Creates standalone overlay layers on T1/T2 tracks with independent timing, typography &amp; z-order (never overwrites captions).</p>
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px;">
+              <button class="btn btn-secondary btn-sm" id="quickAddHeadlineBtn" style="justify-content: flex-start; padding: 10px; font-size: 0.95rem; font-weight: 900;">
+                + Add Headline Overlay (T1)
+              </button>
+              <button class="btn btn-secondary btn-sm" id="quickAddSubtitleBtn" style="justify-content: flex-start; padding: 8px 10px; font-size: 0.84rem; font-weight: 700;">
+                + Add Lower-Third Subtitle (T1)
+              </button>
+              <button class="btn btn-secondary btn-sm" id="quickAddBurstBtn" style="justify-content: flex-start; padding: 8px 10px; font-size: 0.82rem; font-weight: 800; color: var(--accent-cyan);">
+                + Add Accent Callout / Burst (T2)
+              </button>
+            </div>
+            <div style="font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; text-transform: uppercase;">Active Project Text Layers</div>
+            <div id="sidebarTextLayersList" style="display:flex; flex-direction:column; gap:6px; font-size:0.78rem; color:var(--text-muted);">
+              No text overlays added yet.
+            </div>
+          </div>
+
+          <!-- 5. Effects & Tools Tab Content -->
+          <div class="sidebar-tab-content" id="tabEffectsSidebar" style="padding: 14px; overflow-y: auto;">
+            <div style="font-size: 0.88rem; font-weight: 800; color: #fff; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between;">
+              <span>Caption Show Options</span>
+              <span class="badge badge-cyan" style="font-size: 0.65rem;">CapCut Pro</span>
+            </div>
+            <p style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 12px;">Click any option below to apply directly to selected caption or all captions.</p>
+
+            <!-- Sub Navigation Tabs for Effects Sidebar -->
+            <div class="effects-sub-tabs">
+              <button class="effects-sub-tab-btn active" data-subtab="subAnim">🎬 Animation</button>
+              <button class="effects-sub-tab-btn" data-subtab="subStroke">✏️ Stroke</button>
+              <button class="effects-sub-tab-btn" data-subtab="subShadow">🌫️ Shadow</button>
+              <button class="effects-sub-tab-btn" data-subtab="subColors">🎨 Colors</button>
+            </div>
+
+            <!-- Subtab 1: Animations -->
+            <div class="effects-subtab-pane active" id="subAnim">
+              <div style="font-size: 0.72rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; margin-bottom: 6px;">Kinetic Motion Presets</div>
+              <div class="preset-options-grid">
+                <div class="preset-option-card" data-preset-type="animation" data-value="ovpsr">
+                  <div class="preset-card-sample" style="color: #ffe600;">💫 Kinetic</div>
+                  <div class="preset-card-title"><span>Overshoot & Tilt</span> <span class="preset-card-badge">Hero</span></div>
+                  <div class="preset-card-desc">Elastic pop with -10° dynamic tilt</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="ovps">
+                  <div class="preset-card-sample" style="color: #5fe3ee;">🚀 Overshoot</div>
+                  <div class="preset-card-title"><span>Pop & Scale</span> <span class="preset-card-badge">Viral</span></div>
+                  <div class="preset-card-desc">Punchy spring overshoot from bottom</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="pop">
+                  <div class="preset-card-sample" style="color: #ffffff;">💥 Pop</div>
+                  <div class="preset-card-title"><span>Dynamic Pop</span></div>
+                  <div class="preset-card-desc">Samad Smett AE fast punch scale</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="bounce">
+                  <div class="preset-card-sample" style="color: #4ade80;">⚡ Bounce</div>
+                  <div class="preset-card-title"><span>High Bounce</span></div>
+                  <div class="preset-card-desc">Energetic 3-tier elastic rebound</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="posscale">
+                  <div class="preset-card-sample" style="color: #f4ead5;">🌊 Slide Up</div>
+                  <div class="preset-card-title"><span>Cinema Slide</span></div>
+                  <div class="preset-card-desc">Smooth documentary ease-in rise</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="karaoke">
+                  <div class="preset-card-sample" style="color: #facc15;">🎤 Spoken</div>
+                  <div class="preset-card-title"><span>Karaoke Word</span></div>
+                  <div class="preset-card-desc">Active word pop as spoken</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="fade">
+                  <div class="preset-card-sample" style="color: #94a3b8;">🌫️ Fade</div>
+                  <div class="preset-card-title"><span>Smooth Fade</span></div>
+                  <div class="preset-card-desc">Subtle clean opacity dissolve</div>
+                </div>
+
+                <!-- Premiere Pro MOGRT & TXTFX Kinetic Presets -->
+                <div class="preset-option-card" data-preset-type="animation" data-value="butter_up">
+                  <div class="preset-card-sample" style="color: #fef08a;">🧈 Butter</div>
+                  <div class="preset-card-title"><span>Butter Up Glide</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Silky smooth upward glide & settle</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="jitter_shine">
+                  <div class="preset-card-sample" style="color: #ffe600;">✨ Shimmer</div>
+                  <div class="preset-card-title"><span>Jitter Light Sweep</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Dynamic specular gleam across words</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="static_shine">
+                  <div class="preset-card-sample" style="color: #ffffff;">🌟 Specular</div>
+                  <div class="preset-card-title"><span>Static Glint</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Metallic reflection glint on bold text</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="zoom_in">
+                  <div class="preset-card-sample" style="color: #facc15;">🔍 Zoom In</div>
+                  <div class="preset-card-title"><span>Zoom In Punch</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">0.35x to 1.0x explosive scale-in</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="down_blur">
+                  <div class="preset-card-sample" style="color: #5fe3ee;">⬇️ Blur Down</div>
+                  <div class="preset-card-title"><span>Down Blur Slide</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">High-velocity downward blur entrance</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="up_blur">
+                  <div class="preset-card-sample" style="color: #ffe600;">⬆️ Blur Up</div>
+                  <div class="preset-card-title"><span>Up Blur Slide</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Upward launch with directional blur</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="left_blur">
+                  <div class="preset-card-sample" style="color: #38bdf8;">⬅️ Blur Left</div>
+                  <div class="preset-card-title"><span>Left Blur Slide</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Horizontal sweep from left side</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="bounce_shrink">
+                  <div class="preset-card-sample" style="color: #22c55e;">📉 Bounce Shrink</div>
+                  <div class="preset-card-title"><span>Bounce & Shrink</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Drop from 1.3x into compact punch</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="bounce_expand">
+                  <div class="preset-card-sample" style="color: #f43f5e;">📈 Bounce Expand</div>
+                  <div class="preset-card-title"><span>Bounce & Expand</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Explosive 1.15x rebound expansion</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="ocean_waves">
+                  <div class="preset-card-sample" style="color: #38bdf8;">🌊 Wave</div>
+                  <div class="preset-card-title"><span>Ocean Waves</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Vertical harmonic wave distortion</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="spinning_butter">
+                  <div class="preset-card-sample" style="color: #f4ead5;">🌀 3D Spin</div>
+                  <div class="preset-card-title"><span>Spinning Butter</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">3D perspective Y-axis tilt spin</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="rock_solidance">
+                  <div class="preset-card-sample" style="color: #f59e0b;">🪨 Heavy Slam</div>
+                  <div class="preset-card-title"><span>Rock Solidance</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Heavy stone impact drop slam</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="cracked">
+                  <div class="preset-card-sample" style="color: #ef4444;">⚡ Glitch Impact</div>
+                  <div class="preset-card-title"><span>Cracked Impact</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Chromatic split shockwave distortion</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="slide_collide">
+                  <div class="preset-card-sample" style="color: #ffe600;">💥 Collide</div>
+                  <div class="preset-card-title"><span>Slide Collide</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Dual-axis collision with spacing snap</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="santhosham">
+                  <div class="preset-card-sample" style="color: #fef08a;">🎉 Festive</div>
+                  <div class="preset-card-title"><span>Santhosham Pop</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">High-energy festival Telugu bounce</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="txtfx_stagger">
+                  <div class="preset-card-sample" style="color: #38bdf8;">⚡ TXTFX</div>
+                  <div class="preset-card-title"><span>TXTFX Lyric Stagger</span> <span class="preset-card-badge" style="background: rgba(95,227,238,0.25); color: var(--accent-cyan);">TXTFX</span></div>
+                  <div class="preset-card-desc">Kinetic word-by-word stagger preset</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="animation" data-value="none">
+                  <div class="preset-card-sample" style="color: #64748b;">⏹️ Static</div>
+                  <div class="preset-card-title"><span>No Motion</span></div>
+                  <div class="preset-card-desc">Solid text without animation</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Subtab 2: Stroke & Outlines -->
+            <div class="effects-subtab-pane" id="subStroke" style="display: none;">
+              <div style="font-size: 0.72rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; margin-bottom: 6px;">Stroke Thickness & Style</div>
+              <div class="preset-options-grid">
+                <div class="preset-option-card" data-preset-type="stroke" data-width="0" data-color="transparent">
+                  <div class="preset-card-sample" style="color: #ffffff;">Clean</div>
+                  <div class="preset-card-title"><span>No Stroke</span></div>
+                  <div class="preset-card-desc">Minimal flat text</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="1.5" data-color="#000000">
+                  <div class="preset-card-sample" style="color: #ffffff; -webkit-text-stroke: 1.5px #000;">Crisp</div>
+                  <div class="preset-card-title"><span>Thin Outline (1.5px)</span></div>
+                  <div class="preset-card-desc">High readability on video</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="3" data-color="#000000">
+                  <div class="preset-card-sample" style="color: #ffffff; -webkit-text-stroke: 3px #000;">Bold</div>
+                  <div class="preset-card-title"><span>Viral Bold (3px)</span> <span class="preset-card-badge">Pro</span></div>
+                  <div class="preset-card-desc">Signature Smett heavy border</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="5" data-color="#000000">
+                  <div class="preset-card-sample" style="color: #ffffff; -webkit-text-stroke: 5px #000;">Sticker</div>
+                  <div class="preset-card-title"><span>Sticker Heavy (5px)</span></div>
+                  <div class="preset-card-desc">Maximum separation from video</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="2" data-color="#5fe3ee">
+                  <div class="preset-card-sample" style="color: #ffffff; -webkit-text-stroke: 2px #5fe3ee;">Cyan</div>
+                  <div class="preset-card-title"><span>Neon Cyan Outline</span></div>
+                  <div class="preset-card-desc">Tech & cyber styling</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="2.5" data-color="#ffe600">
+                  <div class="preset-card-sample" style="color: #000000; -webkit-text-stroke: 2px #ffe600;">Yellow</div>
+                  <div class="preset-card-title"><span>Electric Yellow Stroke</span></div>
+                  <div class="preset-card-desc">High-contrast energetic ring</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="3.5" data-color="#000000">
+                  <div class="preset-card-sample" style="color: #ffffff; -webkit-text-stroke: 3.5px #000;">MOGRT</div>
+                  <div class="preset-card-title"><span>Premiere MOGRT Solid</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">3.5px signature heavy black border</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="stroke" data-width="2" data-color="#451a03">
+                  <div class="preset-card-sample" style="color: #fef08a; -webkit-text-stroke: 2px #451a03;">Bronze</div>
+                  <div class="preset-card-title"><span>Gold Bronze Outline</span></div>
+                  <div class="preset-card-desc">Heritage Indian gold text stroke</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Subtab 3: Shadow & Glow -->
+            <div class="effects-subtab-pane" id="subShadow" style="display: none;">
+              <div style="font-size: 0.72rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; margin-bottom: 6px;">Shadow & Ambient Glow</div>
+              <div class="preset-options-grid">
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="0" data-color="transparent" data-x="0" data-y="0">
+                  <div class="preset-card-sample" style="color: #ffffff;">Flat</div>
+                  <div class="preset-card-title"><span>No Shadow</span></div>
+                  <div class="preset-card-desc">Zero drop shadow</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="14" data-color="rgba(0,0,0,0.7)" data-x="0" data-y="3">
+                  <div class="preset-card-sample" style="color: #f4ead5; text-shadow: 0 3px 14px rgba(0,0,0,0.85);">Cinema</div>
+                  <div class="preset-card-title"><span>Cinema Diffuse</span> <span class="preset-card-badge">Hero</span></div>
+                  <div class="preset-card-desc">Gana studio soft cinematic shade</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="16" data-color="rgba(0,0,0,0.9)" data-x="0" data-y="4">
+                  <div class="preset-card-sample" style="color: #ffffff; text-shadow: 0 4px 16px rgba(0,0,0,0.9);">MOGRT</div>
+                  <div class="preset-card-title"><span>Premiere Drop 16px</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Essential Graphics deep drop shadow</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-is3d="true" data-blur="0" data-color="#000000" data-x="4" data-y="4">
+                  <div class="preset-card-sample" style="color: #ffffff; text-shadow: 1px 1px 0 #000, 2px 2px 0 #000, 3px 3px 0 #000, 4px 4px 0 #000;">3D Hard</div>
+                  <div class="preset-card-title"><span>3D Comic Extrusion</span> <span class="preset-card-badge">Pro</span></div>
+                  <div class="preset-card-desc">Stepped solid comic depth shadow</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-shine="true" data-blur="16" data-color="rgba(255,230,0,0.7)" data-x="0" data-y="0">
+                  <div class="preset-card-sample" style="color: #ffe600; text-shadow: 0 0 16px rgba(255,230,0,0.8);">✨ Shimmer</div>
+                  <div class="preset-card-title"><span>Jitter Light Shimmer</span> <span class="preset-card-badge" style="background: rgba(147,51,234,0.25); color: #c084fc;">MOGRT</span></div>
+                  <div class="preset-card-desc">Specular sweep & gleam aura</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="20" data-color="#5fe3ee" data-x="0" data-y="0">
+                  <div class="preset-card-sample" style="color: #ffffff; text-shadow: 0 0 18px #5fe3ee;">Cyan</div>
+                  <div class="preset-card-title"><span>Cyber Cyan Aura</span></div>
+                  <div class="preset-card-desc">Tech & futuristic documentary</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="20" data-color="#10b981" data-x="0" data-y="0">
+                  <div class="preset-card-sample" style="color: #ecfdf5; text-shadow: 0 0 18px #10b981;">Emerald</div>
+                  <div class="preset-card-title"><span>Emerald Wealth Glow</span></div>
+                  <div class="preset-card-desc">High-retention mint finance glow</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="18" data-color="#c084fc" data-x="0" data-y="0">
+                  <div class="preset-card-sample" style="color: #ffffff; text-shadow: 0 0 16px #c084fc;">Violet</div>
+                  <div class="preset-card-title"><span>Sunset Violet Glow</span></div>
+                  <div class="preset-card-desc">Warm lavender glow aura</div>
+                </div>
+
+                <div class="preset-option-card" data-preset-type="shadow" data-blur="16" data-color="#ef4444" data-x="0" data-y="0">
+                  <div class="preset-card-sample" style="color: #ffffff; text-shadow: 0 0 14px #ef4444;">Red Alert</div>
+                  <div class="preset-card-title"><span>Red Tension Pulse</span></div>
+                  <div class="preset-card-desc">Critical attention trigger glow</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Subtab 4: Color Change & Palettes -->
+            <div class="effects-subtab-pane" id="subColors" style="display: none;">
+              <div style="font-size: 0.72rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; margin-bottom: 6px;">Color Palettes (Base + Spoken Highlight)</div>
+              <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px;">
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#f4ead5" data-highlight="#ffffff">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Gana Hero (Cream + Crisp White)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Signature documentary aesthetic</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #f4ead5;" title="Base: Warm Cream"></span>
+                    <span class="palette-dot" style="background: #ffffff;" title="Highlight: Crisp White"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#ffffff" data-highlight="#ffe600">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Smett Viral (White + Electric Yellow)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">AE creator high-retention style</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #ffffff;"></span>
+                    <span class="palette-dot" style="background: #ffe600;"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#f4ead5" data-highlight="#5fe3ee">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Tech Documentary (Cream + Cyan)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Electric cyan keyword pop</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #f4ead5;"></span>
+                    <span class="palette-dot" style="background: #5fe3ee;"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#ffffff" data-highlight="#4ade80">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Hormozi Lime (White + Vivid Green)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Viral finance & business hooks</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #ffffff;"></span>
+                    <span class="palette-dot" style="background: #4ade80;"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#ffffff" data-highlight="#ff5722">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Action Punch (White + Red Orange)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Urgency and attention triggers</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #ffffff;"></span>
+                    <span class="palette-dot" style="background: #ff5722;"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#fef08a" data-highlight="#facc15">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">Luxury Gold (Champagne + Pure Gold)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">High-ticket lifestyle & podcast</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #fef08a;"></span>
+                    <span class="palette-dot" style="background: #facc15;"></span>
+                  </div>
+                </div>
+
+                <!-- Premiere Pro MOGRT Gradients & Heritage -->
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#ffffff" data-highlight="#38bdf8" data-gradient="linear-gradient(180deg, #ffffff 0%, #38bdf8 55%, #1e40af 100%)">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">🔷 Premiere Gradient Master Blue</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">White → Electric Sky → Royal Blue</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: linear-gradient(180deg, #ffffff, #38bdf8, #1e40af);"></span>
+                    <span class="palette-dot" style="background: #38bdf8;"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#ffffff" data-highlight="#f97316" data-gradient="linear-gradient(180deg, #ffffff 0%, #f97316 45%, #dc2626 100%)">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">🔥 Premiere Gradient Master Red 2.0</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">White → Ember Orange → Deep Crimson</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: linear-gradient(180deg, #ffffff, #f97316, #dc2626);"></span>
+                    <span class="palette-dot" style="background: #f97316;"></span>
+                  </div>
+                </div>
+
+                <div class="palette-theme-card" data-preset-type="colorTheme" data-base="#fef08a" data-highlight="#fbbf24">
+                  <div>
+                    <div style="font-size: 0.78rem; font-weight: 700; color: #fff;">🏛️ Telugu Heritage Gold (Tollywood)</div>
+                    <div style="font-size: 0.68rem; color: var(--text-muted);">Gold & amber for Telugu script & Tenglish</div>
+                  </div>
+                  <div class="palette-dots">
+                    <span class="palette-dot" style="background: #fef08a;"></span>
+                    <span class="palette-dot" style="background: #fbbf24;"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Viewport Overlay Tools Section -->
+            <div style="margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border-subtle);">
+              <div style="font-size: 0.75rem; font-weight: 700; color: #fff; margin-bottom: 8px;">Viewport Guides</div>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary); cursor: pointer;">
+                  <span>📱 Reels / Shorts Safe Zone</span>
+                  <input type="checkbox" id="sidebarSafeZoneToggle">
+                </label>
+                <label style="display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; color: var(--text-secondary); cursor: pointer;">
+                  <span>🧲 Magnetic Center Snapping</span>
+                  <input type="checkbox" id="sidebarSnappingToggle" checked>
+                </label>
+              </div>
+            </div>
+          </div>
+          </div><!-- /.kalakar-panel-pane -->
+        </aside>
+
+        <!-- Center Stage: Video Preview Frame -->
+        <section class="editor-stage">
+          <div class="preview-viewport">
+            <!-- Viewport Top HUD Controls -->
+            <div class="viewport-hud">
+              <button class="hud-btn" id="hudMuteBtn" title="Toggle Sound / Mute (M)">🔊 Sound: ON</button>
+              <button class="hud-btn" id="hudAttachAudioBtn" title="Attach / Replace separate Audio Track (.mp3, .m4a, .wav)">🎵 Add Audio</button>
+              <input type="file" id="audioTrackFileInput" accept="audio/*,.mp3,.m4a,.wav,.aac" style="display: none;">
+              <button class="hud-btn" id="hudPersonMaskBtn" title="Cut out speaker so captions sit behind them (AI Subject Mask)">🎭 Mask: OFF</button>
+              <button class="hud-btn" id="hudSafeZoneBtn" title="Toggle Reels/Shorts Safe Area">📱 Safe Zone</button>
+              <button class="hud-btn active" id="hudSnappingBtn" title="Toggle Magnetic Snap Guides">🧲 Snap</button>
+              <button class="hud-btn" id="hudFullscreenBtn" title="Full Screen View">⛶</button>
+            </div>
+
+            <div class="fixed-preview-stage" id="fixedPreviewStage">
+              <div class="preview-frame ratio-9-16" id="previewFrame">
+                <div id="bgTranscriptionStatusPill" style="display:none; position:absolute; top:10px; left:10px; z-index:25; background:rgba(15,23,42,0.92); border:1px solid rgba(56,189,248,0.45); color:#e0f2fe; padding:6px 12px 6px 8px; border-radius:999px; font-size:0.74rem; font-weight:600; align-items:center; gap:8px; box-shadow:0 6px 20px rgba(0,0,0,0.45);">
+                  <div style="position:relative; width:30px; height:30px; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    <svg width="30" height="30" viewBox="0 0 36 36" style="transform:rotate(-90deg);">
+                      <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="3"></circle>
+                      <circle id="bgTranscriptionProgressCircle" cx="18" cy="18" r="15" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" stroke-dasharray="94.25" stroke-dashoffset="94.25" style="transition:stroke-dashoffset 0.25s ease;"></circle>
+                    </svg>
+                    <span id="bgTranscriptionPctLabel" style="position:absolute; font-size:8px; font-weight:800; color:#38bdf8;">0%</span>
+                  </div>
+                  <span id="bgTranscriptionStatusText">Generating captions...</span>
+                  <button type="button" id="bgTranscriptionRetryBtn" class="btn btn-ghost btn-sm" style="display:none; padding:2px 8px; font-size:0.7rem;">Retry</button>
+                </div>
+                <video id="mainVideoPlayer" class="video-player" playsinline></video>
+                <div id="captionOverlayLayer" class="caption-overlay-layer" style="z-index: 5;"></div>
+                <canvas id="personForegroundCanvas" class="person-foreground-canvas" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; z-index: 12; display: none;"></canvas>
+                <div id="captionFrontOverlayLayer" class="caption-overlay-layer" style="z-index: 16;"></div>
+                
+                <!-- Quick Video Upload Overlay (Click or Drop Video Anytime) -->
+                <div class="canvas-empty-upload-card" id="canvasEmptyUploadCard" onclick="triggerVideoUpload()" style="display: none;">
+                  <div style="font-size:32px; margin-bottom:8px;">📁</div>
+                  <strong style="color:#ffffff; font-size:15px; margin-bottom:4px; display:block;">Click or Drop Video Here</strong>
+                  <span style="font-size:12px; color:var(--text-muted);">Upload MP4, WebM, MOV for Reels &amp; Shorts</span>
+                </div>
+
+                <!-- Magnetic Alignment & Safe Area Guides Layer -->
+                <div id="editorGuidesLayer" class="editor-guides-layer">
+                  <div id="guideCenterX" class="alignment-guide guide-v"></div>
+                  <div id="guideCenterY" class="alignment-guide guide-h"></div>
+                  <div id="safeAreaOverlay" class="safe-area-overlay" data-ratio-kind="reels">
+                    <div class="safe-zone-box"></div>
+                    <span class="safe-zone-label">Safe Caption Zone</span>
+                    <div class="safe-zone-social-rail" aria-hidden="true">
+                      <span class="safe-rail-icon" title="Reel Avatar / Profile Zone">👤</span>
+                      <span class="safe-rail-icon" title="Like Button Zone">♥</span>
+                      <span class="safe-rail-icon" title="Comment Button Zone">💬</span>
+                      <span class="safe-rail-icon" title="Share Button Zone">↗</span>
+                    </div>
+                    <div class="safe-zone-bottom-ui" aria-hidden="true">@creator · Profile, Title &amp; Audio Bar (Keep captions above)</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Transport Bar -->
+          <div class="transport-bar">
+            <div class="playback-controls">
+              <button class="btn btn-icon btn-ghost" id="stepBackBtn" title="Step Back 1 Frame (,)" style="font-size: 0.72rem; font-weight: 700;">◀ 1f</button>
+              <button class="btn btn-icon btn-ghost" id="rewindBtn" title="Rewind 2 seconds (J)">⏪</button>
+              <button class="btn btn-icon btn-primary" id="playPauseBtn" title="Play / Pause (Space)">▶</button>
+              <button class="btn btn-icon btn-ghost" id="forwardBtn" title="Forward 2 seconds (L)">⏩</button>
+              <button class="btn btn-icon btn-ghost" id="stepForwardBtn" title="Step Forward 1 Frame (.)" style="font-size: 0.72rem; font-weight: 700;">1f ▶</button>
+            </div>
+            <div class="time-display" id="timeDisplay">00:00.0 / 00:10.0</div>
+          </div>
+
+          <!-- Simplified Quick Style Bar: Starts with Clean Default -->
+          <div class="quick-template-bar" id="quickTemplateBar">
+            <span class="quick-bar-label">🎨 ACTIVE PRESET:</span>
+            <div class="quick-template-chips-scroll">
+              <button class="quick-tpl-chip active" data-tpl-id="clean_default">✨ Clean Default</button>
+              <button class="quick-tpl-chip" data-tpl-id="KINETIC_DUAL_LAYER_REFERENCE_V1" title="Apply Reusable Kinetic Dual-Layer — Reference Match V1">🎬 Kinetic Dual-Layer</button>
+              <button type="button" class="quick-tpl-chip" id="quickMoreTemplatesBtn" title="Create Custom Template or Browse Styles">+ Custom / More Styles →</button>
+            </div>
+          </div>
+
+          <!-- CapCut Mobile Bottom Action Dock (Visible in Mobile Preview & Phone Mode) -->
+          <div class="capcut-mobile-dock" id="capcutMobileDock">
+            <button type="button" class="capcut-dock-btn" id="capcutDockTemplatesBtn" onclick="toggleCapcutMobileDrawer()">
+              <span class="dock-icon">🎨</span>
+              <span class="dock-label">Templates</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockTextBtn" onclick="openCapcutTextModal()">
+              <span class="dock-icon">📝</span>
+              <span class="dock-label">Text</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockAutoAiBtn" onclick="openAutoCaptionsSidebar()">
+              <span class="dock-icon">✨</span>
+              <span class="dock-label">Auto AI</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockSplitBtn" onclick="splitActiveCaptionAtPlayhead()">
+              <span class="dock-icon">✂️</span>
+              <span class="dock-label">Split</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockDeleteBtn" onclick="deleteActiveCaption()">
+              <span class="dock-icon">🗑️</span>
+              <span class="dock-label">Delete</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockUploadBtn" onclick="triggerVideoUpload()">
+              <span class="dock-icon">📂</span>
+              <span class="dock-label">Upload</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockStyleBtn" onclick="window.uiStateManager?.openMobilePanel('.editor-sidebar-right')">
+              <span class="dock-icon">🎨</span>
+              <span class="dock-label">Style</span>
+            </button>
+            <button type="button" class="capcut-dock-btn" id="capcutDockListBtn" onclick="window.uiStateManager?.openMobilePanel('.editor-sidebar-left')">
+              <span class="dock-icon">📋</span>
+              <span class="dock-label">Captions</span>
+            </button>
+          </div>
+
+          <!-- CapCut Mobile Bottom Sheet Drawer for Templates -->
+          <div class="capcut-mobile-drawer" id="capcutMobileDrawer">
+            <div class="drawer-drag-handle" onclick="toggleCapcutMobileDrawer()"></div>
+            <div class="drawer-header">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:16px;">🎨</span>
+                <strong style="font-size:14px; color:#ffffff;">Creator Templates (6)</strong>
+              </div>
+              <button type="button" class="drawer-close-btn" id="closeCapcutDrawerBtn" onclick="closeCapcutMobileDrawer()" aria-label="Close templates">✕</button>
+            </div>
+            <div class="drawer-body">
+              <div class="capcut-mobile-tpl-grid" id="capcutMobileTplGrid">
+                <!-- Rendered dynamically with the 6 clean creator templates -->
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Sidebar: Properties Inspector -->
+        <aside class="editor-sidebar-right">
+          <div class="inspector-header">
+            <div>
+              <h3 id="inspectorHeaderTitle">Properties</h3>
+              <span class="badge badge-cyan" id="inspectorTargetBadge" style="font-size: 0.65rem;">No Selection</span>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="applyAllBtn" title="Apply this style to all caption segments">Apply to All</button>
+          </div>
+
+          <div id="inspectorEmptyState" style="padding: 20px 14px; text-align: center; color: var(--text-muted); font-size: 0.8rem; line-height: 1.55;">
+            Select a caption cue or text overlay in the timeline or video preview to edit its properties.
+          </div>
+
+          <div class="inspector-body" id="inspectorAccordionBody" style="display: none;">
+            <!-- Section 1: Basic (Open by default) -->
+            <details class="inspector-accordion" open>
+              <summary>Basic &amp; Timing</summary>
+              <div class="inspector-accordion-body">
+                <div class="inspector-group">
+                  <label class="inspector-label">Text Content</label>
+                  <textarea id="inspBasicTextInput" class="form-input" rows="2" style="font-size: 0.8rem; padding: 6px 8px;"></textarea>
+                </div>
+                <div class="property-row-dual" style="margin-bottom: 10px;">
+                  <div>
+                    <label style="font-size: 0.7rem; color: var(--text-muted);">Start (s)</label>
+                    <input type="number" step="0.05" min="0" id="inspBasicStartInput" class="property-input-number">
+                  </div>
+                  <div>
+                    <label style="font-size: 0.7rem; color: var(--text-muted);">End (s)</label>
+                    <input type="number" step="0.05" min="0.25" id="inspBasicEndInput" class="property-input-number">
+                  </div>
+                </div>
+                <div class="inspector-group">
+                  <label class="inspector-label">Assigned Track</label>
+                  <select id="inspBasicTrackSelect" class="form-select" style="font-size: 0.78rem;"></select>
+                </div>
+                <div class="inspector-group" style="margin-bottom: 8px;">
+                  <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.78rem; color:var(--text-secondary);">
+                    <input type="checkbox" id="capBehindPersonInput" checked>
+                    <span>Layer Behind Speaker (when Mask ON)</span>
+                  </label>
+                </div>
+
+                <!-- Kinetic Dual-Layer Item Controls -->
+                <div id="kineticDualLayerInspectorGroup" style="border-top:1px solid rgba(255,255,255,0.08); padding-top:8px; margin-top:4px;">
+                  <label class="inspector-label">Kinetic Layer Role</label>
+                  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-bottom:8px;" id="kineticRoleGroup">
+                    <button type="button" class="btn btn-ghost btn-sm" data-kinetic-role="supporting" style="font-size:0.68rem; padding:4px;">Supporting</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-kinetic-role="emphasis" style="font-size:0.68rem; padding:4px;">Emphasis</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-kinetic-role="callout" style="font-size:0.68rem; padding:4px;">Callout</button>
+                  </div>
+                  <label class="inspector-label">Reference Accent Palette</label>
+                  <div class="kinetic-swatch-grid" id="kineticAccentSwatches" style="margin-bottom:8px;">
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#F2F0F0" style="background:#F2F0F0;" title="Off-White (#F2F0F0)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#5DC3D9" style="background:#5DC3D9;" title="Cyan (#5DC3D9)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#4392A6" style="background:#4392A6;" title="Blue (#4392A6)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#873ED7" style="background:#873ED7;" title="Purple (#873ED7)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#DD64A1" style="background:#DD64A1;" title="Pink (#DD64A1)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#F06543" style="background:#F06543;" title="Coral (#F06543)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#F6B837" style="background:#F6B837;" title="Gold (#F6B837)"></button>
+                    <button type="button" class="kinetic-accent-swatch" data-accent="#39CFAF" style="background:#39CFAF;" title="Mint (#39CFAF)"></button>
+                  </div>
+                  <div class="inspector-group" style="margin-bottom:6px;">
+                    <label class="inspector-label">Callout Kicker (Optional Top Label)</label>
+                    <input type="text" id="inspKineticKickerInput" class="form-input" placeholder="e.g. PROPERTY or HOME" style="font-size:0.74rem; padding:4px 8px;">
+                  </div>
+                  <div style="display:flex; flex-direction:column; gap:5px; margin-bottom:8px;">
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.75rem; color:var(--text-secondary);">
+                      <input type="checkbox" id="inspMotionStreakToggle">
+                      <span>Horizontal Motion Streak</span>
+                    </label>
+                    <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.75rem; color:var(--text-secondary);">
+                      <input type="checkbox" id="inspStyleLockedToggle">
+                      <span>Lock Style (Keep on Re-analyze)</span>
+                    </label>
+                  </div>
+                  <button type="button" class="btn btn-secondary btn-sm" id="regenerateKineticEmphasisBtn" style="width:100%; font-size:0.72rem;" title="Re-run semantic emphasis without re-transcribing or breaking locked styles">🔁 Re-analyze Kinetic Emphasis</button>
+                </div>
+              </div>
+            </details>
+
+            <!-- Section 2: Typography -->
+            <details class="inspector-accordion" id="inspectorTypographyAccordion" open>
+              <summary>Typography</summary>
+              <div class="inspector-accordion-body">
+                <div class="inspector-group">
+                  <label class="inspector-label">Font Family</label>
+                  <!-- Kalakar-style Searchable Font Picker (syncs bidirectionally with #fontFamilySelect) -->
+                  <div class="kalakar-font-picker" id="kalakarFontPicker">
+                    <button type="button" class="kalakar-font-trigger" id="kalakarFontTrigger" aria-expanded="false">
+                      <span id="kalakarFontTriggerLabel">Plus Jakarta Sans + Telugu</span>
+                      <span class="kalakar-chevron">⌄</span>
+                    </button>
+                    <div class="kalakar-font-popover" id="kalakarFontPopover" style="display:none;">
+                      <input type="search" id="kalakarFontSearchInput" class="kalakar-font-search" placeholder="Search fonts...">
+                      <div class="kalakar-font-options" id="kalakarFontOptionsList"></div>
+                    </div>
+                  </div>
+                  <select id="fontFamilySelect" class="form-select" style="display:none;">
+                    <option value="'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif">Plus Jakarta Sans + Telugu</option>
+                    <option value="'Inter', 'Noto Sans Telugu', sans-serif">Inter + Telugu</option>
+                    <option value="'Montserrat', 'Noto Sans Telugu', sans-serif">Montserrat</option>
+                    <option value="'Poppins', 'Noto Sans Telugu', sans-serif">Poppins</option>
+                    <option value="'Instrument Serif', 'Noto Sans Telugu', serif">Instrument Serif</option>
+                    <option value="'Playfair Display', 'Noto Sans Telugu', serif">Playfair Display</option>
+                    <option value="'Oswald', 'Noto Sans Telugu', sans-serif">Oswald</option>
+                    <option value="'Bebas Neue', 'Noto Sans Telugu', sans-serif">Bebas Neue</option>
+                    <option value="'Permanent Marker', 'Noto Sans Telugu', cursive">Permanent Marker</option>
+                    <option value="'Caveat', 'Noto Sans Telugu', cursive">Caveat Script</option>
+                    <option value="'Bangers', 'Noto Sans Telugu', cursive">Bangers Comic</option>
+                    <option value="'Noto Sans Telugu', sans-serif">Noto Sans Telugu</option>
+                    <option value="'Noto Serif Telugu', serif">Noto Serif Telugu</option>
+                    <option value="'JetBrains Mono', 'Noto Sans Telugu', monospace">JetBrains Mono</option>
+                  </select>
+                </div>
+                <div class="inspector-group">
+                  <div class="inspector-label"><span>Font Size</span><span id="fontSizeValueLabel">30px</span></div>
+                  <input type="range" id="fontSizeInput" min="16" max="84" value="30" class="slider-input">
+                </div>
+                <div style="display:grid; grid-template-columns:1fr auto; gap:8px; align-items:end; margin-bottom:10px;">
+                  <div>
+                    <label class="inspector-label">Font Weight</label>
+                    <select id="fontWeightSelect" class="form-select" style="font-size: 0.78rem;">
+                      <option value="400">Regular (400)</option>
+                      <option value="600">Semi Bold (600)</option>
+                      <option value="700">Bold (700)</option>
+                      <option value="800" selected>Extra Bold (800)</option>
+                      <option value="900">Black Heavy (900)</option>
+                    </select>
+                  </div>
+                  <label class="btn btn-ghost btn-sm" style="cursor:pointer; padding:6px 10px;">
+                    <input type="checkbox" id="fontItalicToggle" style="margin-right:4px;"> <em>I</em>
+                  </label>
+                </div>
+                <div class="inspector-group">
+                  <label class="inspector-label">Text Alignment &amp; Case</label>
+                  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-bottom:8px;" id="textAlignGroup">
+                    <button type="button" class="btn btn-ghost btn-sm" data-text-align="left">Left</button>
+                    <button type="button" class="btn btn-ghost btn-sm active" data-text-align="center">Center</button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-text-align="right">Right</button>
+                  </div>
+                  <select id="textTransformSelect" class="form-select" style="font-size: 0.78rem;">
+                    <option value="none">As Typed (Original)</option>
+                    <option value="uppercase">UPPERCASE</option>
+                    <option value="lowercase">lowercase</option>
+                  </select>
+                </div>
+                <div class="inspector-group">
+                  <div class="inspector-label"><span>Letter Spacing</span><span id="letterSpacingValueLabel" style="color: var(--accent-cyan);">0em</span></div>
+                  <input type="range" id="letterSpacingInput" min="-0.08" max="0.3" step="0.01" value="0" class="slider-input">
+                </div>
+                <div class="inspector-group">
+                  <div class="inspector-label"><span>Line Spacing</span><span id="lineHeightValueLabel" style="color: var(--accent-cyan);">1.20</span></div>
+                  <input type="range" id="lineHeightInput" min="0.8" max="2.5" step="0.05" value="1.2" class="slider-input">
+                </div>
+                <div class="inspector-group" style="margin-bottom:0;">
+                  <label class="inspector-label">Words Per Screen (Captions)</label>
+                  <div class="preset-options-grid-3" id="pacingButtonsGroup">
+                    <button class="btn btn-ghost btn-sm active" data-pacing="full" style="font-size:0.7rem; padding:4px 2px;">Full Line</button>
+                    <button class="btn btn-ghost btn-sm" data-pacing="single" style="font-size:0.7rem; padding:4px 2px;">1 Word</button>
+                    <button class="btn btn-ghost btn-sm" data-pacing="pair" style="font-size:0.7rem; padding:4px 2px;">2-3 Words</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <!-- Section 3: Appearance (Colors, Stroke, Bubble, Drop Shadow, Separate Glow) -->
+            <details class="inspector-accordion" id="inspectorAppearanceAccordion" open>
+              <summary>Appearance (Fill, Stroke, Shadow, Glow)</summary>
+              <div class="inspector-accordion-body">
+                <div class="inspector-group">
+                  <label class="inspector-label">Text Color</label>
+                  <div class="color-input-row">
+                    <input type="color" id="textColorInput" value="#ffffff" class="color-picker">
+                    <span id="textColorHex" style="font-size:0.74rem; color:var(--text-muted);">#ffffff</span>
+                  </div>
+                </div>
+                <div class="inspector-group">
+                  <label class="inspector-label">Active Word Highlight</label>
+                  <div class="color-input-row">
+                    <input type="color" id="highlightColorInput" value="#ffe600" class="color-picker">
+                    <span id="highlightColorHex" style="font-size:0.74rem; color:var(--text-muted);">#ffe600</span>
+                  </div>
+                  <div class="preset-options-grid" id="highlightStyleGroup" style="margin-top:6px;">
+                    <button class="btn btn-ghost btn-sm active" data-highlight-style="color" style="font-size:0.7rem; padding:4px;">Word Color</button>
+                    <button class="btn btn-ghost btn-sm" data-highlight-style="box" style="font-size:0.7rem; padding:4px;">Box Pill</button>
+                    <button class="btn btn-ghost btn-sm" data-highlight-style="glow" style="font-size:0.7rem; padding:4px;">Glow</button>
+                    <button class="btn btn-ghost btn-sm" data-highlight-style="bounce" style="font-size:0.7rem; padding:4px;">Bounce</button>
+                  </div>
+                </div>
+                <div class="inspector-group">
+                  <label style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; margin-bottom:6px;">
+                    <span class="inspector-label" style="margin:0;">Outline / Stroke</span>
+                    <input type="checkbox" id="outlineEnableToggle" checked>
+                  </label>
+                  <div class="inspector-label"><span>Thickness</span><span id="strokeWidthValueLabel">3px</span></div>
+                  <input type="range" id="strokeWidthInput" min="0" max="10" value="3" class="slider-input">
+                  <div class="color-input-row" style="margin-top:4px;">
+                    <input type="color" id="strokeColorInput" value="#000000" class="color-picker">
+                    <span id="strokeColorHex" style="font-size:0.74rem; color:var(--text-muted);">#000000</span>
+                  </div>
+                </div>
+                <div class="inspector-group">
+                  <label style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; margin-bottom:6px;">
+                    <span class="inspector-label" style="margin:0;">Background Bubble</span>
+                    <input type="checkbox" id="bubbleToggle">
+                  </label>
+                  <div class="color-input-row" style="margin-bottom:4px;">
+                    <input type="color" id="bubbleColorInput" value="#000000" class="color-picker">
+                    <span id="bubbleColorHex" style="font-size:0.74rem; color:var(--text-muted);">#000000</span>
+                  </div>
+                  <div class="inspector-label"><span>Opacity</span><span id="bubbleOpacityValueLabel">85%</span></div>
+                  <input type="range" id="bubbleOpacityInput" min="10" max="100" step="5" value="85" class="slider-input">
+                  <div class="inspector-label"><span>Corner Radius</span><span id="bubbleRadiusValueLabel">12px</span></div>
+                  <input type="range" id="bubbleRadiusInput" min="0" max="30" step="1" value="12" class="slider-input">
+                  <div class="inspector-label"><span>Padding X / Y</span><span id="bubblePadXValueLabel">16px</span> / <span id="bubblePadYValueLabel">8px</span></div>
+                  <div class="property-row-dual">
+                    <input type="range" id="bubblePadXInput" min="4" max="40" step="2" value="16" class="slider-input">
+                    <input type="range" id="bubblePadYInput" min="2" max="24" step="2" value="8" class="slider-input">
+                  </div>
+                </div>
+                <div class="inspector-group">
+                  <label style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; margin-bottom:6px;">
+                    <span class="inspector-label" style="margin:0;">Drop Shadow</span>
+                    <input type="checkbox" id="shadowEnableToggle" checked>
+                  </label>
+                  <div class="inspector-label"><span>Blur</span><span id="shadowBlurValueLabel">10px</span></div>
+                  <input type="range" id="shadowBlurInput" min="0" max="40" value="10" class="slider-input">
+                  <div class="color-input-row" style="margin:4px 0;">
+                    <input type="color" id="shadowColorInput" value="#000000" class="color-picker">
+                    <span id="shadowColorHex" style="font-size:0.74rem; color:var(--text-muted);">#000000</span>
+                  </div>
+                  <div class="inspector-label"><span>Offset X / Y</span><span id="shadowXValueLabel">0px</span> / <span id="shadowYValueLabel">2px</span></div>
+                  <div class="property-row-dual">
+                    <input type="range" id="shadowXInput" min="-15" max="15" step="1" value="0" class="slider-input">
+                    <input type="range" id="shadowYInput" min="-15" max="15" step="1" value="2" class="slider-input">
+                  </div>
+                </div>
+                <div class="inspector-group" style="margin-bottom:0;">
+                  <label style="display:flex; align-items:center; justify-content:space-between; cursor:pointer; margin-bottom:6px;">
+                    <span class="inspector-label" style="margin:0;">Ambient Glow</span>
+                    <input type="checkbox" id="glowEnableToggle">
+                  </label>
+                  <div class="inspector-label"><span>Glow Radius</span><span id="glowBlurValueLabel">16px</span></div>
+                  <input type="range" id="glowBlurInput" min="0" max="45" value="16" class="slider-input">
+                  <div class="color-input-row" style="margin-top:4px;">
+                    <input type="color" id="glowColorInput" value="#06e2d8" class="color-picker">
+                    <span id="glowColorHex" style="font-size:0.74rem; color:var(--text-muted);">#06e2d8</span>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <!-- Section 4: Position & Transform -->
+            <details class="inspector-accordion" id="inspectorTransformAccordion">
+              <summary>Position &amp; Transform</summary>
+              <div class="inspector-accordion-body">
+                <div class="property-row-dual" style="margin-bottom:8px;">
+                  <div>
+                    <span style="font-size:0.7rem; color:var(--text-muted);">X (%)</span>
+                    <input type="number" id="posXInput" min="0" max="100" value="50" class="property-input-number">
+                  </div>
+                  <div>
+                    <span style="font-size:0.7rem; color:var(--text-muted);">Y (%)</span>
+                    <input type="number" id="posYInput" min="0" max="100" value="80" class="property-input-number">
+                  </div>
+                </div>
+                <div class="inspector-group">
+                  <div class="inspector-label"><span>Scale</span><span id="scaleValueLabel">1.00x</span></div>
+                  <input type="range" id="scaleInput" min="0.5" max="2.5" step="0.05" value="1.0" class="slider-input">
+                </div>
+                <div class="inspector-group">
+                  <div class="inspector-label"><span>Rotation</span><span id="rotationValueLabel">0°</span></div>
+                  <input type="range" id="rotationInput" min="-180" max="180" step="1" value="0" class="slider-input">
+                </div>
+                <div class="inspector-group">
+                  <div class="inspector-label"><span>Opacity</span><span id="opacityValueLabel">100%</span></div>
+                  <input type="range" id="opacityInput" min="10" max="100" step="1" value="100" class="slider-input">
+                </div>
+                <div class="inspector-group" style="margin-bottom:0;">
+                  <label class="inspector-label">Quick Alignment</label>
+                  <div class="alignment-grid">
+                    <button class="align-grid-btn" data-align-x="20">Left</button>
+                    <button class="align-grid-btn" data-align-x="50">Center</button>
+                    <button class="align-grid-btn" data-align-x="80">Right</button>
+                    <button class="align-grid-btn" data-align-y="20">Top</button>
+                    <button class="align-grid-btn" data-align-y="50">Middle</button>
+                    <button class="align-grid-btn" data-align-y="80">Bottom</button>
+                  </div>
+                </div>
+              </div>
+            </details>
+
+            <!-- Section 5: Animation -->
+            <details class="inspector-accordion" id="inspectorAnimationAccordion">
+              <summary>Animation</summary>
+              <div class="inspector-accordion-body">
+                <div class="inspector-group">
+                  <label class="inspector-label">Entrance</label>
+                  <select id="animationSelect" class="form-select" style="font-size:0.78rem;">
+                    <option value="none">None (Static)</option>
+                    <option value="word_spring">Word Spring Pop</option>
+                    <option value="word_pill_slide">Word Sliding Pill</option>
+                    <option value="word_blur_reveal">Word Blur Reveal</option>
+                    <option value="word_underline_sweep">Word Underline Sweep</option>
+                    <option value="pop_entrance">Kinetic Pop (85→108→100%)</option>
+                    <option value="horizontal_reveal">Horizontal Reveal (+Streak)</option>
+                    <option value="display_callout">Display Callout Pop</option>
+                    <option value="soft_fade">Soft Supporting Fade</option>
+                    <option value="pop">Dynamic Pop</option>
+                    <option value="ovpsr">Overshoot Tilt</option>
+                    <option value="ovps">Pop &amp; Scale</option>
+                    <option value="karaoke">Karaoke Highlight</option>
+                    <option value="bounce">Bounce</option>
+                    <option value="posscale">Slide Up</option>
+                    <option value="fade">Smooth Fade</option>
+                  </select>
+                </div>
+                <div class="inspector-group">
+                  <label class="inspector-label">Exit</label>
+                  <select id="exitSelect" class="form-select" style="font-size:0.78rem;">
+                    <option value="none">None</option>
+                    <option value="soft_fade">Soft Fade &amp; Settle</option>
+                    <option value="blurfade">Blur Dissolve</option>
+                    <option value="cubic">Fade Out</option>
+                    <option value="scaledown">Scale Down</option>
+                  </select>
+                </div>
+                <div class="inspector-group" style="margin-bottom:0;">
+                  <div class="inspector-label"><span>Speed</span><span id="animSpeedValueLabel">1.0x</span></div>
+                  <input type="range" id="animSpeedInput" min="0.5" max="2.0" step="0.1" value="1.0" class="slider-input">
+                </div>
+              </div>
+            </details>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Bottom Synchronized Multi-Track Timeline -->
+      <footer class="editor-timeline-wrapper" id="timelineContainer">
+        <div class="timeline-resize-handle" id="timelineResizeHandle" title="Drag up or down to resize timeline height"></div>
+        <div class="timeline-header">
+          <div class="timeline-tools">
+            <span style="font-size:0.76rem; font-weight:800; color:var(--accent-cyan); margin-right: 4px; letter-spacing: 0.04em;">MULTI-TRACK TIMELINE</span>
+            <button class="btn btn-secondary btn-sm" id="timelineAddCaptionBtn" style="padding: 2px 8px; font-size: 0.74rem;">+ Caption</button>
+            <button class="btn btn-secondary btn-sm" id="timelineAddTextBtn" style="padding: 2px 8px; font-size: 0.74rem;">+ Text</button>
+            <button class="btn btn-ghost btn-sm" id="timelineAddTrackBtn" style="padding: 2px 8px; font-size: 0.74rem;" title="Add another independent Text Overlay track (T3+)">+ Text Track</button>
+            <button class="btn btn-secondary btn-sm" id="timelineSplitBtn" title="Split selected caption or text overlay at playhead (Shortcut: S)" style="padding: 2px 8px; font-size: 0.74rem;">✂ Split (S)</button>
+          </div>
+          <div class="timeline-zoom">
+            <button class="btn btn-ghost btn-sm" id="timelineFitBtn" style="padding: 2px 7px; font-size: 0.72rem;" title="Fit entire project timeline in view">Fit</button>
+            <button class="btn btn-secondary btn-sm" id="zoomOutBtn" style="padding: 2px 7px;" title="Zoom Out (Playhead Centered)">−</button>
+            <input type="range" id="timelineZoomSlider" class="timeline-zoom-slider" min="0.25" max="4.0" step="0.05" value="1.0" title="Zoom Timeline (Ctrl + Mouse Wheel)">
+            <button class="btn btn-secondary btn-sm" id="zoomInBtn" style="padding: 2px 7px;" title="Zoom In (Playhead Centered)">+</button>
+            <span class="timeline-zoom-badge" id="timelineZoomLabel">100%</span>
+          </div>
+        </div>
+
+        <div class="timeline-split-body" id="timelineSplitBody">
+          <!-- Fixed Track Headers Column -->
+          <div class="timeline-track-headers-col" id="timelineTrackHeadersCol">
+            <div class="timeline-headers-spacer">
+              <span>Tracks</span>
+              <span id="timelineTrackCountBadge" style="color:var(--accent-cyan);">5</span>
+            </div>
+            <div id="timelineTrackHeadersList"></div>
+          </div>
+
+          <!-- Horizontally Scrollable Time Canvas -->
+          <div class="timeline-scroll-area" id="timelineScrollArea">
+            <div class="timeline-canvas-container" id="timelineCanvasContainer">
+              <div class="timeline-ruler" id="timelineRuler"></div>
+              <div class="timeline-tracks" id="timelineTracks">
+                <div class="timeline-track" id="timelineVideoTrackLegacy" style="display:none;"><div class="video-track-bar" id="timelineVideoTrackBar"><span id="timelineVideoLabel"></span><canvas id="timelineWaveformCanvas" class="timeline-waveform-canvas"></canvas></div></div>
+                <div class="timeline-track" id="timelineCaptionTrack" style="display:none;"></div>
+              </div>
+              <div class="timeline-snap-guide" id="timelineSnapGuide"></div>
+              <div class="playhead-needle" id="timelinePlayhead">
+                <div class="playhead-handle"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Editing Action Bar (Replace, Split, Duplicate, Text-to-Speech, Delete) -->
+        <div class="timeline-bottom-actions" id="timelineBottomActionBar">
+          <button type="button" class="bottom-action-btn" id="actionBarReplaceBtn" title="Replace selected text or swap video"><span>🔄</span><span>Replace</span></button>
+          <button type="button" class="bottom-action-btn" id="actionBarSplitBtn" title="Split selected caption or text overlay at playhead (S)"><span>✂️</span><span>Split</span></button>
+          <button type="button" class="bottom-action-btn" id="actionBarDuplicateBtn" title="Duplicate selected layer (Ctrl+D)"><span>⧉</span><span>Duplicate</span></button>
+          <button type="button" class="bottom-action-btn" id="actionBarTtsBtn" title="Preview spoken Text-to-Speech for selected caption"><span>🗣️</span><span>Text-to-Speech</span></button>
+          <button type="button" class="bottom-action-btn danger" id="actionBarDeleteBtn" title="Delete selected layer"><span>🗑️</span><span>Delete</span></button>
+        </div>
+      </footer>
+    </div>
+    </div>
+
+    <!-- =========================================================================
+         INDEPENDENT WORKSPACE 2: AI ROUGH CUT STUDIO
+         Transcript-aware & script-matched multi-track first-editing system, strictly isolated from Caption Studio.
+         ========================================================================= -->
+    <div id="workspaceRoughCut" class="suite-workspace" style="display: none; height: 100%; overflow-y: auto; padding: 20px 24px; background: var(--bg-dark);">
+      <div class="container" style="max-width: 1260px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+          <div>
+            <span class="badge badge-purple" style="margin-bottom:6px;">Workflow B • AI Rough Cut Studio + Multi-Track Editor</span>
+            <h2 style="font-size:1.45rem; margin:0;">✂️ AI Rough Cut Studio</h2>
+            <p style="color:var(--text-secondary); font-size:0.84rem; margin-top:4px;">Script matching, repeated-take comparison, multi-track B-roll overlays, jump-cut punch-in framing, manual timeline tools &amp; real MP4 render.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              📂 Load Main Video/Audio
+              <input type="file" id="rcLocalAnalyzeFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.wav,.mp3" style="display:none;">
+            </label>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;" title="Select gallery B-roll videos, images, or audio from your device">
+              🎞️ Import Gallery Media
+              <input type="file" id="rcGalleryImportInput" accept="video/*,image/*,audio/*" multiple style="display:none;">
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm" id="rcCancelAnalysisBtn" style="display:none;">✕ Cancel</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="rcUndoBtn" disabled title="Undo last AI or manual timeline action">↩ Undo</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="rcRedoBtn" disabled title="Redo action">↪ Redo</button>
+          </div>
+        </div>
+
+        <div id="rcBackendStatusNotice" style="padding:9px 14px; border-radius:8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.28); color:#bae6fd; font-size:0.8rem; margin-bottom:12px;">
+          Local Browser Audio, Script Match &amp; Multi-Track Compositor active. Media files come strictly from your explicit device file selection (local-first; no permanent Gana server upload archive).
+        </div>
+
+        <div id="rcProjectSummary" style="padding:10px 14px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); font-size:0.86rem; margin-bottom:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+          <span>Load main footage, optionally attach your script, review AI suggestions &amp; layer gallery B-roll.</span>
+          <span id="rcDurationStats" style="font-weight:700; color:var(--accent-cyan);">Original: 0.00s • Edited: 0.00s</span>
+        </div>
+
+        <!-- Row 1: Composite Preview + AI / Script Match / Media Library Panels -->
+        <div style="display:grid; grid-template-columns: 1.05fr 1fr; gap:14px; margin-bottom:14px;">
+          <!-- Left: Video Preview + Transport + Transcript + Script Match Input -->
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                <strong style="font-size:0.84rem;">🎬 Before / After &amp; Transform Preview</strong>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="btn btn-ghost btn-sm" id="rcStepBackBtn" title="Step back 1 frame">-1f</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcPlayPauseBtn">▶ Play/Pause</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="rcStepFwdBtn" title="Step forward 1 frame">+1f</button>
+                  <button type="button" class="btn btn-secondary btn-sm active" id="rcPreviewModeBeforeBtn">Original</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="rcPreviewModeAfterBtn">Edited (Composited)</button>
+                </div>
+              </div>
+              <div style="position:relative; background:#000; border-radius:8px; overflow:hidden;">
+                <video id="rcVideoPlayer" controls style="width:100%; max-height:220px; display:block;"></video>
+                <canvas id="rcCompositeCanvas" width="640" height="360" style="display:none; width:100%; max-height:220px; border-radius:8px;"></canvas>
+              </div>
+              <div id="rcTimelineVisualBar" style="margin-top:8px; height:22px; background:rgba(255,255,255,0.06); border-radius:6px; position:relative; overflow:hidden; display:flex;" title="Green = Keep, Red = Cut"></div>
+            </div>
+
+            <!-- Media Library (Explicit Gallery Picker Only) -->
+            <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="font-size:0.84rem;">🗂️ Rough Cut Media Library (User-Selected Files)</strong>
+                <span style="font-size:0.72rem; color:var(--text-muted);">Local-first IndexedDB / Session</span>
+              </div>
+              <div id="rcMediaLibraryList" style="max-height:110px; overflow-y:auto; font-size:0.8rem; color:var(--text-muted);">
+                No additional B-roll, image, or audio files imported yet.
+              </div>
+            </div>
+
+            <!-- Transcript + Script Import -->
+            <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                <strong style="font-size:0.84rem;">📝 Timed Transcript &amp; Script Match Input</strong>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcRunTranscriptAnalysisBtn">🧠 Analyze Transcript</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="rcRunScriptMatchBtn">📜 Match Script</button>
+                </div>
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <textarea id="rcTranscriptImportInput" class="form-input" style="height:68px; font-size:0.76rem;" placeholder="Recording transcript (SRT, JSON, or [0.00-2.50] text)"></textarea>
+                <div>
+                  <textarea id="rcScriptTextarea" class="form-input" style="height:46px; font-size:0.76rem;" placeholder="Paste planned script or import .txt/.md/.srt below..."></textarea>
+                  <input type="file" id="rcScriptImportFileInput" accept=".txt,.md,.srt" style="font-size:0.7rem; margin-top:4px; width:100%;">
+                </div>
+              </div>
+              <div id="rcTranscriptPanel" style="max-height:140px; overflow-y:auto; padding:8px; border-radius:6px; background:rgba(255,255,255,0.02); font-size:0.82rem; line-height:1.55;">
+                <span style="color:var(--text-muted);">Transcript words and clickable timestamps will appear here.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Right-Side Workbench Tabs (AI Cuts | Script Match | Visual & Jump-Cut Inspector | Audio Inspector) -->
+          <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px; display:flex; flex-direction:column;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; border-bottom:1px solid var(--border-subtle); padding-bottom:8px;" id="rcRightWorkbenchTabs">
+              <button type="button" class="btn btn-secondary btn-sm active" data-rc-panel="suggestions">💡 AI Suggestions</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="script_match">📜 Script Match &amp; Takes</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="visual_inspector">🎯 Jump-Cut &amp; Visuals</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="audio_inspector">🔊 Audio Track</button>
+            </div>
+
+            <!-- Panel A: AI Suggestions & Cut Inspector -->
+            <div id="rcPanelSuggestions" style="display:flex; flex-direction:column; flex:1;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                <div id="rcCategoryTabs" style="display:flex; flex-wrap:wrap; gap:4px;">
+                  <button type="button" class="btn btn-secondary btn-sm active" data-rc-cat="all">All</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="repeated_take">Retakes</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="semantic_repetition">Ideas</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="false_start">False Starts</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="filler_disfluency">Fillers</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="long_pause">Pauses</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="best_take">Best Take</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-rc-cat="topic_scene">Topics</button>
+                </div>
+                <div style="display:flex; gap:4px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcBulkAcceptCategoryBtn" disabled>✓ Accept All</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="rcBulkRejectCategoryBtn" disabled>✕ Reject All</button>
+                </div>
+              </div>
+              <div id="rcCutsList" style="flex:1; max-height:380px; overflow-y:auto;">
+                <div style="color:var(--text-muted); font-size:0.86rem;">No Rough Cut project loaded yet.</div>
+              </div>
+            </div>
+
+            <!-- Panel B: Script Match & Alternate Take Comparison -->
+            <div id="rcScriptMatchPanel" style="display:none; flex:1; max-height:420px; overflow-y:auto; font-size:0.82rem;">
+              <div style="color:var(--text-muted);">Paste or import your script and click <strong>Match Script</strong> to align spoken takes, flag missing lines, review unscripted speech, and compare alternate takes.</div>
+            </div>
+
+            <!-- Panel C: Jump-Cut Cover & B-Roll Visual Inspector -->
+            <div id="rcVisualInspector" style="display:none; font-size:0.82rem;">
+              <div style="margin-bottom:10px; color:var(--text-secondary);">Select any clip on V1/V2/V3 in the timeline below to configure Punch-In zoom, X/Y manual framing, PiP/Split-Screen layout, or Cutaway B-roll cover.</div>
+              <div id="rcCropWarningNotice" style="display:none; padding:8px; border-radius:6px; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.35); color:#fde68a; margin-bottom:10px;"></div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="form-group">
+                  <label class="form-label">Jump-Cut Cover / Punch-In Mode</label>
+                  <select id="rcJumpCutPresetSelect" class="form-select">
+                    <option value="none">No Zoom (1.00x Original)</option>
+                    <option value="subtle_punch">Subtle Punch-In (1.05x)</option>
+                    <option value="punch_110">Light Punch-In (1.10x)</option>
+                    <option value="medium_punch">Medium Punch-In (1.15x)</option>
+                    <option value="strong_punch">Strong Punch-In (1.25x)</option>
+                    <option value="alternate">Alternate Wide / Close Cuts (All V1)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Custom Scale (<span id="rcScaleValLabel">1.00x</span>)</label>
+                  <input type="range" id="rcScaleSlider" min="1.0" max="2.0" step="0.01" value="1.0" class="form-input">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Pan X / Position X</label>
+                  <input type="range" id="rcPanXSlider" min="-0.45" max="0.90" step="0.01" value="0" class="form-input">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Pan Y / Position Y</label>
+                  <input type="range" id="rcPanYSlider" min="-0.45" max="0.90" step="0.01" value="0" class="form-input">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">Overlay Mode (V2/V3 Clips)</label>
+                  <select id="rcOverlayModeSelect" class="form-select">
+                    <option value="base">Base Frame</option>
+                    <option value="pip">Picture in Picture (PiP)</option>
+                    <option value="fullscreen_broll">Full-Screen B-Roll</option>
+                    <option value="split_screen">Split Screen (Side-by-Side)</option>
+                    <option value="cutaway">Cutaway Cover</option>
+                    <option value="custom">Custom Position Overlay</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">PiP Corner Preset</label>
+                  <select id="rcPipCornerSelect" class="form-select">
+                    <option value="top_right">Top Right</option>
+                    <option value="top_left">Top Left</option>
+                    <option value="bottom_right">Bottom Right</option>
+                    <option value="bottom_left">Bottom Left</option>
+                    <option value="center">Center Overlay</option>
+                  </select>
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+                <button type="button" class="btn btn-primary btn-sm" id="rcApplyVisualBtn">✓ Apply Framing / Cover</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="rcApplyAlternateAllBtn">⚡ Alternate Zoom Across V1 Cuts</button>
+              </div>
+            </div>
+
+            <!-- Panel D: Audio Inspector -->
+            <div id="rcAudioInspector" style="display:none; font-size:0.82rem;">
+              <div style="margin-bottom:10px; color:var(--text-secondary);">Control selected clip audio separately (additional B-roll is muted by default to keep main speaker clear).</div>
+              <div style="display:flex; align-items:center; gap:14px; margin-bottom:12px;">
+                <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                  <input type="checkbox" id="rcClipMuteCheckbox"> Mute Selected Clip Audio
+                </label>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Clip Volume (<span id="rcVolumeValLabel">100%</span>)</label>
+                <input type="range" id="rcClipVolumeSlider" min="0" max="2.0" step="0.05" value="1.0" class="form-input">
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="rcApplyAudioBtn">✓ Apply Audio Settings</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Manual Multi-Track Timeline Workspace (V1, V2, V3, A1, A2) -->
+        <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <strong style="font-size:0.86rem;">🎚️ Multi-Track Rough Cut Timeline (V1 Main • V2 B-Roll • V3 Cutaway • A1/A2 Audio)</strong>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="btn btn-ghost btn-sm" id="rcSplitAtPlayheadBtn">✂ Split</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rcDuplicateClipBtn">⧉ Duplicate</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rcDeleteClipBtn">🗑 Delete</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rcRippleDeleteClipBtn">⇽ Ripple Delete</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rcAddMarkerBtn">🔖 Marker</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rcAddTrackBtn">+ Track</button>
+              <label style="font-size:0.75rem; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                <input type="checkbox" id="rcSnapToggle" checked> Snap
+              </label>
+              <label style="font-size:0.75rem; display:flex; align-items:center; gap:4px;">
+                Zoom <input type="range" id="rcTimelineZoomSlider" min="0.5" max="4" step="0.25" value="1" style="width:72px;">
+              </label>
+            </div>
+          </div>
+          <div id="rcMultiTrackContainer" style="overflow-x:auto; border:1px solid rgba(255,255,255,0.08); border-radius:8px; padding:8px; background:rgba(0,0,0,0.28); min-height:140px;">
+            <div style="color:var(--text-muted); font-size:0.82rem;">Multi-track lanes (V1, V2, V3, A1, A2) populate once media or transcript is loaded.</div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="rcExportEdlBtn" disabled>📄 Export CMX 3600 EDL</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="rcExportOtioBtn" disabled>🎞️ Export OpenTimelineIO (.otio)</button>
+          <button type="button" class="btn btn-primary btn-sm" id="rcPromoteBtn" disabled>✨ Promote to New Caption Project</button>
+        </div>
+
+        <textarea id="rcEdlPreview" class="form-input" readonly style="height:105px; font-family:monospace; font-size:0.75rem;" placeholder="CMX 3600 EDL / OpenTimelineIO timeline JSON preview will appear here..."></textarea>
+      </div>
+    </div>
+
+    <!-- =========================================================================
+         INDEPENDENT WORKSPACE 3: NLE BRIDGE (CAPTION INTERCHANGE ONLY)
+         Read-only subtitle & marker transfer; never owns or alters rough-cut decisions.
+         ========================================================================= -->
+    <div id="workspaceNleBridge" class="suite-workspace" style="display: none; height: 100%; overflow-y: auto; padding: 28px 24px; background: var(--bg-dark);">
+      <div class="container" style="max-width: 960px;">
+        <div style="margin-bottom:20px;">
+          <span class="badge badge-cyan" style="margin-bottom:8px;">Workflow C • Standard File Interchange</span>
+          <h2 style="font-size:1.5rem; margin:0;">🔗 NLE Bridge (Subtitle &amp; Marker Export)</h2>
+          <p style="color:var(--text-secondary); font-size:0.88rem; margin-top:4px;">Export Caption Studio subtitles to external editing tools via standard text/XML files. Does not install proprietary Premiere, Resolve, or After Effects plugins and does not alter Rough Cut decisions.</p>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:16px;">
+          <div class="form-group">
+            <label class="form-label">Source Caption Studio Project</label>
+            <select id="nleSourceProjectSelect" class="form-select"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Interchange File Format</label>
+            <select id="nleFormatSelect" class="form-select">
+              <option value="srt">SubRip Subtitle (.srt — Premiere Pro / DaVinci Resolve Native Captions)</option>
+              <option value="vtt">WebVTT Track (.vtt)</option>
+              <option value="fcpxml">Final Cut Pro / Resolve XML (.fcpxml)</option>
+              <option value="premiere_marker_csv">Premiere Pro Markers CSV (.csv — Comment Markers Only, Not Native Captions)</option>
+              <option value="after_effects_jsx">After Effects Text Layers Script (.jsx — Editable Text Layers + In/Out Timing; Basic Transform Only)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-bottom:16px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="nleGenerateExportBtn">👁️ Preview Interchange File</button>
+          <button type="button" class="btn btn-primary btn-sm" id="nleDownloadExportBtn">⬇ Download Interchange File</button>
+        </div>
+
+        <textarea id="nleExportOutput" class="form-input" readonly style="height:260px; font-family:monospace; font-size:0.78rem;" placeholder="Generated SRT, VTT, FCPXML, or Premiere Marker CSV output will appear here..."></textarea>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================================
+       MODAL 1: NEW PROJECT & VIDEO UPLOAD
+       ========================================================================= -->
+  <div class="modal-overlay" id="uploadModal">
+    <div class="modal-card" style="max-height:90vh; display:flex; flex-direction:column; padding:0; overflow:hidden;">
+      <div class="modal-header" style="padding:16px 22px 12px; border-bottom:1px solid rgba(255,255,255,0.08); flex-shrink:0;">
+        <h2>Start New Caption Project</h2>
+        <button class="modal-close-btn" id="closeUploadModalBtn">✕</button>
+      </div>
+      <div style="overflow-y:auto; flex:1; padding:14px 22px;">
+
+      <!-- Video File Dropzone -->
+      <div class="dropzone" id="videoDropzone">
+        <div class="dropzone-icon">📁</div>
+        <p><strong>Click to choose video or audio</strong> or drag and drop MP4, MOV, WebM, M4A, or MP3</p>
+        <p style="font-size:0.8rem; color:var(--text-muted); margin-top:6px;">All video resolutions and audio formats supported</p>
+        <input type="file" id="videoFileInput" accept="video/*,audio/*,.mp4,.webm,.mov,.m4a,.mp3,.wav" style="display: none;">
+      </div>
+
+      <div class="file-info-bar" id="fileInfoBar"></div>
+
+      <div class="form-group">
+        <label class="form-label">Project Title</label>
+        <input type="text" id="newProjectTitle" class="form-input" placeholder="e.g. My Viral Reel #1">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Target Aspect Ratio</label>
+        <div class="aspect-ratio-selector">
+          <div class="aspect-option selected" data-ratio="9:16">
+            <span class="aspect-ratio-name">9:16</span>
+            <span class="aspect-ratio-desc">Reels / Shorts</span>
+          </div>
+          <div class="aspect-option" data-ratio="16:9">
+            <span class="aspect-ratio-name">16:9</span>
+            <span class="aspect-ratio-desc">YouTube / Film</span>
+          </div>
+          <div class="aspect-option" data-ratio="1:1">
+            <span class="aspect-ratio-name">1:1</span>
+            <span class="aspect-ratio-desc">Square</span>
+          </div>
+          <div class="aspect-option" data-ratio="original">
+            <span class="aspect-ratio-name">Original</span>
+            <span class="aspect-ratio-desc">Source Size</span>
+          </div>
+          <div class="aspect-option" data-ratio="custom">
+            <span class="aspect-ratio-name">Custom</span>
+            <span class="aspect-ratio-desc">W × H px</span>
+          </div>
+        </div>
+        <div id="uploadCustomRatioRow" style="display:none; gap:8px; align-items:center; margin-top:8px;">
+          <input type="number" id="uploadCustomWidthInput" class="form-input" value="1080" min="240" max="4096" style="width:96px;" aria-label="Custom width">
+          <span style="color:var(--text-muted);">×</span>
+          <input type="number" id="uploadCustomHeightInput" class="form-input" value="1350" min="240" max="4096" style="width:96px;" aria-label="Custom height">
+          <span style="font-size:0.76rem; color:var(--text-muted);">px</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Caption Template (Applied Automatically)</label>
+        <select id="uploadTemplateSelect" class="form-select" style="display:none;"></select>
+        <div id="uploadSelectedTemplateBar" style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12);">
+          <div>
+            <strong id="uploadSelectedTemplateName" style="font-size:0.88rem; color:#ffffff;">Clean Default</strong>
+            <div id="uploadSelectedTemplateDesc" style="font-size:0.74rem; color:var(--text-muted);">Applied automatically after caption generation</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="openUploadTemplateLibraryBtn">Browse Template Library →</button>
+        </div>
+        <div id="uploadTemplateLibraryDrawer" style="display:none; margin-top:10px; padding:10px; border-radius:10px; background:#0b0f19; border:1px solid rgba(56,189,248,0.28);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="font-size:0.78rem; color:var(--accent-cyan);">Select from Template Library</strong>
+            <button type="button" class="btn btn-ghost btn-sm" id="closeUploadTemplateLibraryBtn" style="padding:2px 8px; font-size:0.72rem;">Done</button>
+          </div>
+          <div id="uploadTemplateLibraryGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(135px, 1fr)); gap:8px;"></div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+        <div class="form-group">
+          <label class="form-label">Spoken Language</label>
+          <select id="uploadLanguageSelect" class="form-select">
+            <option value="telugu" selected>Telugu (తెలుగు)</option>
+            <option value="hindi">Hindi (हिंदी)</option>
+            <option value="tamil">Tamil (தமிழ்)</option>
+            <option value="malayalam">Malayalam (മലയാളം)</option>
+            <option value="kannada">Kannada (ಕನ್ನಡ)</option>
+            <option value="bengali">Bengali (বাংলা)</option>
+            <option value="marathi">Marathi (मराठी)</option>
+            <option value="gujarati">Gujarati (ગુજરાતી)</option>
+            <option value="punjabi">Punjabi (ਪੰਜਾਬੀ)</option>
+            <option value="english">English</option>
+            <option value="auto">Auto-Detect</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Caption Script Format</label>
+          <select id="uploadScriptSelect" class="form-select" style="white-space: nowrap; text-overflow: ellipsis;">
+            <option value="tenglish" id="uploadRomanizedOpt">Romanised Telugu (Tenglish)</option>
+            <option value="original" selected>Telugu Native Script (తెలుగు)</option>
+            <option value="mixed">Mixed Telugu + English</option>
+            <option value="english">English</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group" style="margin-top: 8px;">
+        <label for="uploadScriptTextInput" class="form-label">Reference Script (Optional — Auto-Matches Exact Spelling)</label>
+        <textarea id="uploadScriptTextInput" class="form-textarea" rows="2" placeholder="Paste your Telugu, Tenglish, or English script here so Gana locks every word spelling to your script..." style="font-size: 0.78rem; min-height: 48px;"></textarea>
+      </div>
+      <div class="form-group" style="margin-top: 10px;">
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.9rem; color: var(--text-secondary);">
+          <input type="checkbox" id="autoTranscribeCheck" checked>
+          <span>Automatically generate synchronized captions upon upload</span>
+        </label>
+        <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; margin-left: 24px;">
+          Extracts spoken audio timing cleanly, or you can type / import .SRT anytime.
+        </p>
+      </div>
+
+      </div>
+      <div style="display:flex; gap:12px; padding:12px 22px 16px; border-top:1px solid rgba(255,255,255,0.1); background:var(--bg-card, #111827); flex-shrink:0;">
+        <button class="btn btn-secondary" style="flex: 1;" id="cancelUploadModalBtn">Cancel</button>
+        <button class="btn btn-primary" style="flex: 2;" id="startProjectBtn">Start Project &amp; Generate Captions 🚀</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 2: VIDEO EXPORT PROGRESS & DOWNLOAD
+       ========================================================================= -->
+  <div class="modal-overlay" id="exportModal">
+    <div class="modal-card" style="max-width: 480px; text-align: center;">
+      <div class="modal-header">
+        <h2>Exporting Captioned Video</h2>
+        <button class="modal-close-btn" id="closeExportModalBtn">✕</button>
+      </div>
+
+      <div class="export-progress-box">
+        <p id="exportCapabilityNotice" style="color: var(--accent-cyan); font-size: 0.78rem; margin-bottom: 6px;"></p>
+        <p style="font-size: 0.74rem; color: var(--text-muted); margin-bottom: 12px;">
+          Captions and independent text overlays are burned directly into the rendered video frames (not merely exported as an SRT subtitle file).
+        </p>
+
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; text-align: left;">
+          <div>
+            <label class="form-label" style="font-size: 0.72rem;">Quality</label>
+            <select id="exportResolutionSelect" class="form-select" style="font-size: 0.78rem; padding: 6px;">
+              <option value="original">Original Quality</option>
+              <option value="4k">4K (2160p Ultra HD)</option>
+              <option value="1080p">1080p Full HD</option>
+              <option value="720p" selected>720p HD</option>
+              <option value="480p">480p SD</option>
+              <option value="360p">360p Compact</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 0.72rem;">Format</label>
+            <select id="exportFormatSelect" class="form-select" style="font-size: 0.78rem; padding: 6px;">
+              <option value="auto" selected>Auto (Best WebM/MP4)</option>
+              <option value="webm">WebM (VP8/VP9)</option>
+              <option value="mp4">MP4 (If Browser Supported)</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" style="font-size: 0.72rem;">Frame Rate</label>
+            <select id="exportFpsSelect" class="form-select" style="font-size: 0.78rem; padding: 6px;">
+              <option value="30" selected>30 fps</option>
+              <option value="60">60 fps</option>
+            </select>
+          </div>
+        </div>
+
+        <p id="exportStatusText" style="color:var(--text-secondary); font-size:0.9rem;">Configure export settings and start rendering...</p>
+
+        <div class="progress-bar-container">
+          <div class="progress-bar-fill" id="exportProgressBar"></div>
+        </div>
+
+        <div style="margin: 14px auto; max-width: 340px; text-align: left; background: rgba(255,255,255,0.04); padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
+          <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.85rem; color:var(--text-secondary);">
+            <input type="checkbox" id="exportWatermarkToggle" checked>
+            <span>Include "Gana Studio ✨" corner watermark</span>
+          </label>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: center; margin-top: 20px; flex-wrap: wrap;">
+          <button class="btn btn-primary" id="startExportRenderBtn">🚀 Start Full Export</button>
+          <button class="btn btn-secondary" id="startTest5sBurnInBtn">🔥 Test Burn-in (5s)</button>
+          <button class="btn btn-secondary" id="cancelExportBtn">Cancel</button>
+          <button class="btn btn-primary btn-lg" id="exportDownloadBtn" style="display: none;">
+            ⬇ Download Captioned Video
+          </button>
+          <button class="btn btn-secondary btn-lg" id="exportSaveToDriveBtn" style="display: none;">
+            ☁️ Save to Google Drive
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 3: ACCOUNT, PREFERENCES, STORAGE & AI PROVIDERS SETTINGS
+       ========================================================================= -->
+  <div class="modal-overlay" id="settingsModal">
+    <div class="modal-card" style="max-width: 580px;">
+      <div class="modal-header">
+        <h2>Account &amp; Studio Settings</h2>
+        <button class="modal-close-btn" id="closeSettingsModalBtn">✕</button>
+      </div>
+
+      <div style="display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <button type="button" class="btn btn-secondary btn-sm settings-tab-btn active" data-settings-tab="settingsTabProfile">👤 Account &amp; Storage</button>
+      </div>
+
+      <div id="settingsTabProfile" class="settings-tab-panel">
+        <div class="form-group">
+          <label class="form-label">Account Status</label>
+          <div id="settingsAccountSummary" style="padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.85rem; color: var(--text-secondary); display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+            <span>Signed out (Local IndexedDB mode)</span>
+            <button type="button" class="btn btn-primary btn-sm" id="settingsOpenAuthBtn">Sign In</button>
+          </div>
+        </div>
+
+        <div class="form-group" id="settingsProfileEditGroup" style="display: none;">
+          <label class="form-label">Display Name</label>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="settingsDisplayNameInput" class="form-input" placeholder="Your creator name">
+            <button type="button" class="btn btn-secondary btn-sm" id="settingsSaveProfileBtn">Save</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Default Spoken Language Preference</label>
+          <select id="settingsDefaultLangSelect" class="form-select">
+            <option value="auto">Auto-Detect</option>
+            <option value="telugu">Telugu / Code-mixed</option>
+            <option value="english">English</option>
+            <option value="hindi">Hindi</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Local Storage &amp; Google Drive BYOS</label>
+          <div id="settingsStorageSummary" style="padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.82rem; color: var(--text-secondary); line-height: 1.55;">
+            <div><strong>Default Mode:</strong> Local-First Browser Storage (IndexedDB + Exact Playhead Resume)</div>
+            <div><strong>BYOS Personal Drives (Google Drive / OneDrive / Dropbox):</strong> <span id="settingsDriveStatusText">Not Connected — Google Drive sync activates once Google OAuth Client credentials are configured and you authorize Drive access.</span></div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="settingsDriveConnectBtn">🔗 Authorize Google Drive</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="settingsDriveBackupBtn">☁️ Backup Current Draft to Drive</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="settingsDriveListBtn">📂 Browse My Drive Backups</button>
+            </div>
+            <div id="settingsDriveFilesList" style="margin-top:8px; display:none; font-size:0.78rem;"></div>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: space-between; margin-top: 16px;">
+          <button type="button" class="btn btn-ghost btn-sm" id="settingsSignOutBtn" style="display: none; color: #f87171;">Sign Out</button>
+          <button type="button" class="btn btn-secondary" style="margin-left:auto;" id="closeSettingsBtn">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 6: SUPABASE AUTHENTICATION & SIGN IN WITH GOOGLE
+       ========================================================================= -->
+  <div class="modal-overlay" id="authModal">
+    <div class="modal-card" style="max-width: 440px;">
+      <div class="modal-header">
+        <h2 id="authModalTitle">Sign in to Gana Studio</h2>
+        <button class="modal-close-btn" id="closeAuthModalBtn">✕</button>
+      </div>
+
+      <div id="authStatusBanner" style="display:none; padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 0.82rem; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #e0f2fe;"></div>
+
+      <button type="button" class="btn btn-secondary" id="authGoogleSignInBtn" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; font-weight: 700; background: #ffffff; color: #111827; border: 1px solid rgba(255,255,255,0.2); border-radius: 10px; margin-bottom: 10px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+        </svg>
+        <span>Continue with Google</span>
+      </button>
+
+      <div style="padding:8px 10px; border-radius:8px; background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.22); margin-bottom:12px;">
+        <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.76rem; color:var(--text-secondary); cursor:default;">
+          <input type="checkbox" id="googleDriveSyncConsentChk" checked disabled style="margin-top:2px; accent-color:var(--accent-cyan);">
+          <span><strong>Google Drive Storage</strong> (<code>"Gana Captions Studio"</code> app folder via <code>drive.file</code>) is automatically included with Google Sign-In. See <a href="#" id="authDriveTermsLink" style="color:var(--accent-cyan); text-decoration:underline;">Terms &amp; Privacy</a>.</span>
+        </label>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; color:var(--text-muted); font-size:0.74rem;">
+        <span style="flex:1; height:1px; background:rgba(255,255,255,0.1);"></span>
+        <span>OR WITH EMAIL</span>
+        <span style="flex:1; height:1px; background:rgba(255,255,255,0.1);"></span>
+      </div>
+
+      <div style="display: flex; gap: 6px; margin-bottom: 12px;">
+        <button type="button" class="btn btn-secondary btn-sm active" id="authTabSignIn" style="flex:1;">Sign In</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="authTabSignUp" style="flex:1;">Create Account</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="authTabReset" style="flex:1;">Reset</button>
+      </div>
+
+      <form id="authForm">
+        <div class="form-group" id="authDisplayNameGroup" style="display: none;">
+          <label class="form-label">Creator Name</label>
+          <input type="text" id="authDisplayNameInput" class="form-input" placeholder="Your studio name">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" id="authEmailInput" class="form-input" placeholder="creator@example.com" required>
+        </div>
+        <div class="form-group" id="authPasswordGroup">
+          <label class="form-label">Password (min 8 chars)</label>
+          <input type="password" id="authPasswordInput" class="form-input" placeholder="••••••••" minlength="8">
+        </div>
+        <div style="display: flex; gap: 10px; margin-top: 14px;">
+          <button type="submit" class="btn btn-primary" style="flex:1;" id="authSubmitBtn">Sign In</button>
+          <button type="button" class="btn btn-ghost" style="flex:1.1;" id="authContinueOfflineBtn">Continue Offline →</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 7: PRIVACY / TERMS / SUPPORT INFO
+       ========================================================================= -->
+  <div class="modal-overlay" id="infoDialogModal">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <h2 id="infoDialogTitle">Studio Information</h2>
+        <button class="modal-close-btn" id="closeInfoDialogBtn">✕</button>
+      </div>
+      <div id="infoDialogBody" style="color: var(--text-secondary); font-size: 0.9rem; line-height: 1.6;"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 4: IMPORT / PASTE CUSTOM CAPTION TEMPLATES
+       ========================================================================= -->
+  <div class="modal-overlay" id="importTemplatesModal">
+    <div class="modal-card" style="max-width: 580px;">
+      <div class="modal-header">
+        <h2>Import 6 Caption Templates</h2>
+        <button class="modal-close-btn" id="closeImportTemplatesModalBtn">✕</button>
+      </div>
+
+      <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5;">
+        Paste your custom caption templates below in JSON format or style object array. They will be added to your template library and appear under <strong>⭐ Custom</strong>.
+      </p>
+
+      <div class="form-group">
+        <label class="form-label">Templates JSON / Configuration Array</label>
+        <textarea id="importTemplatesInput" class="form-input" style="height: 180px; font-family: monospace; font-size: 0.78rem; resize: vertical;" placeholder='[
+  {
+    "name": "Viral Gold Pop",
+    "category": "Custom",
+    "desc": "Bold yellow with 3px black stroke and dynamic overshoot",
+    "style": {
+      "fontFamily": "Poppins, sans-serif",
+      "fontSize": 34,
+      "fontWeight": "900",
+      "color": "#ffffff",
+      "highlightColor": "#ffe600",
+      "strokeWidth": 3,
+      "strokeColor": "#000000",
+      "shadowBlur": 16,
+      "shadowColor": "rgba(0,0,0,0.9)",
+      "animation": "ovpsr"
+    }
+  }
+]'></textarea>
+      </div>
+
+      <div style="display: flex; gap: 10px; margin-top: 16px;">
+        <button class="btn btn-secondary" style="flex: 1;" id="closeImportTemplatesBtn">Cancel</button>
+        <button class="btn btn-primary" style="flex: 2;" id="submitImportTemplatesBtn">Add Templates to Studio ✨</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 5: EXPANDED VISUAL CUSTOM TEMPLATE CREATOR
+       ========================================================================= -->
+  <div class="modal-overlay" id="customTemplateModal">
+    <div class="modal-card" style="max-width: 680px; max-height: 90vh; overflow-y: auto;">
+      <div class="modal-header">
+        <h2 id="customTplModalTitle">✨ Create My Caption Template</h2>
+        <button class="modal-close-btn" id="closeCustomTemplateModalBtn">✕</button>
+      </div>
+      <input type="hidden" id="customTplEditingIdInput" value="">
+
+      <div id="customTplLiveStage" style="background: linear-gradient(135deg, #111827, #1e1b4b); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 18px; text-align: center; margin-bottom: 14px; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; overflow: hidden;">
+        <div id="customTplLivePreview" style="font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif; font-size: 28px; font-weight: 800; color: #ffffff; max-width: 90%;">
+          Meeru <span id="customTplLivePreviewKw" style="color: #ffe600;">PRO CREATOR</span> అవుతారు
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Template Name</label>
+        <input type="text" id="customTplNameInput" class="form-input" placeholder="e.g. Gana Crisp White" value="My Custom Style">
+      </div>
+
+      <!-- 1. Text Typography -->
+      <details class="inspector-accordion" open>
+        <summary>Text &amp; Typography</summary>
+        <div class="inspector-accordion-body">
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+            <div class="form-group">
+              <label class="form-label">Font Family</label>
+              <select id="customTplFontSelect" class="form-select">
+                <option value="'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif">Plus Jakarta + Telugu</option>
+                <option value="'Poppins', 'Noto Sans Telugu', sans-serif">Poppins + Telugu</option>
+                <option value="'Inter', 'Noto Sans Telugu', sans-serif">Inter + Telugu</option>
+                <option value="'Noto Sans Telugu', sans-serif">Noto Sans Telugu</option>
+                <option value="'Instrument Serif', 'Noto Sans Telugu', serif">Instrument Serif</option>
+                <option value="'JetBrains Mono', 'Noto Sans Telugu', monospace">JetBrains Mono</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Font Size (px)</label>
+              <input type="number" id="customTplSizeInput" class="form-input" value="32" min="16" max="84">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Weight &amp; Italic</label>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <select id="customTplWeightSelect" class="form-select">
+                  <option value="400">400</option>
+                  <option value="600">600</option>
+                  <option value="700">700</option>
+                  <option value="800" selected>800</option>
+                  <option value="900">900</option>
+                </select>
+                <label class="btn btn-ghost btn-sm" style="cursor:pointer;"><input type="checkbox" id="customTplItalicCheck"> <em>I</em></label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Text Case</label>
+              <select id="customTplCaseSelect" class="form-select">
+                <option value="none">As Typed</option>
+                <option value="uppercase">UPPERCASE</option>
+                <option value="lowercase">lowercase</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Alignment</label>
+              <select id="customTplAlignSelect" class="form-select">
+                <option value="center" selected>Center</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Letter / Line Spacing</label>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px;">
+                <input type="number" id="customTplLetterSpacingInput" class="form-input" step="0.01" min="-0.08" max="0.3" value="0" title="Letter spacing (em)">
+                <input type="number" id="customTplLineHeightInput" class="form-input" step="0.05" min="0.8" max="2.5" value="1.2" title="Line height">
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- 2. Colors & Outline -->
+      <details class="inspector-accordion" open>
+        <summary>Colors &amp; Outline</summary>
+        <div class="inspector-accordion-body">
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Main Color</label>
+              <input type="color" id="customTplColorInput" value="#ffffff" style="width:100%; height:32px;">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Active Word</label>
+              <input type="color" id="customTplHighlightInput" value="#ffe600" style="width:100%; height:32px;">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Secondary</label>
+              <input type="color" id="customTplSecondaryColorInput" value="#cbd5e1" style="width:100%; height:32px;">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Highlight Mode</label>
+              <select id="customTplHighlightStyleSelect" class="form-select">
+                <option value="color">Word Color</option>
+                <option value="box">Box Pill</option>
+                <option value="glow">Neon Glow</option>
+                <option value="bounce">Word Bounce</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:auto 1fr 1fr; gap:10px; align-items:center;">
+            <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem; cursor:pointer;">
+              <input type="checkbox" id="customTplOutlineCheck" checked> Enable Outline
+            </label>
+            <input type="color" id="customTplStrokeColorInput" value="#000000" style="width:100%; height:30px;">
+            <input type="number" id="customTplStrokeInput" class="form-input" value="3" min="0" max="10" title="Outline thickness (px)">
+          </div>
+        </div>
+      </details>
+
+      <!-- 3. Background Bubble & Shadow -->
+      <details class="inspector-accordion">
+        <summary>Background Bubble &amp; Drop Shadow</summary>
+        <div class="inspector-accordion-body">
+          <div style="display:grid; grid-template-columns:auto 1fr 1fr 1fr; gap:8px; align-items:center; margin-bottom:10px;">
+            <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem; cursor:pointer;">
+              <input type="checkbox" id="customTplBubbleCheck"> Bubble
+            </label>
+            <input type="color" id="customTplBubbleColorInput" value="#0b0f19" style="width:100%; height:30px;">
+            <input type="number" id="customTplBubbleOpacityInput" class="form-input" value="85" min="10" max="100" title="Opacity %">
+            <input type="number" id="customTplBubbleRadiusInput" class="form-input" value="10" min="0" max="30" title="Corner radius px">
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
+            <input type="number" id="customTplBubblePadXInput" class="form-input" value="16" min="4" max="40" placeholder="H Padding (px)" title="Horizontal Padding">
+            <input type="number" id="customTplBubblePadYInput" class="form-input" value="8" min="2" max="24" placeholder="V Padding (px)" title="Vertical Padding">
+          </div>
+          <div style="display:grid; grid-template-columns:auto 1fr 1fr 1fr 1fr; gap:8px; align-items:center;">
+            <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem; cursor:pointer;">
+              <input type="checkbox" id="customTplShadowCheck" checked> Shadow
+            </label>
+            <input type="color" id="customTplShadowColorInput" value="#000000" style="width:100%; height:30px;">
+            <input type="number" id="customTplShadowBlurInput" class="form-input" value="10" min="0" max="40" title="Blur px">
+            <input type="number" id="customTplShadowXInput" class="form-input" value="0" min="-20" max="20" title="Offset X">
+            <input type="number" id="customTplShadowYInput" class="form-input" value="2" min="-20" max="20" title="Offset Y">
+          </div>
+        </div>
+      </details>
+
+      <!-- 4. Animation & Position -->
+      <details class="inspector-accordion">
+        <summary>Animation &amp; Position Layout</summary>
+        <div class="inspector-accordion-body">
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:8px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Entrance</label>
+              <select id="customTplAnimSelect" class="form-select">
+                <option value="none" selected>None (Static)</option>
+                <option value="word_spring">Word Spring Pop</option>
+                <option value="word_pill_slide">Word Sliding Pill</option>
+                <option value="word_blur_reveal">Word Blur Reveal</option>
+                <option value="word_underline_sweep">Word Underline Sweep</option>
+                <option value="pop">Dynamic Pop</option>
+                <option value="ovpsr">Overshoot Rotate</option>
+                <option value="karaoke">Karaoke Glow</option>
+                <option value="bounce">Elastic Bounce</option>
+                <option value="fade">Smooth Fade</option>
+                <option value="posscale">Slide Up</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Exit</label>
+              <select id="customTplExitSelect" class="form-select">
+                <option value="none" selected>None</option>
+                <option value="blurfade">Blur Dissolve</option>
+                <option value="cubic">Fade Out</option>
+                <option value="scaledown">Scale Down</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Speed (x)</label>
+              <input type="number" id="customTplAnimSpeedInput" class="form-input" value="1.0" step="0.1" min="0.4" max="2.0">
+            </div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Pos X (%)</label>
+              <input type="number" id="customTplPosXInput" class="form-input" value="50" min="5" max="95">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Pos Y (%)</label>
+              <input type="number" id="customTplPosYInput" class="form-input" value="80" min="5" max="95">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Max Width (%)</label>
+              <input type="number" id="customTplMaxWidthInput" class="form-input" value="86" min="30" max="98">
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <p style="font-size:0.72rem; color:var(--text-muted); margin: 8px 0 12px;">
+        Custom templates save locally to this browser (IndexedDB / localStorage local-first architecture).
+      </p>
+
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="btn btn-secondary" style="flex: 1;" id="cancelCustomTemplateBtn">Cancel</button>
+        <button class="btn btn-secondary" style="flex: 1;" id="saveCustomTemplateOnlyBtn">Save Template</button>
+        <button class="btn btn-secondary" style="flex: 1.2;" id="saveAndApplySelectedTemplateBtn">Apply to Selected</button>
+        <button class="btn btn-primary" style="flex: 1.4;" id="saveAndApplyCustomTemplateBtn">Save &amp; Apply to All ✨</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div class="modal-overlay" id="shortcutsModal">
+    <div class="modal-card" style="max-width: 520px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h2 style="margin:0; font-size:1.1rem;">⌨️ Keyboard Shortcuts</h2>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('shortcutsModal')?.classList.remove('active')">✕</button>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; font-size:0.82rem; color:var(--text-secondary);">
+        <div><kbd>Space</kbd> Play / Pause</div>
+        <div><kbd>S</kbd> Split at Playhead</div>
+        <div><kbd>Ctrl+Z</kbd> Undo</div>
+        <div><kbd>Ctrl+Shift+Z</kbd> Redo</div>
+        <div><kbd>Ctrl+D</kbd> Duplicate Layer</div>
+        <div><kbd>Del</kbd> Delete Selected</div>
+        <div><kbd>I</kbd> / <kbd>O</kbd> Set In / Out Point</div>
+        <div><kbd>Shift+X</kbd> Clear In / Out</div>
+        <div><kbd>V</kbd> / <kbd>C</kbd> / <kbd>T</kbd> / <kbd>H</kbd> Tools</div>
+        <div><kbd>,</kbd> / <kbd>.</kbd> Step Frame ∓1</div>
+        <div><kbd>M</kbd> Toggle Snapping</div>
+        <div><kbd>?</kbd> Toggle Shortcuts</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- JavaScript Modules -->
+  <script src="js/config.js?v=3.0"></script>
+  <script src="js/ui-state.js?v=3.0"></script>
+  <script src="js/api-client.js?v=3.0"></script>
+  <script src="js/auth.js?v=3.0"></script>
+  <script src="js/gdrive-byos.js?v=3.0"></script>
+  <script src="js/upload-client.js?v=3.0"></script>
+  <script src="js/project-sync.js?v=3.0"></script>
+  <script src="js/db.js?v=3.0"></script>
+  <script src="js/audio-extractor.js?v=3.0"></script>
+  <script src="js/store.js?v=3.0"></script>
+  <script src="js/dashboard.js?v=3.0"></script>
+  <script src="js/transliteration.js?v=3.0"></script>
+  <script src="js/kinetic-dual-layer.js?v=3.0"></script>
+  <script src="js/templates.js?v=3.0"></script>
+  <script src="js/transcription.js?v=3.0"></script>
+  <script src="js/masking.js?v=3.0"></script>
+  <script src="js/editor.js?v=3.0"></script>
+  <script src="js/timeline.js?v=3.0"></script>
+  <script src="js/export.js?v=3.0"></script>
+  <script src="js/cloud-ui.js?v=3.0"></script>
+  <script src="js/roughcut-studio-engine.js?v=3.0"></script>
+  <script src="js/workflows-ui.js?v=3.0"></script>
+  <script src="js/app.js?v=3.0"></script>
+</body>
+</html>

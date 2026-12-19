@@ -19,7 +19,13 @@ function walkFiles(dir, exts) {
 }
 
 test('index.html loads valid local assets and contains all required view/modal landmarks without inflated template claims', () => {
-  const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  const landingHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  assert.ok(landingHtml.includes('id="btnStartCreating"'), 'New landing page missing Start Creating button');
+  assert.ok(landingHtml.includes('/studio-v2'), 'New landing page missing /studio-v2 redirect');
+  assert.ok(landingHtml.includes('js/auth.js'), 'New landing page missing auth.js');
+  assert.equal(landingHtml.includes('id="studioHeader"'), false, 'Legacy editor header must not appear on landing page');
+
+  const html = fs.readFileSync(path.join(rootDir, 'legacy-studio.html'), 'utf8');
 
   const refs = [...html.matchAll(/(?:src|href)=["']([^"'#?]+)/g)].map(m => m[1]);
   for (const ref of refs) {
