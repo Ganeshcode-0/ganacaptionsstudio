@@ -917,75 +917,75 @@ function createBackendApp(deps = {}) {
 
         if (pathname === '/api/admin/billing/reconcile' && method === 'POST') {
           const reconciled = await runPaymentReconciliation({ actor: user, billingStore, gateway });
-          adminService.recordAudit({ actor: user, action: 'billing.reconcile', targetType: 'billing', targetId: 'reconcile' });
+          await adminService.recordAudit({ actor: user, action: 'billing.reconcile', targetType: 'billing', targetId: 'reconcile' });
           return sendJson(res, 200, { success: true, ...reconciled });
         }
 
         if (pathname === '/api/admin/overview' && method === 'GET') {
-          return sendJson(res, 200, { success: true, overview: adminService.getOverview() });
+          return sendJson(res, 200, { success: true, overview: await adminService.getOverview() });
         }
 
         if (pathname === '/api/admin/users' && method === 'GET') {
-          return sendJson(res, 200, { success: true, users: adminService.listUsers() });
+          return sendJson(res, 200, { success: true, users: await adminService.listUsers() });
         }
         const adminUserMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
         if (adminUserMatch && method === 'GET') {
-          return sendJson(res, 200, { success: true, user: adminService.getUserDetail(decodeURIComponent(adminUserMatch[1])) });
+          return sendJson(res, 200, { success: true, user: await adminService.getUserDetail(decodeURIComponent(adminUserMatch[1])) });
         }
 
         if (pathname === '/api/admin/subscriptions' && method === 'GET') {
-          return sendJson(res, 200, { success: true, subscriptions: adminService.listSubscriptions() });
+          return sendJson(res, 200, { success: true, subscriptions: await adminService.listSubscriptions() });
         }
         if (pathname === '/api/admin/payments' && method === 'GET') {
-          return sendJson(res, 200, { success: true, ...adminService.listPayments() });
+          return sendJson(res, 200, { success: true, ...(await adminService.listPayments()) });
         }
         if (pathname === '/api/admin/usage' && method === 'GET') {
-          return sendJson(res, 200, { success: true, usage: adminService.getUsageReport() });
+          return sendJson(res, 200, { success: true, usage: await adminService.getUsageReport() });
         }
 
         if (pathname === '/api/admin/providers' && method === 'GET') {
-          return sendJson(res, 200, { success: true, providers: adminService.getProvidersStatus() });
+          return sendJson(res, 200, { success: true, providers: await adminService.getProvidersStatus() });
         }
         if (pathname === '/api/admin/providers' && method === 'PATCH') {
           const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
-          return sendJson(res, 200, { success: true, providers: adminService.updateProviderSettings(user, body) });
+          return sendJson(res, 200, { success: true, providers: await adminService.updateProviderSettings(user, body) });
         }
 
         if (pathname === '/api/admin/knowledge' && method === 'GET') {
-          return sendJson(res, 200, { success: true, docs: adminService.listKnowledgeDocs() });
+          return sendJson(res, 200, { success: true, docs: await adminService.listKnowledgeDocs() });
         }
         if (pathname === '/api/admin/knowledge' && method === 'POST') {
           const body = await readJsonBody(req, { maxBytes: 128 * 1024 });
-          return sendJson(res, 201, { success: true, doc: adminService.createKnowledgeDoc(user, body) });
+          return sendJson(res, 201, { success: true, doc: await adminService.createKnowledgeDoc(user, body) });
         }
         const kbMatch = pathname.match(/^\/api\/admin\/knowledge\/([^/]+)$/);
         if (kbMatch && method === 'PATCH') {
           const body = await readJsonBody(req, { maxBytes: 128 * 1024 });
-          return sendJson(res, 200, { success: true, doc: adminService.updateKnowledgeDoc(user, decodeURIComponent(kbMatch[1]), body) });
+          return sendJson(res, 200, { success: true, doc: await adminService.updateKnowledgeDoc(user, decodeURIComponent(kbMatch[1]), body) });
         }
         if (kbMatch && method === 'DELETE') {
-          return sendJson(res, 200, { success: true, ...adminService.deleteKnowledgeDoc(user, decodeURIComponent(kbMatch[1])) });
+          return sendJson(res, 200, { success: true, ...(await adminService.deleteKnowledgeDoc(user, decodeURIComponent(kbMatch[1]))) });
         }
 
         if (pathname === '/api/admin/integrations' && method === 'GET') {
-          return sendJson(res, 200, { success: true, integrations: adminService.listIntegrations() });
+          return sendJson(res, 200, { success: true, integrations: await adminService.listIntegrations() });
         }
         if (pathname === '/api/admin/integrations' && method === 'POST') {
           const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
-          return sendJson(res, 201, { success: true, integration: adminService.createIntegration(user, body) });
+          return sendJson(res, 201, { success: true, integration: await adminService.createIntegration(user, body) });
         }
         const intMatch = pathname.match(/^\/api\/admin\/integrations\/([^/]+)$/);
         if (intMatch && method === 'PATCH') {
           const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
-          return sendJson(res, 200, { success: true, integration: adminService.updateIntegration(user, decodeURIComponent(intMatch[1]), body) });
+          return sendJson(res, 200, { success: true, integration: await adminService.updateIntegration(user, decodeURIComponent(intMatch[1]), body) });
         }
         if (intMatch && method === 'DELETE') {
-          return sendJson(res, 200, { success: true, ...adminService.deleteIntegration(user, decodeURIComponent(intMatch[1])) });
+          return sendJson(res, 200, { success: true, ...(await adminService.deleteIntegration(user, decodeURIComponent(intMatch[1]))) });
         }
 
         if (pathname === '/api/admin/audit-logs' && method === 'GET') {
           const limit = urlObj.searchParams.get('limit') || '100';
-          return sendJson(res, 200, { success: true, logs: adminService.listAuditLogs({ limit }) });
+          return sendJson(res, 200, { success: true, logs: await adminService.listAuditLogs({ limit }) });
         }
 
         throw new NotFoundError(`Admin endpoint ${method} ${pathname} not found.`);

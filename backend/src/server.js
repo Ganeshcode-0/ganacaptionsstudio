@@ -36,6 +36,9 @@ const { createJobHandlers } = require('./workers/job-processor');
 const { createProviderRegistry } = require('./providers/provider-registry');
 const { createPlanCatalog } = require('./billing/plans');
 const { InMemoryEntitlementStore, EntitlementService } = require('./billing/entitlement-service');
+const { PostgresEntitlementStore } = require('./billing/postgres-entitlement-store');
+const { AdminService } = require('./admin/admin-service');
+const { PostgresAdminStore } = require('./admin/postgres-admin-store');
 const { RazorpayGatewayClient, BillingService } = require('./billing/razorpay');
 const { InMemoryBillingStore } = require('./billing/webhook-handler');
 const { ByosProviderManager } = require('./storage/byos-provider');
@@ -170,8 +173,21 @@ const authMiddleware = createAuthMiddleware({
 // ─── 9. Billing & Entitlements ───────────────────────────────────────────────
 
 const planCatalog = createPlanCatalog();
-const entitlementStore = new InMemoryEntitlementStore({ planCatalog });
+const entitlementStore = config.databaseUrl
+  ? new PostgresEntitlementStore(db, { planCatalog })
+  : new InMemoryEntitlementStore({ planCatalog });
 const entitlementService = new EntitlementService(entitlementStore);
+const adminStore = config.databaseUrl
+  ? new PostgresAdminStore(db, { ownerAdminEmail: config.ownerAdminEmail })
+  : null;
+const adminService = new AdminService({
+  store: adminStore,
+  entitlementService,
+  billingStore: null,
+  projectRepo,
+  providerRegistry,
+  ownerAdminEmail: config.ownerAdminEmail
+});
 const billingStore = new InMemoryBillingStore();
 
 let gateway = null;
@@ -222,7 +238,8 @@ const { handleRequest, beginShutdown } = createBackendApp({
   billingStore,
   gateway,
   byosManager,
-  roughCutService
+  roughCutService,
+  adminService
 });
 
 // ─── 12. HTTP Server ─────────────────────────────────────────────────────────

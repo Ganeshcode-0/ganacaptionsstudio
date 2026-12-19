@@ -137,6 +137,7 @@ const DEFAULT_KNOWLEDGE_DOCS = Object.freeze([
 
 class AdminService {
   constructor(deps = {}) {
+    this.store = deps.store || null;
     this.entitlementService = deps.entitlementService || null;
     this.billingStore = deps.billingStore || null;
     this.projectRepo = deps.projectRepo || null;
@@ -168,6 +169,9 @@ class AdminService {
   }
 
   recordAudit({ actor, action, targetType, targetId, metadata = {} }) {
+    if (this.store?.recordAudit) {
+      return this.store.recordAudit({ actor, action, targetType, targetId, metadata });
+    }
     const entry = {
       id: `audit_${crypto.randomUUID()}`,
       actorUserId: actor?.id || null,
@@ -186,6 +190,9 @@ class AdminService {
   }
 
   listAuditLogs({ limit = 100 } = {}) {
+    if (this.store?.listAuditLogs) {
+      return this.store.listAuditLogs({ limit });
+    }
     const safeLimit = Math.max(1, Math.min(Number(limit) || 100, 500));
     return this.auditLogs.slice(0, safeLimit);
   }
@@ -271,6 +278,9 @@ class AdminService {
   }
 
   getOverview() {
+    if (this.store?.getOverview) {
+      return this.store.getOverview();
+    }
     const usage = this._collectUsageStats();
     const billing = this._collectBillingStats();
     const projects = this.projectRepo?.projects instanceof Map
@@ -301,6 +311,9 @@ class AdminService {
   }
 
   listUsers() {
+    if (this.store?.listUsers) {
+      return this.store.listUsers();
+    }
     const usage = this._collectUsageStats();
     const userPlans = this.entitlementService?.store?.userPlans;
     const userIds = new Set(usage.byUser.map(u => u.userId));
@@ -326,6 +339,9 @@ class AdminService {
   }
 
   getUserDetail(userId) {
+    if (this.store?.getUserDetail) {
+      return this.store.getUserDetail(userId);
+    }
     const users = this.listUsers();
     const match = users.find(u => u.userId === userId);
     if (!match) {
@@ -347,10 +363,16 @@ class AdminService {
   }
 
   listSubscriptions() {
+    if (this.store?.listSubscriptions) {
+      return this.store.listSubscriptions();
+    }
     return this._collectBillingStats().subscriptions;
   }
 
   listPayments() {
+    if (this.store?.listPayments) {
+      return this.store.listPayments();
+    }
     const billing = this._collectBillingStats();
     return {
       revenue: billing.revenue,
@@ -359,6 +381,9 @@ class AdminService {
   }
 
   getUsageReport() {
+    if (this.store?.getUsageReport) {
+      return this.store.getUsageReport();
+    }
     return this._collectUsageStats();
   }
 
@@ -410,10 +435,12 @@ class AdminService {
 
   // Knowledge Base CRUD
   listKnowledgeDocs() {
+    if (this.store?.listKnowledgeDocs) return this.store.listKnowledgeDocs();
     return Array.from(this.knowledgeDocs.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
   createKnowledgeDoc(actor, input = {}) {
+    if (this.store?.createKnowledgeDoc) return this.store.createKnowledgeDoc(actor, input);
     const title = String(input.title || '').trim();
     if (!title) throw new ValidationError('Knowledge doc title is required.');
     const id = `kb_${crypto.randomUUID()}`;
@@ -435,6 +462,7 @@ class AdminService {
   }
 
   updateKnowledgeDoc(actor, id, patch = {}) {
+    if (this.store?.updateKnowledgeDoc) return this.store.updateKnowledgeDoc(actor, id, patch);
     const existing = this.knowledgeDocs.get(id);
     if (!existing) throw new NotFoundError(`Knowledge doc "${id}" not found.`);
     const updated = {
@@ -452,6 +480,7 @@ class AdminService {
   }
 
   deleteKnowledgeDoc(actor, id) {
+    if (this.store?.deleteKnowledgeDoc) return this.store.deleteKnowledgeDoc(actor, id);
     if (!this.knowledgeDocs.has(id)) throw new NotFoundError(`Knowledge doc "${id}" not found.`);
     this.knowledgeDocs.delete(id);
     this.recordAudit({ actor, action: 'knowledge_doc.deleted', targetType: 'admin_knowledge_docs', targetId: id });
@@ -460,10 +489,12 @@ class AdminService {
 
   // Integrations CRUD (env var NAMES only — never secret values)
   listIntegrations() {
+    if (this.store?.listIntegrations) return this.store.listIntegrations();
     return Array.from(this.integrations.values());
   }
 
   createIntegration(actor, input = {}) {
+    if (this.store?.createIntegration) return this.store.createIntegration(actor, input);
     const displayName = String(input.displayName || '').trim();
     const serviceKey = String(input.serviceKey || '').trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
     if (!displayName || !serviceKey) {
@@ -492,6 +523,7 @@ class AdminService {
   }
 
   updateIntegration(actor, id, patch = {}) {
+    if (this.store?.updateIntegration) return this.store.updateIntegration(actor, id, patch);
     const existing = this.integrations.get(id);
     if (!existing) throw new NotFoundError(`Integration "${id}" not found.`);
     const allowedStatuses = ['active', 'configured', 'planned', 'disabled'];
@@ -515,6 +547,7 @@ class AdminService {
   }
 
   deleteIntegration(actor, id) {
+    if (this.store?.deleteIntegration) return this.store.deleteIntegration(actor, id);
     if (!this.integrations.has(id)) throw new NotFoundError(`Integration "${id}" not found.`);
     this.integrations.delete(id);
     this.recordAudit({ actor, action: 'integration.deleted', targetType: 'admin_integrations', targetId: id });

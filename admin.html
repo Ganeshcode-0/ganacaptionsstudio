@@ -290,10 +290,10 @@
               <div class="card p-4 space-y-2">
                 <div class="flex items-center justify-between">
                   <div class="text-sm font-bold text-white">${esc(p.name)}</div>
-                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#00E5B8]/15 text-[#00E5B8]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Active' : 'Standby'}</span>
+                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#00E5B8]/15 text-[#00E5B8]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Saved Default' : 'Standby'}</span>
                 </div>
-                <div class="text-xs text-slate-400">API Key configured: <span class="${p.configured ? 'text-emerald-300' : 'text-amber-300'} font-semibold">${p.configured ? 'Yes' : 'Not set'}</span></div>
-                <div class="text-[11px] text-slate-500">Adapter ID: <code>${esc(p.id)}</code></div>
+                <div class="text-xs text-slate-400">Env key present: <span class="${p.configured ? 'text-emerald-300' : 'text-amber-300'} font-semibold">${p.configured ? 'Present (untested)' : 'Not set'}</span></div>
+                <div class="text-[11px] text-slate-500">Runtime routing: <code>groq</code> preserved • Adapter ID: <code>${esc(p.id)}</code></div>
               </div>`).join('');
           } else if (name === 'knowledge') {
             const { docs } = await adminFetch('/api/admin/knowledge');
@@ -381,7 +381,9 @@
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchSection(btn.dataset.section)));
       document.getElementById('btnRefreshSection').addEventListener('click', () => loadSection(state.section));
       document.getElementById('btnAdminGoogleSignIn').addEventListener('click', () => {
-        if (window.ganaAuth?.signInWithGoogle) window.ganaAuth.signInWithGoogle();
+        if (window.ganaAuth?.signInWithGoogle) {
+          window.ganaAuth.signInWithGoogle({ requestDriveScope: true });
+        }
       });
       document.getElementById('btnAdminSignOut').addEventListener('click', async () => {
         if (window.ganaAuth?.signOut) await window.ganaAuth.signOut();
