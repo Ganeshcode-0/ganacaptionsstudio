@@ -10,6 +10,9 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="js/config.js"></script>
   <script src="js/transliteration.js"></script>
+  <script src="js/animation-engine.js"></script>
+  <script src="js/font-library.js"></script>
+  <script src="js/color-palettes.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Anton&family=Bebas+Neue&family=Bodoni+Moda:wght@700&family=Bowlby+One+SC&family=Caveat:wght@500;700&family=Cookie&family=Cormorant+Garamond:wght@700&family=DM+Sans:wght@500;700&family=DM+Serif+Display:ital@0;1&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter+Tight:wght@400;600;700;800&family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600&family=JetBrains+Mono:wght@600;700&family=League+Spartan:wght@700&family=Lora:wght@500&family=Manrope:wght@500&family=Michroma&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500;1,800&family=Noto+Sans+Telugu:wght@400;500;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,400;1,500;1,600;1,700&family=Poppins:ital,wght@0,600;0,700;0,800;1,700&family=Rajdhani:wght@600&family=Sora:wght@700&family=Space+Grotesk:wght@600;700&family=Syne:wght@800&display=swap" rel="stylesheet" />
@@ -654,6 +657,13 @@
                 <div class="text-[11px] text-slate-400 mb-1.5">Color</div>
                 <div id="textColorSwatches" class="flex flex-wrap gap-2"></div>
               </div>
+              <div class="bg-[#0B0E16] p-2.5 rounded-xl border border-white/10 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-semibold text-slate-300">300 Pro Palettes</span>
+                  <select id="paletteFamilySelect" class="bg-[#141824] border border-white/10 rounded-lg px-2 py-0.5 text-[10px] text-slate-200 outline-none"></select>
+                </div>
+                <div id="proPaletteStrip" class="flex gap-1.5 overflow-x-auto pb-1"></div>
+              </div>
               <div class="flex items-center justify-between bg-[#0B0E16] p-2.5 rounded-xl border border-white/10">
                 <span class="text-xs font-medium text-slate-200">Gradient Fill</span>
                 <button id="btnToggleGradient" type="button" class="px-3 py-1 rounded-full text-[11px] font-bold bg-white/10 text-slate-300">OFF</button>
@@ -673,7 +683,10 @@
               </div>
             </div>
 
-            <div id="stabFont" class="hidden grid grid-cols-2 gap-2"></div>
+            <div id="stabFont" class="hidden space-y-2.5">
+              <div id="fontCatBar" class="flex items-center gap-1 overflow-x-auto pb-1 text-[10px] font-semibold"></div>
+              <div id="fontGridList" class="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-0.5"></div>
+            </div>
 
             <div id="stabStroke" class="hidden space-y-3">
               <div>
@@ -744,7 +757,8 @@
               <button type="button" data-amode="loop" class="amode-btn flex-1 py-1.5 rounded-lg transition-colors">Loop</button>
             </div>
 
-            <div id="animCardGrid" class="grid grid-cols-3 gap-2"></div>
+            <div id="animCatBar" class="flex items-center gap-1 overflow-x-auto pb-1 text-[10px] font-semibold"></div>
+            <div id="animCardGrid" class="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-0.5"></div>
 
             <div class="bg-[#0B0E16] border border-white/10 rounded-xl p-3 space-y-1.5">
               <div class="flex justify-between text-[11px] text-slate-400">
@@ -1032,6 +1046,9 @@
         activeTab: 'captions',
         activeStyleTab: 'text',
         activeAnimMode: 'in',
+        activeAnimCat: 'priority',
+        activeFontCat: 'top15',
+        activePaletteFamily: 'Champagne & Metallic',
         activeTplCat: 'exact',
         selectedId: null,
         undoStack: [],
@@ -1552,6 +1569,21 @@
           el.textContent = c.text;
           el.style.cssText = buildCaptionStyleString(c, replayAnim);
           layer.appendChild(el);
+          if (replayAnim && c.animIn && c.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === c.animIn)) {
+            const animObj = window.GanaAnimationEngine.getById(c.animIn);
+            const durMs = Math.max(120, Math.round((c.animDur || (animObj.props.durationMs / 1000) || 0.35) * 1000));
+            const steps = [0, 0.25, 0.5, 0.75, 1];
+            const kfs = steps.map(p => {
+              const f = window.GanaAnimationEngine.evaluateFrame(c.animIn, p, animObj.props);
+              return {
+                opacity: f.opacity,
+                transform: `translate(-50%, -50%) translate3d(${f.tx}px, ${f.ty}px, 0) scale(${f.scale}) rotate(${f.rotateDeg}deg)`,
+                filter: f.blurPx > 0.1 ? `blur(${f.blurPx}px)` : 'none',
+                clipPath: f.clipPath || 'inset(0 0 0 0)'
+              };
+            });
+            try { el.animate(kfs, { duration: durMs, easing: 'linear', fill: 'forwards' }); } catch (e) {}
+          }
         });
 
         const sel = getSelectedCaption();
@@ -1889,19 +1921,73 @@
         document.getElementById('rngBgRadius').value = c.bgRadius || 8;
         document.getElementById('lblBgRadius').textContent = (c.bgRadius || 8) + 'px';
 
-        const fontGrid = document.getElementById('stabFont');
-        fontGrid.innerHTML = FONTS.map(f => {
-          const active = c.fontFamily === f.css;
-          return `
-            <button type="button" data-font="${escapeHtml(f.css)}" class="p-2.5 rounded-xl border text-left transition ${active ? 'bg-[#FF9F1C]/15 border-[#FF9F1C] text-white' : 'bg-[#0B0E16] border-white/10 text-slate-300 hover:border-white/25'}">
-              <div class="text-sm font-bold" style="font-family:${f.css}">${f.sample}</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">${f.name}</div>
+        const fontCatBar = document.getElementById('fontCatBar');
+        const fontGrid = document.getElementById('fontGridList');
+        if (window.GanaFontLibrary && fontCatBar && fontGrid) {
+          fontCatBar.innerHTML = window.GanaFontLibrary.categories.map(cat => {
+            const active = state.activeFontCat === cat.id;
+            return `<button type="button" data-fcat="${cat.id}" class="px-2 py-1 rounded-full whitespace-nowrap shrink-0 transition ${active ? 'bg-[#FF9F1C] text-[#07090F]' : 'bg-[#0B0E16] text-slate-400 hover:text-white'}">${escapeHtml(cat.label)}</button>`;
+          }).join('');
+          fontCatBar.querySelectorAll('[data-fcat]').forEach(btn => {
+            btn.addEventListener('click', () => { state.activeFontCat = btn.getAttribute('data-fcat'); syncStyleControls(); });
+          });
+          const fList = window.GanaFontLibrary.getByCategory(state.activeFontCat);
+          fontGrid.innerHTML = fList.map(f => {
+            const css = window.GanaFontLibrary.getFontStack(f.name);
+            const active = (c.fontFamily || '').toLowerCase().includes(f.name.toLowerCase());
+            return `
+              <button type="button" data-font="${escapeHtml(css)}" data-fname="${escapeHtml(f.name)}" class="p-2 rounded-xl border text-left transition ${active ? 'bg-[#FF9F1C]/15 border-[#FF9F1C] text-white' : 'bg-[#0B0E16] border-white/10 text-slate-300 hover:border-white/25'}">
+                <div class="text-xs font-bold truncate" style="font-family:${css}">${escapeHtml(f.name)}</div>
+                <div class="text-[9px] text-slate-400 truncate mt-0.5">${escapeHtml(f.desc || f.category)}</div>
+              </button>
+            `;
+          }).join('');
+          fontGrid.querySelectorAll('[data-font]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const fname = btn.getAttribute('data-fname');
+              if (window.GanaFontLibrary) window.GanaFontLibrary.loadFont(fname);
+              pushUndo();
+              c.fontFamily = btn.getAttribute('data-font');
+              renderStageCaptions(false);
+              syncStyleControls();
+            });
+          });
+        }
+
+        const famSel = document.getElementById('paletteFamilySelect');
+        const palStrip = document.getElementById('proPaletteStrip');
+        if (window.GanaColorPalettes && famSel && palStrip) {
+          if (!famSel.options.length) {
+            famSel.innerHTML = window.GanaColorPalettes.families.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
+            famSel.value = state.activePaletteFamily;
+            famSel.addEventListener('change', (e) => { state.activePaletteFamily = e.target.value; syncStyleControls(); });
+          }
+          const pals = window.GanaColorPalettes.getByFamily(state.activePaletteFamily);
+          palStrip.innerHTML = pals.slice(0, 18).map(pal => `
+            <button type="button" data-pick-pal="${pal.id}" title="${escapeHtml(pal.name)}" class="shrink-0 w-12 h-9 rounded-lg border border-white/15 flex flex-col items-center justify-center p-1 hover:border-[#FF9F1C] transition" style="background:linear-gradient(135deg,${pal.mainStart},${pal.mainEnd})">
+              <span class="text-[8px] font-black px-1 rounded bg-black/60 text-white truncate max-w-full">${escapeHtml(pal.name.split(' ')[0])}</span>
             </button>
-          `;
-        }).join('');
-        fontGrid.querySelectorAll('[data-font]').forEach(btn => {
-          btn.addEventListener('click', () => { pushUndo(); c.fontFamily = btn.getAttribute('data-font'); renderStageCaptions(false); syncStyleControls(); });
-        });
+          `).join('');
+          palStrip.querySelectorAll('[data-pick-pal]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const pal = window.GanaColorPalettes.getById(btn.getAttribute('data-pick-pal'));
+              if (!pal) return;
+              pushUndo();
+              c.color = pal.mainStart;
+              c.gradTo = pal.mainEnd;
+              c.gradient = true;
+              c.strokeColor = pal.strokeColor || '#07090F';
+              c.strokeWidth = pal.strokeWidth || 1.5;
+              c.shadowColor = pal.shadowColor || '#000000';
+              c.shadowOpacity = Math.round((pal.shadowOpacity || 0.6) * 100);
+              c.glowColor = pal.glowColor || pal.accent;
+              c.glowIntensity = Math.round((pal.glowOpacity || 0.3) * 100);
+              renderStageCaptions(false);
+              syncStyleControls();
+              showToast(`Applied "${pal.name}" palette`);
+            });
+          });
+        }
       }
 
       function renderAnimationCards() {
@@ -1911,15 +1997,36 @@
           const active = btn.getAttribute('data-amode') === mode;
           btn.className = 'amode-btn flex-1 py-1.5 rounded-lg transition-colors ' + (active ? 'bg-white text-[#07090F]' : 'text-slate-400 hover:text-white');
         });
-        const items = ANIM_OPTIONS[mode] || [];
+        const catBar = document.getElementById('animCatBar');
+        let items = ANIM_OPTIONS[mode] || [];
+        if ((mode === 'in' || mode === 'out') && window.GanaAnimationEngine) {
+          catBar.classList.remove('hidden');
+          catBar.innerHTML = window.GanaAnimationEngine.categories.map(cat => {
+            const active = state.activeAnimCat === cat.id;
+            return `<button type="button" data-acat="${cat.id}" class="px-2 py-1 rounded-full whitespace-nowrap shrink-0 transition ${active ? 'bg-[#FF9F1C] text-[#07090F]' : 'bg-[#0B0E16] text-slate-400 hover:text-white'}">${escapeHtml(cat.label)}</button>`;
+          }).join('');
+          catBar.querySelectorAll('[data-acat]').forEach(btn => {
+            btn.addEventListener('click', () => { state.activeAnimCat = btn.getAttribute('data-acat'); renderAnimationCards(); });
+          });
+          const engineAnims = window.GanaAnimationEngine.getByCategory(state.activeAnimCat).map(a => ({
+            id: a.id,
+            name: a.name,
+            badge: (a.props?.durationMs || 360) + 'ms',
+            durSec: +(Math.max(0.12, (a.props?.durationMs || 360) / 1000)).toFixed(2)
+          }));
+          items = [{ id: 'none', name: 'None', badge: '—' }, ...engineAnims];
+        } else if (catBar) {
+          catBar.classList.add('hidden');
+        }
+
         const currentVal = mode === 'in' ? c?.animIn : (mode === 'out' ? c?.animOut : c?.animLoop);
         const grid = document.getElementById('animCardGrid');
         grid.innerHTML = items.map(item => {
           const active = currentVal === item.id;
           return `
-            <button type="button" data-pick-anim="${item.id}" class="p-2.5 rounded-xl border flex flex-col items-center gap-1 transition ${active ? 'bg-[#FF9F1C]/20 border-[#FF9F1C] text-white' : 'bg-[#0B0E16] border-white/10 text-slate-300 hover:border-white/25'}">
-              <span class="text-xs font-bold text-[#FF9F1C]">${item.badge}</span>
-              <span class="text-[11px] font-medium">${item.name}</span>
+            <button type="button" data-pick-anim="${item.id}" data-dur="${item.durSec || ''}" class="p-2 rounded-xl border flex flex-col items-center gap-1 transition ${active ? 'bg-[#FF9F1C]/20 border-[#FF9F1C] text-white' : 'bg-[#0B0E16] border-white/10 text-slate-300 hover:border-white/25'}">
+              <span class="text-[10px] font-bold text-[#FF9F1C]">${escapeHtml(item.badge)}</span>
+              <span class="text-[10px] font-medium text-center leading-tight">${escapeHtml(item.name)}</span>
             </button>
           `;
         }).join('');
@@ -1928,8 +2035,11 @@
             if (!c) { showToast('Select a caption first'); return; }
             pushUndo();
             const val = btn.getAttribute('data-pick-anim');
-            if (mode === 'in') c.animIn = val;
-            else if (mode === 'out') c.animOut = val;
+            const dSec = Number(btn.getAttribute('data-dur'));
+            if (mode === 'in') {
+              c.animIn = val;
+              if (dSec > 0) c.animDur = dSec;
+            } else if (mode === 'out') c.animOut = val;
             else c.animLoop = val;
             renderAnimationCards();
             renderStageCaptions(true);
@@ -2174,7 +2284,16 @@
         let alpha = 1, dx = 0, dy = 0, scale = 1, rot = 0, blur = 0, wipeRatio = 1;
 
         if (p < 1) {
-          switch (c.animIn) {
+          if (c.animIn && c.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === c.animIn)) {
+            const animObj = window.GanaAnimationEngine.getById(c.animIn);
+            const f = window.GanaAnimationEngine.evaluateFrame(c.animIn, p, animObj.props);
+            alpha = f.opacity;
+            dx = f.tx;
+            dy = f.ty;
+            scale = f.scale;
+            rot = (f.rotateDeg || 0) * (Math.PI / 180);
+            blur = f.blurPx || 0;
+          } else switch (c.animIn) {
             case 'blur_snap':
               alpha = Math.min(1, p / 0.68);
               blur = p < 0.68 ? 9 * (1 - p / 0.68) : 0;
