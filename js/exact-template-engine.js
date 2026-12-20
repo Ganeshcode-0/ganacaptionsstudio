@@ -616,8 +616,9 @@ const TEMPLATES = [
   }
 
   function renderCardHtml(template) {
+    ensureStyles();
     const selected = template || TEMPLATES[0];
-    return \`<div class="gana-exact-template-card" style="position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;--dur:\${selected.baseDur || 2.6}s;transform:scale(.62);">\${selected.render(selected.l1 || '', selected.l2 || '', selected.l3 || '', true)}</div>\`;
+    return `<div class="gana-exact-template-card" style="position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden;--dur:${selected.baseDur || 2.6}s;transform:scale(.62);">${selected.render(selected.l1 || '', selected.l2 || '', selected.l3 || '', true)}</div>`;
   }
 
   function has(caption) {
