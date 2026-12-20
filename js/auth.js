@@ -303,6 +303,8 @@
       this._saveSession({
         accessToken: payload.access_token,
         refreshToken: payload.refresh_token || this.session.refreshToken,
+        providerToken: payload.provider_token || this.session.providerToken || '',
+        providerRefreshToken: payload.provider_refresh_token || this.session.providerRefreshToken || '',
         user: payload.user || this.session.user
       });
       return this.getState();
