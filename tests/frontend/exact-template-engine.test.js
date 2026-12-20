@@ -3,6 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const templates = require('../../js/exact-template-engine');
+const fs = require('node:fs');
+const path = require('node:path');
+const repoRoot = path.resolve(__dirname, '../..');
 
 const EXPECTED_TEMPLATE_IDS = [
   'sapphire_script_glow',
@@ -102,4 +105,22 @@ test('escapes untrusted caption text before inserting it into template HTML', ()
 test('does not claim unknown template IDs are renderable', () => {
   assert.equal(templates.has({ tplId: 'not-a-template' }), false);
   assert.equal(templates.serializeSvg({ tplId: 'not-a-template', text: 'x' }, 0, 1080, 1920), null);
+});
+
+test('standalone library and Studio renderer use the same 16 template IDs', () => {
+  const libraryHtml = fs.readFileSync(path.join(repoRoot, 'template-library.html'), 'utf8');
+  const start = libraryHtml.indexOf('const TEMPLATES = [');
+  const end = libraryHtml.indexOf('let activeId', start);
+  assert.ok(start >= 0 && end > start);
+  const libraryIds = [...libraryHtml.slice(start, end).matchAll(/\\bid:\\s*'([^']+)'/g)].map(match => match[1]);
+  assert.deepEqual(libraryIds, EXPECTED_TEMPLATE_IDS);
+});
+
+test('Studio V2 uses the exact renderer for preview, selection and final video export', () => {
+  const studioHtml = fs.readFileSync(path.join(repoRoot, 'studio-v2.html'), 'utf8');
+  assert.match(studioHtml, /src="js\\/exact-template-engine\\.js"/);
+  assert.match(studioHtml, /exactLibrary\\.getAll\\(\\)/);
+  assert.match(studioHtml, /exactLibrary\\.createSceneElement\\(c/);
+  assert.match(studioHtml, /await exactLibrary\\.drawToCanvas\\(/);
+  assert.match(studioHtml, /No inaccurate fallback video was saved/);
 });
