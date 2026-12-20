@@ -526,8 +526,9 @@ const TEMPLATES = [
   }
 
   function resolveText(caption, scriptMode) {
-    if (scriptMode && root.transliterationEngine && typeof root.transliterationEngine.getCaptionText === 'function') {
-      try { return String(root.transliterationEngine.getCaptionText(caption, scriptMode) || caption.text || ''); } catch (_) {}
+    const normalizedMode = ({ en: 'english', te: 'telugu', telugu: 'telugu', english: 'english', tenglish: 'tenglish', original: 'original' })[String(scriptMode || '').toLowerCase()] || scriptMode;
+    if (normalizedMode && root.transliterationEngine && typeof root.transliterationEngine.getCaptionText === 'function') {
+      try { return String(root.transliterationEngine.getCaptionText(caption, normalizedMode) || caption.text || ''); } catch (_) {}
     }
     return String(caption && (caption.text || caption.transcript || caption.content) || '');
   }
