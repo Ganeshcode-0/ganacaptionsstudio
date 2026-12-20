@@ -33,7 +33,7 @@ test('maps an actual caption phrase into three layers without dropping words', (
   const text = 'we can make premium captions in seconds';
   const template = templates.getById('sapphire_script_glow');
   const lines = templates.linesFor({ text }, template, 'english');
-  assert.equal(lines.join(' ').replace(/\\s+/g, ' ').trim(), text);
+  assert.equal(lines.join(' ').replace(/\s+/g, ' ').trim(), text);
   assert.ok(lines[1].length > 0);
 });
 
@@ -95,8 +95,8 @@ test('escapes untrusted caption text before inserting it into template HTML', ()
     start: 0,
     end: 2
   }, 0.5, 1080, 1920, {});
-  assert.doesNotMatch(svg, /<script>alert\(1\)<\\/script>/);
-  assert.match(svg, /&lt;script&gt;alert\(1\)&lt;\\/script&gt;/);
+  assert.equal(svg.includes('<script>alert(1)</script>'), false);
+  assert.ok(svg.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
 });
 
 test('does not claim unknown template IDs are renderable', () => {
