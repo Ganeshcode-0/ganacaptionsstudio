@@ -518,6 +518,13 @@ const TEMPLATES = [
 
   function ensureStyles() {
     if (typeof document === 'undefined') return;
+    if (GOOGLE_FONT_URL && !document.querySelector('link[data-gana-exact-template-fonts]')) {
+      const fontLink = document.createElement('link');
+      fontLink.rel = 'stylesheet';
+      fontLink.href = GOOGLE_FONT_URL;
+      fontLink.setAttribute('data-gana-exact-template-fonts', 'true');
+      document.head.appendChild(fontLink);
+    }
     if (styleNode && styleNode.isConnected) return;
     styleNode = document.createElement('style');
     styleNode.setAttribute('data-gana-exact-template-styles', 'true');
@@ -631,6 +638,10 @@ const TEMPLATES = [
   }
 
   async function drawToCanvas(ctx, caption, time, width, height, options) {
+    ensureStyles();
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (_) {}
+    }
     const svg = serializeSvg(caption, time, width, height, options);
     if (!svg) return false;
     const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
