@@ -2574,10 +2574,16 @@
         const stream = canvas.captureStream(30);
         const recorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' });
         const chunks = [];
+        let renderError = null;
         recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
 
         const done = new Promise((resolve) => {
           recorder.onstop = () => {
+            if (renderError) {
+              showToast('Video export stopped because an exact template could not be rendered. No inaccurate fallback video was saved.');
+              resolve();
+              return;
+            }
             const blob = new Blob(chunks, { type: 'video/webm' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -2624,31 +2630,39 @@
           const active = proj.captions.filter(c => t >= c.start && t <= c.end);
 
           for (const c of active) {
-            let drewExactTemplate = false;
             const exactLibrary = window.GanaExactTemplateLibrary;
             if (exactLibrary && exactLibrary.has(c)) {
               try {
-                drewExactTemplate = await exactLibrary.drawToCanvas(
+                const drewExactTemplate = await exactLibrary.drawToCanvas(
                   ctx, c, t, w, h,
                   { scriptMode: proj.scriptMode || state.lang }
                 );
+                if (!drewExactTemplate) throw new Error('Exact template renderer returned no frame for ' + (c.tplId || c.templateId));
               } catch (error) {
-                console.warn('[Gana] Exact-template canvas render failed; using standard caption fallback.', error);
+                renderError = error;
+                console.error('[Gana] Exact-template canvas render failed; export cancelled.', error);
+                recorder.stop();
+                return;
               }
+            } else {
+              renderCaptionCueToCanvas(ctx, c, t, w, h);
             }
-            if (!drewExactTemplate) renderCaptionCueToCanvas(ctx, c, t, w, h);
           }
 
           const finished = vid.src ? (vid.ended || t >= totalDur - 0.04) : (t >= totalDur);
           if (!finished) {
-            requestAnimationFrame(() => { drawLoop().catch(error => { console.error('[Gana] Video render failed:', error); showToast('Video render failed. Check the console for details.'); if (recorder.state !== 'inactive') recorder.stop(); }); });
+            requestAnimationFrame(() => { drawLoop().catch(error => { renderError = error; console.error('[Gana] Video render failed:', error); if (recorder.state !== 'inactive') recorder.stop(); }); });
           } else {
             if (vid.src) vid.pause();
             recorder.stop();
           }
         };
-        requestAnimationFrame(() => { drawLoop().catch(error => { console.error('[Gana] Video render failed:', error); showToast('Video render failed. Check the console for details.'); if (recorder.state !== 'inactive') recorder.stop(); }); });
+        requestAnimationFrame(() => { drawLoop().catch(error => { renderError = error; console.error('[Gana] Video render failed:', error); if (recorder.state !== 'inactive') recorder.stop(); }); });
         await done;
+        if (renderError) {
+          progressWrap.classList.add('hidden');
+          return;
+        }
         proj.exported = true;
         proj.updated = nowStamp();
         saveStorage();
