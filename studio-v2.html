@@ -345,7 +345,10 @@
           <div class="text-[11px] text-slate-400 mt-0.5">Kinetic Dual-Layer · English · Tenglish · తెలుగు</div>
         </div>
       </div>
-      <span class="text-[11px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[#00E5B8] font-medium">Local Drafts</span>
+      <div class="flex items-center gap-2">
+        <span id="homeAccountPill" class="text-[11px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[#00E5B8] font-medium">Local Drafts</span>
+        <button id="btnHomeAuthAction" type="button" class="text-[11px] px-2.5 py-1 rounded-full bg-white text-[#07090F] font-bold hover:bg-slate-200 transition cursor-pointer">Sign in</button>
+      </div>
     </header>
 
     <main class="w-full max-w-4xl mx-auto px-4 py-4 flex-1">
@@ -3313,6 +3316,69 @@ app.endUndoGroup();`;
         if (state.view === 'editor') { resizeFixedStage(); renderStageCaptions(false); }
       });
 
+      // ==================== AUTH & DRIVE BOOTSTRAP ====================
+      function updateHomeAuthUI() {
+        const pill = document.getElementById('homeAccountPill');
+        const btn = document.getElementById('btnHomeAuthAction');
+        const auth = window.ganaAuth;
+        const st = auth?.getState?.() || {};
+        if (pill) {
+          if (st.isAuthenticated && st.hasDriveToken) {
+            pill.textContent = `Drive Connected · ${st.user?.email || 'Google'}`;
+            pill.className = 'text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-medium max-w-[210px] truncate';
+          } else if (st.isAuthenticated) {
+            pill.textContent = `Signed in · Grant Drive`;
+            pill.className = 'text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 font-medium';
+          } else {
+            pill.textContent = 'Not signed in';
+            pill.className = 'text-[11px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-slate-400 font-medium';
+          }
+        }
+        if (btn) {
+          if (st.isAuthenticated && !st.hasDriveToken) {
+            btn.textContent = 'Connect Drive';
+          } else if (st.isAuthenticated) {
+            btn.textContent = 'Sign out';
+          } else {
+            btn.textContent = 'Sign in with Google';
+          }
+        }
+      }
+
+      document.getElementById('btnHomeAuthAction')?.addEventListener('click', async () => {
+        const auth = window.ganaAuth;
+        if (!auth) return;
+        const st = auth.getState?.() || {};
+        if (st.isAuthenticated && st.hasDriveToken) {
+          await auth.signOut();
+          updateHomeAuthUI();
+          showToast('Signed out');
+          return;
+        }
+        await auth.signInWithGoogle({
+          redirectTo: `${window.location.origin}/studio-v2`,
+          requestDriveScope: true
+        });
+      });
+
+      async function bootstrapAuthAndDrive() {
+        const auth = window.ganaAuth;
+        if (auth) {
+          try {
+            if (typeof auth.handleAuthCallbackFromUrl === 'function') {
+              await auth.handleAuthCallbackFromUrl();
+            }
+          } catch (err) {
+            showToast(err?.message || 'Google sign-in callback failed.');
+          }
+          auth.subscribe?.(() => updateHomeAuthUI());
+        }
+        updateHomeAuthUI();
+        if (window.ganaStudioDriveSync?.isReady?.()) {
+          document.getElementById('btnRefreshDriveProjects')?.click();
+        }
+      }
+
       // ==================== INIT ====================
       loadStorage();
       setupCanvasBboxInteractions();
@@ -3320,6 +3386,7 @@ app.endUndoGroup();`;
       setInspectorTab('captions', false);
       document.querySelector('.lang-btn[data-lang="en"]').className = 'lang-btn px-2.5 py-1 rounded-full transition-colors bg-[#FF9F1C] text-[#07090F]';
       renderDraftsGrid();
+      bootstrapAuthAndDrive();
     })();
   </script>
 </body>
