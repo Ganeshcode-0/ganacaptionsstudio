@@ -16,6 +16,7 @@
   <script src="js/animation-engine.js"></script>
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
+  <script src="js/exact-template-engine.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Anton&family=Bebas+Neue&family=Bodoni+Moda:wght@700&family=Bowlby+One+SC&family=Caveat:wght@500;700&family=Cookie&family=Cormorant+Garamond:wght@700&family=DM+Sans:wght@500;700&family=DM+Serif+Display:ital@0;1&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter+Tight:wght@400;600;700;800&family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600&family=JetBrains+Mono:wght@600;700&family=League+Spartan:wght@700&family=Lora:wght@500&family=Manrope:wght@500&family=Michroma&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500;1,800&family=Noto+Sans+Telugu:wght@400;500;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,400;1,500;1,600;1,700&family=Poppins:ital,wght@0,600;0,700;0,800;1,700&family=Rajdhani:wght@600&family=Sora:wght@700&family=Space+Grotesk:wght@600;700&family=Syne:wght@800&display=swap" rel="stylesheet" />
@@ -1597,7 +1598,22 @@
         const activeCues = getCaptions().filter(c => state.currentTime >= c.start && state.currentTime <= c.end);
         layer.innerHTML = '';
 
+
+        const activeProject = getActiveProject();
+        const frameEl = document.getElementById('videoFrame');
+        const frameHeight = Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 390;
         activeCues.forEach(c => {
+          const exactLibrary = window.GanaExactTemplateLibrary;
+          const exactElement = exactLibrary && exactLibrary.createSceneElement(c, {
+            currentTime: state.currentTime,
+            frameHeight,
+            scriptMode: activeProject?.scriptMode || state.lang
+          });
+          if (exactElement) {
+            layer.appendChild(exactElement);
+            return;
+          }
+
           const el = document.createElement('div');
           el.textContent = c.text;
           el.style.cssText = buildCaptionStyleString(c, replayAnim);
@@ -1610,8 +1626,8 @@
               const f = window.GanaAnimationEngine.evaluateFrame(c.animIn, p, animObj.props);
               return {
                 opacity: f.opacity,
-                transform: `translate(-50%, -50%) translate3d(${f.tx}px, ${f.ty}px, 0) scale(${f.scale}) rotate(${f.rotateDeg}deg)`,
-                filter: f.blurPx > 0.1 ? `blur(${f.blurPx}px)` : 'none',
+                transform: 'translate(-50%, -50%) translate3d(' + f.tx + 'px, ' + f.ty + 'px, 0) scale(' + f.scale + ') rotate(' + f.rotateDeg + 'deg)',
+                filter: f.blurPx > 0.1 ? 'blur(' + f.blurPx + 'px)' : 'none',
                 clipPath: f.clipPath || 'inset(0 0 0 0)'
               };
             });
@@ -1849,50 +1865,66 @@
         });
       }
 
+
       function renderTemplateCards() {
         const grid = document.getElementById('templateCardGrid');
         const sel = getSelectedCaption();
-        const cards = state.activeTplCat === 'exact' ? EXACT_MATCH_CARDS : state.customTemplates;
+        const exactLibrary = window.GanaExactTemplateLibrary;
+        const useExactLibrary = state.activeTplCat === 'exact' && Boolean(exactLibrary);
+        const cards = useExactLibrary
+          ? exactLibrary.getAll()
+          : (state.activeTplCat === 'exact' ? EXACT_MATCH_CARDS : state.customTemplates);
+
         if (!cards.length) {
-          grid.innerHTML = `<div class="col-span-3 p-5 text-center rounded-xl bg-[#0B0E16] border border-dashed border-white/15 text-xs text-slate-400">No custom templates yet. Style any caption and tap <strong>+ Save Custom</strong>.</div>`;
+          grid.innerHTML = '<div class="col-span-3 p-5 text-center rounded-xl bg-[#0B0E16] border border-dashed border-white/15 text-xs text-slate-400">No custom templates yet. Style any caption and tap <strong>+ Save Custom</strong>.</div>';
           return;
         }
+
         grid.innerHTML = cards.map(card => {
-          const st = card.style;
-          const isActive = sel && sel.tplId === card.id;
+          const st = card.style || {};
+          const isActive = sel && (sel.tplId === card.id || sel.templateId === card.id);
           const colorCss = st.gradient
-            ? `background-image:linear-gradient(90deg,${st.color},${st.gradTo || '#E84FE0'});-webkit-background-clip:text;background-clip:text;color:transparent;`
-            : `color:${st.color};`;
-          return `
-            <button type="button" data-apply-tpl="${card.id}" class="flex flex-col items-center gap-1 group text-left">
-              <div class="w-full aspect-[4/3] rounded-xl bg-[#07080B] border-2 ${isActive ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30'} relative flex items-center justify-center p-1.5 overflow-hidden transition">
-                ${isActive ? '<span class="absolute top-1 left-1 w-4 h-4 rounded-full bg-[#FF9F1C] text-[#07090F] text-[10px] font-black flex items-center justify-center">✓</span>' : ''}
-                ${card.previewHtml ? card.previewHtml : `<span class="tp-flame text-center leading-tight whitespace-pre-line break-words" style="font-family:${st.fontFamily};font-weight:${st.fontWeight};font-style:${st.italic ? 'italic' : 'normal'};font-size:13px;${colorCss}">${escapeHtml(card.preview || card.name)}</span>`}
-              </div>
-              <span class="text-[10px] text-slate-300 font-medium truncate w-full text-center">${escapeHtml(card.name)}</span>
-            </button>
-          `;
+            ? 'background-image:linear-gradient(90deg,' + st.color + ',' + (st.gradTo || '#E84FE0') + ');-webkit-background-clip:text;background-clip:text;color:transparent;'
+            : 'color:' + (st.color || '#FFFFFF') + ';';
+          const previewHtml = useExactLibrary
+            ? exactLibrary.renderCardHtml(card)
+            : (card.previewHtml || '<span class="tp-flame text-center leading-tight whitespace-pre-line break-words" style="font-family:' + (st.fontFamily || 'Montserrat, sans-serif') + ';font-weight:' + (st.fontWeight || 800) + ';font-style:' + (st.italic ? 'italic' : 'normal') + ';font-size:13px;' + colorCss + '">' + escapeHtml(card.preview || card.name) + '</span>');
+          return '<button type="button" data-apply-tpl="' + escapeHtml(card.id) + '" class="flex flex-col items-center gap-1 group text-left">' +
+            '<div class="w-full aspect-[4/3] rounded-xl bg-[#07080B] border-2 ' + (isActive ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30') + ' relative flex items-center justify-center p-1.5 overflow-hidden transition">' +
+              (isActive ? '<span class="absolute top-1 left-1 w-4 h-4 rounded-full bg-[#FF9F1C] text-[#07090F] text-[10px] font-black flex items-center justify-center">✓</span>' : '') +
+              previewHtml +
+            '</div><span class="text-[10px] text-slate-300 font-medium truncate w-full text-center">' + escapeHtml(card.name) + '</span></button>';
         }).join('');
 
         grid.querySelectorAll('[data-apply-tpl]').forEach(btn => {
           btn.addEventListener('click', () => {
-            const all = [...EXACT_MATCH_CARDS, ...state.customTemplates];
-            const card = all.find(x => x.id === btn.getAttribute('data-apply-tpl'));
-            const selCue = getSelectedCaption();
-            if (!selCue) { showToast('Add or select a caption first'); return; }
-            if (card) {
-              pushUndo();
-              Object.assign(selCue, JSON.parse(JSON.stringify(card.style)), { tplId: card.id });
-              renderStageCaptions(true);
-              renderTimeline();
-              renderTemplateCards();
-              syncStyleControls();
-              showToast(`Applied "${card.name}"`);
+            const cardId = btn.getAttribute('data-apply-tpl');
+            const all = useExactLibrary ? exactLibrary.getAll() : [...EXACT_MATCH_CARDS, ...state.customTemplates];
+            const card = all.find(x => x.id === cardId);
+            const selectedCaption = getSelectedCaption();
+            if (!selectedCaption) { showToast('Add or select a caption first'); return; }
+            if (!card) return;
+
+            pushUndo();
+            if (useExactLibrary && exactLibrary.getById(card.id)) {
+              selectedCaption.tplId = card.id;
+              selectedCaption.templateId = card.id;
+              selectedCaption.templateScale = selectedCaption.templateScale || 100;
+              delete selectedCaption.templateLines;
+              delete selectedCaption.exactTemplateLines;
+            } else {
+              Object.assign(selectedCaption, JSON.parse(JSON.stringify(card.style || {})), { tplId: card.id });
             }
+
+            renderStageCaptions(true);
+            renderTimeline();
+            renderTemplateCards();
+            syncStyleControls();
+            saveStorage();
+            showToast('Applied "' + card.name + '"');
           });
         });
       }
-
       function setStyleSubTab(sub) {
         state.activeStyleTab = sub;
         ['text', 'font', 'stroke', 'shadow', 'glow', 'bg'].forEach(s => {
@@ -2568,7 +2600,7 @@
         }
 
         const startWall = performance.now();
-        const drawLoop = () => {
+        const drawLoop = async () => {
           const t = vid.src ? vid.currentTime : ((performance.now() - startWall) / 1000);
           const p = Math.min(100, Math.round((t / totalDur) * 100));
           bar.style.width = p + '%';
@@ -2590,17 +2622,32 @@
           }
 
           const active = proj.captions.filter(c => t >= c.start && t <= c.end);
-          active.forEach(c => renderCaptionCueToCanvas(ctx, c, t, w, h));
+
+          for (const c of active) {
+            let drewExactTemplate = false;
+            const exactLibrary = window.GanaExactTemplateLibrary;
+            if (exactLibrary && exactLibrary.has(c)) {
+              try {
+                drewExactTemplate = await exactLibrary.drawToCanvas(
+                  ctx, c, t, w, h,
+                  { scriptMode: proj.scriptMode || state.lang }
+                );
+              } catch (error) {
+                console.warn('[Gana] Exact-template canvas render failed; using standard caption fallback.', error);
+              }
+            }
+            if (!drewExactTemplate) renderCaptionCueToCanvas(ctx, c, t, w, h);
+          }
 
           const finished = vid.src ? (vid.ended || t >= totalDur - 0.04) : (t >= totalDur);
           if (!finished) {
-            requestAnimationFrame(drawLoop);
+            requestAnimationFrame(() => { drawLoop().catch(error => { console.error('[Gana] Video render failed:', error); showToast('Video render failed. Check the console for details.'); if (recorder.state !== 'inactive') recorder.stop(); }); });
           } else {
             if (vid.src) vid.pause();
             recorder.stop();
           }
         };
-        requestAnimationFrame(drawLoop);
+        requestAnimationFrame(() => { drawLoop().catch(error => { console.error('[Gana] Video render failed:', error); showToast('Video render failed. Check the console for details.'); if (recorder.state !== 'inactive') recorder.stop(); }); });
         await done;
         proj.exported = true;
         proj.updated = nowStamp();
