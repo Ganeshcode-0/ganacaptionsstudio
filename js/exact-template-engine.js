@@ -572,9 +572,12 @@ const TEMPLATES = [
 
   function applyTimelinePhase(element, elapsedSeconds) {
     element.querySelectorAll('*').forEach(child => {
-      const animationName = getComputedStyle(child).animationName;
-      if (!animationName || animationName === 'none') return;
-      const delayText = getComputedStyle(child).animationDelay || '0s';
+      const classNames = child.classList ? Array.from(child.classList) : [];
+      const hasNativeTemplateMotion = classNames.some(name =>
+        name.startsWith('k-') || name.startsWith('dm-') || name === 'sparkle-star'
+      );
+      if (!hasNativeTemplateMotion) return;
+      const delayText = child.style.animationDelay || '0s';
       const parsed = delayText.split(',')[0].trim();
       const match = parsed.match(/^(-?[\d.]+)(ms|s)$/);
       const baseDelay = match ? Number(match[1]) * (match[2] === 'ms' ? 0.001 : 1) : 0;
