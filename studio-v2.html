@@ -16,6 +16,8 @@
   <script src="js/animation-engine.js"></script>
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
+  <script src="js/exact-template-engine.js"></script>
+  <script src="js/pro-templates.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Anton&family=Bebas+Neue&family=Bodoni+Moda:wght@700&family=Bowlby+One+SC&family=Caveat:wght@500;700&family=Cookie&family=Cormorant+Garamond:wght@700&family=DM+Sans:wght@500;700&family=DM+Serif+Display:ital@0;1&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter+Tight:wght@400;600;700;800&family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600&family=JetBrains+Mono:wght@600;700&family=League+Spartan:wght@700&family=Lora:wght@500&family=Manrope:wght@500&family=Michroma&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500;1,800&family=Noto+Sans+Telugu:wght@400;500;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,400;1,500;1,600;1,700&family=Poppins:ital,wght@0,600;0,700;0,800;1,700&family=Rajdhani:wght@600&family=Sora:wght@700&family=Space+Grotesk:wght@600;700&family=Syne:wght@800&display=swap" rel="stylesheet" />
@@ -627,13 +629,21 @@
           </div>
 
           <!-- TAB 2: VISUAL TEMPLATE GALLERY GRID -->
-          <div id="tabTemplates" class="hidden space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5 overflow-x-auto text-xs font-semibold">
-                <button type="button" data-tcat="exact" class="tcat-btn px-2.5 py-1 rounded-full bg-[#FF9F1C] text-[#07090F]">Kinetic Exact</button>
-                <button type="button" data-tcat="custom" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300">My Custom</button>
-              </div>
-              <button id="btnSaveCustomTemplate" type="button" class="px-2.5 py-1 rounded-lg bg-[#00E5B8]/15 text-[#00E5B8] border border-[#00E5B8]/30 text-[11px] font-bold shrink-0">+ Save Custom</button>
+          <div id="tabTemplates" class="hidden space-y-2.5">
+            <div class="flex items-center gap-1.5">
+              <input id="templateSearchInput" type="search" placeholder="Search 60+ templates (e.g. Real Estate, Aura, Tokyo)..." class="flex-1 bg-[#0B0E16] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#00E5B8]" />
+              <button id="btnApplyTemplateAll" type="button" title="Apply active template style to every caption" class="px-2.5 py-1.5 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/35 text-[11px] font-bold shrink-0 hover:bg-[#FF9F1C]/25">Apply All</button>
+              <button id="btnSaveCustomTemplate" type="button" class="px-2.5 py-1.5 rounded-lg bg-[#00E5B8]/15 text-[#00E5B8] border border-[#00E5B8]/30 text-[11px] font-bold shrink-0">+ Save</button>
+            </div>
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] font-semibold">
+              <button type="button" data-tcat="all" class="tcat-btn px-2.5 py-1 rounded-full bg-[#FF9F1C] text-[#07090F] whitespace-nowrap">All Templates</button>
+              <button type="button" data-tcat="pro" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Pro Creator</button>
+              <button type="button" data-tcat="creators" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Creators</button>
+              <button type="button" data-tcat="glow" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Glow</button>
+              <button type="button" data-tcat="minimal" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Minimal</button>
+              <button type="button" data-tcat="editorial" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Editorial</button>
+              <button type="button" data-tcat="exact" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">16 Exact Clip</button>
+              <button type="button" data-tcat="custom" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">My Custom</button>
             </div>
 
             <div id="templateCardGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
@@ -986,7 +996,8 @@
         activeAnimCat: 'priority',
         activeFontCat: 'top15',
         activePaletteFamily: 'Champagne & Metallic',
-        activeTplCat: 'exact',
+        activeTplCat: 'all',
+        templateSearchQuery: '',
         selectedId: null,
         undoStack: [],
         redoStack: [],
@@ -1597,7 +1608,22 @@
         const activeCues = getCaptions().filter(c => state.currentTime >= c.start && state.currentTime <= c.end);
         layer.innerHTML = '';
 
+
+        const activeProject = getActiveProject();
+        const frameEl = document.getElementById('videoFrame');
+        const frameHeight = Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 390;
         activeCues.forEach(c => {
+          const exactLibrary = window.GanaExactTemplateLibrary;
+          const exactElement = exactLibrary && exactLibrary.createSceneElement(c, {
+            currentTime: state.currentTime,
+            frameHeight,
+            scriptMode: activeProject?.scriptMode || state.lang
+          });
+          if (exactElement) {
+            layer.appendChild(exactElement);
+            return;
+          }
+
           const el = document.createElement('div');
           el.textContent = c.text;
           el.style.cssText = buildCaptionStyleString(c, replayAnim);
@@ -1610,8 +1636,8 @@
               const f = window.GanaAnimationEngine.evaluateFrame(c.animIn, p, animObj.props);
               return {
                 opacity: f.opacity,
-                transform: `translate(-50%, -50%) translate3d(${f.tx}px, ${f.ty}px, 0) scale(${f.scale}) rotate(${f.rotateDeg}deg)`,
-                filter: f.blurPx > 0.1 ? `blur(${f.blurPx}px)` : 'none',
+                transform: 'translate(-50%, -50%) translate3d(' + f.tx + 'px, ' + f.ty + 'px, 0) scale(' + f.scale + ') rotate(' + f.rotateDeg + 'deg)',
+                filter: f.blurPx > 0.1 ? 'blur(' + f.blurPx + 'px)' : 'none',
                 clipPath: f.clipPath || 'inset(0 0 0 0)'
               };
             });
@@ -1849,25 +1875,58 @@
         });
       }
 
+      function getAllBuiltInTemplates() {
+        const exactList = window.GanaExactTemplateLibrary ? window.GanaExactTemplateLibrary.getAll() : EXACT_MATCH_CARDS;
+        const proList = Array.isArray(window.GANA_PRO_TEMPLATES) ? window.GANA_PRO_TEMPLATES : [];
+        return [...exactList, ...proList];
+      }
+
       function renderTemplateCards() {
         const grid = document.getElementById('templateCardGrid');
         const sel = getSelectedCaption();
-        const cards = state.activeTplCat === 'exact' ? EXACT_MATCH_CARDS : state.customTemplates;
+        const exactLibrary = window.GanaExactTemplateLibrary;
+        const exactList = exactLibrary ? exactLibrary.getAll() : EXACT_MATCH_CARDS;
+        const builtIn = getAllBuiltInTemplates();
+        const query = String(state.templateSearchQuery || '').trim().toLowerCase();
+
+        let cards;
+        if (state.activeTplCat === 'custom') {
+          cards = state.customTemplates;
+        } else if (state.activeTplCat === 'exact') {
+          cards = exactList;
+        } else if (state.activeTplCat === 'all') {
+          cards = [...builtIn, ...state.customTemplates];
+        } else {
+          cards = builtIn.filter(c => c.category === state.activeTplCat || c.tier === state.activeTplCat);
+        }
+        if (query) {
+          cards = cards.filter(c => String(c.name || '').toLowerCase().includes(query) || String(c.category || '').toLowerCase().includes(query));
+        }
+
         if (!cards.length) {
-          grid.innerHTML = `<div class="col-span-3 p-5 text-center rounded-xl bg-[#0B0E16] border border-dashed border-white/15 text-xs text-slate-400">No custom templates yet. Style any caption and tap <strong>+ Save Custom</strong>.</div>`;
+          grid.innerHTML = `<div class="col-span-3 p-5 text-center rounded-xl bg-[#0B0E16] border border-dashed border-white/15 text-xs text-slate-400">${state.activeTplCat === 'custom' ? 'No custom templates yet. Style any caption and tap <strong>+ Save</strong>.' : 'No matching templates found.'}</div>`;
           return;
         }
+
         grid.innerHTML = cards.map(card => {
-          const st = card.style;
-          const isActive = sel && sel.tplId === card.id;
+          const st = card.style || {};
+          const isActive = sel && (sel.tplId === card.id || sel.templateId === card.id);
           const colorCss = st.gradient
             ? `background-image:linear-gradient(90deg,${st.color},${st.gradTo || '#E84FE0'});-webkit-background-clip:text;background-clip:text;color:transparent;`
-            : `color:${st.color};`;
+            : `color:${st.color || '#FFFFFF'};`;
+          const isExactCard = Boolean(exactLibrary && exactLibrary.getById(card.id));
+          const previewHtml = isExactCard
+            ? exactLibrary.renderCardHtml(card)
+            : (card.previewHtml ? card.previewHtml : `<span class="tp-flame text-center leading-tight whitespace-pre-line break-words" style="font-family:${st.fontFamily || 'Montserrat, sans-serif'};font-weight:${st.fontWeight || 800};font-style:${st.italic ? 'italic' : 'normal'};font-size:13px;${colorCss}">${escapeHtml(card.preview || card.name)}</span>`);
+          const badgeHtml = card.badge
+            ? `<span class="absolute top-1 right-1 px-1.5 py-0.5 rounded text-[8px] font-black ${card.tier === 'pro' ? 'bg-[#00E5B8]/20 text-[#00E5B8] border border-[#00E5B8]/40' : 'bg-white/10 text-slate-200'}">${escapeHtml(card.badge)}</span>`
+            : '';
           return `
-            <button type="button" data-apply-tpl="${card.id}" class="flex flex-col items-center gap-1 group text-left">
+            <button type="button" data-apply-tpl="${escapeHtml(card.id)}" class="flex flex-col items-center gap-1 group text-left">
               <div class="w-full aspect-[4/3] rounded-xl bg-[#07080B] border-2 ${isActive ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30'} relative flex items-center justify-center p-1.5 overflow-hidden transition">
                 ${isActive ? '<span class="absolute top-1 left-1 w-4 h-4 rounded-full bg-[#FF9F1C] text-[#07090F] text-[10px] font-black flex items-center justify-center">✓</span>' : ''}
-                ${card.previewHtml ? card.previewHtml : `<span class="tp-flame text-center leading-tight whitespace-pre-line break-words" style="font-family:${st.fontFamily};font-weight:${st.fontWeight};font-style:${st.italic ? 'italic' : 'normal'};font-size:13px;${colorCss}">${escapeHtml(card.preview || card.name)}</span>`}
+                ${badgeHtml}
+                ${previewHtml}
               </div>
               <span class="text-[10px] text-slate-300 font-medium truncate w-full text-center">${escapeHtml(card.name)}</span>
             </button>
@@ -1876,23 +1935,35 @@
 
         grid.querySelectorAll('[data-apply-tpl]').forEach(btn => {
           btn.addEventListener('click', () => {
-            const all = [...EXACT_MATCH_CARDS, ...state.customTemplates];
-            const card = all.find(x => x.id === btn.getAttribute('data-apply-tpl'));
-            const selCue = getSelectedCaption();
-            if (!selCue) { showToast('Add or select a caption first'); return; }
-            if (card) {
-              pushUndo();
-              Object.assign(selCue, JSON.parse(JSON.stringify(card.style)), { tplId: card.id });
-              renderStageCaptions(true);
-              renderTimeline();
-              renderTemplateCards();
-              syncStyleControls();
-              showToast(`Applied "${card.name}"`);
+            const cardId = btn.getAttribute('data-apply-tpl');
+            const all = [...builtIn, ...state.customTemplates];
+            const card = all.find(x => x.id === cardId);
+            const selectedCaption = getSelectedCaption();
+            if (!selectedCaption) { showToast('Add or select a caption first'); return; }
+            if (!card) return;
+
+            pushUndo();
+            if (exactLibrary && exactLibrary.getById(card.id)) {
+              selectedCaption.tplId = card.id;
+              selectedCaption.templateId = card.id;
+              selectedCaption.templateScale = selectedCaption.templateScale || 100;
+              delete selectedCaption.templateLines;
+              delete selectedCaption.exactTemplateLines;
+            } else {
+              Object.assign(selectedCaption, JSON.parse(JSON.stringify(card.style || {})), { tplId: card.id });
+              delete selectedCaption.templateId;
+              delete selectedCaption.exactTemplateLines;
             }
+
+            renderStageCaptions(true);
+            renderTimeline();
+            renderTemplateCards();
+            syncStyleControls();
+            saveStorage();
+            showToast('Applied "' + card.name + '"');
           });
         });
       }
-
       function setStyleSubTab(sub) {
         state.activeStyleTab = sub;
         ['text', 'font', 'stroke', 'shadow', 'glow', 'bg'].forEach(s => {
@@ -2542,10 +2613,16 @@
         const stream = canvas.captureStream(30);
         const recorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' });
         const chunks = [];
+        let renderError = null;
         recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
 
         const done = new Promise((resolve) => {
           recorder.onstop = () => {
+            if (renderError) {
+              showToast('Video export stopped because an exact template could not be rendered. No inaccurate fallback video was saved.');
+              resolve();
+              return;
+            }
             const blob = new Blob(chunks, { type: 'video/webm' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -2568,7 +2645,7 @@
         }
 
         const startWall = performance.now();
-        const drawLoop = () => {
+        const drawLoop = async () => {
           const t = vid.src ? vid.currentTime : ((performance.now() - startWall) / 1000);
           const p = Math.min(100, Math.round((t / totalDur) * 100));
           bar.style.width = p + '%';
@@ -2590,18 +2667,41 @@
           }
 
           const active = proj.captions.filter(c => t >= c.start && t <= c.end);
-          active.forEach(c => renderCaptionCueToCanvas(ctx, c, t, w, h));
+
+          for (const c of active) {
+            const exactLibrary = window.GanaExactTemplateLibrary;
+            if (exactLibrary && exactLibrary.has(c)) {
+              try {
+                const drewExactTemplate = await exactLibrary.drawToCanvas(
+                  ctx, c, t, w, h,
+                  { scriptMode: proj.scriptMode || state.lang }
+                );
+                if (!drewExactTemplate) throw new Error('Exact template renderer returned no frame for ' + (c.tplId || c.templateId));
+              } catch (error) {
+                renderError = error;
+                console.error('[Gana] Exact-template canvas render failed; export cancelled.', error);
+                recorder.stop();
+                return;
+              }
+            } else {
+              renderCaptionCueToCanvas(ctx, c, t, w, h);
+            }
+          }
 
           const finished = vid.src ? (vid.ended || t >= totalDur - 0.04) : (t >= totalDur);
           if (!finished) {
-            requestAnimationFrame(drawLoop);
+            requestAnimationFrame(() => { drawLoop().catch(error => { renderError = error; console.error('[Gana] Video render failed:', error); if (recorder.state !== 'inactive') recorder.stop(); }); });
           } else {
             if (vid.src) vid.pause();
             recorder.stop();
           }
         };
-        requestAnimationFrame(drawLoop);
+        requestAnimationFrame(() => { drawLoop().catch(error => { renderError = error; console.error('[Gana] Video render failed:', error); if (recorder.state !== 'inactive') recorder.stop(); }); });
         await done;
+        if (renderError) {
+          progressWrap.classList.add('hidden');
+          return;
+        }
         proj.exported = true;
         proj.updated = nowStamp();
         saveStorage();
@@ -2819,12 +2919,32 @@
       });
 
       // Templates
+      document.getElementById('templateSearchInput')?.addEventListener('input', (e) => {
+        state.templateSearchQuery = e.target.value || '';
+        renderTemplateCards();
+      });
+      document.getElementById('btnApplyTemplateAll')?.addEventListener('click', () => {
+        const list = getCaptions();
+        if (!list.length) { showToast('No captions to style'); return; }
+        const sel = getSelectedCaption() || list[0];
+        const all = [...getAllBuiltInTemplates(), ...state.customTemplates];
+        const card = all.find(x => x.id === sel?.tplId) || all[0];
+        if (!card) return;
+        pushUndo();
+        list.forEach(c => Object.assign(c, JSON.parse(JSON.stringify(card.style)), { tplId: card.id }));
+        saveStorage();
+        renderStageCaptions(true);
+        renderTimeline();
+        renderTemplateCards();
+        syncStyleControls();
+        showToast(`Applied "${card.name}" to all ${list.length} captions`);
+      });
       document.querySelectorAll('.tcat-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           state.activeTplCat = btn.getAttribute('data-tcat');
           document.querySelectorAll('.tcat-btn').forEach(b => {
             const active = b.getAttribute('data-tcat') === state.activeTplCat;
-            b.className = 'tcat-btn px-2.5 py-1 rounded-full ' + (active ? 'bg-[#FF9F1C] text-[#07090F]' : 'bg-white/5 text-slate-300');
+            b.className = 'tcat-btn px-2.5 py-1 rounded-full whitespace-nowrap ' + (active ? 'bg-[#FF9F1C] text-[#07090F]' : 'bg-white/5 text-slate-300');
           });
           renderTemplateCards();
         });

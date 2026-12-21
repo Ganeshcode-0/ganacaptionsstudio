@@ -13,6 +13,7 @@ const {
   applyManifestToProject,
   StudioDriveSyncController
 } = require('../../js/studio-drive-sync');
+const { GANA_PRO_TEMPLATES } = require('../../js/pro-templates');
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
@@ -198,4 +199,16 @@ test('StudioDriveSyncController: full manifest round-trip, v1 migration, autosav
   assert.equal(reopened.videoObjectUrl, 'blob:recreated');
   const del = await ctrl.deleteProject(proj);
   assert.equal(del.trashed, true);
+});
+
+test('GANA_PRO_TEMPLATES provides all 45 Creator & Pro templates and studio-v2.html loads them', () => {
+  assert.equal(GANA_PRO_TEMPLATES.length, 45);
+  const names = GANA_PRO_TEMPLATES.map(t => t.name);
+  for (const required of ['Real Estate', 'Flashy', 'Attention', 'Portugal', 'Devin Jatho 2.0', 'Aura Glow', 'Real Shamani', 'Business', 'Tokyo', 'Ink Card', 'Focus', 'After Edit', 'Gamer', 'Ripple', 'Skyline']) {
+    assert.ok(names.includes(required), `Missing template ${required}`);
+  }
+  const studioHtml = fs.readFileSync(path.join(REPO_ROOT, 'studio-v2.html'), 'utf8');
+  assert.ok(studioHtml.includes('js/pro-templates.js'));
+  assert.ok(studioHtml.includes('id="templateSearchInput"'));
+  assert.ok(studioHtml.includes('id="btnApplyTemplateAll"'));
 });
