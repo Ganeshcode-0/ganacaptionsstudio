@@ -112,15 +112,15 @@ test('standalone library and Studio renderer use the same 16 template IDs', () =
   const start = libraryHtml.indexOf('const TEMPLATES = [');
   const end = libraryHtml.indexOf('let activeId', start);
   assert.ok(start >= 0 && end > start);
-  const libraryIds = [...libraryHtml.slice(start, end).matchAll(/\\bid:\\s*'([^']+)'/g)].map(match => match[1]);
+  const libraryIds = [...libraryHtml.slice(start, end).matchAll(/\bid:\s*'([^']+)'/g)].map(match => match[1]);
   assert.deepEqual(libraryIds, EXPECTED_TEMPLATE_IDS);
 });
 
 test('Studio V2 uses the exact renderer for preview, selection and final video export', () => {
   const studioHtml = fs.readFileSync(path.join(repoRoot, 'studio-v2.html'), 'utf8');
-  assert.match(studioHtml, /src="js\\/exact-template-engine\\.js"/);
-  assert.match(studioHtml, /exactLibrary\\.getAll\\(\\)/);
-  assert.match(studioHtml, /exactLibrary\\.createSceneElement\\(c/);
-  assert.match(studioHtml, /await exactLibrary\\.drawToCanvas\\(/);
+  assert.match(studioHtml, /src="js\/exact-template-engine\.js"/);
+  assert.match(studioHtml, /exactLibrary\.getAll\(\)/);
+  assert.match(studioHtml, /exactLibrary\.createSceneElement\(c/);
+  assert.match(studioHtml, /await exactLibrary\.drawToCanvas\(/);
   assert.match(studioHtml, /No inaccurate fallback video was saved/);
 });

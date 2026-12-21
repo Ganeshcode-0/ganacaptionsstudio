@@ -1,7 +1,7 @@
 /* Gana Captions Studio — exact 16-template renderer from the supplied master library. */
 (function (root) {
   'use strict';
-  const STAR_SVG = (size) => \`<svg width="\${size}" height="\${size}" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M12 0L14.4 9.6L24 12L14.4 14.4L12 24L9.6 14.4L0 12L9.6 9.6L12 0Z"/></svg>\`;
+  const STAR_SVG = (size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M12 0L14.4 9.6L24 12L14.4 14.4L12 24L9.6 14.4L0 12L9.6 9.6L12 0Z"/></svg>`;
   function esc(str) {
     return String(str == null ? '' : str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   }
@@ -609,7 +609,7 @@ const TEMPLATES = [
     wrapper.className = 'gana-exact-template-scene';
     wrapper.dataset.templateId = result.template.id;
     wrapper.dataset.captionId = String(caption.id || '');
-    wrapper.style.cssText = \`position:absolute;left:\${x}%;top:\${y}%;transform:translate(-50%,-50%) scale(\${(frameHeight / 390 * scale).toFixed(5)});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;pointer-events:none;--dur:\${result.template.baseDur || 2.6}s;overflow:visible;\`;
+    wrapper.style.cssText = `position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${(frameHeight / 390 * scale).toFixed(5)});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;pointer-events:none;--dur:${result.template.baseDur || 2.6}s;overflow:visible;`;
     wrapper.innerHTML = result.html;
     applyTimelinePhase(wrapper, elapsed);
     return wrapper;
@@ -632,10 +632,10 @@ const TEMPLATES = [
     const scale = safeNum(caption.templateScale || 100, 100, 35, 200) / 100;
     const transformScale = height / 390 * scale;
     const elapsed = Math.max(0, Number(time || 0) - Number(caption.start || 0));
-    const html = \`<div xmlns="http://www.w3.org/1999/xhtml" style="position:absolute;inset:0;width:\${width}px;height:\${height}px;overflow:hidden;background:transparent;"><div class="gana-exact-template-scene" style="position:absolute;left:\${x}%;top:\${y}%;transform:translate(-50%,-50%) scale(\${transformScale});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;--dur:\${result.template.baseDur || 2.6}s;overflow:visible;">\${result.html}</div></div>\`;
-    const fontCss = GOOGLE_FONT_URL ? \`@import url('\${GOOGLE_FONT_URL}');\` : '';
-    const phaseCss = \`.gana-exact-template-scene *{animation-delay:-\${elapsed.toFixed(4)}s!important;animation-iteration-count:1!important;animation-fill-mode:both!important}\`;
-    return \`<svg xmlns="http://www.w3.org/2000/svg" width="\${width}" height="\${height}" viewBox="0 0 \${width} \${height}"><foreignObject x="0" y="0" width="\${width}" height="\${height}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:\${width}px;height:\${height}px;position:relative;overflow:hidden;"><style><![CDATA[\${fontCss}\${STYLE_TEXT}\${phaseCss}]]></style>\${html}</div></foreignObject></svg>\`;
+    const html = `<div xmlns="http://www.w3.org/1999/xhtml" style="position:absolute;inset:0;width:${width}px;height:${height}px;overflow:hidden;background:transparent;"><div class="gana-exact-template-scene" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${transformScale});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;--dur:${result.template.baseDur || 2.6}s;overflow:visible;">${result.html}</div></div>`;
+    const fontCss = GOOGLE_FONT_URL ? `@import url('${GOOGLE_FONT_URL}');` : '';
+    const phaseCss = `.gana-exact-template-scene *{animation-delay:-${elapsed.toFixed(4)}s!important;animation-iteration-count:1!important;animation-fill-mode:both!important}`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;position:relative;overflow:hidden;"><style><![CDATA[${fontCss}${STYLE_TEXT}${phaseCss}]]></style>${html}</div></foreignObject></svg>`;
   }
 
   async function drawToCanvas(ctx, caption, time, width, height, options) {
