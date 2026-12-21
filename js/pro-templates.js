@@ -37,13 +37,70 @@
 
   const GANA_PRO_TEMPLATES = [
     {
-      id: 'pro_real_estate',
+      id: 'real_estate',
       name: 'Real Estate',
-      category: 'pro',
+      category: 'depth',
+      badges: ['BETA', 'Premium'],
       tier: 'pro',
       badge: 'PRO',
-      previewHtml: `<div class="tp-3d flex flex-col items-center leading-[0.88]"><span style="font-family:'Inter',sans-serif;font-weight:500;font-size:10px;color:#FFFFFF;">your</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:14px;background:linear-gradient(90deg,#3B82F6,#22D3EE);-webkit-background-clip:text;color:transparent;">new home</span></div>`,
-      style: s({ color: '#3B82F6', gradient: true, gradTo: '#22D3EE', fontWeight: 900, fontSize: 44, y: 28, behindPerson: true, animIn: 'slide_up' })
+      position: { anchor: 'top-center', x: 50, y: 30 },
+      animation: { mode: 'smooth', preset: 'rise', scope: 'word', closeGap: true, speed: 60 },
+      effectsMode: 'light',
+      behindPerson: true,
+      layers: [
+        {
+          textSample: 'your dream',
+          fontFamily: 'Plus Jakarta Sans',
+          fontWeight: 500,
+          fontSize: 28,
+          italic: false,
+          uppercase: false,
+          underline: false,
+          color: '#FFFFFF',
+          gradient: null,
+          glow: { color: '#FFFFFF', blur: 18, intensity: 44 },
+          shadow: { color: 'rgba(0,0,0,0.65)', blur: 10, offsetX: 0, offsetY: 4 },
+          outline: null,
+          letterSpacing: 0,
+          lineHeight: 1.05,
+          opacity: 100,
+          animation: { preset: 'blur_in', mode: 'smooth', scope: 'word', speed: 60, delay: 0 }
+        },
+        {
+          textSample: 'newhome',
+          fontFamily: 'Montserrat',
+          fontWeight: 900,
+          fontSize: 52,
+          italic: false,
+          uppercase: false,
+          underline: false,
+          color: '#FF7A1A',
+          gradient: { from: '#FF9F1C', to: '#FF4D1A', angle: 90 },
+          glow: null,
+          shadow: { color: 'rgba(0,0,0,0.65)', blur: 10, offsetX: 0, offsetY: 4 },
+          outline: null,
+          letterSpacing: 0,
+          lineHeight: 1.05,
+          opacity: 100,
+          animation: { preset: 'flicker_in', mode: 'impact', scope: 'word', speed: 60, delay: 200 }
+        }
+      ],
+      previewHtml: `<div class="tp-3d flex flex-col items-center leading-[1.05]"><span style="font-family:'Plus Jakarta Sans',sans-serif;font-weight:500;font-size:10px;color:#FFFFFF;text-shadow:0 0 10px rgba(255,255,255,0.44),0 2px 6px rgba(0,0,0,0.65);">your dream</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:16px;background:linear-gradient(90deg,#FF9F1C,#FF4D1A);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.65));">newhome</span></div>`,
+      style: s({
+        color: '#FF9F1C',
+        gradient: true,
+        gradTo: '#FF4D1A',
+        fontFamily: "'Montserrat', sans-serif",
+        fontWeight: 900,
+        fontSize: 52,
+        y: 30,
+        behindPerson: true,
+        shadowOpacity: 65,
+        shadowBlur: 10,
+        shadowDist: 4,
+        animIn: 'slide_up',
+        animDur: 0.2
+      })
     },
     {
       id: 'tpl_flashy',
