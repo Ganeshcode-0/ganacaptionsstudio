@@ -86,7 +86,7 @@
           <div class="card p-4 space-y-2">
             <h3 class="text-sm font-bold text-white">Module Scope &amp; Holds</h3>
             <div class="text-xs text-slate-300 space-y-1.5">
-              <div class="flex justify-between"><span>Google Drive Primary Storage</span><span class="badge bg-emerald-500/15 text-emerald-300">Active</span></div>
+              <div class="flex justify-between"><span>Google Drive Primary Storage</span><span id="overviewDriveStorageBadge" class="badge bg-slate-500/20 text-slate-300">Checking…</span></div>
               <div class="flex justify-between"><span>Active Transcription Provider</span><span id="overviewProviderBadge" class="badge bg-[#00E5B8]/15 text-[#00E5B8]">groq</span></div>
               <div class="flex justify-between"><span>Coupon Management</span><span class="badge bg-slate-500/20 text-slate-300">Excluded</span></div>
               <div class="flex justify-between"><span>User Problem Reports</span><span class="badge bg-amber-500/15 text-amber-300">On Hold</span></div>
@@ -316,6 +316,28 @@
           if (name === 'overview') {
             const { overview } = await adminFetch('/api/admin/overview');
             const t = overview.totals || {};
+            const driveBadge = document.getElementById('overviewDriveStorageBadge');
+            try {
+              const driveResponse = await adminFetch('/api/admin/google-drive/status');
+              const drive = driveResponse.googleDrive || {};
+              const durable = Boolean(drive.durability?.durablePersistenceAvailable);
+              const state = !drive.configured
+                ? { label: 'Credentials missing', classes: 'bg-amber-500/15 text-amber-300' }
+                : !drive.connected
+                  ? { label: 'Not connected', classes: 'bg-amber-500/15 text-amber-300' }
+                  : durable
+                    ? { label: 'Connected · Durable', classes: 'bg-emerald-500/15 text-emerald-300' }
+                    : { label: 'Connected · Not durable', classes: 'bg-rose-500/15 text-rose-300' };
+              if (driveBadge) {
+                driveBadge.textContent = state.label;
+                driveBadge.className = `badge ${state.classes}`;
+              }
+            } catch (_) {
+              if (driveBadge) {
+                driveBadge.textContent = 'Status unavailable';
+                driveBadge.className = 'badge bg-slate-500/20 text-slate-300';
+              }
+            }
             document.getElementById('overviewProviderBadge').textContent = overview.activeTranscriptionProvider || 'groq';
             document.getElementById('overviewCards').innerHTML = [
               ['Tracked Users', t.trackedUsers ?? 0],
