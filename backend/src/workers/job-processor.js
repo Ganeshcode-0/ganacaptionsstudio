@@ -53,6 +53,10 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
       const provider = routingOptions
         ? null
         : providerRegistry.get(job.provider || job.payload.provider || 'gemini');
+      if (routingOptions) {
+        const selected = providerRegistry.selectForPlan(routingOptions);
+        selected.primary.requireConfigured();
+      }
       const language = job.payload.language || 'auto';
       const billedMinutes = Math.max(1, Math.ceil((Number(job.payload.durationSec) || 60) / 60));
       const debit = entitlementService
