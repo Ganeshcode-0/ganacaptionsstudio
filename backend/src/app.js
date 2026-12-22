@@ -738,15 +738,53 @@ function createBackendApp(deps = {}) {
       // Async Transcription & Translation Queue Routes
       if (pathname === '/api/transcription' && method === 'POST') {
         const body = validateTranscriptionRequest(await readJsonBody(req, { maxBytes: 64 * 1024 }));
-        providerRegistry.get(body.provider); // Validate provider before queueing
-        if (body.projectId) await projectRepo.getOwnedProject(user.id, body.projectId);
-        const key = req.headers['idempotency-key'] || `tx:${user.id}:${body.projectId || 'none'}:${body.provider}:${crypto.randomUUID()}`;
+        await projectRepo.getOwnedProject(user.id, body.projectId);
+
+        // This queued path requires an extracted-audio asset reachable by the
+        // server worker. In local-first/Drive-only mode, fail clearly instead
+        // of enqueueing a job that cannot read the browser-owned media.
+        if (!storage) {
+          return sendJson(res, 503, {
+            success: false,
+            error: {
+              code: 'ASYNC_MEDIA_STORAGE_UNAVAILABLE',
+              message: 'Background transcription requires server-accessible extracted audio storage. Use the direct transcription path while local-first storage is active.'
+            }
+          });
+        }
+        if (!body.mediaAssetId) {
+          throw new ValidationError('mediaAssetId is required for background transcription.');
+        }
+        const mediaAsset = await projectRepo.getOwnedMediaAsset(user.id, body.mediaAssetId);
+        if (mediaAsset.projectId !== body.projectId || mediaAsset.assetRole !== 'extracted_audio' || !mediaAsset.r2ObjectKey) {
+          throw new ValidationError('Background transcription requires an extracted_audio asset owned by this project.');
+        }
+
+        const plan = await entitlementService.store.getEffectivePlan(user.id);
+        const savedProviderSettings = await adminService.getProviderSettings();
+        const routingOptions = {
+          planCode: plan?.planCode || 'free',
+          requestedProvider: body.provider,
+          defaultProvider: ['groq', 'deepgram'].includes(savedProviderSettings.activeProvider)
+            ? savedProviderSettings.activeProvider
+            : 'groq',
+          fallbackEnabled: Boolean(savedProviderSettings.fallbackEnabled)
+        };
+        const { primary } = providerRegistry.selectForPlan(routingOptions);
+        primary.requireConfigured();
+
+        const key = req.headers['idempotency-key'] || `tx:${user.id}:${body.projectId}:${body.mediaAssetId}:${crypto.randomUUID()}`;
         const queued = await Promise.resolve(queue.enqueue({
           userId: user.id,
           projectId: body.projectId,
           jobType: 'transcription',
-          provider: body.provider,
-          payload: body,
+          provider: primary.name,
+          payload: {
+            ...body,
+            audioObjectKey: mediaAsset.r2ObjectKey,
+            durationSec: mediaAsset.durationSec || 60,
+            routingOptions
+          },
           idempotencyKey: key
         }));
         return sendJson(res, 202, { success: true, created: queued.created, job: queued.job });
@@ -754,10 +792,11 @@ function createBackendApp(deps = {}) {
 
       if (pathname === '/api/translation' && method === 'POST') {
         const body = validateTranslationRequest(await readJsonBody(req, { maxBytes: 256 * 1024 }));
-        const key = req.headers['idempotency-key'] || `tr:${user.id}:${crypto.randomUUID()}`;
+        await projectRepo.getOwnedProject(user.id, body.projectId);
+        const key = req.headers['idempotency-key'] || `tr:${user.id}:${body.projectId}:${crypto.randomUUID()}`;
         const queued = await Promise.resolve(queue.enqueue({
           userId: user.id,
-          projectId: null,
+          projectId: body.projectId,
           jobType: 'translation',
           provider: 'gemini',
           payload: body,
