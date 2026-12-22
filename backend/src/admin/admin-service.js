@@ -56,13 +56,13 @@ const DEFAULT_INTEGRATIONS = Object.freeze([
   {
     id: 'int-gdrive',
     serviceKey: 'google_drive',
-    displayName: 'Google Drive BYOS (drive.file)',
+    displayName: 'Central Owner Google Drive (drive.file)',
     category: 'storage',
-    purpose: 'User-owned primary storage for videos, manifests, captions, templates, and exports',
-    envVarNames: ['GOOGLE_CLIENT_ID'],
+    purpose: 'Owner-managed primary archive with isolated customer folders, project manifests, captions, templates, audio, and exports',
+    envVarNames: ['GOOGLE_DRIVE_CLIENT_ID', 'GOOGLE_DRIVE_CLIENT_SECRET', 'GOOGLE_DRIVE_REDIRECT_URI', 'GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY'],
     docsUrl: 'https://developers.google.com/drive/api/guides/about-sdk',
-    status: 'active',
-    notes: 'Resumable uploads and structured project folders'
+    status: 'planned',
+    notes: 'Central owner OAuth; activation requires verified owner connection and durable encrypted token storage. Per-user BYOS OAuth is not implemented.'
   },
   {
     id: 'int-cf-pages',
@@ -107,7 +107,7 @@ const DEFAULT_KNOWLEDGE_DOCS = Object.freeze([
     category: 'architecture',
     tags: ['storage', 'google-drive', 'supabase'],
     contentMd:
-      '1. User Google Drive (drive.file): Primary storage for source videos, project.json manifests, captions, audio, templates, and exports.\n' +
+      '1. Central owner-managed Google Drive (drive.file): Primary archive with Gana user-ID-isolated project folders. Per-user BYOS OAuth is not currently implemented.\n' +
       '2. Supabase PostgreSQL: Identity, Drive file ID references, subscriptions, usage ledger, audit logs, and Admin Control Center tables.\n' +
       '3. Browser Memory: Temporary recreated Object URLs only — never relied on for persistence.'
   },
@@ -218,10 +218,11 @@ class AdminService {
       }
     }
 
-    const planCounts = { free: 0, creator: 0, pro: 0, studio: 0 };
+    const planCounts = { free: 0, creator: 0, pro_creator: 0, studio: 0 };
     if (userPlans instanceof Map) {
       for (const sub of userPlans.values()) {
-        const code = sub.planCode || 'free';
+        const rawCode = String(sub.planCode || 'free').toLowerCase();
+        const code = rawCode === 'pro' ? 'pro_creator' : rawCode;
         planCounts[code] = (planCounts[code] || 0) + 1;
       }
     }
