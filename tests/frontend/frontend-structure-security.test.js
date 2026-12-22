@@ -23,6 +23,7 @@ test('index.html loads valid local assets and contains all required view/modal l
   const landingHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
   assert.ok(landingHtml.includes('id="btnStartCreating"'), 'New landing page missing Start Creating button');
   assert.ok(landingHtml.includes('/studio-v2'), 'New landing page missing /studio-v2 redirect');
+  assert.equal(/\\d+\\+[^<\\n]*Templates/i.test(landingHtml), false, 'Landing page must not publish unverified template totals');
   assert.ok(landingHtml.includes('js/auth.js'), 'New landing page missing auth.js');
   assert.equal(/(?:55|66)\+\s*(?:Creator\s+)?Templates/i.test(landingHtml), false,
     'Landing page must not publish unverified template-count claims');
