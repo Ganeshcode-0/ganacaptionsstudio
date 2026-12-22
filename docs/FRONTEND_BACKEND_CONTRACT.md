@@ -1,4 +1,6 @@
-# FRONTEND ↔ BACKEND INTEGRATION CONTRACT
+# Frontend ↔ Backend Integration Contract (Historical Draft)
+
+> **Historical snapshot — not the current source of truth.** This document was written against an earlier `master` / pre-SaaS prototype and contains old implementation findings and endpoint status. It predates the current Studio V2 auth gate, central owner Google Drive OAuth and current Render backend. Do not apply its old TODOs or configuration values as current instructions. Use the current source files and the root README plus the updated deployment/configuration guides.
 
 Matches the backend routes defined in `prep/backend-framework` (`backend/src/app.js` & `docs/API_REFERENCE.md`). Zero unverified endpoints or invented response shapes.
 
@@ -10,8 +12,8 @@ Static HTML/CSS/JS deployed on Cloudflare Pages cannot consume build-time Vite v
 2. Local loopback detection (`http://127.0.0.1:3000` / `http://localhost:3000`) -> API base `''` (same origin)
 3. Public non-secret values exposed ONLY:
    * `apiBaseUrl`: Render backend URL (or `''` same-origin locally)
-   * `supabaseUrl`: `https://bjclzgplwieezifzvhkl.supabase.co`
-   * `supabasePublishableKey`: `sb_publishable_8znqrcasHeHkaWr7YKdFKw_yNADuZdl`
+   * `supabaseUrl`: `https://dkehutmpxhriswpfxnvv.supabase.co`
+   * `supabasePublishableKey`: `[Use the current public publishable key from the active Supabase project; do not copy a key from this historical draft]`
    * **NEVER** `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, provider keys, R2 secret, or Razorpay secret.
 
 ## 2. Endpoint Contract Matrix
