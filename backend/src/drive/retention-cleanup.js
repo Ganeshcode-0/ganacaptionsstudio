@@ -207,7 +207,9 @@ class DriveRetentionService {
         }
         const rec = this.reservations[reservationId];
         if (!rec) return;
-        const finalBytes = actualBytes !== null ? Number(actualBytes) : Number(rec.bytes || 0);
+        const finalBytes = actualBytes !== undefined && actualBytes !== null
+          ? Number(actualBytes)
+          : Number(rec.bytes || 0);
         if (!Number.isFinite(finalBytes) || finalBytes < 0 || finalBytes > Number(rec.bytes || 0)) {
           throw new QuotaExceededError('Uploaded size does not match its reserved storage capacity.', {
             reservedBytes: Number(rec.bytes || 0),
