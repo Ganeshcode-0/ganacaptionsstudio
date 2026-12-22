@@ -155,17 +155,100 @@ class CentralDriveService {
   async _persistUploadSession(sess) {
     this.uploadSessions.set(sess.uploadSessionId, sess);
     if (this.stateStore && typeof this.stateStore.mutate === 'function') {
-      await this.stateStore.mutate((st) => ({
-        ...st,
-        uploadSessions: {
-          ...(st.uploadSessions || {}),
-          [sess.uploadSessionId]: sess
+      await this.stateStore.mutate((st) => {
+        const nextSessions = { ...(st.uploadSessions || {}) };
+        // Retain completed receipts briefly so a lost client response can be retried
+        // without uploading the same media again.
+        const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+        for (const [id, item] of Object.entries(nextSessions)) {
+          if (item?.status === 'completed' && item.finalizedAt && item.finalizedAt < cutoff) delete nextSessions[id];
         }
-      }));
+        nextSessions[sess.uploadSessionId] = sess;
+        return { ...st, uploadSessions: nextSessions };
+      });
     }
   }
 
+  async finalizeUploadSession(uploadSessionId) {
+    let sess = this.uploadSessions.get(uploadSessionId);
+    if (!sess && this.stateStore) {
+      const st = await this.stateStore.load();
+      sess = st?.uploadSessions?.[uploadSessionId] || null;
+    }
+    if (!sess) return { finalized: false, missing: true };
+    if (sess.status !== 'completed') {
+      throw new ValidationError('Cannot finalize an upload session before Drive verification completes.');
+    }
+    sess.finalizedAt = sess.finalizedAt || Date.now();
+    await this._persistUploadSession(sess);
+    this.activeHashers.delete(uploadSessionId);
+    return { finalized: true, uploadSessionId };
+  }
+
+  async _computeDriveFileChecksums(fileId) {
+    if (!fileId) throw new ValidationError('Drive file ID is required for checksum verification.');
+    const res = await this._driveFetch(
+      `${DRIVE_API}/files/${encodeURIComponent(fileId)}?alt=media`
+    );
+    const sha256 = crypto.createHash('sha256');
+    const md5 = crypto.createHash('md5');
+    let sizeBytes = 0;
+    if (res.body && typeof res.body[Symbol.asyncIterator] === 'function') {
+      for await (const part of res.body) {
+        const chunk = Buffer.from(part);
+        sizeBytes += chunk.length;
+        sha256.update(chunk);
+        md5.update(chunk);
+      }
+    } else {
+      const chunk = Buffer.from(await res.arrayBuffer());
+      sizeBytes = chunk.length;
+      sha256.update(chunk);
+      md5.update(chunk);
+    }
+    return { sha256: sha256.digest('hex'), md5: md5.digest('hex'), sizeBytes };
+  }
+
+  async _verifyCompletedUpload(sess, fileMeta, hasher = null, finalChunk = null) {
+    const reportedSize = fileMeta?.size === undefined ? null : Number(fileMeta.size);
+    let checksums = null;
+    if (hasher) {
+      if (finalChunk?.length) {
+        hasher.sha256.update(finalChunk);
+        hasher.md5.update(finalChunk);
+      }
+      checksums = {
+        sha256: hasher.sha256.digest('hex'),
+        md5: hasher.md5.digest('hex'),
+        sizeBytes: sess.expectedSizeBytes
+      };
+    } else if (sess.expectedChecksum || fileMeta?.md5Checksum) {
+      // Hash state lives in process memory. Re-read the completed Drive object after
+      // a backend restart; never silently skip full-file checksum verification.
+      checksums = await this._computeDriveFileChecksums(fileMeta?.id);
+    }
+
+    const actualSize = reportedSize === null ? (checksums?.sizeBytes ?? sess.expectedSizeBytes) : reportedSize;
+    if (actualSize !== sess.expectedSizeBytes || (checksums && checksums.sizeBytes !== sess.expectedSizeBytes)) {
+      throw new ValidationError(`Uploaded file size mismatch: expected ${sess.expectedSizeBytes}, got ${actualSize}.`);
+    }
+    if (sess.expectedChecksum) {
+      const expected = String(sess.expectedChecksum).toLowerCase();
+      const actual = sess.checksumAlgorithm === 'md5' ? checksums?.md5 : checksums?.sha256;
+      if (!actual || actual !== expected) {
+        throw new ValidationError(`Uploaded file ${sess.checksumAlgorithm === 'md5' ? 'MD5' : 'SHA-256'} checksum verification failed.`);
+      }
+    }
+    if (fileMeta?.md5Checksum && checksums?.md5 &&
+        String(fileMeta.md5Checksum).toLowerCase() !== checksums.md5) {
+      throw new ValidationError('Drive md5Checksum verification failed against uploaded stream.');
+    }
+    return checksums || { sha256: null, md5: fileMeta?.md5Checksum || null, sizeBytes: actualSize };
+  }
+
   async _removePersistedUploadSession(uploadSessionId) {
+    const sess = this.uploadSessions.get(uploadSessionId);
+    if (sess?.status === 'completed') return;
     this.uploadSessions.delete(uploadSessionId);
     this.activeHashers.delete(uploadSessionId);
     if (this.stateStore && typeof this.stateStore.mutate === 'function') {
@@ -602,6 +685,20 @@ class CentralDriveService {
 
   async queryUploadSessionStatus(customerId, projectId, uploadSessionId) {
     const sess = await this.getUploadSession(customerId, projectId, uploadSessionId);
+    if (sess.status === 'completed' && sess.completedFile) {
+      return {
+        uploadSessionId: sess.uploadSessionId,
+        assetId: sess.assetId,
+        uploadedBytes: sess.expectedSizeBytes,
+        expectedSizeBytes: sess.expectedSizeBytes,
+        status: 'completed',
+        completed: true,
+        quotaCommitted: Boolean(sess.finalizedAt),
+        file: sess.completedFile,
+        checksum: sess.verifiedChecksum || null
+      };
+    }
+
     const res = await this.fetchImpl(sess.driveSessionUrl, {
       method: 'PUT',
       headers: {
@@ -611,10 +708,9 @@ class CentralDriveService {
     });
     if (res.status === 308) {
       const range = res.headers.get('Range') || res.headers.get('range') || null;
-      if (range && /bytes=0-(\d+)/i.test(range)) {
-        sess.uploadedBytes = Number(RegExp.$1) + 1;
-        await this._persistUploadSession(sess);
-      }
+      const match = range && range.match(/^bytes=0-(\d+)$/i);
+      sess.uploadedBytes = match ? Number(match[1]) + 1 : 0;
+      await this._persistUploadSession(sess);
       return {
         uploadSessionId: sess.uploadSessionId,
         assetId: sess.assetId,
@@ -626,24 +722,45 @@ class CentralDriveService {
     }
     if (res.ok) {
       const fileMeta = await res.json().catch(() => ({}));
-      sess.uploadedBytes = sess.expectedSizeBytes;
-      sess.status = 'completed';
-      await this._removePersistedUploadSession(uploadSessionId);
-      return {
-        uploadSessionId: sess.uploadSessionId,
-        assetId: sess.assetId,
-        uploadedBytes: sess.expectedSizeBytes,
-        expectedSizeBytes: sess.expectedSizeBytes,
-        status: 'completed',
-        completed: true,
-        file: fileMeta
-      };
+      try {
+        const checksums = await this._verifyCompletedUpload(sess, fileMeta, null, null);
+        sess.uploadedBytes = sess.expectedSizeBytes;
+        sess.status = 'completed';
+        sess.completedFile = fileMeta;
+        sess.verifiedChecksum = checksums;
+        await this._persistUploadSession(sess);
+        return {
+          uploadSessionId: sess.uploadSessionId,
+          assetId: sess.assetId,
+          uploadedBytes: sess.expectedSizeBytes,
+          expectedSizeBytes: sess.expectedSizeBytes,
+          status: 'completed',
+          completed: true,
+          quotaCommitted: Boolean(sess.finalizedAt),
+          file: fileMeta,
+          checksum: checksums
+        };
+      } catch (err) {
+        sess.status = 'failed';
+        await this._persistUploadSession(sess);
+        throw err;
+      }
     }
     throw new ProviderError(`Unable to query Drive upload status (${res.status}).`, { provider: 'google-drive' });
   }
 
   async uploadChunkToOpaqueSession({ customerId, projectId, uploadSessionId, chunkBuffer, contentRange }) {
     const sess = await this.getUploadSession(customerId, projectId, uploadSessionId);
+    if (sess.status === 'completed' && sess.completedFile) {
+      return {
+        completed: true,
+        status: 200,
+        assetId: sess.assetId,
+        checksum: sess.verifiedChecksum || null,
+        file: sess.completedFile,
+        alreadyCompleted: true
+      };
+    }
     if (sess.status !== 'active') {
       throw new ValidationError(`Upload session is already ${sess.status}.`);
     }
@@ -678,15 +795,15 @@ class CentralDriveService {
     });
     const hasher = this.activeHashers.get(uploadSessionId) || null;
     if (res.status === 308) {
-      if (hasher) {
-        hasher.sha256.update(chunkBuffer);
-        hasher.md5.update(chunkBuffer);
-      }
       const range = res.headers.get('Range') || res.headers.get('range') || null;
-      if (range && /bytes=0-(\d+)/i.test(range)) {
-        sess.uploadedBytes = Number(RegExp.$1) + 1;
-      } else {
-        sess.uploadedBytes = rangeEnd + 1;
+      const match = range && range.match(/^bytes=0-(\d+)$/i);
+      // No Range header means Drive has not confirmed any bytes.
+      sess.uploadedBytes = match ? Number(match[1]) + 1 : 0;
+      const acceptedFromChunk = Math.max(0, Math.min(chunkBuffer.length, sess.uploadedBytes - rangeStart));
+      if (hasher && acceptedFromChunk > 0) {
+        const accepted = chunkBuffer.subarray(0, acceptedFromChunk);
+        hasher.sha256.update(accepted);
+        hasher.md5.update(accepted);
       }
       await this._persistUploadSession(sess);
       return {
@@ -705,60 +822,26 @@ class CentralDriveService {
     }
 
     const fileMeta = await res.json();
-    const actualSize = fileMeta?.size !== undefined ? Number(fileMeta.size) : sess.expectedSizeBytes;
-    if (actualSize !== sess.expectedSizeBytes) {
+    try {
+      const checksums = await this._verifyCompletedUpload(sess, fileMeta, hasher, chunkBuffer);
+      sess.status = 'completed';
+      sess.uploadedBytes = sess.expectedSizeBytes;
+      sess.completedFile = fileMeta;
+      sess.verifiedChecksum = checksums;
+      await this._persistUploadSession(sess);
+      this.lastSyncAt = new Date().toISOString();
+      return {
+        completed: true,
+        status: res.status,
+        assetId: sess.assetId,
+        checksum: checksums,
+        file: fileMeta
+      };
+    } catch (err) {
       sess.status = 'failed';
       await this._persistUploadSession(sess);
-      throw new ValidationError(`Uploaded file size mismatch: expected ${sess.expectedSizeBytes}, got ${actualSize}.`);
+      throw err;
     }
-
-    let serverSha256 = null;
-    let serverMd5 = null;
-    if (hasher) {
-      hasher.sha256.update(chunkBuffer);
-      hasher.md5.update(chunkBuffer);
-      serverSha256 = hasher.sha256.digest('hex');
-      serverMd5 = hasher.md5.digest('hex');
-    }
-
-    // Verify application SHA-256 (or MD5 if explicitly selected) against expectedChecksum
-    if (sess.expectedChecksum) {
-      if (sess.checksumAlgorithm === 'md5') {
-        const compareMd5 = fileMeta?.md5Checksum ? String(fileMeta.md5Checksum).toLowerCase() : serverMd5;
-        if (compareMd5 && compareMd5 !== sess.expectedChecksum) {
-          sess.status = 'failed';
-          await this._persistUploadSession(sess);
-          throw new ValidationError('Uploaded file MD5 checksum mismatch.');
-        }
-      } else if (serverSha256 && serverSha256 !== sess.expectedChecksum) {
-        sess.status = 'failed';
-        await this._persistUploadSession(sess);
-        throw new ValidationError('Uploaded file SHA-256 checksum mismatch.');
-      }
-    }
-
-    // Always verify Google's returned md5Checksum against server-computed MD5 when both exist
-    if (fileMeta?.md5Checksum && serverMd5 && String(fileMeta.md5Checksum).toLowerCase() !== serverMd5) {
-      sess.status = 'failed';
-      await this._persistUploadSession(sess);
-      throw new ValidationError('Drive md5Checksum verification failed against uploaded stream.');
-    }
-
-    sess.status = 'completed';
-    sess.uploadedBytes = sess.expectedSizeBytes;
-    await this._removePersistedUploadSession(uploadSessionId);
-    this.lastSyncAt = new Date().toISOString();
-    return {
-      completed: true,
-      status: res.status,
-      assetId: sess.assetId,
-      checksum: {
-        algorithm: sess.checksumAlgorithm || 'sha256',
-        value: serverSha256 || sess.expectedChecksum || null,
-        md5: fileMeta?.md5Checksum || serverMd5 || null
-      },
-      file: fileMeta
-    };
   }
 
   async verifyAndStreamOwnedFile(customerId, projectId, fileId, rangeHeader = null) {
