@@ -1,87 +1,46 @@
 # Gana Captions Studio — Database Migration & Schema Guide
 
-This guide details the PostgreSQL schema, Row Level Security (RLS) policies, and migration instructions for Supabase PostgreSQL 17.
+This guide applies to the active Supabase project only:
 
-## 1. Supabase Project Information
+- **Project ref:** `dkehutmpxhriswpfxnvv`
+- **Project URL:** `https://dkehutmpxhriswpfxnvv.supabase.co`
+- **Dashboard:** https://supabase.com/dashboard/project/dkehutmpxhriswpfxnvv
 
-- **Project Name**: Gana Captions Studio Backend
-- **Project Ref**: `bjclzgplwieezifzvhkl`
-- **Region**: Mumbai, India (`ap-south-1`)
-- **PostgreSQL Version**: 17
-- **Connection URI Format**:
-  ```
-  postgresql://postgres.bjclzgplwieezifzvhkl:[PASSWORD]@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require
-  ```
+Do not use the retired project ref `bjclzgplwieezifzvhkl`. Do not infer migration state from this repository or from an HTTP health response; verify the target database before applying SQL.
 
-> [!IMPORTANT]
-> **LIVE PROJECT STATUS: UNTOUCHED**
-> Migrations have been thoroughly verified locally and in automated test suites against DDL syntax, constraints, and RLS policies.
-> **No migrations have been applied to the live Supabase project (`bjclzgplwieezifzvhkl`).**
-> The live database remains in its initial clean state awaiting explicit owner approval before deployment.
+## Migration order
 
----
+The canonical SQL files are in `backend/database/migrations/`. Apply each up migration once, in numeric order:
 
-## 2. Migration Files Structure
+| Order | Up migration | Rollback file | Purpose |
+|---|---|---|---|
+| 1 | `001_initial_schema.sql` | `001_initial_schema.down.sql` | Core relational schema, indexes, constraints and relationships |
+| 2 | `002_rls_policies.sql` | `002_rls_policies.down.sql` | Row-level security and database access policies |
+| 3 | `003_supabase_auth_and_storage.sql` | `003_supabase_auth_and_storage.down.sql` | Auth profile integration and storage metadata/policies |
+| 4 | `004_drive_storage_and_admin_center.sql` | `004_drive_storage_and_admin_center.down.sql` | Google Drive project/media references, platform settings and admin control tables |
+| 5 | `005_atomic_usage_and_admin_rpcs.sql` | `005_atomic_usage_and_admin_rpcs.down.sql` | Idempotent usage-quota RPCs and admin indexes |
+| 6 | `006_plan_catalog_and_currencies.sql` | `006_plan_catalog_and_currencies.down.sql` | Current INR plan catalog, usage limits and multi-currency fields |
 
-All SQL migrations and their rollbacks are located in `backend/database/migrations/`:
+Then apply the seed file:
 
-| Up Migration | Down Rollback | Purpose |
-| :--- | :--- | :--- |
-| `001_initial_schema.sql` | `001_initial_schema.down.sql` | Creates all 19 core relational tables, indexes, check constraints, and foreign keys |
-| `002_rls_policies.sql` | `002_rls_policies.down.sql` | Enables RLS across all tables and applies granular user ownership and service_role policies |
-| `003_supabase_auth_and_storage.sql` | `003_supabase_auth_and_storage.down.sql` | Creates auto-profile triggers (`auth.users -> profiles`) and storage buckets/policies |
-| `seeds/001_default_plans_and_templates.sql` | — | Seeds default plans (`free`, `creator`, `pro`) and 6 built-in caption templates |
+`backend/database/seeds/001_default_plans_and_templates.sql`
 
----
+The migrations are additive where designed, but that is not a guarantee that blindly rerunning every script is safe. Check the current schema and migration history first.
 
-## 3. Relational Tables Overview (19 Tables)
+## Safe application procedure
 
-1. **`profiles`**: User metadata mirrored from Supabase Auth (`id`, `email`, `role`, `tier`).
-2. **`templates`**: Canonical caption styling templates.
-3. **`brand_kits`**: Custom user branding presets (colors, logos, font families).
-4. **`projects`**: Top-level video editing project records.
-5. **`media_assets`**: Tracks source videos, extracted audio WAVs, and render outputs.
-6. **`captions`**: Versioned subtitle cues and word timing JSON blobs.
-7. **`project_versions`**: Historical snapshots for undo/redo and project rollback.
-8. **`ai_jobs`**: PostgreSQL-backed job queue for async transcription and translation.
-9. **`export_jobs`**: Job queue for server-side video rendering.
-10. **`notifications`**: In-app notifications for completed jobs or quota alerts.
-11. **`subscription_plans`**: Plan definitions and limits.
-12. **`customer_subscriptions`**: Active customer subscription records.
-13. **`payment_orders`**: Pre-payment order records.
-14. **`payment_transactions`**: Verified payment transaction records.
-15. **`refund_records`**: Refund tracking.
-16. **`webhook_event_inbox`**: Idempotent inbox preventing duplicate webhook events.
-17. **`usage_ledger`**: Immutable audit ledger of AI minutes and exports consumed.
-18. **`monthly_usage_counters`**: Fast aggregation counters for billing periods.
-19. **`audit_logs`**: Administrative and security event audit logs.
+1. Open the active project dashboard linked above and confirm the project ref is `dkehutmpxhriswpfxnvv`.
+2. Take or verify a current database backup before changing the schema.
+3. Inspect the existing schema and migration history. Identify which numbered migrations have already been applied.
+4. Apply only the missing up migrations in order, using the Supabase SQL Editor or the repository's approved migration workflow.
+5. Apply the seed script only after the schema migrations complete successfully.
+6. Verify expected tables, functions, policies, plan rows and the `platform_settings` records used by the admin and Drive services.
+7. Test the application with a non-owner account and verify that RLS prevents cross-user reads and writes.
 
----
+Never run the `.down.sql` files as part of normal setup. They are rollback scripts and can remove schema objects or data. Plan a rollback separately and take a backup first.
 
-## 4. How to Apply Migrations (When Ready for Deployment)
+## Current application dependencies
 
-### Option A: Supabase Dashboard SQL Editor
-1. Log in to [Supabase Dashboard](https://supabase.com/dashboard/project/bjclzgplwieezifzvhkl).
-2. Navigate to the **SQL Editor** in the left sidebar.
-3. Copy and run the contents of `001_initial_schema.sql`.
-4. Copy and run the contents of `002_rls_policies.sql`.
-5. Copy and run the contents of `003_supabase_auth_and_storage.sql`.
-6. Copy and run `backend/database/seeds/001_default_plans_and_templates.sql`.
+The deployed backend expects a PostgreSQL connection through `DATABASE_URL`, the active Supabase URL and public key, and server-side Supabase credentials. The central Google Drive token vault stores an encrypted token envelope in PostgreSQL when the database is configured. Migration 004 must therefore be applied before expecting Drive token persistence to work.
 
-### Option B: Supabase CLI (Local Development)
-```bash
-# Link local CLI to Supabase project
-supabase link --project-ref bjclzgplwieezifzvhkl
-
-# Apply migrations
-supabase db push
-```
-
----
-
-## 5. Rollback Procedures
-
-If you ever need to reset or rollback the schema, execute the corresponding `.down.sql` files in exact reverse order:
-1. `003_supabase_auth_and_storage.down.sql`
-2. `002_rls_policies.down.sql`
-3. `001_initial_schema.down.sql`
+Migration files and passing mocked/integration tests do **not** prove that the live Supabase database has been migrated. The live schema state must be checked in the dashboard before enabling production storage or billing.
