@@ -26,8 +26,8 @@ const RESERVATION_TTL_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_RETENTION_POLICY = Object.freeze({
   enabled: true,
   freeRetentionDays: 7,
-  proRetentionMode: 'days', // 'days' (default 98) or 'calendar_month_end' — owner-configurable
-  proRetentionDays: 98,
+  proRetentionMode: 'calendar_month_end', // Pro media expires at the end of its upload calendar month
+  proRetentionDays: 98, // Used only when the owner explicitly selects 'days'.
   applyToExistingAssets: false,
   deleteAudioWithSource: false,
   coveredRoles: ['source', 'proxy', 'render_temp', 'export']
