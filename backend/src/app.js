@@ -820,7 +820,8 @@ function createBackendApp(deps = {}) {
           defaultProvider: ['groq', 'deepgram'].includes(savedProviderSettings.activeProvider)
             ? savedProviderSettings.activeProvider
             : 'groq',
-          fallbackEnabled: Boolean(savedProviderSettings.fallbackEnabled)
+          fallbackEnabled: Boolean(savedProviderSettings.fallbackEnabled),
+          isOwnerAdmin: isVerifiedOwnerAdmin(user)
         };
         const { primary } = providerRegistry.selectForPlan(routingOptions);
         primary.requireConfigured();
