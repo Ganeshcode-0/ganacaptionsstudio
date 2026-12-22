@@ -426,7 +426,7 @@ class AdminService {
   }
 
   async updateProviderSettings(actor, patch = {}) {
-    const allowed = ['groq', 'deepgram', 'sarvam'];
+    const allowed = ['groq', 'deepgram'];
     const before = await this.getProviderSettings();
     if (patch.activeProvider !== undefined && !allowed.includes(patch.activeProvider)) {
       throw new ValidationError(`Invalid provider "${patch.activeProvider}". Allowed: ${allowed.join(', ')}.`);
