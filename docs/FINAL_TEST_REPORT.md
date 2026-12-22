@@ -1,4 +1,6 @@
-# Gana Captions Studio — Final Test & Verification Report
+# Gana Captions Studio — Earlier Test & Verification Report (Historical)
+
+> **Superseded report.** The counts and limitations below describe an earlier branch/test baseline. Use current GitHub Actions results for the exact candidate commit; the current suite has additional tests and updated auth, Drive and readiness contracts.
 
 ## 1. Test Suite Summary (AI Rough Cut Intelligence Branch Verification)
 - **Exact Syntax Check Command**:
