@@ -25,6 +25,7 @@
       this.session = this._readSession();
       this.status = this.session?.accessToken ? 'authenticated' : 'signed_out';
       this.listeners = new Set();
+      this.refreshPromise = null;
 
       if (this.apiClient) {
         this.apiClient.getAccessToken = () => this.getAccessToken();
@@ -291,23 +292,68 @@
     }
 
     async refreshSession() {
+      if (this.refreshPromise) return this.refreshPromise;
       if (!this.session?.refreshToken) {
         throw new Error('No refresh token stored.');
       }
-      const res = await this.apiClient.request('/api/auth/refresh', {
-        method: 'POST',
-        body: { refresh_token: this.session.refreshToken }
-      });
-      const payload = res.data || res;
-      if (!payload?.access_token) throw new Error('Failed to refresh session.');
-      this._saveSession({
-        accessToken: payload.access_token,
-        refreshToken: payload.refresh_token || this.session.refreshToken,
-        providerToken: payload.provider_token || this.session.providerToken || '',
-        providerRefreshToken: payload.provider_refresh_token || this.session.providerRefreshToken || '',
-        user: payload.user || this.session.user
-      });
-      return this.getState();
+
+      const previousSession = this.session;
+      const refresh = (async () => {
+        const res = await this.apiClient.request('/api/auth/refresh', {
+          method: 'POST',
+          body: { refresh_token: previousSession.refreshToken }
+        });
+        const payload = res.data || res;
+        if (!payload?.access_token) throw new Error('Failed to refresh session.');
+        if (this.session !== previousSession) return this.getState();
+        this._saveSession({
+          accessToken: payload.access_token,
+          refreshToken: payload.refresh_token || previousSession.refreshToken,
+          providerToken: payload.provider_token || previousSession.providerToken || '',
+          providerRefreshToken: payload.provider_refresh_token || previousSession.providerRefreshToken || '',
+          user: payload.user || previousSession.user
+        });
+        return this.getState();
+      })();
+
+      this.refreshPromise = refresh;
+      try {
+        return await refresh;
+      } finally {
+        if (this.refreshPromise === refresh) this.refreshPromise = null;
+      }
+    }
+
+    async getFreshAccessToken(minValiditySeconds = 60) {
+      const token = this.getAccessToken();
+      if (!token) return null;
+
+      let expiresAt = null;
+      try {
+        const payloadPart = token.split('.')[1];
+        if (payloadPart) {
+          const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+          const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+          const binary = typeof atob === 'function'
+            ? atob(padded)
+            : Buffer.from(padded, 'base64').toString('binary');
+          const bytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+          const payload = JSON.parse(new TextDecoder().decode(bytes));
+          if (Number.isFinite(Number(payload.exp))) expiresAt = Number(payload.exp);
+        }
+      } catch (_) {
+        // Keep the current token; the backend remains the authority on token validity.
+      }
+
+      if (expiresAt !== null && expiresAt <= Math.floor(Date.now() / 1000) + Math.max(0, Number(minValiditySeconds) || 0)) {
+        try {
+          await this.refreshSession();
+        } catch (_) {
+          this._clearSession('expired');
+          return null;
+        }
+      }
+      return this.getAccessToken();
     }
 
     async requestPasswordReset(email, redirectTo) {
