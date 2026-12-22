@@ -35,7 +35,7 @@
     constructor(options = {}) {
       this.idbFactory = options.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
       this.dbName = String(options.dbName || IDB_NAME);
-      if (!this.dbName || this.dbName.length > 200 || /[\\u0000-\\u001f]/.test(this.dbName)) {
+      if (!this.dbName || this.dbName.length > 200 || /[\x00-\x1f]/.test(this.dbName)) {
         throw new Error('Invalid IndexedDB database name.');
       }
       this.db = null;
@@ -782,6 +782,7 @@
     module.exports = {
       LocalProjectIdb,
       CentralDriveSyncClient,
+      createAccountDatabaseName,
       DEFAULT_DEBOUNCE_MS,
       DEFAULT_MAX_INTERVAL_MS
     };
