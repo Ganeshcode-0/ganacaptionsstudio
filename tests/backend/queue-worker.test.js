@@ -54,6 +54,58 @@ test('PostgresJobQueue uses FOR UPDATE SKIP LOCKED and state machine blocks ille
   assert.ok(calls[0].sql.includes('FOR UPDATE SKIP LOCKED'));
 });
 
+test('Worker refunds transcription usage only after terminal failure, preserving charges through retries', async () => {
+  const refunds = [];
+  const entitlementService = {
+    async assertAndConsumeQuota() { return { deducted: true }; },
+    async refundQuota(args) { refunds.push(args); return { refunded: true }; }
+  };
+  const providerRegistry = {
+    get() {
+      return {
+        async transcribe() {
+          const err = new Error('Mock provider failure');
+          err.retryable = true;
+          throw err;
+        }
+      };
+    }
+  };
+  const handlers = createJobHandlers({ providerRegistry, entitlementService });
+  const ctx = { reportProgress: async () => {}, signal: new AbortController().signal };
+  const payload = { userId: 'u1', id: 'job-1', payload: { audioBuffer: Buffer.from('wav'), durationSec: 60 }, attempts: 1, maxAttempts: 3 };
+
+  await assert.rejects(handlers.transcription(payload, ctx), /Mock provider failure/);
+  assert.equal(refunds.length, 0, 'a retryable non-terminal failure must keep the single job debit');
+
+  const finalJob = { ...payload, id: 'job-2', attempts: 3, maxAttempts: 3 };
+  await assert.rejects(handlers.transcription(finalJob, ctx), /Mock provider failure/);
+  assert.deepEqual(refunds, [{ jobId: 'job-2', metricType: 'ai_minutes' }]);
+});
+
+test('Worker refunds export usage on non-retryable renderer failure and preserves the renderer error', async () => {
+  const refunds = [];
+  const entitlementService = {
+    async assertAndConsumeQuota() { return { deducted: true }; },
+    async refundQuota(args) { refunds.push(args); return { refunded: true }; }
+  };
+  const mediaTools = {
+    async renderExport() {
+      const err = new Error('Mock export renderer failed');
+      err.retryable = false;
+      throw err;
+    }
+  };
+  const handlers = createJobHandlers({ mediaTools, entitlementService });
+  const ctx = { reportProgress: async () => {}, signal: new AbortController().signal };
+
+  await assert.rejects(
+    handlers.export({ id: 'export-1', userId: 'u1', payload: {}, attempts: 1, maxAttempts: 3 }, ctx),
+    /Mock export renderer failed/
+  );
+  assert.deepEqual(refunds, [{ jobId: 'export-1', metricType: 'exports' }]);
+});
+
 test('BackgroundWorker handles priority claim, idempotent enqueue, crash lease recovery, cancellation, and retry-safe quota billing', async () => {
   let fakeNow = 1_000_000;
   const queue = new InMemoryJobQueue({ nowFn: () => fakeNow });
