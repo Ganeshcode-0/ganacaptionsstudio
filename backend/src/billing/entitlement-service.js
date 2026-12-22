@@ -32,6 +32,10 @@ class InMemoryEntitlementStore {
     return this.planCatalog.getPlan('free');
   }
 
+  getUserPlan(userId) {
+    return this.getEffectivePlan(userId)?.planCode || 'free';
+  }
+
   getCounter(userId, period = currentBillingPeriodStart()) {
     const key = `${userId}:${period}`;
     if (!this.counters.has(key)) {
