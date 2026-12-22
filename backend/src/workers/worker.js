@@ -14,6 +14,7 @@ class BackgroundWorker {
     this.leaseDurationMs = options.leaseDurationMs || 30_000;
     this.heartbeatIntervalMs = options.heartbeatIntervalMs || 5_000;
     this.pollIntervalMs = options.pollIntervalMs || 200;
+    this.logger = options.logger || console;
     this.activeJobs = new Map();
     this.running = false;
     this.timer = null;
@@ -94,9 +95,15 @@ class BackgroundWorker {
     this.running = true;
     const tick = async () => {
       if (!this.running) return;
-      while (this.running && this.activeJobs.size < this.concurrency) {
-        const claimed = await this.runOnce();
-        if (!claimed) break;
+      try {
+        while (this.running && this.activeJobs.size < this.concurrency) {
+          const claimed = await this.runOnce();
+          if (!claimed) break;
+        }
+      } catch (err) {
+        // A transient PostgreSQL outage must not permanently stop the worker
+        // polling loop. Log and retry on the next scheduled tick.
+        this.logger?.error?.('[GanaWorker] Queue polling failed:', err?.message || err);
       }
       if (this.running) {
         this.timer = setTimeout(tick, this.pollIntervalMs);
