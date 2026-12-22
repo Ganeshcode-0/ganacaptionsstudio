@@ -17,7 +17,7 @@ const { GanaDriveBYOS } = require('../../js/gdrive-byos');
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
-function createTestServer(userMap) {
+function createTestServer(userMap, driveStatus = { configured: false, connected: false, durability: { durablePersistenceAvailable: false } }) {
   const entitlementService = new EntitlementService();
   const adminService = new AdminService({ entitlementService });
   const authMiddleware = {
@@ -35,7 +35,8 @@ function createTestServer(userMap) {
       return user;
     }
   };
-  const app = createBackendApp({ authMiddleware, entitlementService, adminService });
+  const ownerDriveOAuth = { async getStatus() { return driveStatus; } };
+  const app = createBackendApp({ authMiddleware, entitlementService, adminService, ownerDriveOAuth });
   const server = http.createServer((req, res) => app.handleRequest(req, res));
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
@@ -180,6 +181,22 @@ test('/api/admin/* strictly returns 403 for non-admin and supports full CRUD + a
     assert.equal(ov.json.overview.activeTranscriptionProvider, 'groq');
     assert.equal(ov.json.overview.moduleStatus.coupons, 'excluded');
     assert.equal(ov.json.overview.moduleStatus.userProblemReports, 'on_hold');
+    assert.deepEqual(ov.json.overview.centralGoogleDrive, {
+      configured: false,
+      connected: false,
+      durable: false,
+      ready: false
+    });
+
+    const integrations = await reqJson(`${ctx.baseUrl}/api/admin/integrations`, {
+      headers: { Authorization: 'Bearer tok-owner' }
+    });
+    assert.equal(integrations.status, 200);
+    const driveIntegration = integrations.json.integrations.find(item => item.serviceKey === 'google_drive');
+    assert.ok(driveIntegration);
+    assert.equal(driveIntegration.status, 'planned');
+    assert.equal(driveIntegration.connected, false);
+    assert.equal(driveIntegration.durable, false);
 
     // Knowledge Base CRUD
     const createdKb = await reqJson(`${ctx.baseUrl}/api/admin/knowledge`, {
