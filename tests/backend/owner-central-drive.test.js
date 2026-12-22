@@ -804,6 +804,14 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
     contentRange: 'bytes 0-1/4'
   });
   assert.equal(c1Res.uploadedBytes, 2);
+  assert.equal(cds1.activeHashers.get(sessInit.uploadSessionId).hashedBytes, 2);
+
+  // Simulate an ambiguous acknowledgement where the server-confirmed Drive
+  // offset is ahead of the in-memory digest checkpoint. The digest must be dropped.
+  cds1.activeHashers.get(sessInit.uploadSessionId).hashedBytes = 0;
+  const statusAfterAmbiguousAck = await cds1.queryUploadSessionStatus('c1', 'p1', sessInit.uploadSessionId);
+  assert.equal(statusAfterAmbiguousAck.uploadedBytes, 2);
+  assert.equal(cds1.activeHashers.has(sessInit.uploadSessionId), false);
 
   // Simulate backend restart: brand-new CentralDriveService with empty in-memory Map
   const store3 = new DriveStateStore({ storePath: statePath });
