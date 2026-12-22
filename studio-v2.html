@@ -3581,10 +3581,16 @@ app.endUndoGroup();`;
           const current = window.ganaAuth?.getState?.() || {};
           if (!current.isAuthenticated || String(current.user?.id || '') !== String(userId)) return null;
           const authManager = window.ganaAuth;
+          let token = null;
           if (typeof authManager?.getFreshAccessToken === 'function') {
-            return authManager.getFreshAccessToken(60);
+            token = await authManager.getFreshAccessToken(60);
+          } else {
+            token = authManager?.getAccessToken?.() || null;
           }
-          return authManager?.getAccessToken?.() || null;
+          const latest = authManager?.getState?.() || {};
+          return latest.isAuthenticated && String(latest.user?.id || '') === String(userId)
+            ? token
+            : null;
         };
         window.ganaIdbSync = new idbApi.CentralDriveSyncClient({
           idb,
