@@ -1431,11 +1431,12 @@
           window.ganaIdbSync.uploadAssetToCentralDrive(id, file, {
             role: 'source',
             onProgress: ({ percent }) => updateDriveBadge('uploading', `Syncing video ${percent}%`)
-          }).then((upRes) => {
+          }).then(async (upRes) => {
             if (upRes?.file?.id || upRes?.assetId) {
               newProj.assets = {
                 ...(newProj.assets || {}),
                 source: {
+                  ...(newProj.assets?.source || {}),
                   assetId: upRes.assetId || newProj.assets?.source?.assetId,
                   fileId: upRes?.file?.id || newProj.assets?.source?.fileId,
                   filename: file.name,
@@ -1446,11 +1447,25 @@
               };
               if (upRes?.file?.id) newProj.sourceVideoDriveId = upRes.file.id;
             }
-            return window.ganaIdbSync.saveEditLocallyAndQueue(newProj).then(() => window.ganaIdbSync.flushProject(id));
-          }).then(() => {
+            await window.ganaIdbSync.saveEditLocallyAndQueue(newProj);
+            const syncResult = await window.ganaIdbSync.flushProject(id);
+            return { uploadResult: upRes, syncResult };
+          }).then(({ uploadResult, syncResult }) => {
             saveStorage();
+            if (uploadResult?.localOnly || !syncResult?.flushed || syncResult?.supersededByNewerLocalEdit) {
+              if (syncResult?.conflict) {
+                updateDriveBadge('failed', 'Sync conflict — both copies preserved');
+                showToast('Saved on this device. A Drive sync conflict needs review.');
+              } else {
+                updateDriveBadge('local_saved', 'Saved on this device — waiting for Drive sync');
+                showToast('Saved on this device; cloud sync will retry when available.');
+              }
+              return;
+            }
+            updateDriveBadge('synced', 'Saved to Gana Cloud');
             showToast('Project & video saved to Gana Cloud');
-          }).catch(() => {
+          }).catch((err) => {
+            updateDriveBadge('failed', err?.message || 'Cloud sync failed — local copy preserved');
             showToast('Saved on this device — cloud sync will retry automatically.');
           });
         } else {
