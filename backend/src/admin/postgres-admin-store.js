@@ -121,7 +121,7 @@ class PostgresAdminStore {
       source: 'postgres',
       ownerAdminEmail: this.ownerAdminEmail,
       activeTranscriptionProvider: typeof savedProvider === 'string' ? savedProvider : 'groq',
-      runtimeRoutingProvider: 'groq',
+      runtimeRoutingProvider: typeof savedProvider === 'string' ? savedProvider : 'groq',
       totals: {
         registeredUsers: usersRes.rows[0]?.total || 0,
         newRegistrations30d: newUsersRes.rows[0]?.total || 0,
