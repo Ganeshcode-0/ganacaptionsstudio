@@ -1,54 +1,71 @@
-# Gana Captions Studio — Owner Configuration Checklist
+# Gana Captions Studio — Owner Production Configuration Checklist
 
-This checklist is for the project owner. The application framework, database repositories, BYOS adapters, FFmpeg pipeline, and web servers are fully implemented and tested.
+This checklist separates code readiness from the external credentials and account setup required to operate production. A passing test suite does not prove that a third-party account is connected.
 
-To bring the platform into live production, complete these steps at your convenience:
+## 1. Active Supabase project and PostgreSQL
 
----
+Use only the active project:
+- Project ref: `dkehutmpxhriswpfxnvv`
+- Project URL: `https://dkehutmpxhriswpfxnvv.supabase.co`
+- Dashboard: https://supabase.com/dashboard/project/dkehutmpxhriswpfxnvv
 
-## [ ] 1. Connect Supabase Database & Auth Credentials
-Set these environment variables in Render:
-- `DATABASE_URL`: Found in Supabase Dashboard -> Project Settings -> Database -> Connection string (URI).
-- `SUPABASE_URL`: `https://bjclzgplwieezifzvhkl.supabase.co`
-- `SUPABASE_PUBLISHABLE_KEY`: Found in Supabase Dashboard -> Project Settings -> API.
-- `SUPABASE_SERVICE_ROLE_KEY`: Found in Supabase Dashboard -> Project Settings -> API.
-- `SUPABASE_JWT_SECRET`: Found in Supabase Dashboard -> Project Settings -> API -> JWT Settings.
+Set these Render environment variables from the active Supabase project:
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (server-side only)
+- `SUPABASE_JWKS_URL` or the supported JWT verification configuration
+- `DATABASE_URL` (PostgreSQL connection URI)
 
-Then execute the three migrations listed in `docs/DATABASE_MIGRATION_GUIDE.md` via the Supabase SQL Editor.
-*(Note: Live project `bjclzgplwieezifzvhkl` is currently untouched and has no application tables applied yet).*
+Before activating project storage, verify and apply the six up migrations in numeric order plus the default plan/template seed. Follow `docs/DATABASE_MIGRATION_GUIDE.md`; do not apply migrations to the old project.
 
----
+## 2. Required central Google Drive storage
 
-## [ ] 2. Optional: Configure BYOS (Bring Your Own Storage) OAuth
-If you wish to allow creators to connect their personal cloud drives:
-- **Google Drive**: Register a Google Cloud OAuth Client ID and set `GOOGLE_DRIVE_CLIENT_ID`.
-- **OneDrive**: Register an Azure App ID and set `ONEDRIVE_CLIENT_ID`.
-- **Dropbox**: Register a Dropbox App Key and set `DROPBOX_APP_KEY`.
+Central Google Drive is the intended primary cloud media store. It is **not configured or connected in the currently verified production runtime**. The public runtime config has reported `NOT_CONFIGURED`; do not advertise Drive storage as active until the live Admin status says connected and durable.
 
-*(The server generates standard OAuth 2.0 URLs via `GET /api/storage/byos/auth-url` and validates authorization codes via `POST /api/storage/byos/connect`. Direct access token injection is strictly rejected. If unconfigured, the app operates smoothly in default Local Mode where user files remain strictly on their local machine).*
+Set these server-only Render variables:
+- `GOOGLE_DRIVE_CLIENT_ID`
+- `GOOGLE_DRIVE_CLIENT_SECRET`
+- `GOOGLE_DRIVE_REDIRECT_URI=https://ganacaptionsstudio.onrender.com/auth/google/callback`
+- `GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY` (strong random 32-byte key; store and back it up securely)
+- `OWNER_ADMIN_EMAIL=ganacaptionsstudio@gmail.com`
+- `GOOGLE_DRIVE_OWNER_EMAIL=ganacaptionsstudio@gmail.com` (if using the explicit owner setting)
+- Optional `GOOGLE_DRIVE_WEBHOOK_TOKEN` when configuring Drive change notifications
 
----
+Then:
+1. In Google Cloud Console, enable the Google Drive API and configure the OAuth consent screen.
+2. Add the exact callback URI above to the OAuth client.
+3. Ensure the account authorizing Drive is the verified owner account.
+4. Confirm migrations 004 and 005 are applied and the production PostgreSQL connection is healthy. The encrypted token vault can use PostgreSQL for durable storage; do not rely on an ephemeral Render container filesystem.
+5. Sign in to the Admin Control Center with the verified owner account and select **Connect Drive**.
+6. Complete the Google consent flow. Return to Admin and verify configured, connected, and durable persistence available.
+7. Test creating a project, uploading a source video, editing captions, refreshing, signing in on a second browser/device, reopening the project and streaming the original media back.
 
-## [ ] 3. Optional: Cloudflare R2 Media Storage
-R2 is an **optional enterprise adapter, disabled by default**:
-- Normal operation does **not** require R2; media is processed local-first.
-- Supabase Storage is strictly restricted to database metadata and will reject video storage.
-- If you choose to enable R2 archive, set `ENABLE_OPTIONAL_R2_ARCHIVE=true`, create `gana-media-private` in Cloudflare, and set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_ENDPOINT`.
+A successful OAuth redirect alone is not proof of durable storage. End-to-end upload, reopen and media retrieval checks are required.
 
----
+## 3. AI provider credentials
 
-## [ ] 4. Add Private AI Provider API Keys (When Ready)
-When ready to enable live server-side AI transcription and translation, enter your API keys into your Render Dashboard:
-- `GEMINI_API_KEY`: Obtain from [Google AI Studio](https://aistudio.google.com).
-- `SARVAM_API_KEY`: Obtain from [Sarvam AI](https://sarvam.ai) for high-accuracy Telugu ASR.
-- `GROQ_API_KEY`: Obtain from [Groq Cloud](https://console.groq.com) for Whisper ASR.
-- `ELEVENLABS_API_KEY`: Obtain from [ElevenLabs](https://elevenlabs.io).
+Keep active provider routing on **Groq** unless the owner explicitly changes it. Set only the provider keys actually approved for use:
+- `GROQ_API_KEY`
+- `SARVAM_API_KEY`
+- Optional `DEEPGRAM_API_KEY` and other provider keys only when their usage and pricing are approved
 
----
+Do not run live paid-provider tests until the owner explicitly approves them. A key being present proves configuration only; use a controlled test clip and check the actual provider response before declaring transcription ready.
 
-## [ ] 5. Payment Gateway Integration (Deferred)
-When you are ready to accept live payments from creators:
-1. Obtain Razorpay credentials from the Razorpay Dashboard (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`).
-2. Set `RAZORPAY_MODE=live` (or keep `test`).
-3. Add the webhook endpoint to Razorpay:
-   `https://<your-render-app>.onrender.com/api/webhooks/razorpay`
+## 4. Payments remain deferred
+
+Razorpay is currently in test mode in the verified runtime. Keep live payments disabled until pricing, webhook verification, idempotency, refunds and real checkout reconciliation have been tested.
+
+When approved, configure `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, and the correct `RAZORPAY_MODE`. Never paste replacement credentials into chat or source control.
+
+## 5. Release checks
+
+Before a production release:
+- Require syntax checks and all backend/frontend tests to pass on the exact release commit.
+- Confirm `/health` is alive and `/ready` reflects real PostgreSQL and durable primary-storage readiness.
+- Confirm Google sign-in, owner-only admin authorization, central Drive OAuth, project upload, save, refresh, reopen and media retrieval.
+- Test transcription only with an owner-approved provider/key and test asset.
+- Test export output by opening and probing the resulting file, not just by checking that a download button was clicked.
+- Verify Cloudflare Pages routes and Render routes independently.
+- Keep production credentials in the hosting secret manager. Rotate credentials that were previously exposed in the dashboard/browser inspection.
+
+Do not mark the product production-ready solely because deployment health checks return HTTP 200.
