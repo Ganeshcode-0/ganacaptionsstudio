@@ -78,6 +78,22 @@ test('index.html loads valid local assets and contains all required view/modal l
   assert.equal(appJsSrc.includes('Gana Creator Masterclass Reel'), false, 'Fake startup demo project must stay removed from js/app.js');
 });
 
+test('current Studio V2 is Google-auth gated and Admin Drive status is never hard-coded as active', () => {
+  const studio = fs.readFileSync(path.join(rootDir, 'studio-v2.html'), 'utf8');
+  assert.ok(studio.includes('id="studioAuthGate"'), 'Studio V2 must show an auth gate before the editor');
+  assert.ok(studio.includes('id="btnStudioGoogleSignIn"'), 'Studio V2 auth gate must expose Google sign-in');
+  assert.ok(studio.includes("if (!auth?.getState?.()?.isAuthenticated)"), 'Studio V2 must stop bootstrap when the user is signed out');
+  assert.ok(studio.includes("auth.signInWithGoogle({ redirectTo:"), 'Studio V2 auth gate must use the shared Google OAuth flow');
+
+  const admin = fs.readFileSync(path.join(rootDir, 'admin.html'), 'utf8');
+  assert.ok(admin.includes('id="overviewDriveStorageBadge"'), 'Admin overview must expose the live Drive status badge');
+  assert.equal(/Google Drive Primary Storage<\\/span><span[^>]*>Active<\\/span>/.test(admin), false,
+    'Admin overview must not claim Drive is active without checking the server');
+  assert.ok(admin.includes("adminFetch('/api/admin/google-drive/status')"),
+    'Admin overview must fetch the server-side Drive connection and durability status');
+  assert.ok(admin.includes('Connected · Not durable'), 'Admin must distinguish connected but non-durable Drive storage');
+});
+
 test('frontend static files never contain service_role, backend secret keys, or live private secrets', () => {
   const files = [
     path.join(rootDir, 'index.html'),
