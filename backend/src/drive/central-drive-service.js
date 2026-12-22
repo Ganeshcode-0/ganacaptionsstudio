@@ -212,10 +212,15 @@ class CentralDriveService {
   async _verifyCompletedUpload(sess, fileMeta, hasher = null, finalChunk = null) {
     const reportedSize = fileMeta?.size === undefined ? null : Number(fileMeta.size);
     let checksums = null;
-    if (hasher) {
+    const incrementalHashIsComplete = Boolean(
+      hasher &&
+      Number(hasher.hashedBytes || 0) + Number(finalChunk?.length || 0) === sess.expectedSizeBytes
+    );
+    if (incrementalHashIsComplete) {
       if (finalChunk?.length) {
         hasher.sha256.update(finalChunk);
         hasher.md5.update(finalChunk);
+        hasher.hashedBytes = Number(hasher.hashedBytes || 0) + finalChunk.length;
       }
       checksums = {
         sha256: hasher.sha256.digest('hex'),
