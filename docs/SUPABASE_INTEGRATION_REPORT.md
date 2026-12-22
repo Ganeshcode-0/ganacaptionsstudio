@@ -1,55 +1,55 @@
-# SUPABASE & BACKEND INTEGRATION STATUS REPORT
+# Supabase Integration Status — Current Reference
 
-- **Project**: Gana Captions Studio Backend (`bjclzgplwieezifzvhkl` — Mumbai `ap-south-1`)
-- **URL**: `https://bjclzgplwieezifzvhkl.supabase.co`
-- **Publishable Key**: `sb_publishable_8znqrcasHeHkaWr7YKdFKw_yNADuZdl`
+## Active project
 
----
+- **Project ref:** `dkehutmpxhriswpfxnvv`
+- **Project URL:** `https://dkehutmpxhriswpfxnvv.supabase.co`
+- **Dashboard:** https://supabase.com/dashboard/project/dkehutmpxhriswpfxnvv
 
-## 1. Exact Classification Legend
-* **`VERIFIED`**: Live network/command/test executed cleanly with direct output observed.
-* **`CONNECTED`**: Configured & reachable live endpoint without unverified claims.
-* **`IMPLEMENTED`**: Code/SQL/tests written and passing against isolated mocks/local fixtures; awaiting credentials or PR #5 merge to execute live.
-* **`WAITING FOR CREDENTIALS`**: Requires owner-supplied server/cloud credentials outside chat (`DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, R2, AI keys, Razorpay test keys).
-* **`BLOCKED`**: Gated by GitHub [PR #5](https://github.com/Ganeshcode-0/ganacaptionsstudio/pull/5) merge before modifying `master` / `server.js`.
+The old ref `bjclzgplwieezifzvhkl` and the publishable key shown in earlier versions of this report are retired references. Do not use them in Render, frontend metadata, local environment files or migration instructions.
 
----
+## Application integration
 
-## 2. Live Supabase Checks Executed
+The codebase includes:
 
-| Check | Result | Status |
-| :--- | :--- | :--- |
-| `GET https://bjclzgplwieezifzvhkl.supabase.co/auth/v1/health` (with Publishable Key) | `HTTP 200` (`GoTrue v2.199.0`) | **`CONNECTED / VERIFIED`** |
-| `GET https://bjclzgplwieezifzvhkl.supabase.co/auth/v1/.well-known/jwks.json` | `HTTP 200` (`ES256` P-256 EC JWK, `kid: edf4c1b2-d0e2-483d-a92d-bf51e77bb312`) | **`CONNECTED / VERIFIED`** |
-| Supabase CLI / `psql` / `pg_dump` locally | Not installed (`NOT_FOUND`); zero `SUPABASE_ACCESS_TOKEN`, `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, or DB password present | **`WAITING FOR CREDENTIALS`** |
-| Applying SQL migrations `001`–`003` + `seeds/001` | Audited & hardened cleanly locally; **0 migrations executed on live DB** | **`IMPLEMENTED (WAITING FOR CREDENTIALS)`** |
-| Private storage buckets (`source-media`, `processed-media`, `exported-videos`, `user-assets`) | SQL migration `003` & `SupabaseStorageAdapter` implemented; **0 buckets created live yet** | **`IMPLEMENTED (WAITING FOR CREDENTIALS)`** |
+- Supabase Auth integration via the browser auth client and backend auth routes.
+- PostgreSQL connection pool and repositories using `DATABASE_URL`.
+- Server-side privileged Supabase credentials; never put service-role or secret keys in browser code.
+- Row-level security migrations and user/project ownership checks.
+- Admin/platform tables, central Drive metadata and usage RPCs in later migrations.
 
----
+Implemented code and automated tests are not proof that the live project is configured. This report does not claim to have inspected or migrated the active production database.
 
-## 3. SQL Migrations & Security Audit Summary
+## Migration inventory
 
-1. **[001_initial_schema.sql](file:///C:/Users/mogil/.gemini/antigravity/scratch/gana-backend-prep/backend/database/migrations/001_initial_schema.sql)** & **[001_initial_schema.down.sql](file:///C:/Users/mogil/.gemini/antigravity/scratch/gana-backend-prep/backend/database/migrations/001_initial_schema.down.sql)**:
-   - Creates all `19` core tables, FKs, integer `amount_paise` checks, unique idempotency keys, partial `FOR UPDATE SKIP LOCKED` job indexes, `storage_provider` (`local` | `supabase` | `r2`), and `updated_at` triggers.
-2. **[002_rls_policies.sql](file:///C:/Users/mogil/.gemini/antigravity/scratch/gana-backend-prep/backend/database/migrations/002_rls_policies.sql)** & **[002_rls_policies.down.sql](file:///C:/Users/mogil/.gemini/antigravity/scratch/gana-backend-prep/backend/database/migrations/002_rls_policies.down.sql)**:
-   - Enables RLS on all `19` tables; adds `profiles_insert_own`, `USING + WITH CHECK` on `UPDATE`/`ALL` policies; blocks client access to `webhook_event_inbox` and `audit_logs`; explicitly documents `service_role` bypass protection enforced in `PostgresProjectRepository` / `InMemoryProjectRepository`.
-3. **[003_supabase_auth_and_storage.sql](file:///C:/Users/mogil/.gemini/antigravity/scratch/gana-backend-prep/backend/database/migrations/003_supabase_auth_and_storage.sql)** & **[003_supabase_auth_and_storage.down.sql](file:///C:/Users/mogil/.gemini/antigravity/scratch/gana-backend-prep/backend/database/migrations/003_supabase_auth_and_storage.down.sql)**:
-   - Adds `handle_new_auth_user()` trigger on `auth.users` creating `public.profiles` automatically on signup, plus creates the 4 private buckets (`source-media`, `processed-media`, `exported-videos`, `user-assets`) with `storage.objects` per-user folder RLS (`(storage.foldername(name))[1] = auth.uid()::text`).
+Apply only missing migrations, in order, after checking the active project's schema and migration history:
 
----
+1. `backend/database/migrations/001_initial_schema.sql`
+2. `backend/database/migrations/002_rls_policies.sql`
+3. `backend/database/migrations/003_supabase_auth_and_storage.sql`
+4. `backend/database/migrations/004_drive_storage_and_admin_center.sql`
+5. `backend/database/migrations/005_atomic_usage_and_admin_rpcs.sql`
+6. `backend/database/migrations/006_plan_catalog_and_currencies.sql`
+7. `backend/database/seeds/001_default_plans_and_templates.sql`
 
-## 4. Secure Local Configuration Instructions for Owner (Do Not Paste Secrets in Chat)
+Use `docs/DATABASE_MIGRATION_GUIDE.md` for the controlled procedure. Do not blindly rerun migrations or apply rollback scripts.
 
-1. In Supabase Dashboard (**Project Settings -> Database / API**), copy:
-   - `DATABASE_URL` (Session/Transaction pooler URI with DB password)
-   - `SUPABASE_SERVICE_ROLE_KEY` (secret backend key — NEVER put in frontend JS!)
-2. Add them safely into your local gitignored `.env.local` alongside:
-   - `SUPABASE_URL=https://bjclzgplwieezifzvhkl.supabase.co`
-   - `SUPABASE_PUBLISHABLE_KEY=sb_publishable_8znqrcasHeHkaWr7YKdFKw_yNADuZdl`
-3. Install Supabase CLI (`npm i -g supabase` or Scoop) and link & push migrations:
-   ```powershell
-   supabase login
-   supabase link --project-ref bjclzgplwieezifzvhkl
-   ```
-   Or execute `001_initial_schema.sql`, `002_rls_policies.sql`, `003_supabase_auth_and_storage.sql`, and `001_default_plans_and_templates.sql` cleanly in order via `psql "$env:DATABASE_URL"` or Supabase SQL Editor, then run Supabase Security Advisors.
-4. For remaining external services (when ready): configure `R2_*` keys, `SARVAM_API_KEY` / `GROQ_API_KEY` / `ELEVENLABS_API_KEY`, and **test-mode** `RAZORPAY_*` keys locally or in deployment env vars.
+## Production runtime facts observed during the audit
+
+- The frontend is configured for the active Supabase URL and a public publishable key. Public keys are not service-role credentials, but the value must still match the active project.
+- The backend configuration requires a PostgreSQL connection and server-side Supabase credentials in production.
+- The Node API code includes PostgreSQL-backed project, entitlement, admin and Drive token-vault paths.
+- The previous production `/ready` implementation reported readiness too loosely; a stricter fail-closed version is under QA validation.
+- Google Drive OAuth and durable central storage were not connected in the last verified production configuration.
+- No live migration or DB write was performed by this audit.
+
+## Owner verification still required
+
+1. Confirm the Supabase dashboard project ref is `dkehutmpxhriswpfxnvv`.
+2. Check database connectivity from the actual Render service.
+3. Inspect migration history and apply only missing migrations.
+4. Verify Auth providers and callback URLs for the production Pages and Render domains.
+5. Verify RLS using both owner and non-owner accounts.
+6. Test real project persistence, central Drive token durability and media retrieval before describing the service as cloud-ready.
+
+Never put `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, provider API keys, OAuth client secrets, refresh tokens or token-encryption keys in frontend configuration, documentation examples, Git commits or chat.
