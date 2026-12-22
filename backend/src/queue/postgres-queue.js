@@ -360,5 +360,6 @@ class InMemoryJobQueue {
 
 module.exports = {
   PostgresJobQueue,
-  InMemoryJobQueue
+  InMemoryJobQueue,
+  mapJobRow
 };
