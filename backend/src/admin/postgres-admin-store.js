@@ -320,7 +320,7 @@ class PostgresAdminStore {
   }
 
   async updateProviderSetting(actor, patch = {}) {
-    const allowed = ['groq', 'deepgram', 'sarvam'];
+    const allowed = ['groq', 'deepgram'];
     if (patch.activeProvider !== undefined) {
       if (!allowed.includes(patch.activeProvider)) {
         throw new ValidationError(`Invalid provider "${patch.activeProvider}".`);
