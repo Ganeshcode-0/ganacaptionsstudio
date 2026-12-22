@@ -87,7 +87,7 @@ test('current Studio V2 is Google-auth gated and Admin Drive status is never har
 
   const admin = fs.readFileSync(path.join(rootDir, 'admin.html'), 'utf8');
   assert.ok(admin.includes('id="overviewDriveStorageBadge"'), 'Admin overview must expose the live Drive status badge');
-  assert.equal(/Google Drive Primary Storage<\\/span><span[^>]*>Active<\\/span>/.test(admin), false,
+  assert.equal(admin.includes('<span class="badge bg-emerald-500/15 text-emerald-300">Active</span></div>'), false,
     'Admin overview must not claim Drive is active without checking the server');
   assert.ok(admin.includes("adminFetch('/api/admin/google-drive/status')"),
     'Admin overview must fetch the server-side Drive connection and durability status');
