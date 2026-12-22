@@ -320,7 +320,7 @@
             const drive = overview.centralGoogleDrive || {};
             const driveBadge = document.getElementById('overviewDriveBadge');
             if (driveBadge) {
-              driveBadge.textContent = drive.ready ? 'Connected · Durable' : drive.connected ? 'Connected · Not durable' : drive.configured ? 'Configured · Not connected' : 'Not configured';
+              driveBadge.textContent = drive.ready ? 'Drive API verified · Durable' : drive.tokenStored && !drive.apiReachable ? 'Token stored · API check failed' : drive.connected && !drive.durable ? 'API reachable · Not durable' : drive.configured ? 'Configured · Not connected' : 'Not configured';
               driveBadge.className = drive.ready
                 ? 'badge bg-emerald-500/15 text-emerald-300'
                 : 'badge bg-amber-500/15 text-amber-300';
