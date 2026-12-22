@@ -127,6 +127,29 @@ test('EntitlementService awaits PostgreSQL plan and usage reads and delegates qu
   assert.ok(sqlCalls.some(x => /FROM monthly_usage_counters/.test(x.sql)));
 });
 
+test('In-memory entitlement quota refund is idempotent and restores the correct monthly counter', async () => {
+  const store = new InMemoryEntitlementStore();
+  const service = new EntitlementService(store);
+  const debit = await service.assertAndConsumeQuota({
+    userId: 'u-refund',
+    jobId: 'job-refund-1',
+    metricType: 'ai_minutes',
+    units: 2,
+    period: '2026-12-01'
+  });
+  assert.equal(debit.deducted, true);
+  assert.equal(service.getUserEntitlements('u-refund', '2026-12-01').usage.aiMinutesUsed, 2);
+
+  const refund = await service.refundQuota({ jobId: 'job-refund-1', metricType: 'ai_minutes' });
+  assert.equal(refund.refunded, true);
+  assert.equal(refund.units, 2);
+  assert.equal(service.getUserEntitlements('u-refund', '2026-12-01').usage.aiMinutesUsed, 0);
+
+  const duplicateRefund = await service.refundQuota({ jobId: 'job-refund-1', metricType: 'ai_minutes' });
+  assert.equal(duplicateRefund.refunded, false);
+  assert.equal(duplicateRefund.reason, 'already_refunded');
+});
+
 test('Razorpay checkout signatures validate DB-stored subscription & order IDs and block live keys in test mode', async () => {
   const keySecret = 'rzp_test_secret_123';
   const catalog = createPlanCatalog({
