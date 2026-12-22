@@ -125,3 +125,31 @@ test('CentralDriveSyncClient refreshes an expired token and retries the same req
     globalThis.ganaAuth = previousAuth;
   }
 });
+
+test('AuthManager rejects email/password registration and login without issuing network requests', async () => {
+  let fetchCalls = 0;
+  const auth = new AuthManager({
+    config: {
+      supabaseUrl: 'https://dkehutmpxhriswpfxnvv.supabase.co',
+      supabasePublishableKey: 'sb_publishable_test'
+    },
+    storage: createStorage(),
+    fetchImpl: async () => {
+      fetchCalls += 1;
+      return response({});
+    }
+  });
+
+  await assert.rejects(auth.signUp({
+    email: 'creator@example.com',
+    password: 'not-used'
+  }), /registration are disabled.*Google/i);
+
+  await assert.rejects(auth.signIn({
+    email: 'creator@example.com',
+    password: 'not-used'
+  }), /login are disabled.*Google/i);
+
+  assert.equal(fetchCalls, 0);
+});
+
