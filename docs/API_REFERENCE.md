@@ -1,5 +1,7 @@
 # Gana Captions Studio — Complete API Reference
 
+> **Historical API snapshot — verify before use.** This document predates the current Google-authenticated Studio V2 and central owner Drive integration. Some endpoint status/error examples and the old BYOS/local-first assumptions below no longer describe current runtime behavior. The implementation source of truth is `backend/src/app.js`, `backend/src/config/env.js` and the currently loaded frontend scripts. Do not use retired Supabase identifiers or old API examples as current setup instructions.
+
 This document provides the definitive HTTP API specification for Gana Captions Studio backend services.
 
 ## Common Headers
@@ -52,7 +54,7 @@ Exposes non-sensitive public runtime settings to the frontend.
 ```json
 {
   "success": true,
-  "supabaseUrl": "https://bjclzgplwieezifzvhkl.supabase.co",
+  "supabaseUrl": "https://dkehutmpxhriswpfxnvv.supabase.co",
   "supabasePublishableKey": "sb_publishable_...",
   "razorpayMode": "test",
   "providers": {
