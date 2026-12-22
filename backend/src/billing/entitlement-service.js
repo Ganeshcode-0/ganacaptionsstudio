@@ -50,6 +50,24 @@ class InMemoryEntitlementStore {
     }
     return this.counters.get(key);
   }
+
+  refundQuotaAtomic({ jobId, metricType }) {
+    const idempotencyKey = `${jobId}:${metricType}`;
+    const entry = this.ledgerByKey.get(idempotencyKey);
+    if (!entry) return { refunded: false, reason: 'not_found' };
+    if (entry.jobStatus === 'refunded') return { refunded: false, reason: 'already_refunded' };
+
+    const counter = this.getCounter(entry.userId, entry.billingPeriodStart);
+    const units = Number(entry.deltaUnits || 0);
+    if (metricType === 'ai_minutes') counter.aiMinutesUsed = Math.max(0, counter.aiMinutesUsed - units);
+    else if (metricType === 'rough_cut_minutes') counter.roughCutMinutesUsed = Math.max(0, counter.roughCutMinutesUsed - units);
+    else if (metricType === 'exports') counter.exportsCount = Math.max(0, counter.exportsCount - units);
+    else if (metricType === 'storage_bytes') counter.storageBytesUsed = Math.max(0, counter.storageBytesUsed - units);
+    else throw new ValidationError(`Unsupported usage metric "${metricType}".`);
+
+    entry.jobStatus = 'refunded';
+    return { refunded: true, units };
+  }
 }
 
 class EntitlementService {
@@ -172,6 +190,16 @@ class EntitlementService {
         limit: plan.maxProjects
       });
     }
+  }
+
+  async refundQuota({ jobId, metricType }) {
+    if (!jobId || !metricType) {
+      throw new ValidationError('jobId and metricType are required to refund usage.');
+    }
+    if (typeof this.store.refundQuotaAtomic === 'function') {
+      return this.store.refundQuotaAtomic({ jobId, metricType });
+    }
+    return { refunded: false, reason: 'refund_not_supported' };
   }
 
   /**
