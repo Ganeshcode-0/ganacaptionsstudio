@@ -47,6 +47,7 @@ class DriveRetentionService {
     this.customerUsedBytes = {}; // { [customerId]: bytes }
     this.reservations = {}; // { [reservationId]: { customerId, planCode, bytes, expiresAtMs } }
     this.deletionLedger = {}; // { [fileId]: { customerId, bytes, deletedAt } }
+    this.inventoryReconciledAt = null;
     this.reservationTtlMs = options.reservationTtlMs || RESERVATION_TTL_MS;
     this.freeStorageLimitBytes = options.freeStorageLimitBytes || FREE_STORAGE_LIMIT_BYTES;
     this.appStorageCapBytes = options.appStorageCapBytes || APP_STORAGE_CAP_BYTES;
@@ -69,6 +70,7 @@ class DriveRetentionService {
     if (saved.customerUsedBytes && typeof saved.customerUsedBytes === 'object') this.customerUsedBytes = { ...saved.customerUsedBytes };
     if (saved.reservations && typeof saved.reservations === 'object') this.reservations = { ...saved.reservations };
     if (saved.deletionLedger && typeof saved.deletionLedger === 'object') this.deletionLedger = { ...saved.deletionLedger };
+    if (saved.quotaInventoryReconciledAt) this.inventoryReconciledAt = saved.quotaInventoryReconciledAt;
   }
 
   async _persist() {
@@ -80,7 +82,8 @@ class DriveRetentionService {
       appUsedBytes: this.appUsedBytes,
       customerUsedBytes: this.customerUsedBytes,
       reservations: this.reservations,
-      deletionLedger: this.deletionLedger
+      deletionLedger: this.deletionLedger,
+      quotaInventoryReconciledAt: this.inventoryReconciledAt
     });
   }
 
@@ -94,6 +97,7 @@ class DriveRetentionService {
         this.customerUsedBytes = saved.customerUsedBytes && typeof saved.customerUsedBytes === 'object' ? { ...saved.customerUsedBytes } : {};
         this.reservations = saved.reservations && typeof saved.reservations === 'object' ? { ...saved.reservations } : {};
         this.deletionLedger = saved.deletionLedger && typeof saved.deletionLedger === 'object' ? { ...saved.deletionLedger } : {};
+        this.inventoryReconciledAt = saved.quotaInventoryReconciledAt || this.inventoryReconciledAt;
         await fn();
         return {
           ...saved,
@@ -103,7 +107,8 @@ class DriveRetentionService {
           appUsedBytes: this.appUsedBytes,
           customerUsedBytes: this.customerUsedBytes,
           reservations: this.reservations,
-          deletionLedger: this.deletionLedger
+          deletionLedger: this.deletionLedger,
+          quotaInventoryReconciledAt: this.inventoryReconciledAt
         };
       });
     }
@@ -144,6 +149,11 @@ class DriveRetentionService {
   }
 
   async reserveUploadStorage({ reservationId, customerId, planCode = 'free', bytes, nowMs = Date.now() }) {
+    // Bootstrap existing Gana-owned media usage before admitting the first upload
+    // after a fresh deployment or when the persisted quota baseline is absent.
+    if (this.stateStore && this.driveService && typeof this.driveService._driveJson === 'function') {
+      await this.ensureInventoryReconciled();
+    }
     return this._withLock(async () => {
       let result = null;
       await this._mutateAtomic(async () => {
@@ -235,6 +245,12 @@ class DriveRetentionService {
     });
   }
 
+  async ensureInventoryReconciled() {
+    await this._hydrate();
+    if (this.inventoryReconciledAt) return this.getQuotaSummary();
+    return this.reconcileWithDriveInventory();
+  }
+
   async reconcileWithDriveInventory() {
     return this._withLock(async () => {
       let pageToken = null;
@@ -248,12 +264,12 @@ class DriveRetentionService {
         );
         for (const f of (res?.files || [])) {
           const props = f.appProperties || {};
-          if (props.assetRole === 'manifest') continue;
+          // Count only files explicitly tagged as Gana customer-project media.
+          // Exclude manifests and unrelated files visible through the Drive API.
+          if (!props.customerId || !props.projectId || !props.assetRole || props.assetRole === 'manifest') continue;
           const sz = Math.max(0, Number(f.size || 0));
           totalBytes += sz;
-          if (props.customerId) {
-            byCustomer[props.customerId] = (byCustomer[props.customerId] || 0) + sz;
-          }
+          byCustomer[props.customerId] = (byCustomer[props.customerId] || 0) + sz;
         }
         pageToken = res?.nextPageToken || null;
       } while (pageToken);
@@ -261,6 +277,7 @@ class DriveRetentionService {
       await this._mutateAtomic(async () => {
         this.appUsedBytes = totalBytes;
         this.customerUsedBytes = byCustomer;
+        this.inventoryReconciledAt = new Date().toISOString();
       });
       return this.getQuotaSummary();
     });
@@ -334,6 +351,7 @@ class DriveRetentionService {
   }
 
   async runCleanup({ now = new Date(), dryRun = false, actor = null } = {}) {
+    await this._hydrate();
     if (!this.policy.enabled && !dryRun) {
       return { skipped: true, reason: 'retention_disabled', deletedCount: 0, failures: [] };
     }
