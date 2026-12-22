@@ -346,11 +346,13 @@
       }
 
       if (expiresAt !== null && expiresAt <= Math.floor(Date.now() / 1000) + Math.max(0, Number(minValiditySeconds) || 0)) {
+        const sessionBeingRefreshed = this.session;
         try {
           await this.refreshSession();
         } catch (_) {
-          this._clearSession('expired');
-          return null;
+          // A sign-out or a different sign-in may have replaced this session while refresh was in flight.
+          if (this.session === sessionBeingRefreshed) this._clearSession('expired');
+          return this.getAccessToken();
         }
       }
       return this.getAccessToken();
