@@ -168,6 +168,47 @@ test('health endpoint returns alive=true', async () => {
   }
 });
 
+test('canonical studio and admin routes serve their dedicated pages instead of the landing-page fallback', async () => {
+  const { server, tempDir } = await buildTestApp();
+  const siteDir = path.join(tempDir, 'static-site');
+  await fsp.mkdir(siteDir, { recursive: true });
+  await fsp.writeFile(path.join(siteDir, 'index.html'), '<main>LANDING_PAGE</main>');
+  await fsp.writeFile(path.join(siteDir, 'studio-v2.html'), '<main>STUDIO_EDITOR_PAGE</main>');
+  await fsp.writeFile(path.join(siteDir, 'admin.html'), '<main>ADMIN_CONTROL_PAGE</main>');
+
+  // Rebuild a small app instance with an explicit static directory.
+  await closeServer(server);
+  const app = createBackendApp({
+    config: loadAndValidateEnv({
+      SUPABASE_URL: 'https://dkehutmpxhriswpfxnvv.supabase.co',
+      SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+      SUPABASE_JWT_SECRET: crypto.randomBytes(32).toString('hex'),
+      ALLOWED_FRONTEND_ORIGINS: 'http://localhost:5173'
+    }, { mode: 'test' }),
+    frontendDir: siteDir,
+    projectRepo: new InMemoryProjectRepository(),
+    queue: new InMemoryJobQueue(),
+    providerRegistry: createProviderRegistry({ providers: {} }),
+    entitlementService: new EntitlementService(new InMemoryEntitlementStore({ planCatalog: createPlanCatalog() }))
+  });
+  const aliasServer = http.createServer(app.handleRequest);
+  await new Promise((resolve) => aliasServer.listen(0, '127.0.0.1', resolve));
+  try {
+    for (const [route, marker] of [
+      ['/studio-v2', 'STUDIO_EDITOR_PAGE'],
+      ['/studio', 'STUDIO_EDITOR_PAGE'],
+      ['/projects', 'STUDIO_EDITOR_PAGE'],
+      ['/admin', 'ADMIN_CONTROL_PAGE']
+    ]) {
+      const res = await request(aliasServer, { path: route });
+      assert.strictEqual(res.status, 200, route + ' should return 200');
+      assert.ok(String(res.body).includes(marker), route + ' served the wrong HTML document');
+    }
+  } finally {
+    await closeServer(aliasServer);
+  }
+});
+
 test('ready endpoint returns checks object', async () => {
   const { server } = await buildTestApp();
   try {
