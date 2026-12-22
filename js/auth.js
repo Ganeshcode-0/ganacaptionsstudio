@@ -25,6 +25,9 @@
       this.session = this._readSession();
       this.status = this.session?.accessToken ? 'authenticated' : 'signed_out';
       this.listeners = new Set();
+      this.refreshTimer = null;
+      this.refreshInProgress = null;
+      this._scheduleSessionRefresh();
 
       if (this.apiClient) {
         this.apiClient.getAccessToken = () => this.getAccessToken();
@@ -147,6 +150,7 @@
             refreshToken: payload.refresh_token || '',
             providerToken: payload.provider_token || '',
             providerRefreshToken: payload.provider_refresh_token || '',
+            expiresAt: this._getSessionExpiryMs(payload),
             user: payload.user || null
           });
           if (typeof window !== 'undefined' && window.history?.replaceState) {
@@ -162,12 +166,20 @@
         const accessToken = frag.get('access_token');
         const refreshToken = frag.get('refresh_token') || '';
         const providerToken = frag.get('provider_token') || '';
+        const expiresIn = Number(frag.get('expires_in') || 0);
+        const expiresAt = Number(frag.get('expires_at') || 0);
         if (accessToken) {
           let user = null;
           try {
             user = await this._supabaseAuthRequest('/auth/v1/user', { method: 'GET', accessToken });
           } catch (_) {}
-          this._saveSession({ accessToken, refreshToken, providerToken, user });
+          this._saveSession({
+            accessToken,
+            refreshToken,
+            providerToken,
+            expiresAt: expiresAt > 0 ? (expiresAt > 1e12 ? expiresAt : expiresAt * 1000) : Date.now() + (expiresIn > 0 ? expiresIn * 1000 : 60_000),
+            user
+          });
           if (typeof window !== 'undefined' && window.history?.replaceState) {
             window.history.replaceState(null, '', parsed.pathname);
           }
@@ -220,17 +232,61 @@
       }
     }
 
+    _getSessionExpiryMs(payload = {}) {
+      const absolute = Number(payload.expires_at);
+      if (Number.isFinite(absolute) && absolute > 0) {
+        return absolute > 1e12 ? absolute : absolute * 1000;
+      }
+      const seconds = Number(payload.expires_in);
+      return Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 60_000);
+    }
+
+    _scheduleSessionRefresh(delayOverrideMs = null) {
+      if (this.refreshTimer) {
+        clearTimeout(this.refreshTimer);
+        this.refreshTimer = null;
+      }
+      if (!this.session?.accessToken || !this.session?.refreshToken) return;
+
+      const expiresAt = Number(this.session.expiresAt) || (Date.now() + 60_000);
+      const delay = delayOverrideMs === null
+        ? Math.max(5_000, expiresAt - Date.now() - 60_000)
+        : Math.max(5_000, delayOverrideMs);
+
+      this.refreshTimer = setTimeout(async () => {
+        this.refreshTimer = null;
+        try {
+          await this.refreshSession();
+        } catch (_) {
+          if (!this.session?.refreshToken) return;
+          const remaining = expiresAt - Date.now();
+          if (remaining <= 0) {
+            this._clearSession('expired');
+          } else {
+            this._scheduleSessionRefresh(Math.min(30_000, remaining));
+          }
+        }
+      }, delay);
+      this.refreshTimer?.unref?.();
+    }
+
     _saveSession(session) {
-      this.session = session || null;
-      this.status = session?.accessToken ? 'authenticated' : 'signed_out';
+      const nextSession = session?.accessToken
+        ? { ...session, expiresAt: Number(session.expiresAt) || (Date.now() + 60_000) }
+        : null;
+      this.session = nextSession;
+      this.status = nextSession?.accessToken ? 'authenticated' : 'signed_out';
       if (this.storage) {
-        if (session) this.storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+        if (nextSession) this.storage.setItem(SESSION_STORAGE_KEY, JSON.stringify(nextSession));
         else this.storage.removeItem(SESSION_STORAGE_KEY);
       }
+      this._scheduleSessionRefresh();
       this._notify();
     }
 
     _clearSession(status = 'signed_out') {
+      if (this.refreshTimer) clearTimeout(this.refreshTimer);
+      this.refreshTimer = null;
       this.session = null;
       this.status = status;
       if (this.storage) this.storage.removeItem(SESSION_STORAGE_KEY);
@@ -255,7 +311,8 @@
       if (payload.access_token) {
         this._saveSession({
           accessToken: payload.access_token,
-          refreshToken: payload.refresh_token,
+          refreshToken: payload.refresh_token || '',
+          expiresAt: this._getSessionExpiryMs(payload),
           user: payload.user || { email, displayName }
         });
         return { verificationRequired: false, user: payload.user };
@@ -285,6 +342,7 @@
       this._saveSession({
         accessToken: payload.access_token,
         refreshToken: payload.refresh_token || '',
+        expiresAt: this._getSessionExpiryMs(payload),
         user: payload.user || { email }
       });
       return this.getState();
@@ -294,20 +352,30 @@
       if (!this.session?.refreshToken) {
         throw new Error('No refresh token stored.');
       }
-      const res = await this.apiClient.request('/api/auth/refresh', {
-        method: 'POST',
-        body: { refresh_token: this.session.refreshToken }
-      });
-      const payload = res.data || res;
-      if (!payload?.access_token) throw new Error('Failed to refresh session.');
-      this._saveSession({
-        accessToken: payload.access_token,
-        refreshToken: payload.refresh_token || this.session.refreshToken,
-        providerToken: payload.provider_token || this.session.providerToken || '',
-        providerRefreshToken: payload.provider_refresh_token || this.session.providerRefreshToken || '',
-        user: payload.user || this.session.user
-      });
-      return this.getState();
+      if (this.refreshInProgress) return this.refreshInProgress;
+
+      const currentSession = this.session;
+      this.refreshInProgress = (async () => {
+        const payload = await this._supabaseAuthRequest('/auth/v1/token?grant_type=refresh_token', {
+          body: { refresh_token: currentSession.refreshToken }
+        });
+        if (!payload?.access_token) throw new Error('Supabase did not return a refreshed access token.');
+        this._saveSession({
+          accessToken: payload.access_token,
+          refreshToken: payload.refresh_token || currentSession.refreshToken,
+          providerToken: payload.provider_token || currentSession.providerToken || '',
+          providerRefreshToken: payload.provider_refresh_token || currentSession.providerRefreshToken || '',
+          expiresAt: this._getSessionExpiryMs(payload),
+          user: payload.user || currentSession.user
+        });
+        return this.getState();
+      })();
+
+      try {
+        return await this.refreshInProgress;
+      } finally {
+        this.refreshInProgress = null;
+      }
     }
 
     async requestPasswordReset(email, redirectTo) {
