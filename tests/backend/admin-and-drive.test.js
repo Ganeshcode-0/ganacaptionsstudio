@@ -183,7 +183,9 @@ test('/api/admin/* strictly returns 403 for non-admin and supports full CRUD + a
     assert.equal(ov.json.overview.moduleStatus.userProblemReports, 'on_hold');
     assert.deepEqual(ov.json.overview.centralGoogleDrive, {
       configured: false,
+      tokenStored: false,
       connected: false,
+      apiReachable: false,
       durable: false,
       ready: false
     });
