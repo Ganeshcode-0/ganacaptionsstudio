@@ -5,6 +5,25 @@
 
 const { ValidationError } = require('../errors/app-errors');
 
+async function refundUsageAfterTerminalFailure(entitlementService, job, metricType, debit, error) {
+  if (!entitlementService || !debit?.deducted || typeof entitlementService.refundQuota !== 'function') return;
+
+  const attempts = Number(job?.attempts);
+  const maxAttempts = Number(job?.maxAttempts ?? job?.max_attempts);
+  const terminalFailure = error?.retryable === false ||
+    (Number.isFinite(attempts) && Number.isFinite(maxAttempts) && maxAttempts > 0 && attempts >= maxAttempts);
+  if (!terminalFailure) return;
+
+  try {
+    await entitlementService.refundQuota({ jobId: job.id, metricType });
+  } catch (refundError) {
+    // Preserve the original processing error. A failed refund remains visible
+    // in server logs via the attached diagnostic flag without masking the job error.
+    error.quotaRefundFailed = true;
+    error.quotaRefundError = refundError?.message || 'Quota refund failed.';
+  }
+}
+
 function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementService, projectRepo } = {}) {
   return {
     async ffprobe(job, ctx) {
@@ -32,39 +51,43 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
       const provider = providerRegistry.get(job.provider || job.payload.provider || 'gemini');
       const language = job.payload.language || 'auto';
       const billedMinutes = Math.max(1, Math.ceil((Number(job.payload.durationSec) || 60) / 60));
+      const debit = entitlementService
+        ? await entitlementService.assertAndConsumeQuota({
+            userId: job.userId,
+            jobId: job.id,
+            metricType: 'ai_minutes',
+            units: billedMinutes
+          })
+        : null;
 
-      if (entitlementService) {
-        await entitlementService.assertAndConsumeQuota({
-          userId: job.userId,
-          jobId: job.id,
-          metricType: 'ai_minutes',
-          units: billedMinutes
-        });
-      }
-
-      await ctx.reportProgress(15);
-      let audioBuffer;
-      if (Buffer.isBuffer(job.payload.audioBuffer)) {
-        audioBuffer = job.payload.audioBuffer;
-      } else {
-        if (!storage) {
-          throw new ValidationError('Server archive storage is disabled in local-first mode. Media must be processed locally or via optional R2 storage.');
+      try {
+        await ctx.reportProgress(15);
+        let audioBuffer;
+        if (Buffer.isBuffer(job.payload.audioBuffer)) {
+          audioBuffer = job.payload.audioBuffer;
+        } else {
+          if (!storage) {
+            throw new ValidationError('Server archive storage is disabled in local-first mode. Media must be processed locally or via optional R2 storage.');
+          }
+          audioBuffer = await storage.getObject(job.payload.audioObjectKey);
         }
-        audioBuffer = await storage.getObject(job.payload.audioObjectKey);
-      }
-      await ctx.reportProgress(50);
+        await ctx.reportProgress(50);
 
-      const transcript = await provider.transcribe(audioBuffer, {
-        language,
-        durationSec: job.payload.durationSec,
-        signal: ctx.signal
-      });
-      await ctx.reportProgress(90);
+        const transcript = await provider.transcribe(audioBuffer, {
+          language,
+          durationSec: job.payload.durationSec,
+          signal: ctx.signal
+        });
+        await ctx.reportProgress(90);
 
-      if (projectRepo && job.projectId && typeof projectRepo.saveTranscript === 'function') {
-        await projectRepo.saveTranscript(job.userId, job.projectId, transcript.segments);
+        if (projectRepo && job.projectId && typeof projectRepo.saveTranscript === 'function') {
+          await projectRepo.saveTranscript(job.userId, job.projectId, transcript.segments);
+        }
+        return transcript;
+      } catch (error) {
+        await refundUsageAfterTerminalFailure(entitlementService, job, 'ai_minutes', debit, error);
+        throw error;
       }
-      return transcript;
     },
 
     async translation(job, ctx) {
@@ -80,22 +103,28 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
       if (!mediaTools || typeof mediaTools.renderExport !== 'function') {
         throw new ValidationError('Export media renderer is not configured in worker.');
       }
-      if (entitlementService) {
-        await entitlementService.assertAndConsumeQuota({
-          userId: job.userId,
-          jobId: job.id,
-          metricType: 'exports',
-          units: 1
+      const debit = entitlementService
+        ? await entitlementService.assertAndConsumeQuota({
+            userId: job.userId,
+            jobId: job.id,
+            metricType: 'exports',
+            units: 1
+          })
+        : null;
+
+      try {
+        await ctx.reportProgress(10);
+        const output = await mediaTools.renderExport(job.payload, {
+          signal: ctx.signal,
+          storage,
+          onProgress: pct => ctx.reportProgress(pct)
         });
+        await ctx.reportProgress(100);
+        return output;
+      } catch (error) {
+        await refundUsageAfterTerminalFailure(entitlementService, job, 'exports', debit, error);
+        throw error;
       }
-      await ctx.reportProgress(10);
-      const output = await mediaTools.renderExport(job.payload, {
-        signal: ctx.signal,
-        storage,
-        onProgress: pct => ctx.reportProgress(pct)
-      });
-      await ctx.reportProgress(100);
-      return output;
     }
   };
 }
