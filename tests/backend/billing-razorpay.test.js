@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 
 const { createPlanCatalog } = require('../../backend/src/billing/plans');
 const { InMemoryEntitlementStore, EntitlementService } = require('../../backend/src/billing/entitlement-service');
+const { PostgresEntitlementStore } = require('../../backend/src/billing/postgres-entitlement-store');
 const {
   verifySubscriptionCheckoutSignature,
   verifyOrderCheckoutSignature,
@@ -32,6 +33,25 @@ test('EntitlementService enforces approved 5 min Free limit and deduplicates ret
     svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-2', metricType: 'ai_minutes', units: 3 }),
     QuotaExceededError
   );
+});
+
+test('In-memory and PostgreSQL entitlement stores return the effective persisted plan code', async () => {
+  const memory = new InMemoryEntitlementStore();
+  memory.setUserPlan('user-pro', 'pro_creator', 'active');
+  memory.setUserPlan('user-expired', 'studio', 'cancelled');
+  assert.equal(memory.getUserPlan('user-pro'), 'pro_creator');
+  assert.equal(memory.getUserPlan('user-expired'), 'free');
+
+  const db = {
+    async query(sql, params) {
+      assert.match(sql, /FROM customer_subscriptions/);
+      assert.match(sql, /JOIN subscription_plans/);
+      assert.deepEqual(params, ['user-pro']);
+      return { rows: [{ plan_code: 'pro_creator', status: 'active' }] };
+    }
+  };
+  const postgres = new PostgresEntitlementStore(db);
+  assert.equal(await postgres.getUserPlan('user-pro'), 'pro_creator');
 });
 
 test('Approved INR plan catalog exposes exact pricing, behind-person masking, and keeps USD disabled', () => {
