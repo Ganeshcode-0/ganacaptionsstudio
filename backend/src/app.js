@@ -194,7 +194,8 @@ function createBackendApp(deps = {}) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, PUT, DELETE, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Request-Id');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Request-Id, Content-Range, Range, X-Upload-Session-Id, X-Asset-Checksum, X-Idempotency-Key');
+      res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges, X-Upload-Session-Id');
     }
   }
 
@@ -1012,14 +1013,17 @@ function createBackendApp(deps = {}) {
         const planCode = isVerifiedOwnerAdmin(user)
           ? 'owner_admin'
           : (entitlementService?.getUserEntitlements?.(user.id)?.planCode || 'free');
+        const sizeBytes = Number(body.sizeBytes || 0);
         const expiresAt = driveRetentionService.computeExpiresAt({ planCode });
         const out = await centralDriveService.initiateResumableAssetUpload({
           customerId: user.id,
           projectId,
+          assetId: body.assetId || null,
           role: body.role || 'source',
           filename: body.filename,
           mimeType: body.mimeType || 'video/mp4',
-          sizeBytes: Number(body.sizeBytes || 0),
+          sizeBytes,
+          expectedChecksum: body.expectedChecksum || null,
           existingFileId: body.existingFileId || null,
           appProperties: {
             planAtUpload: planCode,
@@ -1027,26 +1031,53 @@ function createBackendApp(deps = {}) {
             uploadedAt: new Date().toISOString()
           }
         });
-        return sendJson(res, 200, { success: true, expiresAt, planAtUpload: planCode, ...out });
+        await driveRetentionService.reserveUploadStorage({
+          reservationId: out.uploadSessionId,
+          customerId: user.id,
+          planCode,
+          bytes: sizeBytes
+        });
+        return sendJson(res, 200, {
+          success: true,
+          expiresAt,
+          planAtUpload: planCode,
+          uploadSessionId: out.uploadSessionId,
+          assetId: out.assetId
+        });
       }
       const driveChunkMatch = pathname.match(/^\/api\/drive\/projects\/([^/]+)\/assets\/chunk$/);
       if (driveChunkMatch && method === 'PUT') {
-        const sessionUrl = req.headers['x-drive-upload-url'] || '';
+        const projectId = decodeURIComponent(driveChunkMatch[1]);
+        if (req.headers['x-drive-upload-url']) {
+          throw new ValidationError('Raw Google Drive upload URLs are forbidden. Provide opaque X-Upload-Session-Id.');
+        }
+        const uploadSessionId = String(req.headers['x-upload-session-id'] || urlObj.searchParams.get('uploadSessionId') || '').trim();
         const contentRange = req.headers['content-range'] || '';
-        const mimeType = req.headers['content-type'] || 'application/octet-stream';
         const chunkBuffer = await readRawBody(req, { maxBytes: 16 * 1024 * 1024 });
-        const out = await centralDriveService.uploadChunkToSession({
-          sessionUrl,
-          chunkBuffer,
-          contentRange,
-          mimeType
-        });
-        return sendJson(res, 200, { success: true, ...out });
+        try {
+          const out = await centralDriveService.uploadChunkToOpaqueSession({
+            customerId: user.id,
+            projectId,
+            uploadSessionId,
+            chunkBuffer,
+            contentRange
+          });
+          if (out.completed) {
+            await driveRetentionService.commitReservation(uploadSessionId, out.file?.size);
+          }
+          return sendJson(res, 200, { success: true, ...out });
+        } catch (err) {
+          if (err instanceof ValidationError) {
+            await driveRetentionService.releaseReservation(uploadSessionId);
+          }
+          throw err;
+        }
       }
       const driveStreamMatch = pathname.match(/^\/api\/drive\/projects\/([^/]+)\/assets\/([^/]+)\/stream$/);
       if (driveStreamMatch && method === 'GET') {
+        const projectId = decodeURIComponent(driveStreamMatch[1]);
         const fileId = decodeURIComponent(driveStreamMatch[2]);
-        const { meta, streamRes } = await centralDriveService.verifyAndStreamOwnedFile(user.id, fileId, req.headers.range || null);
+        const { meta, streamRes } = await centralDriveService.verifyAndStreamOwnedFile(user.id, projectId, fileId, req.headers.range || null);
         const outHeaders = {
           'Content-Type': streamRes.headers?.get?.('content-type') || meta.mimeType || 'application/octet-stream',
           'Content-Disposition': `inline; filename="${String(meta.name || 'asset').replace(/[^a-zA-Z0-9._-]/g, '_')}"`,
@@ -1212,6 +1243,7 @@ function createBackendApp(deps = {}) {
               rootFolderId,
               lastSyncAt: centralDriveService.lastSyncAt,
               quota,
+              appStorageQuota: driveRetentionService.getQuotaSummary(),
               changesSync: driveChangesSync.getStatus(),
               retention: await driveRetentionService.getPolicy()
             }

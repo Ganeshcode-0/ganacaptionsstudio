@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
+const crypto = require('node:crypto');
 
 const { OwnerTokenVault } = require('../../backend/src/drive/owner-token-vault');
 const { OwnerDriveOAuth } = require('../../backend/src/drive/owner-oauth');
@@ -249,17 +250,27 @@ test('CentralDriveService + HTTP API: customer isolation, manifest-only save, re
     const getB = await fetch(`${baseUrl}/api/drive/projects/p1`, { headers: { Authorization: 'Bearer tokB' } });
     assert.equal(getB.status, 404);
 
-    // 3. Resumable upload for custA (308 then 200)
+    // 3. Resumable upload for custA (308 then 200) via opaque uploadSessionId
     const initUp = await fetch(`${baseUrl}/api/drive/projects/p1/assets/resumable-init`, {
       method: 'POST',
       headers: { Authorization: 'Bearer tokA', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role: 'source', filename: 'reel.mp4', sizeBytes: 4 })
+      body: JSON.stringify({ role: 'source', filename: 'reel.mp4', mimeType: 'video/mp4', sizeBytes: 4 })
     }).then(r => r.json());
-    assert.ok(initUp.sessionUrl);
+    assert.ok(initUp.uploadSessionId);
+    assert.ok(initUp.assetId);
+    assert.equal(initUp.sessionUrl, undefined);
+
+    // Raw X-Drive-Upload-Url must be rejected
+    const rawUrlRes = await fetch(`${baseUrl}/api/drive/projects/p1/assets/chunk`, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer tokA', 'Content-Range': 'bytes 0-1/4', 'X-Drive-Upload-Url': 'https://evil.example/upload' },
+      body: Buffer.from('VI')
+    });
+    assert.equal(rawUrlRes.status, 400);
 
     const ch1 = await fetch(`${baseUrl}/api/drive/projects/p1/assets/chunk`, {
       method: 'PUT',
-      headers: { Authorization: 'Bearer tokA', 'Content-Range': 'bytes 0-1/4', 'X-Drive-Upload-Url': initUp.sessionUrl },
+      headers: { Authorization: 'Bearer tokA', 'Content-Range': 'bytes 0-1/4', 'X-Upload-Session-Id': initUp.uploadSessionId },
       body: Buffer.from('VI')
     }).then(r => r.json());
     assert.equal(ch1.completed, false);
@@ -267,8 +278,8 @@ test('CentralDriveService + HTTP API: customer isolation, manifest-only save, re
 
     const ch2 = await fetch(`${baseUrl}/api/drive/projects/p1/assets/chunk`, {
       method: 'PUT',
-      headers: { Authorization: 'Bearer tokA', 'Content-Range': 'bytes 2-3/4', 'X-Drive-Upload-Url': initUp.sessionUrl },
-      body: Buffer.from('DEO')
+      headers: { Authorization: 'Bearer tokA', 'Content-Range': 'bytes 2-3/4', 'X-Upload-Session-Id': initUp.uploadSessionId },
+      body: Buffer.from('DE')
     }).then(r => r.json());
     assert.equal(ch2.completed, true);
     const videoFileId = ch2.file.id;
@@ -441,4 +452,144 @@ test('Critical fixes: strict owner-only auth, IDB in-flight race protection, Dri
   assert.equal(studioHtml.includes('js/gdrive-byos.js'), false);
   assert.equal(studioHtml.includes('js/studio-drive-sync.js'), false);
   assert.equal(cloudUi.includes('requestDriveScope: true'), false);
+
+  // 5. Migration 005 must lock down SECURITY DEFINER RPCs to service_role only
+  const mig005 = fs.readFileSync(path.join(repoRoot, 'backend/database/migrations/005_atomic_usage_and_admin_rpcs.sql'), 'utf8');
+  assert.match(mig005, /REVOKE ALL ON FUNCTION public\.consume_usage_quota.*FROM PUBLIC, anon, authenticated/i);
+  assert.match(mig005, /GRANT EXECUTE ON FUNCTION public\.consume_usage_quota.*TO service_role/i);
+  assert.match(mig005, /REVOKE ALL ON FUNCTION public\.refund_usage_quota.*FROM PUBLIC, anon, authenticated/i);
+});
+
+test('Priority 1-5 repair: JWKS RS256 ID-token verification, upload validation, quota caps & alerts, asset reconciliation, and mediaOutbox resume', async () => {
+  // A. RS256 JWKS verification in OwnerDriveOAuth
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = publicKey.export({ format: 'jwk' });
+  jwk.kid = 'test-key-1';
+  jwk.alg = 'RS256';
+
+  const makeJwt = (payload, kid = 'test-key-1') => {
+    const hdr = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid })).toString('base64url');
+    const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    const sig = crypto.sign('RSA-SHA256', Buffer.from(`${hdr}.${body}`), privateKey).toString('base64url');
+    return `${hdr}.${body}.${sig}`;
+  };
+
+  const oauth = new OwnerDriveOAuth({
+    clientId: 'cid-123',
+    clientSecret: 'csec-123',
+    redirectUri: 'https://ganacaptionsstudio.onrender.com/auth/google/callback',
+    ownerEmail: 'ganacaptionsstudio@gmail.com',
+    staticJwks: [jwk]
+  });
+
+  const validJwt = makeJwt({
+    iss: 'https://accounts.google.com',
+    aud: 'cid-123',
+    email: 'ganacaptionsstudio@gmail.com',
+    email_verified: true,
+    exp: Math.floor(Date.now() / 1000) + 300
+  });
+  const verifiedClaims = await oauth._verifyIdTokenSignature(validJwt);
+  assert.equal(verifiedClaims.email, 'ganacaptionsstudio@gmail.com');
+
+  const wrongAudJwt = makeJwt({
+    iss: 'https://accounts.google.com',
+    aud: 'other-client',
+    email: 'ganacaptionsstudio@gmail.com',
+    email_verified: true,
+    exp: Math.floor(Date.now() / 1000) + 300
+  });
+  await assert.rejects(() => oauth._verifyIdTokenSignature(wrongAudJwt), /audience mismatch/i);
+
+  // B. Atomic quota reservations: 200 MB Free cap + 8 GB app cap + alerts at 6 / 7 / 7.5 GB
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gana-quota-'));
+  const stateStore = new DriveStateStore({ storePath: path.join(tmpDir, 'drive-state.json') });
+  const retention = new DriveRetentionService({ driveService: {}, stateStore });
+
+  const freeOk = await retention.reserveUploadStorage({
+    customerId: 'u-free',
+    planCode: 'free',
+    bytes: 150 * 1024 * 1024,
+    reservationId: 's1'
+  });
+  assert.equal(freeOk.reserved, true);
+
+  await assert.rejects(() => retention.reserveUploadStorage({
+    customerId: 'u-free',
+    planCode: 'free',
+    bytes: 60 * 1024 * 1024,
+    reservationId: 's2'
+  }), /200 MB/i);
+
+  await retention.releaseReservation('s1');
+  const statusAfterRelease = retention.getQuotaSummary();
+  assert.equal(statusAfterRelease.effectiveAppBytes, 0);
+
+  // Test 6 GB, 7 GB, 7.5 GB alerts and 8 GB block
+  const GB = 1024 * 1024 * 1024;
+  await retention.reserveUploadStorage({ customerId: 'u-pro-1', planCode: 'pro', bytes: 6.2 * GB, reservationId: 's6' });
+  await retention.commitReservation('s6', 6.2 * GB);
+  let q = retention.getQuotaSummary();
+  assert.equal(q.activeAlerts.includes('6GB'), true);
+
+  await retention.reserveUploadStorage({ customerId: 'u-pro-2', planCode: 'pro', bytes: 1.4 * GB, reservationId: 's75' });
+  await retention.commitReservation('s75', 1.4 * GB);
+  q = retention.getQuotaSummary();
+  assert.equal(q.activeAlerts.includes('7.5GB'), true);
+
+  await assert.rejects(() => retention.reserveUploadStorage({
+    customerId: 'u-pro-3',
+    planCode: 'pro',
+    bytes: 0.6 * GB,
+    reservationId: 's8'
+  }), /8 GB/i);
+
+  // C. Calendar month-end Pro retention
+  await retention.updatePolicy({ id: 'own1', email: 'ganacaptionsstudio@gmail.com' }, { proRetentionMode: 'calendar_month_end' });
+  const jan10 = new Date('2026-01-10T10:00:00.000Z');
+  const expIso = retention.computeExpiresAt({ planCode: 'pro', uploadedAt: jan10 });
+  assert.equal(expIso.startsWith('2026-01-31'), true);
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+
+  // D. Upload validation (MIME, role, traversal filename)
+  const cds = new CentralDriveService({ oauth: {}, stateStore: { load: async () => ({}), mutate: async (fn) => fn({}) } });
+  await assert.rejects(() => cds.initiateResumableAssetUpload({ customerId: 'c1', projectId: 'p1', role: 'badrole', filename: 'a.mp4', mimeType: 'video/mp4', sizeBytes: 10 }), /Unsupported asset role/i);
+  await assert.rejects(() => cds.initiateResumableAssetUpload({ customerId: 'c1', projectId: 'p1', role: 'source', filename: '../evil.mp4', mimeType: 'video/mp4', sizeBytes: 10 }), /Invalid asset filename/i);
+  await assert.rejects(() => cds.initiateResumableAssetUpload({ customerId: 'c1', projectId: 'p1', role: 'source', filename: 'a.exe', mimeType: 'application/x-msdownload', sizeBytes: 10 }), /Unsupported MIME/i);
+
+  // E. IDB mediaOutbox interrupted upload resume
+  const { LocalProjectIdb, CentralDriveSyncClient } = require('../../js/idb-project-store.js');
+  const sharedIdb = new LocalProjectIdb();
+  let chunkAttempt = 0;
+  const mockFetch = async (url, init) => {
+    if (url.endsWith('/resumable-init')) {
+      return { ok: true, status: 200, json: async () => ({ uploadSessionId: 'opaque-sess-1', assetId: 'asset-1', expiresAt: null }) };
+    }
+    if (url.endsWith('/assets/chunk')) {
+      chunkAttempt += 1;
+      if (chunkAttempt === 1) {
+        return { ok: false, status: 503, json: async () => ({ error: { message: 'Temporary drop' } }) };
+      }
+      assert.equal(init.headers['X-Upload-Session-Id'], 'opaque-sess-1');
+      assert.equal(init.headers['X-Drive-Upload-Url'], undefined);
+      return { ok: true, status: 200, json: async () => ({ completed: true, file: { id: 'drive-file-99', name: 'clip.mp4' } }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+
+  const client1 = new CentralDriveSyncClient({ idb: sharedIdb, getToken: () => 'tok', fetchImpl: mockFetch, isOnlineFn: () => true });
+  const fakeBlob = new Blob([Buffer.from('hello-video')], { type: 'video/mp4' });
+  fakeBlob.name = 'clip.mp4';
+  await assert.rejects(() => client1.uploadAssetToCentralDrive('p1', fakeBlob, { assetId: 'asset-1', role: 'source' }), /Temporary drop/);
+
+  // Outbox must STILL contain asset-1!
+  const pendingBefore = await sharedIdb.listMediaOutbox();
+  assert.equal(pendingBefore.length, 1);
+  assert.equal(pendingBefore[0].uploadSessionId, 'opaque-sess-1');
+
+  // Simulated browser reload using same IDB
+  const client2 = new CentralDriveSyncClient({ idb: sharedIdb, getToken: () => 'tok', fetchImpl: mockFetch, isOnlineFn: () => true });
+  const resumed = await client2.resumePendingMediaUploads();
+  assert.equal(resumed.resumed, 1);
+  assert.equal(resumed.remaining, 0);
 });

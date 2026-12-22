@@ -180,9 +180,28 @@ class DriveChangesSync {
           const removed = Boolean(ch.removed || ch.file?.trashed);
           if (cid && pid) {
             let fetchedManifest = null;
-            if (!removed && (ch.file?.name === 'project.json' || role === 'manifest') && typeof this.driveService.getOwnedProject === 'function') {
+            if (typeof this.driveService.getOwnedProject === 'function') {
               const loaded = await this.driveService.getOwnedProject(cid, pid).catch(() => null);
               fetchedManifest = loaded?.manifest || null;
+
+              // Asset-level rename, edit, move, or trash/delete reconciliation into project.json
+              if (fetchedManifest && ch.file?.name !== 'project.json' && role && role !== 'manifest') {
+                const updatedAssets = { ...(fetchedManifest.assets || {}) };
+                const prevAsset = updatedAssets[role] || {};
+                updatedAssets[role] = {
+                  ...prevAsset,
+                  fileId: ch.fileId,
+                  filename: ch.file?.name || prevAsset.filename || null,
+                  parents: ch.file?.parents || prevAsset.parents || null,
+                  status: removed ? 'trashed_or_deleted' : 'active',
+                  modifiedTime: ch.file?.modifiedTime || ch.time || new Date().toISOString()
+                };
+                const saved = await this.driveService.saveOwnedProjectManifest(cid, pid, {
+                  ...fetchedManifest,
+                  assets: updatedAssets
+                }).catch(() => null);
+                if (saved?.manifest) fetchedManifest = saved.manifest;
+              }
             }
             if (!this.pendingExternalUpdates.has(cid)) {
               this.pendingExternalUpdates.set(cid, new Map());
@@ -190,6 +209,7 @@ class DriveChangesSync {
             this.pendingExternalUpdates.get(cid).set(pid, {
               fileId: ch.fileId,
               name: ch.file?.name || null,
+              role: role || null,
               removed,
               modifiedTime: ch.file?.modifiedTime || ch.time || new Date().toISOString(),
               manifest: fetchedManifest

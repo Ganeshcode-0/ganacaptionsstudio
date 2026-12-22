@@ -24,6 +24,37 @@ const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 const MANIFEST_SCHEMA_VERSION = '3.0';
 
+const ALLOWED_ASSET_ROLES = new Set(['source', 'audio', 'proxy', 'thumbnail', 'export', 'template', 'font']);
+const ALLOWED_MIME_BY_ROLE = {
+  source: new Set(['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska']),
+  proxy: new Set(['video/mp4', 'video/webm']),
+  export: new Set(['video/mp4', 'video/webm', 'video/quicktime']),
+  audio: new Set(['audio/wav', 'audio/x-wav', 'audio/mpeg', 'audio/mp3', 'audio/mp4', 'audio/ogg', 'audio/webm']),
+  thumbnail: new Set(['image/jpeg', 'image/png', 'image/webp']),
+  template: new Set(['application/json']),
+  font: new Set(['font/ttf', 'font/otf', 'font/woff', 'font/woff2', 'application/font-woff', 'application/octet-stream'])
+};
+const MAX_SINGLE_ASSET_BYTES = 2 * 1024 * 1024 * 1024; // 2 GiB
+
+function validateAssetUploadInput({ role, filename, mimeType, sizeBytes }) {
+  if (!ALLOWED_ASSET_ROLES.has(role)) {
+    throw new ValidationError(`Unsupported asset role "${role}".`);
+  }
+  const cleanName = String(filename || '').trim();
+  if (!cleanName || cleanName.length > 180 || /[\\/\0]|\.\./.test(cleanName)) {
+    throw new ValidationError('Invalid asset filename.');
+  }
+  const normMime = String(mimeType || '').split(';')[0].trim().toLowerCase();
+  const allowedMimes = ALLOWED_MIME_BY_ROLE[role];
+  if (!normMime || !allowedMimes || !allowedMimes.has(normMime)) {
+    throw new ValidationError(`Unsupported MIME type "${normMime || 'empty'}" for role "${role}".`);
+  }
+  if (!Number.isInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_SINGLE_ASSET_BYTES) {
+    throw new ValidationError(`Invalid file size ${sizeBytes} bytes (max ${MAX_SINGLE_ASSET_BYTES}).`);
+  }
+  return { cleanName, normMime };
+}
+
 function escapeQuery(val) {
   return String(val || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
@@ -102,6 +133,8 @@ class CentralDriveService {
     this.ownerOAuth = options.ownerOAuth;
     this.fetchImpl = options.fetchImpl || globalThis.fetch;
     this.folderCache = new Map();
+    this.inFlightFolderOps = new Map();
+    this.uploadSessions = new Map(); // Opaque uploadSessionId -> bound session record
     this.lastSyncAt = null;
   }
 
@@ -133,28 +166,52 @@ class CentralDriveService {
     if (this.folderCache.has(cacheKey)) {
       return this.folderCache.get(cacheKey);
     }
+    if (this.inFlightFolderOps.has(cacheKey)) {
+      return await this.inFlightFolderOps.get(cacheKey);
+    }
+    const promise = (async () => {
+      const parentClause = parentId ? ` and '${escapeQuery(parentId)}' in parents` : '';
+      const q = encodeURIComponent(
+        `name = '${escapeQuery(name)}' and mimeType = 'application/vnd.google-apps.folder'${parentClause} and trashed = false`
+      );
+      const found = await this._driveJson(`${DRIVE_API}/files?q=${q}&fields=files(id,name)&pageSize=5`);
+      if (found?.files?.length) {
+        const id = found.files[0].id;
+        this.folderCache.set(cacheKey, id);
+        return id;
+      }
+      const created = await this._driveJson(`${DRIVE_API}/files?fields=id,name`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          mimeType: 'application/vnd.google-apps.folder',
+          ...(parentId ? { parents: [parentId] } : {}),
+          ...(appProperties ? { appProperties } : {})
+        })
+      });
+      if (created?.id) this.folderCache.set(cacheKey, created.id);
+      return created?.id;
+    })().finally(() => {
+      this.inFlightFolderOps.delete(cacheKey);
+    });
+    this.inFlightFolderOps.set(cacheKey, promise);
+    return await promise;
+  }
+
+  async _findFolderReadOnly(name, parentId = null) {
+    const cacheKey = `${parentId || 'root'}::${name}`;
+    if (this.folderCache.has(cacheKey)) {
+      return this.folderCache.get(cacheKey);
+    }
     const parentClause = parentId ? ` and '${escapeQuery(parentId)}' in parents` : '';
     const q = encodeURIComponent(
       `name = '${escapeQuery(name)}' and mimeType = 'application/vnd.google-apps.folder'${parentClause} and trashed = false`
     );
     const found = await this._driveJson(`${DRIVE_API}/files?q=${q}&fields=files(id,name)&pageSize=5`);
-    if (found?.files?.length) {
-      const id = found.files[0].id;
-      this.folderCache.set(cacheKey, id);
-      return id;
-    }
-    const created = await this._driveJson(`${DRIVE_API}/files?fields=id,name`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        name,
-        mimeType: 'application/vnd.google-apps.folder',
-        ...(parentId ? { parents: [parentId] } : {}),
-        ...(appProperties ? { appProperties } : {})
-      })
-    });
-    if (created?.id) this.folderCache.set(cacheKey, created.id);
-    return created?.id;
+    const id = found?.files?.[0]?.id || null;
+    if (id) this.folderCache.set(cacheKey, id);
+    return id;
   }
 
   async ensureRootFolder() {
@@ -204,15 +261,29 @@ class CentralDriveService {
 
   async listCustomerProjects(customerId) {
     const safeCid = assertSafeId(customerId, 'customerId');
-    const userFolderId = await this.ensureCustomerFolder(safeCid);
-    const projectsRootId = await this._ensureFolder('projects', userFolderId);
-    const q = encodeURIComponent(
-      `'${escapeQuery(projectsRootId)}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`
-    );
-    const data = await this._driveJson(
-      `${DRIVE_API}/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,appProperties)&pageSize=100`
-    );
-    const folders = Array.isArray(data?.files) ? data.files : [];
+    const rootId = await this._findFolderReadOnly(ROOT_FOLDER_NAME, null);
+    if (!rootId) return [];
+    const usersId = await this._findFolderReadOnly('users', rootId);
+    if (!usersId) return [];
+    const userFolderId = await this._findFolderReadOnly(safeCid, usersId);
+    if (!userFolderId) return [];
+    const projectsRootId = await this._findFolderReadOnly('projects', userFolderId);
+    if (!projectsRootId) return [];
+
+    const folders = [];
+    let pageToken = null;
+    do {
+      const q = encodeURIComponent(
+        `'${escapeQuery(projectsRootId)}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`
+      );
+      const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+      const data = await this._driveJson(
+        `${DRIVE_API}/files?q=${q}&orderBy=modifiedTime desc&fields=nextPageToken,files(id,name,modifiedTime,appProperties)${pageParam}&pageSize=100`
+      );
+      if (Array.isArray(data?.files)) folders.push(...data.files);
+      pageToken = data?.nextPageToken || null;
+    } while (pageToken);
+
     const results = [];
     for (const f of folders) {
       if (f.appProperties?.customerId && f.appProperties.customerId !== safeCid) {
@@ -246,8 +317,15 @@ class CentralDriveService {
   async getOwnedProject(customerId, projectId) {
     const safeCid = assertSafeId(customerId, 'customerId');
     const safePid = assertSafeId(projectId, 'projectId');
-    const folders = await this.ensureProjectFolders(safeCid, safePid);
-    const loaded = await this._readManifestInFolder(folders.projectFolderId);
+    const rootId = await this._findFolderReadOnly(ROOT_FOLDER_NAME, null);
+    const usersId = rootId ? await this._findFolderReadOnly('users', rootId) : null;
+    const userFolderId = usersId ? await this._findFolderReadOnly(safeCid, usersId) : null;
+    const projectsRootId = userFolderId ? await this._findFolderReadOnly('projects', userFolderId) : null;
+    const projectFolderId = projectsRootId ? await this._findFolderReadOnly(safePid, projectsRootId) : null;
+    if (!projectFolderId) {
+      throw new NotFoundError(`Project "${safePid}" not found in Drive.`);
+    }
+    const loaded = await this._readManifestInFolder(projectFolderId);
     if (!loaded) {
       throw new NotFoundError(`Project "${safePid}" manifest not found in Drive.`);
     }
@@ -256,7 +334,7 @@ class CentralDriveService {
     }
     return {
       projectId: safePid,
-      driveFolderId: folders.projectFolderId,
+      driveFolderId: projectFolderId,
       manifestFileId: loaded.fileId,
       driveModifiedTime: loaded.driveModifiedTime,
       manifest: loaded.manifest
@@ -353,28 +431,44 @@ class CentralDriveService {
   async initiateResumableAssetUpload({
     customerId,
     projectId,
+    assetId = null,
     role = 'source',
     filename,
     mimeType = 'video/mp4',
     sizeBytes,
+    expectedChecksum = null,
     existingFileId = null,
     appProperties = {}
   }) {
     const safeCid = assertSafeId(customerId, 'customerId');
     const safePid = assertSafeId(projectId, 'projectId');
-    if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
-      throw new ValidationError('Positive sizeBytes is required.');
+    const { cleanName, normMime } = validateAssetUploadInput({ role, filename, mimeType, sizeBytes });
+    const safeAssetId = assetId ? assertSafeId(assetId, 'assetId') : `ast_${crypto.randomUUID()}`;
+
+    if (existingFileId) {
+      const existingMeta = await this._driveJson(
+        `${DRIVE_API}/files/${encodeURIComponent(existingFileId)}?fields=id,appProperties,trashed`
+      );
+      if (!existingMeta || existingMeta.trashed) {
+        throw new NotFoundError('Target Drive file not found.');
+      }
+      if (existingMeta.appProperties?.customerId !== safeCid || existingMeta.appProperties?.projectId !== safePid) {
+        throw new ForbiddenError('Access denied: cannot update another customer or project file.');
+      }
     }
+
     const folders = await this.ensureProjectFolders(safeCid, safePid);
     const parentId = this._roleFolder(folders, role);
 
     const meta = {
-      name: String(filename || `${role}_${Date.now()}`).slice(0, 180),
+      name: cleanName,
       appProperties: {
         customerId: safeCid,
         projectId: safePid,
+        assetId: safeAssetId,
         assetRole: String(role),
         schemaVersion: MANIFEST_SCHEMA_VERSION,
+        ...(expectedChecksum ? { expectedChecksum: String(expectedChecksum) } : {}),
         ...appProperties
       }
     };
@@ -389,35 +483,80 @@ class CentralDriveService {
       method: existingFileId ? 'PATCH' : 'POST',
       headers: {
         'Content-Type': 'application/json; charset=UTF-8',
-        'X-Upload-Content-Type': mimeType,
+        'X-Upload-Content-Type': normMime,
         'X-Upload-Content-Length': String(sizeBytes)
       },
       body: JSON.stringify(meta)
     });
-    const sessionUrl = res.headers.get('Location') || res.headers.get('location');
-    if (!sessionUrl) {
+    const driveSessionUrl = res.headers.get('Location') || res.headers.get('location');
+    if (!driveSessionUrl) {
       throw new ProviderError('Google Drive did not return a resumable upload URL.', { provider: 'google-drive' });
     }
-    return { sessionUrl, parentId };
+
+    const uploadSessionId = `up_${crypto.randomBytes(18).toString('hex')}`;
+    this.uploadSessions.set(uploadSessionId, {
+      uploadSessionId,
+      customerId: safeCid,
+      projectId: safePid,
+      assetId: safeAssetId,
+      role,
+      filename: cleanName,
+      mimeType: normMime,
+      expectedSizeBytes: sizeBytes,
+      expectedChecksum: expectedChecksum ? String(expectedChecksum).toLowerCase() : null,
+      driveSessionUrl,
+      uploadedBytes: 0,
+      status: 'active',
+      createdAt: Date.now()
+    });
+
+    return { uploadSessionId, assetId: safeAssetId, parentId };
   }
 
-  async uploadChunkToSession({ sessionUrl, chunkBuffer, contentRange, mimeType = 'application/octet-stream' }) {
-    if (!sessionUrl || !String(sessionUrl).startsWith('https://')) {
-      throw new ValidationError('Valid HTTPS Google Drive upload sessionUrl is required.');
+  getUploadSession(customerId, projectId, uploadSessionId) {
+    const sess = this.uploadSessions.get(uploadSessionId);
+    if (!sess) {
+      throw new NotFoundError('Upload session not found or expired.');
     }
-    const res = await this.fetchImpl(sessionUrl, {
+    if (sess.customerId !== customerId || sess.projectId !== projectId) {
+      throw new ForbiddenError('Upload session does not belong to this customer/project.');
+    }
+    return sess;
+  }
+
+  async uploadChunkToOpaqueSession({ customerId, projectId, uploadSessionId, chunkBuffer, contentRange }) {
+    const sess = this.getUploadSession(customerId, projectId, uploadSessionId);
+    if (sess.status !== 'active') {
+      throw new ValidationError(`Upload session is already ${sess.status}.`);
+    }
+    if (contentRange) {
+      const m = String(contentRange).match(/^bytes\s+(\d+)-(\d+)\/(\d+)$/i);
+      if (!m) throw new ValidationError('Malformed Content-Range header.');
+      const total = Number(m[3]);
+      const end = Number(m[2]);
+      if (total !== sess.expectedSizeBytes || end >= sess.expectedSizeBytes) {
+        throw new ValidationError('Content-Range does not match bound upload session size.');
+      }
+    }
+
+    const res = await this.fetchImpl(sess.driveSessionUrl, {
       method: 'PUT',
       headers: {
-        'Content-Type': mimeType,
+        'Content-Type': sess.mimeType,
         ...(contentRange ? { 'Content-Range': contentRange } : {})
       },
       body: chunkBuffer
     });
     if (res.status === 308) {
+      const range = res.headers.get('Range') || res.headers.get('range') || null;
+      if (range && /bytes=0-(\d+)/i.test(range)) {
+        sess.uploadedBytes = Number(RegExp.$1) + 1;
+      }
       return {
         completed: false,
         status: 308,
-        range: res.headers.get('Range') || res.headers.get('range') || null
+        range,
+        uploadedBytes: sess.uploadedBytes
       };
     }
     if (!res.ok) {
@@ -428,20 +567,34 @@ class CentralDriveService {
       });
     }
     const fileMeta = await res.json();
+    const actualSize = fileMeta?.size !== undefined ? Number(fileMeta.size) : sess.expectedSizeBytes;
+    if (actualSize !== sess.expectedSizeBytes) {
+      sess.status = 'failed';
+      throw new ValidationError(`Uploaded file size mismatch: expected ${sess.expectedSizeBytes}, got ${actualSize}.`);
+    }
+    if (sess.expectedChecksum && fileMeta?.md5Checksum && fileMeta.md5Checksum.toLowerCase() !== sess.expectedChecksum) {
+      sess.status = 'failed';
+      throw new ValidationError('Uploaded file checksum mismatch.');
+    }
+
+    sess.status = 'completed';
+    sess.uploadedBytes = sess.expectedSizeBytes;
+    this.uploadSessions.delete(uploadSessionId);
     this.lastSyncAt = new Date().toISOString();
-    return { completed: true, status: res.status, file: fileMeta };
+    return { completed: true, status: res.status, assetId: sess.assetId, file: fileMeta };
   }
 
-  async verifyAndStreamOwnedFile(customerId, fileId, rangeHeader = null) {
+  async verifyAndStreamOwnedFile(customerId, projectId, fileId, rangeHeader = null) {
     const safeCid = assertSafeId(customerId, 'customerId');
+    const safePid = assertSafeId(projectId, 'projectId');
     const meta = await this._driveJson(
       `${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,appProperties,trashed`
     );
     if (!meta || meta.trashed) {
       throw new NotFoundError('Drive file not found or trashed.');
     }
-    if (meta.appProperties?.customerId !== safeCid) {
-      throw new ForbiddenError('Access denied: file does not belong to authenticated customer.');
+    if (meta.appProperties?.customerId !== safeCid || (meta.appProperties?.projectId && meta.appProperties.projectId !== safePid)) {
+      throw new ForbiddenError('Access denied: file does not belong to authenticated customer/project.');
     }
     const headers = {};
     if (rangeHeader) headers.Range = rangeHeader;

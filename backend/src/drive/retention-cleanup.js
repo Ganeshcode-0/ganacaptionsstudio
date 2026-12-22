@@ -11,11 +11,22 @@
 
 'use strict';
 
+const { QuotaExceededError } = require('../errors/app-errors');
+
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
+const FREE_STORAGE_LIMIT_BYTES = 200 * 1024 * 1024; // 200 MB per Free customer
+const APP_STORAGE_CAP_BYTES = 8 * 1024 * 1024 * 1024; // 8 GB application-wide cap
+const APP_ALERT_THRESHOLDS = Object.freeze([
+  { label: '6GB', bytes: 6 * 1024 * 1024 * 1024 },
+  { label: '7GB', bytes: 7 * 1024 * 1024 * 1024 },
+  { label: '7.5GB', bytes: 7.5 * 1024 * 1024 * 1024 }
+]);
+const RESERVATION_TTL_MS = 2 * 60 * 60 * 1000;
 
 const DEFAULT_RETENTION_POLICY = Object.freeze({
   enabled: true,
   freeRetentionDays: 7,
+  proRetentionMode: 'days', // 'days' (default 98) or 'calendar_month_end' — owner-configurable
   proRetentionDays: 98,
   applyToExistingAssets: false,
   deleteAudioWithSource: false,
@@ -32,6 +43,19 @@ class DriveRetentionService {
     this.nextRunAt = null;
     this.history = [];
     this.schedulerConfigured = Boolean(options.schedulerConfigured);
+    this.appUsedBytes = 0;
+    this.customerUsedBytes = {}; // { [customerId]: bytes }
+    this.reservations = {}; // { [reservationId]: { customerId, planCode, bytes, expiresAtMs } }
+    this.reservationTtlMs = options.reservationTtlMs || RESERVATION_TTL_MS;
+    this.freeStorageLimitBytes = options.freeStorageLimitBytes || FREE_STORAGE_LIMIT_BYTES;
+    this.appStorageCapBytes = options.appStorageCapBytes || APP_STORAGE_CAP_BYTES;
+    this._lockChain = Promise.resolve();
+  }
+
+  _withLock(fn) {
+    const next = this._lockChain.then(fn, fn);
+    this._lockChain = next.catch(() => {});
+    return next;
   }
 
   async _hydrate() {
@@ -40,6 +64,9 @@ class DriveRetentionService {
     if (saved.retentionPolicy) this.policy = { ...DEFAULT_RETENTION_POLICY, ...saved.retentionPolicy };
     if (Array.isArray(saved.retentionHistory)) this.history = saved.retentionHistory;
     if (saved.lastCleanupRunAt) this.lastRunAt = saved.lastCleanupRunAt;
+    if (typeof saved.appUsedBytes === 'number') this.appUsedBytes = saved.appUsedBytes;
+    if (saved.customerUsedBytes && typeof saved.customerUsedBytes === 'object') this.customerUsedBytes = { ...saved.customerUsedBytes };
+    if (saved.reservations && typeof saved.reservations === 'object') this.reservations = { ...saved.reservations };
   }
 
   async _persist() {
@@ -47,7 +74,103 @@ class DriveRetentionService {
     await this.stateStore.save({
       retentionPolicy: this.policy,
       retentionHistory: this.history,
-      lastCleanupRunAt: this.lastRunAt
+      lastCleanupRunAt: this.lastRunAt,
+      appUsedBytes: this.appUsedBytes,
+      customerUsedBytes: this.customerUsedBytes,
+      reservations: this.reservations
+    });
+  }
+
+  _pruneExpiredReservations(nowMs = Date.now()) {
+    for (const [id, r] of Object.entries(this.reservations)) {
+      if (r.expiresAtMs <= nowMs) delete this.reservations[id];
+    }
+  }
+
+  _totalReservedBytes(customerId = null) {
+    let total = 0;
+    for (const r of Object.values(this.reservations)) {
+      if (!customerId || r.customerId === customerId) total += Number(r.bytes || 0);
+    }
+    return total;
+  }
+
+  getQuotaSummary() {
+    this._pruneExpiredReservations();
+    const appReserved = this._totalReservedBytes();
+    const effectiveAppBytes = this.appUsedBytes + appReserved;
+    const alerts = APP_ALERT_THRESHOLDS.filter(t => effectiveAppBytes >= t.bytes).map(t => t.label);
+    return {
+      freeLimitBytes: this.freeStorageLimitBytes,
+      appCapBytes: this.appStorageCapBytes,
+      appUsedBytes: this.appUsedBytes,
+      appReservedBytes: appReserved,
+      effectiveAppBytes,
+      uploadBlocked: effectiveAppBytes >= this.appStorageCapBytes,
+      activeAlerts: alerts
+    };
+  }
+
+  async reserveUploadStorage({ reservationId, customerId, planCode = 'free', bytes, nowMs = Date.now() }) {
+    return this._withLock(async () => {
+      await this._hydrate();
+      this._pruneExpiredReservations(nowMs);
+      const reqBytes = Number(bytes || 0);
+      const appEffective = this.appUsedBytes + this._totalReservedBytes();
+      if (appEffective + reqBytes > this.appStorageCapBytes) {
+        throw new QuotaExceededError('Application-wide 8 GB storage cap reached. Uploads are blocked until storage is freed.', {
+          capBytes: this.appStorageCapBytes,
+          usedBytes: appEffective,
+          requestedBytes: reqBytes
+        });
+      }
+
+      const isFree = String(planCode || 'free').toLowerCase() === 'free';
+      if (isFree) {
+        const custUsed = Number(this.customerUsedBytes[customerId] || 0) + this._totalReservedBytes(customerId);
+        if (custUsed + reqBytes > this.freeStorageLimitBytes) {
+          throw new QuotaExceededError('Free account 200 MB storage allowance exceeded.', {
+            limitBytes: this.freeStorageLimitBytes,
+            usedBytes: custUsed,
+            requestedBytes: reqBytes
+          });
+        }
+      }
+
+      this.reservations[reservationId] = {
+        customerId,
+        planCode,
+        bytes: reqBytes,
+        expiresAtMs: nowMs + this.reservationTtlMs
+      };
+      await this._persist();
+      return { reserved: true, reservationId, quota: this.getQuotaSummary() };
+    });
+  }
+
+  async commitReservation(reservationId, actualBytes = null) {
+    return this._withLock(async () => {
+      await this._hydrate();
+      const rec = this.reservations[reservationId];
+      if (!rec) return { committed: false };
+      const finalBytes = actualBytes !== null ? Number(actualBytes) : Number(rec.bytes || 0);
+      delete this.reservations[reservationId];
+      this.appUsedBytes += finalBytes;
+      this.customerUsedBytes[rec.customerId] = Number(this.customerUsedBytes[rec.customerId] || 0) + finalBytes;
+      await this._persist();
+      return { committed: true, quota: this.getQuotaSummary() };
+    });
+  }
+
+  async releaseReservation(reservationId) {
+    return this._withLock(async () => {
+      await this._hydrate();
+      if (this.reservations[reservationId]) {
+        delete this.reservations[reservationId];
+        await this._persist();
+        return { released: true };
+      }
+      return { released: false };
     });
   }
 
@@ -73,6 +196,9 @@ class DriveRetentionService {
       const d = Number(patch.freeRetentionDays);
       if (Number.isInteger(d) && d >= 1 && d <= 3650) next.freeRetentionDays = d;
     }
+    if (patch.proRetentionMode !== undefined && ['days', 'calendar_month_end'].includes(patch.proRetentionMode)) {
+      next.proRetentionMode = patch.proRetentionMode;
+    }
     if (patch.proRetentionDays !== undefined) {
       const d = Number(patch.proRetentionDays);
       if (Number.isInteger(d) && d >= 1 && d <= 3650) next.proRetentionDays = d;
@@ -96,9 +222,12 @@ class DriveRetentionService {
 
   computeExpiresAt({ planCode = 'free', uploadedAt = new Date() } = {}) {
     const isPro = ['pro', 'pro_creator', 'studio', 'owner_admin'].includes(String(planCode).toLowerCase());
+    const base = new Date(uploadedAt);
+    if (isPro && this.policy.proRetentionMode === 'calendar_month_end') {
+      return new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0, 23, 59, 59, 999)).toISOString();
+    }
     const days = isPro ? this.policy.proRetentionDays : this.policy.freeRetentionDays;
-    const baseMs = new Date(uploadedAt).getTime();
-    return new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString();
+    return new Date(base.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
   }
 
   _effectiveRoles() {

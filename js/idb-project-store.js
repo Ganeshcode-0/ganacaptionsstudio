@@ -12,15 +12,22 @@
 
 (function initGanaIdbSync(globalScope) {
   const IDB_NAME = 'GanaCentralStudioIDB';
-  const IDB_VERSION = 1;
+  const IDB_VERSION = 2;
   const DEFAULT_DEBOUNCE_MS = 3500;
   const DEFAULT_MAX_INTERVAL_MS = 30000;
+
+  function generateAssetId(projectId, role = 'source') {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `${projectId}_${role}_${crypto.randomUUID()}`;
+    }
+    return `${projectId}_${role}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  }
 
   class LocalProjectIdb {
     constructor(options = {}) {
       this.idbFactory = options.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
       this.db = null;
-      this.memFallback = { projects: new Map(), media: new Map(), outbox: new Map() };
+      this.memFallback = { projects: new Map(), media: new Map(), outbox: new Map(), mediaOutbox: new Map() };
       this.readyPromise = this.idbFactory ? this._open() : Promise.resolve(null);
     }
 
@@ -30,8 +37,16 @@
         req.onupgradeneeded = (e) => {
           const db = e.target.result;
           if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', { keyPath: 'id' });
-          if (!db.objectStoreNames.contains('media')) db.createObjectStore('media', { keyPath: 'key' });
+          if (e.oldVersion < 2 && db.objectStoreNames.contains('media')) {
+            db.deleteObjectStore('media');
+          }
+          if (!db.objectStoreNames.contains('media')) {
+            const mediaStore = db.createObjectStore('media', { keyPath: 'assetId' });
+            mediaStore.createIndex('by_project', 'projectId', { unique: false });
+            mediaStore.createIndex('by_project_role', ['projectId', 'role'], { unique: false });
+          }
           if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'projectId' });
+          if (!db.objectStoreNames.contains('mediaOutbox')) db.createObjectStore('mediaOutbox', { keyPath: 'assetId' });
         };
         req.onsuccess = (e) => {
           this.db = e.target.result;
@@ -94,22 +109,95 @@
       await this.removeOutbox(projectId);
     }
 
-    async putMediaBlob(projectId, role, blob) {
-      const key = `${projectId}:${role}`;
+    async putMediaBlobByAssetId(assetId, projectId, role, blob, meta = {}) {
+      const resolvedId = assetId || generateAssetId(projectId, role);
       return this._tx('media', 'readwrite', (store, mem) => {
-        const rec = { key, projectId, role, blob, updatedAt: Date.now() };
-        if (mem) { mem.set(key, rec); return true; }
+        const rec = {
+          assetId: resolvedId,
+          projectId,
+          role,
+          blob,
+          filename: meta.filename || blob?.name || `${role}.mp4`,
+          mimeType: meta.mimeType || blob?.type || 'application/octet-stream',
+          sizeBytes: meta.sizeBytes ?? blob?.size ?? 0,
+          checksum: meta.checksum || null,
+          updatedAt: Date.now()
+        };
+        if (mem) { mem.set(resolvedId, rec); return resolvedId; }
         return store.put(rec);
       });
     }
 
-    async getMediaBlob(projectId, role = 'source') {
-      const key = `${projectId}:${role}`;
+    async getMediaBlobByAssetId(assetId) {
+      if (!assetId) return null;
       const rec = await this._tx('media', 'readonly', (store, mem) => {
-        if (mem) return mem.get(key) || null;
-        return store.get(key);
+        if (mem) return mem.get(assetId) || null;
+        return store.get(assetId);
       });
       return rec?.blob || null;
+    }
+
+    async putMediaBlob(projectId, role, blob, assetId = null) {
+      const resolvedId = assetId || generateAssetId(projectId, role);
+      await this.putMediaBlobByAssetId(resolvedId, projectId, role, blob);
+      return resolvedId;
+    }
+
+    async getMediaBlob(projectId, role = 'source') {
+      const list = await this._tx('media', 'readonly', (store, mem) => {
+        if (mem) {
+          return Array.from(mem.values()).filter(r => r.projectId === projectId && r.role === role);
+        }
+        return store.index('by_project_role').getAll([projectId, role]);
+      });
+      if (!Array.isArray(list) || list.length === 0) return null;
+      list.sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
+      return list[0]?.blob || null;
+    }
+
+    async putMediaOutbox(entry) {
+      return this._tx('mediaOutbox', 'readwrite', (store, mem) => {
+        if (mem) { mem.set(entry.assetId, entry); return entry; }
+        return store.put(entry);
+      });
+    }
+
+    async listMediaOutbox() {
+      return this._tx('mediaOutbox', 'readonly', (store, mem) => {
+        if (mem) return Array.from(mem.values());
+        return store.getAll();
+      });
+    }
+
+    async getMediaOutbox(assetId) {
+      return this._tx('mediaOutbox', 'readonly', (store, mem) => {
+        if (mem) return mem.get(assetId) || null;
+        return store.get(assetId);
+      });
+    }
+
+    async removeMediaOutbox(assetId) {
+      return this._tx('mediaOutbox', 'readwrite', (store, mem) => {
+        if (mem) { mem.delete(assetId); return true; }
+        return store.delete(assetId);
+      });
+    }
+
+    async saveMediaAndOutboxAtomic(mediaRecord, outboxEntry) {
+      await this.readyPromise;
+      if (!this.db) {
+        this.memFallback.media.set(mediaRecord.assetId, mediaRecord);
+        this.memFallback.mediaOutbox.set(outboxEntry.assetId, outboxEntry);
+        return true;
+      }
+      return new Promise((resolve, reject) => {
+        const tx = this.db.transaction(['media', 'mediaOutbox'], 'readwrite');
+        tx.objectStore('media').put(mediaRecord);
+        tx.objectStore('mediaOutbox').put(outboxEntry);
+        tx.oncomplete = () => resolve(true);
+        tx.onabort = () => reject(tx.error || new Error('Atomic media IDB transaction aborted'));
+        tx.onerror = () => reject(tx.error || new Error('Atomic media IDB transaction failed'));
+      });
     }
 
     async enqueueOutbox(entry) {
@@ -391,6 +479,7 @@
         const localSeq = Number(localProj?.saveSequence || 0);
         const driveSeq = Number(driveManifest.saveSequence || 0);
 
+        let reconciledLocally = false;
         if (localProj?.pendingCloudSync && driveSeq > localSeq) {
           const conflictProj = {
             ...localProj,
@@ -399,6 +488,7 @@
             conflictDetectedAt: new Date().toISOString()
           };
           await this.idb.putProject(conflictProj);
+          reconciledLocally = true;
           reconciled.push({ projectId: upd.projectId, action: 'conflict_preserved', project: conflictProj });
           this._emit('conflict', 'Sync conflict detected', 'External Drive edit conflicts with local unsynced changes.', upd.projectId);
         } else if (!localProj || (!localProj.pendingCloudSync && driveSeq >= localSeq)) {
@@ -409,13 +499,16 @@
             syncStatus: 'synced'
           };
           await this.idb.putProject(merged);
+          reconciledLocally = true;
           reconciled.push({ projectId: upd.projectId, action: 'accepted_drive', project: merged });
         }
 
-        await this._apiJson('/api/drive/sync/ack', {
-          method: 'POST',
-          body: JSON.stringify({ projectId: upd.projectId })
-        }).catch(() => {});
+        if (reconciledLocally) {
+          await this._apiJson('/api/drive/sync/ack', {
+            method: 'POST',
+            body: JSON.stringify({ projectId: upd.projectId })
+          }).catch(() => {});
+        }
       }
 
       if (typeof onReconciled === 'function' && reconciled.length > 0) {
@@ -424,27 +517,42 @@
       return { updates, reconciled };
     }
 
-    async uploadAssetToCentralDrive(projectId, file, { role = 'source', onProgress = null, chunkSize = 4 * 1024 * 1024 } = {}) {
-      if (!file) throw new Error('File is required for Drive upload.');
-      await this.idb.putMediaBlob(projectId, role, file);
-      if (!this.isOnlineFn() || !this.getToken()) {
-        this._emit('offline', 'Waiting for internet', 'Video saved locally on this device.', projectId);
-        return { localOnly: true };
+    async _computeSha256Hex(blob) {
+      try {
+        if (typeof crypto !== 'undefined' && crypto.subtle && typeof blob?.arrayBuffer === 'function') {
+          const buf = await blob.arrayBuffer();
+          const hash = await crypto.subtle.digest('SHA-256', buf);
+          return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+      } catch (_) {}
+      return null;
+    }
+
+    async _runMediaUploadEntry(entry, file, { onProgress = null, chunkSize = 4 * 1024 * 1024 } = {}) {
+      if (!entry.uploadSessionId) {
+        this._emit('syncing', 'Uploading to Drive…', entry.filename || entry.role, entry.projectId);
+        const init = await this._apiJson(`/api/drive/projects/${encodeURIComponent(entry.projectId)}/assets/resumable-init`, {
+          method: 'POST',
+          body: JSON.stringify({
+            assetId: entry.assetId,
+            role: entry.role,
+            filename: entry.filename,
+            mimeType: entry.mimeType,
+            sizeBytes: entry.totalBytes,
+            expectedChecksum: entry.checksum || undefined,
+            existingFileId: entry.existingFileId || undefined
+          })
+        });
+        entry.uploadSessionId = init.uploadSessionId;
+        entry.expiresAt = init.expiresAt;
+        entry.planAtUpload = init.planAtUpload;
+        entry.status = 'uploading';
+        entry.updatedAt = new Date().toISOString();
+        await this.idb.putMediaOutbox(entry);
       }
 
-      this._emit('syncing', 'Uploading to Drive…', file.name || role, projectId);
-      const init = await this._apiJson(`/api/drive/projects/${encodeURIComponent(projectId)}/assets/resumable-init`, {
-        method: 'POST',
-        body: JSON.stringify({
-          role,
-          filename: file.name || `${role}.mp4`,
-          mimeType: file.type || 'video/mp4',
-          sizeBytes: file.size
-        })
-      });
-
-      const totalBytes = file.size;
-      let offset = 0;
+      const totalBytes = entry.totalBytes;
+      let offset = Number(entry.uploadedBytes || 0);
       let uploadedFile = null;
       const step = Math.max(256 * 1024, chunkSize);
 
@@ -452,34 +560,126 @@
         const end = Math.min(offset + step, totalBytes);
         const chunk = file.slice(offset, end);
         const token = this.getToken();
-        const res = await this.fetchImpl(`${this.apiBaseUrl}/api/drive/projects/${encodeURIComponent(projectId)}/assets/chunk`, {
+        const headers = {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': entry.mimeType || 'application/octet-stream',
+          'Content-Range': `bytes ${offset}-${end - 1}/${totalBytes}`,
+          'X-Upload-Session-Id': entry.uploadSessionId
+        };
+        if (entry.checksum) {
+          headers['X-Asset-Checksum'] = entry.checksum;
+        }
+        const res = await this.fetchImpl(`${this.apiBaseUrl}/api/drive/projects/${encodeURIComponent(entry.projectId)}/assets/chunk`, {
           method: 'PUT',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': file.type || 'application/octet-stream',
-            'Content-Range': `bytes ${offset}-${end - 1}/${totalBytes}`,
-            'X-Drive-Upload-Url': init.sessionUrl
-          },
+          headers,
           body: chunk
         });
         const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json?.error?.message || `Chunk upload failed (${res.status})`);
+        if (!res.ok) {
+          if (res.status === 404 || res.status === 410) {
+            entry.uploadSessionId = null;
+            entry.uploadedBytes = 0;
+          }
+          entry.retries = Number(entry.retries || 0) + 1;
+          entry.status = 'retry_pending';
+          entry.lastError = json?.error?.message || `Chunk upload failed (${res.status})`;
+          entry.updatedAt = new Date().toISOString();
+          await this.idb.putMediaOutbox(entry);
+          this._emit('failed', 'Upload paused — will retry', entry.lastError, entry.projectId);
+          throw new Error(entry.lastError);
+        }
         offset = end;
+        entry.uploadedBytes = offset;
+        entry.updatedAt = new Date().toISOString();
+        await this.idb.putMediaOutbox(entry);
         if (typeof onProgress === 'function') {
-          onProgress({ uploadedBytes: offset, totalBytes, percent: Math.round((offset / totalBytes) * 100) });
+          onProgress({ assetId: entry.assetId, uploadedBytes: offset, totalBytes, percent: Math.round((offset / totalBytes) * 100) });
         }
         if (json.completed && json.file) {
           uploadedFile = json.file;
           break;
         }
       }
-      return { localOnly: false, file: uploadedFile, expiresAt: init.expiresAt, planAtUpload: init.planAtUpload };
+
+      if (!uploadedFile) {
+        throw new Error('Upload finished chunks without server completion confirmation.');
+      }
+      await this.idb.removeMediaOutbox(entry.assetId);
+      this._emit('synced', 'Saved to Drive', `${entry.filename} synced`, entry.projectId);
+      return {
+        localOnly: false,
+        assetId: entry.assetId,
+        file: uploadedFile,
+        expiresAt: entry.expiresAt,
+        planAtUpload: entry.planAtUpload
+      };
+    }
+
+    async uploadAssetToCentralDrive(projectId, file, { assetId = null, role = 'source', existingFileId = null, onProgress = null, chunkSize = 4 * 1024 * 1024 } = {}) {
+      if (!file) throw new Error('File is required for Drive upload.');
+      const resolvedAssetId = assetId || generateAssetId(projectId, role);
+      const checksum = await this._computeSha256Hex(file);
+      const outboxEntry = {
+        assetId: resolvedAssetId,
+        projectId,
+        role,
+        filename: file.name || `${role}.mp4`,
+        mimeType: file.type || 'video/mp4',
+        totalBytes: file.size,
+        uploadedBytes: 0,
+        checksum,
+        uploadSessionId: null,
+        existingFileId: existingFileId || null,
+        retries: 0,
+        status: 'queued',
+        updatedAt: new Date().toISOString()
+      };
+      try {
+        await this.idb.saveMediaAndOutboxAtomic({
+          assetId: resolvedAssetId,
+          projectId,
+          role,
+          blob: file,
+          filename: outboxEntry.filename,
+          mimeType: outboxEntry.mimeType,
+          sizeBytes: file.size,
+          checksum,
+          updatedAt: Date.now()
+        }, outboxEntry);
+      } catch (idbErr) {
+        this._emit('failed', 'Device storage error', idbErr?.message || 'Unable to store media locally.', projectId);
+        throw idbErr;
+      }
+
+      if (!this.isOnlineFn() || !this.getToken()) {
+        this._emit('offline', 'Waiting for internet', 'Video saved locally on this device.', projectId);
+        return { localOnly: true, assetId: resolvedAssetId };
+      }
+      return this._runMediaUploadEntry(outboxEntry, file, { onProgress, chunkSize });
+    }
+
+    async resumePendingMediaUploads({ onProgress = null, chunkSize = 4 * 1024 * 1024 } = {}) {
+      if (!this.isOnlineFn() || !this.getToken()) {
+        return { resumed: 0, remaining: (await this.idb.listMediaOutbox()).length };
+      }
+      const entries = await this.idb.listMediaOutbox();
+      let resumed = 0;
+      for (const entry of entries) {
+        try {
+          const blob = await this.idb.getMediaBlobByAssetId(entry.assetId);
+          if (!blob) continue;
+          await this._runMediaUploadEntry({ ...entry }, blob, { onProgress, chunkSize });
+          resumed += 1;
+        } catch (_) {}
+      }
+      return { resumed, remaining: (await this.idb.listMediaOutbox()).length };
     }
   }
 
   globalScope.GanaCentralIdbSync = {
     LocalProjectIdb,
     CentralDriveSyncClient,
+    generateAssetId,
     DEFAULT_DEBOUNCE_MS,
     DEFAULT_MAX_INTERVAL_MS
   };

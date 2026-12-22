@@ -20,15 +20,14 @@ const OWNER_DRIVE_SCOPES = Object.freeze([
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const GOOGLE_ISSUERS = new Set(['https://accounts.google.com', 'accounts.google.com']);
 
-function decodeJwtPayload(jwt) {
-  const parts = String(jwt || '').split('.');
-  if (parts.length !== 3) return null;
-  try {
-    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
-  } catch (_) {
-    return null;
-  }
+function decodeJwtPart(segment) {
+  const padded = String(segment || '').replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(segment || '').length + 3) % 4);
+  return JSON.parse(Buffer.from(padded, 'base64').toString('utf8'));
+}
+
+function base64UrlToBuffer(segment) {
+  const padded = String(segment || '').replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((String(segment || '').length + 3) % 4);
+  return Buffer.from(padded, 'base64');
 }
 
 class OwnerDriveOAuth {
@@ -39,6 +38,8 @@ class OwnerDriveOAuth {
     this.ownerEmail = String(options.ownerEmail || 'ganacaptionsstudio@gmail.com').trim().toLowerCase();
     this.vault = options.vault;
     this.fetchImpl = options.fetchImpl || globalThis.fetch;
+    this.googleJwksUrl = options.googleJwksUrl || 'https://www.googleapis.com/oauth2/v3/certs';
+    this.staticJwks = Array.isArray(options.staticJwks) ? options.staticJwks : null;
     this.pendingStates = new Map();
     this.stateTtlMs = options.stateTtlMs || OAUTH_STATE_TTL_MS;
     this.nowMs = options.nowMs || (() => Date.now());
@@ -97,32 +98,83 @@ class OwnerDriveOAuth {
     };
   }
 
+  async _verifyIdTokenSignature(idToken) {
+    const parts = String(idToken || '').split('.');
+    if (parts.length !== 3) {
+      throw new ForbiddenError('Malformed Google ID token.');
+    }
+    let header;
+    let payload;
+    try {
+      header = decodeJwtPart(parts[0]);
+      payload = decodeJwtPart(parts[1]);
+    } catch (_) {
+      throw new ForbiddenError('Malformed Google ID token JSON.');
+    }
+    if (!['RS256', 'ES256'].includes(header?.alg)) {
+      throw new ForbiddenError(`Unsupported Google ID token algorithm "${header?.alg}".`);
+    }
+
+    let keys = this.staticJwks;
+    if (!keys && this.fetchImpl) {
+      const res = await this.fetchImpl(this.googleJwksUrl, { method: 'GET' });
+      if (!res.ok) {
+        throw new AuthenticationError(`Failed to fetch Google JWKS (HTTP ${res.status}).`);
+      }
+      const data = await res.json().catch(() => ({}));
+      keys = Array.isArray(data?.keys) ? data.keys : [];
+    }
+    const jwk = Array.isArray(keys) ? (header.kid ? keys.find(k => k.kid === header.kid) : keys[0]) : null;
+    if (!jwk) {
+      throw new ForbiddenError('Matching Google JWKS signing key not found.');
+    }
+
+    const keyObj = jwk instanceof crypto.KeyObject ? jwk : crypto.createPublicKey({ key: jwk, format: 'jwk' });
+    const sigBuf = base64UrlToBuffer(parts[2]);
+    const signingInput = Buffer.from(`${parts[0]}.${parts[1]}`, 'utf8');
+    const verifyOpts = header.alg === 'ES256' ? { key: keyObj, dsaEncoding: 'ieee-p1363' } : keyObj;
+    if (!crypto.verify('sha256', signingInput, verifyOpts, sigBuf)) {
+      throw new ForbiddenError('Invalid Google ID token signature.');
+    }
+
+    const nowSec = Math.floor(this.nowMs() / 1000);
+    if (typeof payload.exp === 'number' && payload.exp <= nowSec) {
+      throw new ForbiddenError('Google ID token has expired.');
+    }
+    if (payload.aud !== this.clientId) {
+      throw new ForbiddenError('Google ID token audience mismatch.');
+    }
+    if (!GOOGLE_ISSUERS.has(payload.iss)) {
+      throw new ForbiddenError('Untrusted Google ID token issuer.');
+    }
+    return payload;
+  }
+
   async _verifyGoogleIdentity(tokenPayload) {
-    // 1. Prefer verified claims from Google userinfo endpoint using the fresh access_token
-    let claims = null;
+    let idClaims = null;
+    if (tokenPayload.id_token) {
+      idClaims = await this._verifyIdTokenSignature(tokenPayload.id_token);
+    }
+
+    let userinfoClaims = null;
     if (tokenPayload.access_token && this.fetchImpl) {
       const infoRes = await this.fetchImpl('https://openidconnect.googleapis.com/v1/userinfo', {
         method: 'GET',
         headers: { Authorization: `Bearer ${tokenPayload.access_token}` }
       });
       if (infoRes.ok) {
-        claims = await infoRes.json().catch(() => null);
+        userinfoClaims = await infoRes.json().catch(() => null);
       }
     }
 
-    const idClaims = decodeJwtPayload(tokenPayload.id_token);
-    if (idClaims) {
-      if (idClaims.aud && idClaims.aud !== this.clientId) {
-        throw new ForbiddenError('Google ID token audience mismatch.');
-      }
-      if (idClaims.iss && !GOOGLE_ISSUERS.has(idClaims.iss)) {
-        throw new ForbiddenError('Untrusted Google ID token issuer.');
-      }
-      if (!claims) claims = idClaims;
+    if (idClaims && userinfoClaims?.email && idClaims.email &&
+        String(idClaims.email).trim().toLowerCase() !== String(userinfoClaims.email).trim().toLowerCase()) {
+      throw new ForbiddenError('Google ID token email does not match userinfo email.');
     }
 
+    const claims = userinfoClaims || idClaims;
     const email = String(claims?.email || '').trim().toLowerCase();
-    const emailVerified = claims?.email_verified === true;
+    const emailVerified = claims?.email_verified === true && (idClaims ? idClaims.email_verified === true : true);
     if (!emailVerified || email !== this.ownerEmail) {
       throw new ForbiddenError(
         `Google Drive authorization rejected: expected verified owner "${this.ownerEmail}", got "${email || 'unknown'}".`

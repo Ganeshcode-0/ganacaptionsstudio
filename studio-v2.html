@@ -1207,7 +1207,11 @@
           vid.removeAttribute('src');
           vid.load();
           document.getElementById('reattachOverlay').classList.add('hidden');
-          window.ganaIdbSync.idb.getMediaBlob(proj.id, 'source').then(async (localBlob) => {
+          const assetId = proj.assets?.source?.assetId || null;
+          const findLocal = assetId
+            ? window.ganaIdbSync.idb.getMediaBlobByAssetId(assetId).then(b => b || window.ganaIdbSync.idb.getMediaBlob(proj.id, 'source'))
+            : window.ganaIdbSync.idb.getMediaBlob(proj.id, 'source');
+          findLocal.then(async (localBlob) => {
             if (localBlob && state.activeProjectId === proj.id) {
               const objUrl = URL.createObjectURL(localBlob);
               sessionVideoUrls.set(proj.id, objUrl);
@@ -1230,7 +1234,7 @@
               });
               if (resp.ok) {
                 const cloudBlob = await resp.blob();
-                await window.ganaIdbSync.idb.putMediaBlob(proj.id, 'source', cloudBlob).catch(() => {});
+                await window.ganaIdbSync.idb.putMediaBlob(proj.id, 'source', cloudBlob, assetId).catch(() => {});
                 if (state.activeProjectId === proj.id) {
                   const objUrl = URL.createObjectURL(cloudBlob);
                   sessionVideoUrls.set(proj.id, objUrl);
@@ -1416,12 +1420,19 @@
             role: 'source',
             onProgress: ({ percent }) => updateDriveBadge('uploading', `Syncing video ${percent}%`)
           }).then((upRes) => {
-            if (upRes?.file?.id) {
+            if (upRes?.file?.id || upRes?.assetId) {
               newProj.assets = {
                 ...(newProj.assets || {}),
-                source: { fileId: upRes.file.id, filename: file.name, sizeBytes: file.size, expiresAt: upRes.expiresAt, status: 'active' }
+                source: {
+                  assetId: upRes.assetId || newProj.assets?.source?.assetId,
+                  fileId: upRes?.file?.id || newProj.assets?.source?.fileId,
+                  filename: file.name,
+                  sizeBytes: file.size,
+                  expiresAt: upRes?.expiresAt,
+                  status: upRes?.localOnly ? 'local_pending_upload' : 'active'
+                }
               };
-              newProj.sourceVideoDriveId = upRes.file.id;
+              if (upRes?.file?.id) newProj.sourceVideoDriveId = upRes.file.id;
             }
             return window.ganaIdbSync.saveEditLocallyAndQueue(newProj).then(() => window.ganaIdbSync.flushProject(id));
           }).then(() => {
@@ -3535,6 +3546,7 @@ app.endUndoGroup();`;
           }
           renderDraftsGrid();
           window.ganaIdbSync.replayPendingOutbox().catch(() => {});
+          window.ganaIdbSync.resumePendingMediaUploads().catch(() => {});
           const applyExternalReconciliation = (items) => {
             for (const item of items) {
               const idx = state.projects.findIndex(p => p.id === item.projectId);
@@ -3559,6 +3571,7 @@ app.endUndoGroup();`;
           }, 60000);
           window.addEventListener('online', () => {
             window.ganaIdbSync.replayPendingOutbox().catch(() => {});
+            window.ganaIdbSync.resumePendingMediaUploads().catch(() => {});
             window.ganaIdbSync.pollAndReconcileExternalChanges(applyExternalReconciliation).catch(() => {});
           });
           document.addEventListener('visibilitychange', () => {
