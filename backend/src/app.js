@@ -274,8 +274,8 @@ function createBackendApp(deps = {}) {
         const hasConfiguredProvider = Object.values(providerStatuses).some((provider) => Boolean(provider?.configured));
         const databaseConfigured = Boolean(config?.databaseUrl);
         let databaseReachable = false;
-        if (databaseConfigured && typeof db?.healthCheck === 'function') {
-          const databaseHealth = await db.healthCheck().catch(() => ({ ok: false }));
+        if (databaseConfigured && typeof deps.db?.healthCheck === 'function') {
+          const databaseHealth = await deps.db.healthCheck().catch(() => ({ ok: false }));
           databaseReachable = Boolean(databaseHealth?.ok);
         }
         const ownerDriveStatus = await ownerDriveOAuth.getStatus().catch(() => null);
