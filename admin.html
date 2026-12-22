@@ -326,7 +326,7 @@
                 : 'badge bg-amber-500/15 text-amber-300';
             }
             document.getElementById('overviewCards').innerHTML = [
-              ['Tracked Users', t.trackedUsers ?? 0],
+              ['Tracked Users', t.trackedUsers ?? t.registeredUsers ?? 0],
               ['Total Projects', t.totalProjects ?? 0],
               ['Active Subs', t.activeSubscriptions ?? 0],
               ['AI Minutes Used', t.aiMinutesUsed ?? 0]
