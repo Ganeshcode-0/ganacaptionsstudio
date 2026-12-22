@@ -52,22 +52,41 @@ function createProviderRegistry(options = {}) {
     return provider;
   }
 
-  function selectForPlan({ planCode = 'free', requestedProvider = 'auto' } = {}) {
+  function selectForPlan({
+    planCode = 'free',
+    requestedProvider = 'auto',
+    defaultProvider = 'groq',
+    fallbackEnabled = true
+  } = {}) {
     const plan = String(planCode || 'free').toLowerCase();
     const req = String(requestedProvider || 'auto').toLowerCase();
+    const preferred = String(defaultProvider || 'groq').toLowerCase();
     const isPro = plan === 'pro' || plan === 'creator';
 
     if (!isPro) {
       if (req !== 'auto' && req !== 'groq' && req !== 'deepgram') {
         throw new ForbiddenError(`Provider "${req}" requires a Pro plan. Free creators can use Groq Whisper Large-v3 or Deepgram Nova-3.`);
       }
-      if (req === 'groq') return { primary: registry.get('groq'), fallback: null };
-      if (req === 'deepgram') return { primary: registry.get('deepgram'), fallback: null };
       const groq = registry.get('groq');
       const deepgram = registry.get('deepgram');
-      if (groq?.isConfigured()) return { primary: groq, fallback: deepgram?.isConfigured() ? deepgram : null };
+      if (req === 'groq') return { primary: groq, fallback: null };
+      if (req === 'deepgram') return { primary: deepgram, fallback: null };
+
+      // The owner-selected default controls automatic Free-plan routing.
+      // Fallback is independently controlled by the Admin setting.
+      if (preferred === 'deepgram') {
+        if (deepgram?.isConfigured()) {
+          return { primary: deepgram, fallback: fallbackEnabled && groq?.isConfigured() ? groq : null };
+        }
+        if (groq?.isConfigured()) return { primary: groq, fallback: null };
+        return { primary: deepgram, fallback: null };
+      }
+
+      if (groq?.isConfigured()) {
+        return { primary: groq, fallback: fallbackEnabled && deepgram?.isConfigured() ? deepgram : null };
+      }
       if (deepgram?.isConfigured()) return { primary: deepgram, fallback: null };
-      return { primary: groq, fallback: deepgram };
+      return { primary: groq, fallback: null };
     }
 
     // Pro / Creator plan -> Sarvam Saaras v4 (no silent fallback to other paid providers)
@@ -77,7 +96,9 @@ function createProviderRegistry(options = {}) {
   async function transcribeWithPlanRouting(audioBuffer, options = {}) {
     const { primary, fallback } = selectForPlan({
       planCode: options.planCode || 'free',
-      requestedProvider: options.requestedProvider || 'auto'
+      requestedProvider: options.requestedProvider || 'auto',
+      defaultProvider: options.defaultProvider || 'groq',
+      fallbackEnabled: options.fallbackEnabled !== false
     });
 
     try {
