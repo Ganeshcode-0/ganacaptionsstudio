@@ -77,7 +77,8 @@ class PostgresAdminStore {
       revRes,
       usageRes,
       jobsRes,
-      settingRes
+      settingRes,
+      planCountsRes
     ] = await Promise.all([
       this.db.query(`SELECT COUNT(*)::int AS total FROM profiles WHERE deleted_at IS NULL`),
       this.db.query(`SELECT COUNT(*)::int AS total FROM profiles WHERE deleted_at IS NULL AND created_at >= NOW() - INTERVAL '30 days'`),
@@ -98,7 +99,18 @@ class PostgresAdminStore {
          FROM monthly_usage_counters`
       ),
       this.db.query(`SELECT status, COUNT(*)::int AS count FROM ai_jobs GROUP BY status`),
-      this.db.query(`SELECT value_json FROM platform_settings WHERE key = 'active_transcription_provider'`)
+      this.db.query(`SELECT value_json FROM platform_settings WHERE key = 'active_transcription_provider'`),
+      this.db.query(
+        `SELECT COALESCE(sp.plan_code, 'free') AS plan_code, COUNT(*)::int AS count
+         FROM profiles p
+         LEFT JOIN LATERAL (
+           SELECT plan_id FROM customer_subscriptions
+           WHERE user_id = p.id ORDER BY created_at DESC LIMIT 1
+         ) cs ON TRUE
+         LEFT JOIN subscription_plans sp ON sp.id = cs.plan_id
+         WHERE p.deleted_at IS NULL
+         GROUP BY COALESCE(sp.plan_code, 'free')`
+      )
     ]);
 
     const subsByStatus = {};
@@ -116,6 +128,12 @@ class PostgresAdminStore {
 
     const u = usageRes.rows[0] || {};
     const savedProvider = settingRes.rows[0]?.value_json;
+    const planCounts = { free: 0, creator: 0, pro_creator: 0, studio: 0 };
+    for (const row of planCountsRes.rows || []) {
+      const rawCode = String(row.plan_code || 'free').toLowerCase();
+      const code = rawCode === 'pro' ? 'pro_creator' : rawCode;
+      planCounts[code] = (planCounts[code] || 0) + Number(row.count || 0);
+    }
 
     return {
       source: 'postgres',
@@ -135,6 +153,7 @@ class PostgresAdminStore {
         jobsCompleted: jobsByStatus.completed || 0,
         jobsFailed: jobsByStatus.failed || 0
       },
+      planCounts,
       revenue: { inrPaise, usdCents },
       moduleStatus: {
         coupons: 'excluded',
