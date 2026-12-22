@@ -236,9 +236,14 @@ test('Storage Selection: real default production config defaults to local-first 
   // Test 1: With real production server.js default (storage = null in local-first mode)
   const app = createBackendApp({
     config: prodConfig,
+    db: {
+      isConfigured: true,
+      query: async () => ({ rows: [] }),
+      healthCheck: async () => ({ ok: true })
+    },
     storage: localAdapter,
     queue: new InMemoryJobQueue(),
-    providerRegistry: createProviderRegistry({ providers: {} }),
+    providerRegistry: createProviderRegistry({ providers: { groqApiKey: 'test-groq-key' } }),
     projectRepo,
     authMiddleware: makeFakeAuth('prod-user-1')
   });
