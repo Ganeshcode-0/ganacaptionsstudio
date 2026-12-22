@@ -53,6 +53,49 @@ test('SQL schema and RLS migrations define all 19 tables, RLS policies, service_
   assert.ok(seedSql.includes('\'free\'') && seedSql.includes('\'creator\'') && seedSql.includes('\'pro\'') && seedSql.includes('FALSE'));
 });
 
+test('PostgreSQL transcript persistence uses the real captions table columns and scopes replacement by user', async () => {
+  const calls = [];
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const projectId = '22222222-2222-4222-8222-222222222222';
+  const repo = new PostgresProjectRepository({
+    async query(sql, params) {
+      calls.push({ sql, params });
+      if (/SELECT id, user_id, title, language/.test(sql)) {
+        return { rows: [{
+          id: projectId,
+          user_id: userId,
+          title: 'Test Project',
+          language: 'te',
+          editor_state_json: {}
+        }] };
+      }
+      if (/INSERT INTO captions/.test(sql)) return { rows: [{ id: 'caption-1' }] };
+      throw new Error('Unexpected SQL: ' + sql);
+    }
+  });
+
+  const segments = [{
+    start: 0.1,
+    end: 1.2,
+    text: 'నమస్కారం',
+    textTenglish: 'namaskaram',
+    textEnglish: 'hello',
+    words: [{ text: 'నమస్కారం', start: 0.1, end: 1.2 }],
+    timing_source: 'asr_word'
+  }];
+  await repo.saveTranscript(userId, projectId, segments);
+
+  const insert = calls.find(x => /INSERT INTO captions/.test(x.sql));
+  assert.ok(insert);
+  for (const column of [
+    'sort_order', 'start_sec', 'end_sec', 'text_original', 'text_telugu',
+    'text_tenglish', 'text_english', 'words_json', 'timing_source', 'style_json'
+  ]) assert.ok(insert.sql.includes(column), `Expected captions column ${column}`);
+  assert.equal(insert.sql.includes('version_num'), false);
+  assert.equal(insert.sql.includes('segments_json'), false);
+  assert.deepEqual(insert.params, [projectId, userId, JSON.stringify(segments)]);
+});
+
 test('Repositories enforce user_id ownership across users even outside PostgreSQL RLS (preventing service_role IDOR)', async () => {
   const repo = new InMemoryProjectRepository();
   const userA = '11111111-1111-4111-8111-111111111111';
