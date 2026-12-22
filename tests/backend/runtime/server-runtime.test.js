@@ -198,7 +198,8 @@ test('canonical studio and admin routes serve their dedicated pages instead of t
       ['/studio-v2', 'STUDIO_EDITOR_PAGE'],
       ['/studio', 'STUDIO_EDITOR_PAGE'],
       ['/projects', 'STUDIO_EDITOR_PAGE'],
-      ['/admin', 'ADMIN_CONTROL_PAGE']
+      ['/admin', 'ADMIN_CONTROL_PAGE'],
+      ['/legacy-studio.html', 'STUDIO_EDITOR_PAGE']
     ]) {
       const res = await request(aliasServer, { path: route });
       assert.strictEqual(res.status, 200, route + ' should return 200');
