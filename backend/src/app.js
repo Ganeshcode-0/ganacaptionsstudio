@@ -143,6 +143,7 @@ function createBackendApp(deps = {}) {
       '/studio': 'studio-v2.html',
       '/projects': 'studio-v2.html',
       '/admin': 'admin.html',
+      '/legacy-studio': 'studio-v2.html',
       '/legacy-studio.html': 'studio-v2.html'
     };
     let relPath = routeAliases[reqPath] || (reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, ''));
