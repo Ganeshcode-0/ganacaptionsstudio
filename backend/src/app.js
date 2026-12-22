@@ -412,28 +412,34 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { success: true, message: 'Configuration saved to .env.local.' });
       }
 
-      // Direct Caption Studio Audio/Video Transcription Proxy (with server-side Free/Pro plan routing)
+      // Direct Caption Studio Audio/Video Transcription Proxy.
+      // Authentication and quota reservation are mandatory on this path; CORS
+      // is not authentication and must never protect paid provider credentials.
       if (pathname === '/api/transcribe' && method === 'POST') {
         if (!providerRegistry) {
           throw new ValidationError('AI provider registry is not configured.');
         }
+        if (!entitlementService) {
+          return sendJson(res, 503, {
+            success: false,
+            error: { code: 'ENTITLEMENTS_UNAVAILABLE', message: 'Usage metering is unavailable.' }
+          });
+        }
+
+        const authUser = await authMiddleware.authenticateRequest(req);
+        const ownerAdmin = isVerifiedOwnerAdmin(authUser);
+        let planCode = ownerAdmin ? 'owner_admin' : 'free';
+        if (!ownerAdmin && entitlementService?.store?.getUserPlan) {
+          planCode = (await entitlementService.store.getUserPlan(authUser.id)) || 'free';
+        } else if (!ownerAdmin && entitlementService?.store?.getEffectivePlan) {
+          const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
+          planCode = effectivePlan?.planCode || 'free';
+        }
+
         const rawProviderParam = (urlObj.searchParams.get('provider') || 'auto').toLowerCase();
         const language = (urlObj.searchParams.get('language') || 'auto').toLowerCase();
         const mode = urlObj.searchParams.get('mode') || undefined;
         const scriptMode = urlObj.searchParams.get('scriptMode') || undefined;
-
-        // Resolve plan strictly from authenticated user's server-side entitlement (never trust client plan param)
-        let planCode = 'free';
-        if (req.headers?.authorization && authMiddleware?.authenticateRequest) {
-          const authUser = await authMiddleware.authenticateRequest(req);
-          if (entitlementService?.store?.getUserPlan) {
-            planCode = (await entitlementService.store.getUserPlan(authUser.id)) || 'free';
-          } else if (entitlementService?.store?.getEffectivePlan) {
-            const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
-            planCode = effectivePlan?.planCode || 'free';
-          }
-        }
-
         const providerSettings = typeof adminService?.getProviderSettings === 'function'
           ? await adminService.getProviderSettings()
           : { activeProvider: 'groq', fallbackEnabled: false };
@@ -482,17 +488,44 @@ function createBackendApp(deps = {}) {
           mimeType = 'audio/wav';
         }
 
-        const result = await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
-          ...routingOptions,
-          language,
-          mode,
-          scriptMode,
-          durationSec,
-          mimeType
+        const billedMinutes = Math.max(1, Math.ceil((Number(durationSec) || 60) / 60));
+        const quotaJobId = crypto.randomUUID();
+        const debit = await entitlementService.assertAndConsumeQuota({
+          userId: authUser.id,
+          jobId: quotaJobId,
+          metricType: 'ai_minutes',
+          units: billedMinutes,
+          isOwnerAdmin: ownerAdmin
         });
+
+        let result;
+        try {
+          result = await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
+            ...routingOptions,
+            language,
+            mode,
+            scriptMode,
+            durationSec,
+            mimeType
+          });
+        } catch (error) {
+          if (debit?.deducted) {
+            try {
+              await entitlementService.refundQuota({ jobId: quotaJobId, metricType: 'ai_minutes' });
+            } catch (refundError) {
+              if (error && typeof error === 'object') {
+                error.quotaRefundFailed = true;
+                error.quotaRefundError = refundError?.message || 'Quota refund failed.';
+              }
+            }
+          }
+          throw error;
+        }
+
         return sendJson(res, 200, {
           success: true,
           planCode,
+          billedMinutes: ownerAdmin ? 0 : billedMinutes,
           provider: result.provider || providerName,
           model: result.model,
           language: result.language || language,
