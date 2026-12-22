@@ -131,6 +131,9 @@ if (require.main === module) {
   const { PostgresJobQueue, InMemoryJobQueue } = require('../queue/postgres-queue');
   const { createProviderRegistry } = require('../providers/provider-registry');
   const { createJobHandlers } = require('./job-processor');
+  const { createPlanCatalog } = require('../billing/plans');
+  const { InMemoryEntitlementStore, EntitlementService } = require('../billing/entitlement-service');
+  const { PostgresEntitlementStore } = require('../billing/postgres-entitlement-store');
   const mediaTools = require('../media/ffmpeg-pipeline');
 
   let config;
@@ -185,7 +188,12 @@ if (require.main === module) {
   }
 
   const queue = config.databaseUrl ? new PostgresJobQueue(db) : new InMemoryJobQueue();
-  const jobHandlers = createJobHandlers({ providerRegistry, storage, projectRepo, mediaTools });
+  const planCatalog = createPlanCatalog();
+  const entitlementStore = config.databaseUrl
+    ? new PostgresEntitlementStore(db, { planCatalog })
+    : new InMemoryEntitlementStore({ planCatalog });
+  const entitlementService = new EntitlementService(entitlementStore);
+  const jobHandlers = createJobHandlers({ providerRegistry, storage, projectRepo, mediaTools, entitlementService });
 
   const workers = [];
   const concurrency = config.workerConcurrency || 2;
