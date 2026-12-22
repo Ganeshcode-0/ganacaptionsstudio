@@ -3523,7 +3523,7 @@ app.endUndoGroup();`;
         const client = window.ganaIdbSync;
         if (client) {
           client.dispose?.();
-          client.idb?.close?.().catch(() => {});
+          Promise.resolve(client.idb?.close?.()).catch(() => {});
         }
         window.ganaIdbSync = null;
       }
@@ -3621,6 +3621,11 @@ app.endUndoGroup();`;
         if (!auth) return;
         const st = auth.getState?.() || {};
         if (st.isAuthenticated) {
+          const active = getActiveProject();
+          if (active && window.ganaIdbSync) {
+            // Persist the final local snapshot before auth is cleared and old-account sync timers are canceled.
+            await window.ganaIdbSync.saveEditLocallyAndQueue(active).catch(() => {});
+          }
           await auth.signOut();
           updateHomeAuthUI();
           updateStudioAccessUI();
