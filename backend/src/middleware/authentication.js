@@ -148,9 +148,22 @@ function createAuthMiddleware(options = {}) {
       const canonicalEmail = String(data.email || user.email).trim().toLowerCase();
       const emailConfirmedAt = data.email_confirmed_at || null;
       const emailVerified = data.email_verified === true || Boolean(emailConfirmedAt);
+      const now = Date.now();
       const value = { email: canonicalEmail, emailVerified, emailConfirmedAt,
-        expiresAt: Date.now() + emailVerificationCacheTtlMs };
-      if (emailVerificationCacheTtlMs > 0) emailVerificationCache.set(cacheKey, value);
+        expiresAt: now + emailVerificationCacheTtlMs };
+      if (emailVerificationCacheTtlMs > 0) {
+        if (emailVerificationCache.size >= 1_000) {
+          for (const [key, entry] of emailVerificationCache) {
+            if (entry.expiresAt <= now) emailVerificationCache.delete(key);
+          }
+          while (emailVerificationCache.size >= 1_000) {
+            const oldestKey = emailVerificationCache.keys().next().value;
+            if (!oldestKey) break;
+            emailVerificationCache.delete(oldestKey);
+          }
+        }
+        emailVerificationCache.set(cacheKey, value);
+      }
 
       return {
         ...user,
