@@ -99,6 +99,10 @@ test('current Studio V2 is Google-auth gated and Admin Drive status is never har
     'Studio V2 must disclose when browser persistence permission was not granted');
 
   const admin = fs.readFileSync(path.join(rootDir, 'admin.html'), 'utf8');
+  assert.ok(admin.includes('name="gana-api-base-url" content="https://ganacaptionsstudio.onrender.com"'),
+    'Admin must call the Render API rather than the static Cloudflare Pages origin');
+  assert.ok(admin.includes('name="gana-supabase-url" content="https://dkehutmpxhriswpfxnvv.supabase.co"'),
+    'Admin must use the active Supabase project');
   assert.ok(admin.includes('id="overviewDriveStorageBadge"'), 'Admin overview must expose the live Drive status badge');
   assert.equal(admin.includes('<span class="badge bg-emerald-500/15 text-emerald-300">Active</span></div>'), false,
     'Admin overview must not claim Drive is active without checking the server');
