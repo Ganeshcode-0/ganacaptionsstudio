@@ -429,6 +429,52 @@ test('IndicWhisperXProvider connects cleanly to sidecar, aligns word timestamps 
   }
 });
 
+test('Admin-selected automatic provider and fallback settings control Free routing while Pro stays on Sarvam', () => {
+  const reg = createProviderRegistry({
+    providers: {
+      groqApiKey: 'groq-test',
+      deepgramApiKey: 'deepgram-test',
+      sarvamApiKey: 'sarvam-test'
+    }
+  });
+
+  const deepgramPrimary = reg.selectForPlan({
+    planCode: 'free',
+    requestedProvider: 'auto',
+    defaultProvider: 'deepgram',
+    fallbackEnabled: false
+  });
+  assert.equal(deepgramPrimary.primary.name, 'deepgram');
+  assert.equal(deepgramPrimary.fallback, null);
+
+  const groqWithFallback = reg.selectForPlan({
+    planCode: 'free',
+    requestedProvider: 'auto',
+    defaultProvider: 'groq',
+    fallbackEnabled: true
+  });
+  assert.equal(groqWithFallback.primary.name, 'groq');
+  assert.equal(groqWithFallback.fallback.name, 'deepgram');
+
+  const groqWithoutFallback = reg.selectForPlan({
+    planCode: 'free',
+    requestedProvider: 'auto',
+    defaultProvider: 'groq',
+    fallbackEnabled: false
+  });
+  assert.equal(groqWithoutFallback.primary.name, 'groq');
+  assert.equal(groqWithoutFallback.fallback, null);
+
+  const proAlwaysUsesSarvam = reg.selectForPlan({
+    planCode: 'pro',
+    requestedProvider: 'auto',
+    defaultProvider: 'deepgram',
+    fallbackEnabled: true
+  });
+  assert.equal(proAlwaysUsesSarvam.primary.name, 'sarvam');
+  assert.equal(proAlwaysUsesSarvam.fallback, null);
+});
+
 test('Plan-based routing: Free uses Groq primary -> Deepgram fallback, blocks Sarvam; Pro uses Sarvam Saaras v4 + Batch >30s', async () => {
   const { ForbiddenError } = require('../../backend/src/errors/app-errors');
   let groqCalls = 0;
