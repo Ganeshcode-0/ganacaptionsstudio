@@ -875,23 +875,41 @@ class CentralDriveService {
     const safeCid = assertSafeId(customerId, 'customerId');
     const safePid = assertSafeId(projectId, 'projectId');
     const folders = await this.ensureProjectFolders(safeCid, safePid);
-    const q = encodeURIComponent(`trashed = false and mimeType != 'application/vnd.google-apps.folder'`);
-    const filesRes = await this._driveJson(
-      `${DRIVE_API}/files?q=${q}&fields=files(id,size,appProperties)&pageSize=200`
-    ).catch(() => ({ files: [] }));
-    const projectFiles = (filesRes?.files || []).filter(
-      f => f.appProperties?.customerId === safeCid && f.appProperties?.projectId === safePid && f.appProperties?.assetRole !== 'manifest'
-    );
-    await this._driveJson(`${DRIVE_API}/files/${encodeURIComponent(folders.projectFolderId)}?fields=id,trashed`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ trashed: true })
-    });
+
+    // Enumerate every tagged media asset before deleting the project folder.
+    // The folder DELETE is permanent and recursively deletes descendants; a
+    // PATCH {trashed:true} would only move the folder to Trash and must not
+    // release the application's storage quota yet.
+    let pageToken = null;
+    const projectFiles = [];
+    do {
+      const q = encodeURIComponent(`trashed = false and mimeType != 'application/vnd.google-apps.folder'`);
+      const page = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+      const filesRes = await this._driveJson(
+        `${DRIVE_API}/files?q=${q}&fields=nextPageToken,files(id,size,mimeType,appProperties)&pageSize=1000${page}`
+      );
+      for (const file of (filesRes?.files || [])) {
+        const props = file.appProperties || {};
+        if (props.customerId !== safeCid || props.projectId !== safePid || props.assetRole === 'manifest') continue;
+        projectFiles.push(file);
+      }
+      pageToken = filesRes?.nextPageToken || null;
+    } while (pageToken);
+
+    // Drive API files.delete permanently removes the folder and its descendants.
+    // Do not report deletion or decrement quota if this call fails.
+    await this.permanentlyDeleteFile(folders.projectFolderId);
+
     return {
       deleted: true,
+      permanent: true,
       projectId: safePid,
       driveFolderId: folders.projectFolderId,
-      deletedMediaFiles: projectFiles.map(f => ({ fileId: f.id, bytes: Number(f.size || 0) }))
+      deletedMediaFiles: projectFiles.map(file => ({
+        fileId: file.id,
+        bytes: Number(file.size || 0),
+        role: file.appProperties?.assetRole || null
+      }))
     };
   }
 
