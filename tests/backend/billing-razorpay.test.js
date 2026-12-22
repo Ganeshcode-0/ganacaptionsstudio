@@ -82,6 +82,51 @@ test('Approved INR plan catalog exposes exact pricing, behind-person masking, an
   assert.equal(catalog.isUsdCheckoutEnabled('pro_creator'), false);
 });
 
+test('EntitlementService awaits PostgreSQL plan and usage reads and delegates quota checks to atomic RPC', async () => {
+  const sqlCalls = [];
+  const db = {
+    async query(sql, params) {
+      sqlCalls.push({ sql, params });
+      if (/FROM customer_subscriptions/.test(sql)) {
+        return { rows: [{ plan_code: 'pro_creator', status: 'active' }] };
+      }
+      if (/FROM monthly_usage_counters/.test(sql)) {
+        return { rows: [{
+          user_id: 'user-pro',
+          period_start: '2026-12-01',
+          ai_minutes_used: 120,
+          rough_cut_minutes_used: 3,
+          exports_count: 4,
+          storage_bytes_used: 1024
+        }] };
+      }
+      if (/consume_usage_quota/.test(sql)) {
+        return { rows: [{ result: { exceeded: false, deducted: true, used: 121, limit: 1000 } }] };
+      }
+      throw new Error('Unexpected SQL in entitlement test: ' + sql);
+    }
+  };
+  const store = new PostgresEntitlementStore(db);
+  const service = new EntitlementService(store);
+
+  const report = await service.getUserEntitlementsAsync('user-pro', '2026-12-01');
+  assert.equal(report.planCode, 'pro_creator');
+  assert.equal(report.limits.aiMinutesLimit, 1000);
+  assert.equal(report.usage.aiMinutesUsed, 120);
+  assert.equal(report.remaining.aiMinutes, 880);
+
+  await service.assertCanCreateProjectAsync('user-pro', 20);
+  const usage = await service.assertAndConsumeQuota({
+    userId: 'user-pro',
+    jobId: 'job-pro-1',
+    metricType: 'ai_minutes',
+    units: 1
+  });
+  assert.equal(usage.deducted, true);
+  assert.equal(sqlCalls.filter(x => /consume_usage_quota/.test(x.sql)).length, 1);
+  assert.ok(sqlCalls.some(x => /FROM monthly_usage_counters/.test(x.sql)));
+});
+
 test('Razorpay checkout signatures validate DB-stored subscription & order IDs and block live keys in test mode', async () => {
   const keySecret = 'rzp_test_secret_123';
   const catalog = createPlanCatalog({
