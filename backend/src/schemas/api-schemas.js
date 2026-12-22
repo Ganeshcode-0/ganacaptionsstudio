@@ -83,9 +83,9 @@ function validateUploadUrlRequest(payload) {
 
 function validateTranscriptionRequest(payload) {
   const obj = assertPlainObject(payload, 'transcription request');
-  const provider = String(obj.provider || 'gemini').toLowerCase();
+  const provider = String(obj.provider || 'auto').toLowerCase();
   const language = String(obj.language || 'auto').toLowerCase();
-  if (!SUPPORTED_PROVIDERS.has(provider)) {
+  if (provider !== 'auto' && !SUPPORTED_PROVIDERS.has(provider)) {
     throw new ValidationError(`Unsupported provider "${provider}".`);
   }
   if (!SUPPORTED_LANGUAGES.has(language)) {
@@ -94,7 +94,7 @@ function validateTranscriptionRequest(payload) {
   return {
     provider,
     language,
-    projectId: obj.projectId ? assertUuid(obj.projectId, 'projectId') : null,
+    projectId: assertUuid(obj.projectId, 'projectId'),
     mediaAssetId: obj.mediaAssetId ? assertUuid(obj.mediaAssetId, 'mediaAssetId') : null
   };
 }
@@ -102,6 +102,7 @@ function validateTranscriptionRequest(payload) {
 function validateTranslationRequest(payload) {
   const obj = assertPlainObject(payload, 'translation request');
   const targetLang = assertNonEmptyString(obj.targetLang, 'targetLang', 32).toLowerCase();
+  const projectId = assertUuid(obj.projectId, 'projectId');
   if (!SUPPORTED_LANGUAGES.has(targetLang) || targetLang === 'auto') {
     throw new ValidationError(`Unsupported targetLang "${targetLang}".`);
   }
@@ -117,7 +118,7 @@ function validateTranslationRequest(payload) {
     }
     return t;
   });
-  return { targetLang, texts };
+  return { projectId, targetLang, texts };
 }
 
 function validateCheckoutRequest(payload) {
