@@ -86,7 +86,7 @@
           <div class="card p-4 space-y-2">
             <h3 class="text-sm font-bold text-white">Module Scope &amp; Holds</h3>
             <div class="text-xs text-slate-300 space-y-1.5">
-              <div class="flex justify-between"><span>Google Drive Primary Storage</span><span class="badge bg-emerald-500/15 text-emerald-300">Active</span></div>
+              <div class="flex justify-between"><span>Central Owner Google Drive</span><span id="overviewDriveBadge" class="badge bg-slate-500/20 text-slate-300">Checking</span></div>
               <div class="flex justify-between"><span>Active Transcription Provider</span><span id="overviewProviderBadge" class="badge bg-[#00E5B8]/15 text-[#00E5B8]">groq</span></div>
               <div class="flex justify-between"><span>Coupon Management</span><span class="badge bg-slate-500/20 text-slate-300">Excluded</span></div>
               <div class="flex justify-between"><span>User Problem Reports</span><span class="badge bg-amber-500/15 text-amber-300">On Hold</span></div>
@@ -317,14 +317,23 @@
             const { overview } = await adminFetch('/api/admin/overview');
             const t = overview.totals || {};
             document.getElementById('overviewProviderBadge').textContent = overview.activeTranscriptionProvider || 'groq';
+            const drive = overview.centralGoogleDrive || {};
+            const driveBadge = document.getElementById('overviewDriveBadge');
+            if (driveBadge) {
+              driveBadge.textContent = drive.ready ? 'Connected · Durable' : drive.connected ? 'Connected · Not durable' : drive.configured ? 'Configured · Not connected' : 'Not configured';
+              driveBadge.className = drive.ready
+                ? 'badge bg-emerald-500/15 text-emerald-300'
+                : 'badge bg-amber-500/15 text-amber-300';
+            }
             document.getElementById('overviewCards').innerHTML = [
               ['Tracked Users', t.trackedUsers ?? 0],
               ['Total Projects', t.totalProjects ?? 0],
               ['Active Subs', t.activeSubscriptions ?? 0],
               ['AI Minutes Used', t.aiMinutesUsed ?? 0]
             ].map(([label, val]) => `<div class="card p-4"><div class="text-[11px] text-slate-400">${esc(label)}</div><div class="text-2xl font-bold text-white mt-1">${esc(val)}</div></div>`).join('');
+            const planLabels = { free: 'Free', creator: 'Creator', pro_creator: 'Pro Creator', studio: 'Studio' };
             document.getElementById('planCountsBox').innerHTML = Object.entries(overview.planCounts || {})
-              .map(([k, v]) => `<div class="flex justify-between"><span class="capitalize">${esc(k)}</span><span class="font-semibold text-white">${esc(v)}</span></div>`).join('');
+              .map(([k, v]) => `<div class="flex justify-between"><span>${esc(planLabels[k] || k)}</span><span class="font-semibold text-white">${esc(v)}</span></div>`).join('');
           } else if (name === 'users') {
             const { users } = await adminFetch('/api/admin/users');
             document.getElementById('usersTableBody').innerHTML = users.length
