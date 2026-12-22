@@ -16,6 +16,14 @@
   const DEFAULT_DEBOUNCE_MS = 3500;
   const DEFAULT_MAX_INTERVAL_MS = 30000;
 
+  function createAccountDatabaseName(userId) {
+    const safeUserId = String(userId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    if (!safeUserId) {
+      throw new Error('A valid authenticated user ID is required for account-scoped storage.');
+    }
+    return `${IDB_NAME}_${safeUserId}`;
+  }
+
   function generateAssetId(projectId, role = 'source') {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
       return `${projectId}_${role}_${crypto.randomUUID()}`;
@@ -90,6 +98,14 @@
         };
         req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
       });
+    }
+
+    async close() {
+      await this.readyPromise.catch(() => {});
+      if (this.db) {
+        this.db.close?.();
+        this.db = null;
+      }
     }
 
     async _tx(storeName, mode, fn) {
@@ -755,6 +771,7 @@
     LocalProjectIdb,
     CentralDriveSyncClient,
     generateAssetId,
+    createAccountDatabaseName,
     DEFAULT_DEBOUNCE_MS,
     DEFAULT_MAX_INTERVAL_MS
   };
