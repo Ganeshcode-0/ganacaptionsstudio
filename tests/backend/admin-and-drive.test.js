@@ -17,7 +17,7 @@ const { GanaDriveBYOS } = require('../../js/gdrive-byos');
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
-function createTestServer(userMap, driveStatus = { configured: false, connected: false, durability: { durablePersistenceAvailable: false } }) {
+function createTestServer(userMap, driveStatus = { configured: false, connected: false, durability: { durablePersistenceAvailable: false } }, driveProbe = async () => ({ limitBytes: 0 })) {
   const entitlementService = new EntitlementService();
   const adminService = new AdminService({ entitlementService });
   const authMiddleware = {
@@ -36,7 +36,7 @@ function createTestServer(userMap, driveStatus = { configured: false, connected:
     }
   };
   const ownerDriveOAuth = { async getStatus() { return driveStatus; } };
-  const app = createBackendApp({ authMiddleware, entitlementService, adminService, ownerDriveOAuth });
+  const app = createBackendApp({ authMiddleware, entitlementService, adminService, ownerDriveOAuth, centralDriveService: { getStorageQuota: driveProbe } });
   const server = http.createServer((req, res) => app.handleRequest(req, res));
   return new Promise((resolve) => {
     server.listen(0, '127.0.0.1', () => {
@@ -244,6 +244,53 @@ test('/api/admin/* strictly returns 403 for non-admin and supports full CRUD + a
     assert.ok(logs.json.logs.length >= 5);
   } finally {
     await new Promise(resolve => ctx.server.close(resolve));
+  }
+});
+
+test('Admin Drive readiness requires a successful Google Drive API probe and durable token storage', async () => {
+  const owner = { id: 'u-owner', email: 'ganacaptionsstudio@gmail.com', emailVerified: true, role: 'user' };
+  const status = {
+    configured: true,
+    connected: true,
+    durability: { durablePersistenceAvailable: true }
+  };
+
+  const failedProbe = await createTestServer({ 'tok-owner': owner }, status, async () => {
+    throw new Error('Google Drive token rejected');
+  });
+  try {
+    const overview = await reqJson(`${failedProbe.baseUrl}/api/admin/overview`, {
+      headers: { Authorization: 'Bearer tok-owner' }
+    });
+    assert.equal(overview.status, 200);
+    assert.equal(overview.json.overview.centralGoogleDrive.tokenStored, true);
+    assert.equal(overview.json.overview.centralGoogleDrive.apiReachable, false);
+    assert.equal(overview.json.overview.centralGoogleDrive.ready, false);
+
+    const integrations = await reqJson(`${failedProbe.baseUrl}/api/admin/integrations`, {
+      headers: { Authorization: 'Bearer tok-owner' }
+    });
+    const drive = integrations.json.integrations.find(x => x.serviceKey === 'google_drive');
+    assert.equal(drive.status, 'configured');
+    assert.equal(drive.apiReachable, false);
+  } finally {
+    await new Promise(resolve => failedProbe.server.close(resolve));
+  }
+
+  const successProbe = await createTestServer({ 'tok-owner': owner }, status, async () => ({
+    ownerEmail: 'ganacaptionsstudio@gmail.com',
+    limitBytes: 1000,
+    usageBytes: 100
+  }));
+  try {
+    const overview = await reqJson(`${successProbe.baseUrl}/api/admin/overview`, {
+      headers: { Authorization: 'Bearer tok-owner' }
+    });
+    assert.equal(overview.status, 200);
+    assert.equal(overview.json.overview.centralGoogleDrive.apiReachable, true);
+    assert.equal(overview.json.overview.centralGoogleDrive.ready, true);
+  } finally {
+    await new Promise(resolve => successProbe.server.close(resolve));
   }
 });
 
