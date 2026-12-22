@@ -1,4 +1,6 @@
-# Gana Captions Studio — Complete Application Architecture
+# Gana Captions Studio — Complete Application Architecture (Historical Snapshot)
+
+> **Historical snapshot — not the current source of truth.** This document was written against an earlier `master` / pre-SaaS prototype and contains old implementation findings and endpoint status. It predates the current Studio V2 auth gate, central owner Google Drive OAuth and current Render backend. Do not apply its old TODOs or configuration values as current instructions. Use the current source files and the root README plus the updated deployment/configuration guides.
 
 ## 1. Executive Summary
 Gana Captions Studio is a video captioning, rough cutting, and NLE export platform designed for Telugu, Tenglish, and English content creators.
