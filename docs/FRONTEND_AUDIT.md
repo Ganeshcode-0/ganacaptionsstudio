@@ -1,4 +1,6 @@
-# GANA CAPTIONS STUDIO — FRONTEND TECHNICAL & UX AUDIT
+# Gana Captions Studio — Frontend Audit (Historical)
+
+> **Historical snapshot — not the current source of truth.** This document was written against an earlier `master` / pre-SaaS prototype and contains old implementation findings and endpoint status. It predates the current Studio V2 auth gate, central owner Google Drive OAuth and current Render backend. Do not apply its old TODOs or configuration values as current instructions. Use the current source files and the root README plus the updated deployment/configuration guides.
 
 **Inspected Baseline**: Branch `feat/frontend-cloud-ready` created from `origin/master` (`d821f39f53d60625dee50afbf60d029fcc4e9f9b`) and cross-referenced against isolated backend prep docs (`prep/backend-framework` @ `e75fdad`).
 
