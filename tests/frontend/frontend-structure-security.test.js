@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const rootDir = path.resolve(__dirname, '..', '..');
 
@@ -94,6 +95,31 @@ test('current Studio V2 is Google-auth gated and Admin Drive status is never har
   assert.ok(admin.includes("adminFetch('/api/admin/google-drive/status')"),
     'Admin overview must fetch the server-side Drive connection and durability status');
   assert.ok(admin.includes('Connected · Not durable'), 'Admin must distinguish connected but non-durable Drive storage');
+});
+
+test('current public HTML pages reference existing local assets and contain parseable inline JavaScript', () => {
+  for (const page of ['index.html', 'studio-v2.html', 'admin.html']) {
+    const html = fs.readFileSync(path.join(rootDir, page), 'utf8');
+    const assetRefs = [...html.matchAll(/\\b(?:src|href)=["']([^"'#?]+)/gi)].map(match => match[1]);
+    for (const ref of assetRefs) {
+      if (/^(https?:|data:|mailto:|tel:|javascript:)/i.test(ref)) continue;
+      const clean = ref.replace(/^\\/+/, '');
+      if (!/\\.(?:css|js|svg|png|jpe?g|webp|gif|woff2?|ttf|ico|mp4|webm)$/i.test(clean)) continue;
+      assert.equal(fs.existsSync(path.join(rootDir, clean)), true,
+        `Missing local asset referenced by ${page}: ${ref}`);
+    }
+
+    const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+    for (let index = 0; index < scripts.length; index++) {
+      const attrs = scripts[index][1] || '';
+      const source = scripts[index][2] || '';
+      if (/\\bsrc\\s*=/i.test(attrs) || !source.trim()) continue;
+      const type = attrs.match(/\\btype=["']([^"']+)["']/i)?.[1]?.toLowerCase();
+      if (type && !['text/javascript', 'application/javascript', 'module'].includes(type)) continue;
+      assert.doesNotThrow(() => new vm.Script(source, { filename: `${page} inline script ${index + 1}` }),
+        `Invalid inline JavaScript in ${page}, script ${index + 1}`);
+    }
+  }
 });
 
 test('frontend static files never contain service_role, backend secret keys, or live private secrets', () => {
