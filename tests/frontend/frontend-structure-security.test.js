@@ -24,6 +24,20 @@ test('index.html loads valid local assets and contains all required view/modal l
   assert.ok(landingHtml.includes('/studio-v2'), 'New landing page missing /studio-v2 redirect');
   assert.ok(landingHtml.includes('js/auth.js'), 'New landing page missing auth.js');
   assert.equal(landingHtml.includes('id="studioHeader"'), false, 'Legacy editor header must not appear on landing page');
+  assert.ok(landingHtml.includes('id="btnStartCreating"') && landingHtml.includes('Continue with Google') === false,
+    'Landing flow should expose the Google sign-in action without embedding an auth modal');
+  assert.equal(landingHtml.includes('authEmailInput'), false, 'Email/password login must not be exposed on the current landing page');
+  assert.equal(landingHtml.includes('authPasswordInput'), false, 'Email/password login must not be exposed on the current landing page');
+
+  const currentStudio = fs.readFileSync(path.join(rootDir, 'studio-v2.html'), 'utf8');
+  assert.ok(currentStudio.includes('id="studioAuthGate"'), 'Studio must show an authentication gate before workspace access');
+  assert.ok(currentStudio.includes('id="btnStudioGoogleSignIn"'), 'Studio auth gate must provide Google sign-in');
+  assert.ok(currentStudio.includes('body:not(.studio-authenticated) #homeView'),
+    'Unauthenticated visitors must not see the local-drafts workspace');
+  assert.ok(currentStudio.includes('if (!updateStudioAccessUI())'),
+    'Studio bootstrap must stop before private project hydration when signed out');
+  assert.ok(currentStudio.includes('loadStorage();') && currentStudio.indexOf('loadStorage();') > currentStudio.indexOf('if (!updateStudioAccessUI())'),
+    'Local project data must only load after authentication');
 
   const html = fs.readFileSync(path.join(rootDir, 'legacy-studio.html'), 'utf8');
 
