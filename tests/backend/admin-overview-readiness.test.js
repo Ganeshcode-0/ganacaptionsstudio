@@ -76,7 +76,10 @@ test('Admin Center shows the actual owner Drive readiness and never hard-codes A
   const html = fs.readFileSync(path.resolve(__dirname, '../../admin.html'), 'utf8');
   assert.ok(app.includes('overview.centralGoogleDrive'));
   assert.ok(app.includes('driveStatus.durability?.durablePersistenceAvailable'));
+  assert.ok(app.includes('await centralDriveService.getStorageQuota()'));
+  assert.ok(app.includes('apiReachable: driveApiReachable'));
+  assert.ok(app.includes('driveStatus.connected && driveApiReachable && driveDurable'));
   assert.ok(html.includes('id="overviewDriveBadge"'));
-  assert.ok(html.includes("drive.ready ? 'Connected · Durable'"));
+  assert.ok(html.includes("drive.ready ? 'Drive API verified · Durable'"));
   assert.equal(html.includes('Google Drive Primary Storage</span><span class="badge bg-emerald-500/15 text-emerald-300">Active'), false);
 });
