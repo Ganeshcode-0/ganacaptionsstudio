@@ -115,3 +115,37 @@ test('failed refresh clears the unusable session instead of returning an expired
   assert.equal(auth.getState().isAuthenticated, false);
   assert.equal(storage.getItem(SESSION_STORAGE_KEY), null);
 });
+
+test('failed refresh for an old account does not clear a replacement account session', async () => {
+  const oldToken = makeJwt(Math.floor(Date.now() / 1000) + 5, 'user-1');
+  const storage = createMemoryStorage({
+    [SESSION_STORAGE_KEY]: JSON.stringify({
+      accessToken: oldToken,
+      refreshToken: 'refresh-user-1',
+      user: { id: 'user-1' }
+    })
+  });
+  let rejectRefresh;
+  const auth = new AuthManager({
+    storage,
+    apiClient: {
+      request() {
+        return new Promise((resolve, reject) => { rejectRefresh = reject; });
+      }
+    }
+  });
+
+  const pendingToken = auth.getFreshAccessToken(60);
+  await Promise.resolve();
+  const userTwoToken = makeJwt(Math.floor(Date.now() / 1000) + 3600, 'user-2');
+  auth._saveSession({
+    accessToken: userTwoToken,
+    refreshToken: 'refresh-user-2',
+    user: { id: 'user-2' }
+  });
+  rejectRefresh(new Error('Old account refresh rejected'));
+
+  assert.equal(await pendingToken, userTwoToken);
+  assert.equal(auth.getState().user.id, 'user-2');
+  assert.equal(auth.getState().isAuthenticated, true);
+});
