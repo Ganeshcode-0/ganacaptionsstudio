@@ -1,5 +1,7 @@
 # Gana Captions Studio — Backend Runtime Audit
 
+> **Historical runtime audit.** This was written before the current production server composition and authenticated Studio V2 flow. Its statements about login being deferred, local-only user workflows and API readiness are not authoritative for the current build. Use live endpoints and the current backend source code for release decisions.
+
 ## 1. Audit Overview
 This audit inspects the complete Node.js backend runtime implementation in `backend/src/`. It verifies module boundaries, dependency injection, environment configuration validation, database connectivity, storage adapters, job queues, worker processing, and error handling.
 
