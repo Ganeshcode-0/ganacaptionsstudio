@@ -871,8 +871,9 @@
 
   <script>
     (function () {
-      const STORAGE_KEY_PROJECTS = 'gana_studio_real_projects_v1';
-      const STORAGE_KEY_TPLS = 'gana_studio_custom_tpls_v1';
+      let STORAGE_KEY_PROJECTS = 'gana_studio_real_projects_v1';
+      let STORAGE_KEY_TPLS = 'gana_studio_custom_tpls_v1';
+      let activeStudioUserId = null;
 
       const COLOR_PALETTE = [
         '#F5F5F5', '#F91B35', '#67AAED', '#FF6293', '#FDB02C',
@@ -3505,11 +3506,75 @@ app.endUndoGroup();`;
       });
 
       // ==================== AUTH & DRIVE BOOTSTRAP ====================
+      function resetPrivateWorkspaceState() {
+        for (const url of sessionVideoUrls.values()) {
+          try { URL.revokeObjectURL(url); } catch (_) {}
+        }
+        sessionVideoUrls.clear();
+        sessionVideoFiles.clear();
+        state.projects = [];
+        state.customTemplates = [];
+        state.activeProjectId = null;
+        state.undoStack = [];
+        state.redoStack = [];
+      }
+
+      function releaseAccountSyncClient() {
+        const client = window.ganaIdbSync;
+        if (client) {
+          client.dispose?.();
+          client.idb?.close?.().catch(() => {});
+        }
+        window.ganaIdbSync = null;
+      }
+
       function updateStudioAccessUI() {
-        const authenticated = Boolean(window.ganaAuth?.getState?.()?.isAuthenticated);
+        const authState = window.ganaAuth?.getState?.() || {};
+        const currentUserId = authState.user?.id ? String(authState.user.id) : null;
+        const authenticated = Boolean(authState.isAuthenticated && currentUserId);
+
+        if (activeStudioUserId && (!authenticated || currentUserId !== activeStudioUserId)) {
+          releaseAccountSyncClient();
+          activeStudioUserId = null;
+          resetPrivateWorkspaceState();
+          if (authenticated && currentUserId) {
+            window.location.reload();
+            return false;
+          }
+        }
+
         document.body.classList.toggle('studio-authenticated', authenticated);
         document.getElementById('studioAuthGate')?.classList.toggle('hidden', authenticated);
         return authenticated;
+      }
+
+      async function configureAccountStorage(userId) {
+        const idbApi = window.GanaCentralIdbSync;
+        if (!idbApi?.LocalProjectIdb || !idbApi?.CentralDriveSyncClient || !idbApi?.createAccountDatabaseName) {
+          throw new Error('Account storage module is unavailable. Please refresh the studio.');
+        }
+
+        const databaseName = idbApi.createAccountDatabaseName(userId);
+        const safeUserId = String(userId).toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        if (!safeUserId) throw new Error('Your Google account identity could not be verified.');
+
+        // Close the old unauthenticated/shared instance before opening a private account database.
+        releaseAccountSyncClient();
+
+        const idb = new idbApi.LocalProjectIdb({ dbName: databaseName });
+        const accountBoundToken = () => {
+          const current = window.ganaAuth?.getState?.() || {};
+          if (!current.isAuthenticated || String(current.user?.id || '') !== String(userId)) return null;
+          return window.ganaAuth?.getAccessToken?.() || null;
+        };
+        window.ganaIdbSync = new idbApi.CentralDriveSyncClient({
+          idb,
+          getToken: accountBoundToken
+        });
+
+        activeStudioUserId = String(userId);
+        STORAGE_KEY_PROJECTS = `gana_studio_real_projects_v1_${safeUserId}`;
+        STORAGE_KEY_TPLS = `gana_studio_custom_tpls_v1_${safeUserId}`;
       }
 
       function updateHomeAuthUI() {
@@ -3586,10 +3651,33 @@ app.endUndoGroup();`;
         if (!updateStudioAccessUI()) {
           const status = document.getElementById('studioAuthGateStatus');
           if (status && !window.ganaAuth) status.textContent = 'Authentication service is unavailable. Please refresh.';
+          releaseAccountSyncClient();
           return;
         }
 
-        // Load private project data only after the current session is authenticated.
+        const authState = auth?.getState?.() || {};
+        const userId = authState.user?.id;
+        if (!userId) {
+          document.getElementById('studioAuthGateStatus').textContent =
+            'Google returned no account ID. Sign out and try again.';
+          document.body.classList.remove('studio-authenticated');
+          document.getElementById('studioAuthGate')?.classList.remove('hidden');
+          releaseAccountSyncClient();
+          return;
+        }
+
+        try {
+          await configureAccountStorage(userId);
+        } catch (err) {
+          document.getElementById('studioAuthGateStatus').textContent =
+            err?.message || 'Private project storage could not be initialized.';
+          document.body.classList.remove('studio-authenticated');
+          document.getElementById('studioAuthGate')?.classList.remove('hidden');
+          return;
+        }
+
+        // Each authenticated account gets isolated local projects, templates, media and pending sync queues.
+        resetPrivateWorkspaceState();
         loadStorage();
         renderDraftsGrid();
 
