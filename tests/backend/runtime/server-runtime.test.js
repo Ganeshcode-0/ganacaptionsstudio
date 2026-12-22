@@ -156,6 +156,77 @@ test('pg-pool: createNoOpPool query throws meaningful error', async () => {
   await assert.rejects(() => pool.query('SELECT 1'), /DATABASE_URL/);
 });
 
+test('transcription endpoint applies persisted Admin provider and fallback settings to automatic routing', async () => {
+  const routingCalls = [];
+  const providerRegistry = {
+    selectForPlan(options) {
+      routingCalls.push({ phase: 'select', options: { ...options } });
+      return {
+        primary: {
+          name: 'groq',
+          requireConfigured() {}
+        }
+      };
+    },
+    async transcribeWithPlanRouting(audioBuffer, options) {
+      routingCalls.push({ phase: 'transcribe', options: { ...options }, byteLength: audioBuffer.length });
+      return {
+        provider: options.defaultProvider,
+        model: 'mock-model',
+        language: options.language,
+        timing_source: 'estimated',
+        segments: []
+      };
+    }
+  };
+  const adminService = {
+    async getProviderSettings() {
+      return { activeProvider: 'deepgram', fallbackEnabled: true };
+    }
+  };
+  const { server, makeJwt } = await buildTestApp({ providerRegistry, adminService });
+  const uid = crypto.randomUUID();
+  const wav = Buffer.alloc(64);
+  wav.write('RIFF', 0, 'ascii');
+  wav.write('WAVE', 8, 'ascii');
+
+  try {
+    const response = await new Promise((resolve, reject) => {
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port: server.address().port,
+        path: '/api/transcribe?provider=auto&language=english',
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${makeJwt(uid)}`,
+          'Content-Type': 'audio/wav',
+          'Content-Length': wav.length,
+          Origin: 'http://localhost:5173'
+        }
+      }, (res) => {
+        let data = '';
+        res.on('data', chunk => { data += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(data) }));
+      });
+      req.on('error', reject);
+      req.write(wav);
+      req.end();
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(routingCalls.length, 2);
+    for (const call of routingCalls) {
+      assert.equal(call.options.defaultProvider, 'deepgram');
+      assert.equal(call.options.fallbackEnabled, true);
+      assert.equal(call.options.planCode, 'free');
+    }
+    assert.equal(routingCalls[1].byteLength, wav.length);
+    assert.equal(response.body.provider, 'deepgram');
+  } finally {
+    await closeServer(server);
+  }
+});
+
 test('health endpoint returns alive=true', async () => {
   const { server } = await buildTestApp();
   try {
