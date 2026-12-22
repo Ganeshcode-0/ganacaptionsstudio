@@ -142,7 +142,10 @@ function createBackendApp(deps = {}) {
       '/studio-v2': 'studio-v2.html',
       '/studio': 'studio-v2.html',
       '/projects': 'studio-v2.html',
-      '/admin': 'admin.html'
+      '/admin': 'admin.html',
+      // Retire the legacy editor URL so it cannot bypass the current auth-first entry.
+      '/legacy-studio': 'index.html',
+      '/legacy-studio.html': 'index.html'
     };
     let relPath = routeAliases[reqPath] || (reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, ''));
     const safeRel = path.normalize(relPath).replace(/^(\.\.[\/\\])+/, '');
@@ -269,14 +272,50 @@ function createBackendApp(deps = {}) {
       }
       if (pathname === '/ready' && method === 'GET') {
         const effectiveStorageMode = config?.storageMode || 'local-first';
+        const databaseConfigured = Boolean(config?.databaseUrl && db?.isConfigured !== false);
+        const databaseHealth = databaseConfigured && typeof db?.healthCheck === 'function'
+          ? await db.healthCheck().catch(() => ({ ok: false }))
+          : { ok: false };
+        const databaseConnected = Boolean(databaseHealth?.ok);
+        const driveStatus = await ownerDriveOAuth.getStatus().catch(() => ({
+          configured: false,
+          connected: false,
+          durability: { durablePersistenceAvailable: false }
+        }));
+        const driveConnected = Boolean(driveStatus.connected);
+        const driveDurable = Boolean(driveStatus.durability?.durablePersistenceAvailable);
+        const centralDriveReady = Boolean(driveStatus.configured && driveConnected && driveDurable);
+        const providerStatuses = providerRegistry?.listStatus?.() || {};
+        const configuredProviderCount = Object.values(providerStatuses)
+          .filter((provider) => Boolean(provider?.configured)).length;
+        const providersReady = configuredProviderCount > 0;
+        const storageReady = effectiveStorageMode === 'optional-r2'
+          ? Boolean(storage)
+          : centralDriveReady;
+        const authConfigured = Boolean(
+          config?.supabase?.url &&
+          config?.supabase?.publishableKey &&
+          (config?.supabase?.jwksUrl || config?.supabase?.jwtSecret)
+        );
         const readyChecks = {
-          authConfigured: Boolean(config?.supabase?.url || config?.supabase?.jwtSecret),
-          databaseConfigured: Boolean(config?.databaseUrl || projectRepo),
-          storageReady: effectiveStorageMode === 'local-first' || Boolean(storage),
-          queueReady: Boolean(queue),
-          providersReady: Boolean(providerRegistry)
+          authConfigured,
+          databaseConfigured,
+          databaseConnected,
+          storageMode: effectiveStorageMode,
+          localFirstMode: effectiveStorageMode === 'local-first',
+          googleDriveConfigured: Boolean(driveStatus.configured),
+          googleDriveConnected: driveConnected,
+          googleDriveDurable: driveDurable,
+          storageReady,
+          queueReady: Boolean(queue && databaseConnected),
+          providersReady,
+          configuredProviderCount
         };
-        const isReady = readyChecks.storageReady && readyChecks.queueReady && readyChecks.providersReady;
+        const isReady = readyChecks.authConfigured &&
+          readyChecks.databaseConnected &&
+          readyChecks.storageReady &&
+          readyChecks.queueReady &&
+          readyChecks.providersReady;
         return sendJson(res, isReady ? 200 : 503, { ok: isReady, checks: readyChecks, requestId });
       }
 
