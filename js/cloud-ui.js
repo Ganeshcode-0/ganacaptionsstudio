@@ -608,7 +608,7 @@
 
     document.getElementById('authGoogleSignInBtn')?.addEventListener('click', async () => {
       try {
-        await window.ganaAuth.signInWithGoogle({ requestDriveScope: true });
+        await window.ganaAuth.signInWithGoogle();
       } catch (err) {
         showAuthBanner(err.message || 'Could not start Google Sign-In.', 'error');
       }
@@ -673,29 +673,30 @@
       window.showToast?.('Signed out cleanly');
     });
 
-    // User-Owned Google Drive BYOS Controls (Settings & Export)
+    // Central Gana Cloud Storage Controls (Customers sign in with Google; owner Drive holds cloud storage)
     document.getElementById('settingsDriveConnectBtn')?.addEventListener('click', async () => {
       try {
-        await window.ganaAuth?.signInWithGoogle?.({ requestDriveScope: true });
+        await window.ganaAuth?.signInWithGoogle?.();
       } catch (err) {
-        window.showToast?.(err.message || 'Could not start Google Drive authorization.', 'error');
+        window.showToast?.(err.message || 'Could not start Google Sign-In.', 'error');
       }
     });
 
     document.getElementById('settingsDriveBackupBtn')?.addEventListener('click', async () => {
-      const drive = window.ganaDriveBYOS;
       const project = window.appStore?.currentProject;
-      if (!drive || !project) return;
-      if (!drive.isAuthorized()) {
-        window.showToast?.('Authorize Google Drive first to back up drafts directly to your Drive.', 'info');
-        await window.ganaAuth?.signInWithGoogle?.({ requestDriveScope: true }).catch(() => {});
+      if (!project) return;
+      if (!window.ganaAuth?.getState?.()?.isAuthenticated) {
+        window.showToast?.('Sign in with Google first to sync your projects to Gana Cloud.', 'info');
         return;
       }
       try {
-        const res = await drive.saveProjectBackup(project);
-        window.showToast?.(`Saved "${res?.name || 'project'}" to your Google Drive! ☁️`);
+        if (window.ganaIdbSync) {
+          await window.ganaIdbSync.saveEditLocallyAndQueue(project);
+          await window.ganaIdbSync.flushProject(project.id);
+          window.showToast?.(`Synced "${project.name || 'project'}" to Gana Cloud! ☁️`);
+        }
       } catch (err) {
-        window.showToast?.(err.message || 'Drive backup failed.', 'error');
+        window.showToast?.(err.message || 'Cloud sync failed.', 'error');
       }
     });
 

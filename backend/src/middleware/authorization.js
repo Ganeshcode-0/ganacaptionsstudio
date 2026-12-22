@@ -53,6 +53,18 @@ function requireOwnerAdmin(req) {
   return user;
 }
 
+/**
+ * Strict owner-only gate for Central Google Drive controls.
+ * General 'admin' roles are rejected — ONLY verified ganacaptionsstudio@gmail.com passes.
+ */
+function requireVerifiedOwnerOnly(req) {
+  const user = requireAuthenticatedUser(req);
+  if (!isVerifiedOwnerAdmin(user)) {
+    throw new ForbiddenError('Central Google Drive controls require verified owner account.');
+  }
+  return user;
+}
+
 async function requireResourceOwnership(req, loadResourceFn) {
   const user = requireAuthenticatedUser(req);
   const resource = await loadResourceFn(user.id);
@@ -71,5 +83,6 @@ module.exports = {
   requireAuthenticatedUser,
   requireRole,
   requireOwnerAdmin,
+  requireVerifiedOwnerOnly,
   requireResourceOwnership
 };

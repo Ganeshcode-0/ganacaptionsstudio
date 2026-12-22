@@ -176,3 +176,9 @@ BEGIN
   RETURN jsonb_build_object('refunded', TRUE, 'units', v_entry.delta_units);
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.consume_usage_quota(UUID, UUID, TEXT, BIGINT, DATE, BIGINT, BOOLEAN, TEXT, TEXT, NUMERIC, NUMERIC) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.consume_usage_quota(UUID, UUID, TEXT, BIGINT, DATE, BIGINT, BOOLEAN, TEXT, TEXT, NUMERIC, NUMERIC) TO service_role;
+
+REVOKE ALL ON FUNCTION public.refund_usage_quota(UUID, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.refund_usage_quota(UUID, TEXT) TO service_role;

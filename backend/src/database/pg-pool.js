@@ -135,7 +135,7 @@ function createPgPool(options = {}) {
     logger.info({ msg: 'pg pool: all connections closed' });
   }
 
-  return { query, connect, withTransaction, healthCheck, end };
+  return { query, connect, withTransaction, healthCheck, end, isConfigured: true };
 }
 
 /**
@@ -153,7 +153,7 @@ function createNoOpPool() {
   async function withTransaction() {
     throw new Error('No database configured.');
   }
-  return { query, healthCheck, end, withTransaction };
+  return { query, healthCheck, end, withTransaction, isConfigured: false };
 }
 
 module.exports = { createPgPool, createNoOpPool };
