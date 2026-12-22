@@ -3515,6 +3515,9 @@ app.endUndoGroup();`;
         state.projects = [];
         state.customTemplates = [];
         state.activeProjectId = null;
+        state.view = 'home';
+        state.playing = false;
+        state.currentTime = 0;
         state.undoStack = [];
         state.redoStack = [];
       }
@@ -3565,6 +3568,15 @@ app.endUndoGroup();`;
         releaseAccountSyncClient();
 
         const idb = new idbApi.LocalProjectIdb({ dbName: databaseName });
+        if (!idb.idbFactory) {
+          throw new Error('This browser does not support IndexedDB, which is required for safe local project persistence.');
+        }
+        try {
+          await idb.readyPromise;
+        } catch (err) {
+          await idb.close().catch(() => {});
+          throw new Error(`Private account storage could not be opened: ${err?.message || 'IndexedDB unavailable'}`);
+        }
         const accountBoundToken = () => {
           const current = window.ganaAuth?.getState?.() || {};
           if (!current.isAuthenticated || String(current.user?.id || '') !== String(userId)) return null;
