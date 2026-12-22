@@ -33,6 +33,11 @@ class PostgresEntitlementStore {
     return this.planCatalog.getPlan(code) || this.planCatalog.getPlan('free');
   }
 
+  async getUserPlan(userId) {
+    const plan = await this.getEffectivePlan(userId);
+    return plan?.planCode || 'free';
+  }
+
   async getCounter(userId, period = currentBillingPeriodStart()) {
     const res = await this.db.query(
       `SELECT user_id, period_start, ai_minutes_used, rough_cut_minutes_used, exports_count, storage_bytes_used
