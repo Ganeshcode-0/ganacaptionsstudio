@@ -26,6 +26,10 @@
   class LocalProjectIdb {
     constructor(options = {}) {
       this.idbFactory = options.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
+      this.dbName = String(options.dbName || IDB_NAME);
+      if (!this.dbName || this.dbName.length > 200 || /[\\u0000-\\u001f]/.test(this.dbName)) {
+        throw new Error('Invalid IndexedDB database name.');
+      }
       this.db = null;
       this.memFallback = { projects: new Map(), media: new Map(), outbox: new Map(), mediaOutbox: new Map() };
       this.readyPromise = this.idbFactory ? this._open() : Promise.resolve(null);
@@ -33,7 +37,7 @@
 
     _open() {
       return new Promise((resolve, reject) => {
-        const req = this.idbFactory.open(IDB_NAME, IDB_VERSION);
+        const req = this.idbFactory.open(this.dbName, IDB_VERSION);
         req.onupgradeneeded = (e) => {
           const db = e.target.result;
           const tx = e.target.transaction;
@@ -294,6 +298,12 @@
       this.firstDirtyAt = new Map();
       this.latestSeq = new Map();
       this.status = { state: 'idle', label: 'Saved on this device', detail: '', projectId: null };
+    }
+
+    dispose() {
+      for (const timer of this.debounceTimers.values()) clearTimeout(timer);
+      this.debounceTimers.clear();
+      this.firstDirtyAt.clear();
     }
 
     _emit(state, label, detail = '', projectId = null) {
