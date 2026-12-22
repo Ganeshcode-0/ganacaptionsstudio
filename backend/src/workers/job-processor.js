@@ -73,7 +73,8 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
             userId: job.userId,
             jobId: job.id,
             metricType: 'ai_minutes',
-            units: billedMinutes
+            units: billedMinutes,
+            isOwnerAdmin: job.payload.routingOptions?.isOwnerAdmin === true
           })
         : null;
 
