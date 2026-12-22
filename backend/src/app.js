@@ -1071,7 +1071,14 @@ function createBackendApp(deps = {}) {
         const projectId = decodeURIComponent(driveSessionStatusMatch[1]);
         const uploadSessionId = decodeURIComponent(driveSessionStatusMatch[2]);
         const statusOut = await centralDriveService.queryUploadSessionStatus(user.id, projectId, uploadSessionId);
-        return sendJson(res, 200, { success: true, ...statusOut });
+        if (statusOut.completed) {
+          const quota = await driveRetentionService.commitReservation(uploadSessionId, statusOut.file?.size);
+          if (!quota.committed) {
+            throw new Error('Drive upload completed but its storage reservation could not be finalized.');
+          }
+          await centralDriveService.finalizeUploadSession(uploadSessionId);
+        }
+        return sendJson(res, 200, { success: true, ...statusOut, quotaCommitted: Boolean(statusOut.completed) });
       }
       const driveChunkMatch = pathname.match(/^\/api\/drive\/projects\/([^/]+)\/assets\/chunk$/);
       if (driveChunkMatch && method === 'PUT') {
@@ -1091,9 +1098,13 @@ function createBackendApp(deps = {}) {
             contentRange
           });
           if (out.completed) {
-            await driveRetentionService.commitReservation(uploadSessionId, out.file?.size);
+            const quota = await driveRetentionService.commitReservation(uploadSessionId, out.file?.size);
+            if (!quota.committed) {
+              throw new Error('Drive upload completed but its storage reservation could not be finalized.');
+            }
+            await centralDriveService.finalizeUploadSession(uploadSessionId);
           }
-          return sendJson(res, 200, { success: true, ...out });
+          return sendJson(res, 200, { success: true, ...out, quotaCommitted: Boolean(out.completed) });
         } catch (err) {
           if (err instanceof ValidationError) {
             await driveRetentionService.releaseReservation(uploadSessionId);
@@ -1141,7 +1152,7 @@ function createBackendApp(deps = {}) {
               fileId: mf.fileId,
               customerId: user.id,
               bytes: mf.bytes
-            }).catch(() => {});
+            });
           }
           return sendJson(res, 200, { success: true, ...out });
         }
