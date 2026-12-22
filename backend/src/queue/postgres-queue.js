@@ -115,7 +115,7 @@ class PostgresJobQueue {
        RETURNING *`,
       [jobId, workerId, lockUntilIso, progressPct ?? null]
     );
-    return res.rows[0] || null;
+    return mapJobRow(res.rows[0], this.table);
   }
 
   async reclaimExpiredLeases() {
