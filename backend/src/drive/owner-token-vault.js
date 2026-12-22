@@ -80,7 +80,11 @@ class OwnerTokenVault {
   }
 
   getDurabilityReport() {
-    const dbBacked = Boolean(this.db && typeof this.db.query === 'function');
+    const dbBacked = Boolean(
+      this.db &&
+      typeof this.db.query === 'function' &&
+      this.db.isConfigured !== false
+    );
     const diskDurable = Boolean(this.storePath && this.durableDiskConfirmed && !this._isEphemeralPath(this.rawStorePath));
     const durablePersistenceAvailable = Boolean(this.keyBuffer && (dbBacked || diskDurable));
     let mode = 'in_memory_only_ephemeral';
