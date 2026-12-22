@@ -810,12 +810,16 @@ function createBackendApp(deps = {}) {
         // This queued path requires an extracted-audio asset reachable by the
         // server worker. In local-first/Drive-only mode, fail clearly instead
         // of enqueueing a job that cannot read the browser-owned media.
-        if (!storage) {
+        const asyncMediaStorageReady =
+          config?.storageMode === 'optional-r2' &&
+          config?.enableOptionalR2Archive === true &&
+          Boolean(storage && typeof storage.getObject === 'function');
+        if (!asyncMediaStorageReady) {
           return sendJson(res, 503, {
             success: false,
             error: {
               code: 'ASYNC_MEDIA_STORAGE_UNAVAILABLE',
-              message: 'Background transcription requires server-accessible extracted audio storage. Use the direct transcription path while local-first storage is active.'
+              message: 'Background transcription requires optional R2 archive storage. Use direct transcription while local-first or Drive-only media storage is active.'
             }
           });
         }
