@@ -21,6 +21,11 @@ class BackgroundWorker {
 
   async runOnce() {
     if (this.activeJobs.size >= this.concurrency) return false;
+    // Recover expired PostgreSQL leases before claiming new work. The UPDATE
+    // is atomic, so multiple workers can safely run this on every poll.
+    if (typeof this.queue.reclaimExpiredLeases === 'function') {
+      await Promise.resolve(this.queue.reclaimExpiredLeases());
+    }
     const job = await Promise.resolve(this.queue.claimNextJob(this.workerId, this.leaseDurationMs));
     if (!job) return false;
 
