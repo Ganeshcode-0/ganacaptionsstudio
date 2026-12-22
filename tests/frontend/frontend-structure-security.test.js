@@ -128,6 +128,8 @@ test('Cloudflare Pages deployment files and frontend docs exist with required he
 
   const redirects = fs.readFileSync(path.join(rootDir, '_redirects'), 'utf8');
   assert.ok(redirects.includes('/studio'));
+  assert.equal(/^\\/admin\\s/m.test(redirects), false,
+    'Do not rewrite /admin back to admin.html; Pages already resolves the extensionless admin route and this creates a redirect loop');
 
   for (const doc of ['FRONTEND_AUDIT.md', 'FRONTEND_BACKEND_CONTRACT.md', 'FRONTEND_DEPLOYMENT.md']) {
     const docPath = path.join(rootDir, 'docs', doc);
