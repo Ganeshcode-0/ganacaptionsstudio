@@ -541,41 +541,19 @@ function createBackendApp(deps = {}) {
         throw new NotFoundError(`Endpoint GET ${pathname} not found.`);
       }
 
-      // Supabase Auth Routes (live REST proxy when configured, 503 AUTH_NOT_CONFIGURED otherwise)
-      if (pathname === '/api/auth/register' && method === 'POST') {
-        if (!authService?.supabaseUrl || !authService?.anonKey) {
-          return sendJson(res, 503, {
-            success: false,
-            error: {
-              code: 'AUTH_NOT_CONFIGURED',
-              message: 'Supabase authentication credentials are not configured on this server yet.'
-            }
-          });
-        }
-        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
-        const data = await authService.register({
-          email: body.email,
-          password: body.password,
-          displayName: body.displayName || ''
+      // Google OAuth is the only supported sign-in method for this product.
+      // Keep password-based endpoints explicitly disabled at the API boundary.
+      if (
+        (pathname === '/api/auth/register' || pathname === '/api/auth/login') &&
+        method === 'POST'
+      ) {
+        return sendJson(res, 403, {
+          success: false,
+          error: {
+            code: 'GOOGLE_AUTH_ONLY',
+            message: 'Password-based registration and login are disabled. Continue with Google.'
+          }
         });
-        return sendJson(res, 200, { success: true, data });
-      }
-      if (pathname === '/api/auth/login' && method === 'POST') {
-        if (!authService?.supabaseUrl || !authService?.anonKey) {
-          return sendJson(res, 503, {
-            success: false,
-            error: {
-              code: 'AUTH_NOT_CONFIGURED',
-              message: 'Supabase authentication credentials are not configured on this server yet.'
-            }
-          });
-        }
-        const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
-        const data = await authService.login({
-          email: body.email,
-          password: body.password
-        });
-        return sendJson(res, 200, { success: true, data });
       }
       if (pathname === '/api/auth/refresh' && method === 'POST') {
         const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
