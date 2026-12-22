@@ -336,6 +336,18 @@
 </head>
 <body>
 
+  <!-- Auth-first gate: keep the editor inaccessible until Supabase Google sign-in succeeds. -->
+  <div id="studioAuthGate" class="fixed inset-0 z-[99999] flex items-center justify-center bg-[#07090F] px-6 py-10">
+    <div class="w-full max-w-sm rounded-3xl border border-white/10 bg-[#11141D] p-7 text-center shadow-2xl">
+      <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF9F1C] to-[#FF3B5C] font-black text-[#07090F]">GC</div>
+      <h1 class="text-xl font-extrabold text-white">Gana Captions Studio</h1>
+      <p class="mt-2 text-sm leading-6 text-slate-400">Sign in with Google to access your editing workspace and sync projects.</p>
+      <button id="btnStudioGoogleSignIn" type="button" class="mt-6 w-full rounded-xl bg-white px-4 py-3 text-sm font-bold text-[#07090F] transition hover:bg-slate-200">Continue with Google</button>
+      <p id="studioAuthGateMessage" class="mt-3 hidden text-xs text-rose-300" role="alert"></p>
+      <p class="mt-4 text-[11px] text-slate-500">Your projects are available after your account is authenticated.</p>
+    </div>
+  </div>
+
   <!-- ==================== VIEW 1: HOME / LOCAL DRAFTS (Zero Demo Creation) ==================== -->
   <div id="homeView" class="h-full w-full flex flex-col bg-[#07090F] overflow-y-auto">
     <header class="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
@@ -3488,6 +3500,36 @@ app.endUndoGroup();`;
       });
 
       // ==================== AUTH & DRIVE BOOTSTRAP ====================
+      function updateStudioAuthGate() {
+        const gate = document.getElementById('studioAuthGate');
+        const auth = window.ganaAuth;
+        const signedIn = Boolean(auth?.getState?.()?.isAuthenticated);
+        gate?.classList.toggle('hidden', signedIn);
+        const button = document.getElementById('btnStudioGoogleSignIn');
+        if (button) {
+          button.disabled = !auth?.signInWithGoogle;
+          button.textContent = auth?.signInWithGoogle ? 'Continue with Google' : 'Authentication unavailable';
+        }
+      }
+
+      document.getElementById('btnStudioGoogleSignIn')?.addEventListener('click', async () => {
+        const button = document.getElementById('btnStudioGoogleSignIn');
+        const message = document.getElementById('studioAuthGateMessage');
+        if (button) button.disabled = true;
+        if (message) { message.classList.add('hidden'); message.textContent = ''; }
+        try {
+          const auth = window.ganaAuth;
+          if (!auth?.signInWithGoogle) throw new Error('Google sign-in is not configured.');
+          await auth.signInWithGoogle({ redirectTo: `${window.location.origin}/studio-v2` });
+        } catch (err) {
+          if (message) {
+            message.textContent = err?.message || 'Google sign-in could not be started.';
+            message.classList.remove('hidden');
+          }
+          if (button) button.disabled = false;
+        }
+      });
+
       function updateHomeAuthUI() {
         const pill = document.getElementById('homeAccountPill');
         const btn = document.getElementById('btnHomeAuthAction');
@@ -3505,6 +3547,7 @@ app.endUndoGroup();`;
         if (btn) {
           btn.textContent = st.isAuthenticated ? 'Sign out' : 'Sign in with Google';
         }
+        updateStudioAuthGate();
       }
 
       document.getElementById('btnHomeAuthAction')?.addEventListener('click', async () => {
@@ -3524,17 +3567,26 @@ app.endUndoGroup();`;
 
       async function bootstrapAuthAndDrive() {
         const auth = window.ganaAuth;
+        let authBootstrapError = '';
         if (auth) {
           try {
             if (typeof auth.handleAuthCallbackFromUrl === 'function') {
               await auth.handleAuthCallbackFromUrl();
             }
           } catch (err) {
-            showToast(err?.message || 'Google sign-in callback failed.');
+            authBootstrapError = err?.message || 'Google sign-in callback failed.';
+            showToast(authBootstrapError);
           }
           auth.subscribe?.(() => updateHomeAuthUI());
         }
         updateHomeAuthUI();
+        if (!auth?.getState?.()?.isAuthenticated) {
+          if (authBootstrapError) {
+            const gateMessage = document.getElementById('studioAuthGateMessage');
+            if (gateMessage) { gateMessage.textContent = authBootstrapError; gateMessage.classList.remove('hidden'); }
+          }
+          return;
+        }
         if (window.ganaIdbSync) {
           const storageInfo = await window.ganaIdbSync.requestPersistentStorage().catch(() => ({ persisted: false }));
           if (storageInfo && storageInfo.supported && !storageInfo.persisted) {
