@@ -1,0 +1,66 @@
+name: Central Drive Retention Cleanup
+
+on:
+  schedule:
+    # 02:00 India Standard Time (20:30 UTC on the previous day)
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run cleanup without permanently deleting media'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gana-drive-retention
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_MODE: saas-dev
+      NODE_ENV: production
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
+      GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
+      GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY: ${{ secrets.GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY }}
+      GOOGLE_DRIVE_TOKEN_STORE_PATH: ''
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets are configured
+        shell: bash
+        run: |
+          test -n "$DATABASE_URL" || { echo "::error::Missing DATABASE_URL secret"; exit 1; }
+          test -n "$GOOGLE_DRIVE_CLIENT_ID" || { echo "::error::Missing GOOGLE_DRIVE_CLIENT_ID secret"; exit 1; }
+          test -n "$GOOGLE_DRIVE_CLIENT_SECRET" || { echo "::error::Missing GOOGLE_DRIVE_CLIENT_SECRET secret"; exit 1; }
+          test -n "$GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY" || { echo "::error::Missing GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY secret"; exit 1; }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package.json
+
+      - name: Install dependencies
+        run: npm install --omit=dev --no-audit --no-fund
+
+      - name: Run retention
+        shell: bash
+        run: |
+          if [ "${{ inputs.dry_run || 'false' }}" = "true" ]; then
+            node backend/src/drive/run-retention-cli.js --dry-run
+          else
+            node backend/src/drive/run-retention-cli.js
+          fi
