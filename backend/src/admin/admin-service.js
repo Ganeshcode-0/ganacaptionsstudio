@@ -387,49 +387,75 @@ class AdminService {
     return this._collectUsageStats();
   }
 
-  getProvidersStatus() {
-    const envFlags = {
-      groq: Boolean(process.env.GROQ_API_KEY),
-      deepgram: Boolean(process.env.DEEPGRAM_API_KEY),
-      sarvam: Boolean(process.env.SARVAM_API_KEY)
+  async getProviderSettings() {
+    const persisted = this.store?.getProviderSetting
+      ? await this.store.getProviderSetting()
+      : null;
+    return {
+      activeProvider: persisted?.activeProvider || this.settings.activeTranscriptionProvider || 'groq',
+      fallbackEnabled: persisted
+        ? Boolean(persisted.fallbackEnabled)
+        : Boolean(this.settings.transcriptionFallbackEnabled),
+      updatedAt: persisted?.updatedAt || this.settings.updatedAt
     };
-    const registryIds = typeof this.providerRegistry?.list === 'function'
-      ? this.providerRegistry.list().map(p => p.id || p.name || String(p))
+  }
+
+  async getProvidersStatus() {
+    const settings = await this.getProviderSettings();
+    const liveStatus = this.providerRegistry?.listStatus?.() || {};
+    const envFlags = {
+      groq: liveStatus.groq?.configured ?? Boolean(process.env.GROQ_API_KEY),
+      deepgram: liveStatus.deepgram?.configured ?? Boolean(process.env.DEEPGRAM_API_KEY),
+      sarvam: liveStatus.sarvam?.configured ?? Boolean(process.env.SARVAM_API_KEY)
+    };
+    const registryIds = typeof this.providerRegistry?.names === 'function'
+      ? this.providerRegistry.names()
       : ['groq', 'deepgram', 'sarvam'];
 
     return {
-      activeProvider: this.settings.activeTranscriptionProvider,
-      fallbackEnabled: this.settings.transcriptionFallbackEnabled,
-      routingPreserved: this.settings.activeTranscriptionProvider === 'groq',
-      updatedAt: this.settings.updatedAt,
+      activeProvider: settings.activeProvider,
+      fallbackEnabled: settings.fallbackEnabled,
+      routingPreserved: settings.activeProvider === 'groq',
+      updatedAt: settings.updatedAt,
       providers: [
-        { id: 'groq', name: 'Groq Whisper Large-v3', configured: envFlags.groq, registered: registryIds.includes('groq'), role: 'active_default' },
-        { id: 'deepgram', name: 'Deepgram Nova-3', configured: envFlags.deepgram, registered: registryIds.includes('deepgram'), role: 'standby' },
-        { id: 'sarvam', name: 'Sarvam Saaras v4', configured: envFlags.sarvam, registered: registryIds.includes('sarvam'), role: 'standby' }
+        { id: 'groq', name: 'Groq Whisper Large-v3', configured: envFlags.groq, registered: registryIds.includes('groq'), role: settings.activeProvider === 'groq' ? 'active_default' : 'standby' },
+        { id: 'deepgram', name: 'Deepgram Nova-3', configured: envFlags.deepgram, registered: registryIds.includes('deepgram'), role: settings.activeProvider === 'deepgram' ? 'active_default' : 'standby' },
+        { id: 'sarvam', name: 'Sarvam Saaras v4', configured: envFlags.sarvam, registered: registryIds.includes('sarvam'), role: 'pro_plan' }
       ]
     };
   }
 
-  updateProviderSettings(actor, patch = {}) {
+  async updateProviderSettings(actor, patch = {}) {
     const allowed = ['groq', 'deepgram', 'sarvam'];
-    const before = { ...this.settings };
-    if (patch.activeProvider !== undefined) {
-      if (!allowed.includes(patch.activeProvider)) {
-        throw new ValidationError(`Invalid provider "${patch.activeProvider}". Allowed: ${allowed.join(', ')}.`);
+    const before = await this.getProviderSettings();
+    if (patch.activeProvider !== undefined && !allowed.includes(patch.activeProvider)) {
+      throw new ValidationError(`Invalid provider "${patch.activeProvider}". Allowed: ${allowed.join(', ')}.`);
+    }
+
+    let after;
+    if (this.store?.updateProviderSetting) {
+      after = await this.store.updateProviderSetting(actor, patch);
+    } else {
+      if (patch.activeProvider !== undefined) {
+        this.settings.activeTranscriptionProvider = patch.activeProvider;
       }
-      this.settings.activeTranscriptionProvider = patch.activeProvider;
+      if (patch.fallbackEnabled !== undefined) {
+        this.settings.transcriptionFallbackEnabled = Boolean(patch.fallbackEnabled);
+      }
+      this.settings.updatedAt = new Date().toISOString();
+      after = await this.getProviderSettings();
+      await this.recordAudit({
+        actor,
+        action: 'provider_settings.updated',
+        targetType: 'platform_settings',
+        targetId: 'active_transcription_provider',
+        metadata: { before, after }
+      });
     }
-    if (patch.fallbackEnabled !== undefined) {
-      this.settings.transcriptionFallbackEnabled = Boolean(patch.fallbackEnabled);
-    }
-    this.settings.updatedAt = new Date().toISOString();
-    this.recordAudit({
-      actor,
-      action: 'provider_settings.updated',
-      targetType: 'platform_settings',
-      targetId: 'active_transcription_provider',
-      metadata: { before, after: { ...this.settings } }
-    });
+
+    this.settings.activeTranscriptionProvider = after.activeProvider;
+    this.settings.transcriptionFallbackEnabled = Boolean(after.fallbackEnabled);
+    this.settings.updatedAt = after.updatedAt || new Date().toISOString();
     return this.getProvidersStatus();
   }
 
