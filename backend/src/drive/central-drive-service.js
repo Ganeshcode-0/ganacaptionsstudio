@@ -800,7 +800,11 @@ class CentralDriveService {
       // No Range header means Drive has not confirmed any bytes.
       sess.uploadedBytes = match ? Number(match[1]) + 1 : 0;
       const acceptedFromChunk = Math.max(0, Math.min(chunkBuffer.length, sess.uploadedBytes - rangeStart));
-      if (hasher && acceptedFromChunk > 0) {
+      if (hasher && sess.uploadedBytes < rangeStart) {
+        // Drive's confirmed offset moved backwards. The in-memory digest can no
+        // longer be trusted; completion will re-hash the final Drive object.
+        this.activeHashers.delete(uploadSessionId);
+      } else if (hasher && acceptedFromChunk > 0) {
         const accepted = chunkBuffer.subarray(0, acceptedFromChunk);
         hasher.sha256.update(accepted);
         hasher.md5.update(accepted);
