@@ -137,22 +137,7 @@ if (config.databaseUrl) {
 // ─── 7. Background Workers ───────────────────────────────────────────────────
 
 const mediaTools = require('./media/ffmpeg-pipeline');
-const jobHandlers = createJobHandlers({ providerRegistry, storage, projectRepo, mediaTools });
 const workers = [];
-
-for (let i = 0; i < config.workerConcurrency; i++) {
-  const worker = new BackgroundWorker({
-    queue,
-    handlers: jobHandlers,
-    workerId: `worker-${i + 1}`,
-    pollIntervalMs: 2000,
-    leaseDurationMs: config.jobTimeoutSeconds * 1000
-  });
-  workers.push(worker);
-  worker.start();
-}
-
-logger.info({ msg: `${workers.length} background worker(s) started` });
 
 // ─── 8. Auth Service & Middleware ────────────────────────────────────────────
 
@@ -177,6 +162,23 @@ const entitlementStore = config.databaseUrl
   ? new PostgresEntitlementStore(db, { planCatalog })
   : new InMemoryEntitlementStore({ planCatalog });
 const entitlementService = new EntitlementService(entitlementStore);
+
+// Workers are started only after EntitlementService exists so all background jobs
+// use the same PostgreSQL-backed plan and quota ledger as API requests.
+const jobHandlers = createJobHandlers({ providerRegistry, storage, projectRepo, mediaTools, entitlementService });
+for (let i = 0; i < config.workerConcurrency; i++) {
+  const worker = new BackgroundWorker({
+    queue,
+    handlers: jobHandlers,
+    workerId: `worker-${i + 1}`,
+    pollIntervalMs: 2000,
+    leaseDurationMs: config.jobTimeoutSeconds * 1000
+  });
+  workers.push(worker);
+  worker.start();
+}
+logger.info({ msg: `${workers.length} background worker(s) started` });
+
 const adminStore = config.databaseUrl
   ? new PostgresAdminStore(db, { ownerAdminEmail: config.ownerAdminEmail })
   : null;
