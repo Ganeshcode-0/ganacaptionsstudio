@@ -138,9 +138,30 @@
 
       <!-- Transcription Providers -->
       <section id="sec-providers" class="hidden space-y-3">
-        <div class="card p-4 text-xs text-slate-300">
-          <strong class="text-white">Routing preserved:</strong> Active default transcription provider remains <code class="text-[#00E5B8]">groq</code>. Key values are never displayed or returned by the API.
-        </div>
+        <form id="providerSettingsForm" class="card p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Runtime transcription routing</h3>
+            <p class="text-xs text-slate-400 mt-1">Changes apply to new requests. Free accounts use the selected Groq or Deepgram default. Pro/Creator accounts use Sarvam. No test transcription or paid API call is triggered by saving this setting.</p>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-end">
+            <label class="block text-xs text-slate-300 space-y-1">
+              <span>Free-plan default provider</span>
+              <select id="providerActiveDefault" class="input">
+                <option value="groq">Groq Whisper Large-v3</option>
+                <option value="deepgram">Deepgram Nova-3</option>
+                <option value="sarvam">Sarvam (Pro/Creator only; Free remains on Groq)</option>
+              </select>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-300 pb-2">
+              <input id="providerFallbackEnabled" type="checkbox" class="accent-[#00E5B8]" />
+              Enable fallback to the other Free provider
+            </label>
+          </div>
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <p id="providerRoutingSummary" class="text-[11px] text-slate-400">Loading saved routing…</p>
+            <button type="submit" class="btn btn-primary">Save routing settings</button>
+          </div>
+        </form>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="providersGrid"></div>
       </section>
 
@@ -391,14 +412,24 @@
               : `<tr><td colspan="5" class="py-4 text-center text-slate-500">No usage ledger entries yet.</td></tr>`;
           } else if (name === 'providers') {
             const { providers } = await adminFetch('/api/admin/providers');
+            const defaultSelect = document.getElementById('providerActiveDefault');
+            const fallbackToggle = document.getElementById('providerFallbackEnabled');
+            if (defaultSelect) defaultSelect.value = providers.activeProvider || 'groq';
+            if (fallbackToggle) fallbackToggle.checked = Boolean(providers.fallbackEnabled);
+            const freeDefault = ['groq', 'deepgram'].includes(providers.activeProvider)
+              ? providers.activeProvider
+              : 'groq';
+            const fallbackLabel = providers.fallbackEnabled ? 'fallback enabled' : 'fallback disabled';
+            document.getElementById('providerRoutingSummary').textContent =
+              `Free default: ${freeDefault} · Pro/Creator: Sarvam · ${fallbackLabel}`;
             document.getElementById('providersGrid').innerHTML = (providers.providers || []).map(p => `
               <div class="card p-4 space-y-2">
                 <div class="flex items-center justify-between">
                   <div class="text-sm font-bold text-white">${esc(p.name)}</div>
-                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#00E5B8]/15 text-[#00E5B8]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Saved Default' : 'Standby'}</span>
+                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#00E5B8]/15 text-[#00E5B8]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Saved Default' : p.role === 'pro_plan' ? 'Pro/Creator route' : 'Standby'}</span>
                 </div>
-                <div class="text-xs text-slate-400">Env key present: <span class="${p.configured ? 'text-emerald-300' : 'text-amber-300'} font-semibold">${p.configured ? 'Present (untested)' : 'Not set'}</span></div>
-                <div class="text-[11px] text-slate-500">Runtime routing: <code>groq</code> preserved • Adapter ID: <code>${esc(p.id)}</code></div>
+                <div class="text-xs text-slate-400">Environment key: <span class="${p.configured ? 'text-emerald-300' : 'text-amber-300'} font-semibold">${p.configured ? 'Present (untested)' : 'Not set'}</span></div>
+                <div class="text-[11px] text-slate-500">Adapter ID: <code>${esc(p.id)}</code> · Credentials are never displayed.</div>
               </div>`).join('');
           } else if (name === 'knowledge') {
             const { docs } = await adminFetch('/api/admin/knowledge');
@@ -507,6 +538,26 @@
       }
 
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchSection(btn.dataset.section)));
+      document.getElementById('providerSettingsForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const saveButton = e.currentTarget.querySelector('button[type="submit"]');
+        if (saveButton) saveButton.disabled = true;
+        try {
+          const { providers } = await adminFetch('/api/admin/providers', {
+            method: 'PATCH',
+            body: JSON.stringify({
+              activeProvider: document.getElementById('providerActiveDefault').value,
+              fallbackEnabled: document.getElementById('providerFallbackEnabled').checked
+            })
+          });
+          setBanner('Provider routing settings saved.');
+          await loadSection('providers');
+        } catch (err) {
+          setBanner(err.message, true);
+        } finally {
+          if (saveButton) saveButton.disabled = false;
+        }
+      });
       document.getElementById('btnRefreshSection').addEventListener('click', () => loadSection(state.section));
       document.getElementById('btnAdminGoogleSignIn').addEventListener('click', () => {
         if (window.ganaAuth?.signInWithGoogle) {
