@@ -363,6 +363,18 @@ class InMemoryProjectRepository {
     return record;
   }
 
+  async updateMediaAssetStatus(actorUserId, assetId, status, extra = {}) {
+    const asset = await this.getOwnedMediaAsset(actorUserId, assetId);
+    asset.status = status;
+    if (extra.durationSec !== undefined && extra.durationSec !== null) {
+      asset.durationSec = Number(extra.durationSec);
+    }
+    if (extra.checksumSha256) asset.checksumSha256 = extra.checksumSha256;
+    asset.updatedAt = new Date().toISOString();
+    this.mediaAssets.set(assetId, asset);
+    return asset;
+  }
+
   async getOwnedMediaAsset(actorUserId, assetId) {
     const uid = requireActorUserId(actorUserId);
     const asset = this.mediaAssets.get(assetId);
