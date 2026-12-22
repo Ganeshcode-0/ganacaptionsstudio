@@ -608,8 +608,11 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
     query: async () => { throw new Error('PG_WRITE_FAILED'); },
     connect: async () => { throw new Error('PG_CONNECT_FAILED'); }
   };
+  const queryOnlyFailingStore = new DriveStateStore({
+    db: { query: async () => { throw new Error('PG_WRITE_FAILED'); } }
+  });
+  await assert.rejects(() => queryOnlyFailingStore.save({ appUsedBytes: 100 }), /PG_WRITE_FAILED/);
   const failingStore = new DriveStateStore({ db: failingDb });
-  await assert.rejects(() => failingStore.save({ appUsedBytes: 100 }), /PG_WRITE_FAILED/);
   await assert.rejects(() => failingStore.mutate(async s => s), /PG_CONNECT_FAILED/);
 
   const tmpVault = new OwnerTokenVault({
@@ -629,6 +632,10 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
       if (sql.includes('SELECT value_json FROM platform_settings')) {
         return { rows: pgVaultRow ? [{ value_json: pgVaultRow }] : [] };
       }
+      if (sql.includes('DELETE FROM platform_settings')) {
+        pgVaultRow = null;
+        return { rows: [] };
+      }
       return { rows: [] };
     }
   };
@@ -645,6 +652,8 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
   });
   const loadedFromPg = await dbVault2.loadTokens();
   assert.equal(loadedFromPg.refreshToken, 'ref_pg_1');
+  await dbVault1.clearTokens();
+  assert.equal(await dbVault2.loadTokens(), null, 'disconnect must delete the PostgreSQL token row');
 
   // 3. Cold-start retention policy hydration
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gana-audit2-'));
@@ -657,11 +666,17 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
   const retCold = new DriveRetentionService({ driveService: {}, stateStore: store2 });
   const coldExp = await retCold.computeExpiresAtAsync({ planCode: 'pro', uploadedAt: new Date('2026-01-10T10:00:00.000Z') });
   assert.equal(coldExp.startsWith('2026-01-31'), true);
+  const freshDefault = new DriveRetentionService({ driveService: {} })
+    .computeExpiresAt({ planCode: 'pro', uploadedAt: new Date('2026-01-10T10:00:00.000Z') });
+  assert.equal(freshDefault.startsWith('2026-01-31'), true, 'new installations must default Pro retention to calendar month-end');
 
   // 4. Quota recovery & idempotent deletion ledger + Drive inventory reconciliation
   await retCold.reserveUploadStorage({ reservationId: 'r-free', customerId: 'u-free', planCode: 'free', bytes: 150 * 1024 * 1024 });
   await retCold.commitReservation('r-free', 150 * 1024 * 1024);
   assert.equal(retCold.getQuotaSummary().appUsedBytes, 150 * 1024 * 1024);
+  const duplicateCommit = await retCold.commitReservation('r-free', 150 * 1024 * 1024);
+  assert.equal(duplicateCommit.alreadyCommitted, true);
+  assert.equal(retCold.getQuotaSummary().appUsedBytes, 150 * 1024 * 1024, 'upload retries must not double count storage');
   await retCold.recordMediaDeletion({ fileId: 'f-1', customerId: 'u-free', bytes: 150 * 1024 * 1024 });
   // Second deletion of same fileId must be idempotent (never subtract twice)
   const dupDel = await retCold.recordMediaDeletion({ fileId: 'f-1', customerId: 'u-free', bytes: 150 * 1024 * 1024 });
@@ -691,6 +706,7 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
   const realMd5 = crypto.createHash('md5').update(payload).digest('hex');
   let manifestFileContent = null;
   let manifestSeq = 0;
+  let uploadedVideoBytes = Buffer.alloc(0);
 
   const mockDriveFetch = async (url, init) => {
     const u = String(url);
@@ -706,6 +722,9 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
     if (u.includes('/files/man-1?alt=media')) {
       return new Response(JSON.stringify(manifestFileContent), { status: 200 });
     }
+    if (u.includes('/files/drv-vid-1?alt=media')) {
+      return new Response(uploadedVideoBytes, { status: 200 });
+    }
     if (u.includes('/files?uploadType=multipart') || (u.includes('/files/man-1?uploadType=media') && init?.method === 'PATCH')) {
       manifestFileContent = JSON.parse(u.includes('multipart') ? init.body.split('\r\n\r\n')[2].split('\r\n--')[0] : init.body);
       manifestSeq = manifestFileContent.saveSequence;
@@ -720,9 +739,11 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
         return new Response('', { status: 308, headers: { Range: 'bytes=0-1' } });
       }
       if (cr === 'bytes 0-1/4') {
+        uploadedVideoBytes = Buffer.from(init.body);
         return new Response('', { status: 308, headers: { Range: 'bytes=0-1' } });
       }
       if (cr === 'bytes 2-3/4') {
+        uploadedVideoBytes = Buffer.concat([uploadedVideoBytes, Buffer.from(init.body)]);
         const md5Header = init?.headers?.['x-test-bad-md5'] ? '00000000000000000000000000000000' : realMd5;
         return new Response(JSON.stringify({ id: 'drv-vid-1', name: 'clip.mp4', size: '4', md5Checksum: md5Header }), { status: 200 });
       }
@@ -786,6 +807,13 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
   });
   assert.equal(c2Res.completed, true);
   assert.equal(c2Res.file.md5Checksum, realMd5);
+  assert.equal(c2Res.checksum.sha256, expectedSha256, 'checksum must be recomputed from full Drive file after backend restart');
+  const completedStatus = await cds2.queryUploadSessionStatus('c1', 'p1', sessInit.uploadSessionId);
+  assert.equal(completedStatus.completed, true, 'completed upload receipt must survive retry');
+  await cds2.finalizeUploadSession(sessInit.uploadSessionId);
+  const completedRetry = await cds2.queryUploadSessionStatus('c1', 'p1', sessInit.uploadSessionId);
+  assert.equal(completedRetry.completed, true);
+  assert.equal(completedRetry.quotaCommitted, true);
 
   // Test MD5 mismatch rejection on a fresh single-chunk upload when Google returns wrong md5Checksum
   const badMd5Fetch = async (url, init) => {
