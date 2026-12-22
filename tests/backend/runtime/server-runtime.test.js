@@ -229,6 +229,32 @@ test('ready endpoint fails closed when PostgreSQL and durable central Drive stor
   }
 });
 
+test('ready endpoint verifies the PostgreSQL health client and still blocks missing primary Drive', async () => {
+  const config = loadAndValidateEnv({
+    SUPABASE_URL: 'https://dkehutmpxhriswpfxnvv.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+    SUPABASE_JWT_SECRET: crypto.randomBytes(32).toString('hex'),
+    DATABASE_URL: 'postgresql://postgres:test@localhost:5432/test',
+    ALLOWED_FRONTEND_ORIGINS: 'http://localhost:5173'
+  }, { mode: 'test' });
+  const fakeDb = {
+    isConfigured: true,
+    async healthCheck() { return { ok: true, latencyMs: 1 }; }
+  };
+  const { server } = await buildTestApp({ config, db: fakeDb });
+  try {
+    const res = await request(server, { path: '/ready' });
+    assert.strictEqual(res.status, 503, 'Durable central Drive is required for production readiness');
+    assert.strictEqual(res.body.checks.databaseConfigured, true);
+    assert.strictEqual(res.body.checks.databaseConnected, true);
+    assert.strictEqual(res.body.checks.googleDriveConfigured, false);
+    assert.strictEqual(res.body.checks.storageReady, false);
+    assert.strictEqual(res.body.checks.queueReady, true);
+  } finally {
+    await closeServer(server);
+  }
+});
+
 test('ready endpoint returns checks object', async () => {
   const { server } = await buildTestApp();
   try {
