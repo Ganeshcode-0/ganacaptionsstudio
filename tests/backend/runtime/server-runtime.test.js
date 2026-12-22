@@ -305,6 +305,81 @@ test('health endpoint returns alive=true', async () => {
   }
 });
 
+test('direct transcription rejects anonymous callers before accepting media', async () => {
+  const { server } = await buildTestApp();
+  try {
+    const res = await request(server, {
+      method: 'POST',
+      path: '/api/transcribe?provider=auto&language=english',
+      headers: { 'Content-Type': 'audio/wav' },
+      body: {}
+    });
+    assert.equal(res.status, 401);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('direct transcription refunds its quota debit when provider execution fails', async () => {
+  const refunds = [];
+  const entitlementService = {
+    store: { async getUserPlan() { return 'free'; } },
+    async assertAndConsumeQuota(args) {
+      assert.equal(args.metricType, 'ai_minutes');
+      assert.equal(args.units, 1);
+      return { deducted: true };
+    },
+    async refundQuota(args) {
+      refunds.push(args);
+      return { refunded: true };
+    }
+  };
+  const providerRegistry = {
+    selectForPlan(options) {
+      assert.equal(options.planCode, 'free');
+      assert.equal(options.defaultProvider, 'groq');
+      return { primary: { name: 'groq', requireConfigured() {} } };
+    },
+    async transcribeWithPlanRouting() {
+      throw new Error('Mock transcription failure');
+    }
+  };
+  const { server, makeJwt } = await buildTestApp({ entitlementService, providerRegistry });
+  const uid = crypto.randomUUID();
+  const wav = Buffer.alloc(64);
+  wav.write('RIFF', 0, 'ascii');
+  wav.write('WAVE', 8, 'ascii');
+  try {
+    const response = await new Promise((resolve, reject) => {
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port: server.address().port,
+        path: '/api/transcribe?provider=auto&language=english',
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${makeJwt(uid)}`,
+          'Content-Type': 'audio/wav',
+          'Content-Length': wav.length,
+          Origin: 'http://localhost:5173'
+        }
+      }, (res) => {
+        let data = '';
+        res.on('data', chunk => { data += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, body: data }));
+      });
+      req.on('error', reject);
+      req.write(wav);
+      req.end();
+    });
+    assert.notEqual(response.status, 200);
+    assert.equal(refunds.length, 1);
+    assert.equal(refunds[0].metricType, 'ai_minutes');
+    assert.ok(refunds[0].jobId);
+  } finally {
+    await closeServer(server);
+  }
+});
+
 test('canonical studio and admin routes serve their dedicated pages instead of the landing-page fallback', async () => {
   const { server, tempDir } = await buildTestApp();
   const siteDir = path.join(tempDir, 'static-site');
