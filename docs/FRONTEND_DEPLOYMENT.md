@@ -1,33 +1,43 @@
-# GANA CAPTIONS STUDIO — CLOUDFLARE PAGES FRONTEND DEPLOYMENT GUIDE
+# Gana Captions Studio — Cloudflare Pages Frontend Deployment
 
-## 1. Cloudflare Pages Build Settings
-* **Production Branch**: `master` (merge PRs cleanly into `master` before deploying)
-* **Framework Preset**: `None`
-* **Root Directory**: Repository root
-* **Build Command**: *(Leave empty / none — zero bundler step required)*
-* **Build Output Directory**: `.` (Repository root)
+## Current application topology
 
-## 2. Validated Public Assets Required in Output
-* `index.html`
-* `css/{main,landing,dashboard,editor,timeline}.css`
-* `js/{config,ui-state,api-client,auth,upload-client,project-sync,dashboard,cloud-ui,db,audio-extractor,store,transliteration,templates,transcription,masking,editor,timeline,export,app}.js`
-* `assets/logo.svg`
-* `_headers` and `_redirects`
+- **Frontend:** Cloudflare Pages static site, repository root as the output directory.
+- **Backend/API:** Render web service at `https://ganacaptionsstudio.onrender.com`.
+- **Supabase:** Active project ref `dkehutmpxhriswpfxnvv`; the browser uses only the public publishable key.
+- **Primary cloud media target:** central Google Drive through the authenticated backend. The current verified production runtime still reports Google Drive `NOT_CONFIGURED`; do not describe Drive persistence as live until Admin confirms connected and durable.
 
-## 3. Runtime Environment Configuration (Zero Secrets in Frontend)
-Because Cloudflare Pages serves static files cleanly without bundler env injection:
-* Set `<meta name="gana-api-base-url" content="https://api.ganacaptionsstudio.com">` and `<meta name="gana-supabase-url" content="https://bjclzgplwieezifzvhkl.supabase.co">` or load a tiny deploy-generated `runtime-config.js` setting `window.__GANA_RUNTIME_CONFIG__`:
-  ```js
-  window.__GANA_RUNTIME_CONFIG__ = {
-    env: 'production',
-    apiBaseUrl: 'https://your-render-api.onrender.com',
-    supabaseUrl: 'https://bjclzgplwieezifzvhkl.supabase.co',
-    supabasePublishableKey: 'sb_publishable_8znqrcasHeHkaWr7YKdFKw_yNADuZdl'
-  };
-  ```
-* **NEVER** place `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`, `R2_SECRET_ACCESS_KEY`, `GEMINI_API_KEY`, or `RAZORPAY_KEY_SECRET` into `runtime-config.js` or `<meta>` tags.
+## Cloudflare Pages build settings
 
-## 4. Security & Backend CORS Alignment
-1. `_headers` configures `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and strict `Permissions-Policy` on deployed static routes.
-2. In Render (Backend API), configure `ALLOWED_FRONTEND_ORIGINS` with your exact `https://<project>.pages.dev` and custom production domain (never `*`).
-3. Ensure Batch A backend security hardening (`server.js` static blocklists, loopback/prod CORS) is merged to `master` before pointing Cloudflare Pages at live endpoints.
+- Framework preset: None
+- Root directory: repository root
+- Build command: none
+- Build output directory: `.`
+- Production branch: verify the actual branch configured in the Cloudflare Pages dashboard before changing it. Render and Pages deployments are separate integrations.
+
+The site is plain HTML/CSS/JavaScript. Pages must publish `index.html`, `studio-v2.html`, `admin.html`, `js/`, `css/`, `assets/`, `_headers` and `_redirects`.
+
+## Public runtime configuration
+
+The following are public browser values and must match the active project:
+
+- API base URL: `https://ganacaptionsstudio.onrender.com`
+- Supabase URL: `https://dkehutmpxhriswpfxnvv.supabase.co`
+- Supabase publishable key: inject or set the current public publishable key in the existing meta/config mechanism.
+
+Never publish `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, `DATABASE_URL`, provider API keys, Google OAuth client secret, Google Drive refresh tokens, token-encryption keys, R2 secret keys, or Razorpay secrets in Pages assets or frontend configuration.
+
+## Route behavior
+
+- `/` serves the marketing landing page and Google Sign-In CTA.
+- `/studio-v2` serves Studio V2, which requires Google authentication before showing the workspace.
+- `/admin` serves the Admin Control Center and still enforces owner authorization through the backend.
+- Legacy editor entry URLs must redirect to the landing page; do not expose a separate unauthenticated editor.
+
+Cloudflare Pages clean-URL behavior and `_redirects` must be tested on the deployed preview. Render has its own static route handler and does not process Cloudflare's `_redirects` file.
+
+## Security and API alignment
+
+The `_headers` file sets browser security headers on static assets. Render's `ALLOWED_FRONTEND_ORIGINS` must include the exact production Pages origin(s) being used; never use a wildcard. Test the production and preview domains separately.
+
+A Pages preview build succeeding does not prove OAuth, backend CORS, Google Drive, database migrations, media upload, transcription, or export are working. Those require their own end-to-end checks.
