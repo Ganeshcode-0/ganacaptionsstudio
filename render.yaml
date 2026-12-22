@@ -40,5 +40,19 @@ services:
         value: https://dkehutmpxhriswpfxnvv.supabase.co/auth/v1/.well-known/jwks.json
       - key: DATABASE_URL
         sync: false
+      - key: OWNER_ADMIN_EMAIL
+        value: ganacaptionsstudio@gmail.com
+      - key: GOOGLE_DRIVE_OWNER_EMAIL
+        value: ganacaptionsstudio@gmail.com
+      - key: GOOGLE_DRIVE_REDIRECT_URI
+        value: https://ganacaptionsstudio.onrender.com/auth/google/callback
+      - key: GOOGLE_DRIVE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_DRIVE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY
+        sync: false
+      - key: GOOGLE_DRIVE_WEBHOOK_TOKEN
+        sync: false
       - key: ALLOWED_FRONTEND_ORIGINS
         value: https://ganacaptionsstudio.onrender.com,https://ganacaptionsstudio.pages.dev,https://ganacaptionsstudio.ganacaptionsstudio.workers.dev
