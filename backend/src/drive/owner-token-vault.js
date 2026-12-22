@@ -154,10 +154,24 @@ class OwnerTokenVault {
   }
 
   async clearTokens() {
-    this.memoryCiphertext = null;
-    if (this.storePath && fs.existsSync(this.storePath)) {
-      await fsp.unlink(this.storePath).catch(() => {});
+    // Delete the durable copy first. Clearing only process memory is unsafe:
+    // loadTokens() would immediately restore the old refresh token from Postgres.
+    if (this.db && typeof this.db.query === 'function') {
+      await this.db.query(
+        `DELETE FROM platform_settings WHERE key = $1`,
+        ['owner_drive_token_vault_v1']
+      );
     }
+
+    if (this.storePath) {
+      try {
+        await fsp.unlink(this.storePath);
+      } catch (err) {
+        if (!err || err.code !== 'ENOENT') throw err;
+      }
+    }
+
+    this.memoryCiphertext = null;
     return { cleared: true };
   }
 }
