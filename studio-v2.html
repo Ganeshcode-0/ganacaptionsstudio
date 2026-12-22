@@ -249,6 +249,12 @@
       75% { transform: translate(-50%, -50%) rotate(2deg); }
     }
 
+    body:not(.studio-authenticated) #homeView,
+    body:not(.studio-authenticated) #editorView {
+      display: none !important;
+    }
+    #studioAuthGate.hidden { display: none !important; }
+
     /* Automatic Responsive Layout (Zero Manual Toggle) */
     #editorBody {
       display: grid;
@@ -335,6 +341,17 @@
   </style>
 </head>
 <body>
+  <div id="studioAuthGate" class="fixed inset-0 z-[10000] flex items-center justify-center bg-[#07090F] px-5 py-10">
+    <div class="w-full max-w-md rounded-3xl border border-white/10 bg-[#11141D] p-7 sm:p-9 text-center shadow-2xl">
+      <div class="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-[#07090F] text-2xl font-black">G</div>
+      <p class="text-xs font-semibold uppercase tracking-[0.22em] text-[#FF9F1C]">Gana Captions Studio</p>
+      <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-white">Sign in to open your studio</h1>
+      <p class="mt-3 text-sm leading-6 text-slate-400">Your projects and editing workspace are available after you sign in with Google.</p>
+      <button id="btnStudioGoogleSignIn" type="button" class="mt-7 w-full rounded-xl bg-white px-5 py-3.5 text-sm font-extrabold text-[#07090F] hover:bg-slate-200 transition">Continue with Google</button>
+      <p id="studioAuthGateStatus" role="status" aria-live="polite" class="mt-4 min-h-5 text-xs text-slate-400"></p>
+      <a href="/" class="mt-3 inline-block text-xs text-slate-500 hover:text-white">Back to home</a>
+    </div>
+  </div>
 
   <!-- ==================== VIEW 1: HOME / LOCAL DRAFTS (Zero Demo Creation) ==================== -->
   <div id="homeView" class="h-full w-full flex flex-col bg-[#07090F] overflow-y-auto">
@@ -3488,6 +3505,13 @@ app.endUndoGroup();`;
       });
 
       // ==================== AUTH & DRIVE BOOTSTRAP ====================
+      function updateStudioAccessUI() {
+        const authenticated = Boolean(window.ganaAuth?.getState?.()?.isAuthenticated);
+        document.body.classList.toggle('studio-authenticated', authenticated);
+        document.getElementById('studioAuthGate')?.classList.toggle('hidden', authenticated);
+        return authenticated;
+      }
+
       function updateHomeAuthUI() {
         const pill = document.getElementById('homeAccountPill');
         const btn = document.getElementById('btnHomeAuthAction');
@@ -3507,6 +3531,26 @@ app.endUndoGroup();`;
         }
       }
 
+      document.getElementById('btnStudioGoogleSignIn')?.addEventListener('click', async () => {
+        const status = document.getElementById('studioAuthGateStatus');
+        const auth = window.ganaAuth;
+        if (!auth?.signInWithGoogle) {
+          if (status) status.textContent = 'Google sign-in is unavailable. Refresh and try again.';
+          return;
+        }
+        const button = document.getElementById('btnStudioGoogleSignIn');
+        if (button) button.disabled = true;
+        if (status) status.textContent = 'Connecting to Google…';
+        try {
+          await auth.signInWithGoogle({
+            redirectTo: `${window.location.origin}/studio-v2`
+          });
+        } catch (err) {
+          if (status) status.textContent = err?.message || 'Google sign-in could not be started.';
+          if (button) button.disabled = false;
+        }
+      });
+
       document.getElementById('btnHomeAuthAction')?.addEventListener('click', async () => {
         const auth = window.ganaAuth;
         if (!auth) return;
@@ -3514,6 +3558,7 @@ app.endUndoGroup();`;
         if (st.isAuthenticated) {
           await auth.signOut();
           updateHomeAuthUI();
+          updateStudioAccessUI();
           showToast('Signed out');
           return;
         }
@@ -3532,9 +3577,22 @@ app.endUndoGroup();`;
           } catch (err) {
             showToast(err?.message || 'Google sign-in callback failed.');
           }
-          auth.subscribe?.(() => updateHomeAuthUI());
+          auth.subscribe?.(() => {
+            updateHomeAuthUI();
+            updateStudioAccessUI();
+          });
         }
         updateHomeAuthUI();
+        if (!updateStudioAccessUI()) {
+          const status = document.getElementById('studioAuthGateStatus');
+          if (status && !window.ganaAuth) status.textContent = 'Authentication service is unavailable. Please refresh.';
+          return;
+        }
+
+        // Load private project data only after the current session is authenticated.
+        loadStorage();
+        renderDraftsGrid();
+
         if (window.ganaIdbSync) {
           const storageInfo = await window.ganaIdbSync.requestPersistentStorage().catch(() => ({ persisted: false }));
           if (storageInfo && storageInfo.supported && !storageInfo.persisted) {
@@ -3587,12 +3645,10 @@ app.endUndoGroup();`;
       }
 
       // ==================== INIT ====================
-      loadStorage();
       setupCanvasBboxInteractions();
       setStyleSubTab('text');
       setInspectorTab('captions', false);
       document.querySelector('.lang-btn[data-lang="en"]').className = 'lang-btn px-2.5 py-1 rounded-full transition-colors bg-[#FF9F1C] text-[#07090F]';
-      renderDraftsGrid();
       bootstrapAuthAndDrive();
     })();
   </script>
