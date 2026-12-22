@@ -235,14 +235,42 @@ class PostgresProjectRepository {
   async saveTranscript(actorUserId, projectId, segments) {
     const uid = requireActorUserId(actorUserId);
     await this.getOwnedProject(uid, projectId);
-    const captionId = crypto.randomUUID();
+    const safeSegments = Array.isArray(segments) ? segments : [];
     const res = await this.db.query(
-      `INSERT INTO captions (id, project_id, version_num, segments_json)
-       VALUES ($1, $2, 1, $3)
+      `WITH deleted AS (
+         DELETE FROM captions
+         WHERE project_id = $1 AND user_id = $2
+       )
+       INSERT INTO captions (
+         project_id, user_id, sort_order, start_sec, end_sec,
+         text_original, text_telugu, text_tenglish, text_english,
+         words_json, timing_source, style_json
+       )
+       SELECT
+         $1,
+         $2,
+         (entry.ordinality - 1)::INTEGER,
+         COALESCE(NULLIF(entry.segment->>'start', '')::NUMERIC, 0),
+         GREATEST(
+           COALESCE(NULLIF(entry.segment->>'end', '')::NUMERIC, 0),
+           COALESCE(NULLIF(entry.segment->>'start', '')::NUMERIC, 0)
+         ),
+         COALESCE(entry.segment->>'textOriginal', entry.segment->>'text', ''),
+         COALESCE(entry.segment->>'textTelugu', ''),
+         COALESCE(entry.segment->>'textTenglish', ''),
+         COALESCE(entry.segment->>'textEnglish', ''),
+         COALESCE(entry.segment->'words', '[]'::jsonb),
+         CASE
+           WHEN entry.segment->>'timing_source' IN ('asr_word', 'estimated', 'manual')
+             THEN entry.segment->>'timing_source'
+           ELSE 'estimated'
+         END,
+         COALESCE(entry.segment->'style', '{}'::jsonb)
+       FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS entry(segment, ordinality)
        RETURNING *`,
-      [captionId, projectId, JSON.stringify(segments || [])]
+      [projectId, uid, JSON.stringify(safeSegments)]
     );
-    return res.rows[0];
+    return res.rows;
   }
 }
 
