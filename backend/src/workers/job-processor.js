@@ -5,12 +5,21 @@
 
 const { ValidationError } = require('../errors/app-errors');
 
-async function refundUsageAfterTerminalFailure(entitlementService, job, metricType, debit, error) {
-  if (!entitlementService || !debit?.deducted || typeof entitlementService.refundQuota !== 'function') return;
+async function refundUsageAfterTerminalFailure(entitlementService, job, metricType, debit, error, options = {}) {
+  if (!entitlementService || !debit || debit.ownerBypass || typeof entitlementService.refundQuota !== 'function') return;
+
+  // A first attempt reports deducted=true. A retry of the same idempotent job
+  // reports deducted=false + deduplicated=true (the original debit still exists),
+  // so terminal failure must refund that original reservation as well.
+  const debitExists = debit.deducted === true ||
+    debit.deduplicated === true ||
+    Boolean(debit.entryId || debit.entry?.deltaUnits);
+  if (!debitExists) return;
 
   const attempts = Number(job?.attempts);
   const maxAttempts = Number(job?.maxAttempts ?? job?.max_attempts);
-  const terminalFailure = error?.retryable === false ||
+  const terminalFailure = options.cancelled === true ||
+    error?.retryable === false ||
     (Number.isFinite(attempts) && Number.isFinite(maxAttempts) && maxAttempts > 0 && attempts >= maxAttempts);
   if (!terminalFailure) return;
 
@@ -100,7 +109,7 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
         }
         return transcript;
       } catch (error) {
-        await refundUsageAfterTerminalFailure(entitlementService, job, 'ai_minutes', debit, error);
+        await refundUsageAfterTerminalFailure(entitlementService, job, 'ai_minutes', debit, error, { cancelled: Boolean(ctx.signal?.aborted) });
         throw error;
       }
     },
@@ -137,7 +146,7 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
         await ctx.reportProgress(100);
         return output;
       } catch (error) {
-        await refundUsageAfterTerminalFailure(entitlementService, job, 'exports', debit, error);
+        await refundUsageAfterTerminalFailure(entitlementService, job, 'exports', debit, error, { cancelled: Boolean(ctx.signal?.aborted) });
         throw error;
       }
     }
