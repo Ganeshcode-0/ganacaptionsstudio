@@ -190,27 +190,14 @@ const adminService = new AdminService({
   providerRegistry,
   ownerAdminEmail: config.ownerAdminEmail
 });
+// Payments are deliberately fail-closed until a PostgreSQL BillingRepository
+// and durable webhook inbox replace the current in-memory prototype store.
 const billingStore = new InMemoryBillingStore();
-
-let gateway = null;
-let billingService = null;
-
-if (config.razorpay.keyId && config.razorpay.keySecret) {
-  logger.info({ msg: 'Razorpay gateway configured', mode: config.razorpay.mode });
-  gateway = new RazorpayGatewayClient({
-    keyId: config.razorpay.keyId,
-    keySecret: config.razorpay.keySecret,
-    mode: config.razorpay.mode
-  });
-  billingService = new BillingService({
-    gateway,
-    store: billingStore,
-    entitlementService,
-    planCatalog
-  });
-} else {
-  logger.warn({ msg: 'Razorpay not configured — billing endpoints return WAITING_FOR_CREDENTIALS' });
-}
+const gateway = null;
+const billingService = null;
+logger.warn({
+  msg: 'Razorpay checkout and webhooks are disabled: durable PostgreSQL billing persistence is not implemented.'
+});
 
 // ─── 10. Rate Limiter ────────────────────────────────────────────────────────
 
