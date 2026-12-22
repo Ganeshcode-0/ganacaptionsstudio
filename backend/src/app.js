@@ -1230,11 +1230,21 @@ function createBackendApp(deps = {}) {
             durability: { durablePersistenceAvailable: false }
           }));
           const driveDurable = Boolean(driveStatus.durability?.durablePersistenceAvailable);
+          let driveApiReachable = false;
+          if (driveStatus.configured && driveStatus.connected) {
+            try {
+              // Read-only quota probe verifies the stored refresh token can still access Google Drive.
+              await centralDriveService.getStorageQuota();
+              driveApiReachable = true;
+            } catch (_) {}
+          }
           overview.centralGoogleDrive = {
             configured: Boolean(driveStatus.configured),
-            connected: Boolean(driveStatus.connected),
+            tokenStored: Boolean(driveStatus.connected),
+            connected: Boolean(driveStatus.connected && driveApiReachable),
+            apiReachable: driveApiReachable,
             durable: driveDurable,
-            ready: Boolean(driveStatus.configured && driveStatus.connected && driveDurable)
+            ready: Boolean(driveStatus.configured && driveStatus.connected && driveApiReachable && driveDurable)
           };
           return sendJson(res, 200, { success: true, overview });
         }
@@ -1290,14 +1300,25 @@ function createBackendApp(deps = {}) {
           const drive = integrations.find(item => item.serviceKey === 'google_drive' || item.id === 'int-gdrive');
           if (drive) {
             const durable = Boolean(driveStatus.durability?.durablePersistenceAvailable);
-            drive.connected = Boolean(driveStatus.connected);
+            let apiReachable = false;
+            if (driveStatus.configured && driveStatus.connected) {
+              try {
+                await centralDriveService.getStorageQuota();
+                apiReachable = true;
+              } catch (_) {}
+            }
+            drive.tokenStored = Boolean(driveStatus.connected);
+            drive.connected = Boolean(driveStatus.connected && apiReachable);
+            drive.apiReachable = apiReachable;
             drive.durable = durable;
-            drive.status = driveStatus.configured && driveStatus.connected && durable
+            drive.status = driveStatus.configured && driveStatus.connected && apiReachable && durable
               ? 'active'
               : driveStatus.configured ? 'configured' : 'planned';
             drive.notes = drive.status === 'active'
-              ? 'Owner Drive connected; encrypted token persistence is durable.'
-              : 'Not ready: connect the verified owner Drive account and confirm durable encrypted token storage. Per-user BYOS OAuth is not implemented.';
+              ? 'Google Drive API verified with a read-only quota probe; encrypted token persistence is durable.'
+              : driveStatus.connected && !apiReachable
+                ? 'OAuth token is stored, but the Google Drive API probe failed. Reconnect or inspect the Google OAuth/Drive configuration.'
+                : 'Not ready: configure and connect the verified owner Drive account, verify API access, and confirm durable encrypted token storage. Per-user BYOS OAuth is not implemented.';
           }
           return sendJson(res, 200, { success: true, integrations });
         }
