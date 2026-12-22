@@ -277,9 +277,26 @@
 
       async function adminFetch(path, init = {}) {
         const headers = new Headers(init.headers || {});
-        if (state.token) headers.set('Authorization', `Bearer ${state.token}`);
+        const auth = window.ganaAuth;
+        const currentToken = auth?.getAccessToken?.() || state.token;
+        if (currentToken) headers.set('Authorization', `Bearer ${currentToken}`);
         if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-        const res = await fetch(`${apiBase}${path}`, { ...init, headers });
+
+        let res = await fetch(`${apiBase}${path}`, { ...init, headers });
+        if (res.status === 401 && typeof auth?.refreshSession === 'function') {
+          try {
+            await auth.refreshSession();
+            const refreshedToken = auth.getAccessToken?.();
+            if (refreshedToken) {
+              state.token = refreshedToken;
+              headers.set('Authorization', `Bearer ${refreshedToken}`);
+              res = await fetch(`${apiBase}${path}`, { ...init, headers });
+            }
+          } catch (_) {
+            // Retain the original unauthorized response if refresh fails.
+          }
+        }
+
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
           const msg = json?.error?.message || `HTTP ${res.status}`;
