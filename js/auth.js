@@ -293,59 +293,12 @@
       this._notify();
     }
 
-    async signUp({ email, password, displayName = '' }) {
-      let payload;
-      try {
-        const res = await this.apiClient.request('/api/auth/register', {
-          method: 'POST',
-          body: { email, password, displayName }
-        });
-        payload = res.data || res;
-      } catch (apiErr) {
-        const { url, anonKey } = this._getSupabaseCreds();
-        if (!url || !anonKey) throw apiErr;
-        payload = await this._supabaseAuthRequest('/auth/v1/signup', {
-          body: { email, password, data: { display_name: displayName } }
-        });
-      }
-      if (payload.access_token) {
-        this._saveSession({
-          accessToken: payload.access_token,
-          refreshToken: payload.refresh_token || '',
-          expiresAt: this._getSessionExpiryMs(payload),
-          user: payload.user || { email, displayName }
-        });
-        return { verificationRequired: false, user: payload.user };
-      }
-      // Supabase returns user without access_token when email confirmation is enabled
-      return { verificationRequired: true, user: payload.user || { email, displayName } };
+    async signUp() {
+      throw new Error('Email and password registration are disabled. Continue with Google.');
     }
 
-    async signIn({ email, password }) {
-      let payload;
-      try {
-        const res = await this.apiClient.request('/api/auth/login', {
-          method: 'POST',
-          body: { email, password }
-        });
-        payload = res.data || res;
-      } catch (apiErr) {
-        const { url, anonKey } = this._getSupabaseCreds();
-        if (!url || !anonKey) throw apiErr;
-        payload = await this._supabaseAuthRequest('/auth/v1/token?grant_type=password', {
-          body: { email, password }
-        });
-      }
-      if (!payload?.access_token) {
-        throw new Error('Backend did not return a valid session token.');
-      }
-      this._saveSession({
-        accessToken: payload.access_token,
-        refreshToken: payload.refresh_token || '',
-        expiresAt: this._getSessionExpiryMs(payload),
-        user: payload.user || { email }
-      });
-      return this.getState();
+    async signIn() {
+      throw new Error('Email and password login are disabled. Continue with Google.');
     }
 
     async refreshSession() {
