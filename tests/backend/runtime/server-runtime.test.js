@@ -428,6 +428,8 @@ test('canonical studio and admin routes serve their dedicated pages instead of t
       ['/studio', 'STUDIO_EDITOR_PAGE'],
       ['/projects', 'STUDIO_EDITOR_PAGE'],
       ['/admin', 'ADMIN_CONTROL_PAGE'],
+      ['/legacy-studio.html', 'LANDING_PAGE'],
+      ['/legacy-studio', 'LANDING_PAGE'],
       ['/legacy-studio.html', 'LANDING_PAGE']
     ]) {
       const res = await request(aliasServer, { path: route });
