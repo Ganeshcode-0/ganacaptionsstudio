@@ -136,7 +136,15 @@ function createBackendApp(deps = {}) {
   };
 
   async function tryServeStatic(reqPath, res) {
-    let relPath = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
+    // Render does not process Cloudflare Pages' _redirects file. Keep public
+    // entry routes consistent across both hosts by resolving them here.
+    const routeAliases = {
+      '/studio-v2': 'studio-v2.html',
+      '/studio': 'studio-v2.html',
+      '/projects': 'studio-v2.html',
+      '/admin': 'admin.html'
+    };
+    let relPath = routeAliases[reqPath] || (reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, ''));
     const safeRel = path.normalize(relPath).replace(/^(\.\.[\/\\])+/, '');
     let target = path.join(frontendDir, safeRel);
     const resolvedRel = path.relative(frontendDir, target);
