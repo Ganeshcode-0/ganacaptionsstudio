@@ -79,3 +79,26 @@ test('studio namespaces localStorage keys and binds Drive requests to the curren
   assert.ok(html.includes("String(current.user?.id || '') !== String(userId)"));
   assert.ok(html.includes('if (!current.isAuthenticated'));
 });
+
+test('Drive API client awaits asynchronous account-bound token providers', async () => {
+  let observedAuthorization = null;
+  const client = new CentralDriveSyncClient({
+    idb: {},
+    apiBaseUrl: 'https://api.example.test',
+    getToken: async () => {
+      await Promise.resolve();
+      return 'fresh-account-token';
+    },
+    fetchImpl: async (url, init) => {
+      observedAuthorization = new Headers(init.headers).get('Authorization');
+      return new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+  });
+
+  const result = await client._apiJson('/api/drive/sync/poll', { method: 'GET' });
+  assert.deepEqual(result, { success: true });
+  assert.equal(observedAuthorization, 'Bearer fresh-account-token');
+});
