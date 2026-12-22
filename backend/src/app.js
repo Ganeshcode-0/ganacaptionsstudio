@@ -53,6 +53,7 @@ function createBackendApp(deps = {}) {
     fetchImpl: deps.fetchImpl
   });
 
+  const db = deps.db || null;
   const authService = deps.authService;
   const projectRepo = deps.projectRepo;
   const storage = deps.storage;
@@ -272,8 +273,13 @@ function createBackendApp(deps = {}) {
       }
       if (pathname === '/ready' && method === 'GET') {
         const effectiveStorageMode = config?.storageMode || 'local-first';
-        const databaseConfigured = Boolean(config?.databaseUrl && db?.isConfigured !== false);
-        const databaseHealth = databaseConfigured && typeof db?.healthCheck === 'function'
+        const databaseConfigured = Boolean(
+          config?.databaseUrl &&
+          db &&
+          db.isConfigured !== false &&
+          typeof db.healthCheck === 'function'
+        );
+        const databaseHealth = databaseConfigured
           ? await db.healthCheck().catch(() => ({ ok: false }))
           : { ok: false };
         const databaseConnected = Boolean(databaseHealth?.ok);
