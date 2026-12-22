@@ -34,11 +34,20 @@ test('OwnerTokenVault encrypts with AES-256-GCM, persists across reloads, and re
   assert.equal(rawFile.includes('secret-refresh'), false);
   assert.equal(rawFile.includes('secret-access'), false);
 
+  // A temp directory is still ephemeral even when a caller accidentally marks it
+  // as persistent. Test that the report refuses to make that false claim.
   const vault2 = new OwnerTokenVault({ storePath, encryptionKey: encKey, durableDiskConfirmed: true });
-  assert.equal(vault2.getDurabilityReport().durablePersistenceAvailable, true);
+  assert.equal(vault2.getDurabilityReport().durablePersistenceAvailable, false);
   const loaded = await vault2.loadTokens();
   assert.equal(loaded.refreshToken, '1//secret-refresh');
   assert.equal(loaded.ownerEmail, 'ganacaptionsstudio@gmail.com');
+
+  const confirmedDiskVault = new OwnerTokenVault({
+    storePath: '/var/data/gana-owner-token.enc',
+    encryptionKey: encKey,
+    durableDiskConfirmed: true
+  });
+  assert.equal(confirmedDiskVault.getDurabilityReport().durablePersistenceAvailable, true);
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
@@ -653,7 +662,11 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
   const loadedFromPg = await dbVault2.loadTokens();
   assert.equal(loadedFromPg.refreshToken, 'ref_pg_1');
   await dbVault1.clearTokens();
-  assert.equal(await dbVault2.loadTokens(), null, 'disconnect must delete the PostgreSQL token row');
+  const dbVault3 = new OwnerTokenVault({
+    db: mockVaultDb,
+    encryptionKey: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+  });
+  assert.equal(await dbVault3.loadTokens(), null, 'disconnect must delete the PostgreSQL token row across a fresh vault instance');
 
   // 3. Cold-start retention policy hydration
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gana-audit2-'));
