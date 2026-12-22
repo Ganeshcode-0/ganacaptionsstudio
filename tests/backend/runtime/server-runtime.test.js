@@ -305,6 +305,23 @@ test('health endpoint returns alive=true', async () => {
   }
 });
 
+test('email/password registration and login are rejected because Google OAuth is the only supported sign-in method', async () => {
+  const { server } = await buildTestApp();
+  try {
+    for (const route of ['/api/auth/register', '/api/auth/login']) {
+      const res = await request(server, {
+        method: 'POST',
+        path: route,
+        body: { email: 'test@example.com', password: 'not-used' }
+      });
+      assert.equal(res.status, 403, route);
+      assert.equal(res.body.error.code, 'GOOGLE_AUTH_ONLY');
+    }
+  } finally {
+    await closeServer(server);
+  }
+});
+
 test('direct transcription rejects anonymous callers before accepting media', async () => {
   const { server } = await buildTestApp();
   try {
