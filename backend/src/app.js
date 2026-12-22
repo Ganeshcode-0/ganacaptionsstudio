@@ -589,20 +589,16 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { success: true, plans: planCatalog.listPlans() });
       }
 
-      // Raw-Body Signed Razorpay Webhook (unauthenticated externally; verified via raw Buffer HMAC)
+      // Webhook processing stays disabled until event deduplication and billing
+      // state transitions are persisted atomically in PostgreSQL.
       if (pathname === '/api/webhooks/razorpay' && method === 'POST') {
-        const rawBodyBuffer = await readRawBody(req, { maxBytes: 512 * 1024 });
-        const result = await handleRazorpayWebhook({
-          rawBodyBuffer,
-          signatureHeader: req.headers['x-razorpay-signature'],
-          eventIdHeader: req.headers['x-razorpay-event-id'],
-          webhookSecret: config?.razorpay?.webhookSecret || '',
-          previousWebhookSecret: config?.razorpay?.webhookSecretPrevious || '',
-          rotationUntilIso: config?.razorpay?.webhookRotationUntil || '',
-          store: billingStore,
-          entitlementStore: entitlementService?.store
+        return sendJson(res, 503, {
+          success: false,
+          error: {
+            code: 'PAYMENT_NOT_CONFIGURED',
+            message: 'Payment webhooks are disabled until durable PostgreSQL billing persistence is available.'
+          }
         });
-        return sendJson(res, 200, { success: true, ...result });
       }
 
       // Protected Routes Require Valid Authenticated User
@@ -1247,9 +1243,13 @@ function createBackendApp(deps = {}) {
         requireOwnerAdmin(req);
 
         if (pathname === '/api/admin/billing/reconcile' && method === 'POST') {
-          const reconciled = await runPaymentReconciliation({ actor: user, billingStore, gateway });
-          await adminService.recordAudit({ actor: user, action: 'billing.reconcile', targetType: 'billing', targetId: 'reconcile' });
-          return sendJson(res, 200, { success: true, ...reconciled });
+          return sendJson(res, 503, {
+            success: false,
+            error: {
+              code: 'PAYMENT_NOT_CONFIGURED',
+              message: 'Payment reconciliation is disabled until durable PostgreSQL billing persistence is available.'
+            }
+          });
         }
 
         if (pathname === '/api/admin/overview' && method === 'GET') {
