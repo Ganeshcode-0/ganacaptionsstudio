@@ -227,6 +227,72 @@ test('transcription endpoint applies persisted Admin provider and fallback setti
   }
 });
 
+test('transcription endpoint derives Pro Creator entitlement from the server store before selecting Sarvam', async () => {
+  const routingCalls = [];
+  const expectedUserId = crypto.randomUUID();
+  const entitlementService = {
+    store: {
+      async getUserPlan(userId) {
+        assert.equal(userId, expectedUserId);
+        return 'pro_creator';
+      }
+    }
+  };
+  const providerRegistry = {
+    selectForPlan(options) {
+      routingCalls.push({ phase: 'select', options: { ...options } });
+      assert.equal(options.planCode, 'pro_creator');
+      return { primary: { name: 'sarvam', requireConfigured() {} } };
+    },
+    async transcribeWithPlanRouting(audioBuffer, options) {
+      routingCalls.push({ phase: 'transcribe', options: { ...options }, byteLength: audioBuffer.length });
+      return { provider: 'sarvam', model: 'saaras:v4', language: options.language, timing_source: 'asr_word', segments: [] };
+    }
+  };
+  const adminService = {
+    async getProviderSettings() {
+      return { activeProvider: 'groq', fallbackEnabled: false };
+    }
+  };
+  const { server, makeJwt } = await buildTestApp({ entitlementService, providerRegistry, adminService });
+  const wav = Buffer.alloc(64);
+  wav.write('RIFF', 0, 'ascii');
+  wav.write('WAVE', 8, 'ascii');
+
+  try {
+    const response = await new Promise((resolve, reject) => {
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port: server.address().port,
+        path: '/api/transcribe?provider=auto&language=telugu',
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${makeJwt(expectedUserId)}`,
+          'Content-Type': 'audio/wav',
+          'Content-Length': wav.length,
+          Origin: 'http://localhost:5173'
+        }
+      }, (res) => {
+        let data = '';
+        res.on('data', chunk => { data += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(data) }));
+      });
+      req.on('error', reject);
+      req.write(wav);
+      req.end();
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(routingCalls.length, 2);
+    assert.equal(routingCalls[0].options.planCode, 'pro_creator');
+    assert.equal(routingCalls[1].options.planCode, 'pro_creator');
+    assert.equal(routingCalls[1].options.fallbackEnabled, false);
+    assert.equal(response.body.provider, 'sarvam');
+  } finally {
+    await closeServer(server);
+  }
+});
+
 test('health endpoint returns alive=true', async () => {
   const { server } = await buildTestApp();
   try {
