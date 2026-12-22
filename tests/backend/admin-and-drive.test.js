@@ -80,6 +80,43 @@ test('Stage 1 migration and rollback SQL files exist, preserve groq, and contain
   assert.doesNotMatch(up, /sk_rh3io|sb_secret_|AIzaSy|gsk_/);
 });
 
+test('Admin provider settings are read from Postgres and persist changes used by runtime routing', async () => {
+  let saved = { activeProvider: 'groq', fallbackEnabled: false, updatedAt: '2026-12-22T00:00:00.000Z' };
+  const store = {
+    async getProviderSetting() { return { ...saved }; },
+    async updateProviderSetting(_actor, patch) {
+      saved = {
+        activeProvider: patch.activeProvider ?? saved.activeProvider,
+        fallbackEnabled: patch.fallbackEnabled ?? saved.fallbackEnabled,
+        updatedAt: '2026-12-23T00:00:00.000Z'
+      };
+      return { ...saved };
+    }
+  };
+  const providerRegistry = {
+    names: () => ['groq', 'deepgram', 'sarvam'],
+    listStatus: () => ({
+      groq: { configured: true },
+      deepgram: { configured: true },
+      sarvam: { configured: true }
+    })
+  };
+  const service = new AdminService({ store, providerRegistry });
+  const initial = await service.getProvidersStatus();
+  assert.equal(initial.activeProvider, 'groq');
+  assert.equal(initial.fallbackEnabled, false);
+
+  const updated = await service.updateProviderSettings(
+    { id: 'owner-1', email: 'ganacaptionsstudio@gmail.com' },
+    { activeProvider: 'deepgram', fallbackEnabled: true }
+  );
+  assert.equal(saved.activeProvider, 'deepgram');
+  assert.equal(saved.fallbackEnabled, true);
+  assert.equal(updated.activeProvider, 'deepgram');
+  assert.equal(updated.fallbackEnabled, true);
+  assert.equal(updated.providers.find(p => p.id === 'deepgram').role, 'active_default');
+});
+
 test('Owner/admin verification rejects unverified or spoofed emails and accepts verified owner', () => {
   const owner = { id: 'u-owner', email: 'ganacaptionsstudio@gmail.com', emailVerified: true, role: 'user' };
   const unverified = { id: 'u-spoof1', email: 'ganacaptionsstudio@gmail.com', emailVerified: false, role: 'user' };
