@@ -3543,8 +3543,11 @@ app.endUndoGroup();`;
           }
         }
 
-        document.body.classList.toggle('studio-authenticated', authenticated);
-        document.getElementById('studioAuthGate')?.classList.toggle('hidden', authenticated);
+        const workspaceReady = Boolean(
+          authenticated && activeStudioUserId && currentUserId === activeStudioUserId
+        );
+        document.body.classList.toggle('studio-authenticated', workspaceReady);
+        document.getElementById('studioAuthGate')?.classList.toggle('hidden', workspaceReady);
         return authenticated;
       }
 
@@ -3671,11 +3674,18 @@ app.endUndoGroup();`;
           return;
         }
 
+        const gateStatus = document.getElementById('studioAuthGateStatus');
+        if (gateStatus) gateStatus.textContent = 'Preparing your private workspace…';
+        const gateButton = document.getElementById('btnStudioGoogleSignIn');
+        if (gateButton) gateButton.disabled = true;
         try {
           await configureAccountStorage(userId);
+          updateStudioAccessUI();
+          if (gateStatus) gateStatus.textContent = '';
         } catch (err) {
           document.getElementById('studioAuthGateStatus').textContent =
             err?.message || 'Private project storage could not be initialized.';
+          if (gateButton) gateButton.disabled = false;
           document.body.classList.remove('studio-authenticated');
           document.getElementById('studioAuthGate')?.classList.remove('hidden');
           return;
