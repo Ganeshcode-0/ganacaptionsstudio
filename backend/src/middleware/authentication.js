@@ -117,6 +117,53 @@ function verifyJwtToken(token, options = {}) {
 function createAuthMiddleware(options = {}) {
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const clientKey = options.supabasePublishableKey || options.supabaseAnonKey || '';
+  const supabaseUrl = String(options.supabaseUrl || '').replace(/\\/+$/, '');
+  const emailVerificationCache = new Map();
+  const emailVerificationCacheTtlMs = Math.max(0, Number(options.emailVerificationCacheTtlMs ?? 30_000));
+
+  async function enrichEmailVerification(user, token) {
+    if (user.emailVerified || !user.email || !supabaseUrl || !clientKey || !fetchImpl) {
+      return user;
+    }
+
+    const cacheKey = `${user.id}:${String(user.email).trim().toLowerCase()}`;
+    const cached = emailVerificationCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return { ...user, email: cached.email || user.email, emailVerified: cached.emailVerified,
+        claims: { ...(user.claims || {}), email_confirmed_at: cached.emailConfirmedAt || null } };
+    }
+
+    // Supabase's standard JWT includes the email claim but does not guarantee an
+    // email_verified claim. Ask GoTrue for the authoritative email_confirmed_at
+    // field before granting owner-only permissions.
+    try {
+      const res = await fetchImpl(`${supabaseUrl}/auth/v1/user`, {
+        method: 'GET',
+        headers: { apikey: clientKey, Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) return { ...user, emailVerified: false };
+      const data = await res.json();
+      if (!data?.id || data.id !== user.id) return { ...user, emailVerified: false };
+
+      const canonicalEmail = String(data.email || user.email).trim().toLowerCase();
+      const emailConfirmedAt = data.email_confirmed_at || null;
+      const emailVerified = data.email_verified === true || Boolean(emailConfirmedAt);
+      const value = { email: canonicalEmail, emailVerified, emailConfirmedAt,
+        expiresAt: Date.now() + emailVerificationCacheTtlMs };
+      if (emailVerificationCacheTtlMs > 0) emailVerificationCache.set(cacheKey, value);
+
+      return {
+        ...user,
+        email: canonicalEmail,
+        emailVerified,
+        claims: { ...(user.claims || {}), email_confirmed_at: emailConfirmedAt }
+      };
+    } catch (_) {
+      // A transient userinfo failure must never grant owner access.
+      return { ...user, emailVerified: false };
+    }
+  }
+
   const jwksResolver = options.jwksUrl || options.supabaseUrl
     ? createJwksResolver({
         jwksUrl: options.jwksUrl || `${options.supabaseUrl}/auth/v1/.well-known/jwks.json`,
@@ -138,8 +185,9 @@ function createAuthMiddleware(options = {}) {
         publicKey: options.publicKey,
         nowMs: options.nowMs
       });
-      req.user = user;
-      return user;
+      const enrichedUser = await enrichEmailVerification(user, token);
+      req.user = enrichedUser;
+      return enrichedUser;
     }
 
     // Try JWKS asymmetric signature verification first for Supabase ES256/RS256 tokens
@@ -155,8 +203,9 @@ function createAuthMiddleware(options = {}) {
       if (header.alg === 'ES256' || header.alg === 'RS256') {
         const jwk = await jwksResolver.resolveKey(header.kid);
         const user = verifyJwtToken(token, { publicKey: jwk, nowMs: options.nowMs });
-        req.user = user;
-        return user;
+        const enrichedUser = await enrichEmailVerification(user, token);
+        req.user = enrichedUser;
+        return enrichedUser;
       }
     }
 
@@ -178,6 +227,7 @@ function createAuthMiddleware(options = {}) {
       const user = {
         id: data.id,
         email: data.email || '',
+        emailVerified: data.email_verified === true || Boolean(data.email_confirmed_at),
         role: data.app_metadata?.role === 'admin' ? 'admin' : 'user',
         claims: data
       };
