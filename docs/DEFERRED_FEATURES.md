@@ -1,5 +1,7 @@
 # Gana Captions Studio — Intentionally Deferred Features Specification
 
+> **Historical status document.** This file describes earlier decisions where account login and BYOS were deferred. The current codebase includes Supabase Google authentication and a central owner Google Drive service. Do not treat the deferred status statements below as current product status; check the README, owner checklist and live runtime configuration.
+
 This document details the architecture, boundaries, and integration contracts for the four intentionally deferred areas.
 
 ---
