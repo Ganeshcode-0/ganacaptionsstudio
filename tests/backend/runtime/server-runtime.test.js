@@ -73,7 +73,7 @@ async function buildTestApp(extraDeps = {}) {
   const jwtSecret = crypto.randomBytes(32).toString('hex');
 
   const cfg = loadAndValidateEnv({
-    SUPABASE_URL: 'https://bjclzgplwieezifzvhkl.supabase.co',
+    SUPABASE_URL: 'https://dkehutmpxhriswpfxnvv.supabase.co',
     SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
     SUPABASE_JWT_SECRET: jwtSecret,
     ALLOWED_FRONTEND_ORIGINS: 'http://localhost:5173',
@@ -198,7 +198,8 @@ test('canonical studio and admin routes serve their dedicated pages instead of t
       ['/studio-v2', 'STUDIO_EDITOR_PAGE'],
       ['/studio', 'STUDIO_EDITOR_PAGE'],
       ['/projects', 'STUDIO_EDITOR_PAGE'],
-      ['/admin', 'ADMIN_CONTROL_PAGE']
+      ['/admin', 'ADMIN_CONTROL_PAGE'],
+      ['/legacy-studio.html', 'LANDING_PAGE']
     ]) {
       const res = await request(aliasServer, { path: route });
       assert.strictEqual(res.status, 200, route + ' should return 200');
@@ -206,6 +207,25 @@ test('canonical studio and admin routes serve their dedicated pages instead of t
     }
   } finally {
     await closeServer(aliasServer);
+  }
+});
+
+test('ready endpoint fails closed when PostgreSQL and durable central Drive storage are unavailable', async () => {
+  const { server } = await buildTestApp();
+  try {
+    const res = await request(server, { path: '/ready' });
+    assert.strictEqual(res.status, 503);
+    assert.strictEqual(res.body.ok, false);
+    assert.strictEqual(res.body.checks.databaseConfigured, false);
+    assert.strictEqual(res.body.checks.databaseConnected, false);
+    assert.strictEqual(res.body.checks.googleDriveConfigured, false);
+    assert.strictEqual(res.body.checks.googleDriveConnected, false);
+    assert.strictEqual(res.body.checks.googleDriveDurable, false);
+    assert.strictEqual(res.body.checks.storageReady, false);
+    assert.strictEqual(res.body.checks.queueReady, false);
+    assert.strictEqual(res.body.checks.providersReady, false);
+  } finally {
+    await closeServer(server);
   }
 });
 
