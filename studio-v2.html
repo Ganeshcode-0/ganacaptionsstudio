@@ -3577,10 +3577,14 @@ app.endUndoGroup();`;
           await idb.close().catch(() => {});
           throw new Error(`Private account storage could not be opened: ${err?.message || 'IndexedDB unavailable'}`);
         }
-        const accountBoundToken = () => {
+        const accountBoundToken = async () => {
           const current = window.ganaAuth?.getState?.() || {};
           if (!current.isAuthenticated || String(current.user?.id || '') !== String(userId)) return null;
-          return window.ganaAuth?.getAccessToken?.() || null;
+          const authManager = window.ganaAuth;
+          if (typeof authManager?.getFreshAccessToken === 'function') {
+            return authManager.getFreshAccessToken(60);
+          }
+          return authManager?.getAccessToken?.() || null;
         };
         window.ganaIdbSync = new idbApi.CentralDriveSyncClient({
           idb,
