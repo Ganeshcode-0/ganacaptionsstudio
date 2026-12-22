@@ -23,6 +23,12 @@ test('OwnerTokenVault encrypts with AES-256-GCM, persists across reloads, and re
 
   const vault1 = new OwnerTokenVault({ storePath, encryptionKey: encKey, durableDiskConfirmed: false });
   assert.equal(vault1.getDurabilityReport().durablePersistenceAvailable, false);
+  const noDatabaseVault = new OwnerTokenVault({
+    db: { isConfigured: false, query: async () => { throw new Error('No database configured'); } },
+    encryptionKey: encKey
+  });
+  assert.equal(noDatabaseVault.getDurabilityReport().databaseBacked, false);
+  assert.equal(noDatabaseVault.getDurabilityReport().durablePersistenceAvailable, false);
   await vault1.saveTokens({
     refreshToken: '1//secret-refresh',
     accessToken: 'ya29.secret-access',
