@@ -352,7 +352,7 @@
     }
 
     async _apiJson(path, init = {}) {
-      const token = this.getToken();
+      const token = await this.getToken();
       if (!token) {
         const err = new Error('Sign in required for cloud sync.');
         err.code = 'UNAUTHENTICATED';
@@ -440,7 +440,7 @@
         this._emit('offline', 'Waiting for internet', 'Changes remain safely stored on this device.', projectId);
         return { flushed: false, reason: 'offline' };
       }
-      const token = this.getToken();
+      const token = await this.getToken();
       if (!token) {
         this._emit('local_saved', 'Saved on this device', 'Sign in to sync to cloud.', projectId);
         return { flushed: false, reason: 'unauthenticated' };
@@ -507,7 +507,9 @@
     }
 
     async replayPendingOutbox() {
-      if (!this.isOnlineFn() || !this.getToken()) return { replayed: 0, remaining: (await this.idb.listOutbox()).length };
+      if (!this.isOnlineFn()) return { replayed: 0, remaining: (await this.idb.listOutbox()).length };
+      const token = await this.getToken();
+      if (!token) return { replayed: 0, remaining: (await this.idb.listOutbox()).length };
       const entries = await this.idb.listOutbox();
       let replayed = 0;
       for (const entry of entries) {
@@ -525,7 +527,9 @@
      * safely into IndexedDB without overwriting unsynced local edits.
      */
     async pollAndReconcileExternalChanges(onReconciled = null) {
-      if (!this.isOnlineFn() || !this.getToken()) return { updates: [] };
+      if (!this.isOnlineFn()) return { updates: [] };
+      const token = await this.getToken();
+      if (!token) return { updates: [] };
       const res = await this._apiJson('/api/drive/sync/poll', { method: 'GET' });
       const updates = Array.isArray(res?.updates) ? res.updates : [];
       const reconciled = [];
@@ -642,7 +646,7 @@
       while (offset < totalBytes) {
         const end = Math.min(offset + step, totalBytes);
         const chunk = file.slice(offset, end);
-        const token = this.getToken();
+        const token = await this.getToken();
         const headers = {
           Authorization: `Bearer ${token}`,
           'Content-Type': entry.mimeType || 'application/octet-stream',
@@ -742,17 +746,24 @@
         throw idbErr;
       }
 
-      if (!this.isOnlineFn() || !this.getToken()) {
+      if (!this.isOnlineFn()) {
         this._emit('offline', 'Waiting for internet', 'Video saved locally on this device.', projectId);
+        return { localOnly: true, assetId: resolvedAssetId };
+      }
+      const token = await this.getToken();
+      if (!token) {
+        this._emit('local_saved', 'Saved on this device', 'Sign in to sync this video to cloud.', projectId);
         return { localOnly: true, assetId: resolvedAssetId };
       }
       return this._runMediaUploadEntry(outboxEntry, file, { onProgress, chunkSize });
     }
 
     async resumePendingMediaUploads({ onProgress = null, chunkSize = 4 * 1024 * 1024 } = {}) {
-      if (!this.isOnlineFn() || !this.getToken()) {
+      if (!this.isOnlineFn()) {
         return { resumed: 0, remaining: (await this.idb.listMediaOutbox()).length };
       }
+      const token = await this.getToken();
+      if (!token) return { resumed: 0, remaining: (await this.idb.listMediaOutbox()).length };
       const entries = await this.idb.listMediaOutbox();
       let resumed = 0;
       for (const entry of entries) {
