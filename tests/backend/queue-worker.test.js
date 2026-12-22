@@ -181,6 +181,33 @@ test('BackgroundWorker automatically reclaims expired leases before claiming new
   assert.equal(queue.getOwnedJob('u1', enqueued.job.id).status, 'completed');
 });
 
+test('BackgroundWorker retries queue polling after a transient lease-recovery error', async () => {
+  let attempts = 0;
+  let loggedErrors = 0;
+  const queue = {
+    async reclaimExpiredLeases() {
+      attempts += 1;
+      if (attempts === 1) throw new Error('temporary database outage');
+      return [];
+    },
+    async claimNextJob() { return null; }
+  };
+  const worker = new BackgroundWorker({
+    workerId: 'poll-recovery-worker',
+    queue,
+    handlers: {},
+    pollIntervalMs: 10,
+    logger: { error() { loggedErrors += 1; } }
+  });
+
+  worker.start();
+  await new Promise(resolve => setTimeout(resolve, 60));
+  await worker.stop();
+
+  assert.ok(attempts >= 2, 'worker must retry after the first poll fails');
+  assert.equal(loggedErrors, 1);
+});
+
 test('BackgroundWorker handles priority claim, idempotent enqueue, crash lease recovery, cancellation, and retry-safe quota billing', async () => {
   let fakeNow = 1_000_000;
   const queue = new InMemoryJobQueue({ nowFn: () => fakeNow });
