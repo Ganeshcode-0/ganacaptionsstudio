@@ -431,7 +431,19 @@ function createBackendApp(deps = {}) {
           }
         }
 
-        const { primary } = providerRegistry.selectForPlan({ planCode, requestedProvider: rawProviderParam });
+        const providerSettings = typeof adminService?.getProviderSettings === 'function'
+          ? await adminService.getProviderSettings()
+          : { activeProvider: 'groq', fallbackEnabled: false };
+        const defaultProvider = ['groq', 'deepgram'].includes(providerSettings.activeProvider)
+          ? providerSettings.activeProvider
+          : 'groq';
+        const routingOptions = {
+          planCode,
+          requestedProvider: rawProviderParam,
+          defaultProvider,
+          fallbackEnabled: Boolean(providerSettings.fallbackEnabled)
+        };
+        const { primary } = providerRegistry.selectForPlan(routingOptions);
         const providerName = primary.name;
         primary.requireConfigured();
 
@@ -468,8 +480,7 @@ function createBackendApp(deps = {}) {
         }
 
         const result = await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
-          planCode,
-          requestedProvider: rawProviderParam,
+          ...routingOptions,
           language,
           mode,
           scriptMode,
