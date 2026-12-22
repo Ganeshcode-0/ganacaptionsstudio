@@ -1223,7 +1223,19 @@ function createBackendApp(deps = {}) {
         }
 
         if (pathname === '/api/admin/overview' && method === 'GET') {
-          return sendJson(res, 200, { success: true, overview: await adminService.getOverview() });
+          const overview = await adminService.getOverview();
+          const driveStatus = await ownerDriveOAuth.getStatus().catch(() => ({
+            configured: false, connected: false,
+            durability: { durablePersistenceAvailable: false }
+          }));
+          const driveDurable = Boolean(driveStatus.durability?.durablePersistenceAvailable);
+          overview.centralGoogleDrive = {
+            configured: Boolean(driveStatus.configured),
+            connected: Boolean(driveStatus.connected),
+            durable: driveDurable,
+            ready: Boolean(driveStatus.configured && driveStatus.connected && driveDurable)
+          };
+          return sendJson(res, 200, { success: true, overview });
         }
 
         if (pathname === '/api/admin/users' && method === 'GET') {
@@ -1269,7 +1281,24 @@ function createBackendApp(deps = {}) {
         }
 
         if (pathname === '/api/admin/integrations' && method === 'GET') {
-          return sendJson(res, 200, { success: true, integrations: await adminService.listIntegrations() });
+          const integrations = await adminService.listIntegrations();
+          const driveStatus = await ownerDriveOAuth.getStatus().catch(() => ({
+            configured: false, connected: false,
+            durability: { durablePersistenceAvailable: false }
+          }));
+          const drive = integrations.find(item => item.serviceKey === 'google_drive' || item.id === 'int-gdrive');
+          if (drive) {
+            const durable = Boolean(driveStatus.durability?.durablePersistenceAvailable);
+            drive.connected = Boolean(driveStatus.connected);
+            drive.durable = durable;
+            drive.status = driveStatus.configured && driveStatus.connected && durable
+              ? 'active'
+              : driveStatus.configured ? 'configured' : 'planned';
+            drive.notes = drive.status === 'active'
+              ? 'Owner Drive connected; encrypted token persistence is durable.'
+              : 'Not ready: connect the verified owner Drive account and confirm durable encrypted token storage. Per-user BYOS OAuth is not implemented.';
+          }
+          return sendJson(res, 200, { success: true, integrations });
         }
         if (pathname === '/api/admin/integrations' && method === 'POST') {
           const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
