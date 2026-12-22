@@ -57,6 +57,61 @@ class EntitlementService {
     this.store = store || new InMemoryEntitlementStore();
   }
 
+  async getUserEntitlementsAsync(userId, period = currentBillingPeriodStart(), options = {}) {
+    const usage = await this.store.getCounter(userId, period);
+    if (options.isOwnerAdmin === true) {
+      return {
+        planCode: 'owner_admin',
+        unlimited: true,
+        limits: {
+          aiMinutesLimit: null,
+          roughCutMinutesLimit: null,
+          maxProjects: null,
+          maxBrandKits: null,
+          maxStorageBytes: null,
+          maxExportsPerMonth: null,
+          retentionDays: null,
+          exportTier: 'unlimited'
+        },
+        usage: { ...usage },
+        remaining: { aiMinutes: null, roughCutMinutes: null, exports: null, storageBytes: null },
+        note: 'Unlimited application entitlements; physical Google Drive space and third-party API quotas still apply.'
+      };
+    }
+
+    const plan = await this.store.getEffectivePlan(userId);
+    return {
+      planCode: plan.planCode,
+      unlimited: false,
+      limits: {
+        aiMinutesLimit: plan.aiMinutesLimit,
+        maxProjects: plan.maxProjects,
+        maxBrandKits: plan.maxBrandKits,
+        maxStorageBytes: plan.maxStorageBytes,
+        maxExportsPerMonth: plan.maxExportsPerMonth,
+        retentionDays: plan.retentionDays,
+        exportTier: plan.exportTier
+      },
+      usage: { ...usage },
+      remaining: {
+        aiMinutes: plan.aiMinutesLimit === null ? null : Math.max(0, plan.aiMinutesLimit - usage.aiMinutesUsed),
+        exports: plan.maxExportsPerMonth === null ? null : Math.max(0, plan.maxExportsPerMonth - usage.exportsCount),
+        storageBytes: plan.maxStorageBytes === null ? null : Math.max(0, plan.maxStorageBytes - usage.storageBytesUsed)
+      }
+    };
+  }
+
+  async assertCanCreateProjectAsync(userId, currentProjectCount, options = {}) {
+    if (options.isOwnerAdmin === true) return;
+    const plan = await this.store.getEffectivePlan(userId);
+    if (currentProjectCount >= plan.maxProjects) {
+      throw new QuotaExceededError(`Project limit reached (${plan.maxProjects}) for plan "${plan.planCode}".`, {
+        planCode: plan.planCode,
+        limit: plan.maxProjects
+      });
+    }
+  }
+
   getUserEntitlements(userId, period = currentBillingPeriodStart(), options = {}) {
     const usage = this.store.getCounter(userId, period);
     if (options.isOwnerAdmin === true) {
@@ -147,6 +202,17 @@ class EntitlementService {
         entry: { userId, jobId, metricType, deltaUnits: 0, billingPeriodStart: period, idempotencyKey: `${jobId}:${metricType}:owner` }
       };
     }
+    if (typeof this.store.consumeQuotaAtomic === 'function') {
+      return this.store.consumeQuotaAtomic({
+        userId,
+        jobId,
+        metricType,
+        units,
+        period,
+        isOwnerAdmin,
+      });
+    }
+
     const idempotencyKey = `${jobId}:${metricType}`;
     if (this.store.ledgerByKey.has(idempotencyKey)) {
       return { deduplicated: true, deducted: false, entry: this.store.ledgerByKey.get(idempotencyKey) };
