@@ -66,12 +66,10 @@ class DriveStateStore {
   }
 
   async save(patch = {}) {
-    return this._withLock(async () => {
-      await this.load();
-      this.state = { ...this.state, ...patch };
-      await this._persistCurrentState();
-      return this.state;
-    });
+    // Route every state write through the same transactional mutation path.
+    // A read/merge/write outside the DB row lock can overwrite concurrent
+    // upload reservations, session checkpoints, or retention changes.
+    return this.mutate(async (current) => ({ ...current, ...patch }));
   }
 
   async mutate(mutatorFn) {
