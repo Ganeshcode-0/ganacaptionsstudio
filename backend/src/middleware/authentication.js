@@ -117,7 +117,7 @@ function verifyJwtToken(token, options = {}) {
 function createAuthMiddleware(options = {}) {
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const clientKey = options.supabasePublishableKey || options.supabaseAnonKey || '';
-  const supabaseUrl = String(options.supabaseUrl || '').replace(/\\/+$/, '');
+  const supabaseUrl = String(options.supabaseUrl || '').replace(/\/+$/, '');
   const emailVerificationCache = new Map();
   const emailVerificationCacheTtlMs = Math.max(0, Number(options.emailVerificationCacheTtlMs ?? 30_000));
 
