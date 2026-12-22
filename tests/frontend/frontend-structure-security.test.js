@@ -109,7 +109,7 @@ test('current Studio V2 is Google-auth gated and Admin Drive status is never har
   assert.ok(admin.includes("adminFetch('/api/admin/google-drive/status')"),
     'Admin overview must fetch the server-side Drive connection and durability status');
   assert.ok(admin.includes('Connected · Not durable'), 'Admin must distinguish connected but non-durable Drive storage');
-  assert.ok(admin.includes('window.ganaAuth?.refreshSession'),
+  assert.ok(admin.includes("typeof auth?.refreshSession === 'function'"),
     'Admin API requests must refresh an expired Supabase session before retrying');
 });
 
