@@ -73,6 +73,7 @@ function createBackendApp(deps = {}) {
   });
   const ownerTokenVault = deps.ownerTokenVault || new OwnerTokenVault({
     storePath: config?.ownerDrive?.tokenStorePath || '',
+    db: deps.db || null,
     encryptionKey: config?.ownerDrive?.tokenEncryptionKey || '',
     durableDiskConfirmed: Boolean(config?.ownerDrive?.tokenStorePath && process.env.RENDER_PERSISTENT_DISK === 'true')
   });
@@ -84,13 +85,14 @@ function createBackendApp(deps = {}) {
     vault: ownerTokenVault,
     fetchImpl: deps.fetchImpl
   });
-  const centralDriveService = deps.centralDriveService || new CentralDriveService({
-    ownerOAuth: ownerDriveOAuth,
-    fetchImpl: deps.fetchImpl
-  });
   const driveStateStore = deps.driveStateStore || new DriveStateStore({
     storePath: config?.ownerDrive?.tokenStorePath ? `${config.ownerDrive.tokenStorePath}.state.json` : '',
     db: deps.db || null
+  });
+  const centralDriveService = deps.centralDriveService || new CentralDriveService({
+    ownerOAuth: ownerDriveOAuth,
+    stateStore: driveStateStore,
+    fetchImpl: deps.fetchImpl
   });
   const driveChangesSync = deps.driveChangesSync || new DriveChangesSync({
     driveService: centralDriveService,
@@ -1014,36 +1016,62 @@ function createBackendApp(deps = {}) {
           ? 'owner_admin'
           : (entitlementService?.getUserEntitlements?.(user.id)?.planCode || 'free');
         const sizeBytes = Number(body.sizeBytes || 0);
-        const expiresAt = driveRetentionService.computeExpiresAt({ planCode });
-        const out = await centralDriveService.initiateResumableAssetUpload({
+        // 1. Verify project/asset ownership & validate metadata BEFORE reserving quota
+        await centralDriveService.verifyUploadOwnershipAndValidate({
           customerId: user.id,
           projectId,
-          assetId: body.assetId || null,
           role: body.role || 'source',
           filename: body.filename,
           mimeType: body.mimeType || 'video/mp4',
           sizeBytes,
-          expectedChecksum: body.expectedChecksum || null,
-          existingFileId: body.existingFileId || null,
-          appProperties: {
-            planAtUpload: planCode,
-            expiresAt,
-            uploadedAt: new Date().toISOString()
-          }
+          existingFileId: body.existingFileId || null
         });
+        // 2. Reserve capacity atomically BEFORE creating Google Drive upload session
+        const preSessionId = `up_${crypto.randomBytes(18).toString('hex')}`;
         await driveRetentionService.reserveUploadStorage({
-          reservationId: out.uploadSessionId,
+          reservationId: preSessionId,
           customerId: user.id,
           planCode,
           bytes: sizeBytes
         });
-        return sendJson(res, 200, {
-          success: true,
-          expiresAt,
-          planAtUpload: planCode,
-          uploadSessionId: out.uploadSessionId,
-          assetId: out.assetId
-        });
+        try {
+          const expiresAt = await driveRetentionService.computeExpiresAtAsync({ planCode });
+          const out = await centralDriveService.initiateResumableAssetUpload({
+            customerId: user.id,
+            projectId,
+            uploadSessionId: preSessionId,
+            assetId: body.assetId || null,
+            role: body.role || 'source',
+            filename: body.filename,
+            mimeType: body.mimeType || 'video/mp4',
+            sizeBytes,
+            expectedChecksum: body.expectedChecksum || null,
+            checksumAlgorithm: body.checksumAlgorithm || 'sha256',
+            existingFileId: body.existingFileId || null,
+            appProperties: {
+              planAtUpload: planCode,
+              expiresAt,
+              uploadedAt: new Date().toISOString()
+            }
+          });
+          return sendJson(res, 200, {
+            success: true,
+            expiresAt,
+            planAtUpload: planCode,
+            uploadSessionId: out.uploadSessionId,
+            assetId: out.assetId
+          });
+        } catch (err) {
+          await driveRetentionService.releaseReservation(preSessionId).catch(() => {});
+          throw err;
+        }
+      }
+      const driveSessionStatusMatch = pathname.match(/^\/api\/drive\/projects\/([^/]+)\/assets\/session\/([^/]+)\/status$/);
+      if (driveSessionStatusMatch && method === 'GET') {
+        const projectId = decodeURIComponent(driveSessionStatusMatch[1]);
+        const uploadSessionId = decodeURIComponent(driveSessionStatusMatch[2]);
+        const statusOut = await centralDriveService.queryUploadSessionStatus(user.id, projectId, uploadSessionId);
+        return sendJson(res, 200, { success: true, ...statusOut });
       }
       const driveChunkMatch = pathname.match(/^\/api\/drive\/projects\/([^/]+)\/assets\/chunk$/);
       if (driveChunkMatch && method === 'PUT') {
@@ -1108,6 +1136,13 @@ function createBackendApp(deps = {}) {
         }
         if (method === 'DELETE') {
           const out = await centralDriveService.deleteOwnedProject(user.id, projectId);
+          for (const mf of (out.deletedMediaFiles || [])) {
+            await driveRetentionService.recordMediaDeletion({
+              fileId: mf.fileId,
+              customerId: user.id,
+              bytes: mf.bytes
+            }).catch(() => {});
+          }
           return sendJson(res, 200, { success: true, ...out });
         }
       }

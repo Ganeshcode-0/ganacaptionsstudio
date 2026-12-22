@@ -13,6 +13,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const fsp = require('fs/promises');
+const os = require('os');
 const path = require('path');
 
 function deriveAes256Key(rawKey) {
@@ -61,9 +62,17 @@ function decryptJson(envelope, keyBuffer) {
 class OwnerTokenVault {
   constructor(options = {}) {
     this.storePath = options.storePath ? path.resolve(options.storePath) : '';
+    this.rawStorePath = String(options.storePath || '').replace(/\\/g, '/');
+    this.db = options.db || null;
     this.keyBuffer = deriveAes256Key(options.encryptionKey || '');
     this.memoryCiphertext = null;
-    this.durableDiskConfirmed = Boolean(options.durableDiskConfirmed && this.storePath);
+    this.durableDiskConfirmed = Boolean(options.durableDiskConfirmed && this.storePath && !this._isEphemeralPath(this.rawStorePath));
+  }
+
+  _isEphemeralPath(rawPath) {
+    if (!rawPath) return true;
+    const norm = String(rawPath).replace(/\\/g, '/').toLowerCase();
+    return norm === '/tmp' || norm.startsWith('/tmp/');
   }
 
   hasEncryptionKey() {
@@ -71,13 +80,21 @@ class OwnerTokenVault {
   }
 
   getDurabilityReport() {
+    const dbBacked = Boolean(this.db && typeof this.db.query === 'function');
+    const diskDurable = Boolean(this.storePath && this.durableDiskConfirmed && !this._isEphemeralPath(this.rawStorePath));
+    const durablePersistenceAvailable = Boolean(this.keyBuffer && (dbBacked || diskDurable));
+    let mode = 'in_memory_only_ephemeral';
+    if (this.keyBuffer) {
+      if (dbBacked) mode = 'encrypted_postgresql_vault';
+      else if (diskDurable) mode = 'encrypted_persistent_disk';
+      else if (this.storePath) mode = 'encrypted_file_unverified_ephemeral';
+    }
     return {
       encryptionKeyConfigured: this.hasEncryptionKey(),
       storePathConfigured: Boolean(this.storePath),
-      durablePersistenceAvailable: Boolean(this.storePath && this.keyBuffer && this.durableDiskConfirmed),
-      mode: this.storePath && this.keyBuffer
-        ? (this.durableDiskConfirmed ? 'encrypted_persistent_disk' : 'encrypted_file_unverified_ephemeral')
-        : 'in_memory_only_ephemeral'
+      databaseBacked: dbBacked,
+      durablePersistenceAvailable,
+      mode
     };
   }
 
@@ -93,6 +110,15 @@ class OwnerTokenVault {
     const envelope = encryptJson(clean, this.keyBuffer);
     this.memoryCiphertext = envelope;
 
+    if (this.db && typeof this.db.query === 'function') {
+      await this.db.query(
+        `INSERT INTO platform_settings (key, value_json, description, updated_at)
+         VALUES ('owner_drive_token_vault_v1', $1::jsonb, 'AES-256-GCM encrypted owner Google Drive OAuth token envelope', NOW())
+         ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW()`,
+        [JSON.stringify({ envelope, updatedAt: clean.updatedAt })]
+      );
+    }
+
     if (this.storePath) {
       const dir = path.dirname(this.storePath);
       await fsp.mkdir(dir, { recursive: true });
@@ -107,6 +133,13 @@ class OwnerTokenVault {
   async loadTokens() {
     if (!this.keyBuffer) return null;
     let envelope = this.memoryCiphertext;
+    if (!envelope && this.db && typeof this.db.query === 'function') {
+      const res = await this.db.query(`SELECT value_json FROM platform_settings WHERE key = 'owner_drive_token_vault_v1'`);
+      if (res.rows?.[0]?.value_json?.envelope) {
+        envelope = String(res.rows[0].value_json.envelope).trim();
+        this.memoryCiphertext = envelope;
+      }
+    }
     if (!envelope && this.storePath) {
       try {
         envelope = (await fsp.readFile(this.storePath, 'utf8')).trim();

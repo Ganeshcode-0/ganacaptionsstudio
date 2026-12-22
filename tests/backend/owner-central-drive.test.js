@@ -593,3 +593,318 @@ test('Priority 1-5 repair: JWKS RS256 ID-token verification, upload validation, 
   assert.equal(resumed.resumed, 1);
   assert.equal(resumed.remaining, 0);
 });
+
+test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migration, quota recovery, DB errors, cold retention, concurrent CAS & upload restart', async () => {
+  const repoRoot = path.resolve(__dirname, '../..');
+
+  // 1. Migration 005 exact 11-parameter signature match
+  const mig005 = fs.readFileSync(path.join(repoRoot, 'backend/database/migrations/005_atomic_usage_and_admin_rpcs.sql'), 'utf8');
+  const expectedSig = 'public.consume_usage_quota(UUID, UUID, TEXT, BIGINT, DATE, BIGINT, BOOLEAN, TEXT, TEXT, NUMERIC, NUMERIC)';
+  assert.equal(mig005.includes(`REVOKE ALL ON FUNCTION ${expectedSig} FROM PUBLIC, anon, authenticated;`), true);
+  assert.equal(mig005.includes(`GRANT EXECUTE ON FUNCTION ${expectedSig} TO service_role;`), true);
+
+  // 2. DriveStateStore never swallows PostgreSQL write failures & OwnerTokenVault DB persistence + /tmp honesty
+  const failingDb = {
+    query: async () => { throw new Error('PG_WRITE_FAILED'); },
+    connect: async () => { throw new Error('PG_CONNECT_FAILED'); }
+  };
+  const failingStore = new DriveStateStore({ db: failingDb });
+  await assert.rejects(() => failingStore.save({ appUsedBytes: 100 }), /PG_WRITE_FAILED/);
+  await assert.rejects(() => failingStore.mutate(async s => s), /PG_CONNECT_FAILED/);
+
+  const tmpVault = new OwnerTokenVault({
+    storePath: '/tmp/ephemeral-owner-token.enc',
+    encryptionKey: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    durableDiskConfirmed: true
+  });
+  assert.equal(tmpVault.getDurabilityReport().durablePersistenceAvailable, false);
+
+  let pgVaultRow = null;
+  const mockVaultDb = {
+    query: async (sql, params) => {
+      if (sql.includes('INSERT INTO platform_settings')) {
+        pgVaultRow = JSON.parse(params[0]);
+        return { rows: [] };
+      }
+      if (sql.includes('SELECT value_json FROM platform_settings')) {
+        return { rows: pgVaultRow ? [{ value_json: pgVaultRow }] : [] };
+      }
+      return { rows: [] };
+    }
+  };
+  const dbVault1 = new OwnerTokenVault({
+    db: mockVaultDb,
+    encryptionKey: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+  });
+  assert.equal(dbVault1.getDurabilityReport().durablePersistenceAvailable, true);
+  assert.equal(dbVault1.getDurabilityReport().mode, 'encrypted_postgresql_vault');
+  await dbVault1.saveTokens({ refreshToken: 'ref_pg_1', accessToken: 'acc_pg_1', ownerEmail: 'ganacaptionsstudio@gmail.com' });
+  const dbVault2 = new OwnerTokenVault({
+    db: mockVaultDb,
+    encryptionKey: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+  });
+  const loadedFromPg = await dbVault2.loadTokens();
+  assert.equal(loadedFromPg.refreshToken, 'ref_pg_1');
+
+  // 3. Cold-start retention policy hydration
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gana-audit2-'));
+  const statePath = path.join(tmpDir, 'drive-state.json');
+  const store1 = new DriveStateStore({ storePath: statePath });
+  const ret1 = new DriveRetentionService({ driveService: {}, stateStore: store1 });
+  await ret1.updatePolicy({ id: 'own1', email: 'ganacaptionsstudio@gmail.com' }, { proRetentionMode: 'calendar_month_end' });
+
+  const store2 = new DriveStateStore({ storePath: statePath });
+  const retCold = new DriveRetentionService({ driveService: {}, stateStore: store2 });
+  const coldExp = await retCold.computeExpiresAtAsync({ planCode: 'pro', uploadedAt: new Date('2026-01-10T10:00:00.000Z') });
+  assert.equal(coldExp.startsWith('2026-01-31'), true);
+
+  // 4. Quota recovery & idempotent deletion ledger + Drive inventory reconciliation
+  await retCold.reserveUploadStorage({ reservationId: 'r-free', customerId: 'u-free', planCode: 'free', bytes: 150 * 1024 * 1024 });
+  await retCold.commitReservation('r-free', 150 * 1024 * 1024);
+  assert.equal(retCold.getQuotaSummary().appUsedBytes, 150 * 1024 * 1024);
+  await retCold.recordMediaDeletion({ fileId: 'f-1', customerId: 'u-free', bytes: 150 * 1024 * 1024 });
+  // Second deletion of same fileId must be idempotent (never subtract twice)
+  const dupDel = await retCold.recordMediaDeletion({ fileId: 'f-1', customerId: 'u-free', bytes: 150 * 1024 * 1024 });
+  assert.equal(dupDel.alreadyRecorded, true);
+  assert.equal(retCold.getQuotaSummary().appUsedBytes, 0);
+  // Free user can now upload 150 MB again
+  const freeAgain = await retCold.reserveUploadStorage({ reservationId: 'r-free-2', customerId: 'u-free', planCode: 'free', bytes: 150 * 1024 * 1024 });
+  assert.equal(freeAgain.reserved, true);
+  await retCold.releaseReservation('r-free-2');
+
+  // 5. Concurrent Promise.all reservation race at 8 GB cap
+  const GB = 1024 * 1024 * 1024;
+  const raceResults = await Promise.allSettled([
+    retCold.reserveUploadStorage({ reservationId: 'race-1', customerId: 'u-pro', planCode: 'pro', bytes: 5 * GB }),
+    retCold.reserveUploadStorage({ reservationId: 'race-2', customerId: 'u-pro', planCode: 'pro', bytes: 5 * GB })
+  ]);
+  const fulfilledCount = raceResults.filter(r => r.status === 'fulfilled').length;
+  const rejectedCount = raceResults.filter(r => r.status === 'rejected').length;
+  assert.equal(fulfilledCount, 1);
+  assert.equal(rejectedCount, 1);
+  await retCold.releaseReservation('race-1');
+  await retCold.releaseReservation('race-2');
+
+  // 6. Dual SHA-256 + Google md5Checksum verification, persisted upload session across restart, and concurrent manifest CAS
+  const payload = Buffer.from('ABCD');
+  const expectedSha256 = crypto.createHash('sha256').update(payload).digest('hex');
+  const realMd5 = crypto.createHash('md5').update(payload).digest('hex');
+  let manifestFileContent = null;
+  let manifestSeq = 0;
+
+  const mockDriveFetch = async (url, init) => {
+    const u = String(url);
+    if (u.includes('/files?q=')) {
+      if (u.includes('project.json') && manifestFileContent) {
+        return new Response(JSON.stringify({ files: [{ id: 'man-1', name: 'project.json', modifiedTime: '2026-12-22T00:00:00Z' }] }), { status: 200 });
+      }
+      if (u.includes('project.json')) {
+        return new Response(JSON.stringify({ files: [] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ files: [{ id: 'fld-1', name: 'Gana Captions Studio' }] }), { status: 200 });
+    }
+    if (u.includes('/files/man-1?alt=media')) {
+      return new Response(JSON.stringify(manifestFileContent), { status: 200 });
+    }
+    if (u.includes('/files?uploadType=multipart') || (u.includes('/files/man-1?uploadType=media') && init?.method === 'PATCH')) {
+      manifestFileContent = JSON.parse(u.includes('multipart') ? init.body.split('\r\n\r\n')[2].split('\r\n--')[0] : init.body);
+      manifestSeq = manifestFileContent.saveSequence;
+      return new Response(JSON.stringify({ id: 'man-1', name: 'project.json', modifiedTime: '2026-12-22T00:00:01Z' }), { status: 200 });
+    }
+    if (u.includes('uploadType=resumable')) {
+      return new Response('', { status: 200, headers: { Location: 'https://upload.drive.test/sess-persist' } });
+    }
+    if (u === 'https://upload.drive.test/sess-persist') {
+      const cr = init?.headers?.['Content-Range'] || init?.headers?.['content-range'] || '';
+      if (cr === 'bytes */4') {
+        return new Response('', { status: 308, headers: { Range: 'bytes=0-1' } });
+      }
+      if (cr === 'bytes 0-1/4') {
+        return new Response('', { status: 308, headers: { Range: 'bytes=0-1' } });
+      }
+      if (cr === 'bytes 2-3/4') {
+        const md5Header = init?.headers?.['x-test-bad-md5'] ? '00000000000000000000000000000000' : realMd5;
+        return new Response(JSON.stringify({ id: 'drv-vid-1', name: 'clip.mp4', size: '4', md5Checksum: md5Header }), { status: 200 });
+      }
+    }
+    return new Response('{}', { status: 200 });
+  };
+
+  const fakeOAuth = { getValidAccessToken: async () => 'owner-tok' };
+  const cds1 = new CentralDriveService({ ownerOAuth: fakeOAuth, stateStore: store2, fetchImpl: mockDriveFetch });
+
+  // Concurrent manifest CAS: two simultaneous saves with expectedSequence: 0 -> 1 succeeds, 1 conflicts
+  const [m1, m2] = await Promise.all([
+    cds1.saveOwnedProjectManifest('c1', 'p1', { name: 'Edit A' }, { expectedSequence: 0 }),
+    cds1.saveOwnedProjectManifest('c1', 'p1', { name: 'Edit B' }, { expectedSequence: 0 })
+  ]);
+  assert.equal([m1.conflict, m2.conflict].filter(Boolean).length, 1);
+  assert.equal([m1.conflict, m2.conflict].filter(x => !x).length, 1);
+
+  // Chunk upload + persisted session across backend restart
+  const sessInit = await cds1.initiateResumableAssetUpload({
+    customerId: 'c1',
+    projectId: 'p1',
+    role: 'source',
+    filename: 'clip.mp4',
+    mimeType: 'video/mp4',
+    sizeBytes: 4,
+    expectedChecksum: expectedSha256,
+    checksumAlgorithm: 'sha256'
+  });
+
+  // Chunk mismatch (body length != range length) must fail
+  await assert.rejects(() => cds1.uploadChunkToOpaqueSession({
+    customerId: 'c1',
+    projectId: 'p1',
+    uploadSessionId: sessInit.uploadSessionId,
+    chunkBuffer: Buffer.from('A'),
+    contentRange: 'bytes 0-1/4'
+  }), /does not match Content-Range/i);
+
+  const c1Res = await cds1.uploadChunkToOpaqueSession({
+    customerId: 'c1',
+    projectId: 'p1',
+    uploadSessionId: sessInit.uploadSessionId,
+    chunkBuffer: Buffer.from('AB'),
+    contentRange: 'bytes 0-1/4'
+  });
+  assert.equal(c1Res.uploadedBytes, 2);
+
+  // Simulate backend restart: brand-new CentralDriveService with empty in-memory Map
+  const store3 = new DriveStateStore({ storePath: statePath });
+  const cds2 = new CentralDriveService({ ownerOAuth: fakeOAuth, stateStore: store3, fetchImpl: mockDriveFetch });
+  const statusAfterRestart = await cds2.queryUploadSessionStatus('c1', 'p1', sessInit.uploadSessionId);
+  assert.equal(statusAfterRestart.uploadedBytes, 2);
+
+  const c2Res = await cds2.uploadChunkToOpaqueSession({
+    customerId: 'c1',
+    projectId: 'p1',
+    uploadSessionId: sessInit.uploadSessionId,
+    chunkBuffer: Buffer.from('CD'),
+    contentRange: 'bytes 2-3/4'
+  });
+  assert.equal(c2Res.completed, true);
+  assert.equal(c2Res.file.md5Checksum, realMd5);
+
+  // Test MD5 mismatch rejection on a fresh single-chunk upload when Google returns wrong md5Checksum
+  const badMd5Fetch = async (url, init) => {
+    const u = String(url);
+    if (u === 'https://upload.drive.test/sess-bad-md5') {
+      return new Response(JSON.stringify({ id: 'drv-vid-bad', name: 'bad.mp4', size: '4', md5Checksum: 'deadbeefdeadbeefdeadbeefdeadbeef' }), { status: 200 });
+    }
+    if (u.includes('uploadType=resumable')) {
+      return new Response('', { status: 200, headers: { Location: 'https://upload.drive.test/sess-bad-md5' } });
+    }
+    return mockDriveFetch(url, init);
+  };
+  const cds3 = new CentralDriveService({ ownerOAuth: fakeOAuth, stateStore: store3, fetchImpl: badMd5Fetch });
+  const badInit = await cds3.initiateResumableAssetUpload({
+    customerId: 'c1',
+    projectId: 'p1',
+    role: 'source',
+    filename: 'bad.mp4',
+    mimeType: 'video/mp4',
+    sizeBytes: 4,
+    expectedChecksum: expectedSha256,
+    checksumAlgorithm: 'sha256'
+  });
+  await assert.rejects(() => cds3.uploadChunkToOpaqueSession({
+    customerId: 'c1',
+    projectId: 'p1',
+    uploadSessionId: badInit.uploadSessionId,
+    chunkBuffer: Buffer.from('ABCD'),
+    contentRange: 'bytes 0-3/4'
+  }), /md5Checksum verification failed/i);
+
+  // 7. IndexedDB v1 -> v2 upgrade preserves existing v1 media records
+  const { LocalProjectIdb } = require('../../js/idb-project-store.js');
+  const v1StoreData = new Map([
+    ['p1:source', { key: 'p1:source', projectId: 'p1', role: 'source', blob: new Blob(['V1_VIDEO'], { type: 'video/mp4' }), updatedAt: 1700000000000 }]
+  ]);
+  let upgradedMediaStoreData = null;
+  let upgradedMediaKeyPath = null;
+  const fakeIdbFactory = {
+    open() {
+      const req = { onupgradeneeded: null, onsuccess: null, onerror: null };
+      queueMicrotask(() => {
+        const stores = new Map([['media', { keyPath: 'key', data: v1StoreData }]]);
+        const makeStoreApi = (name) => ({
+          get keyPath() { return stores.get(name)?.keyPath; },
+          createIndex() {},
+          getAll() {
+            const gReq = { onsuccess: null, onerror: null };
+            queueMicrotask(() => {
+              const vals = Array.from(stores.get(name).data.values());
+              gReq.onsuccess?.({ target: { result: vals } });
+            });
+            return gReq;
+          },
+          put(rec) {
+            const pReq = { onsuccess: null, onerror: null };
+            const s = stores.get(name);
+            s.data.set(rec[s.keyPath], rec);
+            queueMicrotask(() => pReq.onsuccess?.({ target: { result: rec[s.keyPath] } }));
+            return pReq;
+          }
+        });
+        const tx = {
+          objectStore: (name) => makeStoreApi(name),
+          abort() {},
+          oncomplete: null,
+          onerror: null,
+          onabort: null
+        };
+        const db = {
+          objectStoreNames: { contains: (n) => stores.has(n) },
+          createObjectStore: (n, opts) => {
+            stores.set(n, { keyPath: opts.keyPath, data: new Map() });
+            return makeStoreApi(n);
+          },
+          deleteObjectStore: (n) => stores.delete(n),
+          transaction: (storeNames) => {
+            const first = Array.isArray(storeNames) ? storeNames[0] : storeNames;
+            const localTx = {
+              objectStore: (n) => {
+                const api = makeStoreApi(n);
+                return {
+                  ...api,
+                  index: () => ({
+                    getAll: ([pid, r]) => {
+                      const iReq = { onsuccess: null, onerror: null };
+                      queueMicrotask(() => {
+                        const vals = Array.from(stores.get(n).data.values()).filter(x => x.projectId === pid && x.role === r);
+                        iReq.onsuccess?.({ target: { result: vals } });
+                        localTx.oncomplete?.();
+                      });
+                      return iReq;
+                    }
+                  })
+                };
+              },
+              oncomplete: null,
+              onerror: null,
+              onabort: null
+            };
+            return localTx;
+          }
+        };
+        req.onupgradeneeded?.({ oldVersion: 1, newVersion: 2, target: { result: db, transaction: tx } });
+        setTimeout(() => {
+          upgradedMediaKeyPath = stores.get('media')?.keyPath;
+          upgradedMediaStoreData = stores.get('media')?.data;
+          req.onsuccess?.({ target: { result: db } });
+        }, 20);
+      });
+      return req;
+    }
+  };
+  const upgradedIdb = new LocalProjectIdb({ indexedDB: fakeIdbFactory });
+  await upgradedIdb.readyPromise;
+  assert.equal(upgradedMediaKeyPath, 'assetId');
+  assert.equal(upgradedMediaStoreData.size, 1);
+  const migratedBlob = await upgradedIdb.getMediaBlob('p1', 'source');
+  assert.equal(await migratedBlob.text(), 'V1_VIDEO');
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});

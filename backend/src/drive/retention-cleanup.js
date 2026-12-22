@@ -46,6 +46,7 @@ class DriveRetentionService {
     this.appUsedBytes = 0;
     this.customerUsedBytes = {}; // { [customerId]: bytes }
     this.reservations = {}; // { [reservationId]: { customerId, planCode, bytes, expiresAtMs } }
+    this.deletionLedger = {}; // { [fileId]: { customerId, bytes, deletedAt } }
     this.reservationTtlMs = options.reservationTtlMs || RESERVATION_TTL_MS;
     this.freeStorageLimitBytes = options.freeStorageLimitBytes || FREE_STORAGE_LIMIT_BYTES;
     this.appStorageCapBytes = options.appStorageCapBytes || APP_STORAGE_CAP_BYTES;
@@ -67,6 +68,7 @@ class DriveRetentionService {
     if (typeof saved.appUsedBytes === 'number') this.appUsedBytes = saved.appUsedBytes;
     if (saved.customerUsedBytes && typeof saved.customerUsedBytes === 'object') this.customerUsedBytes = { ...saved.customerUsedBytes };
     if (saved.reservations && typeof saved.reservations === 'object') this.reservations = { ...saved.reservations };
+    if (saved.deletionLedger && typeof saved.deletionLedger === 'object') this.deletionLedger = { ...saved.deletionLedger };
   }
 
   async _persist() {
@@ -77,8 +79,38 @@ class DriveRetentionService {
       lastCleanupRunAt: this.lastRunAt,
       appUsedBytes: this.appUsedBytes,
       customerUsedBytes: this.customerUsedBytes,
-      reservations: this.reservations
+      reservations: this.reservations,
+      deletionLedger: this.deletionLedger
     });
+  }
+
+  async _mutateAtomic(fn) {
+    if (this.stateStore && typeof this.stateStore.mutate === 'function') {
+      return this.stateStore.mutate(async (saved) => {
+        if (saved.retentionPolicy) this.policy = { ...DEFAULT_RETENTION_POLICY, ...saved.retentionPolicy };
+        if (Array.isArray(saved.retentionHistory)) this.history = saved.retentionHistory;
+        if (saved.lastCleanupRunAt) this.lastRunAt = saved.lastCleanupRunAt;
+        this.appUsedBytes = typeof saved.appUsedBytes === 'number' ? saved.appUsedBytes : 0;
+        this.customerUsedBytes = saved.customerUsedBytes && typeof saved.customerUsedBytes === 'object' ? { ...saved.customerUsedBytes } : {};
+        this.reservations = saved.reservations && typeof saved.reservations === 'object' ? { ...saved.reservations } : {};
+        this.deletionLedger = saved.deletionLedger && typeof saved.deletionLedger === 'object' ? { ...saved.deletionLedger } : {};
+        await fn();
+        return {
+          ...saved,
+          retentionPolicy: this.policy,
+          retentionHistory: this.history,
+          lastCleanupRunAt: this.lastRunAt,
+          appUsedBytes: this.appUsedBytes,
+          customerUsedBytes: this.customerUsedBytes,
+          reservations: this.reservations,
+          deletionLedger: this.deletionLedger
+        };
+      });
+    }
+    await this._hydrate();
+    await fn();
+    await this._persist();
+    return null;
   }
 
   _pruneExpiredReservations(nowMs = Date.now()) {
@@ -113,64 +145,124 @@ class DriveRetentionService {
 
   async reserveUploadStorage({ reservationId, customerId, planCode = 'free', bytes, nowMs = Date.now() }) {
     return this._withLock(async () => {
-      await this._hydrate();
-      this._pruneExpiredReservations(nowMs);
-      const reqBytes = Number(bytes || 0);
-      const appEffective = this.appUsedBytes + this._totalReservedBytes();
-      if (appEffective + reqBytes > this.appStorageCapBytes) {
-        throw new QuotaExceededError('Application-wide 8 GB storage cap reached. Uploads are blocked until storage is freed.', {
-          capBytes: this.appStorageCapBytes,
-          usedBytes: appEffective,
-          requestedBytes: reqBytes
-        });
-      }
-
-      const isFree = String(planCode || 'free').toLowerCase() === 'free';
-      if (isFree) {
-        const custUsed = Number(this.customerUsedBytes[customerId] || 0) + this._totalReservedBytes(customerId);
-        if (custUsed + reqBytes > this.freeStorageLimitBytes) {
-          throw new QuotaExceededError('Free account 200 MB storage allowance exceeded.', {
-            limitBytes: this.freeStorageLimitBytes,
-            usedBytes: custUsed,
+      let result = null;
+      await this._mutateAtomic(async () => {
+        this._pruneExpiredReservations(nowMs);
+        const reqBytes = Number(bytes || 0);
+        const appEffective = this.appUsedBytes + this._totalReservedBytes();
+        if (appEffective + reqBytes > this.appStorageCapBytes) {
+          throw new QuotaExceededError('Application-wide 8 GB storage cap reached. Uploads are blocked until storage is freed.', {
+            capBytes: this.appStorageCapBytes,
+            usedBytes: appEffective,
             requestedBytes: reqBytes
           });
         }
-      }
 
-      this.reservations[reservationId] = {
-        customerId,
-        planCode,
-        bytes: reqBytes,
-        expiresAtMs: nowMs + this.reservationTtlMs
-      };
-      await this._persist();
-      return { reserved: true, reservationId, quota: this.getQuotaSummary() };
+        const isFree = String(planCode || 'free').toLowerCase() === 'free';
+        if (isFree) {
+          const custUsed = Number(this.customerUsedBytes[customerId] || 0) + this._totalReservedBytes(customerId);
+          if (custUsed + reqBytes > this.freeStorageLimitBytes) {
+            throw new QuotaExceededError('Free account 200 MB storage allowance exceeded.', {
+              limitBytes: this.freeStorageLimitBytes,
+              usedBytes: custUsed,
+              requestedBytes: reqBytes
+            });
+          }
+        }
+
+        this.reservations[reservationId] = {
+          customerId,
+          planCode,
+          bytes: reqBytes,
+          expiresAtMs: nowMs + this.reservationTtlMs
+        };
+        result = { reserved: true, reservationId, quota: this.getQuotaSummary() };
+      });
+      return result;
     });
   }
 
   async commitReservation(reservationId, actualBytes = null) {
     return this._withLock(async () => {
-      await this._hydrate();
-      const rec = this.reservations[reservationId];
-      if (!rec) return { committed: false };
-      const finalBytes = actualBytes !== null ? Number(actualBytes) : Number(rec.bytes || 0);
-      delete this.reservations[reservationId];
-      this.appUsedBytes += finalBytes;
-      this.customerUsedBytes[rec.customerId] = Number(this.customerUsedBytes[rec.customerId] || 0) + finalBytes;
-      await this._persist();
-      return { committed: true, quota: this.getQuotaSummary() };
+      let result = { committed: false };
+      await this._mutateAtomic(async () => {
+        const rec = this.reservations[reservationId];
+        if (!rec) return;
+        const finalBytes = actualBytes !== null ? Number(actualBytes) : Number(rec.bytes || 0);
+        delete this.reservations[reservationId];
+        this.appUsedBytes += finalBytes;
+        this.customerUsedBytes[rec.customerId] = Number(this.customerUsedBytes[rec.customerId] || 0) + finalBytes;
+        result = { committed: true, quota: this.getQuotaSummary() };
+      });
+      return result;
     });
   }
 
   async releaseReservation(reservationId) {
     return this._withLock(async () => {
-      await this._hydrate();
-      if (this.reservations[reservationId]) {
-        delete this.reservations[reservationId];
-        await this._persist();
-        return { released: true };
-      }
-      return { released: false };
+      let result = { released: false };
+      await this._mutateAtomic(async () => {
+        if (this.reservations[reservationId]) {
+          delete this.reservations[reservationId];
+          result = { released: true };
+        }
+      });
+      return result;
+    });
+  }
+
+  async recordMediaDeletion({ fileId, customerId, bytes }) {
+    return this._withLock(async () => {
+      let result = { recorded: false };
+      await this._mutateAtomic(async () => {
+        if (!fileId || this.deletionLedger[fileId]) {
+          result = { recorded: false, alreadyRecorded: Boolean(fileId && this.deletionLedger[fileId]) };
+          return;
+        }
+        const dec = Math.max(0, Number(bytes || 0));
+        this.deletionLedger[fileId] = {
+          customerId: customerId || null,
+          bytes: dec,
+          deletedAt: new Date().toISOString()
+        };
+        this.appUsedBytes = Math.max(0, this.appUsedBytes - dec);
+        if (customerId) {
+          this.customerUsedBytes[customerId] = Math.max(0, Number(this.customerUsedBytes[customerId] || 0) - dec);
+        }
+        result = { recorded: true, decrementedBytes: dec, quota: this.getQuotaSummary() };
+      });
+      return result;
+    });
+  }
+
+  async reconcileWithDriveInventory() {
+    return this._withLock(async () => {
+      let pageToken = null;
+      let totalBytes = 0;
+      const byCustomer = {};
+      do {
+        const q = encodeURIComponent(`trashed = false and mimeType != 'application/vnd.google-apps.folder'`);
+        const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+        const res = await this.driveService._driveJson(
+          `${DRIVE_API}/files?q=${q}&fields=nextPageToken,files(id,size,appProperties)&pageSize=200${pageParam}`
+        );
+        for (const f of (res?.files || [])) {
+          const props = f.appProperties || {};
+          if (props.assetRole === 'manifest') continue;
+          const sz = Math.max(0, Number(f.size || 0));
+          totalBytes += sz;
+          if (props.customerId) {
+            byCustomer[props.customerId] = (byCustomer[props.customerId] || 0) + sz;
+          }
+        }
+        pageToken = res?.nextPageToken || null;
+      } while (pageToken);
+
+      await this._mutateAtomic(async () => {
+        this.appUsedBytes = totalBytes;
+        this.customerUsedBytes = byCustomer;
+      });
+      return this.getQuotaSummary();
     });
   }
 
@@ -220,6 +312,11 @@ class DriveRetentionService {
     return this.getPolicy();
   }
 
+  async computeExpiresAtAsync({ planCode = 'free', uploadedAt = new Date() } = {}) {
+    await this._hydrate();
+    return this.computeExpiresAt({ planCode, uploadedAt });
+  }
+
   computeExpiresAt({ planCode = 'free', uploadedAt = new Date() } = {}) {
     const isPro = ['pro', 'pro_creator', 'studio', 'owner_admin'].includes(String(planCode).toLowerCase());
     const base = new Date(uploadedAt);
@@ -254,7 +351,7 @@ class DriveRetentionService {
       const q = encodeURIComponent(`trashed = false and mimeType != 'application/vnd.google-apps.folder'`);
       const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
       const res = await this.driveService._driveJson(
-        `${DRIVE_API}/files?q=${q}&fields=nextPageToken,files(id,name,appProperties,createdTime)${pageParam}&pageSize=100`
+        `${DRIVE_API}/files?q=${q}&fields=nextPageToken,files(id,name,size,appProperties,createdTime)${pageParam}&pageSize=100`
       );
       const files = Array.isArray(res?.files) ? res.files : [];
       for (const f of files) {
@@ -273,8 +370,10 @@ class DriveRetentionService {
         if (!dryRun) {
           try {
             await this.driveService.permanentlyDeleteFile(f.id);
+            const freedBytes = Number(f.size || 0);
+            await this.recordMediaDeletion({ fileId: f.id, customerId: props.customerId, bytes: freedBytes });
             deletedCount += 1;
-            deletedFiles.push({ fileId: f.id, role, customerId: props.customerId, projectId: props.projectId });
+            deletedFiles.push({ fileId: f.id, role, customerId: props.customerId, projectId: props.projectId, bytes: freedBytes });
             if (props.customerId && props.projectId) {
               const key = `${props.customerId}::${props.projectId}`;
               if (!touchedProjects.has(key)) touchedProjects.set(key, []);

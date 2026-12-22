@@ -297,7 +297,7 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       redirectUri: rawEnv.GOOGLE_DRIVE_REDIRECT_URI || 'https://ganacaptionsstudio.onrender.com/auth/google/callback',
       ownerEmail: String(rawEnv.GOOGLE_DRIVE_OWNER_EMAIL || 'ganacaptionsstudio@gmail.com').trim().toLowerCase(),
       tokenEncryptionKey: rawEnv.GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY || '',
-      tokenStorePath: rawEnv.GOOGLE_DRIVE_TOKEN_STORE_PATH || '',
+      tokenStorePath: rawEnv.GOOGLE_DRIVE_TOKEN_STORE_PATH || (rawEnv.GOOGLE_DRIVE_STATE_DIR ? path.join(rawEnv.GOOGLE_DRIVE_STATE_DIR, 'owner-token.enc') : ''),
       webhookToken: rawEnv.GOOGLE_DRIVE_WEBHOOK_TOKEN || '',
       configured: Boolean(rawEnv.GOOGLE_DRIVE_CLIENT_ID && rawEnv.GOOGLE_DRIVE_CLIENT_SECRET)
     },

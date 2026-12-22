@@ -36,17 +36,49 @@
         const req = this.idbFactory.open(IDB_NAME, IDB_VERSION);
         req.onupgradeneeded = (e) => {
           const db = e.target.result;
+          const tx = e.target.transaction;
           if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'projectId' });
+          if (!db.objectStoreNames.contains('mediaOutbox')) db.createObjectStore('mediaOutbox', { keyPath: 'assetId' });
+
           if (e.oldVersion < 2 && db.objectStoreNames.contains('media')) {
-            db.deleteObjectStore('media');
+            const oldMediaStore = tx.objectStore('media');
+            if (oldMediaStore.keyPath !== 'assetId') {
+              const getAllReq = oldMediaStore.getAll();
+              getAllReq.onsuccess = (ev) => {
+                const oldRecords = Array.isArray(ev?.target?.result) ? ev.target.result : [];
+                db.deleteObjectStore('media');
+                const mediaStore = db.createObjectStore('media', { keyPath: 'assetId' });
+                mediaStore.createIndex('by_project', 'projectId', { unique: false });
+                mediaStore.createIndex('by_project_role', ['projectId', 'role'], { unique: false });
+                for (const rec of oldRecords) {
+                  const projId = rec.projectId || (typeof rec.key === 'string' ? rec.key.split(':')[0] : 'migrated');
+                  const role = rec.role || (typeof rec.key === 'string' ? rec.key.split(':')[1] || 'source' : 'source');
+                  mediaStore.put({
+                    assetId: rec.assetId || generateAssetId(projId, role),
+                    projectId: projId,
+                    role,
+                    blob: rec.blob,
+                    filename: rec.filename || `${role}.mp4`,
+                    mimeType: rec.mimeType || rec.blob?.type || 'application/octet-stream',
+                    sizeBytes: rec.sizeBytes ?? rec.blob?.size ?? 0,
+                    checksum: rec.checksum || null,
+                    migratedFromV1Key: rec.key || null,
+                    updatedAt: rec.updatedAt || Date.now()
+                  });
+                }
+              };
+              getAllReq.onerror = () => {
+                try { tx.abort(); } catch (_) {}
+              };
+              return;
+            }
           }
           if (!db.objectStoreNames.contains('media')) {
             const mediaStore = db.createObjectStore('media', { keyPath: 'assetId' });
             mediaStore.createIndex('by_project', 'projectId', { unique: false });
             mediaStore.createIndex('by_project_role', ['projectId', 'role'], { unique: false });
           }
-          if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'projectId' });
-          if (!db.objectStoreNames.contains('mediaOutbox')) db.createObjectStore('mediaOutbox', { keyPath: 'assetId' });
         };
         req.onsuccess = (e) => {
           this.db = e.target.result;
@@ -529,6 +561,30 @@
     }
 
     async _runMediaUploadEntry(entry, file, { onProgress = null, chunkSize = 4 * 1024 * 1024 } = {}) {
+      if (entry.uploadSessionId && (entry.status === 'retry_pending' || Number(entry.uploadedBytes || 0) > 0)) {
+        try {
+          const st = await this._apiJson(
+            `/api/drive/projects/${encodeURIComponent(entry.projectId)}/assets/session/${encodeURIComponent(entry.uploadSessionId)}/status`,
+            { method: 'GET' }
+          );
+          if (st?.completed && st?.file) {
+            await this.idb.removeMediaOutbox(entry.assetId);
+            this._emit('synced', 'Saved to Drive', `${entry.filename} synced`, entry.projectId);
+            return { localOnly: false, assetId: entry.assetId, file: st.file, expiresAt: entry.expiresAt, planAtUpload: entry.planAtUpload };
+          }
+          if (typeof st?.uploadedBytes === 'number') {
+            entry.uploadedBytes = st.uploadedBytes;
+            await this.idb.putMediaOutbox(entry);
+          }
+        } catch (err) {
+          if (err?.status === 404 || err?.status === 410) {
+            entry.uploadSessionId = null;
+            entry.uploadedBytes = 0;
+            await this.idb.putMediaOutbox(entry);
+          }
+        }
+      }
+
       if (!entry.uploadSessionId) {
         this._emit('syncing', 'Uploading to Drive…', entry.filename || entry.role, entry.projectId);
         const init = await this._apiJson(`/api/drive/projects/${encodeURIComponent(entry.projectId)}/assets/resumable-init`, {
@@ -540,6 +596,7 @@
             mimeType: entry.mimeType,
             sizeBytes: entry.totalBytes,
             expectedChecksum: entry.checksum || undefined,
+            checksumAlgorithm: entry.checksum ? 'sha256' : undefined,
             existingFileId: entry.existingFileId || undefined
           })
         });
@@ -588,16 +645,24 @@
           this._emit('failed', 'Upload paused — will retry', entry.lastError, entry.projectId);
           throw new Error(entry.lastError);
         }
-        offset = end;
+        if (json.completed && json.file) {
+          offset = totalBytes;
+          entry.uploadedBytes = totalBytes;
+          uploadedFile = json.file;
+          if (typeof onProgress === 'function') {
+            onProgress({ assetId: entry.assetId, uploadedBytes: offset, totalBytes, percent: 100 });
+          }
+          break;
+        }
+        if (typeof json.uploadedBytes !== 'number') {
+          throw new Error('Server did not confirm uploaded byte offset.');
+        }
+        offset = json.uploadedBytes;
         entry.uploadedBytes = offset;
         entry.updatedAt = new Date().toISOString();
         await this.idb.putMediaOutbox(entry);
         if (typeof onProgress === 'function') {
           onProgress({ assetId: entry.assetId, uploadedBytes: offset, totalBytes, percent: Math.round((offset / totalBytes) * 100) });
-        }
-        if (json.completed && json.file) {
-          uploadedFile = json.file;
-          break;
         }
       }
 

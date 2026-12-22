@@ -132,10 +132,49 @@ class CentralDriveService {
   constructor(options = {}) {
     this.ownerOAuth = options.ownerOAuth;
     this.fetchImpl = options.fetchImpl || globalThis.fetch;
+    this.stateStore = options.stateStore || null;
     this.folderCache = new Map();
     this.inFlightFolderOps = new Map();
+    this.manifestLocks = new Map();
     this.uploadSessions = new Map(); // Opaque uploadSessionId -> bound session record
+    this.activeHashers = new Map(); // uploadSessionId -> { sha256, md5 }
     this.lastSyncAt = null;
+  }
+
+  _withManifestLock(key, fn) {
+    const prev = this.manifestLocks.get(key) || Promise.resolve();
+    const next = prev.then(fn, fn);
+    const tail = next.catch(() => {});
+    this.manifestLocks.set(key, tail);
+    tail.finally(() => {
+      if (this.manifestLocks.get(key) === tail) this.manifestLocks.delete(key);
+    });
+    return next;
+  }
+
+  async _persistUploadSession(sess) {
+    this.uploadSessions.set(sess.uploadSessionId, sess);
+    if (this.stateStore && typeof this.stateStore.mutate === 'function') {
+      await this.stateStore.mutate((st) => ({
+        ...st,
+        uploadSessions: {
+          ...(st.uploadSessions || {}),
+          [sess.uploadSessionId]: sess
+        }
+      }));
+    }
+  }
+
+  async _removePersistedUploadSession(uploadSessionId) {
+    this.uploadSessions.delete(uploadSessionId);
+    this.activeHashers.delete(uploadSessionId);
+    if (this.stateStore && typeof this.stateStore.mutate === 'function') {
+      await this.stateStore.mutate((st) => {
+        const nextSessions = { ...(st.uploadSessions || {}) };
+        delete nextSessions[uploadSessionId];
+        return { ...st, uploadSessions: nextSessions };
+      });
+    }
   }
 
   async _driveFetch(url, init = {}) {
@@ -344,75 +383,77 @@ class CentralDriveService {
   async saveOwnedProjectManifest(customerId, projectId, rawManifest, options = {}) {
     const safeCid = assertSafeId(customerId, 'customerId');
     const safePid = assertSafeId(projectId, 'projectId');
-    const folders = await this.ensureProjectFolders(safeCid, safePid);
-    const existing = await this._readManifestInFolder(folders.projectFolderId);
+    return this._withManifestLock(`${safeCid}::${safePid}`, async () => {
+      const folders = await this.ensureProjectFolders(safeCid, safePid);
+      const existing = await this._readManifestInFolder(folders.projectFolderId);
 
-    if (existing?.manifest?.customerId && existing.manifest.customerId !== safeCid) {
-      throw new ForbiddenError('Customer does not own this project.');
-    }
+      if (existing?.manifest?.customerId && existing.manifest.customerId !== safeCid) {
+        throw new ForbiddenError('Customer does not own this project.');
+      }
 
-    const currentSeq = Number(existing?.manifest?.saveSequence || 0);
-    if (options.expectedSequence !== undefined && Number(options.expectedSequence) < currentSeq) {
-      return {
-        conflict: true,
-        serverSequence: currentSeq,
-        serverManifest: existing.manifest,
-        manifestFileId: existing.fileId
+      const currentSeq = Number(existing?.manifest?.saveSequence || 0);
+      if (options.expectedSequence !== undefined && Number(options.expectedSequence) !== currentSeq) {
+        return {
+          conflict: true,
+          serverSequence: currentSeq,
+          serverManifest: existing.manifest,
+          manifestFileId: existing.fileId
+        };
+      }
+
+      const nextManifest = sanitizeManifestForCloud(rawManifest, safeCid, safePid, currentSeq);
+      const jsonBody = JSON.stringify(nextManifest, null, 2);
+      const appProps = {
+        customerId: safeCid,
+        projectId: safePid,
+        assetRole: 'manifest',
+        schemaVersion: MANIFEST_SCHEMA_VERSION,
+        saveSequence: String(nextManifest.saveSequence)
       };
-    }
 
-    const nextManifest = sanitizeManifestForCloud(rawManifest, safeCid, safePid, currentSeq);
-    const jsonBody = JSON.stringify(nextManifest, null, 2);
-    const appProps = {
-      customerId: safeCid,
-      projectId: safePid,
-      assetRole: 'manifest',
-      schemaVersion: MANIFEST_SCHEMA_VERSION,
-      saveSequence: String(nextManifest.saveSequence)
-    };
-
-    let savedMeta;
-    if (existing?.fileId) {
-      savedMeta = await this._driveJson(
-        `${DRIVE_UPLOAD_API}/files/${encodeURIComponent(existing.fileId)}?uploadType=media&fields=id,name,modifiedTime`,
-        {
+      let savedMeta;
+      if (existing?.fileId) {
+        savedMeta = await this._driveJson(
+          `${DRIVE_UPLOAD_API}/files/${encodeURIComponent(existing.fileId)}?uploadType=media&fields=id,name,modifiedTime`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: jsonBody
+          }
+        );
+        await this._driveJson(`${DRIVE_API}/files/${encodeURIComponent(existing.fileId)}?fields=id,appProperties`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: jsonBody
-        }
-      );
-      await this._driveJson(`${DRIVE_API}/files/${encodeURIComponent(existing.fileId)}?fields=id,appProperties`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ appProperties: appProps })
-      }).catch(() => {});
-    } else {
-      const boundary = `GanaManifest_${Date.now().toString(16)}`;
-      const metadata = JSON.stringify({
-        name: 'project.json',
-        parents: [folders.projectFolderId],
-        appProperties: appProps
-      });
-      const multipart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${jsonBody}\r\n--${boundary}--`;
-      savedMeta = await this._driveJson(
-        `${DRIVE_UPLOAD_API}/files?uploadType=multipart&fields=id,name,modifiedTime`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-          body: multipart
-        }
-      );
-    }
+          body: JSON.stringify({ appProperties: appProps })
+        }).catch(() => {});
+      } else {
+        const boundary = `GanaManifest_${Date.now().toString(16)}`;
+        const metadata = JSON.stringify({
+          name: 'project.json',
+          parents: [folders.projectFolderId],
+          appProperties: appProps
+        });
+        const multipart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${jsonBody}\r\n--${boundary}--`;
+        savedMeta = await this._driveJson(
+          `${DRIVE_UPLOAD_API}/files?uploadType=multipart&fields=id,name,modifiedTime`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+            body: multipart
+          }
+        );
+      }
 
-    this.lastSyncAt = new Date().toISOString();
-    return {
-      conflict: false,
-      projectId: safePid,
-      driveFolderId: folders.projectFolderId,
-      manifestFileId: savedMeta?.id || existing?.fileId,
-      driveModifiedTime: savedMeta?.modifiedTime || nextManifest.modifiedTime,
-      manifest: nextManifest
-    };
+      this.lastSyncAt = new Date().toISOString();
+      return {
+        conflict: false,
+        projectId: safePid,
+        driveFolderId: folders.projectFolderId,
+        manifestFileId: savedMeta?.id || existing?.fileId,
+        driveModifiedTime: savedMeta?.modifiedTime || nextManifest.modifiedTime,
+        manifest: nextManifest
+      };
+    });
   }
 
   _roleFolder(folders, role) {
@@ -428,22 +469,18 @@ class CentralDriveService {
     return map[role] || folders.sourceId;
   }
 
-  async initiateResumableAssetUpload({
+  async verifyUploadOwnershipAndValidate({
     customerId,
     projectId,
-    assetId = null,
     role = 'source',
     filename,
     mimeType = 'video/mp4',
     sizeBytes,
-    expectedChecksum = null,
-    existingFileId = null,
-    appProperties = {}
+    existingFileId = null
   }) {
     const safeCid = assertSafeId(customerId, 'customerId');
     const safePid = assertSafeId(projectId, 'projectId');
     const { cleanName, normMime } = validateAssetUploadInput({ role, filename, mimeType, sizeBytes });
-    const safeAssetId = assetId ? assertSafeId(assetId, 'assetId') : `ast_${crypto.randomUUID()}`;
 
     if (existingFileId) {
       const existingMeta = await this._driveJson(
@@ -456,6 +493,34 @@ class CentralDriveService {
         throw new ForbiddenError('Access denied: cannot update another customer or project file.');
       }
     }
+    return { safeCid, safePid, cleanName, normMime };
+  }
+
+  async initiateResumableAssetUpload({
+    customerId,
+    projectId,
+    uploadSessionId = null,
+    assetId = null,
+    role = 'source',
+    filename,
+    mimeType = 'video/mp4',
+    sizeBytes,
+    expectedChecksum = null,
+    checksumAlgorithm = 'sha256',
+    existingFileId = null,
+    appProperties = {}
+  }) {
+    const { safeCid, safePid, cleanName, normMime } = await this.verifyUploadOwnershipAndValidate({
+      customerId,
+      projectId,
+      role,
+      filename,
+      mimeType,
+      sizeBytes,
+      existingFileId
+    });
+    const safeAssetId = assetId ? assertSafeId(assetId, 'assetId') : `ast_${crypto.randomUUID()}`;
+    const normAlg = String(checksumAlgorithm || 'sha256').toLowerCase() === 'md5' ? 'md5' : 'sha256';
 
     const folders = await this.ensureProjectFolders(safeCid, safePid);
     const parentId = this._roleFolder(folders, role);
@@ -468,7 +533,7 @@ class CentralDriveService {
         assetId: safeAssetId,
         assetRole: String(role),
         schemaVersion: MANIFEST_SCHEMA_VERSION,
-        ...(expectedChecksum ? { expectedChecksum: String(expectedChecksum) } : {}),
+        ...(expectedChecksum ? { expectedChecksum: String(expectedChecksum).toLowerCase(), checksumAlgorithm: normAlg } : {}),
         ...appProperties
       }
     };
@@ -493,9 +558,9 @@ class CentralDriveService {
       throw new ProviderError('Google Drive did not return a resumable upload URL.', { provider: 'google-drive' });
     }
 
-    const uploadSessionId = `up_${crypto.randomBytes(18).toString('hex')}`;
-    this.uploadSessions.set(uploadSessionId, {
-      uploadSessionId,
+    const resolvedSessionId = uploadSessionId || `up_${crypto.randomBytes(18).toString('hex')}`;
+    const sessionRecord = {
+      uploadSessionId: resolvedSessionId,
       customerId: safeCid,
       projectId: safePid,
       assetId: safeAssetId,
@@ -504,17 +569,28 @@ class CentralDriveService {
       mimeType: normMime,
       expectedSizeBytes: sizeBytes,
       expectedChecksum: expectedChecksum ? String(expectedChecksum).toLowerCase() : null,
+      checksumAlgorithm: normAlg,
       driveSessionUrl,
       uploadedBytes: 0,
       status: 'active',
       createdAt: Date.now()
+    };
+    this.activeHashers.set(resolvedSessionId, {
+      sha256: crypto.createHash('sha256'),
+      md5: crypto.createHash('md5')
     });
+    await this._persistUploadSession(sessionRecord);
 
-    return { uploadSessionId, assetId: safeAssetId, parentId };
+    return { uploadSessionId: resolvedSessionId, assetId: safeAssetId, parentId };
   }
 
-  getUploadSession(customerId, projectId, uploadSessionId) {
-    const sess = this.uploadSessions.get(uploadSessionId);
+  async getUploadSession(customerId, projectId, uploadSessionId) {
+    let sess = this.uploadSessions.get(uploadSessionId);
+    if (!sess && this.stateStore) {
+      const st = await this.stateStore.load();
+      sess = st?.uploadSessions?.[uploadSessionId] || null;
+      if (sess) this.uploadSessions.set(uploadSessionId, sess);
+    }
     if (!sess) {
       throw new NotFoundError('Upload session not found or expired.');
     }
@@ -524,19 +600,72 @@ class CentralDriveService {
     return sess;
   }
 
+  async queryUploadSessionStatus(customerId, projectId, uploadSessionId) {
+    const sess = await this.getUploadSession(customerId, projectId, uploadSessionId);
+    const res = await this.fetchImpl(sess.driveSessionUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Length': '0',
+        'Content-Range': `bytes */${sess.expectedSizeBytes}`
+      }
+    });
+    if (res.status === 308) {
+      const range = res.headers.get('Range') || res.headers.get('range') || null;
+      if (range && /bytes=0-(\d+)/i.test(range)) {
+        sess.uploadedBytes = Number(RegExp.$1) + 1;
+        await this._persistUploadSession(sess);
+      }
+      return {
+        uploadSessionId: sess.uploadSessionId,
+        assetId: sess.assetId,
+        uploadedBytes: sess.uploadedBytes,
+        expectedSizeBytes: sess.expectedSizeBytes,
+        status: sess.status,
+        completed: false
+      };
+    }
+    if (res.ok) {
+      const fileMeta = await res.json().catch(() => ({}));
+      sess.uploadedBytes = sess.expectedSizeBytes;
+      sess.status = 'completed';
+      await this._removePersistedUploadSession(uploadSessionId);
+      return {
+        uploadSessionId: sess.uploadSessionId,
+        assetId: sess.assetId,
+        uploadedBytes: sess.expectedSizeBytes,
+        expectedSizeBytes: sess.expectedSizeBytes,
+        status: 'completed',
+        completed: true,
+        file: fileMeta
+      };
+    }
+    throw new ProviderError(`Unable to query Drive upload status (${res.status}).`, { provider: 'google-drive' });
+  }
+
   async uploadChunkToOpaqueSession({ customerId, projectId, uploadSessionId, chunkBuffer, contentRange }) {
-    const sess = this.getUploadSession(customerId, projectId, uploadSessionId);
+    const sess = await this.getUploadSession(customerId, projectId, uploadSessionId);
     if (sess.status !== 'active') {
       throw new ValidationError(`Upload session is already ${sess.status}.`);
     }
+    let rangeStart = 0;
+    let rangeEnd = chunkBuffer.length - 1;
     if (contentRange) {
       const m = String(contentRange).match(/^bytes\s+(\d+)-(\d+)\/(\d+)$/i);
       if (!m) throw new ValidationError('Malformed Content-Range header.');
+      rangeStart = Number(m[1]);
+      rangeEnd = Number(m[2]);
       const total = Number(m[3]);
-      const end = Number(m[2]);
-      if (total !== sess.expectedSizeBytes || end >= sess.expectedSizeBytes) {
+      if (total !== sess.expectedSizeBytes || rangeEnd >= sess.expectedSizeBytes || rangeStart > rangeEnd) {
         throw new ValidationError('Content-Range does not match bound upload session size.');
       }
+      if (rangeStart !== sess.uploadedBytes) {
+        throw new ValidationError(`Unexpected chunk offset: expected ${sess.uploadedBytes}, got ${rangeStart}.`);
+      }
+      if (rangeEnd - rangeStart + 1 !== chunkBuffer.length) {
+        throw new ValidationError(`Chunk body length (${chunkBuffer.length}) does not match Content-Range (${rangeEnd - rangeStart + 1}).`);
+      }
+    } else if (chunkBuffer.length !== sess.expectedSizeBytes || sess.uploadedBytes !== 0) {
+      throw new ValidationError('Content-Range header is required for chunked uploads.');
     }
 
     const res = await this.fetchImpl(sess.driveSessionUrl, {
@@ -547,11 +676,19 @@ class CentralDriveService {
       },
       body: chunkBuffer
     });
+    const hasher = this.activeHashers.get(uploadSessionId) || null;
     if (res.status === 308) {
+      if (hasher) {
+        hasher.sha256.update(chunkBuffer);
+        hasher.md5.update(chunkBuffer);
+      }
       const range = res.headers.get('Range') || res.headers.get('range') || null;
       if (range && /bytes=0-(\d+)/i.test(range)) {
         sess.uploadedBytes = Number(RegExp.$1) + 1;
+      } else {
+        sess.uploadedBytes = rangeEnd + 1;
       }
+      await this._persistUploadSession(sess);
       return {
         completed: false,
         status: 308,
@@ -566,22 +703,62 @@ class CentralDriveService {
         statusCode: res.status >= 500 ? 502 : res.status
       });
     }
+
     const fileMeta = await res.json();
     const actualSize = fileMeta?.size !== undefined ? Number(fileMeta.size) : sess.expectedSizeBytes;
     if (actualSize !== sess.expectedSizeBytes) {
       sess.status = 'failed';
+      await this._persistUploadSession(sess);
       throw new ValidationError(`Uploaded file size mismatch: expected ${sess.expectedSizeBytes}, got ${actualSize}.`);
     }
-    if (sess.expectedChecksum && fileMeta?.md5Checksum && fileMeta.md5Checksum.toLowerCase() !== sess.expectedChecksum) {
+
+    let serverSha256 = null;
+    let serverMd5 = null;
+    if (hasher) {
+      hasher.sha256.update(chunkBuffer);
+      hasher.md5.update(chunkBuffer);
+      serverSha256 = hasher.sha256.digest('hex');
+      serverMd5 = hasher.md5.digest('hex');
+    }
+
+    // Verify application SHA-256 (or MD5 if explicitly selected) against expectedChecksum
+    if (sess.expectedChecksum) {
+      if (sess.checksumAlgorithm === 'md5') {
+        const compareMd5 = fileMeta?.md5Checksum ? String(fileMeta.md5Checksum).toLowerCase() : serverMd5;
+        if (compareMd5 && compareMd5 !== sess.expectedChecksum) {
+          sess.status = 'failed';
+          await this._persistUploadSession(sess);
+          throw new ValidationError('Uploaded file MD5 checksum mismatch.');
+        }
+      } else if (serverSha256 && serverSha256 !== sess.expectedChecksum) {
+        sess.status = 'failed';
+        await this._persistUploadSession(sess);
+        throw new ValidationError('Uploaded file SHA-256 checksum mismatch.');
+      }
+    }
+
+    // Always verify Google's returned md5Checksum against server-computed MD5 when both exist
+    if (fileMeta?.md5Checksum && serverMd5 && String(fileMeta.md5Checksum).toLowerCase() !== serverMd5) {
       sess.status = 'failed';
-      throw new ValidationError('Uploaded file checksum mismatch.');
+      await this._persistUploadSession(sess);
+      throw new ValidationError('Drive md5Checksum verification failed against uploaded stream.');
     }
 
     sess.status = 'completed';
     sess.uploadedBytes = sess.expectedSizeBytes;
-    this.uploadSessions.delete(uploadSessionId);
+    await this._removePersistedUploadSession(uploadSessionId);
     this.lastSyncAt = new Date().toISOString();
-    return { completed: true, status: res.status, assetId: sess.assetId, file: fileMeta };
+    return {
+      completed: true,
+      status: res.status,
+      assetId: sess.assetId,
+      checksum: {
+        algorithm: sess.checksumAlgorithm || 'sha256',
+        value: serverSha256 || sess.expectedChecksum || null,
+        md5: fileMeta?.md5Checksum || serverMd5 || null
+      },
+      file: fileMeta
+    };
   }
 
   async verifyAndStreamOwnedFile(customerId, projectId, fileId, rangeHeader = null) {
@@ -611,12 +788,24 @@ class CentralDriveService {
     const safeCid = assertSafeId(customerId, 'customerId');
     const safePid = assertSafeId(projectId, 'projectId');
     const folders = await this.ensureProjectFolders(safeCid, safePid);
+    const q = encodeURIComponent(`trashed = false and mimeType != 'application/vnd.google-apps.folder'`);
+    const filesRes = await this._driveJson(
+      `${DRIVE_API}/files?q=${q}&fields=files(id,size,appProperties)&pageSize=200`
+    ).catch(() => ({ files: [] }));
+    const projectFiles = (filesRes?.files || []).filter(
+      f => f.appProperties?.customerId === safeCid && f.appProperties?.projectId === safePid && f.appProperties?.assetRole !== 'manifest'
+    );
     await this._driveJson(`${DRIVE_API}/files/${encodeURIComponent(folders.projectFolderId)}?fields=id,trashed`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ trashed: true })
     });
-    return { deleted: true, projectId: safePid, driveFolderId: folders.projectFolderId };
+    return {
+      deleted: true,
+      projectId: safePid,
+      driveFolderId: folders.projectFolderId,
+      deletedMediaFiles: projectFiles.map(f => ({ fileId: f.id, bytes: Number(f.size || 0) }))
+    };
   }
 
   async getStorageQuota() {
