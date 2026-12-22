@@ -87,6 +87,12 @@ test('current Studio V2 is Google-auth gated and Admin Drive status is never har
   assert.ok(studio.includes('id="btnStudioGoogleSignIn"'), 'Studio V2 auth gate must expose Google sign-in');
   assert.ok(studio.includes("if (!auth?.getState?.()?.isAuthenticated)"), 'Studio V2 must stop bootstrap when the user is signed out');
   assert.ok(studio.includes("auth.signInWithGoogle({ redirectTo:"), 'Studio V2 auth gate must use the shared Google OAuth flow');
+  assert.ok(studio.includes('uploadResult?.localOnly || !syncResult?.flushed'),
+    'Studio V2 must not report cloud success for a local-only or unflushed upload');
+  assert.ok(studio.includes('Saved on this device; cloud sync will retry when available.'),
+    'Studio V2 must tell users when a save is local-only');
+  assert.ok(studio.includes('Local project save failed'),
+    'Studio V2 must surface IndexedDB save failures');
 
   const admin = fs.readFileSync(path.join(rootDir, 'admin.html'), 'utf8');
   assert.ok(admin.includes('id="overviewDriveStorageBadge"'), 'Admin overview must expose the live Drive status badge');
