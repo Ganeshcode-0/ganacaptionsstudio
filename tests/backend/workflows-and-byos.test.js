@@ -252,9 +252,17 @@ test('Storage Selection: real default production config defaults to local-first 
     assert.strictEqual(pub.storage.localFirst, true);
     assert.strictEqual(pub.storage.r2Configured, false);
 
-    // Ready check returns 200 OK in local-first mode
+    // Local-first browser storage is not production cloud-storage readiness.
+    // Without a real PostgreSQL connection and durable central Drive connection,
+    // the strict readiness probe must fail closed.
     const readyRes = await fetch(`${srv.baseUrl}/ready`);
-    assert.strictEqual(readyRes.status, 200);
+    const ready = await readyRes.json();
+    assert.strictEqual(readyRes.status, 503);
+    assert.strictEqual(ready.ok, false);
+    assert.strictEqual(ready.checks.localFirstMode, true);
+    assert.strictEqual(ready.checks.databaseConnected, false);
+    assert.strictEqual(ready.checks.googleDriveConnected, false);
+    assert.strictEqual(ready.checks.storageReady, false);
 
     // Media upload-url refuses Gana-owned permanent storage
     const uploadRes = await fetch(`${srv.baseUrl}/api/media/upload-url`, {
