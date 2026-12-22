@@ -209,12 +209,81 @@ test('canonical studio and admin routes serve their dedicated pages instead of t
   }
 });
 
-test('ready endpoint returns checks object', async () => {
+test('ready endpoint reports missing database, provider and central Drive readiness accurately', async () => {
   const { server } = await buildTestApp();
   try {
     const res = await request(server, { path: '/ready' });
-    assert.ok([200, 503].includes(res.status));
-    assert.ok(typeof res.body.checks === 'object');
+    assert.strictEqual(res.status, 503);
+    assert.strictEqual(res.body.ok, false);
+    assert.strictEqual(res.body.checks.authConfigured, true);
+    assert.strictEqual(res.body.checks.databaseConfigured, false);
+    assert.strictEqual(res.body.checks.databaseReachable, false);
+    assert.strictEqual(res.body.checks.providersReady, false);
+    assert.strictEqual(res.body.checks.centralGoogleDrive.ready, false);
+    assert.strictEqual(res.body.mode, 'local-first');
+  } finally {
+    await closeServer(server);
+  }
+});
+
+function makeProductionTestConfig() {
+  return loadAndValidateEnv({
+    APP_MODE: 'production',
+    NODE_ENV: 'production',
+    SUPABASE_URL: 'https://dkehutmpxhriswpfxnvv.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+    SUPABASE_SERVICE_ROLE_KEY: 'service_role_test_only',
+    DATABASE_URL: 'postgresql://test:test@127.0.0.1:5432/gana_test',
+    ALLOWED_FRONTEND_ORIGINS: 'http://localhost:5173',
+    GROQ_API_KEY: 'test-groq-key',
+    RAZORPAY_MODE: 'test'
+  }, { mode: 'production' });
+}
+
+test('production readiness fails closed when PostgreSQL is unreachable', async () => {
+  const db = {
+    isConfigured: true,
+    query: async () => ({ rows: [] }),
+    healthCheck: async () => ({ ok: false })
+  };
+  const providerRegistry = createProviderRegistry({ providers: { groqApiKey: 'test-groq-key' } });
+  const { server } = await buildTestApp({
+    config: makeProductionTestConfig(),
+    db,
+    providerRegistry
+  });
+  try {
+    const res = await request(server, { path: '/ready' });
+    assert.strictEqual(res.status, 503);
+    assert.strictEqual(res.body.checks.authConfigured, true);
+    assert.strictEqual(res.body.checks.databaseConfigured, true);
+    assert.strictEqual(res.body.checks.databaseReachable, false);
+    assert.strictEqual(res.body.checks.providersReady, true);
+  } finally {
+    await closeServer(server);
+  }
+});
+
+test('production readiness succeeds only when critical dependencies are reachable and configured', async () => {
+  const db = {
+    isConfigured: true,
+    query: async () => ({ rows: [] }),
+    healthCheck: async () => ({ ok: true })
+  };
+  const providerRegistry = createProviderRegistry({ providers: { groqApiKey: 'test-groq-key' } });
+  const { server } = await buildTestApp({
+    config: makeProductionTestConfig(),
+    db,
+    providerRegistry
+  });
+  try {
+    const res = await request(server, { path: '/ready' });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.ok, true);
+    assert.strictEqual(res.body.checks.authConfigured, true);
+    assert.strictEqual(res.body.checks.databaseConfigured, true);
+    assert.strictEqual(res.body.checks.databaseReachable, true);
+    assert.strictEqual(res.body.checks.providersReady, true);
   } finally {
     await closeServer(server);
   }
