@@ -1,12 +1,47 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { InMemoryJobQueue, PostgresJobQueue } = require('../../backend/src/queue/postgres-queue');
+const { InMemoryJobQueue, PostgresJobQueue, mapJobRow } = require('../../backend/src/queue/postgres-queue');
 const { assertJobTransition } = require('../../backend/src/queue/job-state-machine');
 const { BackgroundWorker } = require('../../backend/src/workers/worker');
 const { createJobHandlers } = require('../../backend/src/workers/job-processor');
 const { InMemoryEntitlementStore, EntitlementService } = require('../../backend/src/billing/entitlement-service');
 const { ConflictError, ForbiddenError } = require('../../backend/src/errors/app-errors');
+
+test('PostgreSQL queue rows are normalized to the camelCase worker contract', () => {
+  const raw = {
+    id: 'job-1',
+    user_id: 'user-1',
+    project_id: 'project-1',
+    job_type: 'transcription',
+    provider: 'groq',
+    status: 'processing',
+    priority: 10,
+    attempts: 2,
+    max_attempts: 3,
+    payload_json: { audioObjectKey: 'source/1.wav', durationSec: 60 },
+    result_json: null,
+    next_run_at: '2026-12-22T10:00:00.000Z',
+    lease_owner: 'worker-1',
+    locked_until: '2026-12-22T10:01:00.000Z',
+    heartbeat_at: '2026-12-22T10:00:10.000Z',
+    progress_pct: 35,
+    error_code: null,
+    error_message: null,
+    idempotency_key: 'idem-1',
+    created_at: '2026-12-22T09:59:00.000Z'
+  };
+  const mapped = mapJobRow(raw);
+  assert.equal(mapped.userId, 'user-1');
+  assert.equal(mapped.projectId, 'project-1');
+  assert.equal(mapped.jobType, 'transcription');
+  assert.equal(mapped.maxAttempts, 3);
+  assert.equal(mapped.attempts, 2);
+  assert.equal(mapped.payload.audioObjectKey, 'source/1.wav');
+  assert.equal(mapped.leaseOwner, 'worker-1');
+  assert.equal(mapped.progressPct, 35);
+  assert.equal(mapped.idempotencyKey, 'idem-1');
+});
 
 test('PostgresJobQueue uses FOR UPDATE SKIP LOCKED and state machine blocks illegal transitions', async () => {
   assert.throws(() => assertJobTransition('completed', 'processing'), ConflictError);
