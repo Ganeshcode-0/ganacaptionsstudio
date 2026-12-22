@@ -428,6 +428,9 @@ function createBackendApp(deps = {}) {
           const authUser = await authMiddleware.authenticateRequest(req);
           if (entitlementService?.store?.getUserPlan) {
             planCode = (await entitlementService.store.getUserPlan(authUser.id)) || 'free';
+          } else if (entitlementService?.store?.getEffectivePlan) {
+            const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
+            planCode = effectivePlan?.planCode || 'free';
           }
         }
 
