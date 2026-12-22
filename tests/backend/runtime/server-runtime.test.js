@@ -708,7 +708,7 @@ test('media upload-url from different user returns 403 or 404', async () => {
   }
 });
 
-test('transcription job enqueue returns 202 with job id', async () => {
+test('background transcription fails closed when local-first storage cannot serve worker media', async () => {
   const { server, makeJwt } = await buildTestApp();
   const uid = crypto.randomUUID();
   try {
@@ -722,10 +722,10 @@ test('transcription job enqueue returns 202 with job id', async () => {
     const jobRes = await request(server, {
       method: 'POST', path: '/api/transcription',
       headers: { Authorization: `Bearer ${makeJwt(uid)}` },
-      body: { projectId, provider: 'groq', language: 'te', assetId: crypto.randomUUID() }
+      body: { projectId, provider: 'auto', language: 'te', mediaAssetId: crypto.randomUUID() }
     });
-    assert.strictEqual(jobRes.status, 202);
-    assert.ok(jobRes.body.job?.id);
+    assert.strictEqual(jobRes.status, 503);
+    assert.strictEqual(jobRes.body.error.code, 'ASYNC_MEDIA_STORAGE_UNAVAILABLE');
   } finally {
     await closeServer(server);
   }
@@ -753,8 +753,8 @@ test('invalid provider name returns 400', async () => {
   }
 });
 
-test('job status polling returns job details', async () => {
-  const { server, makeJwt } = await buildTestApp();
+test('job status polling returns details for an owned queued job', async () => {
+  const { server, makeJwt, queue } = await buildTestApp();
   const uid = crypto.randomUUID();
   try {
     const proj = await request(server, {
@@ -762,14 +762,15 @@ test('job status polling returns job details', async () => {
       headers: { Authorization: `Bearer ${makeJwt(uid)}` },
       body: { title: 'Job Poll Test' }
     });
-    const projectId = proj.body.project.id;
-
-    const queued = await request(server, {
-      method: 'POST', path: '/api/transcription',
-      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
-      body: { projectId, provider: 'groq', language: 'en', assetId: crypto.randomUUID() }
+    const queued = await queue.enqueue({
+      userId: uid,
+      projectId: proj.body.project.id,
+      jobType: 'translation',
+      provider: 'gemini',
+      payload: { texts: ['hello'], targetLang: 'te' },
+      idempotencyKey: crypto.randomUUID()
     });
-    const jobId = queued.body.job.id;
+    const jobId = queued.job.id;
 
     const status = await request(server, {
       path: `/api/jobs/${jobId}`,
@@ -782,8 +783,8 @@ test('job status polling returns job details', async () => {
   }
 });
 
-test('job cancel returns success', async () => {
-  const { server, makeJwt } = await buildTestApp();
+test('job cancel returns success for an owned queued job', async () => {
+  const { server, makeJwt, queue } = await buildTestApp();
   const uid = crypto.randomUUID();
   try {
     const proj = await request(server, {
@@ -791,12 +792,15 @@ test('job cancel returns success', async () => {
       headers: { Authorization: `Bearer ${makeJwt(uid)}` },
       body: { title: 'Cancel Test' }
     });
-    const queued = await request(server, {
-      method: 'POST', path: '/api/transcription',
-      headers: { Authorization: `Bearer ${makeJwt(uid)}` },
-      body: { projectId: proj.body.project.id, provider: 'groq', language: 'en', assetId: crypto.randomUUID() }
+    const queued = await queue.enqueue({
+      userId: uid,
+      projectId: proj.body.project.id,
+      jobType: 'translation',
+      provider: 'gemini',
+      payload: { texts: ['hello'], targetLang: 'te' },
+      idempotencyKey: crypto.randomUUID()
     });
-    const jobId = queued.body.job.id;
+    const jobId = queued.job.id;
 
     const cancelled = await request(server, {
       method: 'POST', path: `/api/jobs/${jobId}/cancel`,
