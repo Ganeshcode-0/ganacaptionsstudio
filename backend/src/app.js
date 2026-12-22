@@ -717,9 +717,43 @@ function createBackendApp(deps = {}) {
 
       if (pathname === '/api/media/complete-upload' && method === 'POST') {
         const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+        if (!body.assetId) throw new ValidationError('assetId is required.');
         const asset = await projectRepo.getOwnedMediaAsset(user.id, body.assetId);
-        asset.status = 'verified';
-        return sendJson(res, 200, { success: true, asset });
+        if (!storage || typeof storage.headObject !== 'function') {
+          return sendJson(res, 503, {
+            success: false,
+            error: {
+              code: 'UPLOAD_VERIFICATION_UNAVAILABLE',
+              message: 'This server cannot verify uploaded cloud objects.'
+            }
+          });
+        }
+        let remoteObject;
+        try {
+          remoteObject = await storage.headObject({ bucket: asset.r2Bucket, key: asset.r2ObjectKey });
+        } catch (_) {
+          return sendJson(res, 400, {
+            success: false,
+            error: {
+              code: 'UPLOAD_OBJECT_NOT_FOUND',
+              message: 'The uploaded media object could not be verified in cloud storage.'
+            }
+          });
+        }
+        if (Number(remoteObject?.sizeBytes) !== Number(asset.sizeBytes)) {
+          return sendJson(res, 400, {
+            success: false,
+            error: {
+              code: 'UPLOAD_SIZE_MISMATCH',
+              message: 'The stored object size does not match the declared upload size.'
+            }
+          });
+        }
+        const updatedAsset = await projectRepo.updateMediaAssetStatus(user.id, body.assetId, 'verified', {
+          durationSec: body.durationSec,
+          checksumSha256: body.checksumSha256
+        });
+        return sendJson(res, 200, { success: true, asset: updatedAsset });
       }
 
       const mediaMatch = pathname.match(/^\/api\/media\/([^/]+)$/);
@@ -756,8 +790,11 @@ function createBackendApp(deps = {}) {
           throw new ValidationError('mediaAssetId is required for background transcription.');
         }
         const mediaAsset = await projectRepo.getOwnedMediaAsset(user.id, body.mediaAssetId);
-        if (mediaAsset.projectId !== body.projectId || mediaAsset.assetRole !== 'extracted_audio' || !mediaAsset.r2ObjectKey) {
-          throw new ValidationError('Background transcription requires an extracted_audio asset owned by this project.');
+        if (mediaAsset.projectId !== body.projectId ||
+            mediaAsset.assetRole !== 'extracted_audio' ||
+            mediaAsset.status !== 'verified' ||
+            !mediaAsset.r2ObjectKey) {
+          throw new ValidationError('Background transcription requires a verified extracted_audio asset owned by this project.');
         }
 
         const plan = await entitlementService.store.getEffectivePlan(user.id);
