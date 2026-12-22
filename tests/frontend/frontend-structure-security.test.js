@@ -93,6 +93,10 @@ test('current Studio V2 is Google-auth gated and Admin Drive status is never har
     'Studio V2 must tell users when a save is local-only');
   assert.ok(studio.includes('Local project save failed'),
     'Studio V2 must surface IndexedDB save failures');
+  assert.ok(studio.includes('Browser cannot guarantee local storage retention'),
+    'Studio V2 must warn when browser persistent storage is unavailable');
+  assert.ok(studio.includes('browser storage is not persistent'),
+    'Studio V2 must disclose when browser persistence permission was not granted');
 
   const admin = fs.readFileSync(path.join(rootDir, 'admin.html'), 'utf8');
   assert.ok(admin.includes('id="overviewDriveStorageBadge"'), 'Admin overview must expose the live Drive status badge');
