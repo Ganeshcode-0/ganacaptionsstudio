@@ -660,7 +660,8 @@ class CentralDriveService {
     };
     this.activeHashers.set(resolvedSessionId, {
       sha256: crypto.createHash('sha256'),
-      md5: crypto.createHash('md5')
+      md5: crypto.createHash('md5'),
+      hashedBytes: 0
     });
     await this._persistUploadSession(sessionRecord);
 
@@ -710,6 +711,12 @@ class CentralDriveService {
       const range = res.headers.get('Range') || res.headers.get('range') || null;
       const match = range && range.match(/^bytes=0-(\d+)$/i);
       sess.uploadedBytes = match ? Number(match[1]) + 1 : 0;
+      const hasher = this.activeHashers.get(uploadSessionId);
+      // A status poll can reveal bytes accepted after an ambiguous network
+      // failure. If the incremental digest didn't observe those bytes, discard it.
+      if (hasher && Number(hasher.hashedBytes || 0) !== sess.uploadedBytes) {
+        this.activeHashers.delete(uploadSessionId);
+      }
       await this._persistUploadSession(sess);
       return {
         uploadSessionId: sess.uploadSessionId,
@@ -785,6 +792,15 @@ class CentralDriveService {
       throw new ValidationError('Content-Range header is required for chunked uploads.');
     }
 
+    let hasher = this.activeHashers.get(uploadSessionId) || null;
+    // The digest is valid only when it covers exactly the server-confirmed
+    // prefix. If a previous request was ambiguously acknowledged, re-hash the
+    // completed Drive object rather than using a stale incremental digest.
+    if (hasher && Number(hasher.hashedBytes || 0) !== rangeStart) {
+      this.activeHashers.delete(uploadSessionId);
+      hasher = null;
+    }
+
     const res = await this.fetchImpl(sess.driveSessionUrl, {
       method: 'PUT',
       headers: {
@@ -793,21 +809,20 @@ class CentralDriveService {
       },
       body: chunkBuffer
     });
-    const hasher = this.activeHashers.get(uploadSessionId) || null;
     if (res.status === 308) {
       const range = res.headers.get('Range') || res.headers.get('range') || null;
       const match = range && range.match(/^bytes=0-(\d+)$/i);
       // No Range header means Drive has not confirmed any bytes.
       sess.uploadedBytes = match ? Number(match[1]) + 1 : 0;
       const acceptedFromChunk = Math.max(0, Math.min(chunkBuffer.length, sess.uploadedBytes - rangeStart));
-      if (hasher && sess.uploadedBytes < rangeStart) {
-        // Drive's confirmed offset moved backwards. The in-memory digest can no
-        // longer be trusted; completion will re-hash the final Drive object.
+      if (hasher && (sess.uploadedBytes < rangeStart || sess.uploadedBytes > rangeEnd + 1)) {
+        // Drive's confirmed offset is inconsistent with this request's range.
         this.activeHashers.delete(uploadSessionId);
       } else if (hasher && acceptedFromChunk > 0) {
         const accepted = chunkBuffer.subarray(0, acceptedFromChunk);
         hasher.sha256.update(accepted);
         hasher.md5.update(accepted);
+        hasher.hashedBytes = Number(hasher.hashedBytes || 0) + acceptedFromChunk;
       }
       await this._persistUploadSession(sess);
       return {
