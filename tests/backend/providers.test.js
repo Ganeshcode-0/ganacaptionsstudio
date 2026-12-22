@@ -465,14 +465,24 @@ test('Admin-selected automatic provider and fallback settings control Free routi
   assert.equal(groqWithoutFallback.primary.name, 'groq');
   assert.equal(groqWithoutFallback.fallback, null);
 
-  const proAlwaysUsesSarvam = reg.selectForPlan({
-    planCode: 'pro',
+  const creatorKeepsFreeProviderClass = reg.selectForPlan({
+    planCode: 'creator',
     requestedProvider: 'auto',
-    defaultProvider: 'deepgram',
-    fallbackEnabled: true
+    defaultProvider: 'groq',
+    fallbackEnabled: false
   });
-  assert.equal(proAlwaysUsesSarvam.primary.name, 'sarvam');
-  assert.equal(proAlwaysUsesSarvam.fallback, null);
+  assert.equal(creatorKeepsFreeProviderClass.primary.name, 'groq');
+
+  for (const planCode of ['pro', 'pro_creator', 'studio']) {
+    const proPlan = reg.selectForPlan({
+      planCode,
+      requestedProvider: 'auto',
+      defaultProvider: 'deepgram',
+      fallbackEnabled: true
+    });
+    assert.equal(proPlan.primary.name, 'sarvam', `${planCode} must use Sarvam`);
+    assert.equal(proPlan.fallback, null);
+  }
 });
 
 test('Plan-based routing: Free uses Groq primary -> Deepgram fallback, blocks Sarvam; Pro uses Sarvam Saaras v4 + Batch >30s', async () => {
