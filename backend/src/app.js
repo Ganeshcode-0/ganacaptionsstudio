@@ -269,15 +269,43 @@ function createBackendApp(deps = {}) {
       }
       if (pathname === '/ready' && method === 'GET') {
         const effectiveStorageMode = config?.storageMode || 'local-first';
+        const providerStatuses = providerRegistry?.listStatus?.() || {};
+        const hasConfiguredProvider = Object.values(providerStatuses).some((provider) => Boolean(provider?.configured));
+        const databaseConfigured = Boolean(config?.databaseUrl);
+        let databaseReachable = false;
+        if (databaseConfigured && typeof db?.healthCheck === 'function') {
+          const databaseHealth = await db.healthCheck().catch(() => ({ ok: false }));
+          databaseReachable = Boolean(databaseHealth?.ok);
+        }
+        const ownerDriveStatus = await ownerDriveOAuth.getStatus().catch(() => null);
+        const centralGoogleDrive = {
+          configured: Boolean(ownerDriveStatus?.configured),
+          connected: Boolean(ownerDriveStatus?.connected),
+          durable: Boolean(ownerDriveStatus?.durability?.durablePersistenceAvailable)
+        };
+        centralGoogleDrive.ready = centralGoogleDrive.configured &&
+          centralGoogleDrive.connected && centralGoogleDrive.durable;
+
         const readyChecks = {
-          authConfigured: Boolean(config?.supabase?.url || config?.supabase?.jwtSecret),
-          databaseConfigured: Boolean(config?.databaseUrl || projectRepo),
+          authConfigured: Boolean(config?.supabase?.url && config?.supabase?.publishableKey),
+          databaseConfigured,
+          databaseReachable,
           storageReady: effectiveStorageMode === 'local-first' || Boolean(storage),
           queueReady: Boolean(queue),
-          providersReady: Boolean(providerRegistry)
+          providersReady: hasConfiguredProvider,
+          centralGoogleDrive
         };
-        const isReady = readyChecks.storageReady && readyChecks.queueReady && readyChecks.providersReady;
-        return sendJson(res, isReady ? 200 : 503, { ok: isReady, checks: readyChecks, requestId });
+        const isProduction = config?.mode === 'production' || config?.nodeEnv === 'production';
+        const coreReady = readyChecks.storageReady && readyChecks.queueReady && readyChecks.providersReady;
+        const productionDependenciesReady = !isProduction ||
+          (readyChecks.authConfigured && readyChecks.databaseConfigured && readyChecks.databaseReachable);
+        const isReady = coreReady && productionDependenciesReady;
+        return sendJson(res, isReady ? 200 : 503, {
+          ok: isReady,
+          mode: effectiveStorageMode,
+          checks: readyChecks,
+          requestId
+        });
       }
 
       // Safe Public Config (NEVER includes service_role or private API keys)
