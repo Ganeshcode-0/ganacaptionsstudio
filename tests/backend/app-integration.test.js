@@ -62,6 +62,12 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
       if (!buf) return new Response('', { status: 404 });
       return new Response(buf, { status: 200 });
     }
+    if (init.method === 'HEAD') {
+      const buf = r2Objects.get(key);
+      return buf
+        ? new Response(null, { status: 200, headers: { 'content-length': String(buf.length) } })
+        : new Response(null, { status: 404 });
+    }
     return new Response('', { status: 200 });
   };
 
@@ -72,6 +78,17 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     if (url.includes(':generateContent')) {
       return new Response(JSON.stringify({
         candidates: [{ content: { parts: [{ text: JSON.stringify([{ start: 0, end: 1.0, text: 'hello world' }]) }] } }]
+      }), { status: 200 });
+    }
+    if (url.includes('/openai/v1/audio/transcriptions')) {
+      return new Response(JSON.stringify({
+        text: 'hello world',
+        duration: 1,
+        segments: [{ start: 0, end: 1, text: 'hello world' }],
+        words: [
+          { word: 'hello', start: 0, end: 0.45 },
+          { word: 'world', start: 0.5, end: 1 }
+        ]
       }), { status: 200 });
     }
     if (url.endsWith('/subscriptions')) {
@@ -96,7 +113,7 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
   });
   const projectRepo = new InMemoryProjectRepository();
   const queue = new InMemoryJobQueue();
-  const providerRegistry = createProviderRegistry({ providers: { geminiApiKey: 'g1' }, fetchImpl: mockFetch });
+  const providerRegistry = createProviderRegistry({ providers: { groqApiKey: 'g1' }, fetchImpl: mockFetch });
   const entStore = new InMemoryEntitlementStore({ planOverrides: { creator: { amountPaise: 79900, razorpayPlanId: 'p_c', isActive: true } } });
   const entitlementService = new EntitlementService(entStore);
   const planCatalog = createPlanCatalog({ creator: { amountPaise: 79900, razorpayPlanId: 'p_c', isActive: true } });
@@ -172,17 +189,33 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     });
     assert.equal(uploadInitRes.status, 201);
     const uploadInit = await uploadInitRes.json();
-    await storage.putObject(uploadInit.asset.r2ObjectKey, Buffer.from('RIFF....WAVE'));
+    const uploadedWav = Buffer.alloc(128);
+    uploadedWav.write('RIFF', 0, 'ascii');
+    uploadedWav.write('WAVE', 8, 'ascii');
+    await storage.putObject(uploadInit.asset.r2ObjectKey, uploadedWav);
+
+    const completeUpload = await fetch(`${baseUrl}/api/media/complete-upload`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenUser1}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ assetId: uploadInit.asset.id, durationSec: 1 })
+    });
+    assert.equal(completeUpload.status, 200);
+    const verifiedUpload = await completeUpload.json();
+    assert.equal(verifiedUpload.asset.status, 'verified');
 
     const txRes = await fetch(`${baseUrl}/api/transcription`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${tokenUser1}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectId: project.id, provider: 'gemini', language: 'te' })
+      body: JSON.stringify({
+        projectId: project.id,
+        mediaAssetId: uploadInit.asset.id,
+        provider: 'auto',
+        language: 'te'
+      })
     });
     assert.equal(txRes.status, 202);
     const txData = await txRes.json();
-    // Attach key into job payload for worker test run
-    queue.jobs.get(txData.job.id).payload.audioObjectKey = uploadInit.asset.r2ObjectKey;
+    assert.equal(txData.job.payload.audioObjectKey, uploadInit.asset.r2ObjectKey);
     await worker.runOnce();
     await worker.stop();
 
@@ -201,7 +234,7 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
       method: 'POST',
       headers: { Authorization: `Bearer ${tokenAdmin}` }
     });
-    assert.equal(adminReconcile.status, 200);
+    assert.equal(adminReconcile.status, 503, 'billing reconciliation remains disabled until durable persistence is implemented');
 
     // 6. Graceful shutdown signals 503 for new requests
     app.beginShutdown();
