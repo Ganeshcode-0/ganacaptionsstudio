@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 
 const { verifyJwtToken, createAuthMiddleware } = require('../../backend/src/middleware/authentication');
-const { requireRole, requireResourceOwnership } = require('../../backend/src/middleware/authorization');
+const { requireRole, requireResourceOwnership, isVerifiedOwnerAdmin } = require('../../backend/src/middleware/authorization');
 const { AuthService } = require('../../backend/src/services/auth-service');
 const { AuthenticationError, ForbiddenError } = require('../../backend/src/errors/app-errors');
 
@@ -43,6 +43,77 @@ test('Auth middleware verifies HS256 & RS256 JWTs, rejects expired/tampered toke
   const sig = crypto.sign('sha256', Buffer.from(`${rHeader}.${rPayload}`), privateKey).toString('base64url');
   const rsUser = verifyJwtToken(`${rHeader}.${rPayload}.${sig}`, { publicKey });
   assert.equal(rsUser.id, 'rsa-user');
+});
+
+test('Supabase owner verification uses the authoritative email_confirmed_at user field when JWT omits email_verified', async () => {
+  const secret = 'test-jwt-secret-key-for-owner-check';
+  const nowSec = Math.floor(Date.now() / 1000);
+  const token = signHs256Jwt({
+    sub: 'owner-user-id',
+    email: 'ganacaptionsstudio@gmail.com',
+    exp: nowSec + 300,
+    role: 'authenticated',
+    app_metadata: { provider: 'google' },
+    user_metadata: { role: 'admin', email_verified: true }
+  }, secret);
+  let userLookups = 0;
+  const auth = createAuthMiddleware({
+    jwtSecret: secret,
+    supabaseUrl: 'https://dkehutmpxhriswpfxnvv.supabase.co',
+    supabasePublishableKey: 'sb_publishable_test',
+    emailVerificationCacheTtlMs: 30_000,
+    fetchImpl: async (url, init) => {
+      userLookups += 1;
+      assert.match(url, /\/auth\/v1\/user$/);
+      assert.equal(init.headers.Authorization, `Bearer ${token}`);
+      return new Response(JSON.stringify({
+        id: 'owner-user-id',
+        email: 'ganacaptionsstudio@gmail.com',
+        email_confirmed_at: '2026-01-01T00:00:00.000Z',
+        app_metadata: { provider: 'google' },
+        user_metadata: { role: 'admin', email_verified: true }
+      }), { status: 200 });
+    }
+  });
+
+  const req = { headers: { authorization: `Bearer ${token}` } };
+  const user = await auth.authenticateRequest(req);
+  assert.equal(user.emailVerified, true);
+  assert.equal(user.email, 'ganacaptionsstudio@gmail.com');
+  assert.equal(user.role, 'user', 'User-editable metadata must never grant admin role');
+  assert.equal(isVerifiedOwnerAdmin(user), true);
+
+  // Cache prevents an extra GoTrue request during a short request burst.
+  const second = await auth.authenticateRequest({ headers: { authorization: `Bearer ${token}` } });
+  assert.equal(second.emailVerified, true);
+  assert.equal(isVerifiedOwnerAdmin(second), true);
+  assert.equal(userLookups, 1);
+});
+
+test('Supabase owner verification fails closed when the email is not confirmed', async () => {
+  const secret = 'test-jwt-secret-key-for-owner-check';
+  const nowSec = Math.floor(Date.now() / 1000);
+  const token = signHs256Jwt({
+    sub: 'owner-unconfirmed',
+    email: 'ganacaptionsstudio@gmail.com',
+    exp: nowSec + 300
+  }, secret);
+  const auth = createAuthMiddleware({
+    jwtSecret: secret,
+    supabaseUrl: 'https://dkehutmpxhriswpfxnvv.supabase.co',
+    supabasePublishableKey: 'sb_publishable_test',
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: 'owner-unconfirmed',
+      email: 'ganacaptionsstudio@gmail.com',
+      email_confirmed_at: null,
+      confirmed_at: '2026-01-01T00:00:00.000Z'
+    }), { status: 200 })
+  });
+
+  const user = await auth.authenticateRequest({ headers: { authorization: `Bearer ${token}` } });
+  assert.equal(user.emailVerified, false);
+  assert.equal(isVerifiedOwnerAdmin(user), false,
+    'A phone-only confirmed_at timestamp must not be treated as confirmed email');
 });
 
 test('AuthService integrates signup, login, and profile deletion via injectable fetch', async () => {
