@@ -2,4 +2,7 @@
 # Root (/) serves index.html (landing page + Google Sign-In).
 /studio   /studio-v2  302
 /projects /studio-v2  302
-/admin    /admin.html 200
+
+# Retire the unauthenticated legacy editor entry point.
+/legacy-studio.html  /  302
+/legacy-studio       /  302
