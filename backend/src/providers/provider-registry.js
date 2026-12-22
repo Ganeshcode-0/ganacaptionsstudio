@@ -61,7 +61,7 @@ function createProviderRegistry(options = {}) {
     const plan = String(planCode || 'free').toLowerCase();
     const req = String(requestedProvider || 'auto').toLowerCase();
     const preferred = String(defaultProvider || 'groq').toLowerCase();
-    const isPro = plan === 'pro' || plan === 'creator';
+    const isPro = ['pro', 'pro_creator', 'studio'].includes(plan);
 
     if (!isPro) {
       if (req !== 'auto' && req !== 'groq' && req !== 'deepgram') {
