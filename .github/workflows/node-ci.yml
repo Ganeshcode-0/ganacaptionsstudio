@@ -4,9 +4,13 @@ on:
   push:
     branches:
       - feat/gdrive-primary-and-admin-center
+      - deploy/render-docker-repair
+      - qa/predeployment-audit-20261222
   pull_request:
     branches:
       - feat/gdrive-primary-and-admin-center
+      - deploy/render-docker-repair
+      - qa/predeployment-audit-20261222
   workflow_dispatch:
 
 permissions:
