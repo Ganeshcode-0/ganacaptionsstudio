@@ -1,4 +1,6 @@
-# GANA CAPTIONS STUDIO — FRONTEND INTEGRATION MATRIX
+# Gana Captions Studio — Frontend Integration Matrix (Historical)
+
+> **Historical snapshot — not the current source of truth.** This document was written against an earlier `master` / pre-SaaS prototype and contains old implementation findings and endpoint status. It predates the current Studio V2 auth gate, central owner Google Drive OAuth and current Render backend. Do not apply its old TODOs or configuration values as current instructions. Use the current source files and the root README plus the updated deployment/configuration guides.
 
 Preserves existing browser `IndexedDB` + `localStorage` editor workflow (`js/db.js`, `js/store.js`, `js/editor.js`, `js/export.js`) while incrementally migrating capabilities to backend SaaS APIs across Batches A–M.
 
