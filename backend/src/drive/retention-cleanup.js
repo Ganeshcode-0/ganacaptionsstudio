@@ -47,6 +47,7 @@ class DriveRetentionService {
     this.customerUsedBytes = {}; // { [customerId]: bytes }
     this.reservations = {}; // { [reservationId]: { customerId, planCode, bytes, expiresAtMs } }
     this.deletionLedger = {}; // { [fileId]: { customerId, bytes, deletedAt } }
+    this.committedReservations = {}; // idempotency ledger for completed uploads
     this.inventoryReconciledAt = null;
     this.reservationTtlMs = options.reservationTtlMs || RESERVATION_TTL_MS;
     this.freeStorageLimitBytes = options.freeStorageLimitBytes || FREE_STORAGE_LIMIT_BYTES;
@@ -70,6 +71,7 @@ class DriveRetentionService {
     if (saved.customerUsedBytes && typeof saved.customerUsedBytes === 'object') this.customerUsedBytes = { ...saved.customerUsedBytes };
     if (saved.reservations && typeof saved.reservations === 'object') this.reservations = { ...saved.reservations };
     if (saved.deletionLedger && typeof saved.deletionLedger === 'object') this.deletionLedger = { ...saved.deletionLedger };
+    if (saved.committedReservations && typeof saved.committedReservations === 'object') this.committedReservations = { ...saved.committedReservations };
     if (saved.quotaInventoryReconciledAt) this.inventoryReconciledAt = saved.quotaInventoryReconciledAt;
   }
 
@@ -83,6 +85,7 @@ class DriveRetentionService {
       customerUsedBytes: this.customerUsedBytes,
       reservations: this.reservations,
       deletionLedger: this.deletionLedger,
+      committedReservations: this.committedReservations,
       quotaInventoryReconciledAt: this.inventoryReconciledAt
     });
   }
@@ -97,6 +100,7 @@ class DriveRetentionService {
         this.customerUsedBytes = saved.customerUsedBytes && typeof saved.customerUsedBytes === 'object' ? { ...saved.customerUsedBytes } : {};
         this.reservations = saved.reservations && typeof saved.reservations === 'object' ? { ...saved.reservations } : {};
         this.deletionLedger = saved.deletionLedger && typeof saved.deletionLedger === 'object' ? { ...saved.deletionLedger } : {};
+        this.committedReservations = saved.committedReservations && typeof saved.committedReservations === 'object' ? { ...saved.committedReservations } : {};
         this.inventoryReconciledAt = saved.quotaInventoryReconciledAt || this.inventoryReconciledAt;
         await fn();
         return {
@@ -108,6 +112,7 @@ class DriveRetentionService {
           customerUsedBytes: this.customerUsedBytes,
           reservations: this.reservations,
           deletionLedger: this.deletionLedger,
+          committedReservations: this.committedReservations,
           quotaInventoryReconciledAt: this.inventoryReconciledAt
         };
       });
@@ -196,18 +201,36 @@ class DriveRetentionService {
     return this._withLock(async () => {
       let result = { committed: false };
       await this._mutateAtomic(async () => {
+        if (this.committedReservations[reservationId]) {
+          result = { committed: true, alreadyCommitted: true, quota: this.getQuotaSummary() };
+          return;
+        }
         const rec = this.reservations[reservationId];
         if (!rec) return;
         const finalBytes = actualBytes !== null ? Number(actualBytes) : Number(rec.bytes || 0);
+        if (!Number.isFinite(finalBytes) || finalBytes < 0 || finalBytes > Number(rec.bytes || 0)) {
+          throw new QuotaExceededError('Uploaded size does not match its reserved storage capacity.', {
+            reservedBytes: Number(rec.bytes || 0),
+            actualBytes: finalBytes
+          });
+        }
         delete this.reservations[reservationId];
         this.appUsedBytes += finalBytes;
         this.customerUsedBytes[rec.customerId] = Number(this.customerUsedBytes[rec.customerId] || 0) + finalBytes;
+        this.committedReservations[reservationId] = {
+          customerId: rec.customerId,
+          bytes: finalBytes,
+          committedAt: new Date().toISOString()
+        };
+        // Bound this idempotency ledger; recent upload receipts remain retryable.
+        const entries = Object.entries(this.committedReservations)
+          .sort((a, b) => String(b[1]?.committedAt || '').localeCompare(String(a[1]?.committedAt || '')));
+        this.committedReservations = Object.fromEntries(entries.slice(0, 10000));
         result = { committed: true, quota: this.getQuotaSummary() };
       });
       return result;
     });
   }
-
   async releaseReservation(reservationId) {
     return this._withLock(async () => {
       let result = { released: false };
