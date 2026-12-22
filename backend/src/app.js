@@ -9,16 +9,18 @@ const crypto = require('crypto');
 const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
+const { Readable } = require('stream');
 const { attachRequestId } = require('./middleware/request-id');
 const { createRateLimiter } = require('./middleware/rate-limit');
 const { readRawBody, readJsonBody } = require('./middleware/validation');
 const { sendJsonError } = require('./middleware/error-handler');
 const { createAuthMiddleware } = require('./middleware/authentication');
-const { requireRole, requireOwnerAdmin, isVerifiedOwnerAdmin } = require('./middleware/authorization');
+const { requireRole, requireOwnerAdmin, requireVerifiedOwnerOnly, isVerifiedOwnerAdmin } = require('./middleware/authorization');
 const { AdminService } = require('./admin/admin-service');
 const { OwnerTokenVault } = require('./drive/owner-token-vault');
 const { OwnerDriveOAuth } = require('./drive/owner-oauth');
 const { CentralDriveService } = require('./drive/central-drive-service');
+const { DriveStateStore } = require('./drive/drive-state-store');
 const { DriveChangesSync } = require('./drive/drive-changes-sync');
 const { DriveRetentionService } = require('./drive/retention-cleanup');
 const { createLogger } = require('./utils/logger');
@@ -86,13 +88,19 @@ function createBackendApp(deps = {}) {
     ownerOAuth: ownerDriveOAuth,
     fetchImpl: deps.fetchImpl
   });
+  const driveStateStore = deps.driveStateStore || new DriveStateStore({
+    storePath: config?.ownerDrive?.tokenStorePath ? `${config.ownerDrive.tokenStorePath}.state.json` : '',
+    db: deps.db || null
+  });
   const driveChangesSync = deps.driveChangesSync || new DriveChangesSync({
     driveService: centralDriveService,
+    stateStore: driveStateStore,
     webhookToken: config?.ownerDrive?.webhookToken || ''
   });
   const driveRetentionService = deps.driveRetentionService || new DriveRetentionService({
     driveService: centralDriveService,
     adminService,
+    stateStore: driveStateStore,
     schedulerConfigured: process.env.RETENTION_SCHEDULER_CONFIGURED === 'true'
   });
   const roughCutService = deps.roughCutService || new RoughCutStudioService({
@@ -1039,14 +1047,25 @@ function createBackendApp(deps = {}) {
       if (driveStreamMatch && method === 'GET') {
         const fileId = decodeURIComponent(driveStreamMatch[2]);
         const { meta, streamRes } = await centralDriveService.verifyAndStreamOwnedFile(user.id, fileId, req.headers.range || null);
-        const buf = Buffer.from(await streamRes.arrayBuffer());
-        res.writeHead(streamRes.status || 200, {
-          'Content-Type': meta.mimeType || 'application/octet-stream',
-          'Content-Length': buf.length,
+        const outHeaders = {
+          'Content-Type': streamRes.headers?.get?.('content-type') || meta.mimeType || 'application/octet-stream',
           'Content-Disposition': `inline; filename="${String(meta.name || 'asset').replace(/[^a-zA-Z0-9._-]/g, '_')}"`,
+          'Accept-Ranges': 'bytes',
           'Cache-Control': 'private, no-store',
           'X-Content-Type-Options': 'nosniff'
-        });
+        };
+        const contentLen = streamRes.headers?.get?.('content-length') || meta.size;
+        if (contentLen) outHeaders['Content-Length'] = String(contentLen);
+        const contentRange = streamRes.headers?.get?.('content-range');
+        if (contentRange) outHeaders['Content-Range'] = contentRange;
+
+        res.writeHead(streamRes.status || 200, outHeaders);
+        if (streamRes.body && typeof Readable.fromWeb === 'function') {
+          const nodeStream = Readable.fromWeb(streamRes.body);
+          nodeStream.on('error', () => { if (!res.writableEnded) res.end(); });
+          return nodeStream.pipe(res);
+        }
+        const buf = Buffer.from(await streamRes.arrayBuffer());
         return res.end(buf);
       }
       const driveProjectMatch = pathname.match(/^\/api\/drive\/projects\/([^/]+)$/);
@@ -1067,8 +1086,16 @@ function createBackendApp(deps = {}) {
           return sendJson(res, 200, { success: true, connected: false, updates: [] });
         }
         await driveChangesSync.pollChanges().catch(() => null);
+        await driveChangesSync._hydrateFromStore?.();
         const updates = driveChangesSync.getCustomerUpdates(user.id);
         return sendJson(res, 200, { success: true, connected: true, updates });
+      }
+      if (pathname === '/api/drive/sync/ack' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 8 * 1024 });
+        if (body.projectId) {
+          await driveChangesSync.acknowledgeCustomerUpdate(user.id, String(body.projectId));
+        }
+        return sendJson(res, 200, { success: true });
       }
 
       // ─── Private Admin Control Center Routes (strictly 403 for non-admin) ─
@@ -1149,6 +1176,9 @@ function createBackendApp(deps = {}) {
         }
 
         // ─── Owner-Only Central Google Drive Admin Routes ──────────────────
+        if (pathname.startsWith('/api/admin/google-drive/')) {
+          requireVerifiedOwnerOnly(req);
+        }
         if (pathname === '/api/admin/google-drive/connect' && method === 'GET') {
           const started = ownerDriveOAuth.startAuthorization({ ownerUser: user, forceConsent: true });
           if (urlObj.searchParams.get('redirect') === '1') {
@@ -1174,6 +1204,7 @@ function createBackendApp(deps = {}) {
             quota = await centralDriveService.getStorageQuota().catch((err) => ({ error: err.message }));
             rootFolderId = await centralDriveService.ensureRootFolder().catch(() => null);
           }
+          await driveChangesSync._hydrateFromStore?.();
           return sendJson(res, 200, {
             success: true,
             googleDrive: {
@@ -1182,16 +1213,16 @@ function createBackendApp(deps = {}) {
               lastSyncAt: centralDriveService.lastSyncAt,
               quota,
               changesSync: driveChangesSync.getStatus(),
-              retention: driveRetentionService.getPolicy()
+              retention: await driveRetentionService.getPolicy()
             }
           });
         }
         if (pathname === '/api/admin/google-drive/retention' && method === 'GET') {
-          return sendJson(res, 200, { success: true, policy: driveRetentionService.getPolicy() });
+          return sendJson(res, 200, { success: true, policy: await driveRetentionService.getPolicy() });
         }
         if (pathname === '/api/admin/google-drive/retention' && method === 'PATCH') {
           const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
-          const policy = driveRetentionService.updatePolicy(user, body);
+          const policy = await driveRetentionService.updatePolicy(user, body);
           return sendJson(res, 200, { success: true, policy });
         }
         if (pathname === '/api/admin/google-drive/retention/run' && method === 'POST') {
@@ -1200,7 +1231,7 @@ function createBackendApp(deps = {}) {
           return sendJson(res, 200, { success: true, result });
         }
         if (pathname === '/api/admin/google-drive/retention/history' && method === 'GET') {
-          return sendJson(res, 200, { success: true, history: driveRetentionService.getHistory() });
+          return sendJson(res, 200, { success: true, history: await driveRetentionService.getHistory() });
         }
         if (pathname === '/api/admin/google-drive/changes/watch' && method === 'POST') {
           const channel = await driveChangesSync.registerWatchChannel();

@@ -11,8 +11,6 @@
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/idb-project-store.js"></script>
-  <script src="js/gdrive-byos.js"></script>
-  <script src="js/studio-drive-sync.js"></script>
   <script src="js/transliteration.js"></script>
   <script src="js/animation-engine.js"></script>
   <script src="js/font-library.js"></script>
@@ -3527,15 +3525,41 @@ app.endUndoGroup();`;
         }
         updateHomeAuthUI();
         if (window.ganaIdbSync) {
-          await window.ganaIdbSync.requestPersistentStorage().catch(() => {});
+          const storageInfo = await window.ganaIdbSync.requestPersistentStorage().catch(() => ({ persisted: false }));
+          if (storageInfo && storageInfo.supported && !storageInfo.persisted) {
+            updateDriveBadge('local_saved', 'Saved on this device (browser may evict cache if disk is full)');
+          }
           const localSaved = await window.ganaIdbSync.idb.listProjects().catch(() => []);
           for (const lp of localSaved) {
             if (!state.projects.some(p => p.id === lp.id)) state.projects.unshift(lp);
           }
           renderDraftsGrid();
           window.ganaIdbSync.replayPendingOutbox().catch(() => {});
+          const applyExternalReconciliation = (items) => {
+            for (const item of items) {
+              const idx = state.projects.findIndex(p => p.id === item.projectId);
+              if (item.action === 'accepted_drive') {
+                if (idx >= 0) state.projects[idx] = { ...state.projects[idx], ...item.project };
+                else state.projects.unshift(item.project);
+                if (state.activeProjectId === item.projectId) {
+                  renderAll();
+                  showToast('Project updated from Gana Cloud Drive');
+                }
+              } else if (item.action === 'conflict_preserved') {
+                showToast('Sync conflict detected — both local and Drive versions preserved.');
+              }
+            }
+            renderDraftsGrid();
+          };
+          window.ganaIdbSync.pollAndReconcileExternalChanges(applyExternalReconciliation).catch(() => {});
+          setInterval(() => {
+            if (document.visibilityState === 'visible') {
+              window.ganaIdbSync.pollAndReconcileExternalChanges(applyExternalReconciliation).catch(() => {});
+            }
+          }, 60000);
           window.addEventListener('online', () => {
             window.ganaIdbSync.replayPendingOutbox().catch(() => {});
+            window.ganaIdbSync.pollAndReconcileExternalChanges(applyExternalReconciliation).catch(() => {});
           });
           document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'hidden') {

@@ -17,6 +17,7 @@ const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 class DriveChangesSync {
   constructor(options = {}) {
     this.driveService = options.driveService;
+    this.stateStore = options.stateStore || null;
     this.webhookToken = options.webhookToken || '';
     this.webhookUrl = options.webhookUrl || 'https://ganacaptionsstudio.onrender.com/api/webhooks/google-drive/changes';
     this.pageToken = options.initialPageToken || null;
@@ -27,10 +28,39 @@ class DriveChangesSync {
     this.lastError = null;
   }
 
+  async _hydrateFromStore() {
+    if (!this.stateStore) return;
+    const saved = await this.stateStore.load();
+    if (!this.pageToken && saved.changesPageToken) this.pageToken = saved.changesPageToken;
+    if (!this.channel && saved.watchChannel) this.channel = saved.watchChannel;
+    if (this.pendingExternalUpdates.size === 0 && saved.pendingExternalUpdates) {
+      for (const [cid, projs] of Object.entries(saved.pendingExternalUpdates)) {
+        const m = new Map();
+        for (const [pid, upd] of Object.entries(projs || {})) m.set(pid, upd);
+        if (m.size > 0) this.pendingExternalUpdates.set(cid, m);
+      }
+    }
+  }
+
+  async _persistToStore() {
+    if (!this.stateStore) return;
+    const pendingObj = {};
+    for (const [cid, m] of this.pendingExternalUpdates.entries()) {
+      pendingObj[cid] = Object.fromEntries(m.entries());
+    }
+    await this.stateStore.save({
+      changesPageToken: this.pageToken,
+      watchChannel: this.channel,
+      pendingExternalUpdates: pendingObj
+    });
+  }
+
   async ensureStartPageToken() {
+    await this._hydrateFromStore();
     if (this.pageToken) return this.pageToken;
     const res = await this.driveService._driveJson(`${DRIVE_API}/changes/startPageToken`);
     this.pageToken = res?.startPageToken || '1';
+    await this._persistToStore();
     return this.pageToken;
   }
 
@@ -60,6 +90,7 @@ class DriveChangesSync {
       resourceId: res?.resourceId || null,
       expirationMs: Number(res?.expiration || expiration)
     };
+    await this._persistToStore();
     return this.channel;
   }
 
@@ -145,15 +176,23 @@ class DriveChangesSync {
 
           const cid = ch.file?.appProperties?.customerId;
           const pid = ch.file?.appProperties?.projectId;
+          const role = ch.file?.appProperties?.assetRole || '';
+          const removed = Boolean(ch.removed || ch.file?.trashed);
           if (cid && pid) {
+            let fetchedManifest = null;
+            if (!removed && (ch.file?.name === 'project.json' || role === 'manifest') && typeof this.driveService.getOwnedProject === 'function') {
+              const loaded = await this.driveService.getOwnedProject(cid, pid).catch(() => null);
+              fetchedManifest = loaded?.manifest || null;
+            }
             if (!this.pendingExternalUpdates.has(cid)) {
               this.pendingExternalUpdates.set(cid, new Map());
             }
             this.pendingExternalUpdates.get(cid).set(pid, {
               fileId: ch.fileId,
               name: ch.file?.name || null,
-              removed: Boolean(ch.removed || ch.file?.trashed),
-              modifiedTime: ch.file?.modifiedTime || ch.time || new Date().toISOString()
+              removed,
+              modifiedTime: ch.file?.modifiedTime || ch.time || new Date().toISOString(),
+              manifest: fetchedManifest
             });
           }
           collected.push(ch);
@@ -167,10 +206,14 @@ class DriveChangesSync {
         }
       }
 
-      // Persist nextPageToken ONLY after processing succeeds
+      // Persist nextPageToken & pending updates ONLY after processing succeeds
       this.pageToken = nextToken;
       this.lastCheckedAt = new Date().toISOString();
       this.lastError = null;
+      await this._persistToStore();
+      if (this.webhookToken) {
+        await this.renewWatchChannelIfNeeded().catch(() => {});
+      }
       return { processedCount: collected.length, pageToken: this.pageToken, changes: collected };
     } catch (err) {
       this.lastError = err.message;
@@ -184,8 +227,10 @@ class DriveChangesSync {
     return Array.from(map.entries()).map(([projectId, info]) => ({ projectId, ...info }));
   }
 
-  acknowledgeCustomerUpdate(customerId, projectId) {
+  async acknowledgeCustomerUpdate(customerId, projectId) {
+    await this._hydrateFromStore();
     this.pendingExternalUpdates.get(customerId)?.delete(projectId);
+    await this._persistToStore();
   }
 
   getStatus() {

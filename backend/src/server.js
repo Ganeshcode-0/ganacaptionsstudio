@@ -224,6 +224,7 @@ const roughCutService = new RoughCutStudioService({ projectRepo, mediaTools, sto
 
 const { handleRequest, beginShutdown } = createBackendApp({
   config,
+  db,
   logger,
   rateLimiter,
   authMiddleware,

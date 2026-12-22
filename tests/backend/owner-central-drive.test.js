@@ -8,8 +8,10 @@ const http = require('node:http');
 const { OwnerTokenVault } = require('../../backend/src/drive/owner-token-vault');
 const { OwnerDriveOAuth } = require('../../backend/src/drive/owner-oauth');
 const { CentralDriveService } = require('../../backend/src/drive/central-drive-service');
+const { DriveStateStore } = require('../../backend/src/drive/drive-state-store');
 const { DriveChangesSync } = require('../../backend/src/drive/drive-changes-sync');
 const { DriveRetentionService } = require('../../backend/src/drive/retention-cleanup');
+const { requireVerifiedOwnerOnly } = require('../../backend/src/middleware/authorization');
 const { createBackendApp } = require('../../backend/src/app');
 const { CentralDriveSyncClient, LocalProjectIdb } = require('../../js/idb-project-store');
 
@@ -161,7 +163,7 @@ test('CentralDriveService + HTTP API: customer isolation, manifest-only save, re
       if (String(init.headers?.['Content-Range'] || '').startsWith('bytes 0-1/')) {
         return new Response('', { status: 308, headers: { Range: 'bytes=0-1' } });
       }
-      const rec = { id, ...meta, mimeType: 'video/mp4', size: '4', content: 'VIDEO_BYTES', trashed: false, createdTime: '2026-01-01T00:00:00.000Z' };
+      const rec = { id, ...meta, mimeType: 'video/mp4', size: '11', content: 'VIDEO_BYTES', trashed: false, createdTime: '2026-01-01T00:00:00.000Z' };
       driveFiles.delete(`pending_${id}`);
       driveFiles.set(id, rec);
       return new Response(JSON.stringify({ id, name: rec.name, size: '4' }), { status: 200 });
@@ -372,4 +374,71 @@ test('CentralDriveSyncClient: IndexedDB immediate save, offline outbox preservat
   assert.equal(replay.replayed, 1);
   assert.equal(replay.remaining, 0);
   assert.equal(syncedPayloads[0].manifest.captions[0].text, 'edit 1');
+});
+
+test('Critical fixes: strict owner-only auth, IDB in-flight race protection, DriveStateStore persistence & no customer Drive BYOS', async () => {
+  // 1. General admin (non-owner) must be rejected by requireVerifiedOwnerOnly
+  assert.throws(() => requireVerifiedOwnerOnly({ user: { id: 'adm1', email: 'other-admin@example.com', emailVerified: true, role: 'admin' } }));
+  assert.doesNotThrow(() => requireVerifiedOwnerOnly({ user: { id: 'own1', email: 'ganacaptionsstudio@gmail.com', emailVerified: true, role: 'user' } }));
+
+  // 2. IDB in-flight race protection: rev 2 created while rev 1 is uploading must NOT be overwritten
+  const idb = new LocalProjectIdb();
+  let resolveUpload1;
+  let signalUpload1Started;
+  const upload1Started = new Promise((r) => { signalUpload1Started = r; });
+  let uploadCalls = 0;
+  const client = new CentralDriveSyncClient({
+    idb,
+    apiBaseUrl: 'http://127.0.0.1:9999',
+    getToken: () => 'jwt-race',
+    isOnlineFn: () => true,
+    debounceMs: 60_000,
+    fetchImpl: async (url, init) => {
+      uploadCalls += 1;
+      if (uploadCalls === 1) {
+        return await new Promise((resolve) => {
+          resolveUpload1 = () => resolve(new Response(JSON.stringify({ success: true, manifestFileId: 'm1', manifest: { saveSequence: 1 } }), { status: 200 }));
+          signalUpload1Started();
+        });
+      }
+      return new Response(JSON.stringify({ success: true, manifestFileId: 'm2', manifest: { saveSequence: 2 } }), { status: 200 });
+    }
+  });
+
+  await client.saveEditLocallyAndQueue({ id: 'p_race', name: 'Rev 1', captions: [{ text: 'v1' }] });
+  const flush1Promise = client.flushProject('p_race');
+  await upload1Started;
+  // While rev 1 is in flight, user creates rev 2 locally
+  await client.saveEditLocallyAndQueue({ id: 'p_race', name: 'Rev 2', captions: [{ text: 'v2' }] });
+  resolveUpload1();
+  const flush1Res = await flush1Promise;
+  assert.equal(flush1Res.supersededByNewerLocalEdit, true);
+
+  const afterFlush1 = await idb.getProject('p_race');
+  assert.equal(afterFlush1.name, 'Rev 2');
+  assert.equal(afterFlush1.captions[0].text, 'v2');
+  assert.equal(afterFlush1.pendingCloudSync, true);
+  assert.equal((await idb.listOutbox()).length, 1);
+
+  // 3. DriveStateStore persists Changes cursor & Retention policy across backend restarts
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gana-state-'));
+  const statePath = path.join(tmpDir, 'drive-state.json');
+  const store1 = new DriveStateStore({ storePath: statePath });
+  const ret1 = new DriveRetentionService({ driveService: {}, stateStore: store1 });
+  await ret1.updatePolicy({ id: 'own1', email: 'ganacaptionsstudio@gmail.com' }, { freeRetentionDays: 14, proRetentionDays: 120 });
+
+  const store2 = new DriveStateStore({ storePath: statePath });
+  const ret2 = new DriveRetentionService({ driveService: {}, stateStore: store2 });
+  const loadedPolicy = await ret2.getPolicy();
+  assert.equal(loadedPolicy.freeRetentionDays, 14);
+  assert.equal(loadedPolicy.proRetentionDays, 120);
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+
+  // 4. Customer UI must not load gdrive-byos.js or requestDriveScope: true
+  const repoRoot = path.resolve(__dirname, '../..');
+  const studioHtml = fs.readFileSync(path.join(repoRoot, 'studio-v2.html'), 'utf8');
+  const cloudUi = fs.readFileSync(path.join(repoRoot, 'js/cloud-ui.js'), 'utf8');
+  assert.equal(studioHtml.includes('js/gdrive-byos.js'), false);
+  assert.equal(studioHtml.includes('js/studio-drive-sync.js'), false);
+  assert.equal(cloudUi.includes('requestDriveScope: true'), false);
 });

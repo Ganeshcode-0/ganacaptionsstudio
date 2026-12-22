@@ -26,6 +26,7 @@ class DriveRetentionService {
   constructor(options = {}) {
     this.driveService = options.driveService;
     this.adminService = options.adminService || null;
+    this.stateStore = options.stateStore || null;
     this.policy = { ...DEFAULT_RETENTION_POLICY, ...(options.policy || {}) };
     this.lastRunAt = null;
     this.nextRunAt = null;
@@ -33,7 +34,25 @@ class DriveRetentionService {
     this.schedulerConfigured = Boolean(options.schedulerConfigured);
   }
 
-  getPolicy() {
+  async _hydrate() {
+    if (!this.stateStore) return;
+    const saved = await this.stateStore.load();
+    if (saved.retentionPolicy) this.policy = { ...DEFAULT_RETENTION_POLICY, ...saved.retentionPolicy };
+    if (Array.isArray(saved.retentionHistory)) this.history = saved.retentionHistory;
+    if (saved.lastCleanupRunAt) this.lastRunAt = saved.lastCleanupRunAt;
+  }
+
+  async _persist() {
+    if (!this.stateStore) return;
+    await this.stateStore.save({
+      retentionPolicy: this.policy,
+      retentionHistory: this.history,
+      lastCleanupRunAt: this.lastRunAt
+    });
+  }
+
+  async getPolicy() {
+    await this._hydrate();
     return {
       ...this.policy,
       coveredRoles: [...this.policy.coveredRoles],
@@ -46,7 +65,8 @@ class DriveRetentionService {
     };
   }
 
-  updatePolicy(actor, patch = {}) {
+  async updatePolicy(actor, patch = {}) {
+    await this._hydrate();
     const next = { ...this.policy };
     if (patch.enabled !== undefined) next.enabled = Boolean(patch.enabled);
     if (patch.freeRetentionDays !== undefined) {
@@ -63,6 +83,7 @@ class DriveRetentionService {
       next.coveredRoles = patch.coveredRoles.map(r => String(r).trim()).filter(Boolean);
     }
     this.policy = next;
+    await this._persist();
     this.adminService?.recordAudit?.({
       actor,
       action: 'drive_retention_policy.updated',
@@ -175,6 +196,7 @@ class DriveRetentionService {
       this.lastRunAt = summary.runAt;
       this.history.unshift(summary);
       if (this.history.length > 50) this.history.length = 50;
+      await this._persist();
       await this.adminService?.recordAudit?.({
         actor,
         action: 'drive_retention.cleanup_run',
@@ -186,7 +208,8 @@ class DriveRetentionService {
     return summary;
   }
 
-  getHistory() {
+  async getHistory() {
+    await this._hydrate();
     return [...this.history];
   }
 }

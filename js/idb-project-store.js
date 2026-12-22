@@ -132,6 +132,31 @@
         return store.delete(projectId);
       });
     }
+
+    /**
+     * Atomically writes project snapshot + outbox entry in a single IndexedDB transaction.
+     */
+    async saveProjectAndOutboxAtomic(project, outboxEntry) {
+      const clean = { ...project };
+      delete clean.videoBlob;
+      delete clean.audioBlob;
+      delete clean.videoFile;
+      delete clean.audioFile;
+      await this.readyPromise;
+      if (!this.db) {
+        this.memFallback.projects.set(clean.id, clean);
+        this.memFallback.outbox.set(outboxEntry.projectId, outboxEntry);
+        return true;
+      }
+      return new Promise((resolve, reject) => {
+        const tx = this.db.transaction(['projects', 'outbox'], 'readwrite');
+        tx.objectStore('projects').put(clean);
+        tx.objectStore('outbox').put(outboxEntry);
+        tx.oncomplete = () => resolve(true);
+        tx.onabort = () => reject(tx.error || new Error('Atomic IDB transaction aborted'));
+        tx.onerror = () => reject(tx.error || new Error('Atomic IDB transaction failed'));
+      });
+    }
   }
 
   class CentralDriveSyncClient {
@@ -221,8 +246,7 @@
       };
 
       try {
-        await this.idb.putProject(snapshot);
-        await this.idb.enqueueOutbox({
+        await this.idb.saveProjectAndOutboxAtomic(snapshot, {
           projectId: snapshot.id,
           saveSequence: nextSeq,
           queuedAt: Date.now(),
@@ -291,20 +315,31 @@
             expectedSequence: payload.cloudSequence || payload.saveSequence || 0
           })
         });
-        const synced = {
-          ...payload,
-          pendingCloudSync: false,
+        const cloudMeta = {
           cloudSequence: res?.manifest?.saveSequence || payload.saveSequence,
           driveFolderId: res?.driveFolderId || payload.driveFolderId,
           manifestFileId: res?.manifestFileId || payload.manifestFileId,
           lastSyncedAt: res?.driveModifiedTime || new Date().toISOString()
         };
-        await this.idb.putProject(synced);
-        // Only remove from outbox if no newer local edit happened while in flight
+
+        // Race-safe check BEFORE writing to IndexedDB:
+        // Never overwrite a newer local revision created while the upload was in flight!
         const currentLocal = await this.idb.getProject(projectId);
-        if (!currentLocal || (currentLocal.saveSequence || 0) <= (payload.saveSequence || 0)) {
-          await this.idb.removeOutbox(projectId);
+        if (currentLocal && Number(currentLocal.saveSequence || 0) > Number(payload.saveSequence || 0)) {
+          const preserved = { ...currentLocal, ...cloudMeta, pendingCloudSync: true };
+          await this.idb.putProject(preserved);
+          this._scheduleBatchSync(projectId);
+          this._emit('local_saved', 'Saved on this device', 'Newer edit queued for Drive sync…', projectId);
+          return { flushed: true, supersededByNewerLocalEdit: true, synced: preserved };
         }
+
+        const synced = {
+          ...(currentLocal || payload),
+          ...cloudMeta,
+          pendingCloudSync: false
+        };
+        await this.idb.putProject(synced);
+        await this.idb.removeOutbox(projectId);
         this._emit('synced', 'Saved to Drive', `Synced at ${new Date().toLocaleTimeString()}`, projectId);
         return { flushed: true, synced };
       } catch (err) {
@@ -337,6 +372,56 @@
       }
       const remaining = (await this.idb.listOutbox()).length;
       return { replayed, remaining };
+    }
+
+    /**
+     * Polls /api/drive/sync/poll for external Drive edits and reconciles them
+     * safely into IndexedDB without overwriting unsynced local edits.
+     */
+    async pollAndReconcileExternalChanges(onReconciled = null) {
+      if (!this.isOnlineFn() || !this.getToken()) return { updates: [] };
+      const res = await this._apiJson('/api/drive/sync/poll', { method: 'GET' });
+      const updates = Array.isArray(res?.updates) ? res.updates : [];
+      const reconciled = [];
+
+      for (const upd of updates) {
+        if (!upd.projectId || !upd.manifest) continue;
+        const localProj = await this.idb.getProject(upd.projectId);
+        const driveManifest = upd.manifest;
+        const localSeq = Number(localProj?.saveSequence || 0);
+        const driveSeq = Number(driveManifest.saveSequence || 0);
+
+        if (localProj?.pendingCloudSync && driveSeq > localSeq) {
+          const conflictProj = {
+            ...localProj,
+            hasConflict: true,
+            conflictServerManifest: driveManifest,
+            conflictDetectedAt: new Date().toISOString()
+          };
+          await this.idb.putProject(conflictProj);
+          reconciled.push({ projectId: upd.projectId, action: 'conflict_preserved', project: conflictProj });
+          this._emit('conflict', 'Sync conflict detected', 'External Drive edit conflicts with local unsynced changes.', upd.projectId);
+        } else if (!localProj || (!localProj.pendingCloudSync && driveSeq >= localSeq)) {
+          const merged = {
+            ...driveManifest,
+            pendingCloudSync: false,
+            cloudSequence: driveSeq,
+            syncStatus: 'synced'
+          };
+          await this.idb.putProject(merged);
+          reconciled.push({ projectId: upd.projectId, action: 'accepted_drive', project: merged });
+        }
+
+        await this._apiJson('/api/drive/sync/ack', {
+          method: 'POST',
+          body: JSON.stringify({ projectId: upd.projectId })
+        }).catch(() => {});
+      }
+
+      if (typeof onReconciled === 'function' && reconciled.length > 0) {
+        try { onReconciled(reconciled); } catch (_) {}
+      }
+      return { updates, reconciled };
     }
 
     async uploadAssetToCentralDrive(projectId, file, { role = 'source', onProgress = null, chunkSize = 4 * 1024 * 1024 } = {}) {
