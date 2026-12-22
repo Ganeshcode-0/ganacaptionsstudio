@@ -7,6 +7,44 @@ const crypto = require('crypto');
 const { ConflictError, ForbiddenError, NotFoundError } = require('../errors/app-errors');
 const { assertJobTransition, computeRetryDelayMs } = require('./job-state-machine');
 
+function parseJsonField(value, fallback = {}) {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value !== 'string') return value;
+  try { return JSON.parse(value); } catch (_) { return fallback; }
+}
+
+function mapJobRow(row, table = 'ai_jobs') {
+  if (!row) return null;
+  const payload = table === 'export_jobs'
+    ? parseJsonField(row.export_settings_json, {})
+    : parseJsonField(row.payload_json, {});
+  const result = parseJsonField(row.result_json, null);
+  return {
+    ...row,
+    id: row.id,
+    userId: row.user_id ?? row.userId,
+    projectId: row.project_id ?? row.projectId,
+    jobType: row.job_type || (table === 'export_jobs' ? 'export' : row.jobType),
+    provider: row.provider ?? null,
+    status: row.status,
+    priority: row.priority,
+    attempts: Number(row.attempts || 0),
+    maxAttempts: Number(row.max_attempts ?? row.maxAttempts ?? 0),
+    nextRunAt: row.next_run_at ?? row.nextRunAt,
+    leaseOwner: row.lease_owner ?? row.leaseOwner ?? null,
+    lockedUntil: row.locked_until ?? row.lockedUntil ?? null,
+    heartbeatAt: row.heartbeat_at ?? row.heartbeatAt ?? null,
+    progressPct: Number(row.progress_pct ?? row.progressPct ?? 0),
+    payload,
+    result,
+    errorCode: row.error_code ?? row.errorCode ?? null,
+    errorMessage: row.error_message ?? row.errorMessage ?? null,
+    idempotencyKey: row.idempotency_key ?? row.idempotencyKey,
+    createdAt: row.created_at ?? row.createdAt,
+    completedAt: row.completed_at ?? row.completedAt ?? null
+  };
+}
+
 class PostgresJobQueue {
   constructor(db, table = 'ai_jobs') {
     if (!['ai_jobs', 'export_jobs'].includes(table)) {
@@ -34,12 +72,12 @@ class PostgresJobQueue {
         jobSpec.idempotencyKey
       ]
     );
-    if (res.rows.length > 0) return { created: true, job: res.rows[0] };
+    if (res.rows.length > 0) return { created: true, job: mapJobRow(res.rows[0], this.table) };
     const existing = await this.db.query(
       `SELECT * FROM ${this.table} WHERE idempotency_key = $1`,
       [jobSpec.idempotencyKey]
     );
-    return { created: false, job: existing.rows[0] };
+    return { created: false, job: mapJobRow(existing.rows[0], this.table) };
   }
 
   async claimNextJob(workerId, leaseDurationMs = 60_000) {
@@ -63,7 +101,7 @@ class PostgresJobQueue {
        RETURNING j.*`,
       [workerId, lockUntilIso]
     );
-    return res.rows[0] || null;
+    return mapJobRow(res.rows[0], this.table);
   }
 
   async heartbeat(jobId, workerId, leaseDurationMs = 60_000, progressPct) {
@@ -90,7 +128,7 @@ class PostgresJobQueue {
        WHERE status = 'processing' AND locked_until < NOW()
        RETURNING *`
     );
-    return res.rows;
+    return res.rows.map(row => mapJobRow(row, this.table));
   }
 
   async completeJob(jobId, workerId, result = {}) {
@@ -111,7 +149,7 @@ class PostgresJobQueue {
       if (check.rows.length === 0) throw new NotFoundError('Job not found.');
       throw new ConflictError('Worker no longer holds lease on job.');
     }
-    return res.rows[0];
+    return mapJobRow(res.rows[0], this.table);
   }
 
   async failJob(jobId, workerId, errInfo = {}, retryBaseDelayMs = 2000) {
@@ -138,7 +176,7 @@ class PostgresJobQueue {
        RETURNING *`,
       [jobId, workerId, nextStatus, errInfo.code || 'JOB_ERROR', errInfo.message || 'Job execution failed.', nextRunAt]
     );
-    return res.rows[0];
+    return mapJobRow(res.rows[0], this.table);
   }
 
   async cancelOwnedJob(userId, jobId) {
@@ -147,7 +185,7 @@ class PostgresJobQueue {
     if (check.rows[0].user_id !== userId) throw new ForbiddenError('Cannot cancel another user job.');
     const job = check.rows[0];
     if (['completed', 'failed', 'cancelled'].includes(job.status)) {
-      return job;
+      return mapJobRow(job, this.table);
     }
     const res = await this.db.query(
       `UPDATE ${this.table}
@@ -168,7 +206,7 @@ class PostgresJobQueue {
     );
     if (res.rows.length === 0) throw new NotFoundError('Job not found.');
     if (res.rows[0].user_id !== userId) throw new ForbiddenError('Cannot view another user job.');
-    return res.rows[0];
+    return mapJobRow(res.rows[0], this.table);
   }
 }
 
