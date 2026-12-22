@@ -49,7 +49,10 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
 
     async transcription(job, ctx) {
       if (!providerRegistry) throw new ValidationError('ProviderRegistry is required.');
-      const provider = providerRegistry.get(job.provider || job.payload.provider || 'gemini');
+      const routingOptions = job.payload.routingOptions || null;
+      const provider = routingOptions
+        ? null
+        : providerRegistry.get(job.provider || job.payload.provider || 'gemini');
       const language = job.payload.language || 'auto';
       const billedMinutes = Math.max(1, Math.ceil((Number(job.payload.durationSec) || 60) / 60));
       const debit = entitlementService
@@ -74,11 +77,18 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
         }
         await ctx.reportProgress(50);
 
-        const transcript = await provider.transcribe(audioBuffer, {
-          language,
-          durationSec: job.payload.durationSec,
-          signal: ctx.signal
-        });
+        const transcript = routingOptions && typeof providerRegistry.transcribeWithPlanRouting === 'function'
+          ? await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
+              ...routingOptions,
+              language,
+              durationSec: job.payload.durationSec,
+              signal: ctx.signal
+            })
+          : await provider.transcribe(audioBuffer, {
+              language,
+              durationSec: job.payload.durationSec,
+              signal: ctx.signal
+            });
         await ctx.reportProgress(90);
 
         if (projectRepo && job.projectId && typeof projectRepo.saveTranscript === 'function') {
