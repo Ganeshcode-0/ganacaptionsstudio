@@ -1032,7 +1032,9 @@
         } catch (e) {}
         const active = getActiveProject();
         if (active && window.ganaIdbSync) {
-          window.ganaIdbSync.saveEditLocallyAndQueue(active).catch(() => {});
+          window.ganaIdbSync.saveEditLocallyAndQueue(active).catch((err) => {
+            updateDriveBadge('failed', err?.message || 'Local project save failed — check browser storage.');
+          });
         }
       }
 
@@ -3129,7 +3131,10 @@
         else driveSyncBadge.classList.add('text-slate-400');
       }
       if (window.ganaIdbSync) {
-        window.ganaIdbSync.onStatusChange = (st) => updateDriveBadge(st.state, st.label || st.detail);
+        window.ganaIdbSync.onStatusChange = (st) => {
+          const visualState = ['quota_exceeded', 'conflict'].includes(st.state) ? 'failed' : st.state;
+          updateDriveBadge(visualState, st.label || st.detail);
+        };
       }
       if (btnSaveDriveSync) {
         btnSaveDriveSync.addEventListener('click', async () => {
