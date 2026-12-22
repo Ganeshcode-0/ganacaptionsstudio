@@ -9,6 +9,8 @@ on:
   pull_request:
     branches:
       - feat/gdrive-primary-and-admin-center
+      - deploy/render-docker-repair
+      - qa/predeploy-hardening-dec22
   workflow_dispatch:
 
 permissions:
