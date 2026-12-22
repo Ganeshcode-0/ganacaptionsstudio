@@ -106,6 +106,81 @@ test('Worker refunds export usage on non-retryable renderer failure and preserve
   assert.deepEqual(refunds, [{ jobId: 'export-1', metricType: 'exports' }]);
 });
 
+test('Worker refunds the original quota debit after a later retry fails terminally', async () => {
+  const refunds = [];
+  let debitCount = 0;
+  const entitlementService = {
+    async assertAndConsumeQuota() {
+      debitCount += 1;
+      return debitCount === 1
+        ? { deducted: true, entry: { deltaUnits: 1 } }
+        : { deducted: false, deduplicated: true, entryId: 'existing-ledger-entry' };
+    },
+    async refundQuota(args) { refunds.push(args); return { refunded: true }; }
+  };
+  const providerRegistry = {
+    get() {
+      return {
+        async transcribe() {
+          const err = new Error('provider failed again');
+          err.retryable = true;
+          throw err;
+        }
+      };
+    }
+  };
+  const handlers = createJobHandlers({ providerRegistry, entitlementService });
+  const ctx = { reportProgress: async () => {}, signal: new AbortController().signal };
+  const firstAttempt = {
+    id: 'retry-job',
+    userId: 'u1',
+    attempts: 1,
+    maxAttempts: 3,
+    payload: { audioBuffer: Buffer.from('wav'), durationSec: 60 }
+  };
+  await assert.rejects(handlers.transcription(firstAttempt, ctx), /provider failed again/);
+  assert.equal(refunds.length, 0);
+
+  const finalAttempt = { ...firstAttempt, attempts: 3 };
+  await assert.rejects(handlers.transcription(finalAttempt, ctx), /provider failed again/);
+  assert.equal(debitCount, 2);
+  assert.deepEqual(refunds, [{ jobId: 'retry-job', metricType: 'ai_minutes' }]);
+});
+
+test('BackgroundWorker automatically reclaims expired leases before claiming new jobs', async () => {
+  let now = 1_000_000;
+  const queue = new InMemoryJobQueue({ nowFn: () => now });
+  const enqueued = queue.enqueue({
+    userId: 'u1',
+    projectId: 'p1',
+    jobType: 'translation',
+    provider: 'gemini',
+    payload: { texts: ['hello'], targetLang: 'te' },
+    idempotencyKey: 'lease-auto-recovery'
+  });
+  const stale = queue.claimNextJob('crashed-worker', 1000);
+  assert.equal(stale.id, enqueued.job.id);
+  now += 2000;
+
+  const completed = [];
+  const worker = new BackgroundWorker({
+    workerId: 'recovery-worker',
+    queue,
+    handlers: {
+      translation: async () => {
+        completed.push(true);
+        return { translated: true };
+      }
+    },
+    heartbeatIntervalMs: 10_000
+  });
+
+  assert.equal(await worker.runOnce(), true);
+  await worker.stop();
+  assert.deepEqual(completed, [true]);
+  assert.equal(queue.getOwnedJob('u1', enqueued.job.id).status, 'completed');
+});
+
 test('BackgroundWorker handles priority claim, idempotent enqueue, crash lease recovery, cancellation, and retry-safe quota billing', async () => {
   let fakeNow = 1_000_000;
   const queue = new InMemoryJobQueue({ nowFn: () => fakeNow });
