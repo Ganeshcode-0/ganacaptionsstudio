@@ -3609,8 +3609,10 @@ app.endUndoGroup();`;
         }
         if (window.ganaIdbSync) {
           const storageInfo = await window.ganaIdbSync.requestPersistentStorage().catch(() => ({ persisted: false }));
-          if (storageInfo && storageInfo.supported && !storageInfo.persisted) {
-            updateDriveBadge('local_saved', 'Saved on this device (browser may evict cache if disk is full)');
+          if (!storageInfo?.supported) {
+            updateDriveBadge('local_saved', 'Browser cannot guarantee local storage retention — wait for Drive sync');
+          } else if (!storageInfo.persisted) {
+            updateDriveBadge('local_saved', 'Saved on this device (browser storage is not persistent)');
           }
           const localSaved = await window.ganaIdbSync.idb.listProjects().catch(() => []);
           for (const lp of localSaved) {
