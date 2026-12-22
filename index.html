@@ -481,8 +481,7 @@
         setStatus('Redirecting to Google Sign-In...');
         try {
           await auth.signInWithGoogle({
-            redirectTo: `${window.location.origin}/studio-v2`,
-            requestDriveScope: true
+            redirectTo: `${window.location.origin}/studio-v2`
           });
         } catch (err) {
           setStatus(err?.message || 'Could not start Google Sign-In.', true);

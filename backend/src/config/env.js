@@ -290,6 +290,17 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       }
     },
     databaseUrl: rawEnv.DATABASE_URL || '',
+    ownerAdminEmail: String(rawEnv.OWNER_ADMIN_EMAIL || rawEnv.GOOGLE_DRIVE_OWNER_EMAIL || 'ganacaptionsstudio@gmail.com').trim().toLowerCase(),
+    ownerDrive: {
+      clientId: rawEnv.GOOGLE_DRIVE_CLIENT_ID || '',
+      clientSecret: rawEnv.GOOGLE_DRIVE_CLIENT_SECRET || '',
+      redirectUri: rawEnv.GOOGLE_DRIVE_REDIRECT_URI || 'https://ganacaptionsstudio.onrender.com/auth/google/callback',
+      ownerEmail: String(rawEnv.GOOGLE_DRIVE_OWNER_EMAIL || 'ganacaptionsstudio@gmail.com').trim().toLowerCase(),
+      tokenEncryptionKey: rawEnv.GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY || '',
+      tokenStorePath: rawEnv.GOOGLE_DRIVE_TOKEN_STORE_PATH || '',
+      webhookToken: rawEnv.GOOGLE_DRIVE_WEBHOOK_TOKEN || '',
+      configured: Boolean(rawEnv.GOOGLE_DRIVE_CLIENT_ID && rawEnv.GOOGLE_DRIVE_CLIENT_SECRET)
+    },
     byos: {
       defaultMode: 'local',
       googleDrive: {

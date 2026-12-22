@@ -10,6 +10,7 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
+  <script src="js/idb-project-store.js"></script>
   <script src="js/gdrive-byos.js"></script>
   <script src="js/studio-drive-sync.js"></script>
   <script src="js/transliteration.js"></script>
@@ -1019,9 +1020,9 @@
           localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(state.projects));
           localStorage.setItem(STORAGE_KEY_TPLS, JSON.stringify(state.customTemplates));
         } catch (e) {}
-        if (window.ganaStudioDriveSync && window.ganaStudioDriveSync.isReady()) {
-          const active = getActiveProject();
-          if (active) window.ganaStudioDriveSync.scheduleAutosave(active);
+        const active = getActiveProject();
+        if (active && window.ganaIdbSync) {
+          window.ganaIdbSync.saveEditLocallyAndQueue(active).catch(() => {});
         }
       }
 
@@ -1204,27 +1205,48 @@
           vid.src = activeUrl;
           vid.muted = state.muted;
           document.getElementById('reattachOverlay').classList.add('hidden');
-        } else if (proj.driveFolderId && proj.sourceVideoDriveId && window.ganaStudioDriveSync?.isReady?.()) {
+        } else if (window.ganaIdbSync) {
           vid.removeAttribute('src');
           vid.load();
           document.getElementById('reattachOverlay').classList.add('hidden');
-          showToast('Restoring video from your Google Drive…');
-          window.ganaStudioDriveSync.reopenProject(proj.driveFolderId, { includeVideoBlob: true })
-            .then(({ project: restored, videoObjectUrl }) => {
-              if (restored?.captions?.length && !proj.captions?.length) proj.captions = restored.captions;
-              if (videoObjectUrl && state.activeProjectId === proj.id) {
-                sessionVideoUrls.set(proj.id, videoObjectUrl);
-                vid.src = videoObjectUrl;
-                vid.muted = state.muted;
-                showToast('Project & video restored from Google Drive');
-              } else {
-                document.getElementById('reattachOverlay').classList.remove('hidden');
-              }
-            })
-            .catch(() => {
+          window.ganaIdbSync.idb.getMediaBlob(proj.id, 'source').then(async (localBlob) => {
+            if (localBlob && state.activeProjectId === proj.id) {
+              const objUrl = URL.createObjectURL(localBlob);
+              sessionVideoUrls.set(proj.id, objUrl);
+              vid.src = objUrl;
+              vid.muted = state.muted;
+              showToast('Restored video from device storage');
+              return;
+            }
+            const sourceFileId = proj.assets?.source?.fileId || proj.sourceVideoDriveId;
+            if (proj.mediaExpired || proj.assets?.source?.status === 'expired_media') {
               document.getElementById('reattachOverlay').classList.remove('hidden');
-              showToast('Could not fetch Drive video — reconnect Google Drive or reattach.');
-            });
+              showToast('Source video expired under retention policy — captions intact, re-upload video to play/export.');
+              return;
+            }
+            const token = window.ganaAuth?.getAccessToken?.();
+            if (sourceFileId && token) {
+              const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
+              const resp = await fetch(`${apiBase}/api/drive/projects/${encodeURIComponent(proj.id)}/assets/${encodeURIComponent(sourceFileId)}/stream`, {
+                headers: { Authorization: `Bearer ${token}` }
+              });
+              if (resp.ok) {
+                const cloudBlob = await resp.blob();
+                await window.ganaIdbSync.idb.putMediaBlob(proj.id, 'source', cloudBlob).catch(() => {});
+                if (state.activeProjectId === proj.id) {
+                  const objUrl = URL.createObjectURL(cloudBlob);
+                  sessionVideoUrls.set(proj.id, objUrl);
+                  vid.src = objUrl;
+                  vid.muted = state.muted;
+                  showToast('Restored video from Gana Cloud');
+                  return;
+                }
+              }
+            }
+            document.getElementById('reattachOverlay').classList.remove('hidden');
+          }).catch(() => {
+            document.getElementById('reattachOverlay').classList.remove('hidden');
+          });
         } else {
           vid.removeAttribute('src');
           vid.load();
@@ -1391,20 +1413,27 @@
         state.projects.unshift(newProj);
         saveStorage();
         openProject(id);
-        if (window.ganaStudioDriveSync?.isReady?.()) {
-          showToast('Uploading source video to your Google Drive…');
-          window.ganaStudioDriveSync.createAndSyncProject(newProj, {
-            videoBlob: file,
-            onProgress: ({ percent }) => updateDriveBadge('uploading', `Uploading ${percent}%`)
+        if (window.ganaIdbSync) {
+          window.ganaIdbSync.uploadAssetToCentralDrive(id, file, {
+            role: 'source',
+            onProgress: ({ percent }) => updateDriveBadge('uploading', `Syncing video ${percent}%`)
+          }).then((upRes) => {
+            if (upRes?.file?.id) {
+              newProj.assets = {
+                ...(newProj.assets || {}),
+                source: { fileId: upRes.file.id, filename: file.name, sizeBytes: file.size, expiresAt: upRes.expiresAt, status: 'active' }
+              };
+              newProj.sourceVideoDriveId = upRes.file.id;
+            }
+            return window.ganaIdbSync.saveEditLocallyAndQueue(newProj).then(() => window.ganaIdbSync.flushProject(id));
           }).then(() => {
             saveStorage();
-            showToast('Project & source video saved to Google Drive');
-          }).catch((err) => {
-            saveStorage();
-            showToast(err?.userMessage || 'Drive upload failed — project kept locally.');
+            showToast('Project & video saved to Gana Cloud');
+          }).catch(() => {
+            showToast('Saved on this device — cloud sync will retry automatically.');
           });
         } else {
-          showToast('Video loaded — connect Google Drive to back up automatically');
+          showToast('Video loaded — paste script, import .SRT, or tap + Add');
         }
       }
 
@@ -3063,26 +3092,25 @@
         else if (status === 'failed') driveSyncBadge.classList.add('text-rose-300');
         else driveSyncBadge.classList.add('text-slate-400');
       }
-      if (window.ganaStudioDriveSync) {
-        window.ganaStudioDriveSync.onStatusChange = (st) => updateDriveBadge(st.state, st.message);
+      if (window.ganaIdbSync) {
+        window.ganaIdbSync.onStatusChange = (st) => updateDriveBadge(st.state, st.label || st.detail);
       }
       if (btnSaveDriveSync) {
         btnSaveDriveSync.addEventListener('click', async () => {
-          const sync = window.ganaStudioDriveSync;
-          if (!sync || !sync.isReady()) {
-            updateDriveBadge('failed', 'Sign in with Google & grant Drive access first.');
-            return;
-          }
           const proj = getActiveProject();
           if (!proj) {
             updateDriveBadge('failed', 'No active project to save.');
             return;
           }
+          if (!window.ganaIdbSync) {
+            updateDriveBadge('failed', 'Sync engine unavailable.');
+            return;
+          }
           try {
-            await sync.saveNow(proj);
-            saveStorage();
+            await window.ganaIdbSync.saveEditLocallyAndQueue(proj);
+            await window.ganaIdbSync.flushProject(proj.id);
           } catch (err) {
-            updateDriveBadge('failed', err?.userMessage || err?.message || 'Sync Failed');
+            updateDriveBadge('failed', err?.message || 'Sync failed — saved on this device.');
           }
         });
       }
@@ -3096,35 +3124,49 @@
       }
       if (btnRefreshDriveProjects) {
         btnRefreshDriveProjects.addEventListener('click', async () => {
-          const sync = window.ganaStudioDriveSync;
-          if (!sync || !sync.isReady()) {
-            showHomeDriveNotice('Connect Google Drive via Google Sign-In to load your saved projects.', true);
+          const token = window.ganaAuth?.getAccessToken?.();
+          if (!token) {
+            showHomeDriveNotice('Sign in with Google to sync your saved projects across devices.', true);
             return;
           }
           try {
-            showHomeDriveNotice('Loading projects from your Google Drive…');
-            const driveFolders = await sync.listSavedProjects();
-            if (!driveFolders.length) {
-              showHomeDriveNotice('No saved projects found in Gana Captions Studio/Projects yet.');
-              return;
+            showHomeDriveNotice('Syncing projects from Gana Cloud…');
+            if (window.ganaIdbSync) {
+              await window.ganaIdbSync.replayPendingOutbox();
             }
+            const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
+            const resp = await fetch(`${apiBase}/api/drive/projects`, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data?.error?.message || 'Cloud sync unavailable');
+            const cloudProjects = Array.isArray(data.projects) ? data.projects : [];
             let restored = 0;
-            for (const f of driveFolders) {
-              if (state.projects.some(p => p.driveFolderId === f.id)) continue;
-              try {
-                const { project, videoObjectUrl } = await sync.reopenProject(f.id, { includeVideoBlob: false });
-                if (!project.archived) {
-                  if (videoObjectUrl) sessionVideoUrls.set(project.id, videoObjectUrl);
-                  state.projects.unshift(project);
-                  restored += 1;
-                }
-              } catch (_) {}
+            for (const cp of cloudProjects) {
+              const localMatch = state.projects.find(p => p.id === cp.projectId);
+              if (localMatch && (localMatch.pendingCloudSync || (localMatch.saveSequence || 0) >= (cp.saveSequence || 0))) {
+                continue;
+              }
+              const detailRes = await fetch(`${apiBase}/api/drive/projects/${encodeURIComponent(cp.projectId)}`, {
+                headers: { Authorization: `Bearer ${token}` }
+              }).then(r => r.json()).catch(() => null);
+              if (detailRes?.manifest && !detailRes.manifest.archived) {
+                const hydrated = {
+                  ...detailRes.manifest,
+                  aspect: detailRes.manifest.aspectRatio || '9:16',
+                  durationLabel: fmtMmSs(detailRes.manifest.durationSec || 10),
+                  sizeLabel: 'Cloud',
+                  syncStatus: 'synced'
+                };
+                if (localMatch) Object.assign(localMatch, hydrated);
+                else { state.projects.unshift(hydrated); restored += 1; }
+              }
             }
             saveStorage();
             renderDraftsGrid();
-            showHomeDriveNotice(`Synced ${driveFolders.length} Drive project folder(s)${restored ? ` (${restored} added)` : ''}.`);
+            showHomeDriveNotice(`Synced ${cloudProjects.length} cloud project(s)${restored ? ` (${restored} restored)` : ''}.`);
           } catch (err) {
-            showHomeDriveNotice(err?.userMessage || err?.message || 'Failed to sync from Drive.', true);
+            showHomeDriveNotice(err?.message || 'Failed to sync cloud projects.', true);
           }
         });
       }
@@ -3443,25 +3485,16 @@ app.endUndoGroup();`;
         const auth = window.ganaAuth;
         const st = auth?.getState?.() || {};
         if (pill) {
-          if (st.isAuthenticated && st.hasDriveToken) {
-            pill.textContent = `Drive Connected · ${st.user?.email || 'Google'}`;
+          if (st.isAuthenticated) {
+            pill.textContent = `Signed in · ${st.user?.email || 'Creator'}`;
             pill.className = 'text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 font-medium max-w-[210px] truncate';
-          } else if (st.isAuthenticated) {
-            pill.textContent = `Signed in · Grant Drive`;
-            pill.className = 'text-[11px] px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 font-medium';
           } else {
             pill.textContent = 'Not signed in';
             pill.className = 'text-[11px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-slate-400 font-medium';
           }
         }
         if (btn) {
-          if (st.isAuthenticated && !st.hasDriveToken) {
-            btn.textContent = 'Connect Drive';
-          } else if (st.isAuthenticated) {
-            btn.textContent = 'Sign out';
-          } else {
-            btn.textContent = 'Sign in with Google';
-          }
+          btn.textContent = st.isAuthenticated ? 'Sign out' : 'Sign in with Google';
         }
       }
 
@@ -3469,15 +3502,14 @@ app.endUndoGroup();`;
         const auth = window.ganaAuth;
         if (!auth) return;
         const st = auth.getState?.() || {};
-        if (st.isAuthenticated && st.hasDriveToken) {
+        if (st.isAuthenticated) {
           await auth.signOut();
           updateHomeAuthUI();
           showToast('Signed out');
           return;
         }
         await auth.signInWithGoogle({
-          redirectTo: `${window.location.origin}/studio-v2`,
-          requestDriveScope: true
+          redirectTo: `${window.location.origin}/studio-v2`
         });
       });
 
@@ -3494,7 +3526,25 @@ app.endUndoGroup();`;
           auth.subscribe?.(() => updateHomeAuthUI());
         }
         updateHomeAuthUI();
-        if (window.ganaStudioDriveSync?.isReady?.()) {
+        if (window.ganaIdbSync) {
+          await window.ganaIdbSync.requestPersistentStorage().catch(() => {});
+          const localSaved = await window.ganaIdbSync.idb.listProjects().catch(() => []);
+          for (const lp of localSaved) {
+            if (!state.projects.some(p => p.id === lp.id)) state.projects.unshift(lp);
+          }
+          renderDraftsGrid();
+          window.ganaIdbSync.replayPendingOutbox().catch(() => {});
+          window.addEventListener('online', () => {
+            window.ganaIdbSync.replayPendingOutbox().catch(() => {});
+          });
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') {
+              const p = getActiveProject();
+              if (p) window.ganaIdbSync.flushProject(p.id).catch(() => {});
+            }
+          });
+        }
+        if (auth?.getState?.()?.isAuthenticated) {
           document.getElementById('btnRefreshDriveProjects')?.click();
         }
       }

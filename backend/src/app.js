@@ -16,6 +16,11 @@ const { sendJsonError } = require('./middleware/error-handler');
 const { createAuthMiddleware } = require('./middleware/authentication');
 const { requireRole, requireOwnerAdmin, isVerifiedOwnerAdmin } = require('./middleware/authorization');
 const { AdminService } = require('./admin/admin-service');
+const { OwnerTokenVault } = require('./drive/owner-token-vault');
+const { OwnerDriveOAuth } = require('./drive/owner-oauth');
+const { CentralDriveService } = require('./drive/central-drive-service');
+const { DriveChangesSync } = require('./drive/drive-changes-sync');
+const { DriveRetentionService } = require('./drive/retention-cleanup');
 const { createLogger } = require('./utils/logger');
 const { buildOwnedObjectKey } = require('./storage/storage-interface');
 const {
@@ -63,6 +68,32 @@ function createBackendApp(deps = {}) {
     projectRepo,
     providerRegistry,
     ownerAdminEmail: config?.ownerAdminEmail
+  });
+  const ownerTokenVault = deps.ownerTokenVault || new OwnerTokenVault({
+    storePath: config?.ownerDrive?.tokenStorePath || '',
+    encryptionKey: config?.ownerDrive?.tokenEncryptionKey || '',
+    durableDiskConfirmed: Boolean(config?.ownerDrive?.tokenStorePath && process.env.RENDER_PERSISTENT_DISK === 'true')
+  });
+  const ownerDriveOAuth = deps.ownerDriveOAuth || new OwnerDriveOAuth({
+    clientId: config?.ownerDrive?.clientId || '',
+    clientSecret: config?.ownerDrive?.clientSecret || '',
+    redirectUri: config?.ownerDrive?.redirectUri || 'https://ganacaptionsstudio.onrender.com/auth/google/callback',
+    ownerEmail: config?.ownerDrive?.ownerEmail || config?.ownerAdminEmail || 'ganacaptionsstudio@gmail.com',
+    vault: ownerTokenVault,
+    fetchImpl: deps.fetchImpl
+  });
+  const centralDriveService = deps.centralDriveService || new CentralDriveService({
+    ownerOAuth: ownerDriveOAuth,
+    fetchImpl: deps.fetchImpl
+  });
+  const driveChangesSync = deps.driveChangesSync || new DriveChangesSync({
+    driveService: centralDriveService,
+    webhookToken: config?.ownerDrive?.webhookToken || ''
+  });
+  const driveRetentionService = deps.driveRetentionService || new DriveRetentionService({
+    driveService: centralDriveService,
+    adminService,
+    schedulerConfigured: process.env.RETENTION_SCHEDULER_CONFIGURED === 'true'
   });
   const roughCutService = deps.roughCutService || new RoughCutStudioService({
     projectRepo,
@@ -191,6 +222,31 @@ function createBackendApp(deps = {}) {
       // Health & Readiness Probes
       if (pathname === '/health' && method === 'GET') {
         return sendJson(res, 200, { ok: true, status: 'alive', requestId });
+      }
+      if (pathname === '/auth/google/callback' && method === 'GET') {
+        const result = await ownerDriveOAuth.handleCallback({
+          code: urlObj.searchParams.get('code') || '',
+          state: urlObj.searchParams.get('state') || '',
+          error: urlObj.searchParams.get('error') || ''
+        });
+        await adminService.recordAudit({
+          actor: { id: null, email: result.ownerEmail, role: 'owner_admin' },
+          action: 'owner_drive.oauth_connected',
+          targetType: 'google_drive',
+          targetId: 'central_owner',
+          metadata: { durability: result.durability }
+        });
+        if (urlObj.searchParams.get('format') === 'json') {
+          return sendJson(res, 200, { success: true, ...result });
+        }
+        const frontendBase = (config?.allowedFrontendOrigins?.[0] || 'https://ganacaptionsstudio.pages.dev').replace(/\/+$/, '');
+        res.writeHead(302, { Location: `${frontendBase}/admin.html?drive=connected` });
+        return res.end();
+      }
+      if (pathname === '/api/webhooks/google-drive/changes' && method === 'POST') {
+        driveChangesSync.verifyWebhookHeaders(req.headers);
+        const pollOut = await driveChangesSync.pollChanges();
+        return sendJson(res, 200, { success: true, ...pollOut });
       }
       if (pathname === '/ready' && method === 'GET') {
         const effectiveStorageMode = config?.storageMode || 'local-first';
@@ -924,6 +980,97 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { success: true, verified });
       }
 
+      // ─── Central Owner Google Drive Customer APIs (strict user.id isolation) ─
+      if (pathname === '/api/drive/projects' && method === 'GET') {
+        const projects = await centralDriveService.listCustomerProjects(user.id);
+        return sendJson(res, 200, { success: true, projects });
+      }
+      const driveManifestMatch = pathname.match(/^\/api\/drive\/projects\/([^/]+)\/manifest$/);
+      if (driveManifestMatch && method === 'PUT') {
+        const projectId = decodeURIComponent(driveManifestMatch[1]);
+        const body = await readJsonBody(req, { maxBytes: 4 * 1024 * 1024 });
+        const result = await centralDriveService.saveOwnedProjectManifest(user.id, projectId, body.manifest || body, {
+          expectedSequence: body.expectedSequence
+        });
+        if (result.conflict) {
+          return sendJson(res, 409, { success: false, error: { code: 'SYNC_CONFLICT', message: 'Drive has a newer project revision.' }, ...result });
+        }
+        return sendJson(res, 200, { success: true, ...result });
+      }
+      const driveResumableInitMatch = pathname.match(/^\/api\/drive\/projects\/([^/]+)\/assets\/resumable-init$/);
+      if (driveResumableInitMatch && method === 'POST') {
+        const projectId = decodeURIComponent(driveResumableInitMatch[1]);
+        const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
+        const planCode = isVerifiedOwnerAdmin(user)
+          ? 'owner_admin'
+          : (entitlementService?.getUserEntitlements?.(user.id)?.planCode || 'free');
+        const expiresAt = driveRetentionService.computeExpiresAt({ planCode });
+        const out = await centralDriveService.initiateResumableAssetUpload({
+          customerId: user.id,
+          projectId,
+          role: body.role || 'source',
+          filename: body.filename,
+          mimeType: body.mimeType || 'video/mp4',
+          sizeBytes: Number(body.sizeBytes || 0),
+          existingFileId: body.existingFileId || null,
+          appProperties: {
+            planAtUpload: planCode,
+            expiresAt,
+            uploadedAt: new Date().toISOString()
+          }
+        });
+        return sendJson(res, 200, { success: true, expiresAt, planAtUpload: planCode, ...out });
+      }
+      const driveChunkMatch = pathname.match(/^\/api\/drive\/projects\/([^/]+)\/assets\/chunk$/);
+      if (driveChunkMatch && method === 'PUT') {
+        const sessionUrl = req.headers['x-drive-upload-url'] || '';
+        const contentRange = req.headers['content-range'] || '';
+        const mimeType = req.headers['content-type'] || 'application/octet-stream';
+        const chunkBuffer = await readRawBody(req, { maxBytes: 16 * 1024 * 1024 });
+        const out = await centralDriveService.uploadChunkToSession({
+          sessionUrl,
+          chunkBuffer,
+          contentRange,
+          mimeType
+        });
+        return sendJson(res, 200, { success: true, ...out });
+      }
+      const driveStreamMatch = pathname.match(/^\/api\/drive\/projects\/([^/]+)\/assets\/([^/]+)\/stream$/);
+      if (driveStreamMatch && method === 'GET') {
+        const fileId = decodeURIComponent(driveStreamMatch[2]);
+        const { meta, streamRes } = await centralDriveService.verifyAndStreamOwnedFile(user.id, fileId, req.headers.range || null);
+        const buf = Buffer.from(await streamRes.arrayBuffer());
+        res.writeHead(streamRes.status || 200, {
+          'Content-Type': meta.mimeType || 'application/octet-stream',
+          'Content-Length': buf.length,
+          'Content-Disposition': `inline; filename="${String(meta.name || 'asset').replace(/[^a-zA-Z0-9._-]/g, '_')}"`,
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff'
+        });
+        return res.end(buf);
+      }
+      const driveProjectMatch = pathname.match(/^\/api\/drive\/projects\/([^/]+)$/);
+      if (driveProjectMatch) {
+        const projectId = decodeURIComponent(driveProjectMatch[1]);
+        if (method === 'GET') {
+          const out = await centralDriveService.getOwnedProject(user.id, projectId);
+          return sendJson(res, 200, { success: true, ...out });
+        }
+        if (method === 'DELETE') {
+          const out = await centralDriveService.deleteOwnedProject(user.id, projectId);
+          return sendJson(res, 200, { success: true, ...out });
+        }
+      }
+      if (pathname === '/api/drive/sync/poll' && method === 'GET') {
+        const status = await ownerDriveOAuth.getStatus();
+        if (!status.connected) {
+          return sendJson(res, 200, { success: true, connected: false, updates: [] });
+        }
+        await driveChangesSync.pollChanges().catch(() => null);
+        const updates = driveChangesSync.getCustomerUpdates(user.id);
+        return sendJson(res, 200, { success: true, connected: true, updates });
+      }
+
       // ─── Private Admin Control Center Routes (strictly 403 for non-admin) ─
       if (pathname.startsWith('/api/admin/')) {
         requireOwnerAdmin(req);
@@ -999,6 +1146,69 @@ function createBackendApp(deps = {}) {
         if (pathname === '/api/admin/audit-logs' && method === 'GET') {
           const limit = urlObj.searchParams.get('limit') || '100';
           return sendJson(res, 200, { success: true, logs: await adminService.listAuditLogs({ limit }) });
+        }
+
+        // ─── Owner-Only Central Google Drive Admin Routes ──────────────────
+        if (pathname === '/api/admin/google-drive/connect' && method === 'GET') {
+          const started = ownerDriveOAuth.startAuthorization({ ownerUser: user, forceConsent: true });
+          if (urlObj.searchParams.get('redirect') === '1') {
+            res.writeHead(302, { Location: started.authorizationUrl });
+            return res.end();
+          }
+          return sendJson(res, 200, { success: true, authorizationUrl: started.authorizationUrl });
+        }
+        if (pathname === '/api/admin/google-drive/reconnect' && method === 'POST') {
+          const started = ownerDriveOAuth.startAuthorization({ ownerUser: user, forceConsent: true });
+          return sendJson(res, 200, { success: true, authorizationUrl: started.authorizationUrl });
+        }
+        if (pathname === '/api/admin/google-drive/disconnect' && method === 'POST') {
+          const out = await ownerDriveOAuth.disconnect();
+          await adminService.recordAudit({ actor: user, action: 'owner_drive.disconnected', targetType: 'google_drive', targetId: 'central_owner' });
+          return sendJson(res, 200, { success: true, ...out });
+        }
+        if (pathname === '/api/admin/google-drive/status' && method === 'GET') {
+          const oauthStatus = await ownerDriveOAuth.getStatus();
+          let quota = null;
+          let rootFolderId = null;
+          if (oauthStatus.connected) {
+            quota = await centralDriveService.getStorageQuota().catch((err) => ({ error: err.message }));
+            rootFolderId = await centralDriveService.ensureRootFolder().catch(() => null);
+          }
+          return sendJson(res, 200, {
+            success: true,
+            googleDrive: {
+              ...oauthStatus,
+              rootFolderId,
+              lastSyncAt: centralDriveService.lastSyncAt,
+              quota,
+              changesSync: driveChangesSync.getStatus(),
+              retention: driveRetentionService.getPolicy()
+            }
+          });
+        }
+        if (pathname === '/api/admin/google-drive/retention' && method === 'GET') {
+          return sendJson(res, 200, { success: true, policy: driveRetentionService.getPolicy() });
+        }
+        if (pathname === '/api/admin/google-drive/retention' && method === 'PATCH') {
+          const body = await readJsonBody(req, { maxBytes: 16 * 1024 });
+          const policy = driveRetentionService.updatePolicy(user, body);
+          return sendJson(res, 200, { success: true, policy });
+        }
+        if (pathname === '/api/admin/google-drive/retention/run' && method === 'POST') {
+          const body = await readJsonBody(req, { maxBytes: 8 * 1024 }).catch(() => ({}));
+          const result = await driveRetentionService.runCleanup({ dryRun: Boolean(body.dryRun), actor: user });
+          return sendJson(res, 200, { success: true, result });
+        }
+        if (pathname === '/api/admin/google-drive/retention/history' && method === 'GET') {
+          return sendJson(res, 200, { success: true, history: driveRetentionService.getHistory() });
+        }
+        if (pathname === '/api/admin/google-drive/changes/watch' && method === 'POST') {
+          const channel = await driveChangesSync.registerWatchChannel();
+          return sendJson(res, 200, { success: true, channel });
+        }
+        if (pathname === '/api/admin/google-drive/changes/poll' && method === 'POST') {
+          const result = await driveChangesSync.pollChanges();
+          return sendJson(res, 200, { success: true, ...result });
         }
 
         throw new NotFoundError(`Admin endpoint ${method} ${pathname} not found.`);

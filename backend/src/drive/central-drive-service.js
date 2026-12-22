@@ -1,0 +1,494 @@
+/**
+ * Central Owner Google Drive Storage Adapter (`ganacaptionsstudio@gmail.com`).
+ * Stores ALL customers' private project folders inside the owner's Drive:
+ *   Gana Captions Studio/
+ *     users/{stableCustomerId}/
+ *       projects/{projectId}/
+ *         project.json
+ *         assets/{source, audio, proxies, thumbnails}/
+ *         exports/
+ *         templates/
+ *         fonts/
+ *
+ * Enforces strict `customerId === authenticatedUser.id` isolation on every operation.
+ * Never exposes owner Drive access tokens or makes customer files public.
+ */
+
+'use strict';
+
+const crypto = require('crypto');
+const { ForbiddenError, NotFoundError, ProviderError, ValidationError } = require('../errors/app-errors');
+
+const ROOT_FOLDER_NAME = 'Gana Captions Studio';
+const DRIVE_API = 'https://www.googleapis.com/drive/v3';
+const DRIVE_UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
+const MANIFEST_SCHEMA_VERSION = '3.0';
+
+function escapeQuery(val) {
+  return String(val || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function assertSafeId(val, label) {
+  const s = String(val || '').trim();
+  if (!s || !/^[a-zA-Z0-9_-]{1,128}$/.test(s)) {
+    throw new ValidationError(`Invalid ${label}.`);
+  }
+  return s;
+}
+
+function sanitizeManifestForCloud(manifest, customerId, projectId, previousSeq = 0) {
+  const m = manifest && typeof manifest === 'object' ? { ...manifest } : {};
+  // Strip any transient runtime objects, blobs, or tokens
+  delete m.videoBlob;
+  delete m.videoFile;
+  delete m.audioBlob;
+  delete m.audioFile;
+  delete m.videoHandle;
+  delete m.objectUrl;
+  delete m.accessToken;
+  delete m.providerToken;
+
+  const incomingSeq = Number(m.saveSequence || 0);
+  const saveSequence = Math.max(previousSeq + 1, incomingSeq);
+  const nowIso = new Date().toISOString();
+
+  const normalized = {
+    schemaVersion: MANIFEST_SCHEMA_VERSION,
+    id: projectId,
+    customerId,
+    name: String(m.name || m.title || 'Untitled Project').slice(0, 160),
+    aspectRatio: m.aspectRatio || m.aspect || '9:16',
+    durationSec: Number(m.durationSec || m.duration || 0),
+    resolution: m.resolution || null,
+    frameRate: m.frameRate || null,
+    language: m.language || 'auto',
+    scriptFormat: m.scriptFormat || 'tenglish',
+    originalTranscript: String(m.originalTranscript || ''),
+    teluguCaptions: String(m.teluguCaptions || ''),
+    tenglishCaptions: String(m.tenglishCaptions || ''),
+    translatedText: String(m.translatedText || ''),
+    captions: Array.isArray(m.captions) ? m.captions : [],
+    selectedTemplateId: m.selectedTemplateId || m.templateId || null,
+    templateConfig: m.templateConfig || null,
+    typography: m.typography || null,
+    colors: m.colors || null,
+    animation: m.animation || null,
+    positions: m.positions || null,
+    textLayers: Array.isArray(m.textLayers) ? m.textLayers : [],
+    tracks: Array.isArray(m.tracks) ? m.tracks : [],
+    timeline: m.timeline || null,
+    keyframes: m.keyframes || null,
+    maskingSettings: m.maskingSettings || null,
+    roughCutDecisions: m.roughCutDecisions || null,
+    assets: m.assets && typeof m.assets === 'object' ? m.assets : {},
+    mediaExpired: Boolean(m.mediaExpired),
+    exportRecords: Array.isArray(m.exportRecords) ? m.exportRecords : [],
+    archived: Boolean(m.archived),
+    saveSequence,
+    modifiedTime: nowIso
+  };
+
+  normalized.contentHash = crypto
+    .createHash('sha256')
+    .update(JSON.stringify({ ...normalized, modifiedTime: undefined, contentHash: undefined }))
+    .digest('hex')
+    .slice(0, 24);
+
+  return normalized;
+}
+
+class CentralDriveService {
+  constructor(options = {}) {
+    this.ownerOAuth = options.ownerOAuth;
+    this.fetchImpl = options.fetchImpl || globalThis.fetch;
+    this.folderCache = new Map();
+    this.lastSyncAt = null;
+  }
+
+  async _driveFetch(url, init = {}) {
+    const token = await this.ownerOAuth.getValidAccessToken();
+    const headers = new Headers(init.headers || {});
+    headers.set('Authorization', `Bearer ${token}`);
+    const res = await this.fetchImpl(url, { ...init, headers });
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      let json = null;
+      try { json = text ? JSON.parse(text) : null; } catch (_) {}
+      const msg = json?.error?.message || `Google Drive API error (${res.status})`;
+      if (res.status === 404) throw new NotFoundError(msg);
+      if (res.status === 403) throw new ForbiddenError(msg);
+      throw new ProviderError(msg, { provider: 'google-drive', statusCode: res.status >= 500 ? 502 : res.status });
+    }
+    return res;
+  }
+
+  async _driveJson(url, init = {}) {
+    const res = await this._driveFetch(url, init);
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  }
+
+  async _ensureFolder(name, parentId = null, appProperties = null) {
+    const cacheKey = `${parentId || 'root'}::${name}`;
+    if (this.folderCache.has(cacheKey)) {
+      return this.folderCache.get(cacheKey);
+    }
+    const parentClause = parentId ? ` and '${escapeQuery(parentId)}' in parents` : '';
+    const q = encodeURIComponent(
+      `name = '${escapeQuery(name)}' and mimeType = 'application/vnd.google-apps.folder'${parentClause} and trashed = false`
+    );
+    const found = await this._driveJson(`${DRIVE_API}/files?q=${q}&fields=files(id,name)&pageSize=5`);
+    if (found?.files?.length) {
+      const id = found.files[0].id;
+      this.folderCache.set(cacheKey, id);
+      return id;
+    }
+    const created = await this._driveJson(`${DRIVE_API}/files?fields=id,name`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        mimeType: 'application/vnd.google-apps.folder',
+        ...(parentId ? { parents: [parentId] } : {}),
+        ...(appProperties ? { appProperties } : {})
+      })
+    });
+    if (created?.id) this.folderCache.set(cacheKey, created.id);
+    return created?.id;
+  }
+
+  async ensureRootFolder() {
+    return await this._ensureFolder(ROOT_FOLDER_NAME, null, { managedBy: 'gana-captions-studio' });
+  }
+
+  async ensureCustomerFolder(customerId) {
+    const safeCid = assertSafeId(customerId, 'customerId');
+    const rootId = await this.ensureRootFolder();
+    const usersId = await this._ensureFolder('users', rootId);
+    return await this._ensureFolder(safeCid, usersId, { customerId: safeCid });
+  }
+
+  async ensureProjectFolders(customerId, projectId) {
+    const safeCid = assertSafeId(customerId, 'customerId');
+    const safePid = assertSafeId(projectId, 'projectId');
+    const userFolderId = await this.ensureCustomerFolder(safeCid);
+    const projectsRootId = await this._ensureFolder('projects', userFolderId);
+    const projectFolderId = await this._ensureFolder(safePid, projectsRootId, {
+      customerId: safeCid,
+      projectId: safePid
+    });
+    const assetsId = await this._ensureFolder('assets', projectFolderId);
+    const [sourceId, audioId, proxiesId, thumbnailsId, exportsId, templatesId, fontsId] = await Promise.all([
+      this._ensureFolder('source', assetsId),
+      this._ensureFolder('audio', assetsId),
+      this._ensureFolder('proxies', assetsId),
+      this._ensureFolder('thumbnails', assetsId),
+      this._ensureFolder('exports', projectFolderId),
+      this._ensureFolder('templates', projectFolderId),
+      this._ensureFolder('fonts', projectFolderId)
+    ]);
+    return {
+      userFolderId,
+      projectsRootId,
+      projectFolderId,
+      assetsId,
+      sourceId,
+      audioId,
+      proxiesId,
+      thumbnailsId,
+      exportsId,
+      templatesId,
+      fontsId
+    };
+  }
+
+  async listCustomerProjects(customerId) {
+    const safeCid = assertSafeId(customerId, 'customerId');
+    const userFolderId = await this.ensureCustomerFolder(safeCid);
+    const projectsRootId = await this._ensureFolder('projects', userFolderId);
+    const q = encodeURIComponent(
+      `'${escapeQuery(projectsRootId)}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`
+    );
+    const data = await this._driveJson(
+      `${DRIVE_API}/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,appProperties)&pageSize=100`
+    );
+    const folders = Array.isArray(data?.files) ? data.files : [];
+    const results = [];
+    for (const f of folders) {
+      if (f.appProperties?.customerId && f.appProperties.customerId !== safeCid) {
+        continue;
+      }
+      const manifest = await this._readManifestInFolder(f.id).catch(() => null);
+      results.push({
+        projectId: f.name,
+        driveFolderId: f.id,
+        modifiedTime: manifest?.manifest?.modifiedTime || f.modifiedTime,
+        name: manifest?.manifest?.name || f.name,
+        archived: Boolean(manifest?.manifest?.archived),
+        saveSequence: manifest?.manifest?.saveSequence || 0,
+        manifestFileId: manifest?.fileId || null
+      });
+    }
+    return results;
+  }
+
+  async _readManifestInFolder(projectFolderId) {
+    const q = encodeURIComponent(
+      `'${escapeQuery(projectFolderId)}' in parents and name = 'project.json' and trashed = false`
+    );
+    const found = await this._driveJson(`${DRIVE_API}/files?q=${q}&fields=files(id,name,modifiedTime)&pageSize=5`);
+    const file = found?.files?.[0];
+    if (!file?.id) return null;
+    const manifest = await this._driveJson(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?alt=media`);
+    return { fileId: file.id, driveModifiedTime: file.modifiedTime, manifest };
+  }
+
+  async getOwnedProject(customerId, projectId) {
+    const safeCid = assertSafeId(customerId, 'customerId');
+    const safePid = assertSafeId(projectId, 'projectId');
+    const folders = await this.ensureProjectFolders(safeCid, safePid);
+    const loaded = await this._readManifestInFolder(folders.projectFolderId);
+    if (!loaded) {
+      throw new NotFoundError(`Project "${safePid}" manifest not found in Drive.`);
+    }
+    if (loaded.manifest?.customerId && loaded.manifest.customerId !== safeCid) {
+      throw new ForbiddenError('Customer does not own this project.');
+    }
+    return {
+      projectId: safePid,
+      driveFolderId: folders.projectFolderId,
+      manifestFileId: loaded.fileId,
+      driveModifiedTime: loaded.driveModifiedTime,
+      manifest: loaded.manifest
+    };
+  }
+
+  async saveOwnedProjectManifest(customerId, projectId, rawManifest, options = {}) {
+    const safeCid = assertSafeId(customerId, 'customerId');
+    const safePid = assertSafeId(projectId, 'projectId');
+    const folders = await this.ensureProjectFolders(safeCid, safePid);
+    const existing = await this._readManifestInFolder(folders.projectFolderId);
+
+    if (existing?.manifest?.customerId && existing.manifest.customerId !== safeCid) {
+      throw new ForbiddenError('Customer does not own this project.');
+    }
+
+    const currentSeq = Number(existing?.manifest?.saveSequence || 0);
+    if (options.expectedSequence !== undefined && Number(options.expectedSequence) < currentSeq) {
+      return {
+        conflict: true,
+        serverSequence: currentSeq,
+        serverManifest: existing.manifest,
+        manifestFileId: existing.fileId
+      };
+    }
+
+    const nextManifest = sanitizeManifestForCloud(rawManifest, safeCid, safePid, currentSeq);
+    const jsonBody = JSON.stringify(nextManifest, null, 2);
+    const appProps = {
+      customerId: safeCid,
+      projectId: safePid,
+      assetRole: 'manifest',
+      schemaVersion: MANIFEST_SCHEMA_VERSION,
+      saveSequence: String(nextManifest.saveSequence)
+    };
+
+    let savedMeta;
+    if (existing?.fileId) {
+      savedMeta = await this._driveJson(
+        `${DRIVE_UPLOAD_API}/files/${encodeURIComponent(existing.fileId)}?uploadType=media&fields=id,name,modifiedTime`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: jsonBody
+        }
+      );
+      await this._driveJson(`${DRIVE_API}/files/${encodeURIComponent(existing.fileId)}?fields=id,appProperties`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appProperties: appProps })
+      }).catch(() => {});
+    } else {
+      const boundary = `GanaManifest_${Date.now().toString(16)}`;
+      const metadata = JSON.stringify({
+        name: 'project.json',
+        parents: [folders.projectFolderId],
+        appProperties: appProps
+      });
+      const multipart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${jsonBody}\r\n--${boundary}--`;
+      savedMeta = await this._driveJson(
+        `${DRIVE_UPLOAD_API}/files?uploadType=multipart&fields=id,name,modifiedTime`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
+          body: multipart
+        }
+      );
+    }
+
+    this.lastSyncAt = new Date().toISOString();
+    return {
+      conflict: false,
+      projectId: safePid,
+      driveFolderId: folders.projectFolderId,
+      manifestFileId: savedMeta?.id || existing?.fileId,
+      driveModifiedTime: savedMeta?.modifiedTime || nextManifest.modifiedTime,
+      manifest: nextManifest
+    };
+  }
+
+  _roleFolder(folders, role) {
+    const map = {
+      source: folders.sourceId,
+      audio: folders.audioId,
+      proxy: folders.proxiesId,
+      thumbnail: folders.thumbnailsId,
+      export: folders.exportsId,
+      template: folders.templatesId,
+      font: folders.fontsId
+    };
+    return map[role] || folders.sourceId;
+  }
+
+  async initiateResumableAssetUpload({
+    customerId,
+    projectId,
+    role = 'source',
+    filename,
+    mimeType = 'video/mp4',
+    sizeBytes,
+    existingFileId = null,
+    appProperties = {}
+  }) {
+    const safeCid = assertSafeId(customerId, 'customerId');
+    const safePid = assertSafeId(projectId, 'projectId');
+    if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) {
+      throw new ValidationError('Positive sizeBytes is required.');
+    }
+    const folders = await this.ensureProjectFolders(safeCid, safePid);
+    const parentId = this._roleFolder(folders, role);
+
+    const meta = {
+      name: String(filename || `${role}_${Date.now()}`).slice(0, 180),
+      appProperties: {
+        customerId: safeCid,
+        projectId: safePid,
+        assetRole: String(role),
+        schemaVersion: MANIFEST_SCHEMA_VERSION,
+        ...appProperties
+      }
+    };
+
+    const url = existingFileId
+      ? `${DRIVE_UPLOAD_API}/files/${encodeURIComponent(existingFileId)}?uploadType=resumable&fields=id,name,mimeType,size,md5Checksum,modifiedTime`
+      : `${DRIVE_UPLOAD_API}/files?uploadType=resumable&fields=id,name,mimeType,size,md5Checksum,modifiedTime`;
+
+    if (!existingFileId) meta.parents = [parentId];
+
+    const res = await this._driveFetch(url, {
+      method: existingFileId ? 'PATCH' : 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Upload-Content-Type': mimeType,
+        'X-Upload-Content-Length': String(sizeBytes)
+      },
+      body: JSON.stringify(meta)
+    });
+    const sessionUrl = res.headers.get('Location') || res.headers.get('location');
+    if (!sessionUrl) {
+      throw new ProviderError('Google Drive did not return a resumable upload URL.', { provider: 'google-drive' });
+    }
+    return { sessionUrl, parentId };
+  }
+
+  async uploadChunkToSession({ sessionUrl, chunkBuffer, contentRange, mimeType = 'application/octet-stream' }) {
+    if (!sessionUrl || !String(sessionUrl).startsWith('https://')) {
+      throw new ValidationError('Valid HTTPS Google Drive upload sessionUrl is required.');
+    }
+    const res = await this.fetchImpl(sessionUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': mimeType,
+        ...(contentRange ? { 'Content-Range': contentRange } : {})
+      },
+      body: chunkBuffer
+    });
+    if (res.status === 308) {
+      return {
+        completed: false,
+        status: 308,
+        range: res.headers.get('Range') || res.headers.get('range') || null
+      };
+    }
+    if (!res.ok) {
+      const text = await res.text().catch(() => '');
+      throw new ProviderError(`Drive chunk upload failed (${res.status}): ${text.slice(0, 200)}`, {
+        provider: 'google-drive',
+        statusCode: res.status >= 500 ? 502 : res.status
+      });
+    }
+    const fileMeta = await res.json();
+    this.lastSyncAt = new Date().toISOString();
+    return { completed: true, status: res.status, file: fileMeta };
+  }
+
+  async verifyAndStreamOwnedFile(customerId, fileId, rangeHeader = null) {
+    const safeCid = assertSafeId(customerId, 'customerId');
+    const meta = await this._driveJson(
+      `${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,appProperties,trashed`
+    );
+    if (!meta || meta.trashed) {
+      throw new NotFoundError('Drive file not found or trashed.');
+    }
+    if (meta.appProperties?.customerId !== safeCid) {
+      throw new ForbiddenError('Access denied: file does not belong to authenticated customer.');
+    }
+    const headers = {};
+    if (rangeHeader) headers.Range = rangeHeader;
+    const streamRes = await this._driveFetch(`${DRIVE_API}/files/${encodeURIComponent(fileId)}?alt=media`, { headers });
+    return { meta, streamRes };
+  }
+
+  async permanentlyDeleteFile(fileId) {
+    await this._driveFetch(`${DRIVE_API}/files/${encodeURIComponent(fileId)}`, { method: 'DELETE' });
+    return { deleted: true, permanent: true, fileId };
+  }
+
+  async deleteOwnedProject(customerId, projectId) {
+    const safeCid = assertSafeId(customerId, 'customerId');
+    const safePid = assertSafeId(projectId, 'projectId');
+    const folders = await this.ensureProjectFolders(safeCid, safePid);
+    await this._driveJson(`${DRIVE_API}/files/${encodeURIComponent(folders.projectFolderId)}?fields=id,trashed`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trashed: true })
+    });
+    return { deleted: true, projectId: safePid, driveFolderId: folders.projectFolderId };
+  }
+
+  async getStorageQuota() {
+    const about = await this._driveJson(`${DRIVE_API}/about?fields=storageQuota,user`);
+    const q = about?.storageQuota || {};
+    const limitBytes = Number(q.limit || 0);
+    const usageBytes = Number(q.usage || 0);
+    const usageInDriveBytes = Number(q.usageInDrive || 0);
+    const pctUsed = limitBytes > 0 ? +((usageBytes / limitBytes) * 100).toFixed(2) : 0;
+    return {
+      ownerEmail: about?.user?.emailAddress || null,
+      limitBytes,
+      usageBytes,
+      usageInDriveBytes,
+      availableBytes: limitBytes > 0 ? Math.max(0, limitBytes - usageBytes) : null,
+      percentUsed: pctUsed,
+      lowSpaceWarning: limitBytes > 0 && pctUsed >= 85,
+      sharedAccountNote: 'Shared application-wide owner Drive quota (not per-customer).'
+    };
+  }
+}
+
+module.exports = {
+  ROOT_FOLDER_NAME,
+  MANIFEST_SCHEMA_VERSION,
+  CentralDriveService,
+  sanitizeManifestForCloud
+};
