@@ -17,10 +17,11 @@ async function refundUsageAfterTerminalFailure(entitlementService, job, metricTy
   try {
     await entitlementService.refundQuota({ jobId: job.id, metricType });
   } catch (refundError) {
-    // Preserve the original processing error. A failed refund remains visible
-    // in server logs via the attached diagnostic flag without masking the job error.
-    error.quotaRefundFailed = true;
-    error.quotaRefundError = refundError?.message || 'Quota refund failed.';
+    // Preserve the original processing error without assuming thrown values are Error objects.
+    if (error && typeof error === 'object') {
+      error.quotaRefundFailed = true;
+      error.quotaRefundError = refundError?.message || 'Quota refund failed.';
+    }
   }
 }
 
