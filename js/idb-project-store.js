@@ -337,7 +337,25 @@
       if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json');
       }
-      const res = await this.fetchImpl(`${this.apiBaseUrl}${path}`, { ...init, headers });
+      if (!this.fetchImpl) throw new Error('Cloud sync fetch implementation is unavailable.');
+      let res = await this.fetchImpl(`${this.apiBaseUrl}${path}`, { ...init, headers });
+
+      // IndexedDB sync calls fetch directly rather than through the general API
+      // client. Recover an expired Supabase session once, then replay the same
+      // idempotent request with the new access token.
+      if (res.status === 401 && typeof globalScope.ganaAuth?.refreshSession === 'function') {
+        try {
+          await globalScope.ganaAuth.refreshSession();
+          const refreshedToken = this.getToken();
+          if (refreshedToken) {
+            headers.set('Authorization', `Bearer ${refreshedToken}`);
+            res = await this.fetchImpl(`${this.apiBaseUrl}${path}`, { ...init, headers });
+          }
+        } catch (_) {
+          // Preserve the original 401 response; never retry without a new token.
+        }
+      }
+
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         const err = new Error(json?.error?.message || `HTTP ${res.status}`);
