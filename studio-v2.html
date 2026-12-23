@@ -2991,16 +2991,16 @@
 
         const [baseW, baseH] = getExportDims();
         const qVal = document.getElementById('exportQualitySelect')?.value || document.getElementById('qualitySelect')?.value || '1080p';
-        const qScale = (EXPORT_QUALITY[qVal] || EXPORT_QUALITY['1080p']).scale;
-        const w = Math.round(baseW * qScale);
-        const h = Math.round(baseH * qScale);
+        const qualityPreset = EXPORT_QUALITY[qVal] || EXPORT_QUALITY['1080p'];
+        const qScale = qualityPreset.longEdge / Math.max(baseW, baseH);
+        const w = Math.max(2, Math.round((baseW * qScale) / 2) * 2);
+        const h = Math.max(2, Math.round((baseH * qScale) / 2) * 2);
         const canvas = document.createElement('canvas');
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
 
         const stream = canvas.captureStream(30);
-        const qualityPreset = EXPORT_QUALITY[qVal] || EXPORT_QUALITY['1080p'];
         const recorder = new MediaRecorder(stream, {
           mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm',
           videoBitsPerSecond: qualityPreset.bitrate
@@ -4007,11 +4007,11 @@
       }
 
       const EXPORT_QUALITY = {
-        '360p': { scale: 1 / 3, bitrate: 800000, label: '360p' },
-        '480p': { scale: 4 / 9, bitrate: 1400000, label: '480p' },
-        '720p': { scale: 2 / 3, bitrate: 2800000, label: '720p' },
-        '1080p': { scale: 1, bitrate: 5000000, label: '1080p' },
-        '4k': { scale: 2, bitrate: 18000000, label: '4K' }
+        '360p': { longEdge: 640, bitrate: 800000, label: '360p' },
+        '480p': { longEdge: 854, bitrate: 1400000, label: '480p' },
+        '720p': { longEdge: 1280, bitrate: 2800000, label: '720p' },
+        '1080p': { longEdge: 1920, bitrate: 5000000, label: '1080p' },
+        '4k': { longEdge: 3840, bitrate: 18000000, label: '4K' }
       };
 
       function updateExportSizeEstimate() {
@@ -4024,8 +4024,9 @@
         const bytes = duration * quality.bitrate / 8;
         const sizeMb = bytes / (1024 * 1024);
         const [baseW, baseH] = getExportDims();
-        const width = Math.round(baseW * quality.scale);
-        const height = Math.round(baseH * quality.scale);
+        const scale = quality.longEdge / Math.max(baseW, baseH);
+        const width = Math.max(2, Math.round((baseW * scale) / 2) * 2);
+        const height = Math.max(2, Math.round((baseH * scale) / 2) * 2);
         estimate.textContent = `Estimated ${width} × ${height} · about ${sizeMb < 1024 ? sizeMb.toFixed(1) + ' MB' : (sizeMb / 1024).toFixed(2) + ' GB'} for ${Math.round(duration)} sec. Actual size varies with footage and encoding.`;
       }
       document.getElementById('btnExportPremiereXml').addEventListener('click', () => {
