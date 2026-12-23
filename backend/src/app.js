@@ -1174,9 +1174,15 @@ function createBackendApp(deps = {}) {
       if (driveResumableInitMatch && method === 'POST') {
         const projectId = decodeURIComponent(driveResumableInitMatch[1]);
         const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
-        const planCode = isVerifiedOwnerAdmin(user)
-          ? 'owner_admin'
-          : ((await entitlementService?.getUserEntitlementsAsync?.(user.id))?.planCode || 'free');
+        const ownerAdmin = isVerifiedOwnerAdmin(user);
+        const storageEntitlements = ownerAdmin
+          ? null
+          : await entitlementService?.getUserEntitlementsAsync?.(user.id);
+        const planCode = ownerAdmin ? 'owner_admin' : (storageEntitlements?.planCode || 'free');
+        const rawCustomerLimit = storageEntitlements?.limits?.maxStorageBytes;
+        const customerLimitBytes = Number.isFinite(Number(rawCustomerLimit)) && Number(rawCustomerLimit) > 0
+          ? Number(rawCustomerLimit)
+          : null;
         const sizeBytes = Number(body.sizeBytes || 0);
         // 1. Verify project/asset ownership & validate metadata BEFORE reserving quota
         await centralDriveService.verifyUploadOwnershipAndValidate({
@@ -1194,7 +1200,8 @@ function createBackendApp(deps = {}) {
           reservationId: preSessionId,
           customerId: user.id,
           planCode,
-          bytes: sizeBytes
+          bytes: sizeBytes,
+          customerLimitBytes
         });
         try {
           const expiresAt = await driveRetentionService.computeExpiresAtAsync({ planCode });
