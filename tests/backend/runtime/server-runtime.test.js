@@ -24,6 +24,7 @@ const { InMemoryBillingStore } = require('../../../backend/src/billing/webhook-h
 const { AuthService } = require('../../../backend/src/services/auth-service');
 const { createAuthMiddleware } = require('../../../backend/src/middleware/authentication');
 const { createNoOpPool } = require('../../../backend/src/database/pg-pool');
+const { parseWavMetadata } = require('../../../backend/src/media/wav-metadata');
 const os = require('node:os');
 const path = require('node:path');
 const fsp = require('node:fs/promises');
@@ -35,6 +36,33 @@ function signHs256Jwt(payload, secret) {
   const p = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const sig = crypto.createHmac('sha256', secret).update(`${h}.${p}`).digest('base64url');
   return `${h}.${p}.${sig}`;
+}
+
+function makePcmWav({ sampleRate = 16000, channels = 1, bitsPerSample = 16, dataBytes = 64, extraChunk = null } = {}) {
+  const bytesPerSample = bitsPerSample / 8;
+  const blockAlign = channels * bytesPerSample;
+  const fmt = Buffer.alloc(16);
+  fmt.writeUInt16LE(1, 0);
+  fmt.writeUInt16LE(channels, 2);
+  fmt.writeUInt32LE(sampleRate, 4);
+  fmt.writeUInt32LE(sampleRate * blockAlign, 8);
+  fmt.writeUInt16LE(blockAlign, 12);
+  fmt.writeUInt16LE(bitsPerSample, 14);
+
+  const makeChunk = (id, data) => {
+    const header = Buffer.alloc(8);
+    header.write(id, 0, 4, 'ascii');
+    header.writeUInt32LE(data.length, 4);
+    return data.length % 2 ? Buffer.concat([header, data, Buffer.alloc(1)]) : Buffer.concat([header, data]);
+  };
+  const chunks = [makeChunk('fmt ', fmt)];
+  if (extraChunk) chunks.push(makeChunk(extraChunk.id || 'JUNK', Buffer.from(extraChunk.data || 'abc')));
+  chunks.push(makeChunk('data', Buffer.alloc(dataBytes)));
+  const body = Buffer.concat([Buffer.from('WAVE', 'ascii'), ...chunks]);
+  const riff = Buffer.alloc(8);
+  riff.write('RIFF', 0, 4, 'ascii');
+  riff.writeUInt32LE(body.length, 4);
+  return Buffer.concat([riff, body]);
 }
 
 async function request(server, { method = 'GET', path: urlPath = '/', headers = {}, body } = {}) {
@@ -186,9 +214,7 @@ test('transcription endpoint applies persisted Admin provider and fallback setti
   };
   const { server, makeJwt } = await buildTestApp({ providerRegistry, adminService });
   const uid = crypto.randomUUID();
-  const wav = Buffer.alloc(64);
-  wav.write('RIFF', 0, 'ascii');
-  wav.write('WAVE', 8, 'ascii');
+  const wav = makePcmWav({ dataBytes: 64 });
 
   try {
     const response = await new Promise((resolve, reject) => {
@@ -261,9 +287,7 @@ test('transcription endpoint derives Pro Creator entitlement from the server sto
     }
   };
   const { server, makeJwt } = await buildTestApp({ entitlementService, providerRegistry, adminService });
-  const wav = Buffer.alloc(64);
-  wav.write('RIFF', 0, 'ascii');
-  wav.write('WAVE', 8, 'ascii');
+  const wav = makePcmWav({ dataBytes: 64 });
 
   try {
     const response = await new Promise((resolve, reject) => {
@@ -297,6 +321,32 @@ test('transcription endpoint derives Pro Creator entitlement from the server sto
   } finally {
     await closeServer(server);
   }
+});
+
+test('WAV metadata parser measures duration from RIFF chunks, sample rate, channels and real data length', () => {
+  const standard = parseWavMetadata(makePcmWav({
+    sampleRate: 16000,
+    channels: 1,
+    bitsPerSample: 16,
+    dataBytes: 32000
+  }));
+  assert.equal(standard.durationSec, 1);
+  assert.equal(standard.sampleRate, 16000);
+  assert.equal(standard.channels, 1);
+
+  const stereo48kWithMetadata = parseWavMetadata(makePcmWav({
+    sampleRate: 48000,
+    channels: 2,
+    bitsPerSample: 16,
+    dataBytes: 192000,
+    extraChunk: { id: 'JUNK', data: Buffer.from([1, 2, 3]) }
+  }));
+  assert.equal(stereo48kWithMetadata.durationSec, 1);
+  assert.equal(stereo48kWithMetadata.channels, 2);
+  assert.equal(stereo48kWithMetadata.dataChunks, 1);
+
+  assert.throws(() => parseWavMetadata(makePcmWav({ dataBytes: 0 })), /missing valid fmt or data chunks/);
+  assert.throws(() => parseWavMetadata(Buffer.from('RIFF0000WAVEfmt ')), /Invalid WAV RIFF size/);
 });
 
 test('health endpoint returns alive=true', async () => {
@@ -369,9 +419,7 @@ test('direct transcription refunds its quota debit when provider execution fails
   };
   const { server, makeJwt } = await buildTestApp({ entitlementService, providerRegistry });
   const uid = crypto.randomUUID();
-  const wav = Buffer.alloc(64);
-  wav.write('RIFF', 0, 'ascii');
-  wav.write('WAVE', 8, 'ascii');
+  const wav = makePcmWav({ dataBytes: 64 });
   try {
     const response = await new Promise((resolve, reject) => {
       const req = http.request({
@@ -954,7 +1002,7 @@ test('Deepgram /api/config, /api/test-connection, and /api/transcribe work end-t
     assert.strictEqual(pingRes.body.status, 'connected');
 
     const port = server.address().port;
-    const wavBuf = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(8), Buffer.from('WAVE'), Buffer.alloc(64)]);
+    const wavBuf = makePcmWav({ dataBytes: 64 });
     const txRes = await fetch(`http://127.0.0.1:${port}/api/transcribe?provider=deepgram&language=english`, {
       method: 'POST',
       headers: {
