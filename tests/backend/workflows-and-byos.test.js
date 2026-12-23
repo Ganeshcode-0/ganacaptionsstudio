@@ -252,9 +252,12 @@ test('Storage Selection: real default production config defaults to local-first 
     assert.strictEqual(pub.storage.localFirst, true);
     assert.strictEqual(pub.storage.r2Configured, false);
 
-    // Ready check returns 200 OK in local-first mode
+    // /ready must fail closed in production when no database health check is available.
     const readyRes = await fetch(`${srv.baseUrl}/ready`);
-    assert.strictEqual(readyRes.status, 200);
+    const ready = await readyRes.json();
+    assert.strictEqual(readyRes.status, 503);
+    assert.strictEqual(ready.ok, false);
+    assert.strictEqual(ready.checks.databaseReachable, false);
 
     // Media upload-url refuses Gana-owned permanent storage
     const uploadRes = await fetch(`${srv.baseUrl}/api/media/upload-url`, {
