@@ -290,16 +290,17 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       }
     },
     databaseUrl: rawEnv.DATABASE_URL || '',
-    ownerAdminEmail: String(rawEnv.OWNER_ADMIN_EMAIL || rawEnv.GOOGLE_DRIVE_OWNER_EMAIL || 'ganacaptionsstudio@gmail.com').trim().toLowerCase(),
+    // Admin identity and central Drive identity are deliberately independent.
+    ownerAdminEmail: String(rawEnv.OWNER_ADMIN_EMAIL || 'ganacaptionsstudio@gmail.com').trim().toLowerCase(),
     ownerDrive: {
       clientId: rawEnv.GOOGLE_DRIVE_CLIENT_ID || '',
       clientSecret: rawEnv.GOOGLE_DRIVE_CLIENT_SECRET || '',
       redirectUri: rawEnv.GOOGLE_DRIVE_REDIRECT_URI || 'https://ganacaptionsstudio.onrender.com/auth/google/callback',
-      ownerEmail: String(rawEnv.GOOGLE_DRIVE_OWNER_EMAIL || 'ganacaptionsstudio@gmail.com').trim().toLowerCase(),
+      ownerEmail: String(rawEnv.GOOGLE_DRIVE_OWNER_EMAIL || '').trim().toLowerCase(),
       tokenEncryptionKey: rawEnv.GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY || '',
       tokenStorePath: rawEnv.GOOGLE_DRIVE_TOKEN_STORE_PATH || (rawEnv.GOOGLE_DRIVE_STATE_DIR ? path.join(rawEnv.GOOGLE_DRIVE_STATE_DIR, 'owner-token.enc') : ''),
       webhookToken: rawEnv.GOOGLE_DRIVE_WEBHOOK_TOKEN || '',
-      configured: Boolean(rawEnv.GOOGLE_DRIVE_CLIENT_ID && rawEnv.GOOGLE_DRIVE_CLIENT_SECRET)
+      configured: Boolean(rawEnv.GOOGLE_DRIVE_CLIENT_ID && rawEnv.GOOGLE_DRIVE_CLIENT_SECRET && rawEnv.GOOGLE_DRIVE_OWNER_EMAIL)
     },
     byos: {
       defaultMode: 'local',

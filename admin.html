@@ -2,10 +2,13 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
+  <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="gana-api-base-url" content="https://ganacaptionsstudio.onrender.com" />
   <title>Gana Captions Studio — Admin Control Center</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="js/config.js"></script>
+  <script src="js/api-client.js"></script>
   <script src="js/auth.js"></script>
   <style>
     body { background: #07090F; color: #E2E8F0; font-family: Inter, system-ui, -apple-system, sans-serif; }
@@ -29,7 +32,7 @@
       <div class="w-12 h-12 rounded-2xl bg-[#00E5B8]/15 border border-[#00E5B8]/35 text-[#00E5B8] flex items-center justify-center mx-auto font-black text-lg">G</div>
       <div>
         <h1 class="text-xl font-bold text-white">Admin Control Center</h1>
-        <p class="text-xs text-slate-400 mt-1">Restricted to verified owner account <span class="text-slate-200 font-semibold">ganacaptionsstudio@gmail.com</span>. Access is verified server-side on every request.</p>
+        <p class="text-xs text-slate-400 mt-1">Restricted control center. A verified administrator session is required, and each management request is checked by the server.</p>
       </div>
       <div id="gateMessage" class="text-xs text-amber-300 hidden"></div>
       <button id="btnAdminGoogleSignIn" type="button" class="btn btn-primary w-full py-2.5 text-sm">Sign in with Google</button>
@@ -184,7 +187,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-bold text-white">Central Owner Google Drive (5 TB Shared Pool)</h3>
-              <p class="text-xs text-slate-400">Owner account: <code class="text-[#00E5B8]">ganacaptionsstudio@gmail.com</code> • Scope: <code>drive.file</code></p>
+              <p class="text-xs text-slate-400">Storage account: <code id="driveOwnerAccount" class="text-[#00E5B8]">Checking configured account…</code> • Scope: <code>drive.file</code>. Initiate with Admin login; authorize the separate 5 TB Google account.</p>
             </div>
             <div class="flex items-center gap-2">
               <button id="btnDriveConnect" type="button" class="btn btn-primary">Connect Drive</button>
@@ -268,7 +271,7 @@
 
   <script>
     (function initAdminCenter() {
-      const apiBase = (document.querySelector('meta[name="gana-api-base-url"]')?.content || window.GANA_API_BASE_URL || '').replace(/\/+$/, '');
+      const apiBase = String(window.GANA_CONFIG?.apiBaseUrl || document.querySelector('meta[name="gana-api-base-url"]')?.content || '').replace(/\/+$/, '');
       const state = { section: 'overview', token: null };
 
       function esc(str) {
@@ -276,10 +279,20 @@
       }
 
       async function adminFetch(path, init = {}) {
-        const headers = new Headers(init.headers || {});
-        if (state.token) headers.set('Authorization', `Bearer ${state.token}`);
-        if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-        const res = await fetch(`${apiBase}${path}`, { ...init, headers });
+        const send = async () => {
+          const headers = new Headers(init.headers || {});
+          const token = window.ganaAuth?.getAccessToken?.() || state.token;
+          if (token) headers.set('Authorization', `Bearer ${token}`);
+          if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+          return fetch(`${apiBase}${path}`, { ...init, headers });
+        };
+
+        let res = await send();
+        if (res.status === 401 && window.ganaAuth?.refreshSession) {
+          await window.ganaAuth.refreshSession();
+          state.token = window.ganaAuth.getAccessToken();
+          res = await send();
+        }
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
           const msg = json?.error?.message || `HTTP ${res.status}`;
@@ -405,6 +418,10 @@
             const dur = googleDrive.durability || {};
             const quota = googleDrive.quota || {};
             const ret = googleDrive.retention || {};
+            const driveOwnerLabel = document.getElementById('driveOwnerAccount');
+            if (driveOwnerLabel) {
+              driveOwnerLabel.textContent = googleDrive.ownerEmail || 'Set GOOGLE_DRIVE_OWNER_EMAIL in Render';
+            }
             document.getElementById('driveStatusCards').innerHTML = [
               ['OAuth Connection', googleDrive.connected ? 'Connected' : (googleDrive.configured ? 'Not Connected' : 'Credentials Missing'), googleDrive.ownerEmail || ''],
               ['Token Vault', dur.durablePersistenceAvailable ? 'Durable Disk' : 'Ephemeral Warning', dur.mode || ''],
@@ -466,9 +483,20 @@
 
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchSection(btn.dataset.section)));
       document.getElementById('btnRefreshSection').addEventListener('click', () => loadSection(state.section));
-      document.getElementById('btnAdminGoogleSignIn').addEventListener('click', () => {
-        if (window.ganaAuth?.signInWithGoogle) {
-          window.ganaAuth.signInWithGoogle();
+      document.getElementById('btnAdminGoogleSignIn').addEventListener('click', async () => {
+        const button = document.getElementById('btnAdminGoogleSignIn');
+        const gateMsg = document.getElementById('gateMessage');
+        button.disabled = true;
+        gateMsg.classList.add('hidden');
+        try {
+          if (!window.ganaAuth?.signInWithGoogle) throw new Error('Authentication module did not load. Refresh this page.');
+          await window.ganaAuth.signInWithGoogle({
+            redirectTo: `${window.location.origin}/admin.html`
+          });
+        } catch (err) {
+          gateMsg.textContent = `Google sign-in could not start: ${err.message}`;
+          gateMsg.classList.remove('hidden');
+          button.disabled = false;
         }
       });
       document.getElementById('btnDriveConnect')?.addEventListener('click', async () => {
@@ -566,7 +594,19 @@
         }
       });
 
-      verifyAndEnter();
+      async function initializeAdminPage() {
+        const gateMsg = document.getElementById('gateMessage');
+        try {
+          // OAuth returns to this page with ?code=...; exchange it before checking admin access.
+          await window.ganaAuth?.handleAuthCallbackFromUrl?.();
+          await verifyAndEnter();
+        } catch (err) {
+          gateMsg.textContent = `Google sign-in failed: ${err.message}`;
+          gateMsg.classList.remove('hidden');
+        }
+      }
+
+      initializeAdminPage();
     })();
   </script>
 </body>

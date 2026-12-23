@@ -144,6 +144,14 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     assert.equal(okCors.status, 200);
     assert.equal(okCors.headers.get('access-control-allow-origin'), 'http://127.0.0.1:5173');
 
+    // /ready must fail closed when no live PostgreSQL health check is available.
+    const readinessRes = await fetch(`${baseUrl}/ready`);
+    const readiness = await readinessRes.json();
+    assert.equal(readinessRes.status, 503);
+    assert.equal(readiness.ok, false);
+    assert.equal(readiness.checks.databaseConfigured, false);
+    assert.equal(readiness.checks.databaseReachable, false);
+
     // 3. ES256 JWKS Authentication & Ownership Isolation
     const nowSec = Math.floor(Date.now() / 1000);
     const tokenUser1 = signEs256Jwt({ sub: '11111111-1111-4111-8111-111111111111', email: 'u1@example.com', exp: nowSec + 300 }, privateKey);

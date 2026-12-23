@@ -58,9 +58,9 @@ test('OwnerTokenVault encrypts with AES-256-GCM, persists across reloads, and re
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-test('OwnerDriveOAuth: state replay/expiry, wrong/unverified owner rejection, refresh token preservation, and secret-safe status', async () => {
+test('OwnerDriveOAuth permits verified Admin initiation but only accepts the separate verified Drive owner identity', async () => {
   let now = 1_700_000_000_000;
-  let userinfoPayload = { email: 'ganacaptionsstudio@gmail.com', email_verified: true };
+  let userinfoPayload = { email: 'storage-5tb@example.com', email_verified: true };
   let tokenPayload = { access_token: 'ya29.one', refresh_token: '1//initial-refresh', expires_in: 3600 };
 
   const vault = new OwnerTokenVault({ encryptionKey: 'test-encryption-key-gana' });
@@ -68,7 +68,8 @@ test('OwnerDriveOAuth: state replay/expiry, wrong/unverified owner rejection, re
     clientId: 'cid-123',
     clientSecret: 'csec-456',
     redirectUri: 'https://ganacaptionsstudio.onrender.com/auth/google/callback',
-    ownerEmail: 'ganacaptionsstudio@gmail.com',
+    adminEmail: 'ganacaptionsstudio@gmail.com',
+    ownerEmail: 'storage-5tb@example.com',
     vault,
     nowMs: () => now,
     fetchImpl: async (url) => {
@@ -82,35 +83,48 @@ test('OwnerDriveOAuth: state replay/expiry, wrong/unverified owner rejection, re
     }
   });
 
-  // Reject non-owner starting auth
-  assert.throws(() => oauth.startAuthorization({ ownerUser: { id: 'u2', email: 'other@example.com' } }));
+  // Only the verified Admin identity may initiate the Drive connection.
+  assert.throws(() => oauth.startAuthorization({
+    ownerUser: { id: 'u2', email: 'other@example.com', emailVerified: true }
+  }));
+  assert.throws(() => oauth.startAuthorization({
+    ownerUser: { id: 'u1', email: 'ganacaptionsstudio@gmail.com', emailVerified: false }
+  }));
 
-  // Start & exchange valid owner auth
-  const { state } = oauth.startAuthorization({ ownerUser: { id: 'u1', email: 'ganacaptionsstudio@gmail.com' } });
+  const adminUser = { id: 'u1', email: 'ganacaptionsstudio@gmail.com', emailVerified: true };
+  const started = oauth.startAuthorization({ ownerUser: adminUser });
+  const authUrl = new URL(started.authorizationUrl);
+  assert.equal(authUrl.searchParams.get('login_hint'), 'storage-5tb@example.com');
+
+  // OAuth callback independently verifies Google returned the configured Drive account.
+  const { state } = started;
   const cb1 = await oauth.handleCallback({ code: 'auth-code-1', state });
   assert.equal(cb1.connected, true);
-  assert.equal(cb1.ownerEmail, 'ganacaptionsstudio@gmail.com');
+  assert.equal(cb1.ownerEmail, 'storage-5tb@example.com');
 
-  // Replay same state must fail
+  // Replay same state must fail.
   await assert.rejects(() => oauth.handleCallback({ code: 'auth-code-1', state }), /replayed/i);
 
-  // Expired state must fail
-  const { state: expState } = oauth.startAuthorization({ ownerUser: { id: 'u1', email: 'ganacaptionsstudio@gmail.com' } });
+  // Expired state must fail.
+  const { state: expState } = oauth.startAuthorization({ ownerUser: adminUser });
   now += 11 * 60 * 1000;
   await assert.rejects(() => oauth.handleCallback({ code: 'auth-code-2', state: expState }), /expired/i);
 
-  // Reauth without new refresh_token preserves existing refresh_token
+  // Reauth without new refresh_token preserves existing refresh_token.
   tokenPayload = { access_token: 'ya29.two', expires_in: 3600 };
-  const { state: s2 } = oauth.startAuthorization({ ownerUser: { id: 'u1', email: 'ganacaptionsstudio@gmail.com' } });
+  const { state: s2 } = oauth.startAuthorization({ ownerUser: adminUser });
   await oauth.handleCallback({ code: 'auth-code-3', state: s2 });
   assert.equal((await vault.loadTokens()).refreshToken, '1//initial-refresh');
 
-  // Wrong or unverified email must be rejected
-  userinfoPayload = { email: 'ganacaptionsstudio@gmail.com', email_verified: false };
-  const { state: s3 } = oauth.startAuthorization({ ownerUser: { id: 'u1', email: 'ganacaptionsstudio@gmail.com' } });
+  // A different Google account or an unverified Drive account is rejected.
+  userinfoPayload = { email: 'ganacaptionsstudio@gmail.com', email_verified: true };
+  const { state: s3 } = oauth.startAuthorization({ ownerUser: adminUser });
   await assert.rejects(() => oauth.handleCallback({ code: 'auth-code-4', state: s3 }), /rejected/i);
+  userinfoPayload = { email: 'storage-5tb@example.com', email_verified: false };
+  const { state: s4 } = oauth.startAuthorization({ ownerUser: adminUser });
+  await assert.rejects(() => oauth.handleCallback({ code: 'auth-code-5', state: s4 }), /rejected/i);
 
-  // Status never leaks tokens or clientSecret
+  // Status never leaks tokens or clientSecret.
   const statusStr = JSON.stringify(await oauth.getStatus());
   assert.equal(statusStr.includes('1//initial-refresh'), false);
   assert.equal(statusStr.includes('ya29.'), false);
@@ -585,8 +599,11 @@ test('Priority 1-5 repair: JWKS RS256 ID-token verification, upload validation, 
       if (chunkAttempt === 1) {
         return { ok: false, status: 503, json: async () => ({ error: { message: 'Temporary drop' } }) };
       }
-      assert.equal(init.headers['X-Upload-Session-Id'], 'opaque-sess-1');
-      assert.equal(init.headers['X-Drive-Upload-Url'], undefined);
+      const headerValue = (name) => typeof init.headers?.get === 'function'
+        ? init.headers.get(name)
+        : init.headers?.[name] ?? init.headers?.[name.toLowerCase()];
+      assert.equal(headerValue('X-Upload-Session-Id'), 'opaque-sess-1');
+      assert.equal(headerValue('X-Drive-Upload-Url'), null);
       return { ok: true, status: 200, json: async () => ({ completed: true, file: { id: 'drive-file-99', name: 'clip.mp4' } }) };
     }
     return { ok: true, status: 200, json: async () => ({}) };

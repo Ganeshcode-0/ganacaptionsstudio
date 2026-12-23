@@ -112,6 +112,24 @@ test('loadAndValidateEnv validates production requirements and rejects wildcard 
   assert.equal(prodCfg.supabase.jwksUrl, 'https://dkehutmpxhriswpfxnvv.supabase.co/auth/v1/.well-known/jwks.json');
   assert.equal(prodCfg.host, '0.0.0.0');
 
+  // The Admin owner and separate central Google Drive account must stay distinct.
+  const identityCfg = loadAndValidateEnv({
+    OWNER_ADMIN_EMAIL: '  admin-owner@example.com ',
+    GOOGLE_DRIVE_OWNER_EMAIL: '  five-tb-storage@example.com '
+  }, { mode: 'local-dev' });
+  assert.equal(identityCfg.ownerAdminEmail, 'admin-owner@example.com');
+  assert.equal(identityCfg.ownerDrive.ownerEmail, 'five-tb-storage@example.com');
+
+  const driveOnlyCfg = loadAndValidateEnv({
+    GOOGLE_DRIVE_OWNER_EMAIL: 'five-tb-storage@example.com'
+  }, { mode: 'local-dev' });
+  assert.equal(driveOnlyCfg.ownerAdminEmail, 'ganacaptionsstudio@gmail.com');
+  assert.equal(driveOnlyCfg.ownerDrive.ownerEmail, 'five-tb-storage@example.com');
+  const missingDriveOwnerCfg = loadAndValidateEnv({}, { mode: 'local-dev' });
+  assert.equal(missingDriveOwnerCfg.ownerAdminEmail, 'ganacaptionsstudio@gmail.com');
+  assert.equal(missingDriveOwnerCfg.ownerDrive.ownerEmail, '');
+  assert.equal(missingDriveOwnerCfg.ownerDrive.configured, false);
+
   const summary = summarizeConfigForLog(loadAndValidateEnv({ GEMINI_API_KEY: 'secret_val_123' }, { mode: 'local-dev' }));
   assert.equal(summary.providersConfigured.gemini, true);
   assert.ok(!JSON.stringify(summary).includes('secret_val_123'));

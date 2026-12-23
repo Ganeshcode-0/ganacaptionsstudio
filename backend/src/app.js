@@ -50,6 +50,7 @@ function createBackendApp(deps = {}) {
     supabaseUrl: config?.supabase?.url,
     supabasePublishableKey: config?.supabase?.publishableKey,
     jwtSecret: config?.supabase?.jwtSecret,
+    ownerAdminEmail: config?.ownerAdminEmail,
     fetchImpl: deps.fetchImpl
   });
 
@@ -81,7 +82,8 @@ function createBackendApp(deps = {}) {
     clientId: config?.ownerDrive?.clientId || '',
     clientSecret: config?.ownerDrive?.clientSecret || '',
     redirectUri: config?.ownerDrive?.redirectUri || 'https://ganacaptionsstudio.onrender.com/auth/google/callback',
-    ownerEmail: config?.ownerDrive?.ownerEmail || config?.ownerAdminEmail || 'ganacaptionsstudio@gmail.com',
+    ownerEmail: config?.ownerDrive?.ownerEmail || '',
+    adminEmail: config?.ownerAdminEmail || 'ganacaptionsstudio@gmail.com',
     vault: ownerTokenVault,
     fetchImpl: deps.fetchImpl
   });
@@ -269,14 +271,24 @@ function createBackendApp(deps = {}) {
       }
       if (pathname === '/ready' && method === 'GET') {
         const effectiveStorageMode = config?.storageMode || 'local-first';
+        const dbHealth = typeof deps.db?.healthCheck === 'function'
+          ? await deps.db.healthCheck()
+          : { ok: false, code: 'DATABASE_HEALTH_CHECK_UNAVAILABLE' };
         const readyChecks = {
-          authConfigured: Boolean(config?.supabase?.url || config?.supabase?.jwtSecret),
-          databaseConfigured: Boolean(config?.databaseUrl || projectRepo),
+          authConfigured: Boolean(config?.supabase?.url && (config?.supabase?.publishableKey || config?.supabase?.anonKey || config?.supabase?.jwtSecret)),
+          databaseConfigured: Boolean(config?.databaseUrl),
+          databaseReachable: Boolean(dbHealth?.ok),
+          databaseError: dbHealth?.ok ? null : (dbHealth?.code || 'DATABASE_UNAVAILABLE'),
           storageReady: effectiveStorageMode === 'local-first' || Boolean(storage),
           queueReady: Boolean(queue),
           providersReady: Boolean(providerRegistry)
         };
-        const isReady = readyChecks.storageReady && readyChecks.queueReady && readyChecks.providersReady;
+        const isReady = readyChecks.authConfigured &&
+          readyChecks.databaseConfigured &&
+          readyChecks.databaseReachable &&
+          readyChecks.storageReady &&
+          readyChecks.queueReady &&
+          readyChecks.providersReady;
         return sendJson(res, isReady ? 200 : 503, { ok: isReady, checks: readyChecks, requestId });
       }
 
@@ -372,6 +384,15 @@ function createBackendApp(deps = {}) {
         if (!providerRegistry) {
           throw new ValidationError('AI provider registry is not configured.');
         }
+        const transcriptionAbortController = new AbortController();
+        const abortTranscriptionOnDisconnect = () => {
+          if (!res.writableEnded && !transcriptionAbortController.signal.aborted) {
+            transcriptionAbortController.abort(new Error('Transcription client disconnected.'));
+          }
+        };
+        req.once('aborted', abortTranscriptionOnDisconnect);
+        res.once('close', abortTranscriptionOnDisconnect);
+
         const rawProviderParam = (urlObj.searchParams.get('provider') || 'auto').toLowerCase();
         const language = (urlObj.searchParams.get('language') || 'auto').toLowerCase();
         const mode = urlObj.searchParams.get('mode') || undefined;
@@ -406,8 +427,8 @@ function createBackendApp(deps = {}) {
         if (!isWav) {
           try {
             const extractor = typeof deps.mediaTools?.extractAudio === 'function'
-              ? (buf) => deps.mediaTools.extractAudio({ buffer: buf })
-              : (buf) => extractAudio(buf);
+              ? (buf) => deps.mediaTools.extractAudio({ buffer: buf }, { signal: transcriptionAbortController.signal })
+              : (buf) => extractAudio(buf, { signal: transcriptionAbortController.signal });
             const extracted = await extractor(rawMedia);
             audioBuffer = extracted.audioBuffer;
             durationSec = extracted.durationSec;
@@ -422,7 +443,11 @@ function createBackendApp(deps = {}) {
           mimeType = 'audio/wav';
         }
 
+        if (transcriptionAbortController.signal.aborted) {
+          throw new ValidationError('Transcription was cancelled because the client disconnected.');
+        }
         const result = await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
+          signal: transcriptionAbortController.signal,
           planCode,
           requestedProvider: rawProviderParam,
           language,
