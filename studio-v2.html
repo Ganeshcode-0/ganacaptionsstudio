@@ -1219,9 +1219,9 @@
                 ac.close().catch(() => {});
               }
             } catch (e) {}
-            resolve({ url, duration: dur, aspect, thumb, filmstrip, waveform });
+            resolve({ url, duration: dur, aspect, thumb, filmstrip, waveform, width: vw, height: vh });
           };
-          v.onerror = () => resolve({ url, duration: 10, aspect: '9:16', thumb: '', filmstrip: [], waveform: [] });
+          v.onerror = () => resolve({ url, duration: 10, aspect: '9:16', thumb: '', filmstrip: [], waveform: [], width: 1080, height: 1920 });
         });
       }
 
@@ -1259,7 +1259,16 @@
         state.selectedId = proj.captions[0] ? proj.captions[0].id : null;
 
         document.getElementById('editorProjectTitle').value = proj.name;
-        document.getElementById('aspectSelect').value = state.aspect;
+        document.getElementById('aspectSelect').value = ['9:16','4:5','1:1','16:9','original','custom'].includes(state.aspect) ? state.aspect : '9:16';
+        const scriptMode = proj.scriptFormat || proj.scriptMode || 'en';
+        state.lang = ['te','tenglish','en'].includes(scriptMode) ? scriptMode : 'en';
+        const scriptSelector = document.getElementById('captionScriptMode');
+        if (scriptSelector) scriptSelector.value = state.lang;
+        const customCanvas = document.getElementById('customCanvasControls');
+        if (customCanvas) customCanvas.classList.toggle('hidden', state.aspect !== 'custom');
+        if (document.getElementById('customCanvasWidth')) document.getElementById('customCanvasWidth').value = proj.canvasWidth || proj.originalWidth || 1080;
+        if (document.getElementById('customCanvasHeight')) document.getElementById('customCanvasHeight').value = proj.canvasHeight || proj.originalHeight || 1920;
+        document.getElementById('captionWordsPerCue').value = String(state.wordsPerCue || 3);
         setFlexVisibility('homeView', false);
         setFlexVisibility('modalExport', false);
         setFlexVisibility('modalSaveTemplate', false);
@@ -1315,7 +1324,7 @@
                   sessionVideoUrls.set(proj.id, objUrl);
                   vid.src = objUrl;
                   vid.muted = state.muted;
-                  showToast('Restored video from Gana Cloud');
+                  showToast('Restored saved video');
                   return;
                 }
               }
@@ -1345,7 +1354,7 @@
           grid.innerHTML = `
             <div class="col-span-3 md:col-span-4 py-12 px-4 rounded-2xl border border-dashed border-white/15 bg-[#0D1018]/70 text-center space-y-2">
               <div class="text-sm font-semibold text-white">No saved projects yet</div>
-              <div class="text-xs text-slate-400 max-w-xs mx-auto">Tap <strong>+ New editing</strong> above to upload your first video, or click <strong>Sync from Drive</strong> to restore saved projects.</div>
+              <div class="text-xs text-slate-400 max-w-xs mx-auto">Tap <strong>+ New editing</strong> above to upload your first video, or click <strong>Sync projects</strong> to restore saved projects.</div>
             </div>
           `;
           return;
@@ -1394,7 +1403,7 @@
               saveStorage();
               renderDraftsGrid();
               if (window.ganaStudioDriveSync?.isReady?.() && proj.driveFolderId) {
-                window.ganaStudioDriveSync.renameProject(proj, proj.name).catch(() => showToast('Renamed locally; Drive sync failed.'));
+                window.ganaStudioDriveSync.renameProject(proj, proj.name).catch(() => showToast('Renamed locally; online sync failed.'));
               }
               return;
             }
@@ -1408,7 +1417,7 @@
               saveStorage();
               renderDraftsGrid();
               if (window.ganaStudioDriveSync?.isReady?.() && proj.driveFolderId) {
-                window.ganaStudioDriveSync.archiveProject(proj).catch(() => showToast('Archived locally; Drive sync failed.'));
+                window.ganaStudioDriveSync.archiveProject(proj).catch(() => showToast('Archived locally; online sync failed.'));
               }
               showToast('Project archived');
               return;
@@ -1457,6 +1466,10 @@
           proj.durationLabel = fmtMmSs(meta.duration);
           proj.sizeLabel = sizeLabel;
           proj.aspect = meta.aspect;
+          proj.originalWidth = meta.width || proj.originalWidth || 1080;
+          proj.originalHeight = meta.height || proj.originalHeight || 1920;
+          proj.canvasWidth = proj.canvasWidth || proj.originalWidth;
+          proj.canvasHeight = proj.canvasHeight || proj.originalHeight;
           if (meta.thumb) proj.thumb = meta.thumb;
           proj.filmstrip = meta.filmstrip;
           proj.waveform = meta.waveform || [];
@@ -1479,6 +1492,11 @@
           durationLabel: fmtMmSs(meta.duration),
           sizeLabel,
           aspect: meta.aspect,
+          originalWidth: meta.width || 1080,
+          originalHeight: meta.height || 1920,
+          canvasWidth: meta.width || 1080,
+          canvasHeight: meta.height || 1920,
+          timelineTracks: [],
           updated: nowStamp(),
           exported: false,
           syncStatus: 'local',
@@ -1512,14 +1530,14 @@
             return window.ganaIdbSync.saveEditLocallyAndQueue(newProj).then(() => window.ganaIdbSync.flushProject(id));
           }).then(() => {
             saveStorage();
-            showToast('Project & video saved to Gana Cloud');
+            showToast('Project and video saved online');
           }).catch((err) => {
             const detail = String(err?.message || 'Unknown cloud upload error').slice(0, 180);
             newProj.syncStatus = 'pending';
             newProj.lastSyncError = detail;
             saveStorage();
-            updateDriveBadge('failed', `Drive upload failed: ${detail}`);
-            showToast(`Video remains on this device. Drive upload failed: ${detail}`);
+            updateDriveBadge('failed', `Online sync failed: ${detail}`);
+            showToast(`Video remains on this device. Online sync failed: ${detail}`);
           });
         } else {
           updateDriveBadge('failed', 'Cloud sync engine unavailable — video is local only.');
@@ -1534,7 +1552,14 @@
         if (!box || !frame) return;
         const availW = Math.max(120, box.clientWidth - 24);
         const availH = Math.max(160, box.clientHeight - 20);
+        const proj = getActiveProject();
         const ratios = { '9:16': 9 / 16, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 };
+        if (state.aspect === 'original' && proj?.originalWidth && proj?.originalHeight) {
+          ratios.original = proj.originalWidth / proj.originalHeight;
+        }
+        if (state.aspect === 'custom') {
+          ratios.custom = Math.max(1, Number(proj?.canvasWidth) || 1080) / Math.max(1, Number(proj?.canvasHeight) || 1920);
+        }
         const r = ratios[state.aspect] || 9 / 16;
         let w = availH * r, h = availH;
         if (w > availW) { w = availW; h = availW / r; }
@@ -1869,8 +1894,64 @@
             window.addEventListener('pointerup', onUp);
           });
 
-          (c.behindPerson ? trackBehind : trackFront).appendChild(el);
+          if (!c.trackId) (c.behindPerson ? trackBehind : trackFront).appendChild(el);
         });
+
+        const extraTracks = Array.isArray(proj.timelineTracks) ? proj.timelineTracks : [];
+        const extraWrap = document.getElementById('timelineExtraTracks');
+        if (extraWrap) {
+          extraWrap.innerHTML = extraTracks.map(track => `
+            <div class="timeline-extra-row">
+              <span class="timeline-extra-label">${escapeHtml(track.name || 'Text Layer')}</span>
+              <button type="button" data-remove-track="${escapeHtml(track.id)}" title="Remove layer" class="absolute left-[82px] top-[7px] z-20 text-[9px] text-slate-500 hover:text-rose-300">×</button>
+              <div class="timeline-extra-track" data-extra-track="${escapeHtml(track.id)}"></div>
+            </div>
+          `).join('');
+          extraTracks.forEach(track => {
+            const lane = extraWrap.querySelector(`[data-extra-track="${CSS.escape(track.id)}"]`);
+            if (!lane) return;
+            captions.filter(c => c.trackId === track.id).forEach(c => {
+              const clip = document.createElement('div');
+              clip.className = 'tl-clip' + (c.id === state.selectedId ? ' selected' : '');
+              clip.style.left = Math.round(c.start * state.pxPerSec) + 'px';
+              clip.style.width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec)) + 'px';
+              clip.style.top = '4px';
+              clip.style.background = '#6366F1';
+              clip.innerHTML = `<span class="truncate pointer-events-none">${escapeHtml(c.text)}</span>`;
+              clip.addEventListener('pointerdown', event => {
+                event.stopPropagation();
+                selectCaption(c.id, false);
+                const startX = event.clientX, originalStart = c.start, originalEnd = c.end;
+                let moved = false;
+                const move = ev => {
+                  const dx = ev.clientX - startX;
+                  if (Math.abs(dx) > 2) moved = true;
+                  const nextStart = Math.max(0, +(originalStart + dx / state.pxPerSec).toFixed(3));
+                  c.start = nextStart;
+                  c.end = +(nextStart + (originalEnd - originalStart)).toFixed(3);
+                  renderTimeline();
+                  renderStageCaptions(false);
+                };
+                const up = () => {
+                  window.removeEventListener('pointermove', move);
+                  window.removeEventListener('pointerup', up);
+                  if (moved) pushUndo();
+                };
+                window.addEventListener('pointermove', move);
+                window.addEventListener('pointerup', up);
+              });
+              lane.appendChild(clip);
+            });
+          });
+          extraWrap.querySelectorAll('[data-remove-track]').forEach(button => button.addEventListener('click', () => {
+            const trackId = button.getAttribute('data-remove-track');
+            pushUndo();
+            proj.captions.forEach(c => { if (c.trackId === trackId) delete c.trackId; });
+            proj.timelineTracks = proj.timelineTracks.filter(track => track.id !== trackId);
+            renderTimeline();
+            saveStorage();
+          }));
+        }
 
         updatePlayheadUI();
       }
@@ -2581,7 +2662,18 @@
         showToast('Caption split');
       }
 
-      function addNewCaptionAtPlayhead() {
+      function createTimelineTextLayer() {
+        const proj = getActiveProject();
+        if (!proj) return;
+        proj.timelineTracks = Array.isArray(proj.timelineTracks) ? proj.timelineTracks : [];
+        const number = proj.timelineTracks.length + 1;
+        const track = { id: `text_layer_${Date.now()}`, name: `Text ${number}`, kind: 'text' };
+        proj.timelineTracks.push(track);
+        addNewCaptionAtPlayhead(track.id);
+        renderTimeline();
+      }
+
+      function addNewCaptionAtPlayhead(trackId = null) {
         const proj = getActiveProject();
         if (!proj) return;
         pushUndo();
@@ -2595,6 +2687,7 @@
           text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'NEW TEXT',
           fontFamily: state.lang === 'te' ? "'Noto Sans Telugu', sans-serif" : "'Montserrat', sans-serif",
           tplId: 'ac_rose_love',
+          trackId: trackId || undefined,
           x: 50,
           animOut: 'fade_out',
           animLoop: 'none'
@@ -3064,44 +3157,67 @@
         if (p) { p.name = e.target.value.trim() || p.name; saveStorage(); }
       });
 
-      document.querySelectorAll('.lang-btn').forEach(b => {
-        b.addEventListener('click', () => {
-          state.lang = b.getAttribute('data-lang');
-          document.querySelectorAll('.lang-btn').forEach(btn => {
-            const active = btn.getAttribute('data-lang') === state.lang;
-            btn.className = 'lang-btn px-2.5 py-1 rounded-full transition-colors ' + (active ? 'bg-[#FF9F1C] text-[#07090F]' : 'text-slate-400 hover:text-white');
+      function applyScriptMode(nextMode) {
+        state.lang = ['en', 'tenglish', 'te'].includes(nextMode) ? nextMode : 'en';
+        const selector = document.getElementById('captionScriptMode');
+        if (selector) selector.value = state.lang;
+        const cues = getCaptions();
+        if (cues.length) {
+          pushUndo();
+          cues.forEach(cue => {
+            unlockSelectedCaptionStyle(cue);
+            if (!cue._origText) cue._origText = cue.text;
+            if (state.lang === 'tenglish') {
+              if (window.transliterationEngine && /[\u0C00-\u0C7F]/.test(cue._origText)) cue.text = window.transliterationEngine.toTenglish(cue._origText);
+              cue.fontFamily = "'Montserrat', sans-serif";
+            } else if (state.lang === 'te') {
+              if (/[\u0C00-\u0C7F]/.test(cue._origText)) cue.text = cue._origText;
+              cue.fontFamily = "'Noto Sans Telugu', sans-serif";
+            } else {
+              cue.text = cue._origText;
+              cue.fontFamily = "'Montserrat', sans-serif";
+            }
           });
-          const cues = getCaptions();
-          if (cues.length) {
-            pushUndo();
-            cues.forEach(cue => {
-              if (!cue._origText) cue._origText = cue.text;
-              if (state.lang === 'tenglish') {
-                if (window.transliterationEngine && /[\u0C00-\u0C7F]/.test(cue._origText)) {
-                  cue.text = window.transliterationEngine.toTenglish(cue._origText);
-                }
-                cue.fontFamily = "'Montserrat', sans-serif";
-              } else if (state.lang === 'te') {
-                if (/[\u0C00-\u0C7F]/.test(cue._origText)) cue.text = cue._origText;
-                cue.fontFamily = "'Noto Sans Telugu', sans-serif";
-              } else {
-                cue.text = cue._origText;
-                cue.fontFamily = "'Montserrat', sans-serif";
-              }
-            });
-            renderAll();
-            showToast(`Script mode: ${state.lang === 'tenglish' ? 'Tenglish' : state.lang === 'te' ? 'తెలుగు' : 'EN'}`);
-          }
-        });
+          renderAll();
+        }
+        const p = getActiveProject();
+        if (p) { p.scriptFormat = state.lang; saveStorage(); }
+      }
+      document.getElementById('captionScriptMode')?.addEventListener('change', e => applyScriptMode(e.target.value));
+      document.getElementById('captionWordsPerCue')?.addEventListener('change', e => {
+        state.wordsPerCue = Math.max(1, Math.min(4, Number(e.target.value) || 3));
       });
 
       document.getElementById('aspectSelect').addEventListener('change', (e) => {
         state.aspect = e.target.value;
         const p = getActiveProject();
-        if (p) { p.aspect = state.aspect; saveStorage(); }
+        if (p) {
+          p.aspect = state.aspect;
+          if (state.aspect === 'original') {
+            p.canvasWidth = p.originalWidth || 1080;
+            p.canvasHeight = p.originalHeight || 1920;
+          }
+          saveStorage();
+        }
+        document.getElementById('customCanvasControls').classList.toggle('hidden', state.aspect !== 'custom');
         resizeFixedStage();
         renderStageCaptions(false);
         setTimeout(() => renderStageCaptions(false), 220);
+      });
+      document.getElementById('btnApplyCustomCanvas')?.addEventListener('click', () => {
+        const p = getActiveProject();
+        if (!p) return;
+        const width = Math.max(144, Math.min(7680, Math.round(Number(document.getElementById('customCanvasWidth').value) || 1080)));
+        const height = Math.max(144, Math.min(7680, Math.round(Number(document.getElementById('customCanvasHeight').value) || 1920)));
+        p.canvasWidth = width % 2 ? width + 1 : width;
+        p.canvasHeight = height % 2 ? height + 1 : height;
+        p.aspect = 'custom';
+        state.aspect = 'custom';
+        document.getElementById('aspectSelect').value = 'custom';
+        saveStorage();
+        resizeFixedStage();
+        renderStageCaptions(false);
+        showToast(`Custom canvas: ${p.canvasWidth} × ${p.canvasHeight}`);
       });
       document.getElementById('btnMaskToggleStage').addEventListener('click', () => { state.maskOn = !state.maskOn; renderStageCaptions(false); });
       document.getElementById('btnToggleMute').addEventListener('click', () => {
@@ -3148,7 +3264,11 @@
       document.querySelectorAll('.sheet-tab').forEach(btn => btn.addEventListener('click', () => setInspectorTab(btn.getAttribute('data-tab'), false)));
       document.querySelectorAll('.mob-dock-btn').forEach(btn => btn.addEventListener('click', () => setInspectorTab(btn.getAttribute('data-sheet'), true)));
       document.getElementById('sheetCloseMobile').addEventListener('click', () => document.getElementById('inspectorDock').classList.remove('sheet-open'));
-      document.getElementById('btnMobAddText').addEventListener('click', addNewCaptionAtPlayhead);
+      document.getElementById('btnMobAddText').addEventListener('click', () => {
+        addNewCaptionAtPlayhead();
+        setInspectorTab('style', true);
+      });
+      document.getElementById('btnAddTimelineLayer')?.addEventListener('click', createTimelineTextLayer);
       document.getElementById('btnMobSplit').addEventListener('click', splitSelectedCaption);
       document.getElementById('btnAddCaptionTop').addEventListener('click', addNewCaptionAtPlayhead);
       document.getElementById('btnSplitSelectedTop').addEventListener('click', splitSelectedCaption);
@@ -3318,9 +3438,79 @@
         return mediaBlob;
       }
 
+      let activeCaptionAbortController = null;
+      let captionProgressTimer = null;
+
+      function setAutoCaptionProgress(percent, label) {
+        const wrap = document.getElementById('autoCaptionProgressWrap');
+        if (!wrap) return;
+        const value = Math.max(0, Math.min(100, Number(percent) || 0));
+        wrap.classList.remove('hidden');
+        document.getElementById('autoCaptionProgressBar').style.width = value.toFixed(1) + '%';
+        document.getElementById('autoCaptionProgressPct').textContent = Math.round(value) + '%';
+        if (label) document.getElementById('autoCaptionProgressLabel').textContent = label;
+      }
+
+      function resetAutoCaptionProgress() {
+        if (captionProgressTimer) clearInterval(captionProgressTimer);
+        captionProgressTimer = null;
+        activeCaptionAbortController = null;
+        const wrap = document.getElementById('autoCaptionProgressWrap');
+        if (wrap) setTimeout(() => wrap.classList.add('hidden'), 700);
+      }
+
+      function groupTranscriptSegments(segments, wordsPerCue, scriptMode) {
+        const output = [];
+        const cap = Math.max(1, Math.min(4, Number(wordsPerCue) || 3));
+        (segments || []).forEach((segment, segmentIndex) => {
+          const rawWords = Array.isArray(segment.words) ? segment.words : [];
+          let words = rawWords.map((w, index) => ({
+            word: String(w.word || w.text || '').trim(),
+            start: Number(w.start),
+            end: Number(w.end),
+            timing_source: w.timing_source || (Number.isFinite(Number(w.start)) ? 'asr_word' : 'estimated')
+          })).filter(w => w.word);
+          if (!words.length) {
+            const tokens = String(segment.text || '').trim().split(/\\s+/).filter(Boolean);
+            const start = Number(segment.start) || 0;
+            const end = Math.max(start + 0.12, Number(segment.end) || start + Math.max(0.4, tokens.length * 0.28));
+            const weight = tokens.reduce((sum, t) => sum + Math.max(1, t.length), 0) || tokens.length;
+            let cursor = start;
+            words = tokens.map((token, index) => {
+              const wordStart = cursor;
+              const wordEnd = index === tokens.length - 1 ? end : Math.max(wordStart + 0.025, cursor + (Math.max(1, token.length) / weight) * (end - start));
+              cursor = wordEnd;
+              return { word: token, start: wordStart, end: wordEnd, timing_source: 'estimated' };
+            });
+          }
+          for (let i = 0; i < words.length; i += cap) {
+            const part = words.slice(i, i + cap);
+            const originalText = part.map(w => w.word).join(' ').trim();
+            let displayText = originalText;
+            if (scriptMode === 'tenglish' && window.transliterationEngine && /[\\u0C00-\\u0C7F]/.test(displayText)) {
+              displayText = window.transliterationEngine.toTenglish(displayText);
+            }
+            output.push({
+              id: `auto_${Date.now()}_${segmentIndex}_${i}`,
+              start: Number(part[0].start.toFixed(3)),
+              end: Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)),
+              text: displayText,
+              _origText: originalText,
+              words: part.map(w => ({ word: w.word, text: w.word, start: w.start, end: w.end, timing_source: w.timing_source })),
+              timingSource: part.every(w => w.timing_source === 'asr_word') ? 'asr_word' : 'estimated'
+            });
+          }
+        });
+        return output;
+      }
+
       async function autoGenerateCaptionsFromVideo() {
         const proj = getActiveProject();
         if (!proj) return;
+        if (activeCaptionAbortController) {
+          showToast('A caption job is already running.');
+          return;
+        }
         try {
           const file = await resolveCaptionMediaFile(proj);
           if (!file) {
@@ -3329,13 +3519,27 @@
             return;
           }
           const apiBase = (window.GANA_CONFIG && window.GANA_CONFIG.apiBaseUrl) || '';
-          const langParam = state.lang === 'te' ? 'te' : (state.lang === 'tenglish' ? 'te' : 'auto');
-          const scriptMode = state.lang === 'tenglish' ? 'tenglish' : 'original';
-          showToast('Generating captions with Groq Whisper...');
+          const langParam = state.lang === 'te' || state.lang === 'tenglish' ? 'te' : 'auto';
+          const scriptMode = state.lang === 'tenglish' ? 'tenglish' : (state.lang === 'te' ? 'original' : 'original');
+          const controller = new AbortController();
+          activeCaptionAbortController = controller;
+          const wordsPerCue = Math.max(1, Math.min(4, Number(document.getElementById('captionWordsPerCue')?.value || state.wordsPerCue || 3)));
+          state.wordsPerCue = wordsPerCue;
+          const startAt = performance.now();
+          const estimatedMs = Math.max(7000, Math.min(120000, (Number(proj.durationSec) || 30) * 850));
+          setAutoCaptionProgress(2, 'Preparing audio and contacting transcription service…');
+          captionProgressTimer = setInterval(() => {
+            if (!activeCaptionAbortController) return;
+            const elapsed = performance.now() - startAt;
+            // The server does not stream job progress; this is a smooth time estimate, not provider telemetry.
+            const estimated = Math.min(92, 8 + 84 * (1 - Math.exp(-elapsed / estimatedMs)));
+            setAutoCaptionProgress(estimated, 'Transcribing audio · estimated progress');
+          }, 120);
           const resp = await fetch(`${apiBase}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`, {
             method: 'POST',
             headers: { 'Content-Type': file.type || 'video/mp4' },
-            body: file
+            body: file,
+            signal: controller.signal
           });
           const json = await resp.json().catch(() => ({}));
           if (!resp.ok || !json.success) {
@@ -3343,53 +3547,41 @@
             const apiMessage = typeof apiError === 'string' ? apiError : apiError?.message;
             throw new Error(apiMessage || json?.message || `Transcription failed (HTTP ${resp.status}).`);
           }
+          if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
           const payload = json.data || json;
-          const segs = Array.isArray(payload.segments) && payload.segments.length ? payload.segments : (Array.isArray(payload.captions) ? payload.captions : []);
-          if (!segs.length && Array.isArray(payload.words) && payload.words.length) {
-            for (let i = 0; i < payload.words.length; i += 3) {
-              const slice = payload.words.slice(i, i + 3);
-              segs.push({
-                start: slice[0].start,
-                end: slice[slice.length - 1].end,
-                text: slice.map(w => w.word || w.text).join(' '),
-                words: slice
-              });
-            }
-          }
-          if (!segs.length) throw new Error('No speech segments detected');
+          const segments = Array.isArray(payload.segments) ? payload.segments : [];
+          const fallbackWords = Array.isArray(payload.words) && payload.words.length
+            ? [{ start: 0, end: Number(proj.durationSec) || state.duration, text: payload.words.map(w => w.word || w.text).join(' '), words: payload.words }]
+            : [];
+          const cues = groupTranscriptSegments(segments.length ? segments : fallbackWords, wordsPerCue, state.lang);
+          if (!cues.length) throw new Error('No speech segments detected.');
           pushUndo();
-          const baseTpl = EXACT_MATCH_CARDS[0].style;
-          proj.captions = segs.map((s, idx) => {
-            let txt = String(s.text || '').trim();
-            if (state.lang === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(txt)) {
-              txt = window.transliterationEngine.toTenglish(txt);
-            }
-            return Object.assign(JSON.parse(JSON.stringify(baseTpl)), {
-              id: 'auto_' + Date.now() + '_' + idx,
-              start: +Number(s.start || 0).toFixed(2),
-              end: +Math.max(Number(s.start || 0) + 0.25, Number(s.end || 1)).toFixed(2),
-              text: txt,
-              _origText: String(s.text || '').trim(),
-              words: Array.isArray(s.words) ? s.words : undefined,
-              tplId: EXACT_MATCH_CARDS[0].id,
-              x: 50,
-              y: 62,
-              behindPerson: false,
-              animOut: 'fade_out',
-              animLoop: 'none'
-            });
-          });
+          const baseTpl = EXACT_MATCH_CARDS.find(t => t.id === 'clip5a_orange_3d_editorial')?.style || EXACT_MATCH_CARDS[0].style;
+          proj.captions = cues.map((cue, idx) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
+            tplId: 'clip5a_orange_3d_editorial',
+            x: 50, y: 62, behindPerson: false,
+            animOut: 'fade_out', animLoop: 'none'
+          }));
+          proj.scriptFormat = state.lang;
           saveStorage();
           selectCaption(proj.captions[0].id, true);
           renderAll();
-          showToast(`Generated ${proj.captions.length} timed captions`);
+          setAutoCaptionProgress(100, 'Captions generated successfully');
+          showToast(`Generated ${proj.captions.length} captions · ${wordsPerCue} words per cue`);
         } catch (err) {
-          showToast(`Auto-captions: ${err.message || 'Check backend / use Script'}`);
+          if (err?.name === 'AbortError' || activeCaptionAbortController?.signal.aborted) {
+            showToast('Caption generation cancelled. Your existing captions were kept.');
+          } else {
+            showToast(`Auto-captions: ${err.message || 'Check backend / try again'}`);
+          }
+        } finally {
+          resetAutoCaptionProgress();
         }
       }
 
       document.getElementById('btnAutoCaptionsTop').addEventListener('click', autoGenerateCaptionsFromVideo);
-      const btnSaveDriveSync = document.getElementById('btnSaveDriveSync');
+      document.getElementById('btnCancelAutoCaptions')?.addEventListener('click', () => activeCaptionAbortController?.abort());
+      const btnSaveDriveSync = null;
       const driveSyncBadge = document.getElementById('driveSyncStatusBadge');
       function updateDriveBadge(status, message) {
         if (!driveSyncBadge) return;
@@ -3422,8 +3614,8 @@
           }
         });
       }
-      const btnRefreshDriveProjects = document.getElementById('btnRefreshDriveProjects');
-      const homeDriveNotice = document.getElementById('homeDriveNotice');
+      const btnRefreshDriveProjects = null;
+      const homeDriveNotice = null;
       function showHomeDriveNotice(msg, isError = false) {
         if (!homeDriveNotice) return;
         homeDriveNotice.textContent = msg;
@@ -3438,7 +3630,7 @@
             return;
           }
           try {
-            showHomeDriveNotice('Syncing projects from Gana Cloud…');
+            showHomeDriveNotice('Syncing your projects…');
             if (window.ganaIdbSync) {
               await window.ganaIdbSync.replayPendingOutbox();
             }
@@ -3846,6 +4038,9 @@ app.endUndoGroup();`;
       window.addEventListener('resize', () => {
         if (state.view === 'editor') { resizeFixedStage(); renderStageCaptions(false); }
       });
+
+      restoreCreatorAssets();
+      document.getElementById('captionScriptMode')?.addEventListener('change', e => applyScriptMode(e.target.value));
 
       // ==================== AUTH & DRIVE BOOTSTRAP ====================
       function updateHomeAuthUI() {
