@@ -134,11 +134,47 @@
     }
 
     async deleteProject(projectId) {
-      await this._tx('projects', 'readwrite', (store, mem) => {
-        if (mem) { mem.delete(projectId); return true; }
-        return store.delete(projectId);
+      if (!projectId) throw new Error('projectId is required.');
+      await this.readyPromise;
+      if (!this.db) {
+        this.memFallback.projects.delete(projectId);
+        this.memFallback.outbox.delete(projectId);
+        for (const [assetId, item] of this.memFallback.media.entries()) {
+          if (item?.projectId === projectId) this.memFallback.media.delete(assetId);
+        }
+        for (const [assetId, item] of this.memFallback.mediaOutbox.entries()) {
+          if (item?.projectId === projectId) this.memFallback.mediaOutbox.delete(assetId);
+        }
+        return { deleted: true, projectId };
+      }
+
+      // Remove the project snapshot and all local media/upload-outbox entries
+      // in one IndexedDB transaction so deleted videos do not leak device quota.
+      return await new Promise((resolve, reject) => {
+        const tx = this.db.transaction(['projects', 'outbox', 'media', 'mediaOutbox'], 'readwrite');
+        tx.objectStore('projects').delete(projectId);
+        tx.objectStore('outbox').delete(projectId);
+
+        const mediaStore = tx.objectStore('media');
+        const mediaReq = mediaStore.getAll();
+        mediaReq.onsuccess = () => {
+          for (const item of (mediaReq.result || [])) {
+            if (item?.projectId === projectId && item.assetId) mediaStore.delete(item.assetId);
+          }
+        };
+
+        const mediaOutboxStore = tx.objectStore('mediaOutbox');
+        const outboxReq = mediaOutboxStore.getAll();
+        outboxReq.onsuccess = () => {
+          for (const item of (outboxReq.result || [])) {
+            if (item?.projectId === projectId && item.assetId) mediaOutboxStore.delete(item.assetId);
+          }
+        };
+
+        tx.oncomplete = () => resolve({ deleted: true, projectId });
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB project delete aborted'));
+        tx.onerror = () => reject(tx.error || new Error('IndexedDB project delete failed'));
       });
-      await this.removeOutbox(projectId);
     }
 
     async putMediaBlobByAssetId(assetId, projectId, role, blob, meta = {}) {
@@ -496,6 +532,18 @@
         this._emit('failed', 'Sync failed', err?.message || 'Retrying later; local copy is safe.', projectId);
         throw err;
       }
+    }
+
+    async deleteProject(projectId, { remote = true } = {}) {
+      if (!projectId) throw new Error('projectId is required.');
+      let remoteResult = null;
+      if (remote) {
+        remoteResult = await this._apiJson(`/api/drive/projects/${encodeURIComponent(projectId)}`, {
+          method: 'DELETE'
+        });
+      }
+      const localResult = await this.idb.deleteProject(projectId);
+      return { ...(remoteResult || {}), ...localResult, remoteDeleted: Boolean(remote) };
     }
 
     async replayPendingOutbox() {
