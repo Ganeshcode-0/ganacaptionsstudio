@@ -11,6 +11,7 @@ const backendApp = fs.readFileSync(path.join(root, 'backend', 'src', 'app.js'), 
 const authz = fs.readFileSync(path.join(root, 'backend', 'src', 'middleware', 'authorization.js'), 'utf8');
 const creatorAssets = fs.readFileSync(path.join(root, 'js', 'creator-assets.js'), 'utf8');
 const cloudUi = fs.readFileSync(path.join(root, 'js', 'cloud-ui.js'), 'utf8');
+const { buildFullManifest, applyManifestToProject } = require('../../js/studio-drive-sync');
 
 test('Studio V2 inline JavaScript parses without syntax errors', () => {
   const inlineScripts = studio.split('<script>').slice(1).map(part => part.split('</script>')[0]).filter(Boolean);
@@ -112,6 +113,29 @@ test('Original and custom canvas sizes are supported by preview and export dimen
   assert.ok(studio.includes("state.aspect === 'custom'"));
   assert.ok(studio.includes('proj.originalWidth'));
   assert.ok(studio.includes('proj.canvasWidth'));
+});
+
+test('Project manifests preserve named timeline layers and original/custom canvas dimensions', () => {
+  const manifest = buildFullManifest({
+    id: 'layer-project',
+    name: 'Layer project',
+    aspect: 'custom',
+    originalWidth: 1920,
+    originalHeight: 1080,
+    canvasWidth: 1440,
+    canvasHeight: 2560,
+    timelineTracks: [{ id: 'text-1', name: 'Text 1', kind: 'text' }],
+    captions: [{ id: 'cue-1', trackId: 'text-1', start: 0, end: 1, text: 'Gana Studio' }]
+  });
+  assert.equal(manifest.timelineTracks[0].name, 'Text 1');
+  assert.equal(manifest.originalWidth, 1920);
+  assert.equal(manifest.originalHeight, 1080);
+  assert.equal(manifest.canvasWidth, 1440);
+  assert.equal(manifest.canvasHeight, 2560);
+  const restored = applyManifestToProject(manifest);
+  assert.equal(restored.timelineTracks[0].id, 'text-1');
+  assert.equal(restored.canvasWidth, 1440);
+  assert.equal(restored.canvasHeight, 2560);
 });
 
 test('Keyboard shortcuts cover undo, redo, delete, and timeline zoom', () => {
