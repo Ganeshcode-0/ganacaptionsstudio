@@ -43,6 +43,10 @@ function createFakeSpawn({ respond = true } = {}) {
         } catch (error) {
           callback(error);
         }
+      },
+      final(callback) {
+        callback();
+        queueMicrotask(() => child.emit('exit', 0, null));
       }
     });
     children.push({ child, command, args, options });
