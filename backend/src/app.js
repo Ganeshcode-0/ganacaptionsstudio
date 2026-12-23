@@ -480,9 +480,9 @@ function createBackendApp(deps = {}) {
             durationSec = extracted.durationSec;
             mimeType = 'audio/wav';
           } catch (ffErr) {
-            if (providerName !== 'deepgram' && providerName !== 'cartesia') {
-              throw ffErr;
-            }
+            // Never call a provider with unknown duration: the server must not
+            // guess a one-minute debit for an arbitrary-length audio/video file.
+            throw new ValidationError(`Unable to extract audio and determine upload duration safely: ${ffErr.message}`);
           }
         } else {
           try {
