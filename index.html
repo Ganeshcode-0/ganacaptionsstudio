@@ -16,14 +16,14 @@
   <script src="js/auth.js"></script>
   <style>
     :root {
-      --bg: #07080B;
-      --surface: #111318;
-      --surface-2: #181B22;
-      --fg: #F4F6FA;
-      --muted: #98A2B3;
-      --border: rgba(255, 255, 255, 0.10);
-      --primary: #3B86FF;
-      --primary-hover: #5A9BFF;
+      --bg: #0B0907;
+      --surface: #14100D;
+      --surface-2: #1C1612;
+      --fg: #FFF7ED;
+      --muted: #D6C3B3;
+      --border: rgba(255, 247, 237, 0.12);
+      --primary: #F97316;
+      --primary-hover: #FB923C;
     }
     html, body {
       background: var(--bg);
@@ -38,8 +38,8 @@
     }
     .hero-radial {
       background:
-        radial-gradient(65% 48% at 50% 0%, rgba(59, 134, 255, 0.22) 0%, rgba(37, 99, 235, 0.08) 45%, transparent 78%),
-        radial-gradient(40% 35% at 85% 65%, rgba(59, 134, 255, 0.09) 0%, transparent 75%);
+        radial-gradient(65% 48% at 50% 0%, rgba(249, 115, 22, 0.22) 0%, rgba(249, 115, 22, 0.07) 45%, transparent 78%),
+        radial-gradient(40% 35% at 85% 65%, rgba(255, 247, 237, 0.07) 0%, transparent 75%);
     }
     .pill-nav {
       background: rgba(15, 17, 22, 0.78);
@@ -142,19 +142,19 @@
   <main id="top" class="pt-24 sm:pt-28">
     <!-- Hero + Social Proof -->
     <section class="max-w-5xl mx-auto px-4 text-center pt-6 pb-4">
-      <div class="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-medium text-[var(--muted)] mb-6">
-        <span class="inline-flex items-center gap-1 text-[#60A5FA] font-semibold">
+      <div class="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 rounded-full bg-[#FFF7ED]/5 border border-[#FFF7ED]/15 text-xs font-medium text-[var(--muted)] mb-6">
+        <span class="inline-flex items-center gap-1 text-[#F97316] font-semibold">
           <span>★★★★★</span>
-          <span class="text-white">4.5</span>
+          <span class="text-[#FFF7ED]">4.5</span>
           <span class="text-[var(--muted)] font-normal">rating</span>
         </span>
-        <span class="w-1 h-1 rounded-full bg-white/25"></span>
-        <span>Trusted by <strong class="text-white">20K+ users</strong></span>
+        <span class="w-1 h-1 rounded-full bg-[#FFF7ED]/25"></span>
+        <span>Trusted by <strong class="text-[#FFF7ED]">20K+ users</strong></span>
       </div>
 
       <h1 class="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.04] max-w-4xl mx-auto">
         Premium Captions &amp; AI Rough Cut.
-        <span class="block text-transparent bg-clip-text bg-gradient-to-r from-white via-[#93C5FD] to-[#3B86FF]">
+        <span class="block text-transparent bg-clip-text bg-gradient-to-r from-[#FFF7ED] via-[#FDBA74] to-[#F97316]">
           Built for Real Editors.
         </span>
       </h1>
@@ -165,7 +165,7 @@
 
       <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
         <button id="btnHeroGoogle" type="button"
-          class="px-7 py-3.5 rounded-full bg-[#3B86FF] hover:bg-[#5A9BFF] text-white font-semibold text-sm sm:text-base transition-all shadow-lg shadow-[#3B86FF]/25 flex items-center gap-2">
+          class="px-7 py-3.5 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#FFF7ED] font-semibold text-sm sm:text-base transition-all shadow-lg shadow-[#F97316]/25 flex items-center gap-2">
           <span>Continue with Google</span>
           <span aria-hidden="true">→</span>
         </button>
@@ -183,7 +183,7 @@
 
         <!-- Center Callout -->
         <div class="relative z-20 text-center px-6 py-6 rounded-3xl bg-[#07080B]/80 backdrop-blur-xl border border-white/10 shadow-2xl max-w-md mx-4">
-          <div class="text-xs font-semibold uppercase tracking-widest text-[#60A5FA] mb-2">
+          <div class="text-xs font-semibold uppercase tracking-widest text-[#F97316] mb-2">
             Signature Motion Templates
           </div>
           <h2 class="text-2xl sm:text-4xl font-extrabold leading-tight">
@@ -207,7 +207,7 @@
         <!-- Premium Captions Card -->
         <div class="reveal glass-card rounded-3xl p-7 sm:p-9 flex flex-col justify-between">
           <div>
-            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#3B86FF]/15 text-[#60A5FA] text-xs font-semibold mb-4">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F97316]/15 text-[#F97316] text-xs font-semibold mb-4">
               01 • Premium Captions
             </span>
             <h2 class="text-2xl sm:text-3xl font-extrabold mb-3">
@@ -217,9 +217,9 @@
               Exact word-level synchronization across Telugu, Tenglish, Hindi, and English. Layer captions behind speakers, customize fonts and gradients, and export crisp video without preview-to-export drift.
             </p>
             <ul class="space-y-2.5 text-sm text-neutral-200">
-              <li class="flex items-center gap-2.5"><span class="text-[#60A5FA]">✓</span> Word-level synchronized highlights &amp; kinetic stacks</li>
-              <li class="flex items-center gap-2.5"><span class="text-[#60A5FA]">✓</span> Behind-the-person masking &amp; safe-zone guides</li>
-              <li class="flex items-center gap-2.5"><span class="text-[#60A5FA]">✓</span> Native Telugu, Tenglish &amp; Indian language scripts</li>
+              <li class="flex items-center gap-2.5"><span class="text-[#F97316]">✓</span> Word-level synchronized highlights &amp; kinetic stacks</li>
+              <li class="flex items-center gap-2.5"><span class="text-[#F97316]">✓</span> Behind-the-person masking &amp; safe-zone guides</li>
+              <li class="flex items-center gap-2.5"><span class="text-[#F97316]">✓</span> Native Telugu, Tenglish &amp; Indian language scripts</li>
             </ul>
           </div>
           <div class="mt-7 pt-5 border-t border-white/10 flex items-center justify-between text-xs text-[var(--muted)]">
@@ -229,9 +229,9 @@
         </div>
 
         <!-- AI Rough Cut Card (Exact Requested Copy) -->
-        <div class="reveal glass-card rounded-3xl p-7 sm:p-9 flex flex-col justify-between border-[#3B86FF]/35">
+        <div class="reveal glass-card rounded-3xl p-7 sm:p-9 flex flex-col justify-between border-[#F97316]/35">
           <div>
-            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#3B86FF]/15 text-[#60A5FA] text-xs font-semibold mb-4">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F97316]/15 text-[#F97316] text-xs font-semibold mb-4">
               02 • AI Rough Cut • ★ 4.5
             </span>
             <h2 class="text-2xl sm:text-3xl font-extrabold mb-3">
@@ -241,17 +241,17 @@
               It reads your transcript and finds what you would cut by hand. You review, restore, ship.
             </p>
             <div class="space-y-3">
-              <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+              <div class="p-3.5 rounded-2xl bg-[#FFF7ED]/[0.04] border border-[#FFF7ED]/10 flex items-center justify-between">
                 <span class="text-sm font-medium">Silences and dead air</span>
-                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#3B86FF]/15 text-[#93C5FD]">Auto-detected</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#F97316]/15 text-[#FDBA74]">Auto-detected</span>
               </div>
-              <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+              <div class="p-3.5 rounded-2xl bg-[#FFF7ED]/[0.04] border border-[#FFF7ED]/10 flex items-center justify-between">
                 <span class="text-sm font-medium">Fillers and stumbles: um, uh, matlab</span>
-                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#3B86FF]/15 text-[#93C5FD]">Flagged</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#F97316]/15 text-[#FDBA74]">Flagged</span>
               </div>
-              <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+              <div class="p-3.5 rounded-2xl bg-[#FFF7ED]/[0.04] border border-[#FFF7ED]/10 flex items-center justify-between">
                 <span class="text-sm font-medium">False starts and repeated takes</span>
-                <span class="text-xs px-2.5 py-0.5 rounded-full bg-white/10 text-white">Best take kept</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#FFF7ED]/10 text-[#FFF7ED]">Best take kept</span>
               </div>
             </div>
           </div>
@@ -267,7 +267,7 @@
     <section id="nleIntegrations" class="max-w-6xl mx-auto px-4 pb-20 space-y-6">
       <div class="reveal glass-card rounded-3xl p-8 sm:p-10">
         <div class="max-w-3xl">
-          <div class="text-xs font-semibold uppercase tracking-widest text-[#60A5FA] mb-2">
+          <div class="text-xs font-semibold uppercase tracking-widest text-[#F97316] mb-2">
             Pro NLE Bridge
           </div>
           <h2 class="text-2xl sm:text-4xl font-extrabold mb-3">
@@ -295,9 +295,9 @@
       </div>
 
       <!-- MCP Integration for Claude, ChatGPT & AI Tools -->
-      <div class="reveal glass-card rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border-[#3B86FF]/35">
+      <div class="reveal glass-card rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border-[#F97316]/35">
         <div class="max-w-2xl">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#3B86FF]/15 text-[#60A5FA] text-xs font-semibold mb-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F97316]/15 text-[#F97316] text-xs font-semibold mb-3">
             MCP • Model Context Protocol
           </div>
           <h3 class="text-xl sm:text-3xl font-extrabold mb-2">
@@ -322,18 +322,18 @@
   <script>
     (function initLandingPage() {
       const CARDS = [
-        { title: 'Flashy', bg: 'from-[#3B86FF]/35 via-neutral-900 to-black', word: 'CHAMPIONS', sub: 'we are the', accent: 'text-[#60A5FA]' },
-        { title: 'Kinetic', bg: 'from-blue-600/30 via-neutral-900 to-black', word: '$1M', sub: 'being a', accent: 'text-white' },
-        { title: 'Tenglish', bg: 'from-sky-500/30 via-neutral-900 to-black', word: 'BAAGUNDI', sub: 'kotta video', accent: 'text-[#93C5FD]' },
-        { title: 'Telugu', bg: 'from-[#3B86FF]/25 via-neutral-900 to-black', word: 'తెలుగు', sub: 'మన కథ', accent: 'text-white' },
-        { title: 'Aurora', bg: 'from-blue-500/30 via-neutral-900 to-black', word: 'GLOW', sub: 'aurora', accent: 'text-[#60A5FA]' },
-        { title: 'Rough Cut', bg: 'from-sky-600/30 via-neutral-900 to-black', word: 'BEST TAKE', sub: 'cuts the bluff', accent: 'text-white' },
-        { title: 'Premiere', bg: 'from-[#3B86FF]/30 via-neutral-900 to-black', word: 'WORD TIMED', sub: 'premiere pro', accent: 'text-[#93C5FD]' },
-        { title: 'Resolve', bg: 'from-blue-700/30 via-neutral-900 to-black', word: 'NATIVE', sub: 'davinci resolve', accent: 'text-white' },
-        { title: 'After FX', bg: 'from-sky-500/25 via-neutral-900 to-black', word: 'EDITABLE', sub: 'text layers', accent: 'text-[#60A5FA]' },
-        { title: 'MCP AI', bg: 'from-[#3B86FF]/35 via-neutral-900 to-black', word: 'CLAUDE + GPT', sub: 'mcp connected', accent: 'text-white' },
-        { title: 'Masking', bg: 'from-blue-600/25 via-neutral-900 to-black', word: 'BEHIND', sub: 'speaker depth', accent: 'text-[#93C5FD]' },
-        { title: 'Clean', bg: 'from-slate-500/30 via-neutral-900 to-black', word: 'MINIMAL', sub: 'zero drift', accent: 'text-white' }
+        { title: 'Flashy', bg: 'from-[#F97316]/35 via-neutral-900 to-black', word: 'CHAMPIONS', sub: 'we are the', accent: 'text-[#F97316]' },
+        { title: 'Kinetic', bg: 'from-orange-600/30 via-neutral-900 to-black', word: '$1M', sub: 'being a', accent: 'text-[#FFF7ED]' },
+        { title: 'Tenglish', bg: 'from-orange-500/30 via-neutral-900 to-black', word: 'BAAGUNDI', sub: 'kotta video', accent: 'text-[#FDBA74]' },
+        { title: 'Telugu', bg: 'from-[#F97316]/25 via-neutral-900 to-black', word: 'తెలుగు', sub: 'మన కథ', accent: 'text-[#FFF7ED]' },
+        { title: 'Aurora', bg: 'from-orange-500/30 via-neutral-900 to-black', word: 'GLOW', sub: 'aurora', accent: 'text-[#F97316]' },
+        { title: 'Rough Cut', bg: 'from-orange-600/30 via-neutral-900 to-black', word: 'BEST TAKE', sub: 'cuts the bluff', accent: 'text-[#FFF7ED]' },
+        { title: 'Premiere', bg: 'from-[#F97316]/30 via-neutral-900 to-black', word: 'WORD TIMED', sub: 'premiere pro', accent: 'text-[#FDBA74]' },
+        { title: 'Resolve', bg: 'from-orange-700/30 via-neutral-900 to-black', word: 'NATIVE', sub: 'davinci resolve', accent: 'text-[#FFF7ED]' },
+        { title: 'After FX', bg: 'from-orange-500/25 via-neutral-900 to-black', word: 'EDITABLE', sub: 'text layers', accent: 'text-[#F97316]' },
+        { title: 'MCP AI', bg: 'from-[#F97316]/35 via-neutral-900 to-black', word: 'CLAUDE + GPT', sub: 'mcp connected', accent: 'text-[#FFF7ED]' },
+        { title: 'Masking', bg: 'from-orange-600/25 via-neutral-900 to-black', word: 'BEHIND', sub: 'speaker depth', accent: 'text-[#FDBA74]' },
+        { title: 'Clean', bg: 'from-stone-500/30 via-neutral-900 to-black', word: 'MINIMAL', sub: 'zero drift', accent: 'text-[#FFF7ED]' }
       ];
 
       const ring = document.getElementById('orbitalRing');
