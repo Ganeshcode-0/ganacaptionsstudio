@@ -1414,7 +1414,52 @@
           proj.updated = nowStamp();
           saveStorage();
           openProject(proj.id);
-          showToast('Video attached to project');
+          if (window.ganaIdbSync) {
+            const previousFileId = proj.assets?.source?.fileId || proj.sourceVideoDriveId || null;
+            window.ganaIdbSync.uploadAssetToCentralDrive(proj.id, file, {
+              role: 'source',
+              existingFileId: previousFileId,
+              onProgress: ({ percent }) => updateDriveBadge('uploading', `Replacing video ${percent}%`)
+            }).then(async (upRes) => {
+              proj.assets = {
+                ...(proj.assets || {}),
+                source: {
+                  ...(proj.assets?.source || {}),
+                  assetId: upRes.assetId || proj.assets?.source?.assetId,
+                  fileId: upRes?.file?.id || previousFileId,
+                  filename: file.name,
+                  sizeBytes: file.size,
+                  expiresAt: upRes?.expiresAt || proj.assets?.source?.expiresAt,
+                  status: upRes?.localOnly ? 'local_pending_upload' : 'active'
+                }
+              };
+              if (upRes?.file?.id) proj.sourceVideoDriveId = upRes.file.id;
+              proj.filename = file.name;
+              await window.ganaIdbSync.saveEditLocallyAndQueue(proj);
+
+              if (upRes?.localOnly) {
+                updateDriveBadge('local_saved', 'Replacement saved on this device — waiting for Drive sync');
+                showToast('Replacement video saved locally; Drive upload will resume when online.');
+                return;
+              }
+
+              const syncResult = await window.ganaIdbSync.flushProject(proj.id);
+              if (!syncResult?.flushed || syncResult?.supersededByNewerLocalEdit) {
+                updateDriveBadge('local_saved', 'Replacement uploaded; project manifest is still syncing');
+                showToast('Replacement video uploaded; project changes are waiting to sync.');
+                return;
+              }
+              updateDriveBadge('synced', 'Replacement video saved to Gana Cloud');
+              showToast('Project source video replaced and saved to Gana Cloud');
+              saveStorage();
+            }).catch((err) => {
+              updateDriveBadge('failed', err?.message || 'Replacement upload failed — previous cloud file is preserved');
+              showToast('Replacement remains on this device; cloud upload failed.');
+            });
+          } else {
+            updateDriveBadge('failed', 'Cloud sync engine unavailable — replacement is only in this session');
+            showToast('Video replaced in this session, but cloud storage is unavailable.');
+          }
           return;
         }
 
