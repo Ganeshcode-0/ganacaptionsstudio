@@ -1182,6 +1182,25 @@
         });
       }
 
+      // Direct Drive reads bypass GanaApiClient, so centralize token refresh
+      // and retry for project listing, manifest hydration and media streaming.
+      async function fetchWithStudioAuth(url, init = {}) {
+        const auth = window.ganaAuth;
+        let token = auth?.getAccessToken?.();
+        if (!token) throw new Error('Sign in with Google to access your saved projects.');
+        const headers = new Headers(init.headers || {});
+        headers.set('Authorization', `Bearer ${token}`);
+        let response = await fetch(url, { ...init, headers });
+        if (response.status === 401 && typeof auth?.refreshSession === 'function') {
+          await auth.refreshSession();
+          token = auth.getAccessToken?.();
+          if (!token) throw new Error('Your sign-in expired. Sign in again to continue.');
+          headers.set('Authorization', `Bearer ${token}`);
+          response = await fetch(url, { ...init, headers });
+        }
+        return response;
+      }
+
       // ==================== VIEW SWITCHING ====================
       function showHomeView() {
         stopPlayback();
@@ -1243,9 +1262,9 @@
             const token = window.ganaAuth?.getAccessToken?.();
             if (sourceFileId && token) {
               const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
-              const resp = await fetch(`${apiBase}/api/drive/projects/${encodeURIComponent(proj.id)}/assets/${encodeURIComponent(sourceFileId)}/stream`, {
-                headers: { Authorization: `Bearer ${token}` }
-              });
+              const resp = await fetchWithStudioAuth(
+                `${apiBase}/api/drive/projects/${encodeURIComponent(proj.id)}/assets/${encodeURIComponent(sourceFileId)}/stream`
+              );
               if (resp.ok) {
                 const cloudBlob = await resp.blob();
                 await window.ganaIdbSync.idb.putMediaBlob(proj.id, 'source', cloudBlob, assetId).catch(() => {});
@@ -3257,9 +3276,7 @@
               await window.ganaIdbSync.replayPendingOutbox();
             }
             const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
-            const resp = await fetch(`${apiBase}/api/drive/projects`, {
-              headers: { Authorization: `Bearer ${token}` }
-            });
+            const resp = await fetchWithStudioAuth(`${apiBase}/api/drive/projects`);
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data?.error?.message || 'Cloud sync unavailable');
             const cloudProjects = Array.isArray(data.projects) ? data.projects : [];
@@ -3269,9 +3286,9 @@
               if (localMatch && (localMatch.pendingCloudSync || (localMatch.saveSequence || 0) >= (cp.saveSequence || 0))) {
                 continue;
               }
-              const detailRes = await fetch(`${apiBase}/api/drive/projects/${encodeURIComponent(cp.projectId)}`, {
-                headers: { Authorization: `Bearer ${token}` }
-              }).then(r => r.json()).catch(() => null);
+              const detailRes = await fetchWithStudioAuth(
+                `${apiBase}/api/drive/projects/${encodeURIComponent(cp.projectId)}`
+              ).then(r => r.json()).catch(() => null);
               if (detailRes?.manifest && !detailRes.manifest.archived) {
                 const hydrated = {
                   ...detailRes.manifest,
