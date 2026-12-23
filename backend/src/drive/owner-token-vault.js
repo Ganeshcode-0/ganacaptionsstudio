@@ -112,70 +112,101 @@ class OwnerTokenVault {
       updatedAt: new Date().toISOString()
     };
     const envelope = encryptJson(clean, this.keyBuffer);
-    this.memoryCiphertext = envelope;
+    const dbBacked = Boolean(
+      this.db &&
+      typeof this.db.query === 'function' &&
+      this.db.isConfigured !== false
+    );
 
-    if (this.db && typeof this.db.query === 'function') {
+    if (dbBacked) {
+      // PostgreSQL is the authoritative store when configured. Do not create a
+      // second durable copy on disk that could survive a later database revoke.
       await this.db.query(
         `INSERT INTO platform_settings (key, value_json, description, updated_at)
          VALUES ('owner_drive_token_vault_v1', $1::jsonb, 'AES-256-GCM encrypted owner Google Drive OAuth token envelope', NOW())
          ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = NOW()`,
         [JSON.stringify({ envelope, updatedAt: clean.updatedAt })]
       );
-    }
-
-    if (this.storePath) {
-      const dir = path.dirname(this.storePath);
-      await fsp.mkdir(dir, { recursive: true });
-      const tmp = `${this.storePath}.tmp.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
-      await fsp.writeFile(tmp, envelope, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
-      try { await fsp.chmod(tmp, 0o600); } catch (_) {}
-      await fsp.rename(tmp, this.storePath);
+      this.memoryCiphertext = envelope;
+    } else {
+      this.memoryCiphertext = envelope;
+      if (this.storePath) {
+        const dir = path.dirname(this.storePath);
+        await fsp.mkdir(dir, { recursive: true });
+        const tmp = `${this.storePath}.tmp.${process.pid}.${crypto.randomBytes(6).toString('hex')}`;
+        await fsp.writeFile(tmp, envelope, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+        try { await fsp.chmod(tmp, 0o600); } catch (_) {}
+        await fsp.rename(tmp, this.storePath);
+      }
     }
     return { saved: true, updatedAt: clean.updatedAt, durability: this.getDurabilityReport() };
   }
 
   async loadTokens() {
     if (!this.keyBuffer) return null;
-    let envelope = this.memoryCiphertext;
-    if (!envelope && this.db && typeof this.db.query === 'function') {
-      const res = await this.db.query(`SELECT value_json FROM platform_settings WHERE key = 'owner_drive_token_vault_v1'`);
-      if (res.rows?.[0]?.value_json?.envelope) {
-        envelope = String(res.rows[0].value_json.envelope).trim();
-        this.memoryCiphertext = envelope;
+    const dbBacked = Boolean(
+      this.db &&
+      typeof this.db.query === 'function' &&
+      this.db.isConfigured !== false
+    );
+    let envelope = null;
+
+    if (dbBacked) {
+      // Never fall back to memory or disk when PostgreSQL is authoritative.
+      // A deleted DB record must remain disconnected even if an old file copy
+      // could not be removed during a previous deployment.
+      const res = await this.db.query(
+        `SELECT value_json FROM platform_settings WHERE key = 'owner_drive_token_vault_v1'`
+      );
+      envelope = res.rows?.[0]?.value_json?.envelope
+        ? String(res.rows[0].value_json.envelope).trim()
+        : null;
+      this.memoryCiphertext = envelope;
+    } else {
+      envelope = this.memoryCiphertext;
+      if (!envelope && this.storePath) {
+        try {
+          envelope = (await fsp.readFile(this.storePath, 'utf8')).trim();
+          this.memoryCiphertext = envelope;
+        } catch (err) {
+          if (err && err.code === 'ENOENT') return null;
+          throw err;
+        }
       }
     }
-    if (!envelope && this.storePath) {
-      try {
-        envelope = (await fsp.readFile(this.storePath, 'utf8')).trim();
-        this.memoryCiphertext = envelope;
-      } catch (err) {
-        if (err && err.code === 'ENOENT') return null;
-        throw err;
-      }
-    }
+
     if (!envelope) return null;
     return decryptJson(envelope, this.keyBuffer);
   }
 
   async clearTokens() {
-    // Delete the durable copy first. Clearing only process memory is unsafe:
-    // loadTokens() would immediately restore the old refresh token from Postgres.
-    if (this.db && typeof this.db.query === 'function') {
+    const dbBacked = Boolean(
+      this.db &&
+      typeof this.db.query === 'function' &&
+      this.db.isConfigured !== false
+    );
+    // Delete the authoritative DB row before clearing memory. If file cleanup
+    // fails, loadTokens() still never reads that stale file while DB-backed.
+    if (dbBacked) {
       await this.db.query(
         `DELETE FROM platform_settings WHERE key = $1`,
         ['owner_drive_token_vault_v1']
       );
     }
+    this.memoryCiphertext = null;
 
     if (this.storePath) {
       try {
         await fsp.unlink(this.storePath);
       } catch (err) {
-        if (!err || err.code !== 'ENOENT') throw err;
+        if (!err || err.code !== 'ENOENT') {
+          if (!dbBacked) throw err;
+          // The DB tombstone is authoritative; report the stale disk cleanup
+          // failure without allowing the file to re-enable Drive access.
+          return { cleared: true, staleFileCleanupFailed: true };
+        }
       }
     }
-
-    this.memoryCiphertext = null;
     return { cleared: true };
   }
 }
