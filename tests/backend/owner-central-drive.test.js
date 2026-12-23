@@ -58,6 +58,72 @@ test('OwnerTokenVault encrypts with AES-256-GCM, persists across reloads, and re
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
+test('PostgreSQL token vault is authoritative and stale encrypted disk copies cannot restore revoked Drive access', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gana-vault-db-authority-'));
+  const storePath = path.join(tmpDir, 'owner-token.enc');
+  const encKey = 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789';
+
+  const fileOnlyVault = new OwnerTokenVault({ storePath, encryptionKey: encKey });
+  await fileOnlyVault.saveTokens({
+    refreshToken: 'old-file-refresh',
+    accessToken: 'old-file-access',
+    expiresAt: Date.now() + 3600_000,
+    ownerEmail: 'ganacaptionsstudio@gmail.com'
+  });
+  const staleFileEnvelope = fs.readFileSync(storePath, 'utf8');
+
+  let persisted = null;
+  const db = {
+    isConfigured: true,
+    async query(sql, params = []) {
+      if (/INSERT INTO platform_settings/.test(sql)) {
+        persisted = JSON.parse(params[0]);
+        return { rows: [] };
+      }
+      if (/SELECT value_json FROM platform_settings/.test(sql)) {
+        return { rows: persisted ? [{ value_json: persisted }] : [] };
+      }
+      if (/DELETE FROM platform_settings/.test(sql)) {
+        persisted = null;
+        return { rows: [] };
+      }
+      throw new Error('Unexpected vault SQL: ' + sql);
+    }
+  };
+
+  try {
+    const dbVault = new OwnerTokenVault({ db, storePath, encryptionKey: encKey });
+    assert.equal(dbVault.getDurabilityReport().databaseBacked, true);
+
+    // An old file must not be read when the DB-backed vault has no record.
+    assert.equal(await dbVault.loadTokens(), null);
+
+    await dbVault.saveTokens({
+      refreshToken: 'current-db-refresh',
+      accessToken: 'current-db-access',
+      expiresAt: Date.now() + 3600_000,
+      ownerEmail: 'ganacaptionsstudio@gmail.com'
+    });
+    assert.ok(persisted?.envelope);
+    assert.equal(fs.readFileSync(storePath, 'utf8'), staleFileEnvelope,
+      'DB-authoritative saves must not create or update a second file token copy');
+
+    const restartedVault = new OwnerTokenVault({ db, storePath, encryptionKey: encKey });
+    assert.equal((await restartedVault.loadTokens()).refreshToken, 'current-db-refresh');
+
+    await restartedVault.clearTokens();
+    assert.equal(persisted, null);
+
+    // Simulate a stale file surviving cleanup (for example, an unlink failure).
+    // A restarted DB-backed vault must remain disconnected instead of falling back.
+    fs.writeFileSync(storePath, staleFileEnvelope, { mode: 0o600 });
+    const afterRevokeVault = new OwnerTokenVault({ db, storePath, encryptionKey: encKey });
+    assert.equal(await afterRevokeVault.loadTokens(), null);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('OwnerDriveOAuth: state replay/expiry, wrong/unverified owner rejection, refresh token preservation, and secret-safe status', async () => {
   let now = 1_700_000_000_000;
   let userinfoPayload = { email: 'ganacaptionsstudio@gmail.com', email_verified: true };
