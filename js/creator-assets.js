@@ -64,7 +64,7 @@
 
   async function loadFontAsset(asset) {
     if (!asset || asset.kind !== 'font' || !asset.blob) throw new Error('A valid uploaded font is required.');
-    const family = asset.family || asset.name.replace(/\\.[^.]+$/, '').replace(/[^A-Za-z0-9 _-]/g, '').trim() || 'Gana Uploaded Font';
+    const family = asset.family || asset.name.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9 _-]/g, '').trim() || 'Gana Uploaded Font';
     if (!fontFaces.has(asset.id)) {
       const face = new FontFace(family, await asset.blob.arrayBuffer());
       await face.load();
@@ -109,7 +109,7 @@
       throw new Error('Choose a valid TTF, OTF, WOFF or WOFF2 font under 15 MB.');
     }
     const id = 'font_' + (globalScope.crypto?.randomUUID?.() || Date.now());
-    const record = await putAsset({ id, kind: 'font', name: file.name, family: file.name.replace(/\\.[^.]+$/, ''), mimeType: file.type || 'font/woff2', blob: file });
+    const record = await putAsset({ id, kind: 'font', name: file.name, family: file.name.replace(/\.[^.]+$/, ''), mimeType: file.type || 'font/woff2', blob: file });
     return await loadFontAsset(record);
   }
 
