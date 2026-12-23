@@ -63,6 +63,10 @@ test('Approved INR plan catalog exposes exact pricing, behind-person masking, an
 
   assert.equal(free.amountPaise, 0);
   assert.equal(free.aiMinutesLimit, 5);
+  assert.equal(free.maxStorageBytes, 200 * 1024 * 1024);
+  assert.equal(creator.maxStorageBytes, 10 * 1024 * 1024 * 1024);
+  assert.equal(pro.maxStorageBytes, 50 * 1024 * 1024 * 1024);
+  assert.equal(studio.maxStorageBytes, 100 * 1024 * 1024 * 1024);
   assert.equal(free.behindPersonMasking, false);
 
   assert.equal(creator.amountPaise, 19900);
