@@ -402,9 +402,11 @@
       <!-- Right Controls: Quality + Export -->
       <div class="flex items-center gap-2 shrink-0">
         <select id="qualitySelect" class="hidden sm:block whitespace-nowrap shrink-0 bg-[#151926] border border-white/10 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-200 outline-none">
-          <option value="1080p">1080p 30fps</option>
-          <option value="4k">AI UHD 4K</option>
-          <option value="720p">720p Fast</option>
+          <option value="360p">360p</option>
+          <option value="480p">480p</option>
+          <option value="720p">720p</option>
+          <option value="1080p" selected>1080p</option>
+          <option value="4k">4K</option>
         </select>
         <button id="btnOpenExport" type="button" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#00E5B8] to-[#00C2A8] text-[#07090F] font-bold text-xs shadow-md shadow-[#00E5B8]/20 hover:brightness-110 transition">Export</button>
       </div>
@@ -2289,11 +2291,11 @@
         bBtn.textContent = c.behindPerson ? 'Behind Head: ON' : 'Front of Torso';
         bBtn.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition ' + (c.behindPerson ? 'bg-[#6E34FD]/25 border-[#6E34FD] text-purple-200' : 'bg-white/5 border-white/15 text-slate-300');
 
-        renderSwatches('textColorSwatches', c.color, (hex) => { pushUndo(); c.color = hex; renderStageCaptions(false); syncStyleControls(); });
-        renderSwatches('strokeColorSwatches', c.strokeColor, (hex) => { pushUndo(); c.strokeColor = hex; if (!c.strokeWidth) c.strokeWidth = 2; renderStageCaptions(false); syncStyleControls(); });
-        renderSwatches('shadowColorSwatches', c.shadowColor, (hex) => { pushUndo(); c.shadowColor = hex; renderStageCaptions(false); syncStyleControls(); });
-        renderSwatches('glowColorSwatches', c.glowColor, (hex) => { pushUndo(); c.glowColor = hex; if (!c.glowIntensity) c.glowIntensity = 45; renderStageCaptions(false); syncStyleControls(); });
-        renderSwatches('bgColorSwatches', c.bgColor, (hex) => { pushUndo(); c.bgColor = hex; if (!c.bgOpacity) c.bgOpacity = 70; renderStageCaptions(false); syncStyleControls(); });
+        renderSwatches('textColorSwatches', c.color, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.color = hex; renderStageCaptions(false); syncStyleControls(); });
+        renderSwatches('strokeColorSwatches', c.strokeColor, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.strokeColor = hex; if (!c.strokeWidth) c.strokeWidth = 2; renderStageCaptions(false); syncStyleControls(); });
+        renderSwatches('shadowColorSwatches', c.shadowColor, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.shadowColor = hex; renderStageCaptions(false); syncStyleControls(); });
+        renderSwatches('glowColorSwatches', c.glowColor, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.glowColor = hex; if (!c.glowIntensity) c.glowIntensity = 45; renderStageCaptions(false); syncStyleControls(); });
+        renderSwatches('bgColorSwatches', c.bgColor, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.bgColor = hex; if (!c.bgOpacity) c.bgOpacity = 70; renderStageCaptions(false); syncStyleControls(); });
 
         document.getElementById('btnToggleGradient').textContent = c.gradient ? 'ON' : 'OFF';
         document.getElementById('btnToggleGradient').className = 'px-3 py-1 rounded-full text-[11px] font-bold ' + (c.gradient ? 'bg-[#FF9F1C] text-[#07090F]' : 'bg-white/10 text-slate-300');
@@ -2587,13 +2589,20 @@
           const c = getSelectedCaption();
           if (!c) return;
           const startX = e.clientX, startY = e.clientY;
+          const isExactTemplate = Boolean(window.GanaExactTemplateLibrary?.has?.(c));
           const origSize = c.fontSize || 32;
+          const origScale = Number(c.templateScale) || 100;
           badge.classList.remove('hidden');
 
           const onMove = (ev) => {
             const delta = ((ev.clientX - startX) + (ev.clientY - startY)) * 0.28;
-            c.fontSize = Math.max(14, Math.min(76, Math.round(origSize + delta)));
-            badge.textContent = c.fontSize + 'px';
+            if (isExactTemplate) {
+              c.templateScale = Math.max(35, Math.min(200, Math.round(origScale + delta)));
+              badge.textContent = c.templateScale + '%';
+            } else {
+              c.fontSize = Math.max(14, Math.min(76, Math.round(origSize + delta)));
+              badge.textContent = c.fontSize + 'px';
+            }
             renderStageCaptions(false);
             syncStyleControls();
           };
@@ -2943,7 +2952,22 @@
       }
 
       // ==================== EXPORT MODAL ====================
+      let activeExportRecorder = null;
+      let activeExportCancelRequested = false;
+
+      function cancelActiveExport() {
+        if (!activeExportRecorder || activeExportRecorder.state === 'inactive') return;
+        activeExportCancelRequested = true;
+        const video = document.getElementById('stageVideo');
+        if (video) video.pause();
+        try { activeExportRecorder.stop(); } catch (_) {}
+      }
+
       async function exportBurnedInVideo() {
+        if (activeExportRecorder && activeExportRecorder.state !== 'inactive') {
+          showToast('An export is already running.');
+          return;
+        }
         const vid = document.getElementById('stageVideo');
         const proj = getActiveProject();
         const renderMode = document.getElementById('exportRenderMode')?.value || 'video';
@@ -2963,8 +2987,8 @@
         progressWrap.classList.remove('hidden');
 
         const [baseW, baseH] = getExportDims();
-        const qVal = document.getElementById('qualitySelect')?.value || '1080p';
-        const qScale = qVal === '4k' ? 2 : qVal === '720p' ? (2 / 3) : 1;
+        const qVal = document.getElementById('exportQualitySelect')?.value || document.getElementById('qualitySelect')?.value || '1080p';
+        const qScale = (EXPORT_QUALITY[qVal] || EXPORT_QUALITY['1080p']).scale;
         const w = Math.round(baseW * qScale);
         const h = Math.round(baseH * qScale);
         const canvas = document.createElement('canvas');
@@ -2973,13 +2997,27 @@
         const ctx = canvas.getContext('2d');
 
         const stream = canvas.captureStream(30);
-        const recorder = new MediaRecorder(stream, { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm' });
+        const qualityPreset = EXPORT_QUALITY[qVal] || EXPORT_QUALITY['1080p'];
+        const recorder = new MediaRecorder(stream, {
+          mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm',
+          videoBitsPerSecond: qualityPreset.bitrate
+        });
+        activeExportRecorder = recorder;
+        activeExportCancelRequested = false;
+        const exportStartButton = document.getElementById('btnExportVideo');
+        if (exportStartButton) exportStartButton.disabled = true;
+        const cancelButton = document.getElementById('btnCancelExport');
+        if (cancelButton) cancelButton.classList.remove('hidden');
         const chunks = [];
         let renderError = null;
         recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
 
         const done = new Promise((resolve) => {
           recorder.onstop = () => {
+            if (activeExportCancelRequested) {
+              resolve();
+              return;
+            }
             if (renderError) {
               showToast('Video export stopped because an exact template could not be rendered. No inaccurate fallback video was saved.');
               resolve();
@@ -3008,6 +3046,10 @@
 
         const startWall = performance.now();
         const drawLoop = async () => {
+          if (activeExportCancelRequested) {
+            if (recorder.state !== 'inactive') recorder.stop();
+            return;
+          }
           const t = vid.src ? vid.currentTime : ((performance.now() - startWall) / 1000);
           const p = Math.min(100, Math.round((t / totalDur) * 100));
           bar.style.width = p + '%';
@@ -3060,15 +3102,27 @@
         };
         requestAnimationFrame(() => { drawLoop().catch(error => { renderError = error; console.error('[Gana] Video render failed:', error); if (recorder.state !== 'inactive') recorder.stop(); }); });
         await done;
-        if (renderError) {
+        activeExportRecorder = null;
+        if (activeExportCancelRequested) {
+          activeExportCancelRequested = false;
+          if (exportStartButton) exportStartButton.disabled = false;
           progressWrap.classList.add('hidden');
+          showToast('Export cancelled. No partial file was downloaded.');
           return;
         }
+        if (renderError) {
+          if (exportStartButton) exportStartButton.disabled = false;
+          progressWrap.classList.add('hidden');
+          activeExportRecorder = null;
+          return;
+        }
+        if (exportStartButton) exportStartButton.disabled = false;
         proj.exported = true;
         proj.updated = nowStamp();
         saveStorage();
         vid.muted = state.muted;
         progressWrap.classList.add('hidden');
+        if (cancelButton) cancelButton.classList.add('hidden');
         setFlexVisibility('modalExport', false);
         showToast('Exported captioned video (.WebM)');
       }
@@ -3674,6 +3728,7 @@
       document.getElementById('customColorPicker')?.addEventListener('input', (e) => {
         const c = getSelectedCaption();
         if (!c) return;
+        unlockSelectedCaptionStyle(c);
         c.color = e.target.value;
         renderStageCaptions(false);
         syncStyleControls();
@@ -3681,6 +3736,7 @@
       document.getElementById('customGradToPicker')?.addEventListener('input', (e) => {
         const c = getSelectedCaption();
         if (!c) return;
+        unlockSelectedCaptionStyle(c);
         c.gradTo = e.target.value;
         renderStageCaptions(false);
         syncStyleControls();
@@ -3691,6 +3747,7 @@
       document.getElementById('styleTextInput').addEventListener('input', (e) => {
         const c = getSelectedCaption();
         if (!c) return;
+        unlockSelectedCaptionStyle(c);
         c.text = e.target.value;
         renderStageCaptions(false);
         renderTimeline();
@@ -3708,6 +3765,7 @@
         const c = getSelectedCaption();
         if (!c) return;
         pushUndo();
+        unlockSelectedCaptionStyle(c);
         c.gradient = !c.gradient;
         if (c.gradient && !c.gradTo) c.gradTo = '#E84FE0';
         renderStageCaptions(false);
@@ -3717,6 +3775,7 @@
         const c = getSelectedCaption();
         if (!c) return;
         pushUndo();
+        unlockSelectedCaptionStyle(c);
         c.italic = !c.italic;
         renderStageCaptions(false);
         syncStyleControls();
@@ -3725,6 +3784,7 @@
         const c = getSelectedCaption();
         if (!c) return;
         pushUndo();
+        unlockSelectedCaptionStyle(c);
         c.uppercase = !c.uppercase;
         renderStageCaptions(false);
         syncStyleControls();
@@ -3803,17 +3863,40 @@
         document.getElementById('expProjName').textContent = p.name;
         document.getElementById('expCueCount').textContent = `${p.captions.length} cues`;
         const qSel = document.getElementById('qualitySelect');
-        const qText = qSel && qSel.options[qSel.selectedIndex] ? qSel.options[qSel.selectedIndex].text : '1080p 30fps';
+        const exportQuality = document.getElementById('exportQualitySelect');
+        if (qSel && exportQuality) exportQuality.value = EXPORT_QUALITY[qSel.value] ? qSel.value : '1080p';
+        const qText = exportQuality ? (EXPORT_QUALITY[exportQuality.value]?.label || '1080p') + ' · 30fps' : '1080p 30fps';
         const qEl = document.getElementById('expQualityLabel');
         if (qEl) qEl.textContent = qText;
+        updateExportSizeEstimate();
         runExportQualityCheck();
         setFlexVisibility('modalExport', true);
       });
       document.getElementById('exportRenderMode')?.addEventListener('change', runExportQualityCheck);
-      document.getElementById('closeExportModal').addEventListener('click', () => setFlexVisibility('modalExport', false));
-      document.getElementById('modalExport').addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) setFlexVisibility('modalExport', false);
+      document.getElementById('exportQualitySelect')?.addEventListener('change', () => {
+        const quality = document.getElementById('exportQualitySelect').value;
+        const topSelect = document.getElementById('qualitySelect');
+        if (topSelect) topSelect.value = quality;
+        const label = document.getElementById('expQualityLabel');
+        if (label) label.textContent = (EXPORT_QUALITY[quality]?.label || '1080p') + ' · 30fps';
+        updateExportSizeEstimate();
       });
+      document.getElementById('qualitySelect')?.addEventListener('change', e => {
+        const modalSelect = document.getElementById('exportQualitySelect');
+        if (modalSelect) modalSelect.value = EXPORT_QUALITY[e.target.value] ? e.target.value : '1080p';
+        updateExportSizeEstimate();
+      });
+      document.getElementById('closeExportModal').addEventListener('click', () => {
+        if (activeExportRecorder && activeExportRecorder.state !== 'inactive') cancelActiveExport();
+        else setFlexVisibility('modalExport', false);
+      });
+      document.getElementById('modalExport').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) {
+          if (activeExportRecorder && activeExportRecorder.state !== 'inactive') cancelActiveExport();
+          else setFlexVisibility('modalExport', false);
+        }
+      });
+      document.getElementById('btnCancelExport')?.addEventListener('click', cancelActiveExport);
       document.getElementById('modalSaveTemplate').addEventListener('click', (e) => {
         if (e.target === e.currentTarget) setFlexVisibility('modalSaveTemplate', false);
       });
@@ -3890,8 +3973,34 @@
       });
 
       function getExportDims() {
+        const proj = getActiveProject();
         const map = { '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080], '16:9': [1920, 1080] };
+        if (state.aspect === 'original' && proj?.originalWidth && proj?.originalHeight) return [proj.originalWidth, proj.originalHeight];
+        if (state.aspect === 'custom' && proj?.canvasWidth && proj?.canvasHeight) return [proj.canvasWidth, proj.canvasHeight];
         return map[state.aspect] || [1080, 1920];
+      }
+
+      const EXPORT_QUALITY = {
+        '360p': { scale: 1 / 3, bitrate: 800000, label: '360p' },
+        '480p': { scale: 4 / 9, bitrate: 1400000, label: '480p' },
+        '720p': { scale: 2 / 3, bitrate: 2800000, label: '720p' },
+        '1080p': { scale: 1, bitrate: 5000000, label: '1080p' },
+        '4k': { scale: 2, bitrate: 18000000, label: '4K' }
+      };
+
+      function updateExportSizeEstimate() {
+        const estimate = document.getElementById('exportSizeEstimate');
+        const select = document.getElementById('exportQualitySelect');
+        if (!estimate || !select) return;
+        const quality = EXPORT_QUALITY[select.value] || EXPORT_QUALITY['1080p'];
+        const project = getActiveProject();
+        const duration = Math.max(0, Number(project?.durationSec || state.duration) || 0);
+        const bytes = duration * quality.bitrate / 8;
+        const sizeMb = bytes / (1024 * 1024);
+        const [baseW, baseH] = getExportDims();
+        const width = Math.round(baseW * quality.scale);
+        const height = Math.round(baseH * quality.scale);
+        estimate.textContent = `Estimated ${width} × ${height} · about ${sizeMb < 1024 ? sizeMb.toFixed(1) + ' MB' : (sizeMb / 1024).toFixed(2) + ' GB'} for ${Math.round(duration)} sec. Actual size varies with footage and encoding.`;
       }
       document.getElementById('btnExportPremiereXml').addEventListener('click', () => {
         const p = getActiveProject();
@@ -4020,7 +4129,8 @@ app.endUndoGroup();`;
           const exportModal = document.getElementById('modalExport');
           const saveTemplateModal = document.getElementById('modalSaveTemplate');
           if (exportModal && !exportModal.classList.contains('hidden')) {
-            setFlexVisibility('modalExport', false);
+            if (activeExportRecorder && activeExportRecorder.state !== 'inactive') cancelActiveExport();
+            else setFlexVisibility('modalExport', false);
             e.preventDefault();
             return;
           }
