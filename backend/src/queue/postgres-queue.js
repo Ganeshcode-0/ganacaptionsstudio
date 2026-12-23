@@ -196,7 +196,7 @@ class PostgresJobQueue {
        RETURNING *`,
       [jobId, userId]
     );
-    return res.rows[0];
+    return mapJobRow(res.rows[0], this.table);
   }
 
   async getOwnedJob(userId, jobId) {
