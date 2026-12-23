@@ -2124,7 +2124,7 @@
         });
       }
 
-      function splitCaptionToWordCues(caption, wordsPerCue = state.wordsPerCue || 3, stylePatch = null) {
+      function splitCaptionToWordCues(caption, wordsPerCue = state.wordsPerCue || 3, stylePatch = null, scriptMode = state.lang) {
         const records = captionWordRecords(caption);
         if (!records.length) return [];
         const count = Math.max(1, Math.min(4, Number(wordsPerCue) || 3));
@@ -2133,7 +2133,11 @@
           const chunk = records.slice(i, i + count);
           const start = Number(chunk[0].start);
           const end = Math.max(start + 0.04, Number(chunk[chunk.length - 1].end));
-          const text = chunk.map(w => w.text).join(' ').trim();
+          const originalText = chunk.map(w => w.text).join(' ').trim();
+          let text = originalText;
+          if (scriptMode === 'tenglish' && window.transliterationEngine && /[\\u0C00-\\u0C7F]/.test(text)) {
+            text = window.transliterationEngine.toTenglish(text);
+          }
           const next = {
             ...JSON.parse(JSON.stringify(caption)),
             id: i === 0 ? caption.id : `${caption.id}_seg_${i / count}_${Date.now().toString(36)}`,
@@ -2168,9 +2172,10 @@
         const targetWords = templatePreviewWordCount(card);
         const exact = Boolean(window.GanaExactTemplateLibrary?.getById?.(card.id));
         const stylePatch = exact ? null : (card.style || {});
+        const scriptMode = proj.scriptFormat || state.lang || 'en';
         const rebuilt = [];
         (proj.captions || []).forEach(caption => {
-          const split = splitCaptionToWordCues(caption, targetWords, stylePatch);
+          const split = splitCaptionToWordCues(caption, targetWords, stylePatch, scriptMode);
           split.forEach(cue => {
             if (exact) {
               cue.tplId = card.id;
