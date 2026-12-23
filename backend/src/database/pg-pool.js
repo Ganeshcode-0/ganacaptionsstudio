@@ -1,21 +1,18 @@
 /**
- * PostgreSQL connection pool — wraps the `pg` package with safe defaults,
- * connection-failure reporting, graceful shutdown, and health check.
+ * PostgreSQL connection pool with Supabase IPv4 Session Pooler support.
  *
- * NEVER log or expose DATABASE_URL or connection credentials.
- * Service-role operations stay server-side; this module is never imported by frontend code.
+ * DATABASE_POOLER_HOST is the exact host copied from Supabase -> Connect -> Session pooler.
+ * DATABASE_SSL_CA or DATABASE_SSL_CA_PATH supplies the Supabase root CA.
+ * Certificate verification remains enabled in production. Never log DATABASE_URL.
  */
 
 'use strict';
 
+const fs = require('fs');
 const { createLogger } = require('../utils/logger');
 
 let pgModule = null;
 
-/**
- * Lazy-load pg so the backend can run without pg installed in environments
- * that use in-memory repositories (tests, local-dev without a DB).
- */
 function requirePg() {
   if (!pgModule) {
     try {
@@ -30,38 +27,111 @@ function requirePg() {
   return pgModule;
 }
 
-/**
- * Creates a pg Pool with production-safe defaults.
- *
- * @param {object} options
- * @param {string} options.connectionString  - Full PostgreSQL connection URI (never logged)
- * @param {number} [options.maxClients=10]   - Max pool size
- * @param {number} [options.idleTimeoutMs=30000]
- * @param {number} [options.connectTimeoutMs=10000]
- * @param {boolean} [options.ssl=true]       - Supabase requires SSL
- * @param {object} [options.logger]          - Pino-compatible logger
- * @returns {{ query, end, healthCheck }}
- */
-function createPgPool(options = {}) {
-  const { Pool } = requirePg();
-  const logger = options.logger || createLogger({ service: 'pg-pool' });
+function deriveProjectRef(supabaseUrl) {
+  if (!supabaseUrl) return '';
+  let hostname;
+  try {
+    hostname = new URL(supabaseUrl).hostname;
+  } catch (_) {
+    throw new Error('SUPABASE_URL must be a valid URL when DATABASE_POOLER_HOST is set.');
+  }
+  const ref = hostname.split('.')[0].toLowerCase();
+  if (!/^[a-z0-9]{20}$/.test(ref)) {
+    throw new Error('Could not derive the Supabase project ref from SUPABASE_URL.');
+  }
+  return ref;
+}
 
-  if (!options.connectionString) {
+/**
+ * Rewrites only the connection target and pooler username. The password in
+ * DATABASE_URL is retained, so no password needs to be duplicated.
+ */
+function normalizeDatabaseConnectionString(connectionString, options = {}) {
+  if (!connectionString || typeof connectionString !== 'string') {
     throw new Error('DATABASE_URL is required for PostgreSQL connectivity.');
   }
 
-  const pool = new Pool({
-    connectionString: options.connectionString,
+  let url;
+  try {
+    url = new URL(connectionString);
+  } catch (_) {
+    throw new Error('DATABASE_URL must be a valid PostgreSQL connection URI.');
+  }
+  if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
+    throw new Error('DATABASE_URL must use the postgres or postgresql protocol.');
+  }
+
+  const poolerHost = String(options.poolerHost || '').trim().toLowerCase();
+  if (poolerHost) {
+    if (!/^[a-z0-9-]+\.pooler\.supabase\.com$/.test(poolerHost)) {
+      throw new Error(
+        'DATABASE_POOLER_HOST must be the exact hostname copied from Supabase Session Pooler; do not include a scheme or port.'
+      );
+    }
+    const projectRef = String(options.projectRef || deriveProjectRef(options.supabaseUrl)).trim().toLowerCase();
+    if (!/^[a-z0-9]{20}$/.test(projectRef)) {
+      throw new Error('A valid Supabase project ref is required to configure the shared Session Pooler username.');
+    }
+
+    url.hostname = poolerHost;
+    url.port = '5432';
+    url.username = 'postgres.' + projectRef;
+  }
+
+  // node-postgres can let connection-string SSL parameters override the
+  // programmatic ssl object. Use the configured CA from ssl.ca instead.
+  for (const key of ['sslmode', 'sslrootcert', 'sslcert', 'sslkey']) {
+    url.searchParams.delete(key);
+  }
+
+  return url.toString();
+}
+
+function resolveSslOptions(options = {}) {
+  if (options.ssl === false) return false;
+
+  let ca = options.sslCa || process.env.DATABASE_SSL_CA || '';
+  const caPath = options.sslCaPath || process.env.DATABASE_SSL_CA_PATH || '';
+  if (!ca && caPath) {
+    try {
+      ca = fs.readFileSync(caPath, 'utf8');
+    } catch (_) {
+      throw new Error('DATABASE_SSL_CA_PATH is set but the certificate file could not be read.');
+    }
+  }
+  if (ca && typeof ca !== 'string') {
+    throw new Error('DATABASE_SSL_CA must contain a PEM certificate string.');
+  }
+  if (ca && !/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(ca)) {
+    throw new Error('DATABASE_SSL_CA must contain a valid PEM certificate.');
+  }
+
+  return {
+    rejectUnauthorized: options.sslRejectUnauthorized !== false,
+    ...(ca ? { ca } : {})
+  };
+}
+
+function resolvePgPoolOptions(options = {}) {
+  return {
+    connectionString: normalizeDatabaseConnectionString(options.connectionString, {
+      poolerHost: options.poolerHost || process.env.DATABASE_POOLER_HOST || '',
+      projectRef: options.projectRef || process.env.SUPABASE_PROJECT_REF || '',
+      supabaseUrl: options.supabaseUrl || process.env.SUPABASE_URL || ''
+    }),
     max: options.maxClients ?? 10,
-    idleTimeoutMillis: options.idleTimeoutMs ?? 30_000,
-    connectionTimeoutMillis: options.connectTimeoutMs ?? 10_000,
-    ssl: options.ssl !== false
-      ? { rejectUnauthorized: options.sslRejectUnauthorized !== false }
-      : false
-  });
+    idleTimeoutMillis: options.idleTimeoutMs ?? 30000,
+    connectionTimeoutMillis: options.connectTimeoutMs ?? 10000,
+    ssl: resolveSslOptions(options)
+  };
+}
+
+function createPgPool(options = {}) {
+  const { Pool } = requirePg();
+  const logger = options.logger || createLogger({ service: 'pg-pool' });
+  const pool = new Pool(resolvePgPoolOptions(options));
 
   pool.on('error', (err) => {
-    // Log without exposing connection string
     logger.error({ msg: 'pg pool idle client error', code: err.code });
   });
 
@@ -69,11 +139,6 @@ function createPgPool(options = {}) {
     logger.debug({ msg: 'pg pool: new client connected' });
   });
 
-  /**
-   * Run a parameterized SQL query.
-   * @param {string} text
-   * @param {any[]} [params]
-   */
   async function query(text, params) {
     const start = Date.now();
     try {
@@ -86,19 +151,10 @@ function createPgPool(options = {}) {
     }
   }
 
-  /**
-   * Acquire a client for multi-statement transactions.
-   * Caller must call release() when done.
-   */
   async function connect() {
     return pool.connect();
   }
 
-  /**
-   * Run a function inside a BEGIN/COMMIT transaction.
-   * Automatically rolls back on error.
-   * @param {(client: object) => Promise<any>} fn
-   */
   async function withTransaction(fn) {
     const client = await pool.connect();
     try {
@@ -114,22 +170,16 @@ function createPgPool(options = {}) {
     }
   }
 
-  /**
-   * Verify the pool can reach the database.
-   * Returns { ok: true } or { ok: false, reason: string }.
-   */
   async function healthCheck() {
+    const start = Date.now();
     try {
       const res = await pool.query('SELECT 1 AS alive');
-      return { ok: res.rows[0].alive === 1, latencyMs: 0 };
+      return { ok: res.rows[0].alive === 1, latencyMs: Date.now() - start };
     } catch (err) {
-      return { ok: false, reason: err.message };
+      return { ok: false, code: err.code || 'DATABASE_ERROR' };
     }
   }
 
-  /**
-   * Drain the pool and close all connections. Call on SIGTERM.
-   */
   async function end() {
     await pool.end();
     logger.info({ msg: 'pg pool: all connections closed' });
@@ -138,16 +188,12 @@ function createPgPool(options = {}) {
   return { query, connect, withTransaction, healthCheck, end, isConfigured: true };
 }
 
-/**
- * Creates a lightweight no-op pool stub for test environments where
- * no live database is configured — avoids pg install requirement in CI.
- */
 function createNoOpPool() {
   async function query() {
     throw new Error('No database configured. Set DATABASE_URL to enable PostgreSQL.');
   }
   async function healthCheck() {
-    return { ok: false, reason: 'No database configured' };
+    return { ok: false, code: 'DATABASE_NOT_CONFIGURED' };
   }
   async function end() {}
   async function withTransaction() {
@@ -156,4 +202,11 @@ function createNoOpPool() {
   return { query, healthCheck, end, withTransaction, isConfigured: false };
 }
 
-module.exports = { createPgPool, createNoOpPool };
+module.exports = {
+  createPgPool,
+  createNoOpPool,
+  deriveProjectRef,
+  normalizeDatabaseConnectionString,
+  resolveSslOptions,
+  resolvePgPoolOptions
+};
