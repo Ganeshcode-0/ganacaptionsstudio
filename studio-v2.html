@@ -1048,7 +1048,7 @@
         if (!response.ok) throw new Error(payload?.error?.message || 'Could not verify your subscription.');
         const entitlements = payload.entitlements || {};
         const plan = String(entitlements.planCode || entitlements.plan || '').toLowerCase();
-        const allowed = ['pro', 'creator', 'owner_admin'].includes(plan) || entitlements.isOwnerAdmin === true;
+        const allowed = ['creator', 'pro', 'pro_creator', 'studio', 'owner_admin'].includes(plan) || entitlements.isOwnerAdmin === true;
         if (!allowed) throw new Error('Custom font and animation uploads are available on Creator and Pro plans.');
         return entitlements;
       }
