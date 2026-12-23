@@ -585,8 +585,11 @@ test('Priority 1-5 repair: JWKS RS256 ID-token verification, upload validation, 
       if (chunkAttempt === 1) {
         return { ok: false, status: 503, json: async () => ({ error: { message: 'Temporary drop' } }) };
       }
-      assert.equal(init.headers['X-Upload-Session-Id'], 'opaque-sess-1');
-      assert.equal(init.headers['X-Drive-Upload-Url'], undefined);
+      const headerValue = (name) => typeof init.headers?.get === 'function'
+        ? init.headers.get(name)
+        : init.headers?.[name] ?? init.headers?.[name.toLowerCase()];
+      assert.equal(headerValue('X-Upload-Session-Id'), 'opaque-sess-1');
+      assert.equal(headerValue('X-Drive-Upload-Url'), null);
       return { ok: true, status: 200, json: async () => ({ completed: true, file: { id: 'drive-file-99', name: 'clip.mp4' } }) };
     }
     return { ok: true, status: 200, json: async () => ({}) };

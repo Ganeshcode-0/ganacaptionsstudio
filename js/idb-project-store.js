@@ -325,19 +325,58 @@
       return out;
     }
 
+    async _refreshExpiredSession() {
+      const auth = globalScope.ganaAuth;
+      if (!auth || typeof auth.refreshSession !== 'function') return false;
+      try {
+        await auth.refreshSession();
+        return Boolean(this.getToken());
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async _authorizedFetch(url, init = {}) {
+      const send = async () => {
+        const token = this.getToken();
+        if (!token) {
+          const err = new Error('Your sign-in session is missing. Sign in again to sync this project.');
+          err.code = 'UNAUTHENTICATED';
+          err.status = 401;
+          throw err;
+        }
+        const headers = new Headers(init.headers || {});
+        headers.set('Authorization', `Bearer ${token}`);
+        return this.fetchImpl(url, { ...init, headers });
+      };
+
+      let res = await send();
+      if (res.status === 401) {
+        const refreshed = await this._refreshExpiredSession();
+        if (refreshed) {
+          res = await send();
+        } else {
+          const err = new Error('Your sign-in session expired. Sign out and sign in again, then retry Drive sync.');
+          err.code = 'AUTHENTICATION_REQUIRED';
+          err.status = 401;
+          throw err;
+        }
+      }
+      return res;
+    }
+
     async _apiJson(path, init = {}) {
-      const token = this.getToken();
-      if (!token) {
-        const err = new Error('Sign in required for cloud sync.');
+      if (!this.getToken()) {
+        const err = new Error('Your sign-in session is missing. Sign in again to sync this project.');
         err.code = 'UNAUTHENTICATED';
+        err.status = 401;
         throw err;
       }
       const headers = new Headers(init.headers || {});
-      headers.set('Authorization', `Bearer ${token}`);
       if (init.body && typeof init.body === 'string' && !headers.has('Content-Type')) {
         headers.set('Content-Type', 'application/json');
       }
-      const res = await this.fetchImpl(`${this.apiBaseUrl}${path}`, { ...init, headers });
+      const res = await this._authorizedFetch(`${this.apiBaseUrl}${path}`, { ...init, headers });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         const err = new Error(json?.error?.message || `HTTP ${res.status}`);
@@ -616,9 +655,7 @@
       while (offset < totalBytes) {
         const end = Math.min(offset + step, totalBytes);
         const chunk = file.slice(offset, end);
-        const token = this.getToken();
         const headers = {
-          Authorization: `Bearer ${token}`,
           'Content-Type': entry.mimeType || 'application/octet-stream',
           'Content-Range': `bytes ${offset}-${end - 1}/${totalBytes}`,
           'X-Upload-Session-Id': entry.uploadSessionId
@@ -626,7 +663,7 @@
         if (entry.checksum) {
           headers['X-Asset-Checksum'] = entry.checksum;
         }
-        const res = await this.fetchImpl(`${this.apiBaseUrl}/api/drive/projects/${encodeURIComponent(entry.projectId)}/assets/chunk`, {
+        const res = await this._authorizedFetch(`${this.apiBaseUrl}/api/drive/projects/${encodeURIComponent(entry.projectId)}/assets/chunk`, {
           method: 'PUT',
           headers,
           body: chunk
