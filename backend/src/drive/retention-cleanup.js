@@ -153,7 +153,14 @@ class DriveRetentionService {
     };
   }
 
-  async reserveUploadStorage({ reservationId, customerId, planCode = 'free', bytes, nowMs = Date.now() }) {
+  async reserveUploadStorage({
+    reservationId,
+    customerId,
+    planCode = 'free',
+    bytes,
+    customerLimitBytes = null,
+    nowMs = Date.now()
+  }) {
     // Bootstrap existing Gana-owned media usage before admitting the first upload
     // after a fresh deployment or when the persisted quota baseline is absent.
     if (this.stateStore && this.driveService && typeof this.driveService._driveJson === 'function') {
@@ -173,12 +180,22 @@ class DriveRetentionService {
           });
         }
 
-        const isFree = String(planCode || 'free').toLowerCase() === 'free';
-        if (isFree) {
+        const normalizedPlan = String(planCode || 'free').toLowerCase();
+        const suppliedCustomerLimit = customerLimitBytes === null || customerLimitBytes === undefined
+          ? null
+          : Number(customerLimitBytes);
+        // The plan quota from EntitlementService is authoritative. Keep the
+        // historic Free 200 MB cap as a fail-safe when no plan limit is passed.
+        const customerLimit = Number.isFinite(suppliedCustomerLimit) && suppliedCustomerLimit > 0
+          ? suppliedCustomerLimit
+          : (normalizedPlan === 'free' ? this.freeStorageLimitBytes : null);
+        if (customerLimit !== null) {
           const custUsed = Number(this.customerUsedBytes[customerId] || 0) + this._totalReservedBytes(customerId);
-          if (custUsed + reqBytes > this.freeStorageLimitBytes) {
-            throw new QuotaExceededError('Free account 200 MB storage allowance exceeded.', {
-              limitBytes: this.freeStorageLimitBytes,
+          if (custUsed + reqBytes > customerLimit) {
+            const limitMb = Math.round(customerLimit / (1024 * 1024));
+            throw new QuotaExceededError(`Customer storage allowance exceeded (${limitMb} MB for plan "${normalizedPlan}").`, {
+              planCode: normalizedPlan,
+              limitBytes: customerLimit,
               usedBytes: custUsed,
               requestedBytes: reqBytes
             });
