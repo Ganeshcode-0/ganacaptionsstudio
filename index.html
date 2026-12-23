@@ -6,491 +6,435 @@
   <meta name="gana-api-base-url" content="https://ganacaptionsstudio.onrender.com" />
   <meta name="gana-supabase-url" content="https://dkehutmpxhriswpfxnvv.supabase.co" />
   <meta name="gana-supabase-publishable-key" content="sb_publishable_GBn6-CQRi-cB0GVMXQQsrA_XViftrMb" />
-  <title>Gana Captions Studio — Cinema-Grade AI Captions &amp; Video Studio</title>
+  <title>Gana Captions Studio — Premium Captions &amp; AI Rough Cut</title>
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@500;600;700;800&family=Dancing+Script:wght@700&family=Inter:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@0,700;0,900;1,900&family=Oswald:wght@700&family=Playfair+Display:ital,wght@1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@0,700;0,900;1,900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
   <style>
     :root {
-      --bg: #0B0C0E;
-      --surface: #141518;
-      --surface-2: #1C1E22;
-      --surface-3: #24262B;
-      --fg: #F2F4F8;
-      --muted: #9DA3AE;
-      --border: #2A2D33;
+      --bg: #07080B;
+      --surface: #111318;
+      --surface-2: #181B22;
+      --fg: #F4F6FA;
+      --muted: #98A2B3;
+      --border: rgba(255, 255, 255, 0.10);
       --primary: #3B86FF;
       --primary-hover: #5A9BFF;
-      --primary-soft: rgba(59, 134, 255, 0.14);
-      --primary-border: rgba(59, 134, 255, 0.32);
-    }
-    html:not(.dark) {
-      --bg: #F3F7FF;
-      --surface: #FFFFFF;
-      --surface-2: #EAF1FF;
-      --surface-3: #DCE7FE;
-      --fg: #0E1320;
-      --muted: #516079;
-      --border: #D4DEF2;
-      --primary: #3B86FF;
-      --primary-hover: #2563EB;
-      --primary-soft: rgba(59, 134, 255, 0.12);
-      --primary-border: rgba(59, 134, 255, 0.35);
     }
     html, body {
       background: var(--bg);
       color: var(--fg);
-      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
       overflow-x: hidden;
-      transition: background-color 0.25s ease, color 0.25s ease;
+      scroll-behavior: smooth;
     }
     h1, h2, h3 {
       font-family: 'DM Sans', 'Plus Jakarta Sans', sans-serif;
+      letter-spacing: -0.025em;
     }
-    .hero-glow {
+    .hero-radial {
       background:
-        radial-gradient(60% 42% at 50% 0%, rgba(59, 134, 255, 0.20) 0%, rgba(37, 99, 235, 0.08) 44%, transparent 76%),
-        radial-gradient(45% 40% at 88% 62%, rgba(59, 134, 255, 0.10) 0%, transparent 72%);
-      background-color: var(--bg);
+        radial-gradient(65% 48% at 50% 0%, rgba(59, 134, 255, 0.18) 0%, rgba(37, 99, 235, 0.06) 45%, transparent 78%),
+        radial-gradient(40% 35% at 85% 65%, rgba(250, 204, 21, 0.07) 0%, transparent 75%);
+    }
+    .pill-nav {
+      background: rgba(15, 17, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
     }
     .glass-card {
-      background: var(--surface);
+      background: rgba(17, 19, 24, 0.85);
       border: 1px solid var(--border);
       backdrop-filter: blur(14px);
     }
-    .nav-shell {
-      background: color-mix(in srgb, var(--bg) 82%, transparent);
-      border-bottom: 1px solid var(--border);
-    }
-    .btn-primary {
-      background: var(--primary);
-      color: #FFFFFF;
-    }
-    .btn-primary:hover {
-      background: var(--primary-hover);
-    }
-    .text-fg { color: var(--fg); }
-    .text-muted { color: var(--muted); }
     .reveal {
       opacity: 0;
-      transform: translateY(18px);
-      transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translate3d(0, 22px, 0);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform;
     }
     .reveal.visible {
       opacity: 1;
-      transform: translateY(0);
+      transform: translate3d(0, 0, 0);
     }
-    @keyframes popWord {
-      0%, 100% { transform: scale(1); opacity: 0.9; }
-      45% { transform: scale(1.08); opacity: 1; }
+
+    /* Moonshot-style 3D Orbital Template Ring */
+    .orbital-stage {
+      position: relative;
+      width: 100%;
+      height: 540px;
+      perspective: 1400px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 62%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 62%, transparent 100%);
     }
-    @keyframes floatSoft {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-5px); }
+    .orbital-ring {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      pointer-events: none;
     }
-    @keyframes blurSnap {
-      0% { filter: blur(6px); opacity: 0.3; transform: scale(0.95); }
-      25%, 85% { filter: blur(0); opacity: 1; transform: scale(1); }
-      100% { filter: blur(3px); opacity: 0.5; }
+    .orbital-card {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 152px;
+      height: 256px;
+      margin-left: -76px;
+      margin-top: -128px;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+      backface-visibility: hidden;
+      will-change: transform, opacity;
+      pointer-events: auto;
+      transition: border-color 0.2s ease;
     }
-    @keyframes slideUpCue {
-      0% { transform: translateY(14px); opacity: 0; }
-      20%, 85% { transform: translateY(0); opacity: 1; }
-      100% { transform: translateY(-8px); opacity: 0.2; }
+    .orbital-card:hover {
+      border-color: rgba(255, 255, 255, 0.55);
     }
-    .anim-pop { animation: popWord 2.4s ease-in-out infinite; }
-    .anim-float { animation: floatSoft 3.2s ease-in-out infinite; }
-    .anim-blur { animation: blurSnap 2.8s ease-in-out infinite; }
-    .anim-slide { animation: slideUpCue 2.8s ease-in-out infinite; }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes wordPulse {
+      0%, 100% { transform: scale(1); opacity: 0.92; }
+      50% { transform: scale(1.09); opacity: 1; }
+    }
+    .anim-word-pulse {
+      animation: wordPulse 2.2s ease-in-out infinite;
+    }
+    @media (max-width: 768px) {
+      .orbital-stage { height: 420px; }
+      .orbital-card { width: 118px; height: 198px; margin-left: -59px; margin-top: -99px; }
+    }
   </style>
 </head>
-<body class="min-h-screen flex flex-col hero-glow">
-  <!-- Sticky Navbar -->
-  <header class="w-full nav-shell backdrop-blur-md sticky top-0 z-30">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+<body class="hero-radial text-[var(--fg)] antialiased selection:bg-[#3B86FF]/30">
+
+  <!-- Floating Pill Navbar (Moonshot-style) -->
+  <header class="fixed top-4 left-0 right-0 z-50 px-4 flex justify-center pointer-events-none">
+    <nav class="pill-nav pointer-events-auto rounded-full px-3 sm:px-5 py-2 flex items-center gap-3 sm:gap-7 max-w-4xl w-full justify-between">
       <a href="#top" class="flex items-center gap-2.5 shrink-0">
-        <img src="assets/logo.svg" alt="Gana Captions Studio" class="w-8 h-8 rounded-lg" />
-        <span class="font-extrabold tracking-tight text-fg text-base">Gana Captions</span>
+        <img src="assets/logo.svg" alt="Gana Captions Studio" class="w-7 h-7 rounded-lg" />
+        <span class="font-bold text-sm sm:text-base tracking-tight">Gana Captions</span>
       </a>
-      <nav class="hidden md:flex items-center gap-1 p-1 rounded-full border border-[var(--border)] bg-[var(--surface)] text-xs font-semibold text-muted">
-        <a href="#showcase" class="px-3.5 py-1.5 rounded-full hover:text-[var(--fg)] transition">Templates</a>
-        <a href="#animations" class="px-3.5 py-1.5 rounded-full hover:text-[var(--fg)] transition">Animations</a>
-        <a href="#features" class="px-3.5 py-1.5 rounded-full hover:text-[var(--fg)] transition">Features</a>
-        <a href="#pricing" class="px-3.5 py-1.5 rounded-full hover:text-[var(--fg)] transition">Pricing</a>
-      </nav>
-      <div class="flex items-center gap-2">
-        <button id="btnThemeToggle" type="button" title="Toggle light / dark theme" class="w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--surface)] text-fg flex items-center justify-center text-sm hover:opacity-90 transition cursor-pointer">☀</button>
-        <button id="btnNavSignIn" type="button" class="px-4 py-2 rounded-full btn-primary text-xs sm:text-sm font-bold shadow-lg shadow-[#3B86FF]/20 transition cursor-pointer">
-          Sign in with Google
-        </button>
+      <div class="hidden md:flex items-center gap-6 text-xs font-medium text-[var(--muted)]">
+        <a href="#templatesRing" class="hover:text-white transition-colors">Templates</a>
+        <a href="#roughCut" class="hover:text-white transition-colors">AI Rough Cut</a>
+        <a href="#nleIntegrations" class="hover:text-white transition-colors">NLE &amp; MCP</a>
       </div>
-    </div>
+      <button id="btnStartCreating" type="button"
+        class="px-4 py-2 rounded-full bg-white text-[#07080B] hover:bg-neutral-200 font-semibold text-xs sm:text-sm transition-all flex items-center gap-1.5 shrink-0 shadow-md">
+        <span>Start Creating</span>
+        <span aria-hidden="true">↗</span>
+      </button>
+    </nav>
   </header>
 
-  <main id="top" class="flex-1 w-full">
-    <!-- Hero -->
-    <section class="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-18 pb-10 text-center flex flex-col items-center">
-      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[var(--primary-soft)] border border-[var(--primary-border)] text-[#3B86FF] text-xs font-semibold mb-6">
-        <span class="w-1.5 h-1.5 rounded-full bg-[#3B86FF]"></span>
-        55+ Pro &amp; Creator Templates · Telugu, Tenglish, Hindi &amp; English
+  <main id="top" class="pt-24 sm:pt-28">
+    <!-- Hero + Social Proof -->
+    <section class="max-w-5xl mx-auto px-4 text-center pt-6 pb-4">
+      <div class="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-medium text-[var(--muted)] mb-6">
+        <span class="inline-flex items-center gap-1 text-amber-400 font-semibold">
+          <span>★★★★★</span>
+          <span class="text-white">4.5</span>
+          <span class="text-[var(--muted)] font-normal">rating</span>
+        </span>
+        <span class="w-1 h-1 rounded-full bg-white/25"></span>
+        <span>Trusted by <strong class="text-white">20K+ users</strong></span>
       </div>
 
-      <h1 class="text-4xl sm:text-6xl font-black tracking-tight text-fg leading-[1.06] max-w-3xl">
-        The captions behind today's <span class="bg-gradient-to-r from-[#3B86FF] via-[#60A5FA] to-[#2563EB] bg-clip-text text-transparent">top creators.</span>
+      <h1 class="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.04] max-w-4xl mx-auto">
+        Premium Captions &amp; AI Rough Cut.
+        <span class="block text-transparent bg-clip-text bg-gradient-to-r from-[#60A5FA] via-[#A78BFA] to-[#FACC15]">
+          Built for Real Editors.
+        </span>
       </h1>
 
-      <p class="mt-5 text-sm sm:text-base text-muted max-w-2xl leading-relaxed">
-        After Effects-style word animations, Romanized Tenglish/Hinglish, behind-the-person masking, and AI Rough Cut — with cloud-backed Google Drive storage.
+      <p class="mt-5 text-sm sm:text-lg text-[var(--muted)] max-w-2xl mx-auto leading-relaxed">
+        Word-synchronized animated captions, behind-the-person masking, Telugu &amp; Tenglish accuracy, and transcript-driven Rough Cut — synced across your browser, Premiere Pro, After Effects, and DaVinci Resolve.
       </p>
 
-      <div class="mt-8 flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-        <button id="btnStartCreating" type="button" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-full btn-primary font-extrabold text-sm sm:text-base shadow-xl shadow-[#3B86FF]/25 active:scale-[0.99] transition cursor-pointer">
-          <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-            <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.6 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
-            <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
-            <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
-            <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/>
-          </svg>
-          Start Creating with Google
+      <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
+        <button id="btnHeroGoogle" type="button"
+          class="px-7 py-3.5 rounded-full bg-[#3B86FF] hover:bg-[#5A9BFF] text-white font-semibold text-sm sm:text-base transition-all shadow-lg shadow-[#3B86FF]/25 flex items-center gap-2">
+          <span>Continue with Google</span>
+          <span aria-hidden="true">→</span>
         </button>
-        <a href="#showcase" class="w-full sm:w-auto px-6 py-3.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-sm font-bold text-fg hover:opacity-90 transition">
-          Preview 55+ Templates ↓
+        <a href="#roughCut"
+          class="px-6 py-3.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-sm sm:text-base font-medium transition-all">
+          See AI Rough Cut
         </a>
       </div>
-
-      <p id="authStatusMsg" class="mt-3 text-xs text-slate-400 min-h-[18px]"></p>
     </section>
 
-    <!-- 9:16 Live Animated Clip Showcase Carousel -->
-    <section id="showcase" class="max-w-6xl mx-auto px-4 sm:px-6 pb-16 reveal">
-      <div class="flex items-center justify-between mb-4">
-        <div class="text-left">
-          <div class="text-xs font-bold uppercase tracking-wider text-[#00E5B8]">Signature Templates</div>
-          <h2 class="text-lg sm:text-2xl font-extrabold text-white">Creator-grade presets, animated live</h2>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="btnCarouselPrev" type="button" aria-label="Previous templates" class="w-9 h-9 rounded-full border border-white/15 bg-white/5 hover:bg-white/15 text-white flex items-center justify-center transition cursor-pointer">←</button>
-          <button id="btnCarouselNext" type="button" aria-label="Next templates" class="w-9 h-9 rounded-full border border-white/15 bg-white/5 hover:bg-white/15 text-white flex items-center justify-center transition cursor-pointer">→</button>
-        </div>
-      </div>
+    <!-- Moonshot-Style 3D Orbital Animated Template Ring -->
+    <section id="templatesRing" class="relative max-w-7xl mx-auto px-2 py-2">
+      <div class="orbital-stage" id="orbitalStage">
+        <div class="orbital-ring" id="orbitalRing"></div>
 
-      <div id="reelCarousel" class="flex gap-4 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory pb-2">
-        <!-- Card 1: Real Estate (PRO) -->
-        <div class="snap-start shrink-0 w-[210px] sm:w-[235px] aspect-[9/16] rounded-3xl border border-white/15 bg-gradient-to-b from-[#17213B] via-[#0B101D] to-[#07090F] p-4 flex flex-col justify-between relative overflow-hidden">
-          <div class="flex items-center justify-between text-[10px]">
-            <span class="px-2 py-0.5 rounded-full bg-[#00E5B8]/20 text-[#00E5B8] font-bold">PRO</span>
-            <span class="text-slate-400">Real Estate</span>
+        <!-- Center Callout -->
+        <div class="relative z-20 text-center px-6 py-6 rounded-3xl bg-[#07080B]/80 backdrop-blur-xl border border-white/10 shadow-2xl max-w-md mx-4">
+          <div class="text-xs font-semibold uppercase tracking-widest text-[#60A5FA] mb-2">
+            Signature Motion Templates
           </div>
-          <div class="my-auto text-center anim-slide">
-            <div class="text-xs font-medium text-white">your</div>
-            <div class="text-2xl font-black leading-tight bg-gradient-to-r from-[#3B82F6] to-[#22D3EE] bg-clip-text text-transparent" style="font-family:'Montserrat',sans-serif;">new home</div>
-          </div>
-          <div class="text-[11px] text-slate-400 text-center">Behind-person masking ready</div>
-        </div>
-
-        <!-- Card 2: Aura Glow -->
-        <div class="snap-start shrink-0 w-[210px] sm:w-[235px] aspect-[9/16] rounded-3xl border border-white/15 bg-gradient-to-b from-[#0A261B] via-[#0B1214] to-[#07090F] p-4 flex flex-col justify-between relative overflow-hidden">
-          <div class="flex items-center justify-between text-[10px]">
-            <span class="px-2 py-0.5 rounded-full bg-white/10 text-slate-200 font-bold">FREE</span>
-            <span class="text-slate-400">Aura Glow</span>
-          </div>
-          <div class="my-auto text-center anim-blur">
-            <div class="text-xs text-white">this is your</div>
-            <div class="text-2xl font-black text-[#4ADE80]" style="font-family:'Montserrat',sans-serif;text-shadow:0 0 18px #22C55E;">MOMENT</div>
-            <div class="text-xs text-white">to shine</div>
-          </div>
-          <div class="text-[11px] text-slate-400 text-center">Neon radial aura pulse</div>
-        </div>
-
-        <!-- Card 3: Attention -->
-        <div class="snap-start shrink-0 w-[210px] sm:w-[235px] aspect-[9/16] rounded-3xl border border-white/15 bg-gradient-to-b from-[#2B1509] via-[#140C09] to-[#07090F] p-4 flex flex-col justify-between relative overflow-hidden">
-          <div class="flex items-center justify-between text-[10px]">
-            <span class="px-2 py-0.5 rounded-full bg-[#FF9F1C]/20 text-[#FF9F1C] font-bold">HOT</span>
-            <span class="text-slate-400">Attention</span>
-          </div>
-          <div class="my-auto text-center anim-pop">
-            <div class="text-xs font-semibold text-white">Now pay</div>
-            <div class="text-2xl font-black italic text-[#FF6B1A]" style="font-family:'Montserrat',sans-serif;text-shadow:0 0 16px #FF6B1A;">ATTENTION.</div>
-          </div>
-          <div class="text-[11px] text-slate-400 text-center">Impact italic + fiery glow</div>
-        </div>
-
-        <!-- Card 4: Portugal -->
-        <div class="snap-start shrink-0 w-[210px] sm:w-[235px] aspect-[9/16] rounded-3xl border border-white/15 bg-gradient-to-b from-[#241016] via-[#110D14] to-[#07090F] p-4 flex flex-col justify-between relative overflow-hidden">
-          <div class="flex items-center justify-between text-[10px]">
-            <span class="px-2 py-0.5 rounded-full bg-white/10 text-slate-200 font-bold">EDITORIAL</span>
-            <span class="text-slate-400">Portugal</span>
-          </div>
-          <div class="my-auto text-center anim-float leading-tight">
-            <div class="text-xs font-bold italic text-white">stop making</div>
-            <div class="text-2xl font-bold italic text-[#EF4444]" style="font-family:'Playfair Display',serif;">assumptions</div>
-            <div class="text-xs font-bold text-white underline">every day</div>
-          </div>
-          <div class="text-[11px] text-slate-400 text-center">Mixed serif &amp; sans hierarchy</div>
-        </div>
-
-        <!-- Card 5: Devin Jatho 2.0 -->
-        <div class="snap-start shrink-0 w-[210px] sm:w-[235px] aspect-[9/16] rounded-3xl border border-white/15 bg-gradient-to-b from-[#28132B] via-[#120D1A] to-[#07090F] p-4 flex flex-col justify-between relative overflow-hidden">
-          <div class="flex items-center justify-between text-[10px]">
-            <span class="px-2 py-0.5 rounded-full bg-white/10 text-slate-200 font-bold">CREATOR</span>
-            <span class="text-slate-400">Devin Jatho 2.0</span>
-          </div>
-          <div class="my-auto text-center anim-pop leading-tight">
-            <div class="text-sm font-black text-white" style="font-family:'Montserrat',sans-serif;">GROW ON</div>
-            <div class="text-2xl font-black bg-gradient-to-r from-[#FACC15] via-[#F97316] to-[#EC4899] bg-clip-text text-transparent" style="font-family:'Montserrat',sans-serif;">INSTAGRAM</div>
-          </div>
-          <div class="text-[11px] text-slate-400 text-center">Punchy multi-stop gradient</div>
-        </div>
-
-        <!-- Card 6: Gamer (PRO) -->
-        <div class="snap-start shrink-0 w-[210px] sm:w-[235px] aspect-[9/16] rounded-3xl border border-white/15 bg-gradient-to-b from-[#0A252E] via-[#0B111A] to-[#07090F] p-4 flex flex-col justify-between relative overflow-hidden">
-          <div class="flex items-center justify-between text-[10px]">
-            <span class="px-2 py-0.5 rounded-full bg-[#00E5B8]/20 text-[#00E5B8] font-bold">PRO</span>
-            <span class="text-slate-400">Gamer</span>
-          </div>
-          <div class="my-auto text-center anim-blur">
-            <div class="text-3xl italic tracking-wide bg-gradient-to-b from-[#22D3EE] to-[#0D9488] bg-clip-text text-transparent" style="font-family:'Anton',sans-serif;">VICTORY</div>
-          </div>
-          <div class="text-[11px] text-slate-400 text-center">Hard 3D outline &amp; esports pop</div>
+          <h2 class="text-2xl sm:text-4xl font-extrabold leading-tight">
+            Choose a template.<br />Try it on your footage.
+          </h2>
+          <p class="mt-2.5 text-xs sm:text-sm text-[var(--muted)]">
+            Live word-by-word highlights, Telugu &amp; Tenglish typography, and behind-speaker depth.
+          </p>
+          <button id="btnRingStart" type="button"
+            class="mt-5 px-6 py-2.5 rounded-full bg-white text-[#07080B] hover:bg-neutral-200 font-semibold text-xs sm:text-sm transition-all inline-flex items-center gap-2">
+            <span>Open Studio with Google</span>
+            <span aria-hidden="true">↗</span>
+          </button>
         </div>
       </div>
     </section>
 
-    <!-- Stats Strip -->
-    <section class="max-w-6xl mx-auto px-4 sm:px-6 pb-16 reveal">
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div class="glass-card rounded-2xl p-4 text-center">
-          <div class="text-2xl font-black text-white">55+</div>
-          <div class="text-xs text-slate-400 mt-1">Creator &amp; Pro Templates</div>
-        </div>
-        <div class="glass-card rounded-2xl p-4 text-center">
-          <div class="text-2xl font-black text-[#00E5B8]">100+</div>
-          <div class="text-xs text-slate-400 mt-1">Smooth Motion Presets</div>
-        </div>
-        <div class="glass-card rounded-2xl p-4 text-center">
-          <div class="text-2xl font-black text-[#FF9F1C]">105</div>
-          <div class="text-xs text-slate-400 mt-1">Pro Fonts &amp; Indic Scripts</div>
-        </div>
-        <div class="glass-card rounded-2xl p-4 text-center">
-          <div class="text-2xl font-black text-white">Drive</div>
-          <div class="text-xs text-slate-400 mt-1">Private User Storage</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Interactive Animations Preview -->
-    <section id="animations" class="max-w-6xl mx-auto px-4 sm:px-6 pb-16 reveal">
-      <div class="glass-card rounded-3xl p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
-        <div class="space-y-4">
-          <div class="text-xs font-bold uppercase tracking-wider text-[#FF9F1C]">Motion Engine</div>
-          <h2 class="text-2xl sm:text-3xl font-black text-white">After Effects style captions. Zero complexity.</h2>
-          <p class="text-xs sm:text-sm text-slate-400">Preview real animation presets directly in your browser and export frame-accurate captions.</p>
-          <div id="animPills" class="flex flex-wrap gap-2">
-            <button type="button" data-anim="anim-pop" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-[#00E5B8] text-[#07090F] cursor-pointer">Pop Scale</button>
-            <button type="button" data-anim="anim-blur" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 text-slate-300 hover:bg-white/20 cursor-pointer">Blur Snap</button>
-            <button type="button" data-anim="anim-slide" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 text-slate-300 hover:bg-white/20 cursor-pointer">Slide Up</button>
-            <button type="button" data-anim="anim-float" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 text-slate-300 hover:bg-white/20 cursor-pointer">Smooth Float</button>
+    <!-- Feature 1 & Feature 2 -->
+    <section id="roughCut" class="max-w-6xl mx-auto px-4 py-16 sm:py-24 space-y-12">
+      <div class="grid md:grid-cols-2 gap-6 items-stretch">
+        <!-- Premium Captions Card -->
+        <div class="reveal glass-card rounded-3xl p-7 sm:p-9 flex flex-col justify-between">
+          <div>
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#3B86FF]/15 text-[#60A5FA] text-xs font-semibold mb-4">
+              01 • Premium Captions
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-3">
+              Word-timed typography that pops.
+            </h2>
+            <p class="text-sm sm:text-base text-[var(--muted)] leading-relaxed mb-6">
+              Exact word-level synchronization across Telugu, Tenglish, Hindi, and English. Layer captions behind speakers, customize fonts and gradients, and export crisp video without preview-to-export drift.
+            </p>
+            <ul class="space-y-2.5 text-sm text-neutral-200">
+              <li class="flex items-center gap-2.5"><span class="text-[#60A5FA]">✓</span> Word-level synchronized highlights &amp; kinetic stacks</li>
+              <li class="flex items-center gap-2.5"><span class="text-[#60A5FA]">✓</span> Behind-the-person masking &amp; safe-zone guides</li>
+              <li class="flex items-center gap-2.5"><span class="text-[#60A5FA]">✓</span> Native Telugu, Tenglish &amp; Indian language scripts</li>
+            </ul>
+          </div>
+          <div class="mt-7 pt-5 border-t border-white/10 flex items-center justify-between text-xs text-[var(--muted)]">
+            <span>Shared preview &amp; export motion spec</span>
+            <span class="text-white font-semibold">Zero drift</span>
           </div>
         </div>
-        <div class="h-44 rounded-2xl bg-[#07090F] border border-white/10 flex items-center justify-center p-6">
-          <div id="animPreviewStage" class="anim-pop text-center">
-            <div class="text-xs text-slate-400 mb-1">Previewing Live Motion</div>
-            <div class="text-3xl sm:text-4xl font-black bg-gradient-to-r from-[#FF9F1C] to-[#FF3B5C] bg-clip-text text-transparent" style="font-family:'Montserrat',sans-serif;">STAY CONSISTENT</div>
+
+        <!-- AI Rough Cut Card (Exact Requested Copy) -->
+        <div class="reveal glass-card rounded-3xl p-7 sm:p-9 flex flex-col justify-between border-[#FACC15]/25">
+          <div>
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FACC15]/15 text-[#FACC15] text-xs font-semibold mb-4">
+              02 • AI Rough Cut • ★ 4.5
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-3">
+              It cuts the bluff. Keeps the best take.
+            </h2>
+            <p class="text-sm sm:text-base text-[var(--muted)] leading-relaxed mb-6">
+              It reads your transcript and finds what you would cut by hand. You review, restore, ship.
+            </p>
+            <div class="space-y-3">
+              <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+                <span class="text-sm font-medium">Silences and dead air</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300">Auto-detected</span>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+                <span class="text-sm font-medium">Fillers and stumbles: um, uh, matlab</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300">Flagged</span>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+                <span class="text-sm font-medium">False starts and repeated takes</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">Best take kept</span>
+              </div>
+            </div>
+          </div>
+          <div class="mt-7 pt-5 border-t border-white/10 flex items-center justify-between text-xs">
+            <span class="text-white font-semibold">Every cut shown. One click restores.</span>
+            <span class="text-[var(--muted)]">Non-destructive</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Primary Features -->
-    <section id="features" class="max-w-6xl mx-auto px-4 sm:px-6 pb-16 reveal">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="glass-card rounded-2xl p-6 space-y-2.5">
-          <div class="w-10 h-10 rounded-xl bg-[#FF9F1C]/15 border border-[#FF9F1C]/30 text-[#FF9F1C] flex items-center justify-center font-black text-sm">Aa</div>
-          <h3 class="text-lg font-bold text-white">Premium Animated Captions</h3>
-          <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">
-            Word-level synced subtitles, 55+ creator &amp; Pro templates, 300 color palettes, native Telugu + Tenglish + English script switching, and behind-the-person masking.
+    <!-- NLE Integrations + MCP AI Tools -->
+    <section id="nleIntegrations" class="max-w-6xl mx-auto px-4 pb-20 space-y-6">
+      <div class="reveal glass-card rounded-3xl p-8 sm:p-10">
+        <div class="max-w-3xl">
+          <div class="text-xs font-semibold uppercase tracking-widest text-[#60A5FA] mb-2">
+            Pro NLE Bridge
+          </div>
+          <h2 class="text-2xl sm:text-4xl font-extrabold mb-3">
+            Already inside Premiere Pro, After Effects and DaVinci Resolve.
+          </h2>
+          <p class="text-sm sm:text-base text-[var(--muted)] leading-relaxed">
+            Word-timed captions in Premiere. Fully editable text layers in After Effects. Native captions in Resolve, free or Studio. Same engine, same account.
           </p>
         </div>
-        <div class="glass-card rounded-2xl p-6 space-y-2.5">
-          <div class="w-10 h-10 rounded-xl bg-[#00E5B8]/15 border border-[#00E5B8]/30 text-[#00E5B8] flex items-center justify-center font-black text-sm">✂</div>
-          <h3 class="text-lg font-bold text-white">AI Rough Cut &amp; Personal Google Drive</h3>
-          <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">
-            Cut silences, filler words, and repeated takes. Your raw videos, project manifests, and exports save directly to your own Google Drive — reopen from anywhere.
+
+        <div class="grid sm:grid-cols-3 gap-4 mt-8">
+          <div class="p-5 rounded-2xl bg-white/[0.03] border border-white/10">
+            <div class="text-sm font-bold text-white mb-1">Adobe Premiere Pro</div>
+            <p class="text-xs text-[var(--muted)]">Word-timed captions &amp; timeline interchange ready for your sequence.</p>
+          </div>
+          <div class="p-5 rounded-2xl bg-white/[0.03] border border-white/10">
+            <div class="text-sm font-bold text-white mb-1">Adobe After Effects</div>
+            <p class="text-xs text-[var(--muted)]">Fully editable text layers with preserved timing and motion.</p>
+          </div>
+          <div class="p-5 rounded-2xl bg-white/[0.03] border border-white/10">
+            <div class="text-sm font-bold text-white mb-1">DaVinci Resolve</div>
+            <p class="text-xs text-[var(--muted)]">Native captions in Resolve, free or Studio. Same engine, same account.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- MCP Integration for Claude, ChatGPT & AI Tools -->
+      <div class="reveal glass-card rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border-[#A78BFA]/25">
+        <div class="max-w-2xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#A78BFA]/15 text-[#C4B5FD] text-xs font-semibold mb-3">
+            MCP • Model Context Protocol
+          </div>
+          <h3 class="text-xl sm:text-3xl font-extrabold mb-2">
+            Connect directly to Claude, ChatGPT &amp; AI tools via MCP.
+          </h3>
+          <p class="text-sm text-[var(--muted)] leading-relaxed">
+            Trigger Rough Cut analysis, inspect transcripts, and generate word-timed caption workflows straight from your favorite AI assistant.
           </p>
         </div>
-      </div>
-    </section>
-
-    <!-- Pricing -->
-    <section id="pricing" class="max-w-6xl mx-auto px-4 sm:px-6 pb-16 reveal">
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
-        <div>
-          <div class="text-xs font-bold uppercase tracking-wider text-[#00E5B8]">Transparent INR Plans</div>
-          <h2 class="text-2xl sm:text-3xl font-black text-white">Plans for every creator</h2>
-        </div>
-        <div class="inline-flex bg-[#0E121C] border border-white/10 p-1 rounded-xl text-xs font-bold self-start">
-          <button id="billMonthly" type="button" class="px-3 py-1.5 rounded-lg bg-white text-[#07090F] cursor-pointer">Monthly</button>
-          <button id="billAnnual" type="button" class="px-3 py-1.5 rounded-lg text-slate-400 cursor-pointer">Yearly</button>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-left">
-        <div class="glass-card rounded-2xl p-5 space-y-2">
-          <div class="text-xs font-semibold text-slate-400">Free</div>
-          <div class="text-2xl font-black text-white">₹0</div>
-          <div class="text-xs text-slate-400">5 transcription min / month</div>
-          <div class="text-[11px] text-slate-500 pt-2">38 Free creator templates · Drive sync</div>
-        </div>
-        <div class="glass-card rounded-2xl p-5 space-y-2">
-          <div class="text-xs font-semibold text-slate-400">Creator</div>
-          <div class="text-2xl font-black text-white"><span data-price-mo="₹199" data-price-yr="₹1,990">₹199</span><span class="text-xs font-normal text-slate-400" data-price-unit>/mo</span></div>
-          <div class="text-xs text-slate-400">Full HD exports · Brand kits</div>
-          <div class="text-[11px] text-slate-500 pt-2">Billed ₹1,990/yr on annual</div>
-        </div>
-        <div class="glass-card rounded-2xl p-5 space-y-2 border-[#00E5B8]/40">
-          <div class="text-xs font-semibold text-[#00E5B8]">Pro Creator</div>
-          <div class="text-2xl font-black text-white"><span data-price-mo="₹499" data-price-yr="₹4,990">₹499</span><span class="text-xs font-normal text-slate-400" data-price-unit>/mo</span></div>
-          <div class="text-xs text-slate-300">Behind-the-person masking + Pro templates</div>
-          <div class="text-[11px] text-slate-400 pt-2">Billed ₹4,990/yr on annual</div>
-        </div>
-        <div class="glass-card rounded-2xl p-5 space-y-2">
-          <div class="text-xs font-semibold text-slate-400">Studio</div>
-          <div class="text-2xl font-black text-white"><span data-price-mo="₹1,499" data-price-yr="₹14,990">₹1,499</span><span class="text-xs font-normal text-slate-400" data-price-unit>/mo</span></div>
-          <div class="text-xs text-slate-400">High-volume team &amp; agency workflows</div>
-          <div class="text-[11px] text-slate-500 pt-2">Billed ₹14,990/yr on annual</div>
-        </div>
-      </div>
-
-      <div class="mt-6 text-center text-xs text-slate-500">
-        Caption interchange exports supported for Adobe Premiere Pro, After Effects, and DaVinci Resolve (SRT / ASS / XML / JSX).
+        <button id="btnMcpStart" type="button"
+          class="px-6 py-3 rounded-full bg-white text-[#07080B] hover:bg-neutral-200 font-semibold text-sm transition-all shrink-0">
+          Get Started with Google →
+        </button>
       </div>
     </section>
   </main>
 
-  <footer class="border-t border-white/10 py-6 px-4 text-center text-[11px] text-slate-500">
-    Gana Captions Studio • Google Sign-In with personal Google Drive storage (<code class="text-slate-400">drive.file</code>).
+  <footer class="border-t border-white/10 py-8 px-4 text-center text-xs text-[var(--muted)]">
+    Gana Captions Studio • Google Sign-In Required • <a href="privacy.html" class="hover:text-white underline">Privacy</a>
   </footer>
 
   <script>
     (function initLandingPage() {
-      const statusEl = document.getElementById('authStatusMsg');
-      const setStatus = (msg, isErr = false) => {
-        if (!statusEl) return;
-        statusEl.textContent = msg || '';
-        statusEl.className = `mt-3 text-xs min-h-[18px] ${isErr ? 'text-rose-300' : 'text-slate-400'}`;
-      };
+      const CARDS = [
+        { title: 'Flashy', bg: 'from-amber-500/30 via-neutral-900 to-black', word: 'CHAMPIONS', sub: 'we are the', accent: 'text-yellow-300' },
+        { title: 'Kinetic', bg: 'from-blue-600/30 via-neutral-900 to-black', word: '$1M', sub: 'being a', accent: 'text-sky-300' },
+        { title: 'Tenglish', bg: 'from-emerald-500/30 via-neutral-900 to-black', word: 'BAAGUNDI', sub: 'kotta video', accent: 'text-emerald-300' },
+        { title: 'Telugu', bg: 'from-purple-600/30 via-neutral-900 to-black', word: 'తెలుగు', sub: 'మన కథ', accent: 'text-purple-300' },
+        { title: 'Aurora', bg: 'from-pink-500/30 via-neutral-900 to-black', word: 'GLOW', sub: 'aurora', accent: 'text-pink-300' },
+        { title: 'Rough Cut', bg: 'from-rose-500/30 via-neutral-900 to-black', word: 'BEST TAKE', sub: 'cuts the bluff', accent: 'text-rose-300' },
+        { title: 'Premiere', bg: 'from-indigo-500/30 via-neutral-900 to-black', word: 'WORD TIMED', sub: 'premiere pro', accent: 'text-indigo-300' },
+        { title: 'Resolve', bg: 'from-cyan-500/30 via-neutral-900 to-black', word: 'NATIVE', sub: 'davinci resolve', accent: 'text-cyan-300' },
+        { title: 'After FX', bg: 'from-violet-500/30 via-neutral-900 to-black', word: 'EDITABLE', sub: 'text layers', accent: 'text-violet-300' },
+        { title: 'MCP AI', bg: 'from-teal-500/30 via-neutral-900 to-black', word: 'CLAUDE + GPT', sub: 'mcp connected', accent: 'text-teal-300' },
+        { title: 'Masking', bg: 'from-orange-500/30 via-neutral-900 to-black', word: 'BEHIND', sub: 'speaker depth', accent: 'text-orange-300' },
+        { title: 'Clean', bg: 'from-slate-500/30 via-neutral-900 to-black', word: 'MINIMAL', sub: 'zero drift', accent: 'text-white' }
+      ];
 
-      // Smooth scroll-reveal observer
-      if ('IntersectionObserver' in window) {
-        const io = new IntersectionObserver((entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('visible');
-              io.unobserve(entry.target);
-            }
-          });
-        }, { threshold: 0.12 });
-        document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
-      } else {
-        document.querySelectorAll('.reveal').forEach((el) => el.classList.add('visible'));
+      const ring = document.getElementById('orbitalRing');
+      const stage = document.getElementById('orbitalStage');
+      const cardEls = [];
+
+      if (ring) {
+        CARDS.forEach((c, idx) => {
+          const el = document.createElement('div');
+          el.className = `orbital-card bg-gradient-to-b ${c.bg} p-3 flex flex-col justify-between`;
+          el.innerHTML = `
+            <div class="flex items-center justify-between text-[10px] text-white/70 font-medium">
+              <span>${c.title}</span>
+              <span class="w-1.5 h-1.5 rounded-full bg-white/60"></span>
+            </div>
+            <div class="text-center my-auto">
+              <div class="text-[11px] italic text-white/80">${c.sub}</div>
+              <div class="text-lg font-black tracking-tight ${c.accent} anim-word-pulse" style="animation-delay:${(idx * 0.25).toFixed(2)}s">${c.word}</div>
+            </div>
+            <div class="h-1 w-10 mx-auto rounded-full bg-white/25"></div>
+          `;
+          ring.appendChild(el);
+          cardEls.push(el);
+        });
       }
 
-      // Carousel controls
-      const carousel = document.getElementById('reelCarousel');
-      document.getElementById('btnCarouselPrev')?.addEventListener('click', () => {
-        carousel?.scrollBy({ left: -260, behavior: 'smooth' });
-      });
-      document.getElementById('btnCarouselNext')?.addEventListener('click', () => {
-        carousel?.scrollBy({ left: 260, behavior: 'smooth' });
-      });
+      let angle = 0;
+      let paused = false;
+      let lastTs = 0;
+      if (stage) {
+        stage.addEventListener('mouseenter', () => { paused = true; });
+        stage.addEventListener('mouseleave', () => { paused = false; });
+      }
 
-      // Interactive animation pills
-      const stage = document.getElementById('animPreviewStage');
-      document.querySelectorAll('#animPills button').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('#animPills button').forEach((b) => {
-            b.className = 'px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 text-slate-300 hover:bg-white/20 cursor-pointer';
-          });
-          btn.className = 'px-3 py-1.5 rounded-full text-xs font-semibold bg-[#00E5B8] text-[#07090F] cursor-pointer';
-          if (stage) {
-            stage.classList.remove('anim-pop', 'anim-blur', 'anim-slide', 'anim-float');
-            void stage.offsetWidth;
-            stage.classList.add(btn.dataset.anim);
-          }
-        });
-      });
+      function animateRing(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        if (!paused) angle += dt * 0.22;
 
-      // Billing toggle
-      const setBilling = (annual) => {
-        document.getElementById('billMonthly').className = annual ? 'px-3 py-1.5 rounded-lg text-slate-400 cursor-pointer' : 'px-3 py-1.5 rounded-lg bg-white text-[#07090F] cursor-pointer';
-        document.getElementById('billAnnual').className = annual ? 'px-3 py-1.5 rounded-lg bg-white text-[#07090F] cursor-pointer' : 'px-3 py-1.5 rounded-lg text-slate-400 cursor-pointer';
-        document.querySelectorAll('[data-price-mo]').forEach((el) => {
-          el.textContent = annual ? el.dataset.priceYr : el.dataset.priceMo;
-        });
-        document.querySelectorAll('[data-price-unit]').forEach((el) => {
-          el.textContent = annual ? '/yr' : '/mo';
-        });
-      };
-      document.getElementById('billMonthly')?.addEventListener('click', () => setBilling(false));
-      document.getElementById('billAnnual')?.addEventListener('click', () => setBilling(true));
+        const w = stage ? stage.clientWidth : 1000;
+        const rx = Math.min(460, Math.max(220, w * 0.42));
+        const ry = Math.min(135, Math.max(85, w * 0.12));
+        const count = cardEls.length || 1;
 
-      // Theme toggle (matches dark #0B0C0E / light #F3F7FF)
-      const themeBtn = document.getElementById('btnThemeToggle');
-      const syncThemeIcon = () => {
-        if (!themeBtn) return;
-        themeBtn.textContent = document.documentElement.classList.contains('dark') ? '☀' : '☾';
-      };
-      syncThemeIcon();
-      themeBtn?.addEventListener('click', () => {
-        document.documentElement.classList.toggle('dark');
-        syncThemeIcon();
-      });
-
-      // Google OAuth flow
-      async function bootAuth() {
-        const auth = window.ganaAuth;
-        if (!auth) return;
-        try {
-          if (typeof auth.handleAuthCallbackFromUrl === 'function') {
-            const cb = await auth.handleAuthCallbackFromUrl();
-            if (cb?.isAuthenticated) {
-              window.location.replace('/studio-v2');
-              return;
-            }
-          }
-          if (auth.getState?.()?.isAuthenticated) {
-            window.location.replace('/studio-v2');
-          }
-        } catch (err) {
-          setStatus(err?.message || 'Sign-in could not be completed. Please try again.', true);
+        for (let i = 0; i < count; i++) {
+          const theta = angle + (i / count) * Math.PI * 2;
+          const x = Math.cos(theta) * rx;
+          const y = Math.sin(theta) * ry;
+          const depth = (Math.sin(theta) + 1) / 2; // 0 (back) .. 1 (front)
+          const scale = 0.72 + depth * 0.34;
+          const rotY = -Math.cos(theta) * 24;
+          const el = cardEls[i];
+          el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${(depth * 140).toFixed(1)}px) rotateY(${rotY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+          el.style.opacity = (0.35 + depth * 0.65).toFixed(2);
+          el.style.zIndex = String(Math.round(depth * 20));
         }
+        requestAnimationFrame(animateRing);
       }
+      if (cardEls.length) requestAnimationFrame(animateRing);
 
-      async function startGoogleLogin() {
+      // Smooth scroll reveal
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12 });
+      document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+
+      // Google-only authentication -> /studio-v2
+      async function startGoogleAuth() {
         const auth = window.ganaAuth;
-        if (!auth || typeof auth.signInWithGoogle !== 'function') {
-          setStatus('Authentication service is unavailable. Please refresh.', true);
+        if (!auth) {
+          window.location.href = '/studio-v2';
           return;
         }
-        setStatus('Redirecting to Google Sign-In...');
-        try {
-          await auth.signInWithGoogle({
-            redirectTo: `${window.location.origin}/studio-v2`
-          });
-        } catch (err) {
-          setStatus(err?.message || 'Could not start Google Sign-In.', true);
+        if (typeof auth.handleAuthCallbackFromUrl === 'function') {
+          await auth.handleAuthCallbackFromUrl().catch(() => {});
+        }
+        const st = auth.getState?.();
+        if (st?.isAuthenticated) {
+          window.location.href = '/studio-v2';
+          return;
+        }
+        if (typeof auth.signInWithGoogle === 'function') {
+          await auth.signInWithGoogle({ redirectTo: `${window.location.origin}/studio-v2` });
         }
       }
 
-      document.getElementById('btnStartCreating')?.addEventListener('click', startGoogleLogin);
-      document.getElementById('btnNavSignIn')?.addEventListener('click', startGoogleLogin);
-      bootAuth();
+      ['btnStartCreating', 'btnHeroGoogle', 'btnRingStart', 'btnMcpStart'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (btn) btn.addEventListener('click', startGoogleAuth);
+      });
+
+      // Auto-redirect returning authenticated users cleanly
+      if (window.ganaAuth?.getState?.()?.isAuthenticated) {
+        window.location.href = '/studio-v2';
+      }
     })();
   </script>
 </body>
