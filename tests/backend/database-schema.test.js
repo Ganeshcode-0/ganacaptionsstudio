@@ -59,6 +59,13 @@ test('SQL schema and RLS migrations define all 19 tables, RLS policies, service_
   assert.ok(seedSql.includes('\'free\'') && seedSql.includes('\'creator\'') && seedSql.includes('\'pro\'') && seedSql.includes('FALSE'));
 });
 
+test('Render deployment health check gates release on full readiness rather than process liveness', () => {
+  const root = path.resolve(__dirname, '../..');
+  const renderConfig = fs.readFileSync(path.join(root, 'render.yaml'), 'utf8');
+  assert.match(renderConfig, /healthCheckPath:\s*\/ready/);
+  assert.match(renderConfig, /autoDeploy:\s*true/);
+});
+
 test('PostgreSQL transcript persistence uses the real captions table columns and scopes replacement by user', async () => {
   const calls = [];
   const userId = '11111111-1111-4111-8111-111111111111';
