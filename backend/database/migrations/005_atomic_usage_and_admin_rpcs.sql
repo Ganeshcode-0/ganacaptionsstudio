@@ -56,6 +56,12 @@ BEGIN
 
   v_idem_key := p_job_id::TEXT || ':' || p_metric_type;
 
+  -- Serialize duplicate job/metric requests before checking the ledger. Without
+  -- this transaction-scoped lock, two retries can both observe no ledger row;
+  -- the unique constraint prevents double charging but the losing request
+  -- raises a unique-key error instead of returning a deduplicated result.
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_idem_key, 0));
+
   -- Idempotency check
   SELECT * INTO v_existing FROM usage_ledger WHERE idempotency_key = v_idem_key;
   IF FOUND THEN
