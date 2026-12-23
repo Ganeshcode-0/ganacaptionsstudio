@@ -1448,6 +1448,10 @@ function createBackendApp(deps = {}) {
             rootFolderId = await centralDriveService.ensureRootFolder().catch(() => null);
           }
           await driveChangesSync._hydrateFromStore?.();
+          // Hydrate persisted retention/quota state before reading its summary;
+          // otherwise a fresh process can report zero usage until the first upload.
+          const retentionPolicy = await driveRetentionService.getPolicy();
+          const appStorageQuota = driveRetentionService.getQuotaSummary();
           return sendJson(res, 200, {
             success: true,
             googleDrive: {
@@ -1455,9 +1459,9 @@ function createBackendApp(deps = {}) {
               rootFolderId,
               lastSyncAt: centralDriveService.lastSyncAt,
               quota,
-              appStorageQuota: driveRetentionService.getQuotaSummary(),
+              appStorageQuota,
               changesSync: driveChangesSync.getStatus(),
-              retention: await driveRetentionService.getPolicy()
+              retention: retentionPolicy
             }
           });
         }
