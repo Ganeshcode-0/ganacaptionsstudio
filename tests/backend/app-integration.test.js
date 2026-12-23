@@ -122,6 +122,13 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
   const billingService = new BillingService({ gateway, billingRepo: billingStore, planCatalog });
   const authService = new AuthService({ supabaseUrl: cfg.supabase.url, supabasePublishableKey: cfg.supabase.publishableKey, fetchImpl: mockFetch });
   const authMiddleware = createAuthMiddleware({ supabaseUrl: cfg.supabase.url, fetchImpl: mockFetch });
+  const indicShiftCalls = [];
+  const indicShiftService = {
+    async analyze(input) {
+      indicShiftCalls.push(input);
+      return { model: input.model, tokenCount: 3, exactRoundTrip: true, tokenIdsPreview: [1, 2, 3] };
+    }
+  };
 
   const handlers = createJobHandlers({ providerRegistry, storage, entitlementService });
   const worker = new BackgroundWorker({ queue, handlers, workerId: 'app-worker-1', heartbeatIntervalMs: 50 });
@@ -140,6 +147,7 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     billingStore,
     gateway,
     fetchImpl: mockFetch,
+    indicShiftService,
     logger: { debug() {}, info() {}, warn() {}, error() {} }
   });
 
@@ -166,6 +174,25 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     const tokenUser1 = signEs256Jwt({ sub: '11111111-1111-4111-8111-111111111111', email: 'u1@example.com', exp: nowSec + 300 }, privateKey);
     const tokenUser2 = signEs256Jwt({ sub: '22222222-2222-4222-8222-222222222222', email: 'u2@example.com', exp: nowSec + 300 }, privateKey);
     const tokenAdmin = signEs256Jwt({ sub: '33333333-3333-4333-8333-333333333333', app_metadata: { role: 'admin' }, exp: nowSec + 300 }, privateKey);
+
+    // Indic Shift is a separate authenticated text tool, not a transcription provider.
+    const indicRes = await fetch(`${baseUrl}/api/indic-shift/analyze`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenUser1}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'మన వీడియో చాలా బాగుంది', model: '131k' })
+    });
+    assert.equal(indicRes.status, 200);
+    const indicPayload = await indicRes.json();
+    assert.equal(indicPayload.result.tokenCount, 3);
+    assert.equal(indicPayload.result.exactRoundTrip, true);
+    assert.deepEqual(indicShiftCalls, [{ text: 'మన వీడియో చాలా బాగుంది', model: '131k' }]);
+
+    const anonymousIndicRes = await fetch(`${baseUrl}/api/indic-shift/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'hello', model: '262k' })
+    });
+    assert.equal(anonymousIndicRes.status, 401, 'Indic Shift analysis requires a signed-in Studio session');
 
     const createRes = await fetch(`${baseUrl}/api/projects`, {
       method: 'POST',
