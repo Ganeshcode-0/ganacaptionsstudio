@@ -86,6 +86,11 @@ test('current Studio V2 is Google-auth gated and Admin Drive status is never har
   const studio = fs.readFileSync(path.join(rootDir, 'studio-v2.html'), 'utf8');
   assert.ok(studio.includes('id="studioAuthGate"'), 'Studio V2 must show an auth gate before the editor');
   assert.ok(studio.includes('id="btnStudioGoogleSignIn"'), 'Studio V2 auth gate must expose Google sign-in');
+  assert.ok(studio.includes('Save active project to Gana\'s central Google Drive storage'),
+    'Studio save button must describe central owner-managed Drive storage accurately');
+  assert.equal(/personal Google Drive|personal Drive/i.test(studio), false,
+    'Studio V2 must not imply each customer is using their personal Drive when the active backend is central owner Drive');
+
   assert.ok(studio.includes("if (!auth?.getState?.()?.isAuthenticated)"), 'Studio V2 must stop bootstrap when the user is signed out');
   assert.ok(studio.includes("auth.signInWithGoogle({ redirectTo:"), 'Studio V2 auth gate must use the shared Google OAuth flow');
   assert.ok(studio.includes('Authorization: `Bearer ${token}`'),
@@ -119,6 +124,14 @@ test('current Studio V2 is Google-auth gated and Admin Drive status is never har
   assert.ok(admin.includes('Connected · Not durable'), 'Admin must distinguish connected but non-durable Drive storage');
   assert.ok(admin.includes("typeof auth?.refreshSession === 'function'"),
     'Admin API requests must refresh an expired Supabase session before retrying');
+});
+
+test('public landing page uses accurate central Drive wording and no unverified numeric counts', () => {
+  const landing = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  assert.equal(/\b105\b/.test(landing), false, 'Unverified 105-font marketing count must stay removed');
+  assert.equal(/personal Google Drive|Private User Storage/i.test(landing), false,
+    'Landing page must not misrepresent central owner-managed Drive as per-user personal Drive storage');
+  assert.ok(landing.includes('Central Drive Storage'));
 });
 
 test('current public HTML pages reference existing local assets and contain parseable inline JavaScript', () => {
