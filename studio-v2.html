@@ -3062,7 +3062,7 @@
             if (assetId && typeof idb.getMediaBlobByAssetId === 'function') {
               mediaBlob = await idb.getMediaBlobByAssetId(assetId);
             }
-            if (!mediaBlob && typeof idb.getMediaBlob === 'function') {
+            if (!mediaBlob?.size && typeof idb.getMediaBlob === 'function') {
               mediaBlob = await idb.getMediaBlob(proj.id, 'source');
             }
           } catch (err) {
@@ -3071,7 +3071,7 @@
         }
 
         // A current-session object URL can also be converted back to a Blob.
-        if (!mediaBlob) {
+        if (!mediaBlob?.size) {
           const existingUrl = sessionVideoUrls.get(proj.id);
           if (existingUrl) {
             const localResponse = await fetch(existingUrl);
