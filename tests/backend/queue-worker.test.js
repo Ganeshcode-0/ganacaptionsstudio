@@ -242,6 +242,9 @@ test('BackgroundWorker refunds a started job when the user explicitly cancels it
   assert.equal(await worker.runOnce(), true);
   await startedPromise;
   queue.cancelOwnedJob('u-cancel', queued.job.id);
+  // Keep the test event loop alive long enough for the worker's unref'ed
+  // heartbeat to observe the cancellation and abort the handler.
+  await new Promise(resolve => setTimeout(resolve, 30));
   await worker.stop();
   assert.deepEqual(refunds, [{ jobId: queued.job.id, metricType: 'ai_minutes' }]);
   assert.equal(queue.getOwnedJob('u-cancel', queued.job.id).status, 'cancelled');
@@ -294,6 +297,9 @@ test('BackgroundWorker does not refund usage when a worker loses its lease to an
   assert.equal(await worker.runOnce(), true);
   await startedPromise;
   status = 'queued';
+  // Keep the test event loop alive long enough for heartbeat to detect the
+  // lost lease, rather than treating that state as a user cancellation.
+  await new Promise(resolve => setTimeout(resolve, 30));
   await worker.stop();
   assert.equal(heartbeatCount > 0, true);
   assert.deepEqual(refunds, []);
