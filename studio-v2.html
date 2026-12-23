@@ -2109,7 +2109,7 @@
             timing_source: word.timing_source || (word.start !== undefined ? 'asr_word' : 'estimated')
           })).filter(x => x.text && Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start);
         }
-        const tokens = String(caption?.text || '').trim().split(/\\s+/).filter(Boolean);
+        const tokens = String(caption?.text || '').trim().split(/\s+/).filter(Boolean);
         if (!tokens.length) return [];
         const start = Number(caption.start) || 0;
         const end = Math.max(start + 0.12, Number(caption.end) || start + tokens.length * 0.3);
@@ -2135,7 +2135,7 @@
           const end = Math.max(start + 0.04, Number(chunk[chunk.length - 1].end));
           const originalText = chunk.map(w => w.text).join(' ').trim();
           let text = originalText;
-          if (scriptMode === 'tenglish' && window.transliterationEngine && /[\\u0C00-\\u0C7F]/.test(text)) {
+          if (scriptMode === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(text)) {
             text = window.transliterationEngine.toTenglish(text);
           }
           const next = {
@@ -2162,7 +2162,7 @@
         const previewMarkup = String(card?.previewHtml || card?.preview || '');
         const previewText = previewMarkup.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/gi, ' ').trim();
         const plain = sampleText || previewText || String(card?.name || '').trim();
-        const found = plain.split(/\\s+/).filter(Boolean).length;
+        const found = plain.split(/\s+/).filter(Boolean).length;
         return Math.max(1, Math.min(4, found || 3));
       }
 
@@ -3553,7 +3553,7 @@
             timing_source: w.timing_source || (Number.isFinite(Number(w.start)) ? 'asr_word' : 'estimated')
           })).filter(w => w.word);
           if (!words.length) {
-            const tokens = String(segment.text || '').trim().split(/\\s+/).filter(Boolean);
+            const tokens = String(segment.text || '').trim().split(/\s+/).filter(Boolean);
             const start = Number(segment.start) || 0;
             const end = Math.max(start + 0.12, Number(segment.end) || start + Math.max(0.4, tokens.length * 0.28));
             const weight = tokens.reduce((sum, t) => sum + Math.max(1, t.length), 0) || tokens.length;
@@ -3569,7 +3569,7 @@
             const part = words.slice(i, i + cap);
             const originalText = part.map(w => w.word).join(' ').trim();
             let displayText = originalText;
-            if (scriptMode === 'tenglish' && window.transliterationEngine && /[\\u0C00-\\u0C7F]/.test(displayText)) {
+            if (scriptMode === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(displayText)) {
               displayText = window.transliterationEngine.toTenglish(displayText);
             }
             output.push({
