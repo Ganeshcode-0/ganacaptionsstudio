@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
+const os = require('node:os');
+const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..', '..');
 const studio = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
@@ -17,7 +18,16 @@ const { sendJsonError } = require('../../backend/src/middleware/error-handler');
 test('Studio V2 inline JavaScript parses without syntax errors', () => {
   const inlineScripts = studio.split('<script>').slice(1).map(part => part.split('</script>')[0]).filter(Boolean);
   assert.ok(inlineScripts.length > 0, 'Studio inline script must be present');
-  inlineScripts.forEach((script, index) => new vm.Script(script, { filename: `studio-v2-inline-${index}.js` }));
+  inlineScripts.forEach((script, index) => {
+    const tempPath = path.join(os.tmpdir(), `studio-v2-inline-${process.pid}-${index}.js`);
+    try {
+      fs.writeFileSync(tempPath, script, 'utf8');
+      const checked = spawnSync(process.execPath, ['--check', tempPath], { encoding: 'utf8' });
+      assert.equal(checked.status, 0, checked.stderr || checked.stdout || `Inline script ${index} failed node --check.`);
+    } finally {
+      try { fs.unlinkSync(tempPath); } catch (_) {}
+    }
+  });
 });
 
 test('Timeline has vertically scrollable rows and a working add text layer control', () => {
