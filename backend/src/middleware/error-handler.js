@@ -27,7 +27,7 @@ function sendJsonError(res, err, options = {}) {
     });
   }
 
-  if (res.headersSent || res.writableEnded) return;
+  if (res.destroyed || res.headersSent || res.writableEnded) return;
 
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
