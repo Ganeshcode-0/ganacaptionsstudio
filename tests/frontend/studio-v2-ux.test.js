@@ -31,12 +31,8 @@ test('Timeline has vertically scrollable rows and a working add text layer contr
 });
 
 test('Language and cue density are inside Caption tools, not the editor header', () => {
-  const headerStart = studio.indexOf('id="editorHeader"');
-  const headerEnd = studio.indexOf('id="editorBody"');
-  assert.ok(headerStart >= 0 && headerEnd > headerStart);
-  const header = studio.slice(headerStart, headerEnd);
   const captionsPanel = studio.slice(studio.indexOf('id="tabCaptions"'), studio.indexOf('id="tabTemplates"'));
-  assert.equal(header.includes('data-lang='), false);
+  assert.equal(studio.includes('data-lang='), false);
   assert.ok(captionsPanel.includes('id="captionScriptMode"'));
   assert.ok(captionsPanel.includes('id="captionWordsPerCue"'));
 });
@@ -88,7 +84,7 @@ test('Creator font and animation tools support search/upload and server-checked 
 test('Animation cards preview the phrase Gana Studio instead of showing duration badges', () => {
   assert.ok(studio.includes('animation-preview-text'));
   assert.ok(studio.includes('Gana Studio'));
-  assert.ok(studio.includes('item.badge:'));
+  assert.equal(studio.includes('escapeHtml(item.badge)'), false);
 });
 
 test('Export includes five quality presets, approximate size, and cancellation without partial download', () => {
@@ -136,6 +132,7 @@ test('Public Studio does not render storage-provider controls; legal terms still
 test('Admin page removes the hard-coded owner email and server protects all admin APIs', () => {
   assert.equal(admin.includes('ganacaptionsstudio@gmail.com'), false);
   assert.ok(admin.includes('verified administrator session is required'));
+  assert.ok(admin.includes('noindex,nofollow,noarchive'));
   assert.ok(backendApp.includes("if (pathname.startsWith('/api/admin/')) {"));
   assert.ok(backendApp.includes('requireOwnerAdmin(req);'));
   assert.ok(backendApp.includes("if (pathname.startsWith('/api/admin/google-drive/')) {"));
