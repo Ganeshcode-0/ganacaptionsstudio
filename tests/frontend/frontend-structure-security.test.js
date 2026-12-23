@@ -88,6 +88,13 @@ test('current Studio V2 is Google-auth gated and Admin Drive status is never har
   assert.ok(studio.includes('id="btnStudioGoogleSignIn"'), 'Studio V2 auth gate must expose Google sign-in');
   assert.ok(studio.includes("if (!auth?.getState?.()?.isAuthenticated)"), 'Studio V2 must stop bootstrap when the user is signed out');
   assert.ok(studio.includes("auth.signInWithGoogle({ redirectTo:"), 'Studio V2 auth gate must use the shared Google OAuth flow');
+  assert.ok(studio.includes('Authorization: `Bearer ${token}`'),
+    'Direct transcription requests must include the signed-in Supabase access token');
+  assert.ok(studio.includes('sendTranscriptionRequest(auth.getAccessToken())'),
+    'Direct transcription must send the current access token');
+  assert.ok(studio.includes('await auth.refreshSession()'),
+    'Direct transcription must refresh an expired Supabase session before replaying the upload');
+
   assert.ok(studio.includes('uploadResult?.localOnly || !syncResult?.flushed'),
     'Studio V2 must not report cloud success for a local-only or unflushed upload');
   assert.ok(studio.includes('Saved on this device; cloud sync will retry when available.'),
