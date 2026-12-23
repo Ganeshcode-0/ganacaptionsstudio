@@ -50,7 +50,7 @@ INSERT INTO platform_settings (key, value_json, description)
 VALUES
   ('active_transcription_provider', '"groq"'::jsonb, 'Active default transcription provider (preserved without routing changes)'),
   ('transcription_fallback_enabled', 'false'::jsonb, 'Whether automatic fallback between configured providers is enabled'),
-  ('gdrive_primary_storage_enabled', 'true'::jsonb, 'Use user personal Google Drive as primary project and media storage')
+  ('gdrive_primary_storage_enabled', 'true'::jsonb, 'Use central owner-managed Google Drive with per-customer project folders as primary cloud media storage')
 ON CONFLICT (key) DO NOTHING;
 
 -- 5. Architecture Knowledge Base (editable owner/admin documentation)
