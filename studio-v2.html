@@ -1430,7 +1430,7 @@
               const id = delBtn.getAttribute('data-del-proj');
               const proj = state.projects.find(p => p.id === id);
               if (!proj) return;
-              if (!window.confirm(`Delete "${proj.name}"?${proj.driveFolderId ? ' This will move the Drive project folder to Trash.' : ''}`)) return;
+              if (!window.confirm(`Delete "${proj.name}"?${proj.driveFolderId ? ' This will move the saved project folder to Trash.' : ''}`)) return;
               if (window.ganaStudioDriveSync?.isReady?.() && proj.driveFolderId) {
                 window.ganaStudioDriveSync.deleteProject(proj).catch(() => {});
               }
@@ -3285,20 +3285,34 @@
       });
       document.getElementById('btnPlayPause').addEventListener('click', () => state.playing ? stopPlayback() : startPlayback());
 
-      document.getElementById('btnUndo').addEventListener('click', () => {
+      function undoCaptionEdit() {
         if (!state.undoStack.length || !getActiveProject()) return;
         state.redoStack.push(JSON.stringify(getCaptions()));
         getActiveProject().captions = JSON.parse(state.undoStack.pop());
         saveStorage();
         renderAll();
-      });
-      document.getElementById('btnRedo').addEventListener('click', () => {
+      }
+      function redoCaptionEdit() {
         if (!state.redoStack.length || !getActiveProject()) return;
         state.undoStack.push(JSON.stringify(getCaptions()));
         getActiveProject().captions = JSON.parse(state.redoStack.pop());
         saveStorage();
         renderAll();
-      });
+      }
+      function deleteSelectedCaption() {
+        const proj = getActiveProject();
+        if (!proj || !state.selectedId) return;
+        const index = proj.captions.findIndex(c => c.id === state.selectedId);
+        if (index < 0) return;
+        pushUndo();
+        proj.captions.splice(index, 1);
+        state.selectedId = proj.captions[Math.min(index, proj.captions.length - 1)]?.id || null;
+        saveStorage();
+        renderAll();
+        showToast('Selected text layer deleted');
+      }
+      document.getElementById('btnUndo').addEventListener('click', undoCaptionEdit);
+      document.getElementById('btnRedo').addEventListener('click', redoCaptionEdit);
 
       document.getElementById('timelineRuler').addEventListener('pointerdown', (e) => {
         const rect = document.getElementById('timelineCanvas').getBoundingClientRect();
@@ -3314,6 +3328,13 @@
         window.addEventListener('pointerup', onUp);
       });
       document.getElementById('tlZoomRange').addEventListener('input', (e) => { state.pxPerSec = Number(e.target.value); renderTimeline(); });
+      document.getElementById('timelineScroll')?.addEventListener('wheel', (e) => {
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        state.pxPerSec = Math.max(35, Math.min(220, state.pxPerSec + (e.deltaY < 0 ? 8 : -8)));
+        document.getElementById('tlZoomRange').value = state.pxPerSec;
+        renderTimeline();
+      }, { passive: false });
 
       document.querySelectorAll('.sheet-tab').forEach(btn => btn.addEventListener('click', () => setInspectorTab(btn.getAttribute('data-tab'), false)));
       document.querySelectorAll('.mob-dock-btn').forEach(btn => btn.addEventListener('click', () => setInspectorTab(btn.getAttribute('data-sheet'), true)));
@@ -3836,6 +3857,9 @@
         el.addEventListener('input', () => {
           const c = getSelectedCaption();
           if (!c) return;
+          if (['fontSize', 'strokeWidth', 'shadowOpacity', 'shadowBlur', 'shadowDist', 'glowIntensity', 'glowRange', 'bgOpacity', 'bgRadius', 'animDur'].includes(prop)) {
+            unlockSelectedCaptionStyle(c);
+          }
           c[prop] = Number(el.value);
           document.getElementById(labelId).textContent = (prop === 'animDur' ? c[prop].toFixed(2) : Math.round(c[prop])) + suffix;
           renderStageCaptions(replay);
@@ -4141,7 +4165,38 @@ app.endUndoGroup();`;
           }
         }
         if (state.view !== 'editor') return;
-        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+        const active = document.activeElement;
+        const editingText = active?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active?.tagName);
+        if ((e.ctrlKey || e.metaKey) && !editingText) {
+          const key = e.key.toLowerCase();
+          if (key === 'z') {
+            e.preventDefault();
+            if (e.shiftKey) redoCaptionEdit();
+            else undoCaptionEdit();
+            return;
+          }
+          if (key === 'y') { e.preventDefault(); redoCaptionEdit(); return; }
+          if (key === '+' || key === '=' || key === ']' ) {
+            e.preventDefault();
+            state.pxPerSec = Math.min(220, state.pxPerSec + 10);
+            document.getElementById('tlZoomRange').value = state.pxPerSec;
+            renderTimeline();
+            return;
+          }
+          if (key === '-' || key === '_' || key === '[') {
+            e.preventDefault();
+            state.pxPerSec = Math.max(35, state.pxPerSec - 10);
+            document.getElementById('tlZoomRange').value = state.pxPerSec;
+            renderTimeline();
+            return;
+          }
+        }
+        if (!editingText && (e.key === 'Delete' || e.key === 'Backspace')) {
+          e.preventDefault();
+          deleteSelectedCaption();
+          return;
+        }
+        if (editingText) return;
         if (e.code === 'Space') { e.preventDefault(); state.playing ? stopPlayback() : startPlayback(); }
       });
 
@@ -4220,7 +4275,7 @@ app.endUndoGroup();`;
                 else state.projects.unshift(item.project);
                 if (state.activeProjectId === item.projectId) {
                   renderAll();
-                  showToast('Project updated from Gana Cloud Drive');
+                  showToast('Project updated from online storage Drive');
                 }
               } else if (item.action === 'conflict_preserved') {
                 showToast('Sync conflict detected — both local and Drive versions preserved.');
