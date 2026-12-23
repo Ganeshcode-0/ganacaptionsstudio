@@ -48,6 +48,15 @@ function createMockIndexedDB({ failPut = false } = {}) {
               });
               return req;
             },
+            getAll() {
+              const req = { result: [], onsuccess: null, onerror: null };
+              queueMicrotask(() => {
+                req.result = Array.from(data.values());
+                if (req.onsuccess) req.onsuccess({ target: { result: req.result } });
+                if (tx.oncomplete) tx.oncomplete();
+              });
+              return req;
+            },
             delete(key) {
               queueMicrotask(() => {
                 data.delete(key);
