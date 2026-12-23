@@ -208,6 +208,97 @@ test('BackgroundWorker retries queue polling after a transient lease-recovery er
   assert.equal(loggedErrors, 1);
 });
 
+test('BackgroundWorker refunds a started job when the user explicitly cancels it', async () => {
+  const queue = new InMemoryJobQueue();
+  const queued = queue.enqueue({
+    userId: 'u-cancel',
+    projectId: 'p-cancel',
+    jobType: 'transcription',
+    payload: {},
+    idempotencyKey: 'cancel-running-job'
+  });
+  let started;
+  const startedPromise = new Promise(resolve => { started = resolve; });
+  const refunds = [];
+  const worker = new BackgroundWorker({
+    workerId: 'cancel-worker',
+    queue,
+    heartbeatIntervalMs: 5,
+    handlers: {
+      async transcription(_job, ctx) {
+        started();
+        await new Promise(resolve => {
+          if (ctx.signal.aborted) return resolve();
+          ctx.signal.addEventListener('abort', resolve, { once: true });
+        });
+        throw new Error('handler interrupted by explicit cancellation');
+      },
+      async onCancelled(job) {
+        refunds.push({ jobId: job.id, metricType: 'ai_minutes' });
+      }
+    }
+  });
+
+  assert.equal(await worker.runOnce(), true);
+  await startedPromise;
+  queue.cancelOwnedJob('u-cancel', queued.job.id);
+  await worker.stop();
+  assert.deepEqual(refunds, [{ jobId: queued.job.id, metricType: 'ai_minutes' }]);
+  assert.equal(queue.getOwnedJob('u-cancel', queued.job.id).status, 'cancelled');
+});
+
+test('BackgroundWorker does not refund usage when a worker loses its lease to another attempt', async () => {
+  let status = 'processing';
+  let heartbeatCount = 0;
+  let started;
+  const startedPromise = new Promise(resolve => { started = resolve; });
+  const refunds = [];
+  const job = {
+    id: 'lease-lost-job',
+    userId: 'u-lease',
+    projectId: 'p-lease',
+    jobType: 'transcription',
+    status: 'processing',
+    attempts: 1,
+    maxAttempts: 3,
+    payload: {}
+  };
+  const queue = {
+    async reclaimExpiredLeases() { return []; },
+    async claimNextJob() { return { ...job }; },
+    async heartbeat() {
+      heartbeatCount += 1;
+      return null;
+    },
+    async getJobStatus() { return status; },
+    async completeJob() { throw new Error('should not complete after lease loss'); },
+    async failJob() { throw new Error('should not fail a reclaimed job'); }
+  };
+  const worker = new BackgroundWorker({
+    workerId: 'lease-loser',
+    queue,
+    heartbeatIntervalMs: 5,
+    handlers: {
+      async transcription(_job, ctx) {
+        started();
+        await new Promise(resolve => {
+          if (ctx.signal.aborted) return resolve();
+          ctx.signal.addEventListener('abort', resolve, { once: true });
+        });
+        throw new Error('lease lost');
+      },
+      async onCancelled() { refunds.push('unexpected'); }
+    }
+  });
+
+  assert.equal(await worker.runOnce(), true);
+  await startedPromise;
+  status = 'queued';
+  await worker.stop();
+  assert.equal(heartbeatCount > 0, true);
+  assert.deepEqual(refunds, []);
+});
+
 test('BackgroundWorker handles priority claim, idempotent enqueue, crash lease recovery, cancellation, and retry-safe quota billing', async () => {
   let fakeNow = 1_000_000;
   const queue = new InMemoryJobQueue({ nowFn: () => fakeNow });
