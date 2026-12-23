@@ -170,7 +170,7 @@ function createAuthMiddleware(options = {}) {
 
   async function authenticateRequest(req) {
     const authHeader = req.headers?.authorization || req.headers?.Authorization || '';
-    const match = typeof authHeader === 'string' ? authHeader.match(/^Bearer\\s+(.+)$/i) : null;
+    const match = typeof authHeader === 'string' ? authHeader.match(/^Bearer\s+(.+)$/i) : null;
     if (!match) {
       throw new AuthenticationError('Missing Authorization Bearer token.');
     }
