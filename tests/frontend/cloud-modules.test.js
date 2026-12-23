@@ -173,7 +173,7 @@ test('auth.js enforces Google-only sign-in, requests Drive file scope, exchanges
     dryRun: true
   });
   const parsed = new URL(oauthUrl);
-  assert.equal(parsed.origin, 'https://supa.test');
+  assert.equal(parsed.origin, auth._getSupabaseCreds().url);
   assert.equal(parsed.pathname, '/auth/v1/authorize');
   assert.equal(parsed.searchParams.get('provider'), 'google');
   assert.equal(parsed.searchParams.get('redirect_to'), 'https://studio.test/studio-v2');
