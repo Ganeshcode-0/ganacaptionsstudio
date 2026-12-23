@@ -127,47 +127,68 @@ test('api-client.js attaches X-Request-Id, Bearer token, handles 401 refresh ret
   );
 });
 
-test('auth.js handles signUp verification vs session, signIn, profile update, 401 expiry, and signOut without faking login', async () => {
+test('auth.js enforces Google-only sign-in, requests Drive file scope, exchanges PKCE callbacks, and restores sessions', async () => {
   const { GanaApiClient } = require(path.join(jsDir, 'api-client.js'));
   const { AuthManager, SESSION_STORAGE_KEY } = require(path.join(jsDir, 'auth.js'));
   const storage = createMockStorage();
+  const requested = [];
 
-  const mockFetch = async (url) => {
-    if (url.endsWith('/api/auth/register')) {
-      return jsonResponse({ data: { user: { id: 'u1', email: 'creator@example.com' } } }, 200);
-    }
-    if (url.endsWith('/api/auth/login')) {
+  const mockFetch = async (url, opts = {}) => {
+    if (String(url).includes('/auth/v1/token?grant_type=pkce')) {
+      requested.push({ url, body: JSON.parse(opts.body) });
       return jsonResponse({
-        data: {
-          access_token: 'tok-123',
-          refresh_token: 'ref-456',
-          user: { id: 'u1', email: 'creator@example.com', displayName: 'Ganesh' }
-        }
+        access_token: 'tok-google',
+        refresh_token: 'ref-google',
+        expires_in: 3600,
+        provider_token: 'google-drive-token',
+        user: { id: 'u1', email: 'creator@example.com', app_metadata: { provider: 'google' } }
       }, 200);
     }
-    if (url.endsWith('/api/users/me')) {
+    if (String(url).endsWith('/api/users/me')) {
       return jsonResponse({ user: { id: 'u1', displayName: 'Gana Studio' } }, 200);
     }
-    if (url.endsWith('/api/auth/logout')) {
+    if (String(url).endsWith('/api/auth/logout')) {
       return jsonResponse({ ok: true }, 200);
     }
     return jsonResponse({ error: { message: 'Not found' } }, 404);
   };
 
   const apiClient = new GanaApiClient({ baseUrl: 'https://api.test', fetchImpl: mockFetch });
-  const auth = new AuthManager({ apiClient, storage });
+  const auth = new AuthManager({
+    apiClient,
+    storage,
+    sessionStorage: storage,
+    config: { supabaseUrl: 'https://supa.test', supabasePublishableKey: 'sb_publishable_test' },
+    fetchImpl: mockFetch
+  });
 
   assert.equal(auth.getState().isAuthenticated, false);
   assert.equal(auth.getState().status, 'signed_out');
+  await assert.rejects(() => auth.signUp({ email: 'creator@example.com', password: 'Password123!' }), /disabled.*Google/i);
+  await assert.rejects(() => auth.signIn({ email: 'creator@example.com', password: 'Password123!' }), /disabled.*Google/i);
 
-  const reg = await auth.signUp({ email: 'creator@example.com', password: 'Password123!', displayName: 'Ganesh' });
-  assert.equal(reg.verificationRequired, true);
-  assert.equal(auth.getState().isAuthenticated, false);
+  const oauthUrl = await auth.signInWithGoogle({
+    redirectTo: 'https://studio.test/studio-v2',
+    requestDriveScope: true,
+    dryRun: true
+  });
+  const parsed = new URL(oauthUrl);
+  assert.equal(parsed.origin, 'https://supa.test');
+  assert.equal(parsed.pathname, '/auth/v1/authorize');
+  assert.equal(parsed.searchParams.get('provider'), 'google');
+  assert.equal(parsed.searchParams.get('redirect_to'), 'https://studio.test/studio-v2');
+  assert.match(parsed.searchParams.get('scopes') || '', /drive\.file/);
+  assert.equal(parsed.searchParams.get('code_challenge_method'), 's256');
 
-  const signedIn = await auth.signIn({ email: 'creator@example.com', password: 'Password123!' });
-  assert.equal(signedIn.isAuthenticated, true);
-  assert.equal(signedIn.status, 'authenticated');
+  const callback = await auth.handleAuthCallbackFromUrl('https://studio.test/studio-v2?code=google-auth-code');
+  assert.equal(callback.isAuthenticated, true);
+  assert.equal(callback.user.email, 'creator@example.com');
+  assert.equal(callback.hasDriveToken, true);
+  assert.equal(auth.getAccessToken(), 'tok-google');
   assert.ok(storage.getItem(SESSION_STORAGE_KEY));
+  assert.equal(requested.length, 1);
+  assert.equal(requested[0].body.auth_code, 'google-auth-code');
+  assert.ok(requested[0].body.code_verifier);
 
   await auth.updateProfile({ displayName: 'Gana Studio' });
   assert.equal(auth.getState().user.displayName, 'Gana Studio');
@@ -176,7 +197,6 @@ test('auth.js handles signUp verification vs session, signIn, profile update, 40
   assert.equal(auth.getState().isAuthenticated, false);
   assert.equal(storage.getItem(SESSION_STORAGE_KEY), null);
 });
-
 test('upload-client.js enforces MIME/extension/size limits, computes SHA-256, and executes signed upload flow', async () => {
   const { UploadClient, validateMediaFile, computeFileSha256Hex } = require(path.join(jsDir, 'upload-client.js'));
   const { GanaApiClient } = require(path.join(jsDir, 'api-client.js'));
