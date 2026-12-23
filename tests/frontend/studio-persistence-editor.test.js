@@ -446,10 +446,15 @@ test('Central Drive resumed upload attaches the confirmed asset file ID and flus
     name: 'Resume Project',
     assets: { source: { assetId: 'old-asset', fileId: 'old-drive-file' } }
   };
+  const deletedAssetIds = [];
   const idb = {
     async getProject(projectId) {
       assert.equal(projectId, 'resume-project-1');
       return localProject;
+    },
+    async deleteMediaBlobByAssetId(assetId) {
+      deletedAssetIds.push(assetId);
+      return { deleted: true, assetId };
     }
   };
   const sync = new CentralDriveSyncClient({ idb, getToken: () => 'token', isOnlineFn: () => true });
@@ -481,5 +486,23 @@ test('Central Drive resumed upload attaches the confirmed asset file ID and flus
   assert.equal(savedProject.assets.source.status, 'active');
   assert.equal(savedProject.sourceVideoDriveId, 'new-drive-file');
   assert.equal(flushedProjectId, 'resume-project-1');
+  assert.deepEqual(deletedAssetIds, ['old-asset'], 'old local blob is removed only after manifest sync succeeds');
+});
+
+
+test('LocalProjectIdb deleteMediaBlobByAssetId removes the stored blob and queued upload entry together', async () => {
+  const { LocalProjectIdb } = require(path.join(jsDir, 'idb-project-store.js'));
+  const idb = new LocalProjectIdb({ indexedDB: null });
+  await idb.putMediaBlobByAssetId('old-source-asset', 'replace-project', 'source', { size: 10, type: 'video/mp4' });
+  await idb.putMediaOutbox({
+    assetId: 'old-source-asset',
+    projectId: 'replace-project',
+    status: 'retry_pending'
+  });
+
+  const removed = await idb.deleteMediaBlobByAssetId('old-source-asset');
+  assert.equal(removed.deleted, true);
+  assert.equal(await idb.getMediaBlobByAssetId('old-source-asset'), null);
+  assert.equal((await idb.listMediaOutbox()).some(item => item.assetId === 'old-source-asset'), false);
 });
 
