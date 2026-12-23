@@ -3064,11 +3064,30 @@
         const scriptMode = state.lang === 'tenglish' ? 'tenglish' : 'original';
         showToast('Generating captions from audio...');
         try {
-          const resp = await fetch(`${apiBase}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`, {
+          const auth = window.ganaAuth;
+          if (!auth?.getAccessToken?.()) {
+            throw new Error('Sign in again before generating captions.');
+          }
+          const endpoint = `${apiBase}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`;
+          const sendTranscriptionRequest = (token) => fetch(endpoint, {
             method: 'POST',
-            headers: { 'Content-Type': file.type || 'video/mp4' },
+            headers: {
+              'Content-Type': file.type || 'video/mp4',
+              Authorization: `Bearer ${token}`
+            },
             body: file
           });
+          let resp = await sendTranscriptionRequest(auth.getAccessToken());
+
+          // The media upload uses fetch directly, not GanaApiClient, so handle
+          // one expired Supabase session refresh and replay explicitly.
+          if (resp.status === 401 && typeof auth.refreshSession === 'function') {
+            await auth.refreshSession();
+            const refreshedToken = auth.getAccessToken();
+            if (!refreshedToken) throw new Error('Your sign-in expired. Sign in again to continue.');
+            resp = await sendTranscriptionRequest(refreshedToken);
+          }
+
           const json = await resp.json().catch(() => ({}));
           if (!resp.ok || !json.success) {
             throw new Error(json.error || json.message || `HTTP ${resp.status}`);
