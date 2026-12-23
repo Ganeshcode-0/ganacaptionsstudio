@@ -38,8 +38,8 @@
     }
     .hero-radial {
       background:
-        radial-gradient(65% 48% at 50% 0%, rgba(59, 134, 255, 0.18) 0%, rgba(37, 99, 235, 0.06) 45%, transparent 78%),
-        radial-gradient(40% 35% at 85% 65%, rgba(250, 204, 21, 0.07) 0%, transparent 75%);
+        radial-gradient(65% 48% at 50% 0%, rgba(59, 134, 255, 0.22) 0%, rgba(37, 99, 235, 0.08) 45%, transparent 78%),
+        radial-gradient(40% 35% at 85% 65%, rgba(59, 134, 255, 0.09) 0%, transparent 75%);
     }
     .pill-nav {
       background: rgba(15, 17, 22, 0.78);
@@ -143,7 +143,7 @@
     <!-- Hero + Social Proof -->
     <section class="max-w-5xl mx-auto px-4 text-center pt-6 pb-4">
       <div class="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs font-medium text-[var(--muted)] mb-6">
-        <span class="inline-flex items-center gap-1 text-amber-400 font-semibold">
+        <span class="inline-flex items-center gap-1 text-[#60A5FA] font-semibold">
           <span>★★★★★</span>
           <span class="text-white">4.5</span>
           <span class="text-[var(--muted)] font-normal">rating</span>
@@ -154,7 +154,7 @@
 
       <h1 class="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.04] max-w-4xl mx-auto">
         Premium Captions &amp; AI Rough Cut.
-        <span class="block text-transparent bg-clip-text bg-gradient-to-r from-[#60A5FA] via-[#A78BFA] to-[#FACC15]">
+        <span class="block text-transparent bg-clip-text bg-gradient-to-r from-white via-[#93C5FD] to-[#3B86FF]">
           Built for Real Editors.
         </span>
       </h1>
@@ -229,9 +229,9 @@
         </div>
 
         <!-- AI Rough Cut Card (Exact Requested Copy) -->
-        <div class="reveal glass-card rounded-3xl p-7 sm:p-9 flex flex-col justify-between border-[#FACC15]/25">
+        <div class="reveal glass-card rounded-3xl p-7 sm:p-9 flex flex-col justify-between border-[#3B86FF]/35">
           <div>
-            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FACC15]/15 text-[#FACC15] text-xs font-semibold mb-4">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#3B86FF]/15 text-[#60A5FA] text-xs font-semibold mb-4">
               02 • AI Rough Cut • ★ 4.5
             </span>
             <h2 class="text-2xl sm:text-3xl font-extrabold mb-3">
@@ -243,15 +243,15 @@
             <div class="space-y-3">
               <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
                 <span class="text-sm font-medium">Silences and dead air</span>
-                <span class="text-xs px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300">Auto-detected</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#3B86FF]/15 text-[#93C5FD]">Auto-detected</span>
               </div>
               <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
                 <span class="text-sm font-medium">Fillers and stumbles: um, uh, matlab</span>
-                <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300">Flagged</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#3B86FF]/15 text-[#93C5FD]">Flagged</span>
               </div>
               <div class="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
                 <span class="text-sm font-medium">False starts and repeated takes</span>
-                <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">Best take kept</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-white/10 text-white">Best take kept</span>
               </div>
             </div>
           </div>
@@ -295,9 +295,9 @@
       </div>
 
       <!-- MCP Integration for Claude, ChatGPT & AI Tools -->
-      <div class="reveal glass-card rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border-[#A78BFA]/25">
+      <div class="reveal glass-card rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border-[#3B86FF]/35">
         <div class="max-w-2xl">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#A78BFA]/15 text-[#C4B5FD] text-xs font-semibold mb-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#3B86FF]/15 text-[#60A5FA] text-xs font-semibold mb-3">
             MCP • Model Context Protocol
           </div>
           <h3 class="text-xl sm:text-3xl font-extrabold mb-2">
@@ -322,17 +322,17 @@
   <script>
     (function initLandingPage() {
       const CARDS = [
-        { title: 'Flashy', bg: 'from-amber-500/30 via-neutral-900 to-black', word: 'CHAMPIONS', sub: 'we are the', accent: 'text-yellow-300' },
-        { title: 'Kinetic', bg: 'from-blue-600/30 via-neutral-900 to-black', word: '$1M', sub: 'being a', accent: 'text-sky-300' },
-        { title: 'Tenglish', bg: 'from-emerald-500/30 via-neutral-900 to-black', word: 'BAAGUNDI', sub: 'kotta video', accent: 'text-emerald-300' },
-        { title: 'Telugu', bg: 'from-purple-600/30 via-neutral-900 to-black', word: 'తెలుగు', sub: 'మన కథ', accent: 'text-purple-300' },
-        { title: 'Aurora', bg: 'from-pink-500/30 via-neutral-900 to-black', word: 'GLOW', sub: 'aurora', accent: 'text-pink-300' },
-        { title: 'Rough Cut', bg: 'from-rose-500/30 via-neutral-900 to-black', word: 'BEST TAKE', sub: 'cuts the bluff', accent: 'text-rose-300' },
-        { title: 'Premiere', bg: 'from-indigo-500/30 via-neutral-900 to-black', word: 'WORD TIMED', sub: 'premiere pro', accent: 'text-indigo-300' },
-        { title: 'Resolve', bg: 'from-cyan-500/30 via-neutral-900 to-black', word: 'NATIVE', sub: 'davinci resolve', accent: 'text-cyan-300' },
-        { title: 'After FX', bg: 'from-violet-500/30 via-neutral-900 to-black', word: 'EDITABLE', sub: 'text layers', accent: 'text-violet-300' },
-        { title: 'MCP AI', bg: 'from-teal-500/30 via-neutral-900 to-black', word: 'CLAUDE + GPT', sub: 'mcp connected', accent: 'text-teal-300' },
-        { title: 'Masking', bg: 'from-orange-500/30 via-neutral-900 to-black', word: 'BEHIND', sub: 'speaker depth', accent: 'text-orange-300' },
+        { title: 'Flashy', bg: 'from-[#3B86FF]/35 via-neutral-900 to-black', word: 'CHAMPIONS', sub: 'we are the', accent: 'text-[#60A5FA]' },
+        { title: 'Kinetic', bg: 'from-blue-600/30 via-neutral-900 to-black', word: '$1M', sub: 'being a', accent: 'text-white' },
+        { title: 'Tenglish', bg: 'from-sky-500/30 via-neutral-900 to-black', word: 'BAAGUNDI', sub: 'kotta video', accent: 'text-[#93C5FD]' },
+        { title: 'Telugu', bg: 'from-[#3B86FF]/25 via-neutral-900 to-black', word: 'తెలుగు', sub: 'మన కథ', accent: 'text-white' },
+        { title: 'Aurora', bg: 'from-blue-500/30 via-neutral-900 to-black', word: 'GLOW', sub: 'aurora', accent: 'text-[#60A5FA]' },
+        { title: 'Rough Cut', bg: 'from-sky-600/30 via-neutral-900 to-black', word: 'BEST TAKE', sub: 'cuts the bluff', accent: 'text-white' },
+        { title: 'Premiere', bg: 'from-[#3B86FF]/30 via-neutral-900 to-black', word: 'WORD TIMED', sub: 'premiere pro', accent: 'text-[#93C5FD]' },
+        { title: 'Resolve', bg: 'from-blue-700/30 via-neutral-900 to-black', word: 'NATIVE', sub: 'davinci resolve', accent: 'text-white' },
+        { title: 'After FX', bg: 'from-sky-500/25 via-neutral-900 to-black', word: 'EDITABLE', sub: 'text layers', accent: 'text-[#60A5FA]' },
+        { title: 'MCP AI', bg: 'from-[#3B86FF]/35 via-neutral-900 to-black', word: 'CLAUDE + GPT', sub: 'mcp connected', accent: 'text-white' },
+        { title: 'Masking', bg: 'from-blue-600/25 via-neutral-900 to-black', word: 'BEHIND', sub: 'speaker depth', accent: 'text-[#93C5FD]' },
         { title: 'Clean', bg: 'from-slate-500/30 via-neutral-900 to-black', word: 'MINIMAL', sub: 'zero drift', accent: 'text-white' }
       ];
 
