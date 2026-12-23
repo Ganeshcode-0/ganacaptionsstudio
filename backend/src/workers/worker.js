@@ -40,6 +40,25 @@ class BackgroundWorker {
     return true;
   }
 
+  async _isJobCancelled(jobId) {
+    if (typeof this.queue.getJobStatus !== 'function') return false;
+    try {
+      return await Promise.resolve(this.queue.getJobStatus(jobId)) === 'cancelled';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  async _refundCancelledJob(job) {
+    if (await this._isJobCancelled(job.id) && typeof this.handlers.onCancelled === 'function') {
+      try {
+        await this.handlers.onCancelled(job);
+      } catch (err) {
+        this.logger?.error?.('[GanaWorker] Cancellation quota refund failed:', err?.message || err);
+      }
+    }
+  }
+
   async executeJob(job, controller) {
     const handler = this.handlers[job.jobType];
     if (typeof handler !== 'function') {
@@ -65,6 +84,7 @@ class BackgroundWorker {
       const ctx = {
         workerId: this.workerId,
         signal: controller.signal,
+        isCancelled: async () => await this._isJobCancelled(job.id),
         reportProgress: async (pct) => {
           const updated = await Promise.resolve(this.queue.heartbeat(job.id, this.workerId, this.leaseDurationMs, pct));
           if (!updated) controller.abort(new Error('Job cancelled or lease expired'));
@@ -72,12 +92,15 @@ class BackgroundWorker {
       };
       const result = await handler(job, ctx);
       if (controller.signal.aborted) {
+        await this._refundCancelledJob(job);
         return;
       }
       await Promise.resolve(this.queue.completeJob(job.id, this.workerId, result || {}));
     } catch (err) {
       if (controller.signal.aborted) {
-        // Leave cancelled/reclaimed status intact if externally cancelled or lease reclaimed
+        // Cancellation is terminal and refunds its reservation; lease loss is
+        // not cancellation because another worker may continue the same job.
+        await this._refundCancelledJob(job);
         return;
       }
       await Promise.resolve(this.queue.failJob(job.id, this.workerId, {
