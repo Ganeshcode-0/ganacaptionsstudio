@@ -273,7 +273,7 @@ function createBackendApp(deps = {}) {
           ? await deps.db.healthCheck()
           : { ok: false, code: 'DATABASE_HEALTH_CHECK_UNAVAILABLE' };
         const readyChecks = {
-          authConfigured: Boolean(config?.supabase?.url && config?.supabase?.publishableKey),
+          authConfigured: Boolean(config?.supabase?.url && (config?.supabase?.publishableKey || config?.supabase?.anonKey || config?.supabase?.jwtSecret)),
           databaseConfigured: Boolean(config?.databaseUrl),
           databaseReachable: Boolean(dbHealth?.ok),
           databaseError: dbHealth?.ok ? null : (dbHealth?.code || 'DATABASE_UNAVAILABLE'),
