@@ -50,6 +50,12 @@ test('SQL schema and RLS migrations define all 19 tables, RLS policies, service_
   assert.ok(up003.includes('handle_new_auth_user'));
   assert.ok(down003.includes('DROP FUNCTION IF EXISTS public.handle_new_auth_user'));
   assert.ok(upSchema.includes('WHERE status IN (\'queued\', \'retry_wait\')'));
+  const quotaRpc = fs.readFileSync(path.join(root, 'backend/database/migrations/005_atomic_usage_and_admin_rpcs.sql'), 'utf8');
+  const advisoryLockIndex = quotaRpc.indexOf('pg_advisory_xact_lock(hashtextextended(v_idem_key, 0))');
+  const idempotencyLookupIndex = quotaRpc.indexOf('SELECT * INTO v_existing FROM usage_ledger WHERE idempotency_key = v_idem_key');
+  assert.ok(advisoryLockIndex >= 0, 'Quota RPC must serialize duplicate job/metric requests');
+  assert.ok(idempotencyLookupIndex > advisoryLockIndex, 'Quota RPC must take the idempotency lock before checking the ledger');
+
   assert.ok(seedSql.includes('\'free\'') && seedSql.includes('\'creator\'') && seedSql.includes('\'pro\'') && seedSql.includes('FALSE'));
 });
 
