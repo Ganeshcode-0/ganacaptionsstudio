@@ -114,7 +114,7 @@
   }
 
   async function saveUploadedAnimation(file) {
-    if (!file || file.size > 64 * 1024 || file.size < 2 || !/\\.json$/i.test(file.name)) {
+    if (!file || file.size > 64 * 1024 || file.size < 2 || !/\.json$/i.test(file.name)) {
       throw new Error('Choose an animation JSON file under 64 KB.');
     }
     let parsed;
