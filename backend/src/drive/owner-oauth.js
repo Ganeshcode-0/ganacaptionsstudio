@@ -36,6 +36,7 @@ class OwnerDriveOAuth {
     this.clientSecret = options.clientSecret || '';
     this.redirectUri = options.redirectUri || 'https://ganacaptionsstudio.onrender.com/auth/google/callback';
     this.ownerEmail = String(options.ownerEmail || 'ganacaptionsstudio@gmail.com').trim().toLowerCase();
+    this.adminEmail = String(options.adminEmail || 'ganacaptionsstudio@gmail.com').trim().toLowerCase();
     this.vault = options.vault;
     this.fetchImpl = options.fetchImpl || globalThis.fetch;
     this.googleJwksUrl = options.googleJwksUrl || 'https://www.googleapis.com/oauth2/v3/certs';
@@ -60,8 +61,10 @@ class OwnerDriveOAuth {
     if (!this.isConfigured()) {
       throw new ValidationError('Google Drive OAuth client credentials are not configured on the server.');
     }
-    if (!ownerUser?.id || String(ownerUser.email || '').trim().toLowerCase() !== this.ownerEmail) {
-      throw new ForbiddenError('Only the verified Gana Captions Studio owner may authorize Google Drive.');
+    const initiatorEmail = String(ownerUser?.email || '').trim().toLowerCase();
+    const initiatorVerified = ownerUser?.emailVerified === true || ownerUser?.claims?.email_verified === true;
+    if (!ownerUser?.id || initiatorEmail !== this.adminEmail || !initiatorVerified) {
+      throw new ForbiddenError('Only the verified Gana Captions Studio Admin owner may initiate central Google Drive authorization.');
     }
     this._pruneExpiredStates();
 
