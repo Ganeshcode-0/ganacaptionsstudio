@@ -186,7 +186,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-bold text-white">Central Owner Google Drive (5 TB Shared Pool)</h3>
-              <p class="text-xs text-slate-400">Owner account: <code class="text-[#00E5B8]">ganacaptionsstudio@gmail.com</code> • Scope: <code>drive.file</code></p>
+              <p class="text-xs text-slate-400">Storage account: <code id="driveOwnerAccount" class="text-[#00E5B8]">Checking configured account…</code> • Scope: <code>drive.file</code>. Initiate with Admin login; authorize the separate 5 TB Google account.</p>
             </div>
             <div class="flex items-center gap-2">
               <button id="btnDriveConnect" type="button" class="btn btn-primary">Connect Drive</button>
@@ -417,6 +417,10 @@
             const dur = googleDrive.durability || {};
             const quota = googleDrive.quota || {};
             const ret = googleDrive.retention || {};
+            const driveOwnerLabel = document.getElementById('driveOwnerAccount');
+            if (driveOwnerLabel) {
+              driveOwnerLabel.textContent = googleDrive.ownerEmail || 'Set GOOGLE_DRIVE_OWNER_EMAIL in Render';
+            }
             document.getElementById('driveStatusCards').innerHTML = [
               ['OAuth Connection', googleDrive.connected ? 'Connected' : (googleDrive.configured ? 'Not Connected' : 'Credentials Missing'), googleDrive.ownerEmail || ''],
               ['Token Vault', dur.durablePersistenceAvailable ? 'Durable Disk' : 'Ephemeral Warning', dur.mode || ''],
