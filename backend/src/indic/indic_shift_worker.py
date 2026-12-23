@@ -16,7 +16,7 @@ from typing import Any
 import indic_shift
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=1)
 def get_tokenizer(model: str):
     if model not in ("131k", "262k"):
         raise ValueError("model must be 131k or 262k")
