@@ -74,6 +74,7 @@ if (config.databaseUrl) {
     poolerHost: process.env.DATABASE_POOLER_HOST || '',
     sslCa: process.env.DATABASE_SSL_CA || '',
     sslCaPath: process.env.DATABASE_SSL_CA_PATH || '',
+    requireCa: Boolean(process.env.DATABASE_POOLER_HOST),
     ssl: true,
     sslRejectUnauthorized: true,
     logger
