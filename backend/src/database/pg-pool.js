@@ -92,6 +92,7 @@ function resolveSslOptions(options = {}) {
 
   let ca = options.sslCa || process.env.DATABASE_SSL_CA || '';
   const caPath = options.sslCaPath || process.env.DATABASE_SSL_CA_PATH || '';
+  if (ca) ca = String(ca).replace(/\\n/g, '\n').trim();
   if (!ca && caPath) {
     try {
       ca = fs.readFileSync(caPath, 'utf8');
@@ -104,6 +105,9 @@ function resolveSslOptions(options = {}) {
   }
   if (ca && !/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(ca)) {
     throw new Error('DATABASE_SSL_CA must contain a valid PEM certificate.');
+  if (options.requireCa === true && !ca) {
+    throw new Error('DATABASE_POOLER_HOST is set; configure DATABASE_SSL_CA or DATABASE_SSL_CA_PATH with the Supabase root certificate.');
+  }
   }
 
   return {
