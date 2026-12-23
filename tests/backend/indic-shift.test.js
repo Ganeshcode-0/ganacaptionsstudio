@@ -6,7 +6,7 @@ const { EventEmitter } = require('node:events');
 const { PassThrough, Writable } = require('node:stream');
 const { IndicShiftService } = require('../../backend/src/indic/indic-shift-service');
 
-function createFakeSpawn() {
+function createFakeSpawn({ respond = true } = {}) {
   const children = [];
   const spawnImpl = (command, args, options) => {
     const child = new EventEmitter();
@@ -22,21 +22,23 @@ function createFakeSpawn() {
       write(chunk, encoding, callback) {
         try {
           const request = JSON.parse(String(chunk).trim());
-          queueMicrotask(() => child.stdout.write(JSON.stringify({
-            id: request.id,
-            success: true,
-            result: {
-              model: request.model,
-              tokenizerName: `indic-shift-${request.model}`,
-              vocabSize: request.model === '131k' ? 131072 : 262144,
-              tokenCount: 3,
-              characterCount: Array.from(request.text).length,
-              utf8Bytes: Buffer.byteLength(request.text, 'utf8'),
-              exactRoundTrip: true,
-              tokenIdsPreview: [261, 262, 263],
-              tokenIdsTruncated: false
-            }
-          }) + '\n'));
+          if (respond) {
+            queueMicrotask(() => child.stdout.write(JSON.stringify({
+              id: request.id,
+              success: true,
+              result: {
+                model: request.model,
+                tokenizerName: `indic-shift-${request.model}`,
+                vocabSize: request.model === '131k' ? 131072 : 262144,
+                tokenCount: 3,
+                characterCount: Array.from(request.text).length,
+                utf8Bytes: Buffer.byteLength(request.text, 'utf8'),
+                exactRoundTrip: true,
+                tokenIdsPreview: [261, 262, 263],
+                tokenIdsTruncated: false
+              }
+            }) + '\n'));
+          }
           callback();
         } catch (error) {
           callback(error);
@@ -93,12 +95,13 @@ test('IndicShiftService reuses one worker for repeated analyses and supports bot
 });
 
 test('IndicShiftService rejects pending requests when the worker exits', async () => {
-  const { spawnImpl, children } = createFakeSpawn();
+  const { spawnImpl, children } = createFakeSpawn({ respond: false });
   const service = new IndicShiftService({ spawnImpl, requestTimeoutMs: 5000 });
 
-  const result = await service.analyze({ text: 'Hello', model: '262k' });
-  assert.equal(result.exactRoundTrip, true);
+  const pending = service.analyze({ text: 'Hello', model: '262k' });
+  assert.equal(children.length, 1);
   children[0].child.emit('exit', 1, null);
+  await assert.rejects(pending, { code: 'INDIC_SHIFT_UNAVAILABLE' });
   assert.equal(service.child, null);
   await service.close();
 });
