@@ -2150,11 +2150,13 @@
 
       function templatePreviewWordCount(card) {
         const exact = window.GanaExactTemplateLibrary?.getById?.(card?.id);
-        const lines = exact ? [exact.l1, exact.l2, exact.l3] : [card?.l1, card?.l2, card?.l3];
-        const lineWords = lines.filter(Boolean).join(' ').trim().split(/\\s+/).filter(Boolean).length;
-        if (lineWords) return Math.max(1, Math.min(4, lineWords));
-        const plain = String(card?.preview || card?.name || card?.previewHtml || '')
-          .replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/gi, ' ').trim();
+        const exactLines = exact ? [exact.l1, exact.l2, exact.l3] : [];
+        const layerSamples = Array.isArray(card?.layers) ? card.layers.map(layer => layer?.textSample) : [];
+        const explicitLines = exactLines.length ? exactLines : [card?.l1, card?.l2, card?.l3];
+        const sampleText = [...explicitLines, ...layerSamples].filter(Boolean).join(' ').trim();
+        const previewMarkup = String(card?.previewHtml || card?.preview || '');
+        const previewText = previewMarkup.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/gi, ' ').trim();
+        const plain = sampleText || previewText || String(card?.name || '').trim();
         const found = plain.split(/\\s+/).filter(Boolean).length;
         return Math.max(1, Math.min(4, found || 3));
       }
