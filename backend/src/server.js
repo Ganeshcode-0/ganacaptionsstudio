@@ -70,8 +70,12 @@ if (config.databaseUrl) {
   logger.info({ msg: 'Connecting to PostgreSQL', ssl: true });
   db = createPgPool({
     connectionString: config.databaseUrl,
+    supabaseUrl: config.supabase.url,
+    poolerHost: process.env.DATABASE_POOLER_HOST || '',
+    sslCa: process.env.DATABASE_SSL_CA || '',
+    sslCaPath: process.env.DATABASE_SSL_CA_PATH || '',
     ssl: true,
-    sslRejectUnauthorized: config.nodeEnv === 'production',
+    sslRejectUnauthorized: true,
     logger
   });
   projectRepo = new PostgresProjectRepository(db);
