@@ -125,6 +125,10 @@ test('loadAndValidateEnv validates production requirements and rejects wildcard 
   }, { mode: 'local-dev' });
   assert.equal(driveOnlyCfg.ownerAdminEmail, 'ganacaptionsstudio@gmail.com');
   assert.equal(driveOnlyCfg.ownerDrive.ownerEmail, 'five-tb-storage@example.com');
+  const missingDriveOwnerCfg = loadAndValidateEnv({}, { mode: 'local-dev' });
+  assert.equal(missingDriveOwnerCfg.ownerAdminEmail, 'ganacaptionsstudio@gmail.com');
+  assert.equal(missingDriveOwnerCfg.ownerDrive.ownerEmail, '');
+  assert.equal(missingDriveOwnerCfg.ownerDrive.configured, false);
 
   const summary = summarizeConfigForLog(loadAndValidateEnv({ GEMINI_API_KEY: 'secret_val_123' }, { mode: 'local-dev' }));
   assert.equal(summary.providersConfigured.gemini, true);
