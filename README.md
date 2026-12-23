@@ -56,6 +56,7 @@ The live PostgreSQL migration state has not been confirmed by this repository au
 | `/health` | Backend process liveness |
 | `/ready` | Readiness checks for database, auth, provider and primary storage |
 | `/api/public-config` | Public, non-secret runtime configuration |
+| `/api/indic-shift/analyze` | Authenticated Indic Shift token analysis (12,000-character limit) |
 
 Cloudflare Pages uses `_redirects`; Render has its own static route handler. Test both hosts independently.
 
@@ -65,12 +66,14 @@ Requirements:
 
 - Node.js 20 or newer.
 - FFmpeg and FFprobe for media pipeline integration tests.
+- Python 3.10 or newer for the optional Indic Shift Text Lab.
 - A local `.env.local` file for the external services you intend to test.
 
 Install and run:
 
 ```bash
 npm install
+python -m pip install -r requirements-indic-shift.txt
 npm run syntax-check
 npm test
 ```
@@ -82,6 +85,10 @@ node backend/src/server.js
 ```
 
 The backend reads validated environment configuration. Do not commit `.env.local` or paste replacement credentials into source files or chat.
+
+## Indic Shift Text Lab
+
+Studio includes an authenticated text-analysis tool for the pinned Indic Shift tokenizer. It compares text tokenization characteristics and verifies exact decode round-trips; it does not improve speech recognition, transliterate Telugu into Tenglish, or generate word timestamps. See [docs/INDIC_SHIFT_TOOL.md](docs/INDIC_SHIFT_TOOL.md).
 
 ## Database migrations
 
