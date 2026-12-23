@@ -349,6 +349,61 @@ test('WAV metadata parser measures duration from RIFF chunks, sample rate, chann
   assert.throws(() => parseWavMetadata(Buffer.from('RIFF0000WAVEfmt ')), /Invalid WAV RIFF size/);
 });
 
+test('direct transcription rejects media with unknown duration before charging quota or calling a provider', async () => {
+  let quotaCalls = 0;
+  let providerCalls = 0;
+  const entitlementService = {
+    store: { async getUserPlan() { return 'free'; } },
+    async assertAndConsumeQuota() { quotaCalls += 1; return { deducted: true }; },
+    async refundQuota() { return { refunded: true }; }
+  };
+  const providerRegistry = {
+    selectForPlan() {
+      return { primary: { name: 'deepgram', requireConfigured() {} } };
+    },
+    async transcribeWithPlanRouting() {
+      providerCalls += 1;
+      throw new Error('Provider must not be called with unknown duration.');
+    }
+  };
+  const mediaTools = {
+    async extractAudio() {
+      throw new Error('Mock FFmpeg could not determine duration.');
+    }
+  };
+  const { server, makeJwt } = await buildTestApp({ entitlementService, providerRegistry, mediaTools });
+  const uid = crypto.randomUUID();
+  const media = Buffer.from('not-a-wav-media-payload');
+  try {
+    const response = await new Promise((resolve, reject) => {
+      const req = http.request({
+        hostname: '127.0.0.1',
+        port: server.address().port,
+        path: '/api/transcribe?provider=auto&language=english',
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${makeJwt(uid)}`,
+          'Content-Type': 'video/mp4',
+          'Content-Length': media.length,
+          Origin: 'http://localhost:5173'
+        }
+      }, (res) => {
+        let data = '';
+        res.on('data', chunk => { data += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, body: data }));
+      });
+      req.on('error', reject);
+      req.write(media);
+      req.end();
+    });
+    assert.equal(response.status, 400);
+    assert.equal(quotaCalls, 0);
+    assert.equal(providerCalls, 0);
+  } finally {
+    await closeServer(server);
+  }
+});
+
 test('health endpoint returns alive=true', async () => {
   const { server } = await buildTestApp();
   try {
