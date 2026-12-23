@@ -75,6 +75,10 @@ test('Creator font and animation tools support search/upload and server-checked 
   assert.ok(studio.includes('id="creatorAnimationFileInput"'));
   assert.ok(studio.includes('async function requireCreatorPlan()'));
   assert.ok(studio.includes('/api/billing/usage'));
+  assert.ok(studio.includes("'pro_creator'"));
+  assert.ok(studio.includes("'studio'"));
+  assert.ok(studio.includes('Uploaded fonts stay in this browser profile.'));
+  assert.ok(studio.includes('Uploaded animation presets stay in this browser profile.'));
   assert.ok(studio.includes('window.GanaCreatorAssets.saveUploadedFont'));
   assert.ok(studio.includes('window.GanaCreatorAssets.saveUploadedAnimation'));
   assert.ok(creatorAssets.includes('function validateAnimation(input)'));
