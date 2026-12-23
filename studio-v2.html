@@ -1814,7 +1814,10 @@
           ghost.style.fontWeight = sel.fontWeight || 800;
           ghost.style.fontStyle = sel.italic ? 'italic' : 'normal';
           ghost.style.textTransform = sel.uppercase ? 'uppercase' : 'none';
-          ghost.style.fontSize = Math.round((sel.fontSize || 32) * scaleFactor) + 'px';
+          const exactTemplateScale = window.GanaExactTemplateLibrary?.has?.(sel)
+            ? Math.max(35, Math.min(200, Number(sel.templateScale) || 100)) / 100
+            : 1;
+          ghost.style.fontSize = Math.round((sel.fontSize || 32) * scaleFactor * exactTemplateScale) + 'px';
           ghost.textContent = sel.text || 'Text';
         } else {
           bbox.classList.add('hidden');
@@ -2967,8 +2970,12 @@
         if (!activeExportRecorder || activeExportRecorder.state === 'inactive') return;
         activeExportCancelRequested = true;
         const video = document.getElementById('stageVideo');
-        if (video) video.pause();
+        if (video) {
+          video.pause();
+          video.muted = state.muted;
+        }
         try { activeExportRecorder.stop(); } catch (_) {}
+        try { activeExportRecorder.stream?.getTracks?.().forEach(track => track.stop()); } catch (_) {}
       }
 
       async function exportBurnedInVideo() {
@@ -3114,12 +3121,20 @@
         if (activeExportCancelRequested) {
           activeExportCancelRequested = false;
           if (exportStartButton) exportStartButton.disabled = false;
+          if (cancelButton) cancelButton.classList.add('hidden');
+          if (vid) vid.muted = state.muted;
+          try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
           progressWrap.classList.add('hidden');
+          bar.style.width = '0%';
+          pct.textContent = '0%';
           showToast('Export cancelled. No partial file was downloaded.');
           return;
         }
         if (renderError) {
           if (exportStartButton) exportStartButton.disabled = false;
+          if (cancelButton) cancelButton.classList.add('hidden');
+          if (vid) vid.muted = state.muted;
+          try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
           progressWrap.classList.add('hidden');
           activeExportRecorder = null;
           return;
@@ -3129,6 +3144,7 @@
         proj.updated = nowStamp();
         saveStorage();
         vid.muted = state.muted;
+        try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
         progressWrap.classList.add('hidden');
         if (cancelButton) cancelButton.classList.add('hidden');
         setFlexVisibility('modalExport', false);
