@@ -437,3 +437,49 @@ test('idb-project-store local-only project deletion never calls the cloud API', 
   assert.equal(await idb.getMediaBlobByAssetId('asset-local-1'), null);
 });
 
+
+
+test('Central Drive resumed upload attaches the confirmed asset file ID and flushes the project manifest', async () => {
+  const { CentralDriveSyncClient } = require(path.join(jsDir, 'idb-project-store.js'));
+  const localProject = {
+    id: 'resume-project-1',
+    name: 'Resume Project',
+    assets: { source: { assetId: 'old-asset', fileId: 'old-drive-file' } }
+  };
+  const idb = {
+    async getProject(projectId) {
+      assert.equal(projectId, 'resume-project-1');
+      return localProject;
+    }
+  };
+  const sync = new CentralDriveSyncClient({ idb, getToken: () => 'token', isOnlineFn: () => true });
+  let savedProject = null;
+  let flushedProjectId = null;
+  sync.saveEditLocallyAndQueue = async (project) => {
+    savedProject = JSON.parse(JSON.stringify(project));
+    return { localSaved: true, queued: true };
+  };
+  sync.flushProject = async (projectId) => {
+    flushedProjectId = projectId;
+    return { flushed: true };
+  };
+
+  const result = await sync._persistCompletedAssetMetadata({
+    projectId: 'resume-project-1',
+    assetId: 'new-asset',
+    role: 'source',
+    filename: 'replacement.mp4',
+    totalBytes: 900,
+    expiresAt: '2027-01-01T00:00:00.000Z'
+  }, {
+    file: { id: 'new-drive-file', name: 'replacement.mp4', size: 900 }
+  });
+
+  assert.equal(result.updated, true);
+  assert.equal(savedProject.assets.source.assetId, 'new-asset');
+  assert.equal(savedProject.assets.source.fileId, 'new-drive-file');
+  assert.equal(savedProject.assets.source.status, 'active');
+  assert.equal(savedProject.sourceVideoDriveId, 'new-drive-file');
+  assert.equal(flushedProjectId, 'resume-project-1');
+});
+
