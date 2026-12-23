@@ -82,7 +82,7 @@ function createBackendApp(deps = {}) {
     clientId: config?.ownerDrive?.clientId || '',
     clientSecret: config?.ownerDrive?.clientSecret || '',
     redirectUri: config?.ownerDrive?.redirectUri || 'https://ganacaptionsstudio.onrender.com/auth/google/callback',
-    ownerEmail: config?.ownerDrive?.ownerEmail || 'ganacaptionsstudio@gmail.com',
+    ownerEmail: config?.ownerDrive?.ownerEmail || '',
     adminEmail: config?.ownerAdminEmail || 'ganacaptionsstudio@gmail.com',
     vault: ownerTokenVault,
     fetchImpl: deps.fetchImpl
