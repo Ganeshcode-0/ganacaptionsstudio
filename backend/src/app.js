@@ -38,6 +38,7 @@ const {
 const { ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
 const { writeEnvFileAtomic } = require('./config/env');
 const { extractAudio } = require('./media/ffmpeg-pipeline');
+const { parseWavMetadata } = require('./media/wav-metadata');
 const { handleRazorpayWebhook, runPaymentReconciliation } = require('./billing/webhook-handler');
 const { ByosProviderManager } = require('./storage/byos-provider');
 const { RoughCutStudioService, NleBridgeService } = require('./workflows/workflows');
@@ -484,7 +485,13 @@ function createBackendApp(deps = {}) {
             }
           }
         } else {
-          durationSec = Math.max(0.5, Math.round(((Math.max(0, rawMedia.length - 44)) / 32000) * 100) / 100);
+          try {
+            const wav = parseWavMetadata(rawMedia);
+            if (!wav) throw new ValidationError('Uploaded WAV file is malformed.');
+            durationSec = wav.durationSec;
+          } catch (wavError) {
+            throw new ValidationError(`Unable to determine uploaded WAV duration safely: ${wavError.message}`);
+          }
           mimeType = 'audio/wav';
         }
 
