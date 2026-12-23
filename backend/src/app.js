@@ -269,14 +269,24 @@ function createBackendApp(deps = {}) {
       }
       if (pathname === '/ready' && method === 'GET') {
         const effectiveStorageMode = config?.storageMode || 'local-first';
+        const dbHealth = typeof deps.db?.healthCheck === 'function'
+          ? await deps.db.healthCheck()
+          : { ok: false, code: 'DATABASE_HEALTH_CHECK_UNAVAILABLE' };
         const readyChecks = {
-          authConfigured: Boolean(config?.supabase?.url || config?.supabase?.jwtSecret),
-          databaseConfigured: Boolean(config?.databaseUrl || projectRepo),
+          authConfigured: Boolean(config?.supabase?.url && (config?.supabase?.publishableKey || config?.supabase?.anonKey || config?.supabase?.jwtSecret)),
+          databaseConfigured: Boolean(config?.databaseUrl),
+          databaseReachable: Boolean(dbHealth?.ok),
+          databaseError: dbHealth?.ok ? null : (dbHealth?.code || 'DATABASE_UNAVAILABLE'),
           storageReady: effectiveStorageMode === 'local-first' || Boolean(storage),
           queueReady: Boolean(queue),
           providersReady: Boolean(providerRegistry)
         };
-        const isReady = readyChecks.storageReady && readyChecks.queueReady && readyChecks.providersReady;
+        const isReady = readyChecks.authConfigured &&
+          readyChecks.databaseConfigured &&
+          readyChecks.databaseReachable &&
+          readyChecks.storageReady &&
+          readyChecks.queueReady &&
+          readyChecks.providersReady;
         return sendJson(res, isReady ? 200 : 503, { ok: isReady, checks: readyChecks, requestId });
       }
 

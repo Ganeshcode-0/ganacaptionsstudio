@@ -3,9 +3,13 @@ name: Node.js CI
 on:
   push:
     branches:
+      - deploy/render-docker-repair
+      - 'fix/**'
+      - 'qa/**'
       - feat/gdrive-primary-and-admin-center
   pull_request:
     branches:
+      - deploy/render-docker-repair
       - feat/gdrive-primary-and-admin-center
   workflow_dispatch:
 
