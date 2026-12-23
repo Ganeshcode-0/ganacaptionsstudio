@@ -113,6 +113,7 @@ function createBackendApp(deps = {}) {
     storage,
     providerRegistry
   });
+  const indicShiftService = deps.indicShiftService || null;
   const maxBodyBytes = (config?.maxUploadSizeMb || 200) * 1024 * 1024;
   let shuttingDown = false;
 
@@ -621,6 +622,45 @@ function createBackendApp(deps = {}) {
 
       // Protected Routes Require Valid Authenticated User
       const user = await authMiddleware.authenticateRequest(req);
+
+      // Indic Shift text tokenization is a separate authenticated utility.
+      // It does not invoke speech providers, consume transcription quota, or alter captions.
+      if (pathname === '/api/indic-shift/analyze' && method === 'POST') {
+        if (!indicShiftService) {
+          return sendJson(res, 503, {
+            success: false,
+            error: { code: 'INDIC_SHIFT_UNAVAILABLE', message: 'Indic Shift is not installed in this runtime.' }
+          });
+        }
+        const body = await readJsonBody(req, { maxBytes: 64 * 1024 });
+        try {
+          const result = await indicShiftService.analyze({
+            text: body.text,
+            model: body.model || '262k'
+          });
+          return sendJson(res, 200, { success: true, result });
+        } catch (error) {
+          if (error.code === 'INVALID_INPUT' || error.code === 'INDIC_SHIFT_INVALID_REQUEST') {
+            return sendJson(res, 400, {
+              success: false,
+              error: { code: error.code, message: error.message }
+            });
+          }
+          if (error.code === 'INDIC_SHIFT_BUSY') {
+            return sendJson(res, 429, {
+              success: false,
+              error: { code: error.code, message: error.message }
+            });
+          }
+          if (error.code === 'INDIC_SHIFT_TIMEOUT' || error.code === 'INDIC_SHIFT_UNAVAILABLE') {
+            return sendJson(res, error.code === 'INDIC_SHIFT_TIMEOUT' ? 504 : 503, {
+              success: false,
+              error: { code: error.code, message: error.message }
+            });
+          }
+          throw error;
+        }
+      }
 
       // Projects CRUD
       if (pathname === '/api/projects' && method === 'GET') {
