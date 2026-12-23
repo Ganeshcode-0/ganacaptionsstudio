@@ -2744,7 +2744,57 @@
         const p = Math.min(1, elapsed / dur);
         let alpha = 1, dx = 0, dy = 0, scale = 1, rot = 0, blur = 0, wipeRatio = 1;
 
-        if (p < 1) {
+        // Uploaded Creator animations use the same keyframes for preview and
+        // canvas export. Parse the supported transform/filter subset instead
+        // of silently dropping custom motion during MediaRecorder rendering.
+        const customAnimation = c.customAnimationData;
+        const customDuration = Math.max(0.08, Number(customAnimation?.durationMs || 500) / 1000);
+        const customMode = customAnimation && c.animOut === 'custom' && remaining <= customDuration
+          ? 'out'
+          : (customAnimation && c.animIn === 'custom' ? 'in' : null);
+        if (customMode) {
+          const customFrames = Array.isArray(customAnimation.keyframes) ? customAnimation.keyframes : [];
+          const progress = customMode === 'out'
+            ? Math.max(0, Math.min(1, 1 - remaining / customDuration))
+            : Math.max(0, Math.min(1, elapsed / customDuration));
+          if (customFrames.length) {
+            let left = customFrames[0], right = customFrames[customFrames.length - 1];
+            for (let i = 0; i < customFrames.length - 1; i++) {
+              if (progress >= Number(customFrames[i].offset || 0) && progress <= Number(customFrames[i + 1].offset ?? 1)) {
+                left = customFrames[i];
+                right = customFrames[i + 1];
+                break;
+              }
+            }
+            const leftOffset = Number(left.offset || 0);
+            const rightOffset = Number(right.offset ?? 1);
+            const blend = rightOffset > leftOffset
+              ? Math.max(0, Math.min(1, (progress - leftOffset) / (rightOffset - leftOffset)))
+              : 0;
+            const mix = (a, b, fallback) => {
+              const av = Number(a), bv = Number(b);
+              if (Number.isFinite(av) && Number.isFinite(bv)) return av + (bv - av) * blend;
+              if (Number.isFinite(bv)) return bv;
+              if (Number.isFinite(av)) return av;
+              return fallback;
+            };
+            alpha = mix(left.opacity, right.opacity, 1);
+            const transform = blend < 0.5 ? String(left.transform || '') : String(right.transform || '');
+            const translate3d = transform.match(/translate3d\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px/i);
+            const translateX = transform.match(/translateX\(\s*(-?[\d.]+)px\s*\)/i);
+            const translateY = transform.match(/translateY\(\s*(-?[\d.]+)px\s*\)/i);
+            const translate2d = transform.match(/translate\(\s*(-?[\d.]+)px(?:\s*,\s*(-?[\d.]+)px)?/i);
+            dx = translate3d ? Number(translate3d[1]) : (translateX ? Number(translateX[1]) : (translate2d ? Number(translate2d[1]) : 0));
+            dy = translate3d ? Number(translate3d[2]) : (translateY ? Number(translateY[1]) : (translate2d ? Number(translate2d[2] || 0) : 0));
+            const scaleMatch = transform.match(/scale\(\s*(-?[\d.]+)/i);
+            if (scaleMatch) scale = Math.max(0.05, Number(scaleMatch[1]));
+            const rotateMatch = transform.match(/rotate\(\s*(-?[\d.]+)deg\s*\)/i);
+            if (rotateMatch) rot = Number(rotateMatch[1]) * Math.PI / 180;
+            const filter = blend < 0.5 ? String(left.filter || '') : String(right.filter || '');
+            const blurMatch = filter.match(/blur\(\s*([\d.]+)px\s*\)/i);
+            if (blurMatch) blur = Math.max(0, Number(blurMatch[1]));
+          }
+        } else if (p < 1) {
           if (c.animIn && c.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === c.animIn)) {
             const animObj = window.GanaAnimationEngine.getById(c.animIn);
             const f = window.GanaAnimationEngine.evaluateFrame(c.animIn, p, animObj.props);
