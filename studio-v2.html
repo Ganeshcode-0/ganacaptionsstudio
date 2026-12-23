@@ -31,6 +31,8 @@
       --border-subtle: rgba(255, 255, 255, 0.08);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    /* Keep hidden views/modals hidden even when a flex layout utility is also present. */
+    .hidden { display: none !important; }
     html, body {
       margin: 0;
       padding: 0;
@@ -1169,13 +1171,23 @@
       }
 
       // ==================== VIEW SWITCHING ====================
+      // Keep visibility and flex layout in sync so a hidden panel never retains
+      // the .flex display utility.
+      function setFlexVisibility(id, visible) {
+        const element = document.getElementById(id);
+        if (!element) return;
+        element.classList.toggle('hidden', !visible);
+        element.classList.toggle('flex', visible);
+      }
+
       function showHomeView() {
         stopPlayback();
         saveStorage();
         state.view = 'home';
-        document.getElementById('editorView').classList.add('hidden');
-        document.getElementById('editorView').classList.remove('flex');
-        document.getElementById('homeView').classList.remove('hidden');
+        setFlexVisibility('editorView', false);
+        setFlexVisibility('homeView', true);
+        setFlexVisibility('modalExport', false);
+        setFlexVisibility('modalSaveTemplate', false);
         renderDraftsGrid();
       }
 
@@ -1193,10 +1205,10 @@
 
         document.getElementById('editorProjectTitle').value = proj.name;
         document.getElementById('aspectSelect').value = state.aspect;
-        document.getElementById('homeView').classList.add('hidden');
-        document.getElementById('modalExport')?.classList.add('hidden');
-        document.getElementById('editorView').classList.remove('hidden');
-        document.getElementById('editorView').classList.add('flex');
+        setFlexVisibility('homeView', false);
+        setFlexVisibility('modalExport', false);
+        setFlexVisibility('modalSaveTemplate', false);
+        setFlexVisibility('editorView', true);
 
         const vid = document.getElementById('stageVideo');
         const activeUrl = sessionVideoUrls.get(proj.id);
@@ -2616,7 +2628,7 @@
             `).join('');
           box.querySelectorAll('[data-jump-issue]').forEach(b => {
             b.addEventListener('click', () => {
-              document.getElementById('modalExport').classList.add('hidden');
+              setFlexVisibility('modalExport', false);
               state.currentTime = Number(b.getAttribute('data-jump-t')) || 0;
               selectCaption(b.getAttribute('data-jump-issue'), true);
             });
@@ -2752,7 +2764,7 @@
         saveStorage();
         vid.muted = state.muted;
         progressWrap.classList.add('hidden');
-        document.getElementById('modalExport').classList.add('hidden');
+        setFlexVisibility('modalExport', false);
         showToast('Exported captioned video (.WebM)');
       }
 
@@ -2997,9 +3009,9 @@
       document.getElementById('btnSaveCustomTemplate').addEventListener('click', () => {
         if (!getSelectedCaption()) { showToast('Select a styled caption first'); return; }
         document.getElementById('customTplNameInput').value = '';
-        document.getElementById('modalSaveTemplate').classList.remove('hidden');
+        setFlexVisibility('modalSaveTemplate', true);
       });
-      document.getElementById('closeSaveTplModal').addEventListener('click', () => document.getElementById('modalSaveTemplate').classList.add('hidden'));
+      document.getElementById('closeSaveTplModal').addEventListener('click', () => setFlexVisibility('modalSaveTemplate', false));
       document.getElementById('btnConfirmSaveTpl').addEventListener('click', () => {
         const c = getSelectedCaption();
         if (!c) return;
@@ -3018,7 +3030,7 @@
           }))
         });
         saveStorage();
-        document.getElementById('modalSaveTemplate').classList.add('hidden');
+        setFlexVisibility('modalSaveTemplate', false);
         state.activeTplCat = 'custom';
         document.querySelectorAll('.tcat-btn').forEach(b => {
           const active = b.getAttribute('data-tcat') === 'custom';
@@ -3323,10 +3335,16 @@
         const qEl = document.getElementById('expQualityLabel');
         if (qEl) qEl.textContent = qText;
         runExportQualityCheck();
-        document.getElementById('modalExport').classList.remove('hidden');
+        setFlexVisibility('modalExport', true);
       });
       document.getElementById('exportRenderMode')?.addEventListener('change', runExportQualityCheck);
-      document.getElementById('closeExportModal').addEventListener('click', () => document.getElementById('modalExport').classList.add('hidden'));
+      document.getElementById('closeExportModal').addEventListener('click', () => setFlexVisibility('modalExport', false));
+      document.getElementById('modalExport').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) setFlexVisibility('modalExport', false);
+      });
+      document.getElementById('modalSaveTemplate').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) setFlexVisibility('modalSaveTemplate', false);
+      });
       document.getElementById('btnExportVideo').addEventListener('click', exportBurnedInVideo);
 
       function downloadText(filename, content, mime) {
@@ -3485,6 +3503,20 @@ app.endUndoGroup();`;
 
       // Keyboard shortcuts (Space play/pause)
       window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          const exportModal = document.getElementById('modalExport');
+          const saveTemplateModal = document.getElementById('modalSaveTemplate');
+          if (exportModal && !exportModal.classList.contains('hidden')) {
+            setFlexVisibility('modalExport', false);
+            e.preventDefault();
+            return;
+          }
+          if (saveTemplateModal && !saveTemplateModal.classList.contains('hidden')) {
+            setFlexVisibility('modalSaveTemplate', false);
+            e.preventDefault();
+            return;
+          }
+        }
         if (state.view !== 'editor') return;
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
         if (e.code === 'Space') { e.preventDefault(); state.playing ? stopPlayback() : startPlayback(); }
