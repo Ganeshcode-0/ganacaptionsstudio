@@ -25,7 +25,16 @@ class BackgroundWorker {
     // Recover expired PostgreSQL leases before claiming new work. The UPDATE
     // is atomic, so multiple workers can safely run this on every poll.
     if (typeof this.queue.reclaimExpiredLeases === 'function') {
-      await Promise.resolve(this.queue.reclaimExpiredLeases());
+      const reclaimed = await Promise.resolve(this.queue.reclaimExpiredLeases());
+      for (const expiredJob of (Array.isArray(reclaimed) ? reclaimed : [])) {
+        if (expiredJob?.status === 'failed' && typeof this.handlers.onTerminalFailure === 'function') {
+          try {
+            await this.handlers.onTerminalFailure(expiredJob);
+          } catch (err) {
+            this.logger?.error?.('[GanaWorker] Terminal lease-failure quota refund failed:', err?.message || err);
+          }
+        }
+      }
     }
     const job = await Promise.resolve(this.queue.claimNextJob(this.workerId, this.leaseDurationMs));
     if (!job) return false;
