@@ -64,6 +64,13 @@ test('keeps SSL verification enabled when no root CA has been supplied', () => {
   assert.equal(Object.prototype.hasOwnProperty.call(ssl, 'ca'), false);
 });
 
+test('requires the Supabase root CA when Session Pooler mode is enabled', () => {
+  assert.throws(
+    () => resolveSslOptions({ ssl: true, sslRejectUnauthorized: true, requireCa: true }),
+    /configure DATABASE_SSL_CA or DATABASE_SSL_CA_PATH/
+  );
+});
+
 test('builds safe pg options using the pooler hostname and SSL CA', () => {
   const ca = '-----BEGIN CERTIFICATE-----\nZmFrZQ==\n-----END CERTIFICATE-----';
   const options = resolvePgPoolOptions({
