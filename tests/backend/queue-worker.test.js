@@ -52,6 +52,11 @@ test('PostgresJobQueue uses FOR UPDATE SKIP LOCKED and state machine blocks ille
   });
   await pgQueue.claimNextJob('worker-1', 60_000);
   assert.ok(calls[0].sql.includes('FOR UPDATE SKIP LOCKED'));
+  assert.throws(
+    () => new PostgresJobQueue({ async query() { return { rows: [] }; } }, 'export_jobs'),
+    /schema-specific queue adapter/
+  );
+  assert.throws(() => new PostgresJobQueue(null), /requires a database client/);
 });
 
 test('Worker refunds transcription usage only after terminal failure, preserving charges through retries', async () => {
