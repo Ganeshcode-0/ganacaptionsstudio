@@ -199,6 +199,11 @@ class PostgresJobQueue {
     return mapJobRow(res.rows[0], this.table);
   }
 
+  async getJobStatus(jobId) {
+    const res = await this.db.query(`SELECT status FROM ${this.table} WHERE id = $1`, [jobId]);
+    return res.rows[0]?.status || null;
+  }
+
   async getOwnedJob(userId, jobId) {
     const res = await this.db.query(
       `SELECT * FROM ${this.table} WHERE id = $1`,
@@ -348,6 +353,10 @@ class InMemoryJobQueue {
       }
     }
     return reclaimed;
+  }
+
+  getJobStatus(jobId) {
+    return this.jobs.get(jobId)?.status || null;
   }
 
   getOwnedJob(userId, jobId) {
