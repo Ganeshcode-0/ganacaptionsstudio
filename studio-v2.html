@@ -1023,6 +1023,10 @@
         activePaletteFamily: 'Champagne & Metallic',
         activeTplCat: 'all',
         templateSearchQuery: '',
+        fontSearchQuery: '',
+        wordsPerCue: 3,
+        customFonts: [],
+        customAnimations: [],
         selectedId: null,
         undoStack: [],
         redoStack: [],
@@ -1030,6 +1034,33 @@
         projects: [],
         activeProjectId: null
       };
+
+      async function requireCreatorPlan() {
+        const token = window.ganaAuth?.getAccessToken?.();
+        if (!token) throw new Error('Sign in before uploading Creator assets.');
+        const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\\/+$/, '');
+        const response = await fetch(`${apiBase}/api/billing/usage`, { headers: { Authorization: `Bearer ${token}` } });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload?.error?.message || 'Could not verify your subscription.');
+        const entitlements = payload.entitlements || {};
+        const plan = String(entitlements.planCode || entitlements.plan || '').toLowerCase();
+        const allowed = ['pro', 'creator', 'owner_admin'].includes(plan) || entitlements.isOwnerAdmin === true;
+        if (!allowed) throw new Error('Custom font and animation uploads are available on Creator and Pro plans.');
+        return entitlements;
+      }
+
+      async function restoreCreatorAssets() {
+        if (!window.GanaCreatorAssets) return;
+        try {
+          const restored = await window.GanaCreatorAssets.restoreAssets();
+          state.customFonts = restored.fonts || [];
+          state.customAnimations = restored.animations || [];
+          if (getSelectedCaption()) syncStyleControls();
+          renderAnimationCards();
+        } catch (err) {
+          console.warn('Creator assets could not be restored:', err);
+        }
+      }
 
       function loadStorage() {
         try {
@@ -1716,7 +1747,15 @@
           el.textContent = c.text;
           el.style.cssText = buildCaptionStyleString(c, replayAnim);
           layer.appendChild(el);
-          if (replayAnim && c.animIn && c.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === c.animIn)) {
+          if (replayAnim && c.customAnimationData && c.animIn === 'custom') {
+            try {
+              el.animate(c.customAnimationData.keyframes, {
+                duration: Math.max(80, Number(c.customAnimationData.durationMs) || 500),
+                easing: c.customAnimationData.easing || 'ease-out',
+                fill: 'both'
+              });
+            } catch (_) {}
+          } else if (replayAnim && c.animIn && c.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === c.animIn)) {
             const animObj = window.GanaAnimationEngine.getById(c.animIn);
             const durMs = Math.max(120, Math.round((c.animDur || (animObj.props.durationMs / 1000) || 0.35) * 1000));
             const steps = [0, 0.25, 0.5, 0.75, 1];
@@ -1963,6 +2002,107 @@
         });
       }
 
+      function unlockSelectedCaptionStyle(caption) {
+        if (!caption) return;
+        if (window.GanaExactTemplateLibrary?.has?.(caption)) {
+          delete caption.tplId;
+          delete caption.templateId;
+          delete caption.exactTemplateLines;
+          delete caption.templateLines;
+          caption.templateScale = 100;
+        }
+        caption.customAnimationId = null;
+        caption.customAnimationData = null;
+      }
+
+      function captionWordRecords(caption) {
+        const supplied = Array.isArray(caption?.words) ? caption.words : [];
+        if (supplied.length) {
+          return supplied.map((word, i) => ({
+            text: String(word.word || word.text || '').trim(),
+            start: Number(word.start),
+            end: Number(word.end),
+            timing_source: word.timing_source || (word.start !== undefined ? 'asr_word' : 'estimated')
+          })).filter(x => x.text && Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start);
+        }
+        const tokens = String(caption?.text || '').trim().split(/\\s+/).filter(Boolean);
+        if (!tokens.length) return [];
+        const start = Number(caption.start) || 0;
+        const end = Math.max(start + 0.12, Number(caption.end) || start + tokens.length * 0.3);
+        const total = tokens.reduce((sum, token) => sum + Math.max(1, token.length), 0);
+        let cursor = start;
+        return tokens.map((token, index) => {
+          const share = (Math.max(1, token.length) / total) * (end - start);
+          const wordStart = cursor;
+          const wordEnd = index === tokens.length - 1 ? end : Math.max(wordStart + 0.025, cursor + share);
+          cursor = wordEnd;
+          return { text: token, start: wordStart, end: wordEnd, timing_source: 'estimated' };
+        });
+      }
+
+      function splitCaptionToWordCues(caption, wordsPerCue = state.wordsPerCue || 3, stylePatch = null) {
+        const records = captionWordRecords(caption);
+        if (!records.length) return [];
+        const count = Math.max(1, Math.min(4, Number(wordsPerCue) || 3));
+        const out = [];
+        for (let i = 0; i < records.length; i += count) {
+          const chunk = records.slice(i, i + count);
+          const start = Number(chunk[0].start);
+          const end = Math.max(start + 0.04, Number(chunk[chunk.length - 1].end));
+          const text = chunk.map(w => w.text).join(' ').trim();
+          const next = {
+            ...JSON.parse(JSON.stringify(caption)),
+            id: i === 0 ? caption.id : `${caption.id}_seg_${i / count}_${Date.now().toString(36)}`,
+            start: +start.toFixed(3),
+            end: +end.toFixed(3),
+            text,
+            words: chunk.map(w => ({ word: w.text, text: w.text, start: w.start, end: w.end, timing_source: w.timing_source })),
+            _origText: caption._origText || caption.text
+          };
+          if (stylePatch) Object.assign(next, JSON.parse(JSON.stringify(stylePatch)));
+          out.push(next);
+        }
+        return out;
+      }
+
+      function templatePreviewWordCount(card) {
+        const exact = window.GanaExactTemplateLibrary?.getById?.(card?.id);
+        const lines = exact ? [exact.l1, exact.l2, exact.l3] : [card?.l1, card?.l2, card?.l3];
+        const lineWords = lines.filter(Boolean).join(' ').trim().split(/\\s+/).filter(Boolean).length;
+        if (lineWords) return Math.max(1, Math.min(4, lineWords));
+        const plain = String(card?.preview || card?.name || card?.previewHtml || '')
+          .replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/gi, ' ').trim();
+        const found = plain.split(/\\s+/).filter(Boolean).length;
+        return Math.max(1, Math.min(4, found || 3));
+      }
+
+      function applyTemplateAcrossProject(card) {
+        const proj = getActiveProject();
+        if (!proj || !card) return 0;
+        const targetWords = templatePreviewWordCount(card);
+        const exact = Boolean(window.GanaExactTemplateLibrary?.getById?.(card.id));
+        const stylePatch = exact ? null : (card.style || {});
+        const rebuilt = [];
+        (proj.captions || []).forEach(caption => {
+          const split = splitCaptionToWordCues(caption, targetWords, stylePatch);
+          split.forEach(cue => {
+            if (exact) {
+              cue.tplId = card.id;
+              cue.templateId = card.id;
+              cue.templateScale = Number(cue.templateScale) || 100;
+              delete cue.templateLines;
+              delete cue.exactTemplateLines;
+            } else {
+              cue.tplId = card.id;
+              delete cue.templateId;
+            }
+            rebuilt.push(cue);
+          });
+        });
+        if (rebuilt.length) proj.captions = rebuilt.sort((a, b) => a.start - b.start);
+        return rebuilt.length;
+      }
+
       function getAllBuiltInTemplates() {
         const exactList = window.GanaExactTemplateLibrary ? window.GanaExactTemplateLibrary.getAll() : EXACT_MATCH_CARDS;
         const proList = Array.isArray(window.GANA_PRO_TEMPLATES) ? window.GANA_PRO_TEMPLATES : [];
@@ -2026,29 +2166,14 @@
             const cardId = btn.getAttribute('data-apply-tpl');
             const all = [...builtIn, ...state.customTemplates];
             const card = all.find(x => x.id === cardId);
-            const selectedCaption = getSelectedCaption();
-            if (!selectedCaption) { showToast('Add or select a caption first'); return; }
+            if (!getSelectedCaption()) { showToast('Add or select a caption first'); return; }
             if (!card) return;
 
             pushUndo();
-            if (exactLibrary && exactLibrary.getById(card.id)) {
-              selectedCaption.tplId = card.id;
-              selectedCaption.templateId = card.id;
-              selectedCaption.templateScale = selectedCaption.templateScale || 100;
-              delete selectedCaption.templateLines;
-              delete selectedCaption.exactTemplateLines;
-            } else {
-              Object.assign(selectedCaption, JSON.parse(JSON.stringify(card.style || {})), { tplId: card.id });
-              delete selectedCaption.templateId;
-              delete selectedCaption.exactTemplateLines;
-            }
-
-            renderStageCaptions(true);
-            renderTimeline();
-            renderTemplateCards();
-            syncStyleControls();
+            const count = applyTemplateAcrossProject(card);
+            renderAll();
             saveStorage();
-            showToast('Applied "' + card.name + '"');
+            showToast(`Applied "${card.name}" · ${templatePreviewWordCount(card)} words per cue · ${count} cues`);
           });
         });
       }
@@ -2115,6 +2240,8 @@
         document.getElementById('rngBgRadius').value = c.bgRadius || 8;
         document.getElementById('lblBgRadius').textContent = (c.bgRadius || 8) + 'px';
 
+        const fontSearch = document.getElementById('fontSearchInput');
+        if (fontSearch && document.activeElement !== fontSearch) fontSearch.value = state.fontSearchQuery || '';
         const fontCatBar = document.getElementById('fontCatBar');
         const fontGrid = document.getElementById('fontGridList');
         if (window.GanaFontLibrary && fontCatBar && fontGrid) {
@@ -2125,9 +2252,15 @@
           fontCatBar.querySelectorAll('[data-fcat]').forEach(btn => {
             btn.addEventListener('click', () => { state.activeFontCat = btn.getAttribute('data-fcat'); syncStyleControls(); });
           });
-          const fList = window.GanaFontLibrary.getByCategory(state.activeFontCat);
+          const query = String(state.fontSearchQuery || '').trim().toLowerCase();
+          const builtInFonts = window.GanaFontLibrary.getByCategory(state.activeFontCat);
+          const customFonts = state.customFonts || [];
+          const fList = [
+            ...builtInFonts.map(f => ({ ...f, custom: false })),
+            ...customFonts.map(f => ({ name: f.name, desc: 'Uploaded font · Creator', custom: true, css: f.css, id: f.id }))
+          ].filter(f => !query || f.name.toLowerCase().includes(query));
           fontGrid.innerHTML = fList.map(f => {
-            const css = window.GanaFontLibrary.getFontStack(f.name);
+            const css = f.custom ? f.css : window.GanaFontLibrary.getFontStack(f.name);
             const active = (c.fontFamily || '').toLowerCase().includes(f.name.toLowerCase());
             return `
               <button type="button" data-font="${escapeHtml(css)}" data-fname="${escapeHtml(f.name)}" class="p-2 rounded-xl border text-left transition ${active ? 'bg-[#FF9F1C]/15 border-[#FF9F1C] text-white' : 'bg-[#0B0E16] border-white/10 text-slate-300 hover:border-white/25'}">
@@ -2139,8 +2272,10 @@
           fontGrid.querySelectorAll('[data-font]').forEach(btn => {
             btn.addEventListener('click', () => {
               const fname = btn.getAttribute('data-fname');
-              if (window.GanaFontLibrary) window.GanaFontLibrary.loadFont(fname);
+              const fontAsset = (state.customFonts || []).find(x => x.name === fname);
+              if (!fontAsset && window.GanaFontLibrary) window.GanaFontLibrary.loadFont(fname);
               pushUndo();
+              unlockSelectedCaptionStyle(c);
               c.fontFamily = btn.getAttribute('data-font');
               renderStageCaptions(false);
               syncStyleControls();
@@ -2178,8 +2313,16 @@
           const engineAnims = window.GanaAnimationEngine.getByCategory(state.activeAnimCat).map(a => ({
             id: a.id,
             name: a.name,
-            badge: (a.props?.durationMs || 360) + 'ms',
-            durSec: +(Math.max(0.12, (a.props?.durationMs || 360) / 1000)).toFixed(2)
+            badge: '',
+            durSec: +(Math.max(0.12, (a.props?.durationMs || 360) / 1000)).toFixed(2),
+            previewFrames: [0, 0.25, 0.5, 0.75, 1].map(p => {
+              const frame = window.GanaAnimationEngine.evaluateFrame(a.id, p, a.props);
+              return {
+                opacity: frame.opacity,
+                transform: `translate3d(${frame.tx}px,${frame.ty}px,0) scale(${frame.scale}) rotate(${frame.rotateDeg}deg)`,
+                filter: frame.blurPx > 0.1 ? `blur(${frame.blurPx}px)` : 'none'
+              };
+            })
           }));
           items = [{ id: 'none', name: 'None', badge: '—' }, ...engineAnims];
         } else if (catBar) {
@@ -2188,26 +2331,64 @@
 
         const currentVal = mode === 'in' ? c?.animIn : (mode === 'out' ? c?.animOut : c?.animLoop);
         const grid = document.getElementById('animCardGrid');
-        grid.innerHTML = items.map(item => {
-          const active = currentVal === item.id;
+        const customItems = mode === 'in' || mode === 'out'
+          ? (state.customAnimations || []).map(a => ({ id: `custom:${a.id}`, name: a.name, durSec: a.durationMs / 1000, customAnimation: a }))
+          : [];
+        const allItems = [...items, ...customItems];
+        grid.innerHTML = allItems.map(item => {
+          const active = item.id.startsWith('custom:')
+            ? c?.customAnimationId === item.id.slice(7)
+            : currentVal === item.id;
           return `
-            <button type="button" data-pick-anim="${item.id}" data-dur="${item.durSec || ''}" class="p-2 rounded-xl border flex flex-col items-center gap-1 transition ${active ? 'bg-[#FF9F1C]/20 border-[#FF9F1C] text-white' : 'bg-[#0B0E16] border-white/10 text-slate-300 hover:border-white/25'}">
-              <span class="text-[10px] font-bold text-[#FF9F1C]">${escapeHtml(item.badge)}</span>
+            <button type="button" data-pick-anim="${escapeHtml(item.id)}" data-dur="${item.durSec || ''}" class="p-2 rounded-xl border flex flex-col items-center gap-1 transition ${active ? 'bg-[#FF9F1C]/20 border-[#FF9F1C] text-white' : 'bg-[#0B0E16] border-white/10 text-slate-300 hover:border-white/25'}">
+              <div class="w-full aspect-[4/3] rounded-lg bg-[#141824] border border-white/10 flex items-center justify-center overflow-hidden">
+                <span class="animation-preview-text text-[11px] font-black text-white">Gana Studio</span>
+              </div>
               <span class="text-[10px] font-medium text-center leading-tight">${escapeHtml(item.name)}</span>
             </button>
           `;
         }).join('');
+        grid.querySelectorAll('[data-pick-anim]').forEach(btn => {
+          const id = btn.getAttribute('data-pick-anim');
+          const item = allItems.find(x => x.id === id);
+          const preview = btn.querySelector('.animation-preview-text');
+          if (preview && item) {
+            const frames = item.customAnimation?.keyframes || item.previewFrames || [
+              { opacity: 0.25, transform: 'scale(.82)' },
+              { opacity: 1, transform: 'scale(1)' }
+            ];
+            try {
+              preview.animate(frames, {
+                duration: Math.max(180, (item.durSec || 0.55) * 1000),
+                easing: item.customAnimation?.easing || 'ease-out',
+                iterations: Infinity,
+                direction: 'alternate'
+              });
+            } catch (_) {}
+          }
+        });
         grid.querySelectorAll('[data-pick-anim]').forEach(btn => {
           btn.addEventListener('click', () => {
             if (!c) { showToast('Select a caption first'); return; }
             pushUndo();
             const val = btn.getAttribute('data-pick-anim');
             const dSec = Number(btn.getAttribute('data-dur'));
-            if (mode === 'in') {
-              c.animIn = val;
-              if (dSec > 0) c.animDur = dSec;
-            } else if (mode === 'out') c.animOut = val;
-            else c.animLoop = val;
+            const chosen = allItems.find(x => x.id === val);
+            unlockSelectedCaptionStyle(c);
+            if (val.startsWith('custom:') && chosen?.customAnimation) {
+              c.customAnimationId = val.slice(7);
+              c.customAnimationData = JSON.parse(JSON.stringify(chosen.customAnimation));
+              if (mode === 'out') c.animOut = 'custom';
+              else c.animIn = 'custom';
+            } else {
+              c.customAnimationId = null;
+              c.customAnimationData = null;
+              if (mode === 'in') {
+                c.animIn = val;
+                if (dSec > 0) c.animDur = dSec;
+              } else if (mode === 'out') c.animOut = val;
+              else c.animLoop = val;
+            }
             renderAnimationCards();
             renderStageCaptions(true);
           });
@@ -3445,6 +3626,47 @@
         if (e.target === e.currentTarget) setFlexVisibility('modalSaveTemplate', false);
       });
       document.getElementById('btnExportVideo').addEventListener('click', exportBurnedInVideo);
+
+      document.getElementById('fontSearchInput')?.addEventListener('input', (e) => {
+        state.fontSearchQuery = e.target.value || '';
+        syncStyleControls();
+      });
+      document.getElementById('btnUploadCreatorFont')?.addEventListener('click', () => document.getElementById('creatorFontFileInput')?.click());
+      document.getElementById('creatorFontFileInput')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file || !window.GanaCreatorAssets) return;
+        const notice = document.getElementById('creatorFontNotice');
+        try {
+          await requireCreatorPlan();
+          const font = await window.GanaCreatorAssets.saveUploadedFont(file);
+          state.customFonts = [...(state.customFonts || []).filter(x => x.id !== font.id), font];
+          if (notice) { notice.textContent = `Loaded ${font.family}`; notice.classList.remove('hidden'); }
+          setStyleSubTab('font');
+          syncStyleControls();
+        } catch (err) {
+          if (notice) { notice.textContent = err.message || 'Font upload failed.'; notice.classList.remove('hidden'); }
+          else showToast(err.message || 'Font upload failed.');
+        }
+      });
+      document.getElementById('btnUploadCreatorAnimation')?.addEventListener('click', () => document.getElementById('creatorAnimationFileInput')?.click());
+      document.getElementById('creatorAnimationFileInput')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file || !window.GanaCreatorAssets) return;
+        const notice = document.getElementById('creatorAnimationNotice');
+        try {
+          await requireCreatorPlan();
+          const animation = await window.GanaCreatorAssets.saveUploadedAnimation(file);
+          state.customAnimations = [...(state.customAnimations || []).filter(x => x.id !== animation.id), animation];
+          if (notice) { notice.textContent = `Loaded animation: ${animation.name}`; notice.classList.remove('hidden'); }
+          setInspectorTab('animation', true);
+          renderAnimationCards();
+        } catch (err) {
+          if (notice) { notice.textContent = err.message || 'Animation upload failed.'; notice.classList.remove('hidden'); }
+          else showToast(err.message || 'Animation upload failed.');
+        }
+      });
 
       function downloadText(filename, content, mime) {
         const blob = new Blob([content], { type: mime });
