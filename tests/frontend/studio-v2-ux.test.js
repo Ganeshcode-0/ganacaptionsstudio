@@ -35,6 +35,7 @@ test('Timeline has vertically scrollable rows and a working add text layer contr
 test('Language and cue density are inside Caption tools, not the editor header', () => {
   const captionsPanel = studio.slice(studio.indexOf('id="tabCaptions"'), studio.indexOf('id="tabTemplates"'));
   assert.equal(studio.includes('data-lang='), false);
+  assert.equal(studio.includes('.lang-btn'), false);
   assert.ok(captionsPanel.includes('id="captionScriptMode"'));
   assert.ok(captionsPanel.includes('id="captionWordsPerCue"'));
 });
@@ -178,6 +179,8 @@ test('Public Studio does not render storage-provider controls; legal terms still
   assert.equal(studio.includes('id="btnRefreshDriveProjects"'), false);
   assert.equal(studio.includes('id="driveSyncStatusBadge"'), false);
   assert.equal(studio.includes('Sync from Drive'), false);
+  assert.equal(studio.includes('Google Drive'), false);
+  assert.equal(studio.includes('>Drive</span>'), false);
   assert.ok(cloudUi.includes('Gana Captions Studio'));
   assert.ok(cloudUi.includes('drive.file'));
 });
