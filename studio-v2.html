@@ -11,6 +11,7 @@
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/idb-project-store.js"></script>
+  <script src="js/indic-shift-tool.js" defer></script>
   <script src="js/transliteration.js"></script>
   <script src="js/animation-engine.js"></script>
   <script src="js/font-library.js"></script>
@@ -374,6 +375,15 @@
         <span class="text-[11px] text-white/75">Tap to select a video or drag &amp; drop MP4 / MOV here</span>
       </button>
       <input id="homeVideoInput" type="file" accept="video/*" class="hidden" />
+
+      <!-- Independent Indic Shift multilingual text analysis utility -->
+      <button id="btnOpenIndicShift" type="button" class="mt-3 w-full rounded-xl border border-[#00E5B8]/25 bg-[#0D1719] hover:bg-[#102124] px-4 py-3 flex items-center justify-between gap-3 text-left transition">
+        <span class="min-w-0">
+          <span class="block text-sm font-bold text-white">Indic Shift Text Lab</span>
+          <span class="block mt-1 text-[11px] leading-5 text-slate-400">Inspect Telugu, Tenglish and other Indic text with 131K / 262K tokenizers.</span>
+        </span>
+        <span class="shrink-0 rounded-lg bg-[#00E5B8]/15 px-3 py-1.5 text-[11px] font-bold text-[#00E5B8]">Open tool →</span>
+      </button>
 
       <!-- Projects Header -->
       <div class="mt-7 mb-3 flex items-end justify-between gap-2">
@@ -859,6 +869,88 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Indic Shift Text Lab -->
+  <div id="modalIndicShift" style="z-index:9100" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <section role="dialog" aria-modal="true" aria-labelledby="indicShiftTitle" class="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl bg-[#11141D] border border-[#00E5B8]/20 shadow-2xl p-4 sm:p-6 space-y-4">
+      <header class="flex items-start justify-between gap-3">
+        <div>
+          <div class="text-[10px] uppercase tracking-[0.18em] font-bold text-[#00E5B8]">Multilingual text utility</div>
+          <h2 id="indicShiftTitle" class="mt-1 text-lg sm:text-xl font-extrabold text-white">Indic Shift Text Lab</h2>
+          <p class="mt-1 text-xs leading-5 text-slate-400">Compare how Indic Shift tokenizes text and verify exact reconstruction.</p>
+        </div>
+        <button id="btnCloseIndicShift" type="button" aria-label="Close Indic Shift Text Lab" class="w-8 h-8 shrink-0 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300">✕</button>
+      </header>
+
+      <div class="rounded-xl border border-white/10 bg-[#0B0E16] p-3">
+        <label for="indicShiftText" class="block text-xs font-semibold text-slate-200 mb-2">Text to analyze</label>
+        <textarea id="indicShiftText" maxlength="48000" rows="6" class="w-full resize-y rounded-lg border border-white/10 bg-[#11141D] p-3 text-sm leading-6 text-white placeholder-slate-500 outline-none focus:border-[#00E5B8]/60" placeholder="మన వీడియో చాలా బాగుంది&#10;mana video chaala baagundi&#10;नमस्ते दुनिया&#10;Hello world"></textarea>
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <span id="indicShiftInputCount" class="text-[10px] text-slate-500">0 / 12,000 characters</span>
+          <span class="text-[10px] text-slate-500">Maximum 12,000 characters · not saved to your project</span>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+        <div class="flex-1">
+          <label for="indicShiftModel" class="block text-[11px] font-semibold text-slate-400 mb-1.5">Tokenizer vocabulary</label>
+          <select id="indicShiftModel" class="w-full rounded-lg border border-white/10 bg-[#0B0E16] px-3 py-2.5 text-xs text-white outline-none focus:border-[#00E5B8]/60">
+            <option value="262k">Indic Shift 262K · 262,144 IDs</option>
+            <option value="131k">Indic Shift 131K · 131,072 IDs</option>
+          </select>
+        </div>
+        <button id="btnAnalyzeIndicShift" type="button" disabled class="rounded-lg bg-[#00E5B8] px-5 py-2.5 text-xs font-extrabold text-[#07090F] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed">Analyze text</button>
+      </div>
+
+      <div id="indicShiftStatus" role="status" aria-live="polite" class="min-h-5 text-[11px] text-slate-400">Paste a Telugu, Tenglish, Hindi, Tamil or English text sample.</div>
+
+      <section id="indicShiftResult" class="hidden space-y-3">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Analysis result</div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          <div class="rounded-xl border border-white/10 bg-[#0B0E16] p-3">
+            <div class="text-[10px] text-slate-500">Tokenizer</div>
+            <div id="indicShiftMetricModel" class="mt-1 text-xs font-bold text-white break-all">—</div>
+          </div>
+          <div class="rounded-xl border border-[#00E5B8]/25 bg-[#0B1717] p-3">
+            <div class="text-[10px] text-slate-500">Token count</div>
+            <div id="indicShiftMetricTokens" class="mt-1 text-xl font-extrabold text-[#00E5B8] tabular-nums">—</div>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-[#0B0E16] p-3">
+            <div class="text-[10px] text-slate-500">Vocabulary size</div>
+            <div id="indicShiftMetricVocab" class="mt-1 text-sm font-bold text-white tabular-nums">—</div>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-[#0B0E16] p-3">
+            <div class="text-[10px] text-slate-500">Characters</div>
+            <div id="indicShiftMetricChars" class="mt-1 text-sm font-bold text-white tabular-nums">—</div>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-[#0B0E16] p-3">
+            <div class="text-[10px] text-slate-500">UTF-8 bytes</div>
+            <div id="indicShiftMetricBytes" class="mt-1 text-sm font-bold text-white tabular-nums">—</div>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-[#0B1717] p-3">
+            <div class="text-[10px] text-slate-500">Decode verification</div>
+            <div id="indicShiftMetricRoundTrip" class="mt-1 text-sm font-bold text-[#00E5B8]">—</div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-white/10 bg-[#0B0E16] p-3">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-semibold text-white">Token ID preview</span>
+            <button id="btnCopyIndicShiftIds" type="button" disabled class="text-[10px] font-bold text-[#00E5B8] hover:text-white disabled:opacity-40">Copy preview</button>
+          </div>
+          <div id="indicShiftTokenIds" class="break-words font-mono text-[10px] leading-5 text-slate-300">—</div>
+        </div>
+      </section>
+
+      <div class="rounded-xl border border-amber-400/15 bg-amber-400/5 p-3 text-[11px] leading-5 text-slate-400">
+        <strong class="text-amber-200">Important:</strong> Indic Shift is a text tokenizer, not speech recognition or transliteration. These token IDs do not improve Groq / Whisper accuracy, create Tenglish or provide word timestamps. This tool does not change captions or save your pasted text.
+      </div>
+      <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-[10px] text-slate-500">
+        <span>Indic Shift · Apache 2.0 + Unicode License</span>
+        <a href="https://github.com/Ganeshcode-0/indic-shift" target="_blank" rel="noopener noreferrer" class="text-[#00E5B8] hover:underline">View tokenizer repository ↗</a>
+      </footer>
+    </section>
   </div>
 
   <!-- Toast -->
