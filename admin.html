@@ -3,9 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="gana-api-base-url" content="https://ganacaptionsstudio.onrender.com" />
   <title>Gana Captions Studio — Admin Control Center</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="js/config.js"></script>
+  <script src="js/api-client.js"></script>
   <script src="js/auth.js"></script>
   <style>
     body { background: #07090F; color: #E2E8F0; font-family: Inter, system-ui, -apple-system, sans-serif; }
@@ -268,7 +270,7 @@
 
   <script>
     (function initAdminCenter() {
-      const apiBase = (document.querySelector('meta[name="gana-api-base-url"]')?.content || window.GANA_API_BASE_URL || '').replace(/\/+$/, '');
+      const apiBase = String(window.GANA_CONFIG?.apiBaseUrl || document.querySelector('meta[name="gana-api-base-url"]')?.content || '').replace(/\/+$/, '');
       const state = { section: 'overview', token: null };
 
       function esc(str) {
@@ -276,10 +278,20 @@
       }
 
       async function adminFetch(path, init = {}) {
-        const headers = new Headers(init.headers || {});
-        if (state.token) headers.set('Authorization', `Bearer ${state.token}`);
-        if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-        const res = await fetch(`${apiBase}${path}`, { ...init, headers });
+        const send = async () => {
+          const headers = new Headers(init.headers || {});
+          const token = window.ganaAuth?.getAccessToken?.() || state.token;
+          if (token) headers.set('Authorization', `Bearer ${token}`);
+          if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+          return fetch(`${apiBase}${path}`, { ...init, headers });
+        };
+
+        let res = await send();
+        if (res.status === 401 && window.ganaAuth?.refreshSession) {
+          await window.ganaAuth.refreshSession();
+          state.token = window.ganaAuth.getAccessToken();
+          res = await send();
+        }
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
           const msg = json?.error?.message || `HTTP ${res.status}`;
@@ -466,9 +478,20 @@
 
       document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => switchSection(btn.dataset.section)));
       document.getElementById('btnRefreshSection').addEventListener('click', () => loadSection(state.section));
-      document.getElementById('btnAdminGoogleSignIn').addEventListener('click', () => {
-        if (window.ganaAuth?.signInWithGoogle) {
-          window.ganaAuth.signInWithGoogle();
+      document.getElementById('btnAdminGoogleSignIn').addEventListener('click', async () => {
+        const button = document.getElementById('btnAdminGoogleSignIn');
+        const gateMsg = document.getElementById('gateMessage');
+        button.disabled = true;
+        gateMsg.classList.add('hidden');
+        try {
+          if (!window.ganaAuth?.signInWithGoogle) throw new Error('Authentication module did not load. Refresh this page.');
+          await window.ganaAuth.signInWithGoogle({
+            redirectTo: `${window.location.origin}/admin.html`
+          });
+        } catch (err) {
+          gateMsg.textContent = `Google sign-in could not start: ${err.message}`;
+          gateMsg.classList.remove('hidden');
+          button.disabled = false;
         }
       });
       document.getElementById('btnDriveConnect')?.addEventListener('click', async () => {
@@ -566,7 +589,19 @@
         }
       });
 
-      verifyAndEnter();
+      async function initializeAdminPage() {
+        const gateMsg = document.getElementById('gateMessage');
+        try {
+          // OAuth returns to this page with ?code=...; exchange it before checking admin access.
+          await window.ganaAuth?.handleAuthCallbackFromUrl?.();
+          await verifyAndEnter();
+        } catch (err) {
+          gateMsg.textContent = `Google sign-in failed: ${err.message}`;
+          gateMsg.classList.remove('hidden');
+        }
+      }
+
+      initializeAdminPage();
     })();
   </script>
 </body>
