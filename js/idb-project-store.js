@@ -789,6 +789,34 @@
       return this._runMediaUploadEntry(outboxEntry, file, { onProgress, chunkSize });
     }
 
+    async _persistCompletedAssetMetadata(entry, uploadResult) {
+      if (!entry?.projectId || !entry?.assetId || !uploadResult?.file?.id) {
+        return { updated: false, reason: 'missing_upload_metadata' };
+      }
+      const project = await this.idb.getProject(entry.projectId);
+      if (!project) return { updated: false, reason: 'local_project_missing' };
+
+      const role = String(entry.role || 'source');
+      project.assets = project.assets && typeof project.assets === 'object' ? project.assets : {};
+      project.assets[role] = {
+        ...(project.assets[role] || {}),
+        assetId: entry.assetId,
+        fileId: uploadResult.file.id,
+        filename: entry.filename || uploadResult.file.name || role,
+        sizeBytes: Number(entry.totalBytes || uploadResult.file.size || 0),
+        expiresAt: uploadResult.expiresAt || entry.expiresAt || null,
+        status: 'active'
+      };
+      if (role === 'source') {
+        project.sourceVideoDriveId = uploadResult.file.id;
+        project.filename = entry.filename || project.filename;
+      }
+
+      await this.saveEditLocallyAndQueue(project);
+      const syncResult = await this.flushProject(entry.projectId);
+      return { updated: true, project, syncResult };
+    }
+
     async resumePendingMediaUploads({ onProgress = null, chunkSize = 4 * 1024 * 1024 } = {}) {
       if (!this.isOnlineFn() || !this.getToken()) {
         return { resumed: 0, remaining: (await this.idb.listMediaOutbox()).length };
@@ -799,7 +827,10 @@
         try {
           const blob = await this.idb.getMediaBlobByAssetId(entry.assetId);
           if (!blob) continue;
-          await this._runMediaUploadEntry({ ...entry }, blob, { onProgress, chunkSize });
+          const uploadResult = await this._runMediaUploadEntry({ ...entry }, blob, { onProgress, chunkSize });
+          if (!uploadResult?.localOnly && uploadResult?.file?.id) {
+            await this._persistCompletedAssetMetadata(entry, uploadResult);
+          }
           resumed += 1;
         } catch (_) {}
       }
