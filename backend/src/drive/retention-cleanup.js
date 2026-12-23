@@ -11,7 +11,7 @@
 
 'use strict';
 
-const { QuotaExceededError } = require('../errors/app-errors');
+const { QuotaExceededError, ValidationError } = require('../errors/app-errors');
 
 const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const FREE_STORAGE_LIMIT_BYTES = 200 * 1024 * 1024; // 200 MB per Free customer
@@ -184,9 +184,13 @@ class DriveRetentionService {
         const suppliedCustomerLimit = customerLimitBytes === null || customerLimitBytes === undefined
           ? null
           : Number(customerLimitBytes);
+        if (customerLimitBytes !== null && customerLimitBytes !== undefined &&
+            (!Number.isFinite(suppliedCustomerLimit) || suppliedCustomerLimit <= 0)) {
+          throw new ValidationError('Customer storage plan limit must be a positive finite byte count.');
+        }
         // The plan quota from EntitlementService is authoritative. Keep the
         // historic Free 200 MB cap as a fail-safe when no plan limit is passed.
-        const customerLimit = Number.isFinite(suppliedCustomerLimit) && suppliedCustomerLimit > 0
+        const customerLimit = suppliedCustomerLimit !== null
           ? suppliedCustomerLimit
           : (normalizedPlan === 'free' ? this.freeStorageLimitBytes : null);
         if (customerLimit !== null) {
