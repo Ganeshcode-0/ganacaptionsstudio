@@ -310,6 +310,41 @@ test('BackgroundWorker does not refund usage when a worker loses its lease to an
   assert.deepEqual(refunds, []);
 });
 
+test('BackgroundWorker refunds quota when lease recovery marks the final attempt failed', async () => {
+  let fakeNow = 1_000_000;
+  const queue = new InMemoryJobQueue({ nowFn: () => fakeNow });
+  const queued = queue.enqueue({
+    userId: 'u-terminal',
+    projectId: 'p-terminal',
+    jobType: 'transcription',
+    payload: {},
+    maxAttempts: 1,
+    idempotencyKey: 'terminal-lease-expired'
+  });
+  const firstClaim = queue.claimNextJob('crashed-worker', 100);
+  assert.equal(firstClaim.status, 'processing');
+  fakeNow += 1_000;
+
+  const refunds = [];
+  const worker = new BackgroundWorker({
+    workerId: 'recovery-worker',
+    queue,
+    handlers: {
+      async onTerminalFailure(job) {
+        refunds.push({ jobId: job.id, status: job.status, metricType: 'ai_minutes' });
+      }
+    }
+  });
+
+  assert.equal(await worker.runOnce(), false);
+  assert.deepEqual(refunds, [{
+    jobId: queued.job.id,
+    status: 'failed',
+    metricType: 'ai_minutes'
+  }]);
+  assert.equal(queue.getOwnedJob('u-terminal', queued.job.id).status, 'failed');
+});
+
 test('BackgroundWorker handles priority claim, idempotent enqueue, crash lease recovery, cancellation, and retry-safe quota billing', async () => {
   let fakeNow = 1_000_000;
   const queue = new InMemoryJobQueue({ nowFn: () => fakeNow });
