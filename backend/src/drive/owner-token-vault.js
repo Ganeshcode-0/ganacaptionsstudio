@@ -71,8 +71,10 @@ class OwnerTokenVault {
 
   _isEphemeralPath(rawPath) {
     if (!rawPath) return true;
-    const norm = String(rawPath).replace(/\\/g, '/').toLowerCase();
-    return norm === '/tmp' || norm.startsWith('/tmp/');
+    const rawNorm = String(rawPath).replace(/\\/g, '/').toLowerCase();
+    const norm = path.resolve(rawPath).replace(/\\/g, '/').toLowerCase();
+    const tmpNorm = path.resolve(os.tmpdir()).replace(/\\/g, '/').toLowerCase();
+    return rawNorm === '/tmp' || rawNorm.startsWith('/tmp/') || norm === '/tmp' || norm.startsWith('/tmp/') || norm === tmpNorm || norm.startsWith(`${tmpNorm}/`);
   }
 
   hasEncryptionKey() {
