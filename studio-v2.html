@@ -1319,7 +1319,7 @@
         }).join('');
 
         grid.querySelectorAll('[data-open-proj]').forEach(card => {
-          card.addEventListener('click', (e) => {
+          card.addEventListener('click', async (e) => {
             const renameBtn = e.target.closest('[data-rename-proj]');
             if (renameBtn) {
               e.stopPropagation();
@@ -1332,9 +1332,7 @@
               proj.updated = nowStamp();
               saveStorage();
               renderDraftsGrid();
-              if (window.ganaStudioDriveSync?.isReady?.() && proj.driveFolderId) {
-                window.ganaStudioDriveSync.renameProject(proj, proj.name).catch(() => showToast('Renamed locally; Drive sync failed.'));
-              }
+              // saveStorage() already queues the updated manifest to central Drive.
               return;
             }
             const archiveBtn = e.target.closest('[data-archive-proj]');
@@ -1346,9 +1344,7 @@
               proj.archived = true;
               saveStorage();
               renderDraftsGrid();
-              if (window.ganaStudioDriveSync?.isReady?.() && proj.driveFolderId) {
-                window.ganaStudioDriveSync.archiveProject(proj).catch(() => showToast('Archived locally; Drive sync failed.'));
-              }
+              // saveStorage() already queues the archived manifest to central Drive.
               showToast('Project archived');
               return;
             }
@@ -1358,17 +1354,33 @@
               const id = delBtn.getAttribute('data-del-proj');
               const proj = state.projects.find(p => p.id === id);
               if (!proj) return;
-              if (!window.confirm(`Delete "${proj.name}"?${proj.driveFolderId ? ' This will move the Drive project folder to Trash.' : ''}`)) return;
-              if (window.ganaStudioDriveSync?.isReady?.() && proj.driveFolderId) {
-                window.ganaStudioDriveSync.deleteProject(proj).catch(() => {});
+              const hasCloudCopy = Boolean(
+                proj.driveFolderId ||
+                proj.manifestFileId ||
+                proj.assets?.source?.fileId ||
+                proj.sourceVideoDriveId
+              );
+              if (!window.confirm(`Delete "${proj.name}"?${hasCloudCopy ? ' This will move the cloud project folder to Trash.' : ''}`)) return;
+              try {
+                if (window.ganaIdbSync?.deleteProject) {
+                  await window.ganaIdbSync.deleteProject(id, { remote: hasCloudCopy });
+                } else if (hasCloudCopy) {
+                  throw new Error('Cloud delete service is unavailable; the project was not deleted.');
+                } else if (window.ganaIdbSync?.idb?.deleteProject) {
+                  await window.ganaIdbSync.idb.deleteProject(id);
+                }
+              } catch (err) {
+                showToast(err?.message || 'Project could not be deleted from cloud storage.');
+                return;
               }
               const url = sessionVideoUrls.get(id);
               if (url) { URL.revokeObjectURL(url); sessionVideoUrls.delete(id); }
               sessionVideoFiles.delete(id);
+              if (state.activeProjectId === id) state.activeProjectId = null;
               state.projects = state.projects.filter(pr => pr.id !== id);
               saveStorage();
               renderDraftsGrid();
-              showToast('Project deleted');
+              showToast(hasCloudCopy ? 'Project deleted from cloud and this device' : 'Local project deleted');
               return;
             }
             openProject(card.getAttribute('data-open-proj'));
