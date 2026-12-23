@@ -38,5 +38,5 @@ test('Auto Captions continues through the backend plan router with Groq configur
     studio,
     /\/api\/transcribe\?language=.*provider=auto/
   );
-  assert.match(studio, /Generating captions with Groq Whisper/);
+  assert.match(studio, /Transcribing audio · estimated progress/);
 });
