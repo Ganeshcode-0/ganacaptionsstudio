@@ -290,7 +290,8 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       }
     },
     databaseUrl: rawEnv.DATABASE_URL || '',
-    ownerAdminEmail: String(rawEnv.OWNER_ADMIN_EMAIL || rawEnv.GOOGLE_DRIVE_OWNER_EMAIL || 'ganacaptionsstudio@gmail.com').trim().toLowerCase(),
+    // Admin identity and central Drive identity are deliberately independent.
+    ownerAdminEmail: String(rawEnv.OWNER_ADMIN_EMAIL || 'ganacaptionsstudio@gmail.com').trim().toLowerCase(),
     ownerDrive: {
       clientId: rawEnv.GOOGLE_DRIVE_CLIENT_ID || '',
       clientSecret: rawEnv.GOOGLE_DRIVE_CLIENT_SECRET || '',
