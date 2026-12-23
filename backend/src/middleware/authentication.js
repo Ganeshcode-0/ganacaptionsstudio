@@ -114,6 +114,50 @@ function verifyJwtToken(token, options = {}) {
   };
 }
 
+const DEFAULT_OWNER_ADMIN_EMAIL = 'ganacaptionsstudio@gmail.com';
+
+function normalizeEmail(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+async function resolveOwnerEmailVerification(token, user, options, fetchImpl, clientKey) {
+  const ownerEmail = normalizeEmail(options.ownerAdminEmail || DEFAULT_OWNER_ADMIN_EMAIL);
+  if (normalizeEmail(user?.email) !== ownerEmail) return user;
+  if (user.emailVerified === true || user.claims?.email_verified === true) return user;
+
+  // Supabase Auth JWTs do not guarantee an email_verified claim. For the fixed
+  // owner identity, ask Supabase Auth itself and verify both identity fields
+  // before trusting the returned email_confirmed_at / confirmed_at timestamp.
+  if (!options.supabaseUrl || !clientKey || !fetchImpl) {
+    return { ...user, emailVerified: false };
+  }
+
+  try {
+    const baseUrl = String(options.supabaseUrl).replace(/\/+$/, '');
+    const res = await fetchImpl(`${baseUrl}/auth/v1/user`, {
+      method: 'GET',
+      headers: {
+        apikey: clientKey,
+        Authorization: `Bearer ${token}`
+      }
+    });
+    if (!res.ok) return { ...user, emailVerified: false };
+
+    const authUser = await res.json();
+    const sameIdentity =
+      authUser?.id === user.id &&
+      normalizeEmail(authUser?.email) === ownerEmail;
+    const verified = Boolean(sameIdentity && (authUser.email_confirmed_at || authUser.confirmed_at));
+    return {
+      ...user,
+      emailVerified: verified,
+      claims: { ...(user.claims || {}), email_verified: verified }
+    };
+  } catch (_) {
+    return { ...user, emailVerified: false };
+  }
+}
+
 function createAuthMiddleware(options = {}) {
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const clientKey = options.supabasePublishableKey || options.supabaseAnonKey || '';
@@ -133,16 +177,17 @@ function createAuthMiddleware(options = {}) {
     const token = match[1].trim();
 
     if (options.jwtSecret || options.publicKey) {
-      const user = verifyJwtToken(token, {
+      const verifiedJwtUser = verifyJwtToken(token, {
         jwtSecret: options.jwtSecret,
         publicKey: options.publicKey,
         nowMs: options.nowMs
       });
+      const user = await resolveOwnerEmailVerification(token, verifiedJwtUser, options, fetchImpl, clientKey);
       req.user = user;
       return user;
     }
 
-    // Try JWKS asymmetric signature verification first for Supabase ES256/RS256 tokens
+    // Verify asymmetric Supabase tokens with the project's JWKS first.
     if (jwksResolver) {
       const parts = token.split('.');
       if (parts.length !== 3) throw new AuthenticationError('Malformed JWT.');
@@ -154,14 +199,18 @@ function createAuthMiddleware(options = {}) {
       }
       if (header.alg === 'ES256' || header.alg === 'RS256') {
         const jwk = await jwksResolver.resolveKey(header.kid);
-        const user = verifyJwtToken(token, { publicKey: jwk, nowMs: options.nowMs });
+        const verifiedJwtUser = verifyJwtToken(token, { publicKey: jwk, nowMs: options.nowMs });
+        const user = await resolveOwnerEmailVerification(token, verifiedJwtUser, options, fetchImpl, clientKey);
         req.user = user;
         return user;
       }
     }
 
+    // Supabase's authenticated-user response contains email_confirmed_at /
+    // confirmed_at; do not expect a non-standard email_verified JWT claim.
     if (options.supabaseUrl && clientKey && fetchImpl) {
-      const res = await fetchImpl(`${options.supabaseUrl}/auth/v1/user`, {
+      const baseUrl = String(options.supabaseUrl).replace(/\/+$/, '');
+      const res = await fetchImpl(`${baseUrl}/auth/v1/user`, {
         method: 'GET',
         headers: {
           apikey: clientKey,
@@ -175,11 +224,13 @@ function createAuthMiddleware(options = {}) {
       if (!data?.id) {
         throw new AuthenticationError('Supabase user response missing user id.');
       }
+      const emailVerified = Boolean(data.email_confirmed_at || data.confirmed_at);
       const user = {
         id: data.id,
         email: data.email || '',
+        emailVerified,
         role: data.app_metadata?.role === 'admin' ? 'admin' : 'user',
-        claims: data
+        claims: { ...data, email_verified: emailVerified }
       };
       req.user = user;
       return user;

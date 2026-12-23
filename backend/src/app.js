@@ -50,6 +50,7 @@ function createBackendApp(deps = {}) {
     supabaseUrl: config?.supabase?.url,
     supabasePublishableKey: config?.supabase?.publishableKey,
     jwtSecret: config?.supabase?.jwtSecret,
+    ownerAdminEmail: config?.ownerAdminEmail,
     fetchImpl: deps.fetchImpl
   });
 
