@@ -110,7 +110,7 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
         }
         return transcript;
       } catch (error) {
-        await refundUsageAfterTerminalFailure(entitlementService, job, 'ai_minutes', debit, error, { cancelled: Boolean(ctx.signal?.aborted) });
+        await refundUsageAfterTerminalFailure(entitlementService, job, 'ai_minutes', debit, error, { cancelled: typeof ctx.isCancelled === 'function' ? await ctx.isCancelled() : false });
         throw error;
       }
     },
@@ -147,9 +147,20 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
         await ctx.reportProgress(100);
         return output;
       } catch (error) {
-        await refundUsageAfterTerminalFailure(entitlementService, job, 'exports', debit, error, { cancelled: Boolean(ctx.signal?.aborted) });
+        await refundUsageAfterTerminalFailure(entitlementService, job, 'exports', debit, error, { cancelled: typeof ctx.isCancelled === 'function' ? await ctx.isCancelled() : false });
         throw error;
       }
+    },
+
+    async onCancelled(job) {
+      if (!entitlementService || typeof entitlementService.refundQuota !== 'function') return;
+      const metricType = job?.jobType === 'transcription' ? 'ai_minutes'
+        : job?.jobType === 'export' ? 'exports'
+        : null;
+      if (!metricType) return;
+      // The refund RPC is idempotent and safely returns not_found when the
+      // job was cancelled before its handler reserved usage.
+      return await entitlementService.refundQuota({ jobId: job.id, metricType });
     }
   };
 }
