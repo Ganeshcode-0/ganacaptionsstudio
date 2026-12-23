@@ -4276,10 +4276,10 @@ app.endUndoGroup();`;
                 else state.projects.unshift(item.project);
                 if (state.activeProjectId === item.projectId) {
                   renderAll();
-                  showToast('Project updated from online storage Drive');
+                  showToast('Project updated online');
                 }
               } else if (item.action === 'conflict_preserved') {
-                showToast('Sync conflict detected — both local and Drive versions preserved.');
+                showToast('Sync conflict detected — both saved versions preserved.');
               }
             }
             renderDraftsGrid();
@@ -4312,7 +4312,7 @@ app.endUndoGroup();`;
       setupCanvasBboxInteractions();
       setStyleSubTab('text');
       setInspectorTab('captions', false);
-      document.querySelector('.lang-btn[data-lang="en"]').className = 'lang-btn px-2.5 py-1 rounded-full transition-colors bg-[#FF9F1C] text-[#07090F]';
+      document.getElementById('captionScriptMode').value = state.lang;
       renderDraftsGrid();
       bootstrapAuthAndDrive();
     })();
