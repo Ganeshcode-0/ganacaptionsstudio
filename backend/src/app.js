@@ -384,6 +384,15 @@ function createBackendApp(deps = {}) {
         if (!providerRegistry) {
           throw new ValidationError('AI provider registry is not configured.');
         }
+        const transcriptionAbortController = new AbortController();
+        const abortTranscriptionOnDisconnect = () => {
+          if (!res.writableEnded && !transcriptionAbortController.signal.aborted) {
+            transcriptionAbortController.abort(new Error('Transcription client disconnected.'));
+          }
+        };
+        req.once('aborted', abortTranscriptionOnDisconnect);
+        res.once('close', abortTranscriptionOnDisconnect);
+
         const rawProviderParam = (urlObj.searchParams.get('provider') || 'auto').toLowerCase();
         const language = (urlObj.searchParams.get('language') || 'auto').toLowerCase();
         const mode = urlObj.searchParams.get('mode') || undefined;
@@ -418,8 +427,8 @@ function createBackendApp(deps = {}) {
         if (!isWav) {
           try {
             const extractor = typeof deps.mediaTools?.extractAudio === 'function'
-              ? (buf) => deps.mediaTools.extractAudio({ buffer: buf })
-              : (buf) => extractAudio(buf);
+              ? (buf) => deps.mediaTools.extractAudio({ buffer: buf, signal: transcriptionAbortController.signal })
+              : (buf) => extractAudio(buf, { signal: transcriptionAbortController.signal });
             const extracted = await extractor(rawMedia);
             audioBuffer = extracted.audioBuffer;
             durationSec = extracted.durationSec;
@@ -434,7 +443,11 @@ function createBackendApp(deps = {}) {
           mimeType = 'audio/wav';
         }
 
+        if (transcriptionAbortController.signal.aborted) {
+          throw new ValidationError('Transcription was cancelled because the client disconnected.');
+        }
         const result = await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
+          signal: transcriptionAbortController.signal,
           planCode,
           requestedProvider: rawProviderParam,
           language,
