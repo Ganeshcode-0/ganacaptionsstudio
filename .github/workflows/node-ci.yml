@@ -53,5 +53,32 @@ jobs:
       - name: Run backend and frontend tests
         run: npm test
 
+      - name: Set up Python for Indic Shift
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install pinned Indic Shift tokenizer
+        run: python -m pip install --no-cache-dir -r requirements-indic-shift.txt
+
+      - name: Verify Indic Shift text round-trip
+        run: |
+          python -m py_compile backend/src/indic/indic_shift_worker.py
+          python - <<'PY'
+          import indic_shift
+
+          samples = [
+              "మన వీడియో చాలా బాగుంది",
+              "mana video chaala baagundi",
+              "नमस्ते दुनिया",
+              "Hello world",
+          ]
+          for size in ("131k", "262k"):
+              tokenizer = indic_shift.load(size)
+              for sample in samples:
+                  assert tokenizer.decode(tokenizer.encode(sample)) == sample
+              print(f"{size}: reversible round-trip passed for {len(samples)} samples")
+          PY
+
       - name: Check patch whitespace
         run: git diff --check HEAD^ HEAD
