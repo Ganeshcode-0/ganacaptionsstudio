@@ -99,6 +99,14 @@ test('current Studio V2 is Google-auth gated and Admin Drive status is never har
     'Direct transcription must send the current access token');
   assert.ok(studio.includes('await auth.refreshSession()'),
     'Direct transcription must refresh an expired Supabase session before replaying the upload');
+  assert.ok(studio.includes('async function fetchWithStudioAuth(url, init = {})'),
+    'Studio V2 must use one shared authenticated fetch helper for direct Drive reads');
+  assert.ok(studio.includes('response.status === 401'),
+    'The shared Drive fetch helper must detect expired sessions');
+  assert.ok(studio.includes('auth.refreshSession'),
+    'The shared Drive fetch helper must refresh an expired session');
+  assert.ok((studio.match(/fetchWithStudioAuth\(/g) || []).length >= 4,
+    'Source streaming, project listing, and project hydration must use the shared helper');
 
   assert.ok(studio.includes('uploadResult?.localOnly || !syncResult?.flushed'),
     'Studio V2 must not report cloud success for a local-only or unflushed upload');
