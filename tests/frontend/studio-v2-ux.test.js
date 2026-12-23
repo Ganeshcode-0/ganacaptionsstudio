@@ -12,6 +12,7 @@ const authz = fs.readFileSync(path.join(root, 'backend', 'src', 'middleware', 'a
 const creatorAssets = fs.readFileSync(path.join(root, 'js', 'creator-assets.js'), 'utf8');
 const cloudUi = fs.readFileSync(path.join(root, 'js', 'cloud-ui.js'), 'utf8');
 const { buildFullManifest, applyManifestToProject } = require('../../js/studio-drive-sync');
+const { sendJsonError } = require('../../backend/src/middleware/error-handler');
 
 test('Studio V2 inline JavaScript parses without syntax errors', () => {
   const inlineScripts = studio.split('<script>').slice(1).map(part => part.split('</script>')[0]).filter(Boolean);
@@ -52,6 +53,21 @@ test('Applying a template adapts every cue to the words shown by the template pr
   assert.ok(studio.includes('const targetWords = templatePreviewWordCount(card)'));
   assert.ok(studio.includes('proj.captions = rebuilt.sort'));
   assert.ok(studio.includes('words per cue'));
+});
+
+test('Error handler does not attempt to write to a destroyed client response', () => {
+  let wrote = false;
+  const response = {
+    destroyed: true,
+    headersSent: false,
+    writableEnded: false,
+    writeHead() { wrote = true; },
+    end() { wrote = true; }
+  };
+  sendJsonError(response, new Error('Client disconnected.'), {
+    logger: { warn() {}, error() {} }
+  });
+  assert.equal(wrote, false);
 });
 
 test('Backend transcription propagates client disconnect cancellation through FFmpeg and ASR', () => {
