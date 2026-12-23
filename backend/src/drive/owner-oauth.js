@@ -35,7 +35,7 @@ class OwnerDriveOAuth {
     this.clientId = options.clientId || '';
     this.clientSecret = options.clientSecret || '';
     this.redirectUri = options.redirectUri || 'https://ganacaptionsstudio.onrender.com/auth/google/callback';
-    this.ownerEmail = String(options.ownerEmail || 'ganacaptionsstudio@gmail.com').trim().toLowerCase();
+    this.ownerEmail = String(options.ownerEmail || '').trim().toLowerCase();
     this.adminEmail = String(options.adminEmail || 'ganacaptionsstudio@gmail.com').trim().toLowerCase();
     this.vault = options.vault;
     this.fetchImpl = options.fetchImpl || globalThis.fetch;
@@ -47,7 +47,7 @@ class OwnerDriveOAuth {
   }
 
   isConfigured() {
-    return Boolean(this.clientId && this.clientSecret && this.redirectUri);
+    return Boolean(this.clientId && this.clientSecret && this.redirectUri && this.ownerEmail);
   }
 
   _pruneExpiredStates() {
@@ -58,8 +58,11 @@ class OwnerDriveOAuth {
   }
 
   startAuthorization({ ownerUser, forceConsent = true } = {}) {
-    if (!this.isConfigured()) {
-      throw new ValidationError('Google Drive OAuth client credentials are not configured on the server.');
+    if (!this.ownerEmail) {
+      throw new ValidationError('Set GOOGLE_DRIVE_OWNER_EMAIL to the separate 5 TB Google account before connecting Drive.');
+    }
+    if (!this.clientId || !this.clientSecret || !this.redirectUri) {
+      throw new ValidationError('Google Drive OAuth client ID, client secret, and redirect URI must be configured on Render.');
     }
     const initiatorEmail = String(ownerUser?.email || '').trim().toLowerCase();
     const initiatorVerified = ownerUser?.emailVerified === true || ownerUser?.claims?.email_verified === true;
