@@ -540,6 +540,40 @@ test('Priority 1-5 repair: JWKS RS256 ID-token verification, upload validation, 
   const statusAfterRelease = retention.getQuotaSummary();
   assert.equal(statusAfterRelease.effectiveAppBytes, 0);
 
+  // Paid plan storage is enforced per customer, not only by the shared 8 GB app cap.
+  const MB = 1024 * 1024;
+  await retention.reserveUploadStorage({
+    customerId: 'u-creator-a',
+    planCode: 'creator',
+    bytes: 400 * MB,
+    customerLimitBytes: 500 * MB,
+    reservationId: 'creator-a-1'
+  });
+  await assert.rejects(() => retention.reserveUploadStorage({
+    customerId: 'u-creator-a',
+    planCode: 'creator',
+    bytes: 101 * MB,
+    customerLimitBytes: 500 * MB,
+    reservationId: 'creator-a-2'
+  }), /500 MB.*creator/i);
+  // A separate customer has an independent allowance.
+  await retention.reserveUploadStorage({
+    customerId: 'u-creator-b',
+    planCode: 'creator',
+    bytes: 500 * MB,
+    customerLimitBytes: 500 * MB,
+    reservationId: 'creator-b-1'
+  });
+  await retention.releaseReservation('creator-a-1');
+  await retention.releaseReservation('creator-b-1');
+  await assert.rejects(() => retention.reserveUploadStorage({
+    customerId: 'u-creator-c',
+    planCode: 'creator',
+    bytes: 10,
+    customerLimitBytes: 0,
+    reservationId: 'creator-c-invalid'
+  }), /positive finite byte count/i);
+
   // Test 6 GB, 7 GB, 7.5 GB alerts and 8 GB block
   const GB = 1024 * 1024 * 1024;
   await retention.reserveUploadStorage({ customerId: 'u-pro-1', planCode: 'pro', bytes: 6.2 * GB, reservationId: 's6' });
