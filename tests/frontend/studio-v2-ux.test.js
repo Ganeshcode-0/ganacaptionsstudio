@@ -130,6 +130,20 @@ test('Creator font and animation tools support search/upload and server-checked 
   assert.ok(creatorAssets.includes('/\\.(ttf|otf|woff2?)$/i'));
 });
 
+test('Uploaded Creator keyframes are rendered by the export canvas renderer', () => {
+  assert.ok(studio.includes('const customAnimation = c.customAnimationData'));
+  assert.ok(studio.includes("c.animOut === 'custom' && remaining <= customDuration"));
+  assert.ok(studio.includes('const progress = customMode'));
+  assert.ok(studio.includes('translate3d'));
+  assert.ok(studio.includes('rotateMatch'));
+  assert.ok(studio.includes('blurMatch'));
+});
+
+test('Exact-template selection bounds follow the templateScale value', () => {
+  assert.ok(studio.includes('const exactTemplateScale = window.GanaExactTemplateLibrary?.has?.(sel)'));
+  assert.ok(studio.includes('scaleFactor * exactTemplateScale'));
+});
+
 test('Animation cards preview the phrase Gana Studio instead of showing duration badges', () => {
   assert.ok(studio.includes('animation-preview-text'));
   assert.ok(studio.includes('Gana Studio'));
@@ -145,6 +159,9 @@ test('Export includes five quality presets, approximate size, and cancellation w
   assert.ok(studio.includes('function cancelActiveExport()'));
   assert.ok(studio.includes('id="btnCancelExport"'));
   assert.ok(studio.includes('if (activeExportCancelRequested)'));
+  assert.ok(studio.includes('activeExportRecorder.stream?.getTracks?.().forEach(track => track.stop())'));
+  assert.ok(studio.includes('recorder.stream.getTracks().forEach(track => track.stop())'));
+  assert.ok(studio.includes('vid.muted = state.muted'));
   assert.ok(studio.includes('Export cancelled. No partial file was downloaded.'));
 });
 
