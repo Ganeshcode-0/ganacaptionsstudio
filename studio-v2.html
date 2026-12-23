@@ -1042,7 +1042,7 @@
       async function requireCreatorPlan() {
         const token = window.ganaAuth?.getAccessToken?.();
         if (!token) throw new Error('Sign in before uploading Creator assets.');
-        const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\\/+$/, '');
+        const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
         const response = await fetch(`${apiBase}/api/billing/usage`, { headers: { Authorization: `Bearer ${token}` } });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload?.error?.message || 'Could not verify your subscription.');
