@@ -14,6 +14,8 @@ The active Render service is a single web service:
 
 The backend starts its configured in-process worker pool. The current Blueprint sets `WORKER_CONCURRENCY=1`; it does not define a separate Render background-worker service or persistent disk.
 
+The Docker image also installs Python 3 and the pinned Indic Shift tokenizer in an isolated virtual environment. The optional Indic Shift Text Lab starts its local JSON-lines Python worker only when an authenticated user requests text analysis. It has a 12,000-character input limit, does not call an external inference API, and does not consume transcription quota. The runtime path is set by the Dockerfile's `INDIC_SHIFT_PYTHON`; no additional secret is required.
+
 ## Deployment behavior — important
 
 The current Render Blueprint uses `autoDeploy: true`. A new commit pushed to `deploy/render-docker-repair` can therefore start a deployment without waiting for the full test suite. The Node CI workflow has been updated on the QA branch to include the Render branch, but that workflow change does not protect production until it is reviewed and merged.
