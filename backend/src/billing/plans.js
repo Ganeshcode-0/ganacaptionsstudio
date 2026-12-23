@@ -27,7 +27,7 @@ const PLAN_CATALOG = Object.freeze({
     maxProjects: 3,
     retentionDays: 7,
     maxBrandKits: 1,
-    maxStorageBytes: 512 * 1024 * 1024,
+    maxStorageBytes: 200 * 1024 * 1024,
     maxExportsPerMonth: 5,
     behindPersonMasking: false,
     exportTier: 'limited',
