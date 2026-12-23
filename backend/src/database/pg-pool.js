@@ -103,12 +103,11 @@ function resolveSslOptions(options = {}) {
   if (ca && typeof ca !== 'string') {
     throw new Error('DATABASE_SSL_CA must contain a PEM certificate string.');
   }
-  if (ca && !/-----BEGIN CERTIFICATE-----[\\s\\S]+-----END CERTIFICATE-----/.test(ca)) {
+  if (ca && !/-----BEGIN CERTIFICATE-----[\s\S]+-----END CERTIFICATE-----/.test(ca)) {
     throw new Error('DATABASE_SSL_CA must contain a valid PEM certificate.');
   }
   if (options.requireCa === true && !ca) {
     throw new Error('DATABASE_POOLER_HOST is set; configure DATABASE_SSL_CA or DATABASE_SSL_CA_PATH with the Supabase root certificate.');
-  }
   }
 
   return {
