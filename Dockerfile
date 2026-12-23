@@ -9,6 +9,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     fonts-liberation \
     fonts-dejavu-core \
+    python3 \
+    python3-venv \
+    git \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -16,6 +19,13 @@ WORKDIR /app
 # Install Node.js dependencies
 COPY package*.json ./
 RUN npm install --omit=dev
+
+# Install the pinned Indic Shift tokenizer in an isolated Python environment.
+COPY requirements-indic-shift.txt ./
+RUN python3 -m venv /opt/indic-shift-venv \
+ && /opt/indic-shift-venv/bin/pip install --no-cache-dir --upgrade pip \
+ && /opt/indic-shift-venv/bin/pip install --no-cache-dir -r requirements-indic-shift.txt
+ENV INDIC_SHIFT_PYTHON=/opt/indic-shift-venv/bin/python
 
 # Copy application code
 COPY . .
