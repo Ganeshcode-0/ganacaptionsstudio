@@ -25,7 +25,9 @@
 
   class LocalProjectIdb {
     constructor(options = {}) {
-      this.idbFactory = options.indexedDB || (typeof indexedDB !== 'undefined' ? indexedDB : null);
+      this.idbFactory = Object.prototype.hasOwnProperty.call(options, 'indexedDB')
+        ? options.indexedDB
+        : (typeof indexedDB !== 'undefined' ? indexedDB : null);
       this.db = null;
       this.memFallback = { projects: new Map(), media: new Map(), outbox: new Map(), mediaOutbox: new Map() };
       this.readyPromise = this.idbFactory ? this._open() : Promise.resolve(null);
