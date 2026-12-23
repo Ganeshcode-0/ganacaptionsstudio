@@ -635,8 +635,8 @@ function createBackendApp(deps = {}) {
         const body = await readJsonBody(req, { maxBytes: 64 * 1024 });
         try {
           const result = await indicShiftService.analyze({
-            text: body.text,
-            model: body.model || '262k'
+            text: body?.text,
+            model: body?.model || '262k'
           });
           return sendJson(res, 200, { success: true, result });
         } catch (error) {
