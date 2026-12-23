@@ -3084,7 +3084,7 @@
           const sourceFileId = proj.assets?.source?.fileId || proj.sourceVideoDriveId;
           const token = window.ganaAuth?.getAccessToken?.();
           if (sourceFileId && token) {
-            const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\\/+$/, '');
+            const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
             const response = await fetch(
               `${apiBase}/api/drive/projects/${encodeURIComponent(proj.id)}/assets/${encodeURIComponent(sourceFileId)}/stream`,
               { headers: { Authorization: `Bearer ${token}` } }
