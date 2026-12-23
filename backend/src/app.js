@@ -427,7 +427,7 @@ function createBackendApp(deps = {}) {
         if (!isWav) {
           try {
             const extractor = typeof deps.mediaTools?.extractAudio === 'function'
-              ? (buf) => deps.mediaTools.extractAudio({ buffer: buf, signal: transcriptionAbortController.signal })
+              ? (buf) => deps.mediaTools.extractAudio({ buffer: buf }, { signal: transcriptionAbortController.signal })
               : (buf) => extractAudio(buf, { signal: transcriptionAbortController.signal });
             const extracted = await extractor(rawMedia);
             audioBuffer = extracted.audioBuffer;
