@@ -1416,9 +1416,11 @@
           openProject(proj.id);
           if (window.ganaIdbSync) {
             const previousFileId = proj.assets?.source?.fileId || proj.sourceVideoDriveId || null;
+            const previousAssetId = proj.assets?.source?.assetId || null;
             window.ganaIdbSync.uploadAssetToCentralDrive(proj.id, file, {
               role: 'source',
               existingFileId: previousFileId,
+              existingAssetId: previousAssetId,
               onProgress: ({ percent }) => updateDriveBadge('uploading', `Replacing video ${percent}%`)
             }).then(async (upRes) => {
               proj.assets = {
@@ -1448,6 +1450,9 @@
                 updateDriveBadge('local_saved', 'Replacement uploaded; project manifest is still syncing');
                 showToast('Replacement video uploaded; project changes are waiting to sync.');
                 return;
+              }
+              if (previousAssetId && previousAssetId !== upRes.assetId) {
+                await window.ganaIdbSync.idb.deleteMediaBlobByAssetId(previousAssetId).catch(() => {});
               }
               updateDriveBadge('synced', 'Replacement video saved to Gana Cloud');
               showToast('Project source video replaced and saved to Gana Cloud');
