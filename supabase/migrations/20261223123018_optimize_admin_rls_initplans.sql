@@ -1,4 +1,4 @@
--- Intended follow-up to resolve the three auth_rls_initplan warnings.
+-- Applied to production as migration 009 on 2026-12-23 to resolve the three auth_rls_initplan warnings.
 -- Uses a scalar subquery so auth.uid() is evaluated once per statement.
 DROP POLICY IF EXISTS admin_only_platform_settings ON public.platform_settings;
 CREATE POLICY admin_only_platform_settings ON public.platform_settings
