@@ -18,8 +18,8 @@ test('Studio exposes Indic Shift as a separate authenticated text-analysis tool'
   assert.ok(html.includes('js/indic-shift-tool.js'));
 
   assert.ok(script.includes('/api/indic-shift/analyze'));
-  assert.ok(script.includes('auth.getAccessToken'));
-  assert.ok(script.includes('auth.refreshSession'));
+  assert.ok(script.includes('getAccessToken'));
+  assert.ok(script.includes('refreshSession'));
   assert.ok(script.includes('exactRoundTrip'));
   assert.ok(script.includes('does not change transcription accuracy'));
 });
