@@ -71,7 +71,7 @@
       document.fonts.add(face);
       fontFaces.set(asset.id, face);
     }
-    return { id: asset.id, family, css: "'" + family.replace(/'/g, '') + "', sans-serif" };
+    return { id: asset.id, name: asset.name || family, family, css: "'" + family.replace(/'/g, '') + "', sans-serif" };
   }
 
   function validateAnimation(input) {
