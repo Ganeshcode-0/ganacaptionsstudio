@@ -60,6 +60,7 @@ test('Backend transcription propagates client disconnect cancellation through FF
   assert.ok(backendApp.includes("res.once('close', abortTranscriptionOnDisconnect)"));
   assert.ok(backendApp.includes('signal: transcriptionAbortController.signal'));
   assert.ok(backendApp.includes('extractAudio(buf, { signal: transcriptionAbortController.signal })'));
+  assert.ok(backendApp.includes('deps.mediaTools.extractAudio({ buffer: buf }, { signal: transcriptionAbortController.signal })'));
 });
 
 test('Auto Captions has an abortable request and an honest animated estimated-percent display', () => {
