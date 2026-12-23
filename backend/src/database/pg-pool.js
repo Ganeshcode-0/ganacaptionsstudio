@@ -197,7 +197,7 @@ function createNoOpPool() {
     throw new Error('No database configured. Set DATABASE_URL to enable PostgreSQL.');
   }
   async function healthCheck() {
-    return { ok: false, code: 'DATABASE_NOT_CONFIGURED' };
+    return { ok: false, code: 'DATABASE_NOT_CONFIGURED', reason: 'No database configured' };
   }
   async function end() {}
   async function withTransaction() {
