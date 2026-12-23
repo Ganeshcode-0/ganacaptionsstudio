@@ -1366,7 +1366,7 @@
 
         grid.innerHTML = visibleProjects.map(p => {
           const syncBadge = p.syncStatus === 'synced'
-            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-[9px] font-semibold text-emerald-300">Drive</span>'
+            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-[9px] font-semibold text-emerald-300">Synced</span>'
             : p.syncStatus === 'failed'
               ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-[9px] font-semibold text-rose-300">Sync Failed</span>'
               : '<span class="px-1.5 py-0.5 rounded bg-[#FF9F1C]/20 border border-[#FF9F1C]/40 text-[9px] font-semibold text-[#FF9F1C]">Local</span>';
@@ -3492,7 +3492,7 @@
             );
             if (!response.ok) {
               const errorPayload = await response.json().catch(() => ({}));
-              throw new Error(errorPayload?.error?.message || `Could not download source video from Drive (HTTP ${response.status}).`);
+              throw new Error(errorPayload?.error?.message || `Could not restore the saved source video (HTTP ${response.status}).`);
             }
             mediaBlob = await response.blob();
             if (mediaBlob.size && idb?.putMediaBlob) {
