@@ -5,6 +5,17 @@
 
 const { ValidationError } = require('../errors/app-errors');
 
+async function refundJobUsageIfPresent(entitlementService, job) {
+  if (!entitlementService || typeof entitlementService.refundQuota !== 'function' || !job?.id) return;
+  const metricType = job.jobType === 'transcription' ? 'ai_minutes'
+    : job.jobType === 'export' ? 'exports'
+    : null;
+  if (!metricType) return;
+  // The refund ledger is idempotent and safely returns not_found when usage
+  // was never reserved for this job.
+  return await entitlementService.refundQuota({ jobId: job.id, metricType });
+}
+
 async function refundUsageAfterTerminalFailure(entitlementService, job, metricType, debit, error, options = {}) {
   if (!entitlementService || !debit || debit.ownerBypass || typeof entitlementService.refundQuota !== 'function') return;
 
@@ -153,14 +164,11 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
     },
 
     async onCancelled(job) {
-      if (!entitlementService || typeof entitlementService.refundQuota !== 'function') return;
-      const metricType = job?.jobType === 'transcription' ? 'ai_minutes'
-        : job?.jobType === 'export' ? 'exports'
-        : null;
-      if (!metricType) return;
-      // The refund RPC is idempotent and safely returns not_found when the
-      // job was cancelled before its handler reserved usage.
-      return await entitlementService.refundQuota({ jobId: job.id, metricType });
+      return await refundJobUsageIfPresent(entitlementService, job);
+    },
+
+    async onTerminalFailure(job) {
+      return await refundJobUsageIfPresent(entitlementService, job);
     }
   };
 }
