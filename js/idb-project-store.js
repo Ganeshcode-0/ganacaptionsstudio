@@ -205,6 +205,16 @@
       return rec?.blob || null;
     }
 
+    async deleteMediaBlobByAssetId(assetId, { removeOutbox = true } = {}) {
+      if (!assetId) return { deleted: false };
+      await this._tx('media', 'readwrite', (store, mem) => {
+        if (mem) return mem.delete(assetId);
+        return store.delete(assetId);
+      });
+      if (removeOutbox) await this.removeMediaOutbox(assetId);
+      return { deleted: true, assetId };
+    }
+
     async putMediaBlob(projectId, role, blob, assetId = null) {
       const resolvedId = assetId || generateAssetId(projectId, role);
       await this.putMediaBlobByAssetId(resolvedId, projectId, role, blob);
@@ -746,7 +756,7 @@
       };
     }
 
-    async uploadAssetToCentralDrive(projectId, file, { assetId = null, role = 'source', existingFileId = null, onProgress = null, chunkSize = 4 * 1024 * 1024 } = {}) {
+    async uploadAssetToCentralDrive(projectId, file, { assetId = null, role = 'source', existingFileId = null, existingAssetId = null, onProgress = null, chunkSize = 4 * 1024 * 1024 } = {}) {
       if (!file) throw new Error('File is required for Drive upload.');
       const resolvedAssetId = assetId || generateAssetId(projectId, role);
       const checksum = await this._computeSha256Hex(file);
@@ -761,6 +771,7 @@
         checksum,
         uploadSessionId: null,
         existingFileId: existingFileId || null,
+        existingAssetId: existingAssetId || null,
         retries: 0,
         status: 'queued',
         updatedAt: new Date().toISOString()
@@ -797,6 +808,7 @@
       if (!project) return { updated: false, reason: 'local_project_missing' };
 
       const role = String(entry.role || 'source');
+      const previousAssetId = entry.existingAssetId || project.assets?.[role]?.assetId || null;
       project.assets = project.assets && typeof project.assets === 'object' ? project.assets : {};
       project.assets[role] = {
         ...(project.assets[role] || {}),
@@ -814,6 +826,9 @@
 
       await this.saveEditLocallyAndQueue(project);
       const syncResult = await this.flushProject(entry.projectId);
+      if (syncResult?.flushed === true && previousAssetId && previousAssetId !== entry.assetId) {
+        await this.idb.deleteMediaBlobByAssetId(previousAssetId).catch(() => {});
+      }
       return { updated: true, project, syncResult };
     }
 
