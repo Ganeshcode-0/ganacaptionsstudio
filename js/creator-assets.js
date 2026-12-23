@@ -105,7 +105,7 @@
   }
 
   async function saveUploadedFont(file) {
-    if (!file || !/\\.(ttf|otf|woff2?|)$/i.test(file.name) || file.size > 15 * 1024 * 1024 || file.size < 16) {
+    if (!file || !/\.(ttf|otf|woff2?)$/i.test(file.name) || file.size > 15 * 1024 * 1024 || file.size < 16) {
       throw new Error('Choose a valid TTF, OTF, WOFF or WOFF2 font under 15 MB.');
     }
     const id = 'font_' + (globalScope.crypto?.randomUUID?.() || Date.now());
