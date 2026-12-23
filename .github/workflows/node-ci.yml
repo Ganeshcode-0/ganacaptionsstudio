@@ -64,6 +64,7 @@ jobs:
       - name: Verify Indic Shift text round-trip
         run: |
           python -m py_compile backend/src/indic/indic_shift_worker.py
+          node scripts/test-indic-shift-integration.js
           python - <<'PY'
           import indic_shift
 
