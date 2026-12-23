@@ -505,4 +505,3 @@ test('LocalProjectIdb deleteMediaBlobByAssetId removes the stored blob and queue
   assert.equal(await idb.getMediaBlobByAssetId('old-source-asset'), null);
   assert.equal((await idb.listMediaOutbox()).some(item => item.assetId === 'old-source-asset'), false);
 });
-
