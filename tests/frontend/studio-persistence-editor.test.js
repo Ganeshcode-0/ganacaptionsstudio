@@ -353,3 +353,78 @@ test('export.js reports honest browser MediaRecorder export capabilities and rec
   assert.equal(history[0].projectTitle, 'Demo');
   assert.ok(global.localStorage.getItem(EXPORT_HISTORY_KEY));
 });
+
+
+test('idb-project-store deletes cloud project before atomically cleaning local project media and upload outbox', async () => {
+  const {
+    LocalProjectIdb,
+    CentralDriveSyncClient
+  } = require(path.join(jsDir, 'idb-project-store.js'));
+
+  const idb = new LocalProjectIdb({ indexedDB: null });
+  await idb.putProject({ id: 'project-delete-1', title: 'Delete me' });
+  await idb.putMediaBlobByAssetId(
+    'asset-delete-1',
+    'project-delete-1',
+    'source',
+    { size: 5, type: 'video/mp4' }
+  );
+  await idb.putMediaOutbox({
+    assetId: 'asset-delete-1',
+    projectId: 'project-delete-1',
+    status: 'queued'
+  });
+  await idb.enqueueOutbox({
+    projectId: 'project-delete-1',
+    manifest: { id: 'project-delete-1' }
+  });
+
+  const calls = [];
+  const sync = new CentralDriveSyncClient({
+    idb,
+    apiBaseUrl: 'https://api.test',
+    getToken: () => 'access-token',
+    fetchImpl: async (url, init) => {
+      calls.push({ url, method: init.method, authorization: init.headers.get('Authorization') });
+      return {
+        ok: true,
+        status: 200,
+        async json() { return { success: true, deleted: true }; }
+      };
+    }
+  });
+
+  const deleted = await sync.deleteProject('project-delete-1', { remote: true });
+  assert.equal(deleted.deleted, true);
+  assert.equal(deleted.remoteDeleted, true);
+  assert.deepEqual(calls, [{
+    url: 'https://api.test/api/drive/projects/project-delete-1',
+    method: 'DELETE',
+    authorization: 'Bearer access-token'
+  }]);
+  assert.equal(await idb.getProject('project-delete-1'), null);
+  assert.equal(await idb.getMediaBlobByAssetId('asset-delete-1'), null);
+  assert.equal((await idb.listMediaOutbox()).length, 0);
+  assert.equal((await idb.listOutbox()).length, 0);
+});
+
+test('idb-project-store local-only project deletion never calls the cloud API', async () => {
+  const { LocalProjectIdb, CentralDriveSyncClient } = require(path.join(jsDir, 'idb-project-store.js'));
+  const idb = new LocalProjectIdb({ indexedDB: null });
+  await idb.putProject({ id: 'local-delete-1', title: 'Local only' });
+  await idb.putMediaBlobByAssetId('asset-local-1', 'local-delete-1', 'source', { size: 2 });
+  let fetchCalls = 0;
+  const sync = new CentralDriveSyncClient({
+    idb,
+    apiBaseUrl: 'https://api.test',
+    getToken: () => 'access-token',
+    fetchImpl: async () => { fetchCalls += 1; throw new Error('Cloud should not be called.'); }
+  });
+
+  const deleted = await sync.deleteProject('local-delete-1', { remote: false });
+  assert.equal(deleted.remoteDeleted, false);
+  assert.equal(fetchCalls, 0);
+  assert.equal(await idb.getProject('local-delete-1'), null);
+  assert.equal(await idb.getMediaBlobByAssetId('asset-local-1'), null);
+});
+
