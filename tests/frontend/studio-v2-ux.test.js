@@ -48,6 +48,14 @@ test('Auto Captions preserves real word timestamps and groups one to four words 
   assert.ok(studio.includes("timing_source === 'asr_word'"));
 });
 
+test('Template reflow preserves selected Tenglish script while retaining original word timestamps', () => {
+  assert.ok(studio.includes('function splitCaptionToWordCues(caption, wordsPerCue = state.wordsPerCue || 3, stylePatch = null, scriptMode = state.lang)'));
+  assert.ok(studio.includes("scriptMode === 'tenglish' && window.transliterationEngine"));
+  assert.ok(studio.includes('const scriptMode = proj.scriptFormat || state.lang || \'en\''));
+  assert.ok(studio.includes('splitCaptionToWordCues(caption, targetWords, stylePatch, scriptMode)'));
+  assert.ok(studio.includes('_origText: caption._origText || caption.text'));
+});
+
 test('Applying a template adapts every cue to the words shown by the template preview', () => {
   assert.ok(studio.includes('function templatePreviewWordCount(card)'));
   assert.ok(studio.includes('function applyTemplateAcrossProject(card)'));
