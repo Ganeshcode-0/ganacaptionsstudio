@@ -152,4 +152,3 @@ test('AuthManager rejects email/password registration and login without issuing 
 
   assert.equal(fetchCalls, 0);
 });
-
