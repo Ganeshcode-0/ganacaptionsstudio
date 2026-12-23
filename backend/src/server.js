@@ -43,6 +43,7 @@ const { RazorpayGatewayClient, BillingService } = require('./billing/razorpay');
 const { InMemoryBillingStore } = require('./billing/webhook-handler');
 const { ByosProviderManager } = require('./storage/byos-provider');
 const { RoughCutStudioService } = require('./workflows/workflows');
+const { IndicShiftService } = require('./indic/indic-shift-service');
 
 // ─── 1. Load & Validate Environment ─────────────────────────────────────────
 
@@ -210,6 +211,7 @@ const rateLimiter = createRateLimiter({
 
 const byosManager = new ByosProviderManager({ config: config.byos });
 const roughCutService = new RoughCutStudioService({ projectRepo, mediaTools, storage, providerRegistry });
+const indicShiftService = new IndicShiftService({ logger });
 
 const { handleRequest, beginShutdown } = createBackendApp({
   config,
@@ -229,6 +231,7 @@ const { handleRequest, beginShutdown } = createBackendApp({
   gateway,
   byosManager,
   roughCutService,
+  indicShiftService,
   adminService
 });
 
@@ -275,7 +278,14 @@ async function shutdown(signal) {
     setTimeout(resolve, 15_000).unref();
   });
 
-  // 4. Close database pool
+  // 4. Stop the optional Indic Shift Python tokenizer worker.
+  try {
+    await indicShiftService.close();
+  } catch (err) {
+    logger.warn({ msg: 'Error closing Indic Shift worker during shutdown', error: err.message });
+  }
+
+  // 5. Close database pool
   try {
     await db.end();
   } catch (err) {
