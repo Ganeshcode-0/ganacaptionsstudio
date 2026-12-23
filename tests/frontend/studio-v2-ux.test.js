@@ -54,6 +54,14 @@ test('Applying a template adapts every cue to the words shown by the template pr
   assert.ok(studio.includes('words per cue'));
 });
 
+test('Backend transcription propagates client disconnect cancellation through FFmpeg and ASR', () => {
+  assert.ok(backendApp.includes('const transcriptionAbortController = new AbortController()'));
+  assert.ok(backendApp.includes("req.once('aborted', abortTranscriptionOnDisconnect)"));
+  assert.ok(backendApp.includes("res.once('close', abortTranscriptionOnDisconnect)"));
+  assert.ok(backendApp.includes('signal: transcriptionAbortController.signal'));
+  assert.ok(backendApp.includes('extractAudio(buf, { signal: transcriptionAbortController.signal })'));
+});
+
 test('Auto Captions has an abortable request and an honest animated estimated-percent display', () => {
   assert.ok(studio.includes('id="autoCaptionProgressWrap"'));
   assert.ok(studio.includes('id="autoCaptionProgressBar"'));
