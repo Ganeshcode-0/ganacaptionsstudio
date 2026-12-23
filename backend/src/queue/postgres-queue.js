@@ -47,8 +47,11 @@ function mapJobRow(row, table = 'ai_jobs') {
 
 class PostgresJobQueue {
   constructor(db, table = 'ai_jobs') {
-    if (!['ai_jobs', 'export_jobs'].includes(table)) {
-      throw new Error(`Invalid job table "${table}"`);
+    if (table !== 'ai_jobs') {
+      throw new Error('PostgresJobQueue supports ai_jobs only. export_jobs requires its own schema-specific queue adapter.');
+    }
+    if (!db || typeof db.query !== 'function') {
+      throw new Error('PostgresJobQueue requires a database client with query().');
     }
     this.db = db;
     this.table = table;
