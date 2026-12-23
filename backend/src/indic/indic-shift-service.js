@@ -164,13 +164,32 @@ class IndicShiftService {
       entry.reject(codedError('Indic Shift service is shutting down.', 'INDIC_SHIFT_UNAVAILABLE'));
       this.pending.delete(id);
     }
-    if (child && !child.killed) {
-      try { child.stdin.end(); } catch (_) {}
+    if (!child || child.killed) return;
+
+    // Close stdin so the JSON-lines worker can finish its input loop normally.
+    // Wait for process exit, but force-kill if it does not stop promptly.
+    await new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(killTimer);
+        child.removeListener('exit', finish);
+        child.removeListener('error', finish);
+        resolve();
+      };
+      child.once('exit', finish);
+      child.once('error', finish);
       const killTimer = setTimeout(() => {
-        try { child.kill(); } catch (_) {}
+        try { child.kill(); } catch (_) { finish(); }
       }, 1500);
       killTimer.unref?.();
-    }
+      try {
+        child.stdin.end();
+      } catch (_) {
+        try { child.kill(); } catch (_) { finish(); }
+      }
+    });
   }
 }
 
