@@ -1225,6 +1225,11 @@
             ? window.ganaIdbSync.idb.getMediaBlobByAssetId(assetId).then(b => b || window.ganaIdbSync.idb.getMediaBlob(proj.id, 'source'))
             : window.ganaIdbSync.idb.getMediaBlob(proj.id, 'source');
           findLocal.then(async (localBlob) => {
+            if (localBlob) {
+              // Keep the restored media in both maps: preview playback uses the URL,
+              // while Auto Captions needs the original Blob/File for the API request.
+              sessionVideoFiles.set(proj.id, localBlob);
+            }
             if (localBlob && state.activeProjectId === proj.id) {
               const objUrl = URL.createObjectURL(localBlob);
               sessionVideoUrls.set(proj.id, objUrl);
@@ -1247,6 +1252,8 @@
               });
               if (resp.ok) {
                 const cloudBlob = await resp.blob();
+                if (!cloudBlob.size) throw new Error('The stored source video is empty.');
+                sessionVideoFiles.set(proj.id, cloudBlob);
                 await window.ganaIdbSync.idb.putMediaBlob(proj.id, 'source', cloudBlob, assetId).catch(() => {});
                 if (state.activeProjectId === proj.id) {
                   const objUrl = URL.createObjectURL(cloudBlob);
@@ -3040,20 +3047,86 @@
         showToast(`Saved "${name}"`);
       });
 
+      async function resolveCaptionMediaFile(proj) {
+        if (!proj?.id) return null;
+        const cachedFile = sessionVideoFiles.get(proj.id);
+        if (cachedFile?.size) return cachedFile;
+
+        const idb = window.ganaIdbSync?.idb;
+        let mediaBlob = null;
+
+        // Recover the source media from IndexedDB after a page refresh.
+        if (idb) {
+          try {
+            const assetId = proj.assets?.source?.assetId || null;
+            if (assetId && typeof idb.getMediaBlobByAssetId === 'function') {
+              mediaBlob = await idb.getMediaBlobByAssetId(assetId);
+            }
+            if (!mediaBlob?.size && typeof idb.getMediaBlob === 'function') {
+              mediaBlob = await idb.getMediaBlob(proj.id, 'source');
+            }
+          } catch (err) {
+            console.warn('Could not restore source video from IndexedDB for captions:', err);
+          }
+        }
+
+        // A current-session object URL can also be converted back to a Blob.
+        if (!mediaBlob?.size) {
+          const existingUrl = sessionVideoUrls.get(proj.id);
+          if (existingUrl) {
+            const localResponse = await fetch(existingUrl);
+            if (localResponse.ok) mediaBlob = await localResponse.blob();
+          }
+        }
+
+        // Last resort: stream the source file from the connected central Drive.
+        if (!mediaBlob?.size) {
+          const sourceFileId = proj.assets?.source?.fileId || proj.sourceVideoDriveId;
+          const token = window.ganaAuth?.getAccessToken?.();
+          if (sourceFileId && token) {
+            const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
+            const response = await fetch(
+              `${apiBase}/api/drive/projects/${encodeURIComponent(proj.id)}/assets/${encodeURIComponent(sourceFileId)}/stream`,
+              { headers: { Authorization: `Bearer ${token}` } }
+            );
+            if (!response.ok) {
+              const errorPayload = await response.json().catch(() => ({}));
+              throw new Error(errorPayload?.error?.message || `Could not download source video from Drive (HTTP ${response.status}).`);
+            }
+            mediaBlob = await response.blob();
+            if (mediaBlob.size && idb?.putMediaBlob) {
+              await idb.putMediaBlob(proj.id, 'source', mediaBlob, proj.assets?.source?.assetId || null).catch(() => {});
+            }
+          }
+        }
+
+        if (!mediaBlob?.size) return null;
+        sessionVideoFiles.set(proj.id, mediaBlob);
+        if (!sessionVideoUrls.has(proj.id)) {
+          const objectUrl = URL.createObjectURL(mediaBlob);
+          sessionVideoUrls.set(proj.id, objectUrl);
+          if (state.activeProjectId === proj.id) {
+            const videoEl = document.getElementById('stageVideo');
+            if (videoEl) videoEl.src = objectUrl;
+          }
+        }
+        return mediaBlob;
+      }
+
       async function autoGenerateCaptionsFromVideo() {
         const proj = getActiveProject();
         if (!proj) return;
-        const file = sessionVideoFiles.get(proj.id);
-        if (!file) {
-          showToast('Attach a video file first (or paste Script / SRT)');
-          document.getElementById('subTabScriptSync').click();
-          return;
-        }
-        const apiBase = (window.GANA_CONFIG && window.GANA_CONFIG.apiBaseUrl) || '';
-        const langParam = state.lang === 'te' ? 'te' : (state.lang === 'tenglish' ? 'te' : 'auto');
-        const scriptMode = state.lang === 'tenglish' ? 'tenglish' : 'original';
-        showToast('Generating captions from audio...');
         try {
+          const file = await resolveCaptionMediaFile(proj);
+          if (!file) {
+            showToast('Source video is unavailable. Re-link or upload the video, then try Auto again.');
+            document.getElementById('subTabScriptSync').click();
+            return;
+          }
+          const apiBase = (window.GANA_CONFIG && window.GANA_CONFIG.apiBaseUrl) || '';
+          const langParam = state.lang === 'te' ? 'te' : (state.lang === 'tenglish' ? 'te' : 'auto');
+          const scriptMode = state.lang === 'tenglish' ? 'tenglish' : 'original';
+          showToast('Generating captions with Groq Whisper...');
           const resp = await fetch(`${apiBase}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`, {
             method: 'POST',
             headers: { 'Content-Type': file.type || 'video/mp4' },
@@ -3061,7 +3134,9 @@
           });
           const json = await resp.json().catch(() => ({}));
           if (!resp.ok || !json.success) {
-            throw new Error(json.error || json.message || `HTTP ${resp.status}`);
+            const apiError = json?.error;
+            const apiMessage = typeof apiError === 'string' ? apiError : apiError?.message;
+            throw new Error(apiMessage || json?.message || `Transcription failed (HTTP ${resp.status}).`);
           }
           const payload = json.data || json;
           const segs = Array.isArray(payload.segments) && payload.segments.length ? payload.segments : (Array.isArray(payload.captions) ? payload.captions : []);
