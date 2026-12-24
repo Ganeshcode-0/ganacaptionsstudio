@@ -1787,6 +1787,10 @@
         const status = document.getElementById('rcPrimaryMediaStatus');
         if (status) status.textContent = error?.message || 'Could not restore the source media.';
       });
+      restorePrimaryMediaForProject(proj).catch(error => {
+        const status = document.getElementById('rcPrimaryMediaStatus');
+        if (status) status.textContent = error?.message || 'Could not restore the source media.';
+      });
       const { editedDurationSec, cutIntervals } = computeKeepRangesClient(proj.sourceDurationSec, proj);
       const suggestions = proj.suggestions || [];
       const legacyCuts = proj.proposedCuts || [];
