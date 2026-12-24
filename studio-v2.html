@@ -353,15 +353,16 @@
   <div id="homeView" class="h-full w-full flex flex-col bg-[#07090F] overflow-y-auto">
     <header class="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#FF9F1C] to-[#FF3B5C] flex items-center justify-center font-extrabold text-[#07090F] text-sm shadow-lg shadow-[#FF9F1C]/20">GC</div>
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#F97316] to-[#EA580C] flex items-center justify-center font-extrabold text-[#FFF7ED] text-sm shadow-lg shadow-[#F97316]/25">GC</div>
         <div>
-          <div class="text-sm font-bold tracking-tight text-white leading-none">Gana Captions Studio</div>
-          <div class="text-[11px] text-slate-400 mt-0.5">Kinetic Dual-Layer · English · Tenglish · తెలుగు</div>
+          <div class="text-sm font-bold tracking-tight text-[#FFF7ED] leading-none">Gana Captions Studio</div>
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <span id="homeAccountPill" class="text-[11px] px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[#00E5B8] font-medium">Local Drafts</span>
-        <button id="btnHomeAuthAction" type="button" class="text-[11px] px-2.5 py-1 rounded-full bg-white text-[#07090F] font-bold hover:bg-slate-200 transition cursor-pointer">Sign in</button>
+        <button id="btnHomeBilling" type="button" class="text-[11px] px-2.5 py-1 rounded-full bg-[#FFF7ED]/10 border border-[#FFF7ED]/15 text-[#FFF7ED] hover:bg-[#F97316]/20 transition cursor-pointer">Usage &amp; Billing</button>
+        <span id="homeAccountPill" class="text-[11px] px-2.5 py-1 rounded-full bg-[#FFF7ED]/5 border border-[#FFF7ED]/15 text-[#FDBA74] font-medium">Local Drafts</span>
+        <div id="homeAvatarCircle" class="w-7 h-7 rounded-full bg-[#F97316] text-[#FFF7ED] font-bold text-xs flex items-center justify-center border border-[#FFF7ED]/25 shrink-0" title="Google Account">G</div>
+        <button id="btnHomeAuthAction" type="button" class="text-[11px] px-2.5 py-1 rounded-full bg-[#FFF7ED] text-[#0B0907] font-bold hover:bg-[#FED7AA] transition cursor-pointer">Sign in</button>
       </div>
     </header>
 
@@ -1380,13 +1381,16 @@
                 ${p.exported ? '<span class="px-1.5 py-0.5 rounded bg-black/70 backdrop-blur text-[9px] font-semibold text-white">Exported</span>' : ''}
                 ${syncBadge}
               </div>
-              <div class="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
-                <button type="button" data-rename-proj="${p.id}" title="Rename project" class="px-1.5 py-0.5 rounded bg-black/70 text-[10px] text-slate-200 hover:text-white">✎</button>
-                <button type="button" data-archive-proj="${p.id}" title="Archive project" class="px-1.5 py-0.5 rounded bg-black/70 text-[10px] text-amber-300 hover:text-amber-200">⤓</button>
+              <div class="absolute top-2 right-2">
+                <button type="button" data-menu-btn="${p.id}" title="Project options" class="w-7 h-7 rounded-full bg-black/75 border border-[#FFF7ED]/20 text-[#FFF7ED] hover:bg-[#F97316] flex items-center justify-center text-sm font-bold transition">⋯</button>
+                <div data-menu-dropdown="${p.id}" class="hidden absolute right-0 mt-1 w-32 rounded-xl bg-[#14100D] border border-[#FFF7ED]/15 shadow-xl py-1 z-30 text-xs text-[#FFF7ED]">
+                  <button type="button" data-rename-proj="${p.id}" class="w-full text-left px-3 py-1.5 hover:bg-[#F97316]/20">Rename</button>
+                  <button type="button" data-duplicate-proj="${p.id}" class="w-full text-left px-3 py-1.5 hover:bg-[#F97316]/20">Duplicate</button>
+                  <button type="button" data-del-proj="${p.id}" class="w-full text-left px-3 py-1.5 text-rose-300 hover:bg-rose-500/20">Delete</button>
+                </div>
               </div>
               <div class="absolute inset-x-0 bottom-0 px-2 py-1.5 bg-gradient-to-t from-black/90 to-transparent flex items-center justify-between text-[10px] text-white/90 font-mono">
                 <span>${p.durationLabel} · ${p.sizeLabel}</span>
-                <button type="button" data-del-proj="${p.id}" title="Delete project" class="px-1 text-slate-300 hover:text-[#FF3B5C]">✕</button>
               </div>
             </div>
             <div class="mt-1.5 text-xs font-semibold text-white truncate">${escapeHtml(p.name)}</div>
@@ -1396,6 +1400,37 @@
 
         grid.querySelectorAll('[data-open-proj]').forEach(card => {
           card.addEventListener('click', (e) => {
+            const menuBtn = e.target.closest('[data-menu-btn]');
+            if (menuBtn) {
+              e.stopPropagation();
+              const id = menuBtn.getAttribute('data-menu-btn');
+              grid.querySelectorAll('[data-menu-dropdown]').forEach(d => {
+                if (d.getAttribute('data-menu-dropdown') === id) d.classList.toggle('hidden');
+                else d.classList.add('hidden');
+              });
+              return;
+            }
+            const dupBtn = e.target.closest('[data-duplicate-proj]');
+            if (dupBtn) {
+              e.stopPropagation();
+              const id = dupBtn.getAttribute('data-duplicate-proj');
+              const proj = state.projects.find(p => p.id === id);
+              if (!proj) return;
+              const copy = {
+                ...JSON.parse(JSON.stringify(proj)),
+                id: 'proj_' + Date.now(),
+                name: `${proj.name} (Copy)`,
+                updated: nowStamp(),
+                syncStatus: 'local',
+                driveFolderId: null,
+                manifestFileId: null
+              };
+              state.projects.unshift(copy);
+              saveStorage();
+              renderDraftsGrid();
+              showToast('Project duplicated');
+              return;
+            }
             const renameBtn = e.target.closest('[data-rename-proj]');
             if (renameBtn) {
               e.stopPropagation();
