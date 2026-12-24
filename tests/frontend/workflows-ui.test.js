@@ -1,6 +1,6 @@
 /**
- * Automated tests for Round 3 Frontend Deferred Auth Policy & Three Independent Workspaces:
- *   1. index.html deferred Gana login UI + Continue Offline path + distinct workspaces
+ * Automated tests for the authenticated Rough Cut workspace and independent editor suite:
+ *   1. Google-only sign-in gate and three distinct workspaces
  *   2. RoughCutWorkspaceController isolation, interval union, PCM silence scan, and promotion
  *   3. NleBridgeWorkspaceController caption interchange & rejection of CMX 3600 EDL
  */
@@ -30,28 +30,31 @@ function createMockStorage() {
   };
 }
 
-test('Frontend auth & workspace policy: Google/Email sign-in + Continue Offline active, no vendor exposure, three distinct workspaces present', () => {
+test('Legacy suite is Google-only, auth-gated, noindex, and does not expose storage-provider branding', () => {
   const html = fs.readFileSync(path.join(rootDir, 'legacy-studio.html'), 'utf8');
+  const cloudUi = fs.readFileSync(path.join(rootDir, 'js', 'cloud-ui.js'), 'utf8');
 
-  // Active Supabase + Google Sign-In + Continue Offline local-first option
-  assert.equal(html.includes('AUTH_DEFERRED'), false);
-  assert.equal(html.includes('Account Login Deferred'), false);
+  assert.ok(html.includes('name="robots" content="noindex,nofollow,noarchive"'));
+  assert.ok(html.includes('id="legacyAuthGate"'));
+  assert.ok(html.includes('id="btnLegacyGoogleSignIn"'));
+  assert.ok(html.includes('window.ganaAuth.signInWithGoogle({ redirectTo: window.location.href })'));
+  assert.ok(html.includes('window.ganaAuth?.subscribe?.(updateGate)'));
+  assert.ok(html.includes('legacy-auth-locked body > :not(#legacyAuthGate)'));
   assert.ok(html.includes('id="authGoogleSignInBtn"'));
-  assert.ok(html.includes('id="googleDriveSyncConsentChk"'));
-  assert.ok(html.includes('id="authContinueOfflineBtn"'));
+  assert.equal(html.includes('id="authForm"'), false);
+  assert.equal(html.includes('id="authEmailInput"'), false);
+  assert.equal(html.includes('id="authContinueOfflineBtn"'), false);
+  assert.equal(html.includes('id="googleDriveSyncConsentChk"'), false);
+  assert.equal(html.includes('js/gdrive-byos.js'), false);
 
-  // No misleading plugin claims
+  assert.doesNotMatch(html, /Google Drive|Gana Cloud|Drive sync|drive\.file|BYOS/i);
+  assert.doesNotMatch(cloudUi, /Google Drive|Gana Cloud|Drive sync|drive\.file|BYOS|Bring Your Own Storage/i);
+
   assert.equal(/Premiere plugin/i.test(html), false);
   assert.equal(/Cloud Ready/i.test(html), false);
-
-  // Distinct containers for all three independent product workspaces
   assert.ok(html.includes('id="workspaceCaptionStudio"'));
   assert.ok(html.includes('id="workspaceRoughCut"'));
   assert.ok(html.includes('id="workspaceNleBridge"'));
-
-  // BYOS / OAuth honesty in Settings
-  assert.ok(html.includes('BYOS Personal Drives'));
-  assert.ok(html.includes('Google Drive sync activates once Google OAuth Client credentials are configured'));
 });
 
 test('Frontend RoughCutWorkspaceController: isolates state, runs PCM silence scan, merges overlapping cuts, and promotes cleanly', async () => {

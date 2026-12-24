@@ -2599,14 +2599,40 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const hash = (window.location.hash || '').toLowerCase();
+  const params = new URLSearchParams(window.location.search || '');
+  const requestedWorkspace = (params.get('workspace') || '').toLowerCase();
   const isSignedIn = Boolean(window.ganaAuth?.getState?.()?.isAuthenticated);
-  if (hash === '#studio' || hash === '#editor') {
+
+  const openAuthenticatedRoughCut = () => {
+    if (!window.ganaAuth?.getState?.()?.isAuthenticated) return false;
+    window.switchView('editor', { updateHash: false });
+    const roughCutButton = document.getElementById('workspaceBtnRoughCut');
+    if (roughCutButton) {
+      roughCutButton.click();
+      return true;
+    }
+    window.showToast?.('The Rough Cut workspace could not be initialized. Reload and try again.', 'error');
+    return false;
+  };
+
+  if (requestedWorkspace === 'rough-cut') {
+    if (!openAuthenticatedRoughCut()) {
+      window.switchView('landing', { updateHash: false });
+      const unsubscribe = window.ganaAuth?.subscribe?.((nextState) => {
+        if (nextState?.isAuthenticated && (new URLSearchParams(window.location.search).get('workspace') || '').toLowerCase() === 'rough-cut') {
+          unsubscribe?.();
+          openAuthenticatedRoughCut();
+        }
+      });
+    }
+  } else if ((hash === '#studio' || hash === '#editor') && isSignedIn) {
     window.switchView('editor', { updateHash: false });
   } else if (hash === '#projects' || hash === '#dashboard' || isSignedIn) {
     window.switchView('dashboard', { updateHash: false });
     window.dashboardController?.render();
     window.cloudUI?.renderExportHistory();
   } else {
+    // A direct #editor hash is never an authentication bypass.
     window.switchView('landing', { updateHash: false });
   }
 });
