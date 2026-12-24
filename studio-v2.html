@@ -349,42 +349,42 @@
 </head>
 <body>
 
-  <!-- ==================== VIEW 1: HOME / LOCAL DRAFTS (Zero Demo Creation) ==================== -->
-  <div id="homeView" class="h-full w-full flex flex-col bg-[#07090F] overflow-y-auto">
+  <!-- ==================== VIEW 1: HOME / LOCAL DRAFTS (White + Orange Brand) ==================== -->
+  <div id="homeView" class="h-full w-full flex flex-col bg-gradient-to-b from-[#FFF7ED] via-white to-[#FFF7ED] text-zinc-900 overflow-y-auto scroll-smooth">
     <header class="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#F97316] to-[#EA580C] flex items-center justify-center font-extrabold text-[#FFF7ED] text-sm shadow-lg shadow-[#F97316]/25">GC</div>
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#F97316] to-[#EA580C] flex items-center justify-center font-extrabold text-[#FFF7ED] text-sm shadow-lg shadow-[#F97316]/30">GC</div>
         <div>
-          <div class="text-sm font-bold tracking-tight text-[#FFF7ED] leading-none">Gana Captions Studio</div>
+          <div class="text-sm font-bold tracking-tight text-zinc-900 leading-none">Gana Captions Studio</div>
         </div>
       </div>
       <div class="flex items-center gap-2">
-        <a href="/legacy-studio?workspace=rough-cut#editor" class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-full bg-[#F97316]/15 border border-[#F97316]/30 text-[#FDBA74] font-bold hover:bg-[#F97316]/25 transition">AI Rough Cut ↗</a>
-        <button id="btnHomeBilling" type="button" class="text-[11px] px-2.5 py-1 rounded-full bg-[#FFF7ED]/10 border border-[#FFF7ED]/15 text-[#FFF7ED] hover:bg-[#F97316]/20 transition cursor-pointer">Usage &amp; Billing</button>
-        <span id="homeAccountPill" class="text-[11px] px-2.5 py-1 rounded-full bg-[#FFF7ED]/5 border border-[#FFF7ED]/15 text-[#FDBA74] font-medium">Local Drafts</span>
-        <div id="homeAvatarCircle" class="w-7 h-7 rounded-full bg-[#F97316] text-[#FFF7ED] font-bold text-xs flex items-center justify-center border border-[#FFF7ED]/25 shrink-0" title="Google Account">G</div>
-        <button id="btnHomeAuthAction" type="button" class="text-[11px] px-2.5 py-1 rounded-full bg-[#FFF7ED] text-[#0B0907] font-bold hover:bg-[#FED7AA] transition cursor-pointer">Sign in</button>
+        <a href="/legacy-studio?workspace=rough-cut#editor" class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-full bg-[#FFF7ED] border border-[#F97316]/30 text-[#EA580C] font-bold hover:bg-[#FFEDD5] transition">AI Rough Cut ↗</a>
+        <button id="btnHomeBilling" type="button" class="text-[11px] px-2.5 py-1 rounded-full bg-white border border-orange-200 text-zinc-800 font-semibold hover:border-[#F97316] hover:text-[#F97316] transition cursor-pointer shadow-sm">Usage &amp; Billing</button>
+        <span id="homeAccountPill" class="text-[11px] px-2.5 py-1 rounded-full bg-[#FFF7ED] border border-orange-200 text-[#EA580C] font-semibold">Local Drafts</span>
+        <div id="homeAvatarCircle" class="w-7 h-7 rounded-full bg-[#F97316] text-[#FFF7ED] font-bold text-xs flex items-center justify-center border border-orange-300 shadow-sm shrink-0" title="Google Account">G</div>
+        <button id="btnHomeAuthAction" type="button" class="text-[11px] px-3 py-1 rounded-full bg-[#F97316] text-[#FFF7ED] font-bold hover:bg-[#EA580C] transition shadow-sm shadow-[#F97316]/25 cursor-pointer">Sign in</button>
       </div>
     </header>
 
     <main class="w-full max-w-4xl mx-auto px-4 py-4 flex-1">
       <!-- Direct Upload Hero Card ("+ New editing") with Drag & Drop -->
-      <button id="btnNewEditing" type="button" class="w-full h-40 sm:h-44 rounded-2xl relative overflow-hidden border border-white/15 flex flex-col items-center justify-center gap-2.5 group transition-all active:scale-[0.99] shadow-xl shadow-black/40" style="background: radial-gradient(110% 130% at 50% 115%, rgba(255,59,92,0.58) 0%, rgba(255,159,28,0.28) 42%, rgba(20,24,36,0.96) 85%);">
-        <div class="w-12 h-12 rounded-xl bg-white text-[#07090F] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
+      <button id="btnNewEditing" type="button" class="w-full h-40 sm:h-44 rounded-2xl relative overflow-hidden border border-[#F97316]/30 flex flex-col items-center justify-center gap-2.5 group transition-all duration-300 hover:-translate-y-0.5 hover:border-[#F97316] active:scale-[0.99] shadow-xl shadow-[#F97316]/15" style="background: radial-gradient(110% 130% at 50% 115%, rgba(249,115,22,0.28) 0%, rgba(255,247,237,0.95) 55%, #FFFFFF 95%);">
+        <div class="w-12 h-12 rounded-xl bg-[#F97316] text-[#FFF7ED] flex items-center justify-center shadow-lg shadow-[#F97316]/30 group-hover:scale-105 transition-transform">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </div>
-        <span class="text-base font-bold text-white tracking-tight">New editing</span>
-        <span class="text-[11px] text-white/75">Tap to select a video or drag &amp; drop MP4 / MOV here</span>
+        <span class="text-base font-bold text-zinc-900 tracking-tight">New editing</span>
+        <span class="text-[11px] text-zinc-600">Tap to select a video or drag &amp; drop MP4 / MOV here</span>
       </button>
       <input id="homeVideoInput" type="file" accept="video/*" class="hidden" />
 
       <!-- Projects Header -->
       <div class="mt-7 mb-3 flex items-end justify-between gap-2">
         <div>
-          <h2 class="text-base font-bold text-white tracking-tight">Your Projects</h2>
-          <div id="draftCountLabel" class="text-xs text-slate-400 mt-0.5">Edit 0</div>
+          <h2 class="text-base font-bold text-zinc-900 tracking-tight">Your Projects</h2>
+          <div id="draftCountLabel" class="text-xs text-zinc-500 mt-0.5">Edit 0</div>
         </div>
-        <span class="text-[10px] text-slate-500">Projects saved automatically</span>
+        <span class="text-[10px] text-zinc-500">Projects saved automatically</span>
       </div>
 
       <!-- Real Local Drafts Grid (or clean empty state when no videos uploaded yet) -->
@@ -1361,9 +1361,9 @@
 
         if (!visibleProjects.length) {
           grid.innerHTML = `
-            <div class="col-span-3 md:col-span-4 py-12 px-4 rounded-2xl border border-dashed border-white/15 bg-[#0D1018]/70 text-center space-y-2">
-              <div class="text-sm font-semibold text-white">No saved projects yet</div>
-              <div class="text-xs text-slate-400 max-w-xs mx-auto">Tap <strong>+ New editing</strong> above to upload your first video, or click <strong>Sync projects</strong> to restore saved projects.</div>
+            <div class="col-span-3 md:col-span-4 py-12 px-4 rounded-2xl border border-dashed border-orange-300 bg-white/90 text-center space-y-2 shadow-sm">
+              <div class="text-sm font-semibold text-zinc-900">No saved projects yet</div>
+              <div class="text-xs text-zinc-500 max-w-xs mx-auto">Tap <strong>+ New editing</strong> above to upload your first video, or click <strong>Sync projects</strong> to restore saved projects.</div>
             </div>
           `;
           return;
@@ -1377,7 +1377,7 @@
               : '<span class="px-1.5 py-0.5 rounded bg-[#FF9F1C]/20 border border-[#FF9F1C]/40 text-[9px] font-semibold text-[#FF9F1C]">Local</span>';
           return `
           <div class="group cursor-pointer flex flex-col" data-open-proj="${p.id}">
-            <div class="relative aspect-[3/4] rounded-xl overflow-hidden border border-white/10 group-hover:border-[#FF9F1C]/60 transition bg-[#141824]">
+            <div class="relative aspect-[3/4] rounded-xl overflow-hidden border border-orange-200/80 group-hover:border-[#F97316] group-hover:shadow-lg group-hover:shadow-[#F97316]/15 transition-all duration-200 bg-[#FFF7ED]">
               ${p.thumb ? `<img src="${p.thumb}" alt="${escapeHtml(p.name)}" class="w-full h-full object-cover" />` : `<div class="w-full h-full flex items-center justify-center text-xs text-slate-500">Video Project</div>`}
               <div class="absolute top-2 left-2 flex items-center gap-1">
                 ${p.exported ? '<span class="px-1.5 py-0.5 rounded bg-black/70 backdrop-blur text-[9px] font-semibold text-white">Exported</span>' : ''}
@@ -1395,8 +1395,8 @@
                 <span>${p.durationLabel} · ${p.sizeLabel}</span>
               </div>
             </div>
-            <div class="mt-1.5 text-xs font-semibold text-white truncate">${escapeHtml(p.name)}</div>
-            <div class="text-[10px] text-slate-500 truncate">${escapeHtml(p.lastSavedAt ? ('Saved ' + p.lastSavedAt.replace('T', ' ').slice(0, 16)) : p.updated)}</div>
+            <div class="mt-1.5 text-xs font-semibold text-zinc-900 truncate">${escapeHtml(p.name)}</div>
+            <div class="text-[10px] text-zinc-500 truncate">${escapeHtml(p.lastSavedAt ? ('Saved ' + p.lastSavedAt.replace('T', ' ').slice(0, 16)) : p.updated)}</div>
           </div>`;
         }).join('');
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="dark scroll-smooth">
+<html lang="en" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,20 +10,19 @@
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800;900&family=Montserrat:ital,wght@0,700;0,900;1,900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="js/config.js"></script>
   <script src="js/auth.js"></script>
   <style>
     :root {
-      --bg: #0B0907;
-      --surface: #14100D;
-      --surface-2: #1C1612;
-      --fg: #FFF7ED;
-      --muted: #D6C3B3;
-      --border: rgba(255, 247, 237, 0.12);
+      --bg: #FFFFFF;
+      --surface: #FFF7ED;
+      --fg: #18181B;
+      --muted: #52525B;
+      --border: rgba(249, 115, 22, 0.18);
       --primary: #F97316;
-      --primary-hover: #FB923C;
+      --primary-hover: #EA580C;
     }
     html, body {
       background: var(--bg);
@@ -38,25 +37,57 @@
     }
     .hero-radial {
       background:
-        radial-gradient(65% 48% at 50% 0%, rgba(249, 115, 22, 0.22) 0%, rgba(249, 115, 22, 0.07) 45%, transparent 78%),
-        radial-gradient(40% 35% at 85% 65%, rgba(255, 247, 237, 0.07) 0%, transparent 75%);
+        radial-gradient(70% 45% at 50% 0%, rgba(249, 115, 22, 0.16) 0%, rgba(255, 247, 237, 0.85) 52%, #FFFFFF 88%),
+        radial-gradient(40% 35% at 88% 60%, rgba(249, 115, 22, 0.08) 0%, transparent 75%);
     }
     .pill-nav {
-      background: rgba(15, 17, 22, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid rgba(249, 115, 22, 0.22);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 14px 40px rgba(249, 115, 22, 0.12), 0 4px 14px rgba(0, 0, 0, 0.05);
     }
     .glass-card {
-      background: rgba(17, 19, 24, 0.85);
-      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(249, 115, 22, 0.18);
+      box-shadow: 0 18px 45px rgba(249, 115, 22, 0.07), 0 4px 16px rgba(0, 0, 0, 0.04);
       backdrop-filter: blur(14px);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.35s ease;
+    }
+    .glass-card:hover {
+      transform: translate3d(0, -4px, 0);
+      border-color: rgba(249, 115, 22, 0.42);
+      box-shadow: 0 24px 55px rgba(249, 115, 22, 0.14), 0 8px 20px rgba(0, 0, 0, 0.05);
+    }
+    .btn-orange-glow {
+      background: linear-gradient(135deg, #F97316 0%, #EA580C 100%);
+      color: #FFF7ED;
+      box-shadow: 0 12px 28px rgba(249, 115, 22, 0.32);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+    }
+    .btn-orange-glow:hover {
+      transform: translate3d(0, -2px, 0) scale(1.015);
+      box-shadow: 0 18px 38px rgba(249, 115, 22, 0.44);
+      filter: brightness(1.04);
+    }
+    .btn-orange-glow:active {
+      transform: scale(0.98);
+    }
+    .btn-soft-orange {
+      background: #FFF7ED;
+      color: #18181B;
+      border: 1px solid rgba(249, 115, 22, 0.28);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, box-shadow 0.28s ease;
+    }
+    .btn-soft-orange:hover {
+      background: #FFEDD5;
+      transform: translate3d(0, -2px, 0);
+      box-shadow: 0 10px 24px rgba(249, 115, 22, 0.16);
     }
     .reveal {
       opacity: 0;
-      transform: translate3d(0, 22px, 0);
-      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translate3d(0, 24px, 0);
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
       will-change: opacity, transform;
     }
     .reveal.visible {
@@ -64,7 +95,7 @@
       transform: translate3d(0, 0, 0);
     }
 
-    /* Moonshot-style 3D Orbital Template Ring */
+    /* Moonshot-style 3D Orbital Template Ring (White + Orange Glow) */
     .orbital-stage {
       position: relative;
       width: 100%;
@@ -74,8 +105,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 62%, transparent 100%);
-      -webkit-mask-image: radial-gradient(ellipse 88% 82% at 50% 50%, #000 62%, transparent 100%);
+      mask-image: radial-gradient(ellipse 90% 84% at 50% 50%, #000 64%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 90% 84% at 50% 50%, #000 64%, transparent 100%);
     }
     .orbital-ring {
       position: relative;
@@ -92,21 +123,22 @@
       height: 256px;
       margin-left: -76px;
       margin-top: -128px;
-      border-radius: 18px;
+      border-radius: 20px;
       overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(249, 115, 22, 0.25);
+      box-shadow: 0 20px 44px rgba(249, 115, 22, 0.14), 0 8px 20px rgba(0, 0, 0, 0.08);
       backface-visibility: hidden;
       will-change: transform, opacity;
       pointer-events: auto;
-      transition: border-color 0.2s ease;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
     .orbital-card:hover {
-      border-color: rgba(255, 255, 255, 0.55);
+      border-color: #F97316;
+      box-shadow: 0 24px 50px rgba(249, 115, 22, 0.28);
     }
     @keyframes wordPulse {
       0%, 100% { transform: scale(1); opacity: 0.92; }
-      50% { transform: scale(1.09); opacity: 1; }
+      50% { transform: scale(1.08); opacity: 1; }
     }
     .anim-word-pulse {
       animation: wordPulse 2.2s ease-in-out infinite;
@@ -117,22 +149,22 @@
     }
   </style>
 </head>
-<body class="hero-radial text-[var(--fg)] antialiased selection:bg-[#3B86FF]/30">
+<body class="hero-radial text-[var(--fg)] antialiased selection:bg-[#F97316]/20">
 
-  <!-- Floating Pill Navbar (Moonshot-style) -->
+  <!-- Floating Pill Navbar (White + Orange Glow) -->
   <header class="fixed top-4 left-0 right-0 z-50 px-4 flex justify-center pointer-events-none">
     <nav class="pill-nav pointer-events-auto rounded-full px-3 sm:px-5 py-2 flex items-center gap-3 sm:gap-7 max-w-4xl w-full justify-between">
       <a href="#top" class="flex items-center gap-2.5 shrink-0">
         <img src="assets/logo.svg" alt="Gana Captions Studio" class="w-7 h-7 rounded-lg" />
-        <span class="font-bold text-sm sm:text-base tracking-tight">Gana Captions</span>
+        <span class="font-bold text-sm sm:text-base tracking-tight text-zinc-900">Gana Captions</span>
       </a>
-      <div class="hidden md:flex items-center gap-6 text-xs font-medium text-[var(--muted)]">
-        <a href="#templatesRing" class="hover:text-white transition-colors">Templates</a>
-        <a href="#roughCut" class="hover:text-white transition-colors">AI Rough Cut</a>
-        <a href="#nleIntegrations" class="hover:text-white transition-colors">NLE &amp; MCP</a>
+      <div class="hidden md:flex items-center gap-6 text-xs font-semibold text-zinc-600">
+        <a href="#templatesRing" class="hover:text-[#F97316] transition-colors">Templates</a>
+        <a href="#roughCut" class="hover:text-[#F97316] transition-colors">AI Rough Cut</a>
+        <a href="#nleIntegrations" class="hover:text-[#F97316] transition-colors">NLE &amp; MCP</a>
       </div>
       <button id="btnStartCreating" type="button"
-        class="px-4 py-2 rounded-full bg-white text-[#07080B] hover:bg-neutral-200 font-semibold text-xs sm:text-sm transition-all flex items-center gap-1.5 shrink-0 shadow-md">
+        class="btn-orange-glow px-4 py-2 rounded-full font-semibold text-xs sm:text-sm flex items-center gap-1.5 shrink-0">
         <span>Start Creating</span>
         <span aria-hidden="true">↗</span>
       </button>
@@ -142,35 +174,35 @@
   <main id="top" class="pt-24 sm:pt-28">
     <!-- Hero + Social Proof -->
     <section class="max-w-5xl mx-auto px-4 text-center pt-6 pb-4">
-      <div class="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 rounded-full bg-[#FFF7ED]/5 border border-[#FFF7ED]/15 text-xs font-medium text-[var(--muted)] mb-6">
+      <div class="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 rounded-full bg-[#FFF7ED] border border-[#F97316]/25 text-xs font-medium text-zinc-600 mb-6 shadow-sm">
         <span class="inline-flex items-center gap-1 text-[#F97316] font-semibold">
           <span>★★★★★</span>
-          <span class="text-[#FFF7ED]">4.5</span>
-          <span class="text-[var(--muted)] font-normal">rating</span>
+          <span class="text-zinc-900">4.5</span>
+          <span class="text-zinc-500 font-normal">rating</span>
         </span>
-        <span class="w-1 h-1 rounded-full bg-[#FFF7ED]/25"></span>
-        <span>Trusted by <strong class="text-[#FFF7ED]">20K+ users</strong></span>
+        <span class="w-1 h-1 rounded-full bg-[#F97316]/40"></span>
+        <span>Trusted by <strong class="text-zinc-900">20K+ users</strong></span>
       </div>
 
-      <h1 class="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.04] max-w-4xl mx-auto">
+      <h1 class="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.04] max-w-4xl mx-auto text-zinc-900">
         Premium Captions &amp; AI Rough Cut.
-        <span class="block text-transparent bg-clip-text bg-gradient-to-r from-[#FFF7ED] via-[#FDBA74] to-[#F97316]">
+        <span class="block text-transparent bg-clip-text bg-gradient-to-r from-[#F97316] via-[#FB923C] to-[#EA580C]">
           Built for Real Editors.
         </span>
       </h1>
 
-      <p class="mt-5 text-sm sm:text-lg text-[var(--muted)] max-w-2xl mx-auto leading-relaxed">
+      <p class="mt-5 text-sm sm:text-lg text-zinc-600 max-w-2xl mx-auto leading-relaxed">
         Word-synchronized animated captions, behind-the-person masking, Telugu &amp; Tenglish accuracy, and transcript-driven Rough Cut — synced across your browser, Premiere Pro, After Effects, and DaVinci Resolve.
       </p>
 
       <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
         <button id="btnHeroGoogle" type="button"
-          class="px-7 py-3.5 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-[#FFF7ED] font-semibold text-sm sm:text-base transition-all shadow-lg shadow-[#F97316]/25 flex items-center gap-2">
+          class="btn-orange-glow px-7 py-3.5 rounded-full font-semibold text-sm sm:text-base flex items-center gap-2">
           <span>Continue with Google</span>
           <span aria-hidden="true">→</span>
         </button>
         <a href="#roughCut"
-          class="px-6 py-3.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-sm sm:text-base font-medium transition-all">
+          class="btn-soft-orange px-6 py-3.5 rounded-full text-sm sm:text-base font-semibold">
           See AI Rough Cut
         </a>
       </div>
@@ -182,18 +214,18 @@
         <div class="orbital-ring" id="orbitalRing"></div>
 
         <!-- Center Callout -->
-        <div class="relative z-20 text-center px-6 py-6 rounded-3xl bg-[#07080B]/80 backdrop-blur-xl border border-white/10 shadow-2xl max-w-md mx-4">
-          <div class="text-xs font-semibold uppercase tracking-widest text-[#F97316] mb-2">
+        <div class="relative z-20 text-center px-6 py-6 rounded-3xl bg-white/90 backdrop-blur-xl border border-[#F97316]/25 shadow-2xl shadow-[#F97316]/15 max-w-md mx-4">
+          <div class="text-xs font-bold uppercase tracking-widest text-[#F97316] mb-2">
             Signature Motion Templates
           </div>
-          <h2 class="text-2xl sm:text-4xl font-extrabold leading-tight">
+          <h2 class="text-2xl sm:text-4xl font-extrabold leading-tight text-zinc-900">
             Choose a template.<br />Try it on your footage.
           </h2>
-          <p class="mt-2.5 text-xs sm:text-sm text-[var(--muted)]">
+          <p class="mt-2.5 text-xs sm:text-sm text-zinc-600">
             Live word-by-word highlights, Telugu &amp; Tenglish typography, and behind-speaker depth.
           </p>
           <button id="btnRingStart" type="button"
-            class="mt-5 px-6 py-2.5 rounded-full bg-white text-[#07080B] hover:bg-neutral-200 font-semibold text-xs sm:text-sm transition-all inline-flex items-center gap-2">
+            class="btn-orange-glow mt-5 px-6 py-2.5 rounded-full font-semibold text-xs sm:text-sm inline-flex items-center gap-2">
             <span>Open Studio with Google</span>
             <span aria-hidden="true">↗</span>
           </button>
@@ -207,59 +239,57 @@
         <!-- Premium Captions Card -->
         <div class="reveal glass-card rounded-3xl p-7 sm:p-9 flex flex-col justify-between">
           <div>
-            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F97316]/15 text-[#F97316] text-xs font-semibold mb-4">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF7ED] border border-[#F97316]/25 text-[#F97316] text-xs font-bold mb-4">
               01 • Premium Captions
             </span>
-            <h2 class="text-2xl sm:text-3xl font-extrabold mb-3">
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-3 text-zinc-900">
               Word-timed typography that pops.
             </h2>
-            <p class="text-sm sm:text-base text-[var(--muted)] leading-relaxed mb-6">
+            <p class="text-sm sm:text-base text-zinc-600 leading-relaxed mb-6">
               Exact word-level synchronization across Telugu, Tenglish, Hindi, and English. Layer captions behind speakers, customize fonts and gradients, and export crisp video without preview-to-export drift.
             </p>
-            <ul class="space-y-2.5 text-sm text-neutral-200">
-              <li class="flex items-center gap-2.5"><span class="text-[#F97316]">✓</span> Word-level synchronized highlights &amp; kinetic stacks</li>
-              <li class="flex items-center gap-2.5"><span class="text-[#F97316]">✓</span> Behind-the-person masking &amp; safe-zone guides</li>
-              <li class="flex items-center gap-2.5"><span class="text-[#F97316]">✓</span> Native Telugu, Tenglish &amp; Indian language scripts</li>
+            <ul class="space-y-2.5 text-sm text-zinc-800">
+              <li class="flex items-center gap-2.5"><span class="text-[#F97316] font-bold">✓</span> Word-level synchronized highlights &amp; kinetic stacks</li>
+              <li class="flex items-center gap-2.5"><span class="text-[#F97316] font-bold">✓</span> Behind-the-person masking &amp; safe-zone guides</li>
+              <li class="flex items-center gap-2.5"><span class="text-[#F97316] font-bold">✓</span> Native Telugu, Tenglish &amp; Indian language scripts</li>
             </ul>
           </div>
-          <div class="mt-7 pt-5 border-t border-white/10 flex items-center justify-between text-xs text-[var(--muted)]">
+          <div class="mt-7 pt-5 border-t border-orange-100 flex items-center justify-between text-xs text-zinc-500">
             <span>Shared preview &amp; export motion spec</span>
-            <span class="text-white font-semibold">Zero drift</span>
+            <span class="text-[#F97316] font-bold">Zero drift</span>
           </div>
         </div>
 
         <!-- AI Rough Cut Card (Exact Requested Copy) -->
-        <div class="reveal glass-card rounded-3xl p-7 sm:p-9 flex flex-col justify-between border-[#F97316]/35">
+        <div class="reveal glass-card rounded-3xl p-7 sm:p-9 flex flex-col justify-between">
           <div>
-            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F97316]/15 text-[#F97316] text-xs font-semibold mb-4">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF7ED] border border-[#F97316]/25 text-[#F97316] text-xs font-bold mb-4">
               02 • AI Rough Cut • ★ 4.5
             </span>
-            <h2 class="text-2xl sm:text-3xl font-extrabold mb-3">
+            <h2 class="text-2xl sm:text-3xl font-extrabold mb-3 text-zinc-900">
               It cuts the bluff. Keeps the best take.
             </h2>
-            <p class="text-sm sm:text-base text-[var(--muted)] leading-relaxed mb-6">
+            <p class="text-sm sm:text-base text-zinc-600 leading-relaxed mb-6">
               It reads your transcript and finds what you would cut by hand. You review, restore, ship.
             </p>
             <div class="space-y-3">
-              <div class="p-3.5 rounded-2xl bg-[#FFF7ED]/[0.04] border border-[#FFF7ED]/10 flex items-center justify-between">
-                <span class="text-sm font-medium">Silences and dead air</span>
-                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#F97316]/15 text-[#FDBA74]">Auto-detected</span>
+              <div class="p-3.5 rounded-2xl bg-[#FFF7ED] border border-[#F97316]/20 flex items-center justify-between">
+                <span class="text-sm font-semibold text-zinc-800">Silences and dead air</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#F97316]/15 text-[#EA580C] font-semibold">Auto-detected</span>
               </div>
-              <div class="p-3.5 rounded-2xl bg-[#FFF7ED]/[0.04] border border-[#FFF7ED]/10 flex items-center justify-between">
-                <span class="text-sm font-medium">Fillers and stumbles: um, uh, matlab</span>
-                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#F97316]/15 text-[#FDBA74]">Flagged</span>
+              <div class="p-3.5 rounded-2xl bg-[#FFF7ED] border border-[#F97316]/20 flex items-center justify-between">
+                <span class="text-sm font-semibold text-zinc-800">Fillers and stumbles: um, uh, matlab</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#F97316]/15 text-[#EA580C] font-semibold">Flagged</span>
               </div>
-              <div class="p-3.5 rounded-2xl bg-[#FFF7ED]/[0.04] border border-[#FFF7ED]/10 flex items-center justify-between">
-                <span class="text-sm font-medium">False starts and repeated takes</span>
-                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#FFF7ED]/10 text-[#FFF7ED]">Best take kept</span>
+              <div class="p-3.5 rounded-2xl bg-[#FFF7ED] border border-[#F97316]/20 flex items-center justify-between">
+                <span class="text-sm font-semibold text-zinc-800">False starts and repeated takes</span>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-[#F97316] text-[#FFF7ED] font-semibold">Best take kept</span>
               </div>
             </div>
           </div>
-          <div class="mt-7 pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-            <span class="text-white font-semibold text-xs">Every cut shown. One click restores.</span>
-            <a href="/legacy-studio?workspace=rough-cut#editor" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#F97316] hover:bg-[#FB923C] text-white font-bold text-xs transition">
-              Open AI Rough Cut <span aria-hidden="true">↗</span>
-            </a>
+          <div class="mt-7 pt-5 border-t border-orange-100 flex items-center justify-between text-xs">
+            <span class="text-zinc-900 font-bold">Every cut shown. One click restores.</span>
+            <a href="/legacy-studio?workspace=rough-cut#editor" class="text-[#F97316] font-bold hover:underline">Open AI Rough Cut ↗</a>
           </div>
         </div>
       </div>
@@ -269,73 +299,73 @@
     <section id="nleIntegrations" class="max-w-6xl mx-auto px-4 pb-20 space-y-6">
       <div class="reveal glass-card rounded-3xl p-8 sm:p-10">
         <div class="max-w-3xl">
-          <div class="text-xs font-semibold uppercase tracking-widest text-[#F97316] mb-2">
+          <div class="text-xs font-bold uppercase tracking-widest text-[#F97316] mb-2">
             Pro NLE Bridge
           </div>
-          <h2 class="text-2xl sm:text-4xl font-extrabold mb-3">
+          <h2 class="text-2xl sm:text-4xl font-extrabold mb-3 text-zinc-900">
             Already inside Premiere Pro, After Effects and DaVinci Resolve.
           </h2>
-          <p class="text-sm sm:text-base text-[var(--muted)] leading-relaxed">
+          <p class="text-sm sm:text-base text-zinc-600 leading-relaxed">
             Word-timed captions in Premiere. Fully editable text layers in After Effects. Native captions in Resolve, free or Studio. Same engine, same account.
           </p>
         </div>
 
         <div class="grid sm:grid-cols-3 gap-4 mt-8">
-          <div class="p-5 rounded-2xl bg-white/[0.03] border border-white/10">
-            <div class="text-sm font-bold text-white mb-1">Adobe Premiere Pro</div>
-            <p class="text-xs text-[var(--muted)]">Word-timed captions &amp; timeline interchange ready for your sequence.</p>
+          <div class="p-5 rounded-2xl bg-[#FFF7ED] border border-[#F97316]/20">
+            <div class="text-sm font-bold text-zinc-900 mb-1">Adobe Premiere Pro</div>
+            <p class="text-xs text-zinc-600">Word-timed captions &amp; timeline interchange ready for your sequence.</p>
           </div>
-          <div class="p-5 rounded-2xl bg-white/[0.03] border border-white/10">
-            <div class="text-sm font-bold text-white mb-1">Adobe After Effects</div>
-            <p class="text-xs text-[var(--muted)]">Fully editable text layers with preserved timing and motion.</p>
+          <div class="p-5 rounded-2xl bg-[#FFF7ED] border border-[#F97316]/20">
+            <div class="text-sm font-bold text-zinc-900 mb-1">Adobe After Effects</div>
+            <p class="text-xs text-zinc-600">Fully editable text layers with preserved timing and motion.</p>
           </div>
-          <div class="p-5 rounded-2xl bg-white/[0.03] border border-white/10">
-            <div class="text-sm font-bold text-white mb-1">DaVinci Resolve</div>
-            <p class="text-xs text-[var(--muted)]">Native captions in Resolve, free or Studio. Same engine, same account.</p>
+          <div class="p-5 rounded-2xl bg-[#FFF7ED] border border-[#F97316]/20">
+            <div class="text-sm font-bold text-zinc-900 mb-1">DaVinci Resolve</div>
+            <p class="text-xs text-zinc-600">Native captions in Resolve, free or Studio. Same engine, same account.</p>
           </div>
         </div>
       </div>
 
       <!-- MCP Integration for Claude, ChatGPT & AI Tools -->
-      <div class="reveal glass-card rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 border-[#F97316]/35">
+      <div class="reveal glass-card rounded-3xl p-8 sm:p-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div class="max-w-2xl">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F97316]/15 text-[#F97316] text-xs font-semibold mb-3">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF7ED] border border-[#F97316]/25 text-[#F97316] text-xs font-bold mb-3">
             MCP • Model Context Protocol
           </div>
-          <h3 class="text-xl sm:text-3xl font-extrabold mb-2">
+          <h3 class="text-xl sm:text-3xl font-extrabold mb-2 text-zinc-900">
             Connect directly to Claude, ChatGPT &amp; AI tools via MCP.
           </h3>
-          <p class="text-sm text-[var(--muted)] leading-relaxed">
+          <p class="text-sm text-zinc-600 leading-relaxed">
             Trigger Rough Cut analysis, inspect transcripts, and generate word-timed caption workflows straight from your favorite AI assistant.
           </p>
         </div>
         <button id="btnMcpStart" type="button"
-          class="px-6 py-3 rounded-full bg-white text-[#07080B] hover:bg-neutral-200 font-semibold text-sm transition-all shrink-0">
+          class="btn-orange-glow px-6 py-3 rounded-full font-semibold text-sm shrink-0">
           Get Started with Google →
         </button>
       </div>
     </section>
   </main>
 
-  <footer class="border-t border-white/10 py-8 px-4 text-center text-xs text-[var(--muted)]">
-    Gana Captions Studio • Google Sign-In Required • <a href="privacy.html" class="hover:text-white underline">Privacy</a>
+  <footer class="border-t border-orange-100 py-8 px-4 text-center text-xs text-zinc-500 bg-[#FFF7ED]/50">
+    Gana Captions Studio • Google Sign-In Required • <a href="privacy.html" class="hover:text-[#F97316] underline">Privacy</a>
   </footer>
 
   <script>
     (function initLandingPage() {
       const CARDS = [
-        { title: 'Flashy', bg: 'from-[#F97316]/35 via-neutral-900 to-black', word: 'CHAMPIONS', sub: 'we are the', accent: 'text-[#F97316]' },
-        { title: 'Kinetic', bg: 'from-orange-600/30 via-neutral-900 to-black', word: '$1M', sub: 'being a', accent: 'text-[#FFF7ED]' },
-        { title: 'Tenglish', bg: 'from-orange-500/30 via-neutral-900 to-black', word: 'BAAGUNDI', sub: 'kotta video', accent: 'text-[#FDBA74]' },
-        { title: 'Telugu', bg: 'from-[#F97316]/25 via-neutral-900 to-black', word: 'తెలుగు', sub: 'మన కథ', accent: 'text-[#FFF7ED]' },
-        { title: 'Aurora', bg: 'from-orange-500/30 via-neutral-900 to-black', word: 'GLOW', sub: 'aurora', accent: 'text-[#F97316]' },
-        { title: 'Rough Cut', bg: 'from-orange-600/30 via-neutral-900 to-black', word: 'BEST TAKE', sub: 'cuts the bluff', accent: 'text-[#FFF7ED]' },
-        { title: 'Premiere', bg: 'from-[#F97316]/30 via-neutral-900 to-black', word: 'WORD TIMED', sub: 'premiere pro', accent: 'text-[#FDBA74]' },
-        { title: 'Resolve', bg: 'from-orange-700/30 via-neutral-900 to-black', word: 'NATIVE', sub: 'davinci resolve', accent: 'text-[#FFF7ED]' },
-        { title: 'After FX', bg: 'from-orange-500/25 via-neutral-900 to-black', word: 'EDITABLE', sub: 'text layers', accent: 'text-[#F97316]' },
-        { title: 'MCP AI', bg: 'from-[#F97316]/35 via-neutral-900 to-black', word: 'CLAUDE + GPT', sub: 'mcp connected', accent: 'text-[#FFF7ED]' },
-        { title: 'Masking', bg: 'from-orange-600/25 via-neutral-900 to-black', word: 'BEHIND', sub: 'speaker depth', accent: 'text-[#FDBA74]' },
-        { title: 'Clean', bg: 'from-stone-500/30 via-neutral-900 to-black', word: 'MINIMAL', sub: 'zero drift', accent: 'text-[#FFF7ED]' }
+        { title: 'Flashy', bg: 'from-[#FFF7ED] via-white to-[#FFEDD5]', word: 'CHAMPIONS', sub: 'we are the', accent: 'text-[#F97316]' },
+        { title: 'Kinetic', bg: 'from-white via-[#FFF7ED] to-[#FED7AA]', word: '$1M', sub: 'being a', accent: 'text-zinc-900' },
+        { title: 'Tenglish', bg: 'from-[#FFF7ED] via-white to-[#FFEDD5]', word: 'BAAGUNDI', sub: 'kotta video', accent: 'text-[#EA580C]' },
+        { title: 'Telugu', bg: 'from-white via-[#FFF7ED] to-[#FED7AA]', word: 'తెలుగు', sub: 'మన కథ', accent: 'text-[#F97316]' },
+        { title: 'Aurora', bg: 'from-[#FFF7ED] via-white to-[#FFEDD5]', word: 'GLOW', sub: 'aurora', accent: 'text-zinc-900' },
+        { title: 'Rough Cut', bg: 'from-white via-[#FFF7ED] to-[#FED7AA]', word: 'BEST TAKE', sub: 'cuts the bluff', accent: 'text-[#F97316]' },
+        { title: 'Premiere', bg: 'from-[#FFF7ED] via-white to-[#FFEDD5]', word: 'WORD TIMED', sub: 'premiere pro', accent: 'text-[#EA580C]' },
+        { title: 'Resolve', bg: 'from-white via-[#FFF7ED] to-[#FED7AA]', word: 'NATIVE', sub: 'davinci resolve', accent: 'text-zinc-900' },
+        { title: 'After FX', bg: 'from-[#FFF7ED] via-white to-[#FFEDD5]', word: 'EDITABLE', sub: 'text layers', accent: 'text-[#F97316]' },
+        { title: 'MCP AI', bg: 'from-white via-[#FFF7ED] to-[#FED7AA]', word: 'CLAUDE + GPT', sub: 'mcp connected', accent: 'text-[#EA580C]' },
+        { title: 'Masking', bg: 'from-[#FFF7ED] via-white to-[#FFEDD5]', word: 'BEHIND', sub: 'speaker depth', accent: 'text-zinc-900' },
+        { title: 'Clean', bg: 'from-white via-[#FFF7ED] to-[#FED7AA]', word: 'MINIMAL', sub: 'zero drift', accent: 'text-[#F97316]' }
       ];
 
       const ring = document.getElementById('orbitalRing');
@@ -347,15 +377,15 @@
           const el = document.createElement('div');
           el.className = `orbital-card bg-gradient-to-b ${c.bg} p-3 flex flex-col justify-between`;
           el.innerHTML = `
-            <div class="flex items-center justify-between text-[10px] text-white/70 font-medium">
+            <div class="flex items-center justify-between text-[10px] text-zinc-600 font-semibold">
               <span>${c.title}</span>
-              <span class="w-1.5 h-1.5 rounded-full bg-white/60"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-[#F97316]"></span>
             </div>
             <div class="text-center my-auto">
-              <div class="text-[11px] italic text-white/80">${c.sub}</div>
+              <div class="text-[11px] italic text-zinc-500">${c.sub}</div>
               <div class="text-lg font-black tracking-tight ${c.accent} anim-word-pulse" style="animation-delay:${(idx * 0.25).toFixed(2)}s">${c.word}</div>
             </div>
-            <div class="h-1 w-10 mx-auto rounded-full bg-white/25"></div>
+            <div class="h-1 w-10 mx-auto rounded-full bg-[#F97316]/30"></div>
           `;
           ring.appendChild(el);
           cardEls.push(el);
@@ -385,12 +415,12 @@
           const theta = angle + (i / count) * Math.PI * 2;
           const x = Math.cos(theta) * rx;
           const y = Math.sin(theta) * ry;
-          const depth = (Math.sin(theta) + 1) / 2; // 0 (back) .. 1 (front)
+          const depth = (Math.sin(theta) + 1) / 2;
           const scale = 0.72 + depth * 0.34;
           const rotY = -Math.cos(theta) * 24;
           const el = cardEls[i];
           el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, ${(depth * 140).toFixed(1)}px) rotateY(${rotY.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
-          el.style.opacity = (0.35 + depth * 0.65).toFixed(2);
+          el.style.opacity = (0.45 + depth * 0.55).toFixed(2);
           el.style.zIndex = String(Math.round(depth * 20));
         }
         requestAnimationFrame(animateRing);
