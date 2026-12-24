@@ -1,6 +1,6 @@
 /**
- * Automated tests for Round 3 Frontend Deferred Auth Policy & Three Independent Workspaces:
- *   1. index.html deferred Gana login UI + Continue Offline path + distinct workspaces
+ * Automated tests for the authenticated Rough Cut workspace and independent editor suite:
+ *   1. Google-only sign-in gate and three distinct workspaces
  *   2. RoughCutWorkspaceController isolation, interval union, PCM silence scan, and promotion
  *   3. NleBridgeWorkspaceController caption interchange & rejection of CMX 3600 EDL
  */
