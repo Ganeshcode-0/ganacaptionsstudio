@@ -1783,6 +1783,10 @@
         return;
       }
 
+      restorePrimaryMediaForProject(proj).catch(error => {
+        const status = document.getElementById('rcPrimaryMediaStatus');
+        if (status) status.textContent = error?.message || 'Could not restore the source media.';
+      });
       const { editedDurationSec, cutIntervals } = computeKeepRangesClient(proj.sourceDurationSec, proj);
       const suggestions = proj.suggestions || [];
       const legacyCuts = proj.proposedCuts || [];
@@ -2394,61 +2398,217 @@
 
     document.getElementById('rcLocalAnalyzeFileInput')?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
+      e.target.value = '';
       if (!file) return;
+      if (currentAbortController) currentAbortController.abort();
+      const loadController = new AbortController();
+      currentAbortController = loadController;
+      const signal = loadController.signal;
       const cancelBtn = document.getElementById('rcCancelAnalysisBtn');
-      currentAbortController = new AbortController();
+      const transcribeBtn = document.getElementById('rcTranscribeAnalyzeBtn');
+      const status = document.getElementById('rcPrimaryMediaStatus');
       if (cancelBtn) cancelBtn.style.display = 'inline-flex';
+      if (transcribeBtn) transcribeBtn.disabled = true;
+      if (status) status.textContent = 'Reading media metadata…';
 
       try {
+        const metadata = await readLocalMediaMetadata(file, signal);
+        if (signal.aborted) return;
+
+        const project = rcController.createProject({
+          title: file.name.replace(/\.[^.]+$/, ''),
+          sourceDurationSec: metadata.durationSec,
+          sourceFileName: file.name,
+          primaryAssetMeta: {
+            mediaType: metadata.mediaType,
+            width: metadata.width,
+            height: metadata.height,
+            mimeType: file.type || 'application/octet-stream',
+            sizeBytes: file.size,
+            storageMode: 'browser-cache'
+          }
+        });
+        const primaryAssetId = project.timelineDocument?.primaryAssetId || `primary_${project.id}`;
+        activePrimaryFiles.set(project.id, file);
+
+        let cached = false;
+        try {
+          cached = Boolean(await blobStore?.putBlob(primaryAssetId, file));
+        } catch (cacheError) {
+          if (status) status.textContent = `Media loaded for this session, but browser caching failed: ${cacheError.message}`;
+        }
+        project.primaryMediaCached = cached;
+        const primaryAsset = (project.timelineDocument?.mediaLibrary || []).find(asset => asset.assetId === primaryAssetId);
+        if (primaryAsset) primaryAsset.storageMode = cached ? 'browser-cache' : 'session-only';
+        rcController._save?.();
+
+        const sourceUrl = blobStore?.getObjectUrl?.(primaryAssetId) || URL.createObjectURL(file);
         const videoEl = document.getElementById('rcVideoPlayer');
         if (videoEl) {
-          if (activeVideoObjectUrl) URL.revokeObjectURL(activeVideoObjectUrl);
-          activeVideoObjectUrl = URL.createObjectURL(file);
-          videoEl.src = activeVideoObjectUrl;
+          try { videoEl.pause(); } catch (_) {}
+          videoEl.src = sourceUrl;
+          videoEl.load?.();
         }
+        activeVideoObjectUrl = sourceUrl;
+        activePrimaryAssetId = primaryAssetId;
+        mediaElementsMap.set(primaryAssetId, videoEl);
 
-        const arrayBuf = await file.arrayBuffer();
-        if (currentAbortController.signal.aborted) return;
-
-        const AudioCtx = globalScope.AudioContext || globalScope.webkitAudioContext;
-        if (!AudioCtx) throw new Error('Web Audio API unavailable in this browser.');
-        const ctx = new AudioCtx();
-        const audioBuffer = await ctx.decodeAudioData(arrayBuf.slice(0));
-        if (currentAbortController.signal.aborted) {
-          if (typeof ctx.close === 'function') await ctx.close();
-          return;
-        }
-        const channelData = audioBuffer.getChannelData(0);
-        const ranges = detectPcmSilenceRanges(channelData, audioBuffer.sampleRate, { thresholdDb: -32, minSilenceSec: 0.5 });
-        const proj = rcController.createProject({
-          title: file.name.replace(/\.[^.]+$/, ''),
-          sourceDurationSec: audioBuffer.duration,
-          sourceFileName: file.name
-        });
-        rcController.setProposedCuts(proj.id, ranges);
         const rawTranscript = document.getElementById('rcTranscriptImportInput')?.value || '';
         if (rawTranscript.trim()) {
-          rcController.runTranscriptIntelligence(proj.id, rawTranscript, { silenceRanges: ranges });
-        } else {
-          const pauseAnalysis = runLocalTranscriptIntelligence({
-            projectId: proj.id,
-            transcript: { words: [], sentences: [] },
-            silenceRanges: ranges,
-            sourceDurationSec: audioBuffer.duration
-          });
-          rcController.setSuggestions(proj.id, pauseAnalysis.suggestions);
+          rcController.runTranscriptIntelligence(project.id, rawTranscript, { silenceRanges: [] });
         }
-        if (typeof ctx.close === 'function') await ctx.close();
+
+        if (transcribeBtn) transcribeBtn.disabled = false;
+        if (status) status.textContent = cached
+          ? 'Source media is ready and cached in this browser. Generate a transcript to analyze editing opportunities.'
+          : 'Source media is ready for this session. Browser caching is unavailable; reselect the file after refresh.';
         renderRoughCutWorkspace();
-        globalScope.showToast?.(`Analyzed local file "${file.name}": found ${(proj.suggestions || []).length} suggestion(s).`);
+        globalScope.showToast?.(`Loaded "${file.name}" (${metadata.durationSec.toFixed(1)}s). Generate a transcript when ready.`);
       } catch (err) {
-        if (!currentAbortController?.signal.aborted) {
-          globalScope.showToast?.(`Local audio analysis error: ${err.message}`, 'error');
+        if (!signal.aborted) {
+          if (status) status.textContent = err.message || 'Could not load this media file.';
+          globalScope.showToast?.(`Media loading error: ${err.message}`, 'error');
         }
       } finally {
-        currentAbortController = null;
+        if (currentAbortController === loadController) currentAbortController = null;
         if (cancelBtn) cancelBtn.style.display = 'none';
       }
+    });
+
+    async function transcribeAndAnalyzeActiveProject() {
+      const project = rcController.getActiveProject();
+      if (!project) {
+        globalScope.showToast?.('Load a main video or audio file first.', 'error');
+        return;
+      }
+      if (currentTranscriptionAbortController) {
+        globalScope.showToast?.('A transcription job is already running.', 'error');
+        return;
+      }
+
+      const assetId = project.timelineDocument?.primaryAssetId || `primary_${project.id}`;
+      let mediaBlob = activePrimaryFiles.get(project.id) || null;
+      try {
+        if (!mediaBlob && blobStore?.getBlob) mediaBlob = await blobStore.getBlob(assetId);
+      } catch (error) {
+        globalScope.showToast?.(`Could not restore source media: ${error.message}`, 'error');
+        return;
+      }
+      if (!mediaBlob) {
+        globalScope.showToast?.('Source media is not cached in this browser. Select the original file again.', 'error');
+        return;
+      }
+
+      const service = globalScope.transcriptionService;
+      if (!service?.transcribeAudio) {
+        globalScope.showToast?.('Transcription service is unavailable. Reload the page and try again.', 'error');
+        return;
+      }
+
+      const controller = new AbortController();
+      currentTranscriptionAbortController = controller;
+      const startButton = document.getElementById('rcTranscribeAnalyzeBtn');
+      const cancelButton = document.getElementById('rcCancelTranscriptionBtn');
+      if (startButton) startButton.disabled = true;
+      if (cancelButton) cancelButton.style.display = 'inline-flex';
+      updateRoughCutTranscriptionProgress(8, 'Preparing source media…');
+
+      try {
+        const language = document.getElementById('rcTranscriptionLanguageSelect')?.value || 'auto';
+        const captions = await service.transcribeAudio({
+          audioBlob: mediaBlob,
+          language,
+          provider: 'auto',
+          signal: controller.signal,
+          onProgress: (percent, label) => updateRoughCutTranscriptionProgress(percent, label)
+        });
+        if (controller.signal.aborted) throw new DOMException('Transcription cancelled.', 'AbortError');
+        if (!Array.isArray(captions) || captions.length === 0) {
+          throw new Error('No transcript segments were returned for this media file.');
+        }
+
+        let wordIndex = 0;
+        const words = [];
+        const sentences = captions.map((segment, index) => {
+          const sentenceWordIds = [];
+          (Array.isArray(segment.words) ? segment.words : []).forEach(word => {
+            const text = String(word.text || word.word || '').trim();
+            const startSec = Number(word.start ?? word.startSec);
+            const endSec = Number(word.end ?? word.endSec);
+            if (!text || !Number.isFinite(startSec) || !Number.isFinite(endSec) || endSec <= startSec) return;
+            const wordId = `w_${++wordIndex}`;
+            sentenceWordIds.push(wordId);
+            words.push({
+              wordId,
+              text,
+              startSec: round3(startSec),
+              endSec: round3(endSec),
+              confidence: Number.isFinite(Number(word.confidence)) ? Number(word.confidence) : 0.9,
+              timingSource: word.timingSource || word.timing_source || 'estimated',
+              speakerId: word.speakerId || 'speaker_1'
+            });
+          });
+          const startSec = Math.max(0, Number(segment.start) || 0);
+          const endSec = Math.max(startSec + 0.1, Number(segment.end) || startSec + 0.1);
+          return {
+            sentenceId: `s_${index + 1}`,
+            text: String(segment.text || '').trim(),
+            startSec: round3(startSec),
+            endSec: round3(endSec),
+            wordIds: sentenceWordIds,
+            timingSource: sentenceWordIds.length > 0 && words.slice(-sentenceWordIds.length).every(word => word.timingSource === 'asr_word')
+              ? 'asr_word'
+              : 'estimated',
+            speakerId: 'speaker_1'
+          };
+        }).filter(sentence => sentence.text);
+        if (sentences.length === 0) throw new Error('The transcription service returned no readable speech.');
+
+        const timingSource = words.length > 0 && words.every(word => word.timingSource === 'asr_word')
+          ? 'asr_word'
+          : 'estimated';
+        const silenceRanges = timingSource === 'asr_word'
+          ? derivePauseRangesFromWordTimings(words)
+          : [];
+        project.silenceRanges = silenceRanges;
+        project.transcriptTimingSource = timingSource;
+        rcController.runTranscriptIntelligence(project.id, {
+          words,
+          sentences,
+          sourceDurationSec: project.sourceDurationSec,
+          timingSource
+        }, { silenceRanges });
+
+        const textInput = document.getElementById('rcTranscriptImportInput');
+        if (textInput) textInput.value = sentences.map(sentence =>
+          `[${sentence.startSec.toFixed(2)}-${sentence.endSec.toFixed(2)}] ${sentence.text}`
+        ).join('\\n');
+
+        const timingMessage = timingSource === 'asr_word'
+          ? 'The speech service returned word-level timestamps.'
+          : 'The speech service returned segment timing only; individual word timings are estimated.';
+        updateRoughCutTranscriptionProgress(100, `Transcript ready. ${timingMessage}`);
+        renderRoughCutWorkspace();
+        globalScope.showToast?.(`Analyzed ${sentences.length} speech segments. ${(project.suggestions || []).length} editing suggestion(s). ${timingMessage}`);
+      } catch (error) {
+        if (controller.signal.aborted || error?.name === 'AbortError') {
+          updateRoughCutTranscriptionProgress(0, 'Transcription cancelled.');
+          globalScope.showToast?.('Transcription cancelled. Existing project edits were kept.');
+        } else {
+          updateRoughCutTranscriptionProgress(0, `Transcription failed: ${error.message || 'Unknown error'}`);
+          globalScope.showToast?.(`Transcription failed: ${error.message || 'Check the connection.'}`, 'error');
+        }
+      } finally {
+        if (currentTranscriptionAbortController === controller) currentTranscriptionAbortController = null;
+        if (startButton) startButton.disabled = false;
+        if (cancelButton) cancelButton.style.display = 'none';
+        setTimeout(hideRoughCutTranscriptionProgress, 1800);
+      }
+    }
+
+    document.getElementById('rcTranscribeAnalyzeBtn')?.addEventListener('click', transcribeAndAnalyzeActiveProject);
+    document.getElementById('rcCancelTranscriptionBtn')?.addEventListener('click', () => {
+      currentTranscriptionAbortController?.abort();
     });
 
     document.getElementById('rcExportEdlBtn')?.addEventListener('click', () => {
