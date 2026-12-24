@@ -1697,6 +1697,7 @@
         <div id="rcBackendStatusNotice" style="padding:9px 14px; border-radius:8px; background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.28); color:#bae6fd; font-size:0.8rem; margin-bottom:12px;">
           Local Browser Audio, Script Match &amp; Multi-Track Compositor active. Media files come strictly from your explicit device file selection (local-first; no permanent Gana server upload archive).
         </div>
+        <div id="rcPrimaryMediaStatus" role="status" aria-live="polite" style="font-size:0.76rem;color:var(--text-muted);padding:6px 2px 10px;">Load a main video/audio file to start a Rough Cut project.</div>
 
         <div id="rcProjectSummary" style="padding:10px 14px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid var(--border-subtle); font-size:0.86rem; margin-bottom:14px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;">
           <span>Load main footage, optionally attach your script, review AI suggestions &amp; layer gallery B-roll.</span>
@@ -1740,10 +1741,27 @@
             <div style="background:#0b0f19; border:1px solid var(--border-subtle); border-radius:10px; padding:12px;">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                 <strong style="font-size:0.84rem;">📝 Timed Transcript &amp; Script Match Input</strong>
-                <div style="display:flex; gap:6px;">
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <select id="rcTranscriptionLanguageSelect" class="form-input" aria-label="Transcription language" style="width:auto;min-width:110px;padding:5px 7px;font-size:0.74rem;">
+                    <option value="auto">Auto language</option>
+                    <option value="en">English</option>
+                    <option value="te">Telugu</option>
+                  </select>
+                  <button type="button" class="btn btn-primary btn-sm" id="rcTranscribeAnalyzeBtn" disabled>🎙 Generate Transcript &amp; Analyze</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcCancelTranscriptionBtn" style="display:none;">✕ Cancel</button>
                   <button type="button" class="btn btn-secondary btn-sm" id="rcRunTranscriptAnalysisBtn">🧠 Analyze Transcript</button>
-                  <button type="button" class="btn btn-primary btn-sm" id="rcRunScriptMatchBtn">📜 Match Script</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcRunScriptMatchBtn">📜 Match Script</button>
                 </div>
+              </div>
+              <div id="rcTranscriptionProgressWrap" style="display:none;margin:0 0 9px;padding:9px 10px;border:1px solid rgba(56,189,248,.25);border-radius:8px;background:rgba(56,189,248,.06);">
+                <div style="display:flex;justify-content:space-between;gap:8px;font-size:.72rem;margin-bottom:6px;">
+                  <span id="rcTranscriptionProgressLabel">Preparing transcription…</span>
+                  <span id="rcTranscriptionProgressPct" style="font-variant-numeric:tabular-nums;">0%</span>
+                </div>
+                <div style="height:5px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.1);">
+                  <div id="rcTranscriptionProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#22d3ee,#a78bfa);transition:width .35s ease;"></div>
+                </div>
+                <div style="font-size:.68rem;color:var(--text-muted);margin-top:6px;">Progress shows transcription processing stages; final word timing is marked as measured or estimated below.</div>
               </div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
                 <textarea id="rcTranscriptImportInput" class="form-input" style="height:68px; font-size:0.76rem;" placeholder="Recording transcript (SRT, JSON, or [0.00-2.50] text)"></textarea>
