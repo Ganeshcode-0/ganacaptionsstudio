@@ -2558,7 +2558,7 @@
         signInButton.disabled = true;
         if (message) { message.textContent = ''; message.style.display = 'none'; }
         try {
-          await window.ganaAuth.signInWithGoogle();
+          await window.ganaAuth.signInWithGoogle({ redirectTo: window.location.href });
         } catch (error) {
           if (message) { message.textContent = error?.message || 'Google Sign-In could not be started.'; message.style.display = 'block'; }
           signInButton.disabled = false;
