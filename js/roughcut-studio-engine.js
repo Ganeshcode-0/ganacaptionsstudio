@@ -904,8 +904,44 @@
       }
     }
 
+    async getBlob(assetId) {
+      if (!assetId) return null;
+      const db = await this._open();
+      if (!db) return null;
+      const blob = await new Promise((resolve, reject) => {
+        const tx = db.transaction(this.storeName, 'readonly');
+        const request = tx.objectStore(this.storeName).get(assetId);
+        request.onsuccess = () => resolve(request.result?.blob || null);
+        request.onerror = () => reject(request.error || new Error('IndexedDB read error'));
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB read aborted'));
+      });
+      if (blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && !this.objectUrls.has(assetId)) {
+        this.objectUrls.set(assetId, URL.createObjectURL(blob));
+      }
+      return blob;
+    }
+
     getObjectUrl(assetId) {
       return this.objectUrls.get(assetId) || null;
+    }
+
+    async deleteBlob(assetId) {
+      if (!assetId) return false;
+      const db = await this._open();
+      if (!db) return false;
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(this.storeName, 'readwrite');
+        tx.objectStore(this.storeName).delete(assetId);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error || new Error('IndexedDB delete error'));
+        tx.onabort = () => reject(tx.error || new Error('IndexedDB delete aborted'));
+      });
+      const objectUrl = this.objectUrls.get(assetId);
+      if (objectUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(objectUrl);
+      }
+      this.objectUrls.delete(assetId);
+      return true;
     }
 
     revokeAll() {
