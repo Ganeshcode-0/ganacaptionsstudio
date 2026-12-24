@@ -119,7 +119,7 @@
       driveStatusEl.style.color = driveSummary.connected ? '#34d399' : '';
     }
     if (driveConnectBtn && driveSummary) {
-      driveConnectBtn.textContent = driveSummary.connected ? '✓ Google Drive Connected' : '🔗 Authorize Google Drive';
+      driveConnectBtn.textContent = driveSummary.connected ? '✓ connected storage Connected' : '🔗 Authorize connected storage';
     }
   }
 
@@ -330,11 +330,11 @@
     const docs = {
       privacy: {
         title: 'Privacy & Media Handling',
-        body: 'Videos in local mode stay privately inside your browser IndexedDB. When you sign in with Google with Drive Storage enabled (drive.file scope), Gana Captions Studio saves your projects, captions, and media exclusively inside a dedicated "Gana Captions Studio" folder in your own Google Drive — Gana cannot access unrelated files in your Drive and never archives your source videos on Gana-owned servers.'
+        body: 'Videos in local mode stay privately inside your browser IndexedDB. When you sign in with Google with account storage enabled (account-storage permission), Gana Captions Studio saves your projects, captions, and media exclusively inside a dedicated "Gana Captions Studio" folder in your own connected storage — Gana cannot access unrelated files in your storage account and never archives your source videos on Gana-owned servers.'
       },
       terms: {
         title: 'Terms & Conditions',
-        body: '1. Bring Your Own Storage (Google Drive): By signing in with Google, Gana Captions Studio automatically selects personal Google Drive storage (https://www.googleapis.com/auth/drive.file) to store your drafts, project backups, and exported clips in your own "Gana Captions Studio" folder. You retain 100% ownership of your media and may uncheck Drive sync before signing in or revoke access anytime in your Google Account settings.\n\n2. Local & Cloud Metadata: Project metadata syncs privately to your authenticated account while video binaries remain local or in your personal Drive.\n\n3. Honest Captions & Exports: Word timestamps report ASR-measured vs estimated sources honestly, and exports render locally in browser-supported codecs.'
+        body: '1. Bring Your Own Storage (connected storage): By signing in with Google, Gana Captions Studio automatically selects personal connected storage storage (https://www.googleapis.com/auth/account-storage permission) to store your drafts, project backups, and exported clips in your own "Gana Captions Studio" folder. You retain 100% ownership of your media and may uncheck storage sync before signing in or revoke access anytime in your account settings.\n\n2. Local & Cloud Metadata: Project metadata syncs privately to your authenticated account while video binaries remain local or in your personal Drive.\n\n3. Honest Captions & Exports: Word timestamps report ASR-measured vs estimated sources honestly, and exports render locally in browser-supported codecs.'
       },
       support: {
         title: 'Support & Diagnostics',
@@ -673,7 +673,7 @@
       window.showToast?.('Signed out cleanly');
     });
 
-    // Central Gana Cloud Storage Controls (Customers sign in with Google; owner Drive holds cloud storage)
+    // Central online storage Storage Controls (Customers sign in with Google; owner Drive holds cloud storage)
     document.getElementById('settingsDriveConnectBtn')?.addEventListener('click', async () => {
       try {
         await window.ganaAuth?.signInWithGoogle?.();
@@ -686,14 +686,14 @@
       const project = window.appStore?.currentProject;
       if (!project) return;
       if (!window.ganaAuth?.getState?.()?.isAuthenticated) {
-        window.showToast?.('Sign in with Google first to sync your projects to Gana Cloud.', 'info');
+        window.showToast?.('Sign in with Google first to sync your projects to online storage.', 'info');
         return;
       }
       try {
         if (window.ganaIdbSync) {
           await window.ganaIdbSync.saveEditLocallyAndQueue(project);
           await window.ganaIdbSync.flushProject(project.id);
-          window.showToast?.(`Synced "${project.name || 'project'}" to Gana Cloud! ☁️`);
+          window.showToast?.(`Synced "${project.name || 'project'}" to online storage! ☁️`);
         }
       } catch (err) {
         window.showToast?.(err.message || 'Cloud sync failed.', 'error');
@@ -705,15 +705,15 @@
       const listEl = document.getElementById('settingsDriveFilesList');
       if (!drive || !listEl) return;
       if (!drive.isAuthorized()) {
-        window.showToast?.('Sign in with Google + Drive access first to browse your saved Drive projects.', 'info');
+        window.showToast?.('Sign in with Google + storage access first to browse your saved Drive projects.', 'info');
         return;
       }
       listEl.style.display = 'block';
-      listEl.textContent = 'Loading files from your Google Drive...';
+      listEl.textContent = 'Loading files from your connected storage...';
       try {
         const files = await drive.listAppFiles();
         if (files.length === 0) {
-          listEl.textContent = 'No Gana Studio backups found in your Drive folder yet.';
+          listEl.textContent = 'No Gana Studio backups found in your storage account folder yet.';
           return;
         }
         listEl.innerHTML = '';
@@ -737,10 +737,10 @@
                   await window.appStore.setCurrentProject(projData);
                   window.editorController?.loadProject(projData);
                   document.getElementById('settingsModal')?.classList.remove('active');
-                  window.showToast?.(`Restored "${projData.title || f.name}" from Google Drive!`);
+                  window.showToast?.(`Restored "${projData.title || f.name}" from connected storage!`);
                 }
               } catch (dlErr) {
-                window.showToast?.(dlErr.message || 'Could not load project from Drive.', 'error');
+                window.showToast?.(dlErr.message || 'Could not load project from your account.', 'error');
               }
             });
             row.appendChild(loadBtn);
@@ -756,11 +756,11 @@
       const drive = window.ganaDriveBYOS;
       const exporter = window.videoExporter;
       if (!drive || !exporter?.lastExportBlob) {
-        window.showToast?.('Render/export a video first before saving to Google Drive.', 'info');
+        window.showToast?.('Render/export a video first before saving to connected storage.', 'info');
         return;
       }
       if (!drive.isAuthorized()) {
-        window.showToast?.('Authorize Google Drive in Sign In first to save videos directly to your Drive.', 'info');
+        window.showToast?.('Authorize connected storage in Sign In first to save videos directly to your storage account.', 'info');
         openAuthModal('signin');
         return;
       }
@@ -770,9 +770,9 @@
           blob: exporter.lastExportBlob,
           mimeType: exporter.lastExportMime || 'video/webm'
         });
-        window.showToast?.(`Saved "${res?.name || 'video'}" directly to your Google Drive! ☁️`);
+        window.showToast?.(`Saved "${res?.name || 'video'}" directly to your connected storage! ☁️`);
       } catch (err) {
-        window.showToast?.(err.message || 'Google Drive upload failed.', 'error');
+        window.showToast?.(err.message || 'connected storage upload failed.', 'error');
       }
     });
 
