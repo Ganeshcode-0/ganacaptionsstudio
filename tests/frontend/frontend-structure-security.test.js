@@ -72,8 +72,12 @@ test('index.html loads valid local assets and contains all required view/modal l
 
   const cloudUiSrc = fs.readFileSync(path.join(rootDir, 'js', 'cloud-ui.js'), 'utf8');
   assert.equal(cloudUiSrc.includes('launchSampleReelIntoStudio'), false, 'Demo launchSampleReelIntoStudio must stay removed from js/cloud-ui.js');
-  assert.ok(cloudUiSrc.includes('Gana Captions Studio') && cloudUiSrc.includes('drive.file'), 'Terms & Conditions in js/cloud-ui.js must disclose Google Drive (drive.file) BYOS storage');
-  assert.ok(/id="googleDriveSyncConsentChk"[^>]*checked/.test(html), 'Google Drive consent checkbox should be pre-selected by default on Google Sign-In');
+  assert.ok(cloudUiSrc.includes('Gana Captions Studio'), 'Public account UI should retain product identity');
+  assert.doesNotMatch(cloudUiSrc, /Google Drive|Gana Cloud|Drive sync|drive\\.file|BYOS|Bring Your Own Storage/i, 'Public account UI must not reveal the storage provider');
+  assert.doesNotMatch(html, /Google Drive|Gana Cloud|Drive sync|drive\\.file|BYOS|Bring Your Own Storage/i, 'Legacy editing page must not reveal the storage provider');
+  assert.equal(html.includes('id="googleDriveSyncConsentChk"'), false, 'Storage-provider consent details must not be exposed on the public auth screen');
+  assert.equal(html.includes('id="authForm"'), false, 'Legacy email/password authentication must stay disabled');
+  assert.ok(html.includes('id="legacyAuthGate"'), 'Legacy Rough Cut route must require a signed-in session');
   const appJsSrc = fs.readFileSync(path.join(rootDir, 'js', 'app.js'), 'utf8');
   assert.equal(appJsSrc.includes('Gana Creator Masterclass Reel'), false, 'Fake startup demo project must stay removed from js/app.js');
 });
