@@ -1495,6 +1495,141 @@
       }
     }
 
+    async function readLocalMediaMetadata(file, signal) {
+      const mediaType = String(file?.type || '').startsWith('audio/') ? 'audio' : 'video';
+      const probe = document.createElement(mediaType);
+      const probeUrl = URL.createObjectURL(file);
+      probe.preload = 'metadata';
+      try {
+        return await new Promise((resolve, reject) => {
+          let settled = false;
+          const timer = setTimeout(() => finish(new Error('Timed out while reading media metadata.')), 20000);
+          const cleanup = () => {
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', onAbort);
+            probe.onloadedmetadata = null;
+            probe.onerror = null;
+          };
+          const finish = (error, value) => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            if (error) reject(error);
+            else resolve(value);
+          };
+          const onAbort = () => finish(new DOMException('Media inspection cancelled.', 'AbortError'));
+          signal?.addEventListener('abort', onAbort, { once: true });
+          probe.onloadedmetadata = () => {
+            const durationSec = Number(probe.duration);
+            if (!Number.isFinite(durationSec) || durationSec <= 0) {
+              finish(new Error('The selected media file has no readable duration.'));
+              return;
+            }
+            finish(null, {
+              durationSec,
+              width: Number(probe.videoWidth) || null,
+              height: Number(probe.videoHeight) || null,
+              mediaType
+            });
+          };
+          probe.onerror = () => finish(new Error('The browser could not read this media file. Try MP4, MOV, WebM, WAV, or MP3.'));
+          probe.src = probeUrl;
+          probe.load?.();
+        });
+      } finally {
+        try { probe.pause?.(); } catch (_) {}
+        probe.removeAttribute('src');
+        try { probe.load?.(); } catch (_) {}
+        URL.revokeObjectURL(probeUrl);
+      }
+    }
+
+    async function restorePrimaryMediaForProject(project) {
+      if (!project) return false;
+      const videoEl = document.getElementById('rcVideoPlayer');
+      const transcribeButton = document.getElementById('rcTranscribeAnalyzeBtn');
+      const status = document.getElementById('rcPrimaryMediaStatus');
+      const assetId = project.timelineDocument?.primaryAssetId || `primary_${project.id}`;
+      if (!videoEl || !assetId) return false;
+
+      if (activePrimaryAssetId === assetId && videoEl.src) {
+        if (transcribeButton) transcribeButton.disabled = false;
+        return true;
+      }
+      if (primaryRestoreInFlight.has(assetId)) return primaryRestoreInFlight.get(assetId);
+
+      const pending = (async () => {
+        let sourceBlob = activePrimaryFiles.get(project.id) || null;
+        if (!sourceBlob && blobStore?.getBlob) sourceBlob = await blobStore.getBlob(assetId);
+        if (!sourceBlob) {
+          if (transcribeButton) transcribeButton.disabled = true;
+          if (status) status.textContent = 'Source media is not cached in this browser. Select the original file again to continue.';
+          return false;
+        }
+
+        const sourceUrl = blobStore?.getObjectUrl?.(assetId) || URL.createObjectURL(sourceBlob);
+        try { videoEl.pause(); } catch (_) {}
+        videoEl.src = sourceUrl;
+        videoEl.load?.();
+        activeVideoObjectUrl = sourceUrl;
+        activePrimaryAssetId = assetId;
+        activePrimaryFiles.set(project.id, sourceBlob);
+        mediaElementsMap.set(assetId, videoEl);
+        if (transcribeButton) transcribeButton.disabled = false;
+        if (status) status.textContent = 'Source media is ready. Generate a transcript to analyze retakes, fillers, repeated takes and pauses.';
+        updateCompositeFrame();
+        return true;
+      })();
+
+      primaryRestoreInFlight.set(assetId, pending);
+      try {
+        return await pending;
+      } finally {
+        primaryRestoreInFlight.delete(assetId);
+      }
+    }
+
+    function updateRoughCutTranscriptionProgress(percent, label) {
+      const wrap = document.getElementById('rcTranscriptionProgressWrap');
+      const bar = document.getElementById('rcTranscriptionProgressBar');
+      const pct = document.getElementById('rcTranscriptionProgressPct');
+      const text = document.getElementById('rcTranscriptionProgressLabel');
+      if (!wrap || !bar || !pct || !text) return;
+      const value = Math.max(0, Math.min(100, Number(percent) || 0));
+      wrap.style.display = 'block';
+      bar.style.width = `${value}%`;
+      pct.textContent = `${Math.round(value)}%`;
+      if (label) text.textContent = label;
+    }
+
+    function hideRoughCutTranscriptionProgress() {
+      const wrap = document.getElementById('rcTranscriptionProgressWrap');
+      if (wrap) wrap.style.display = 'none';
+      const cancel = document.getElementById('rcCancelTranscriptionBtn');
+      if (cancel) cancel.style.display = 'none';
+    }
+
+    function derivePauseRangesFromWordTimings(words, minGapSec = 0.65, maxGapSec = 4.5) {
+      const sorted = (words || []).slice()
+        .filter(word => Number.isFinite(Number(word.startSec)) && Number.isFinite(Number(word.endSec)))
+        .sort((a, b) => a.startSec - b.startSec);
+      const ranges = [];
+      for (let i = 1; i < sorted.length; i++) {
+        const startSec = Number(sorted[i - 1].endSec);
+        const endSec = Number(sorted[i].startSec);
+        const gap = endSec - startSec;
+        if (gap >= minGapSec && gap <= maxGapSec) {
+          ranges.push({
+            startSec: round3(Math.max(0, startSec)),
+            endSec: round3(endSec),
+            durationSec: round3(gap),
+            reason: 'speech_gap'
+          });
+        }
+      }
+      return ranges;
+    }
+
     async function refreshBackendCapabilitiesNotice() {
       const noticeEl = document.getElementById('rcBackendStatusNotice');
       if (!noticeEl || typeof fetch !== 'function') return;
