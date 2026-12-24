@@ -265,7 +265,8 @@ class TranscriptionService {
               text: w.text,
               textTenglish: w.textTenglish,
               start: w.start,
-              end: w.end
+              end: w.end,
+              timingSource: 'asr_word'
             })),
             x: 50,
             y: 80,
@@ -394,7 +395,8 @@ class TranscriptionService {
       currentWords.push({
         text: w.text,
         start: Number(w.start.toFixed(2)),
-        end: Number(w.end.toFixed(2))
+        end: Number(w.end.toFixed(2)),
+        timingSource: 'asr_word'
       });
 
       const currentDuration = w.end - segmentStart;
@@ -489,7 +491,8 @@ class TranscriptionService {
               text: item.text,
               textTenglish: romanizedWords[idx] || toTeng(item.text),
               start: item.start,
-              end: item.end
+              end: item.end,
+              timingSource: 'asr_word'
             })),
             x: safePlacement.x,
             y: safePlacement.y,
