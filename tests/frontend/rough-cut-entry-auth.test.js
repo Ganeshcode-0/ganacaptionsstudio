@@ -10,7 +10,9 @@ const root = path.resolve(__dirname, '..', '..');
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 const legacy = read('legacy-studio.html');
 const studio = read('studio-v2.html');
+const landing = read('index.html');
 const app = read('js/app.js');
+const backend = read('backend/src/app.js');
 const cloudUi = read('js/cloud-ui.js');
 const workflows = read('js/workflows-ui.js');
 const roughCutEngine = read('js/roughcut-studio-engine.js');
@@ -18,6 +20,7 @@ const roughCutEngine = read('js/roughcut-studio-engine.js');
 test('Studio V2 exposes an AI Rough Cut entry from both home and editor headers', () => {
   const route = 'href="/legacy-studio?workspace=rough-cut#editor"';
   assert.equal(studio.split(route).length - 1, 2);
+  assert.ok(landing.includes(route));
 });
 
 test('Legacy Rough Cut workspace is behind a Google-only, noindex auth gate', () => {
@@ -50,6 +53,20 @@ test('Legacy #editor hash and Rough Cut query route both require an authenticate
   assert.ok(app.includes("window.switchView('landing', { updateHash: false })"));
 });
 
+test('Rough Cut write/analyze endpoints are behind the shared authenticated-route boundary', () => {
+  const publicCapabilities = backend.indexOf("pathname === '/api/rough-cut/capabilities'");
+  const protectedBoundary = backend.indexOf('const user = await authMiddleware.authenticateRequest(req)');
+  const createProject = backend.indexOf("pathname === '/api/rough-cut/projects'");
+  const analyze = backend.indexOf("pathname === '/api/rough-cut/analyze'");
+  const analyzeIntelligence = backend.indexOf("pathname === '/api/rough-cut/analyze-intelligence'");
+  assert.ok(publicCapabilities >= 0 && publicCapabilities < protectedBoundary);
+  assert.ok(protectedBoundary >= 0 && createProject > protectedBoundary);
+  assert.ok(analyze > protectedBoundary);
+  assert.ok(analyzeIntelligence > protectedBoundary);
+  assert.ok(backend.includes('roughCutService.createRoughCutProject(user.id, body)'));
+  assert.ok(backend.includes('roughCutService.analyzeTranscriptIntelligence(user.id'));
+});
+
 test('The Rough Cut route activates the existing workspace controller instead of duplicating its engine', () => {
   assert.ok(workflows.includes('function renderRoughCutWorkspace()'));
   assert.ok(workflows.includes("target === 'rough-cut'"));
@@ -59,7 +76,7 @@ test('The Rough Cut route activates the existing workspace controller instead of
 });
 
 test('Public frontend copy does not reveal the underlying storage provider', () => {
-  for (const source of [legacy, studio, cloudUi]) {
+  for (const source of [legacy, studio, landing, cloudUi]) {
     assert.doesNotMatch(source, /Google Drive|Gana Cloud|Drive sync|drive\.file|BYOS|Bring Your Own Storage/i);
   }
 });
