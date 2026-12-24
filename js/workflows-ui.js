@@ -102,6 +102,7 @@
         startSec: Math.max(0, Number(w.startSec ?? w.start ?? 0)),
         endSec: Math.max(Number(w.startSec ?? w.start ?? 0) + 0.05, Number(w.endSec ?? w.end ?? 0)),
         confidence: w.confidence !== undefined ? Number(w.confidence) : 0.9,
+        timingSource: w.timingSource || w.timing_source || 'asr_word',
         speakerId: w.speakerId || w.speaker || 'speaker_1'
       })).filter(w => w.text) : [];
 
@@ -111,6 +112,7 @@
         startSec: Math.max(0, Number(s.startSec ?? s.start ?? 0)),
         endSec: Math.max(Number(s.startSec ?? s.start ?? 0) + 0.1, Number(s.endSec ?? s.end ?? 0)),
         speakerId: s.speakerId || s.speaker || 'speaker_1',
+        timingSource: s.timingSource || s.timing_source || 'asr_segment',
         wordIds: Array.isArray(s.wordIds) ? [...s.wordIds] : []
       })) : [];
 
@@ -126,7 +128,12 @@
         words.reduce((m, w) => Math.max(m, w.endSec), 0),
         sentences.reduce((m, s) => Math.max(m, s.endSec), 0)
       );
-      return { words, sentences, sourceDurationSec: round3(maxEnd) };
+      const timingSource = rawInput.timingSource || (
+        words.length > 0 && words.every(word => word.timingSource === 'asr_word')
+          ? 'asr_word'
+          : 'estimated'
+      );
+      return { words, sentences, sourceDurationSec: round3(maxEnd), timingSource };
     }
 
     const raw = String(rawInput || '').trim();
@@ -216,6 +223,7 @@
           startSec: wStart,
           endSec: wEnd,
           confidence: 0.9,
+          timingSource: 'estimated',
           speakerId: sent.speakerId || 'speaker_1'
         });
       }
@@ -234,6 +242,7 @@
         startSec: bucket[0].startSec,
         endSec: bucket[bucket.length - 1].endSec,
         speakerId: bucket[0].speakerId || 'speaker_1',
+        timingSource: bucket.every(w => w.timingSource === 'asr_word') ? 'asr_word' : 'estimated',
         wordIds: bucket.map(w => w.wordId)
       });
       bucket = [];
@@ -1455,7 +1464,11 @@
     globalScope.nleBridgeController = nleController;
 
     let activeVideoObjectUrl = null;
+    let activePrimaryAssetId = null;
     let currentAbortController = null;
+    let currentTranscriptionAbortController = null;
+    const activePrimaryFiles = new Map();
+    const primaryRestoreInFlight = new Map();
     const blobStore = StudioEngine ? new StudioEngine.RoughCutAssetBlobStore() : null;
     const mediaElementsMap = new Map();
     let compositeRafId = null;
@@ -1586,7 +1599,15 @@
         return;
       }
       const cutIntervals = computeKeepRangesClient(proj.sourceDurationSec, proj).cutIntervals;
-      panel.innerHTML = sentences.map((s) => {
+      const timingSource = proj?.transcript?.timingSource || (
+        (proj?.transcript?.words || []).length > 0 && proj.transcript.words.every(word => word.timingSource === 'asr_word')
+          ? 'asr_word'
+          : 'estimated'
+      );
+      const timingLabel = timingSource === 'asr_word'
+        ? 'Word timings received from speech recognition'
+        : 'Individual word timings estimated from transcript segments';
+      panel.innerHTML = `<div style="font-size:0.72rem;color:var(--text-muted);padding:3px 6px 7px;">${escapeHtml(timingLabel)}</div>` + sentences.map((s) => {
         const isCut = cutIntervals.some(c => c.startSec <= s.startSec + 0.05 && c.endSec >= s.endSec - 0.05);
         return `<div data-rc-seek="${s.startSec}" style="padding:4px 6px; border-radius:4px; cursor:pointer; margin-bottom:4px; ${isCut ? 'text-decoration:line-through; color:#fca5a5; background:rgba(239,68,68,0.08);' : 'color:var(--text-primary);'}">
           <span style="color:var(--accent-cyan); font-family:monospace; font-size:0.75rem; margin-right:6px;">[${s.startSec.toFixed(2)}s]</span>
