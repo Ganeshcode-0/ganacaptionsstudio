@@ -83,7 +83,7 @@
     const displayLabel = state.user?.user_metadata?.full_name || state.user?.displayName || state.user?.email || 'Signed In';
     const label = state.isAuthenticated
       ? `👤 ${displayLabel}`
-      : '👤 Sign In / Offline';
+      : '👤 Sign In';
 
     if (headerBtn) headerBtn.textContent = label;
     if (dashBtn) dashBtn.textContent = label;
@@ -91,15 +91,15 @@
 
     if (dashSub) {
       dashSub.textContent = state.isAuthenticated
-        ? `Signed in as ${state.user?.email || state.user?.id}. Projects sync alongside local drafts.`
-        : 'Saved privately on this device. Works offline with optional Google Sign-In.';
+        ? `Signed in as ${state.user?.email || state.user?.id}. Your projects are ready.`
+        : 'Sign in with Google to open your projects and editing workspaces.';
     }
 
     if (settingsSummary) {
       if (state.isAuthenticated) {
         settingsSummary.innerHTML = `<span>Signed in via Supabase as <strong>${escapeText(state.user?.email || displayLabel)}</strong></span><span class="badge badge-cyan">Connected</span>`;
       } else {
-        settingsSummary.innerHTML = '<span>Local-First Mode (Sign in with Google or Email anytime)</span><button type="button" class="btn btn-secondary btn-sm" id="settingsOpenAuthInlineBtn">Sign In</button>';
+        settingsSummary.innerHTML = '<span>Sign in with Google to access your account.</span><button type="button" class="btn btn-secondary btn-sm" id="settingsOpenAuthInlineBtn">Sign In</button>';
         document.getElementById('settingsOpenAuthInlineBtn')?.addEventListener('click', () => openAuthModal('signin'));
       }
     }
@@ -111,24 +111,10 @@
       saveStatusText.textContent = window.ganaProjectSync.getProjectSyncBadge(window.appStore.currentProject).label;
     }
 
-    const driveStatusEl = document.getElementById('settingsDriveStatusText');
-    const driveConnectBtn = document.getElementById('settingsDriveConnectBtn');
-    const driveSummary = window.ganaDriveBYOS?.getStatusSummary?.();
-    if (driveStatusEl && driveSummary) {
-      driveStatusEl.textContent = driveSummary.message;
-      driveStatusEl.style.color = driveSummary.connected ? '#34d399' : '';
-    }
-    if (driveConnectBtn && driveSummary) {
-      driveConnectBtn.textContent = driveSummary.connected ? '✓ connected storage Connected' : '🔗 Authorize connected storage';
-    }
   }
 
   function openAuthModal(mode = 'signin') {
     setAuthMode(mode);
-    const driveChk = document.getElementById('googleDriveSyncConsentChk');
-    if (driveChk && driveChk.dataset.userToggled !== '1') {
-      driveChk.checked = true;
-    }
     document.getElementById('authModal')?.classList.add('active');
   }
 
@@ -330,11 +316,11 @@
     const docs = {
       privacy: {
         title: 'Privacy & Media Handling',
-        body: 'Videos in local mode stay privately inside your browser IndexedDB. When you sign in with Google with account storage enabled (account-storage permission), Gana Captions Studio saves your projects, captions, and media exclusively inside a dedicated "Gana Captions Studio" folder in your own connected storage — Gana cannot access unrelated files in your storage account and never archives your source videos on Gana-owned servers.'
+        body: 'Videos and project data are handled through your signed-in account and the storage configured for your workspace. Gana does not publish your source videos or make private project files public. You can revoke connected account access from your account settings.'
       },
       terms: {
         title: 'Terms & Conditions',
-        body: '1. Bring Your Own Storage (connected storage): By signing in with Google, Gana Captions Studio automatically selects personal connected storage storage (https://www.googleapis.com/auth/account-storage permission) to store your drafts, project backups, and exported clips in your own "Gana Captions Studio" folder. You retain 100% ownership of your media and may uncheck storage sync before signing in or revoke access anytime in your account settings.\n\n2. Local & Cloud Metadata: Project metadata syncs privately to your authenticated account while video binaries remain local or in your personal Drive.\n\n3. Honest Captions & Exports: Word timestamps report ASR-measured vs estimated sources honestly, and exports render locally in browser-supported codecs.'
+        body: '1. Account Access: Google Sign-In authenticates your account and protects workspace actions. You may revoke account access from your account settings.\\n\\n2. Project Storage: Project metadata and media are handled through the storage configured for your account and workspace. Keep your account credentials private and review your account storage settings.\\n\\n3. Honest Captions & Exports: Word timestamps distinguish ASR-measured timing from estimated timing, and export behavior depends on the browser codecs supported by your device.'
       },
       support: {
         title: 'Support & Diagnostics',
@@ -674,109 +660,7 @@
     });
 
     // Central online storage Storage Controls (Customers sign in with Google; owner Drive holds cloud storage)
-    document.getElementById('settingsDriveConnectBtn')?.addEventListener('click', async () => {
-      try {
-        await window.ganaAuth?.signInWithGoogle?.();
-      } catch (err) {
-        window.showToast?.(err.message || 'Could not start Google Sign-In.', 'error');
-      }
-    });
-
-    document.getElementById('settingsDriveBackupBtn')?.addEventListener('click', async () => {
-      const project = window.appStore?.currentProject;
-      if (!project) return;
-      if (!window.ganaAuth?.getState?.()?.isAuthenticated) {
-        window.showToast?.('Sign in with Google first to sync your projects to online storage.', 'info');
-        return;
-      }
-      try {
-        if (window.ganaIdbSync) {
-          await window.ganaIdbSync.saveEditLocallyAndQueue(project);
-          await window.ganaIdbSync.flushProject(project.id);
-          window.showToast?.(`Synced "${project.name || 'project'}" to online storage! ☁️`);
-        }
-      } catch (err) {
-        window.showToast?.(err.message || 'Cloud sync failed.', 'error');
-      }
-    });
-
-    document.getElementById('settingsDriveListBtn')?.addEventListener('click', async () => {
-      const drive = window.ganaDriveBYOS;
-      const listEl = document.getElementById('settingsDriveFilesList');
-      if (!drive || !listEl) return;
-      if (!drive.isAuthorized()) {
-        window.showToast?.('Sign in with Google + storage access first to browse your saved Drive projects.', 'info');
-        return;
-      }
-      listEl.style.display = 'block';
-      listEl.textContent = 'Loading files from your connected storage...';
-      try {
-        const files = await drive.listAppFiles();
-        if (files.length === 0) {
-          listEl.textContent = 'No Gana Studio backups found in your storage account folder yet.';
-          return;
-        }
-        listEl.innerHTML = '';
-        files.forEach((f) => {
-          const row = document.createElement('div');
-          row.style.cssText = 'display:flex; align-items:center; justify-content:space-between; padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.06); gap:8px;';
-          const nameSpan = document.createElement('span');
-          nameSpan.textContent = f.name;
-          nameSpan.style.cssText = 'overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
-          row.appendChild(nameSpan);
-          if (String(f.name || '').endsWith('.gana.json')) {
-            const loadBtn = document.createElement('button');
-            loadBtn.type = 'button';
-            loadBtn.className = 'btn btn-secondary btn-sm';
-            loadBtn.style.cssText = 'padding:2px 8px; font-size:0.72rem;';
-            loadBtn.textContent = 'Restore';
-            loadBtn.addEventListener('click', async () => {
-              try {
-                const projData = await drive.downloadProjectJson(f.id);
-                if (projData && projData.id) {
-                  await window.appStore.setCurrentProject(projData);
-                  window.editorController?.loadProject(projData);
-                  document.getElementById('settingsModal')?.classList.remove('active');
-                  window.showToast?.(`Restored "${projData.title || f.name}" from connected storage!`);
-                }
-              } catch (dlErr) {
-                window.showToast?.(dlErr.message || 'Could not load project from your account.', 'error');
-              }
-            });
-            row.appendChild(loadBtn);
-          }
-          listEl.appendChild(row);
-        });
-      } catch (err) {
-        listEl.textContent = err.message || 'Could not list Drive files.';
-      }
-    });
-
-    document.getElementById('exportSaveToDriveBtn')?.addEventListener('click', async () => {
-      const drive = window.ganaDriveBYOS;
-      const exporter = window.videoExporter;
-      if (!drive || !exporter?.lastExportBlob) {
-        window.showToast?.('Render/export a video first before saving to connected storage.', 'info');
-        return;
-      }
-      if (!drive.isAuthorized()) {
-        window.showToast?.('Authorize connected storage in Sign In first to save videos directly to your storage account.', 'info');
-        openAuthModal('signin');
-        return;
-      }
-      try {
-        const res = await drive.uploadFile({
-          name: exporter.lastExportFileName || 'gana_captioned_video.webm',
-          blob: exporter.lastExportBlob,
-          mimeType: exporter.lastExportMime || 'video/webm'
-        });
-        window.showToast?.(`Saved "${res?.name || 'video'}" directly to your connected storage! ☁️`);
-      } catch (err) {
-        window.showToast?.(err.message || 'connected storage upload failed.', 'error');
-      }
-    });
-
-    // Info Footer dialogs & Mobile Backdrop
+        // Info Footer dialogs & Mobile Backdrop
     document.querySelectorAll('[data-info-doc]').forEach(link => {
       link.addEventListener('click', (e) => {
         e.preventDefault();
