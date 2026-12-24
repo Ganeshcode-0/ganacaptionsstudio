@@ -217,7 +217,7 @@ test('Public Studio does not render storage-provider controls; legal terms still
   assert.equal(studio.includes('Google Drive'), false);
   assert.equal(studio.includes('>Drive</span>'), false);
   assert.ok(cloudUi.includes('Gana Captions Studio'));
-  assert.ok(cloudUi.includes('drive.file'));
+  assert.doesNotMatch(cloudUi, /Google Drive|Gana Cloud|Drive sync|drive\\.file|BYOS|Bring Your Own Storage/i);
 });
 
 test('Admin page removes the hard-coded owner email and server protects all admin APIs', () => {
