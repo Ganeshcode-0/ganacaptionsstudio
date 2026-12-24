@@ -76,16 +76,22 @@ class TranscriptionService {
 
     const base = (typeof window !== 'undefined' && window.GANA_CONFIG?.apiBaseUrl) ? window.GANA_CONFIG.apiBaseUrl : '';
     let response;
+    const authContext = typeof window !== 'undefined' ? window : globalThis;
+    const accessToken = authContext?.ganaAuth?.getAccessToken?.();
+    const requestHeaders = {
+      'Content-Type': audioBlob.type || 'application/octet-stream'
+    };
+    if (accessToken) requestHeaders.Authorization = `Bearer ${accessToken}`;
+
     try {
       response = await fetch(`${base}/api/transcribe?provider=${encodeURIComponent(provider)}&language=${encodeURIComponent(language)}`, {
         method: 'POST',
-        headers: {
-          'Content-Type': audioBlob.type || 'application/octet-stream'
-        },
+        headers: requestHeaders,
         body: audioBlob,
         signal
       });
     } catch (networkErr) {
+      if (networkErr?.name === 'AbortError' || signal?.aborted) throw networkErr;
       throw new Error(`Cannot connect to backend API (${networkErr.message}). Ensure the server is running.`);
     }
 
@@ -339,8 +345,9 @@ class TranscriptionService {
         textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text,
         words: (seg.words || []).map(w => ({
           text: w.word,
-          start: Number(Number(w.start).toFixed(2)),
-          end: Number(Number(w.end).toFixed(2))
+          start: Number(Number(w.start).toFixed(3)),
+          end: Number(Number(w.end).toFixed(3)),
+          timingSource: w.timing_source || 'asr_word'
         })),
         x: 50,
         y: 80,
