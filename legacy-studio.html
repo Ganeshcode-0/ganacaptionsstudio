@@ -3,6 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <style>
+    html.legacy-auth-locked,
+    html.legacy-auth-locked body { height: 100%; overflow: hidden !important; }
+    html.legacy-auth-locked body > :not(#legacyAuthGate) { display: none !important; }
+    #legacyAuthGate { display: none; position: fixed; inset: 0; z-index: 100000; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(ellipse at top, #1e293b, #07090f 65%); color: #f8fafc; font-family: Inter, system-ui, sans-serif; }
+    html.legacy-auth-locked #legacyAuthGate { display: flex !important; }
+    #legacyAuthGate .gate-card { width: 100%; max-width: 420px; padding: 28px; border: 1px solid rgba(255,255,255,.12); border-radius: 22px; background: rgba(15,18,28,.96); box-shadow: 0 24px 80px rgba(0,0,0,.48); text-align: center; }
+    #legacyAuthGate button { width: 100%; padding: 12px 16px; border: 0; border-radius: 12px; background: #fff; color: #111827; font-weight: 800; cursor: pointer; }
+    #legacyAuthGate a { color: #a5b4fc; text-decoration: none; font-size: 12px; }
+  </style>
+  <script>document.documentElement.classList.add('legacy-auth-locked');</script>
   <meta name="gana-api-base-url" content="https://ganacaptionsstudio.onrender.com">
   <meta name="gana-supabase-url" content="https://dkehutmpxhriswpfxnvv.supabase.co">
   <meta name="gana-supabase-publishable-key" content="sb_publishable_GBn6-CQRi-cB0GVMXQQsrA_XViftrMb">
@@ -22,6 +34,16 @@
   <link rel="stylesheet" href="css/timeline.css">
 </head>
 <body>
+  <section id="legacyAuthGate" role="dialog" aria-modal="true" aria-labelledby="legacyAuthTitle" aria-hidden="false">
+    <div class="gate-card">
+      <div style="width:48px;height:48px;margin:0 auto 16px;border-radius:15px;background:linear-gradient(135deg,#818cf8,#22d3ee);display:grid;place-items:center;color:#07090f;font-weight:900;">GC</div>
+      <h1 id="legacyAuthTitle" style="font-size:22px;font-weight:850;margin:0 0 8px;">AI Rough Cut Studio</h1>
+      <p style="font-size:13px;line-height:1.6;color:#94a3b8;margin:0 0 22px;">Sign in with Google to open the editing workspace.</p>
+      <button id="btnLegacyGoogleSignIn" type="button">Continue with Google</button>
+      <p id="legacyAuthGateMessage" role="status" aria-live="polite" style="display:none;color:#fca5a5;font-size:12px;margin:12px 0 0;"></p>
+      <a href="/studio-v2" style="display:inline-block;margin-top:20px;">← Back to Caption Studio</a>
+    </div>
+  </section>
 
   <!-- Desktop Application Suite Header Toolbar (Kalakar-clean Single Row in Studio View) -->
   <header class="app-header" id="studioHeader" style="display: none;">
@@ -42,11 +64,10 @@
       <div class="studio-ws-menu" id="studioWorkspaceMenu" style="position: relative;">
         <button type="button" class="btn btn-ghost btn-sm" id="studioWorkspaceMenuBtn" aria-expanded="false" title="Switch Studio Workspace">Studio ▾</button>
         <div class="suite-workspace-switcher" id="suiteWorkspaceSwitcher" style="display:none; position:absolute; top:calc(100% + 6px); left:0; z-index:90; min-width:168px; flex-direction:column; gap:3px; padding:6px; background:#18181c; border:1px solid rgba(255,255,255,0.14); border-radius:10px; box-shadow:0 16px 36px rgba(0,0,0,0.75);">
-          <button type="button" class="btn btn-secondary btn-sm active" id="workspaceBtnCaptions" data-suite-workspace="captions">📝 Caption Studio</button>
+          <a href="/studio-v2" class="btn btn-ghost btn-sm" style="justify-content:flex-start;text-decoration:none;">📝 Caption Studio V2</a>
           <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnRoughCut" data-suite-workspace="rough-cut">✨ Rough Cut AI</button>
           <button type="button" class="btn btn-ghost btn-sm" id="workspaceBtnNleBridge" data-suite-workspace="nle-bridge">🎬 NLE Export</button>
           <div style="height:1px; background:rgba(255,255,255,0.08); margin:3px 0;"></div>
-          <a href="studio-v2.html" class="btn btn-ghost btn-sm" style="justify-content:flex-start; text-decoration:none;">⚡ Studio v2 (CapCut UI)</a>
           <a href="template-library.html" class="btn btn-ghost btn-sm" style="justify-content:flex-start; text-decoration:none;">🎨 Exact Template Library</a>
         </div>
       </div>
@@ -2112,9 +2133,6 @@
           <button class="btn btn-primary btn-lg" id="exportDownloadBtn" style="display: none;">
             ⬇ Download Captioned Video
           </button>
-          <button class="btn btn-secondary btn-lg" id="exportSaveToDriveBtn" style="display: none;">
-            ☁️ Save to Google Drive
-          </button>
         </div>
       </div>
     </div>
@@ -2162,16 +2180,9 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Local Storage &amp; Google Drive BYOS</label>
-          <div id="settingsStorageSummary" style="padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,0.04); font-size: 0.82rem; color: var(--text-secondary); line-height: 1.55;">
-            <div><strong>Default Mode:</strong> Local-First Browser Storage (IndexedDB + Exact Playhead Resume)</div>
-            <div><strong>BYOS Personal Drives (Google Drive / OneDrive / Dropbox):</strong> <span id="settingsDriveStatusText">Not Connected — Google Drive sync activates once Google OAuth Client credentials are configured and you authorize Drive access.</span></div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-              <button type="button" class="btn btn-secondary btn-sm" id="settingsDriveConnectBtn">🔗 Authorize Google Drive</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="settingsDriveBackupBtn">☁️ Backup Current Draft to Drive</button>
-              <button type="button" class="btn btn-ghost btn-sm" id="settingsDriveListBtn">📂 Browse My Drive Backups</button>
-            </div>
-            <div id="settingsDriveFilesList" style="margin-top:8px; display:none; font-size:0.78rem;"></div>
+          <label class="form-label">Project Storage</label>
+          <div style="padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.04);font-size:0.82rem;color:var(--text-secondary);">
+            Project storage and account connections are managed through your signed-in account.
           </div>
         </div>
 
@@ -2205,43 +2216,7 @@
         <span>Continue with Google</span>
       </button>
 
-      <div style="padding:8px 10px; border-radius:8px; background:rgba(56,189,248,0.06); border:1px solid rgba(56,189,248,0.22); margin-bottom:12px;">
-        <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.76rem; color:var(--text-secondary); cursor:default;">
-          <input type="checkbox" id="googleDriveSyncConsentChk" checked disabled style="margin-top:2px; accent-color:var(--accent-cyan);">
-          <span><strong>Google Drive Storage</strong> (<code>"Gana Captions Studio"</code> app folder via <code>drive.file</code>) is automatically included with Google Sign-In. See <a href="#" id="authDriveTermsLink" style="color:var(--accent-cyan); text-decoration:underline;">Terms &amp; Privacy</a>.</span>
-        </label>
-      </div>
-
-      <div style="display:flex; align-items:center; gap:8px; margin-bottom:12px; color:var(--text-muted); font-size:0.74rem;">
-        <span style="flex:1; height:1px; background:rgba(255,255,255,0.1);"></span>
-        <span>OR WITH EMAIL</span>
-        <span style="flex:1; height:1px; background:rgba(255,255,255,0.1);"></span>
-      </div>
-
-      <div style="display: flex; gap: 6px; margin-bottom: 12px;">
-        <button type="button" class="btn btn-secondary btn-sm active" id="authTabSignIn" style="flex:1;">Sign In</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="authTabSignUp" style="flex:1;">Create Account</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="authTabReset" style="flex:1;">Reset</button>
-      </div>
-
-      <form id="authForm">
-        <div class="form-group" id="authDisplayNameGroup" style="display: none;">
-          <label class="form-label">Creator Name</label>
-          <input type="text" id="authDisplayNameInput" class="form-input" placeholder="Your studio name">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Email Address</label>
-          <input type="email" id="authEmailInput" class="form-input" placeholder="creator@example.com" required>
-        </div>
-        <div class="form-group" id="authPasswordGroup">
-          <label class="form-label">Password (min 8 chars)</label>
-          <input type="password" id="authPasswordInput" class="form-input" placeholder="••••••••" minlength="8">
-        </div>
-        <div style="display: flex; gap: 10px; margin-top: 14px;">
-          <button type="submit" class="btn btn-primary" style="flex:1;" id="authSubmitBtn">Sign In</button>
-          <button type="button" class="btn btn-ghost" style="flex:1.1;" id="authContinueOfflineBtn">Continue Offline →</button>
-        </div>
-      </form>
+      <p style="font-size:11px;color:var(--text-muted);text-align:center;">Use Google Sign-In to continue. Email/password and offline entry are disabled.</p>
     </div>
   </div>
 
@@ -2546,7 +2521,6 @@
   <script src="js/ui-state.js?v=3.0"></script>
   <script src="js/api-client.js?v=3.0"></script>
   <script src="js/auth.js?v=3.0"></script>
-  <script src="js/gdrive-byos.js?v=3.0"></script>
   <script src="js/upload-client.js?v=3.0"></script>
   <script src="js/project-sync.js?v=3.0"></script>
   <script src="js/db.js?v=3.0"></script>
@@ -2565,5 +2539,34 @@
   <script src="js/roughcut-studio-engine.js?v=3.0"></script>
   <script src="js/workflows-ui.js?v=3.0"></script>
   <script src="js/app.js?v=3.0"></script>
+  <script>
+    (() => {
+      const gate = document.getElementById('legacyAuthGate');
+      const signInButton = document.getElementById('btnLegacyGoogleSignIn');
+      const message = document.getElementById('legacyAuthGateMessage');
+      const updateGate = () => {
+        const authenticated = Boolean(window.ganaAuth?.getState?.()?.isAuthenticated);
+        document.documentElement.classList.toggle('legacy-auth-locked', !authenticated);
+        gate?.setAttribute('aria-hidden', authenticated ? 'true' : 'false');
+        if (gate) gate.hidden = authenticated;
+      };
+      signInButton?.addEventListener('click', async () => {
+        if (!window.ganaAuth?.signInWithGoogle) {
+          if (message) { message.textContent = 'Google Sign-In is not available. Reload the page and try again.'; message.style.display = 'block'; }
+          return;
+        }
+        signInButton.disabled = true;
+        if (message) { message.textContent = ''; message.style.display = 'none'; }
+        try {
+          await window.ganaAuth.signInWithGoogle();
+        } catch (error) {
+          if (message) { message.textContent = error?.message || 'Google Sign-In could not be started.'; message.style.display = 'block'; }
+          signInButton.disabled = false;
+        }
+      });
+      window.ganaAuth?.subscribe?.(updateGate);
+      updateGate();
+    })();
+  </script>
 </body>
 </html>
