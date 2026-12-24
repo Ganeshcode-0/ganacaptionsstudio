@@ -47,8 +47,8 @@ test('Legacy suite is Google-only, auth-gated, noindex, and does not expose stor
   assert.equal(html.includes('id="googleDriveSyncConsentChk"'), false);
   assert.equal(html.includes('js/gdrive-byos.js'), false);
 
-  assert.doesNotMatch(html, /Google Drive|Gana Cloud|Drive sync|drive\\.file|BYOS/i);
-  assert.doesNotMatch(cloudUi, /Google Drive|Gana Cloud|Drive sync|drive\\.file|BYOS|Bring Your Own Storage/i);
+  assert.doesNotMatch(html, /Google Drive|Gana Cloud|Drive sync|drive\.file|BYOS/i);
+  assert.doesNotMatch(cloudUi, /Google Drive|Gana Cloud|Drive sync|drive\.file|BYOS|Bring Your Own Storage/i);
 
   assert.equal(/Premiere plugin/i.test(html), false);
   assert.equal(/Cloud Ready/i.test(html), false);
