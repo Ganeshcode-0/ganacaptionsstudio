@@ -43,6 +43,50 @@ const DEFAULT_INTEGRATIONS = Object.freeze([
     notes: 'Adapter present; routing preserved'
   },
   {
+    id: 'int-cartesia',
+    serviceKey: 'cartesia',
+    displayName: 'Cartesia Ink-Whisper',
+    category: 'transcription',
+    purpose: 'Batch speech transcription with native word timestamps',
+    envVarNames: ['CARTESIA_API_KEY'],
+    docsUrl: 'https://docs.cartesia.ai/api-reference/stt/stt',
+    status: 'optional',
+    notes: 'Free-plan candidate; usage and account credit limits apply'
+  },
+  {
+    id: 'int-chariot',
+    serviceKey: 'chariot',
+    displayName: 'Chariot-1 ASR',
+    category: 'transcription',
+    purpose: 'Indian-language ASR with estimated word timestamps',
+    envVarNames: ['CHARIOT_API_KEY'],
+    docsUrl: 'https://docs.chariot.in/',
+    status: 'optional',
+    notes: 'No guaranteed recurring free API allowance; verify commercial plan'
+  },
+  {
+    id: 'int-gnani',
+    serviceKey: 'gnani',
+    displayName: 'Gnani Prisma v3',
+    category: 'transcription',
+    purpose: 'Indian-language transcription; provider response does not document word timings',
+    envVarNames: ['GNANI_PRISMA_API_KEY'],
+    docsUrl: 'https://docs.vachana.ai/',
+    status: 'optional',
+    notes: 'Transcript-only adapter until word-level timing is officially supported'
+  },
+  {
+    id: 'int-gemini35',
+    serviceKey: 'gemini35',
+    displayName: 'Gemini 3.5 Transcribe',
+    category: 'transcription',
+    purpose: 'Global-language file transcription with experimental word timestamps',
+    envVarNames: ['GEMINI35_SERVICE_ACCOUNT_JSON_B64', 'GEMINI35_PROJECT_ID', 'GEMINI35_LOCATION'],
+    docsUrl: 'https://cloud.google.com/vertex-ai/generative-ai/docs/model-reference/gemini-transcribe',
+    status: 'optional',
+    notes: 'Vertex AI billing applies; Telugu and word timestamps have experimental status'
+  },
+  {
     id: 'int-supabase',
     serviceKey: 'supabase',
     displayName: 'Supabase Auth & PostgreSQL',
@@ -118,9 +162,10 @@ const DEFAULT_KNOWLEDGE_DOCS = Object.freeze([
     category: 'ai',
     tags: ['transcription', 'groq', 'providers'],
     contentMd:
-      'Active default provider is preserved as Groq Whisper Large-v3 (groq). ' +
-      'Deepgram Nova-3 and Sarvam Saaras v4 adapters are configured in code without altering live routing. ' +
-      'Do not run paid benchmarks or swap routing without explicit owner approval.'
+      'Active default provider remains Groq Whisper Large-v3. Free-plan provider routing is controlled by the server-side FREE_ASR_PROVIDER_ALLOWLIST and FREE_ASR_PROVIDER_PRIORITY settings; the default remains groq,deepgram. ' +
+      'Cartesia, Chariot, Gnani Prisma v3, and Gemini 3.5 Transcribe are optional adapters and must not be enabled without owner-approved provider credentials, budget limits, and timing/accuracy validation. ' +
+      'Gnani currently returns transcript text without documented word-level timings. Chariot timing is provider-estimated. Gemini 3.5 word timestamps are experimental. Sarvam Saaras v4 remains the Pro Indian-language provider. ' +
+      'Do not run paid benchmarks or change production provider routing without explicit owner approval.'
   },
   {
     id: 'kb-holds',
@@ -388,30 +433,48 @@ class AdminService {
   }
 
   getProvidersStatus() {
-    const envFlags = {
-      groq: Boolean(process.env.GROQ_API_KEY),
-      deepgram: Boolean(process.env.DEEPGRAM_API_KEY),
-      sarvam: Boolean(process.env.SARVAM_API_KEY)
+    const registryStatus = this.providerRegistry?.listStatus?.() || {};
+    const providerNames = typeof this.providerRegistry?.names === 'function'
+      ? this.providerRegistry.names()
+      : Object.keys(registryStatus);
+    const labels = {
+      groq: 'Groq Whisper Large-v3',
+      deepgram: 'Deepgram Nova-3',
+      sarvam: 'Sarvam Saaras v4',
+      cartesia: 'Cartesia Ink-Whisper',
+      chariot: 'Chariot-1 ASR',
+      gnani: 'Gnani Prisma v3',
+      gemini35: 'Gemini 3.5 Transcribe',
+      gemini: 'Gemini transcription',
+      elevenlabs: 'ElevenLabs Scribe',
+      indic_whisperx: 'Indic WhisperX'
     };
-    const registryIds = typeof this.providerRegistry?.list === 'function'
-      ? this.providerRegistry.list().map(p => p.id || p.name || String(p))
-      : ['groq', 'deepgram', 'sarvam'];
+    const roles = {
+      groq: 'free_default',
+      deepgram: 'free_fallback',
+      sarvam: 'pro_indic_default'
+    };
+    const providers = providerNames.map(id => ({
+      id,
+      name: labels[id] || id,
+      registered: true,
+      configured: Boolean(registryStatus[id]?.configured),
+      freePlanEnabled: Boolean(registryStatus[id]?.freePlanEnabled),
+      role: roles[id] || 'optional'
+    }));
 
     return {
       activeProvider: this.settings.activeTranscriptionProvider,
       fallbackEnabled: this.settings.transcriptionFallbackEnabled,
       routingPreserved: this.settings.activeTranscriptionProvider === 'groq',
+      freePlanAllowlist: this.providerRegistry?.freePlanAllowlist?.() || ['groq', 'deepgram'],
       updatedAt: this.settings.updatedAt,
-      providers: [
-        { id: 'groq', name: 'Groq Whisper Large-v3', configured: envFlags.groq, registered: registryIds.includes('groq'), role: 'active_default' },
-        { id: 'deepgram', name: 'Deepgram Nova-3', configured: envFlags.deepgram, registered: registryIds.includes('deepgram'), role: 'standby' },
-        { id: 'sarvam', name: 'Sarvam Saaras v4', configured: envFlags.sarvam, registered: registryIds.includes('sarvam'), role: 'standby' }
-      ]
+      providers
     };
   }
 
   updateProviderSettings(actor, patch = {}) {
-    const allowed = ['groq', 'deepgram', 'sarvam'];
+    const allowed = ['groq', 'deepgram', 'sarvam', 'cartesia', 'chariot', 'gnani', 'gemini35'];
     const before = { ...this.settings };
     if (patch.activeProvider !== undefined) {
       if (!allowed.includes(patch.activeProvider)) {

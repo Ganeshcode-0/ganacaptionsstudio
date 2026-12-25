@@ -15,8 +15,26 @@ const MANAGED_PROVIDER_KEY_MAP = Object.freeze({
   cartesiaApiKey: 'CARTESIA_API_KEY',
   groqApiKey: 'GROQ_API_KEY',
   elevenlabsApiKey: 'ELEVENLABS_API_KEY',
-  deepgramApiKey: 'DEEPGRAM_API_KEY'
+  deepgramApiKey: 'DEEPGRAM_API_KEY',
+  chariotApiKey: 'CHARIOT_API_KEY',
+  gnaniApiKey: 'GNANI_PRISMA_API_KEY'
 });
+
+const FREE_ASR_PROVIDER_IDS = Object.freeze([
+  'groq', 'deepgram', 'cartesia', 'chariot', 'gnani', 'gemini35'
+]);
+
+function parseProviderList(rawValue, fallback, fieldName) {
+  const raw = rawValue === undefined || rawValue === null || String(rawValue).trim() === ''
+    ? fallback
+    : String(rawValue).split(',');
+  const values = Array.from(new Set(raw.map(value => String(value).trim().toLowerCase()).filter(Boolean)));
+  const invalid = values.filter(value => !FREE_ASR_PROVIDER_IDS.includes(value));
+  if (invalid.length) {
+    throw new ValidationError(fieldName + ' contains unsupported providers: ' + invalid.join(', '));
+  }
+  return values;
+}
 
 const STORAGE_MODES = Object.freeze(['local-first', 'optional-r2']);
 
@@ -228,6 +246,18 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
   }
 
   const allowedFrontendOrigins = parseOriginsList(rawEnv.ALLOWED_FRONTEND_ORIGINS || '');
+  // New providers are not enabled for Free users by merely adding code or API keys.
+  // The owner must explicitly opt each provider into the shared Free-plan budget.
+  const freeAsrProviderAllowlist = parseProviderList(
+    rawEnv.FREE_ASR_PROVIDER_ALLOWLIST,
+    ['groq', 'deepgram'],
+    'FREE_ASR_PROVIDER_ALLOWLIST'
+  );
+  const freeAsrProviderPriority = parseProviderList(
+    rawEnv.FREE_ASR_PROVIDER_PRIORITY,
+    freeAsrProviderAllowlist,
+    'FREE_ASR_PROVIDER_PRIORITY'
+  );
 
   const supabaseClientKey = rawEnv.SUPABASE_PUBLISHABLE_KEY || rawEnv.SUPABASE_ANON_KEY || '';
   const supabaseSecretKey = rawEnv.SUPABASE_SERVICE_ROLE_KEY || rawEnv.SUPABASE_SECRET_KEY || '';
@@ -272,6 +302,8 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
     workerConcurrency,
     maxUploadSizeMb,
     jobTimeoutSeconds,
+    freeAsrProviderAllowlist,
+    freeAsrProviderPriority,
     storageMode,
     enableOptionalR2Archive,
     allowedFrontendOrigins,
@@ -333,7 +365,14 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       cartesiaApiKey: rawEnv.CARTESIA_API_KEY || '',
       groqApiKey: rawEnv.GROQ_API_KEY || '',
       elevenlabsApiKey: rawEnv.ELEVENLABS_API_KEY || '',
-      deepgramApiKey: rawEnv.DEEPGRAM_API_KEY || ''
+      deepgramApiKey: rawEnv.DEEPGRAM_API_KEY || '',
+      chariotApiKey: rawEnv.CHARIOT_API_KEY || '',
+      gnaniApiKey: rawEnv.GNANI_PRISMA_API_KEY || rawEnv.GNANI_API_KEY || '',
+      gemini35ServiceAccountJson: rawEnv.GEMINI35_SERVICE_ACCOUNT_JSON_B64
+        ? Buffer.from(rawEnv.GEMINI35_SERVICE_ACCOUNT_JSON_B64, 'base64').toString('utf8')
+        : '',
+      gemini35ProjectId: rawEnv.GEMINI35_PROJECT_ID || '',
+      gemini35Location: rawEnv.GEMINI35_LOCATION || 'global'
     },
     razorpay: {
       mode: razorpayMode,
@@ -360,8 +399,12 @@ function summarizeConfigForLog(cfg) {
       cartesia: Boolean(cfg.providers.cartesiaApiKey),
       groq: Boolean(cfg.providers.groqApiKey),
       elevenlabs: Boolean(cfg.providers.elevenlabsApiKey),
-      deepgram: Boolean(cfg.providers.deepgramApiKey)
+      deepgram: Boolean(cfg.providers.deepgramApiKey),
+      chariot: Boolean(cfg.providers.chariotApiKey),
+      gnani: Boolean(cfg.providers.gnaniApiKey),
+      gemini35: Boolean(cfg.providers.gemini35ServiceAccountJson && cfg.providers.gemini35ProjectId)
     },
+    freeAsrProviderAllowlist: [...(cfg.freeAsrProviderAllowlist || [])],
     supabaseConfigured: Boolean(cfg.supabase.url && (cfg.supabase.publishableKey || cfg.supabase.anonKey)),
     databaseConfigured: Boolean(cfg.databaseUrl),
     storageMode: cfg.storageMode,

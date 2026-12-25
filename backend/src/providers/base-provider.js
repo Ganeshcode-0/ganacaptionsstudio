@@ -8,8 +8,11 @@ const { ProviderError, TimeoutError, ValidationError } = require('../errors/app-
 
 const PROVIDER_LANGUAGE_MAP = Object.freeze({
   gemini: { auto: 'auto', te: 'Telugu/English', hi: 'Hindi/English', ta: 'Tamil', ml: 'Malayalam', kn: 'Kannada', bn: 'Bengali', mr: 'Marathi', gu: 'Gujarati', pa: 'Punjabi', en: 'English' },
+  gemini35: { auto: null, te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', ml: 'ml-IN', kn: 'kn-IN', bn: 'bn-IN', mr: 'mr-IN', gu: 'gu-IN', pa: 'pa-IN', en: 'en-US' },
   sarvam: { auto: 'unknown', te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', ml: 'ml-IN', kn: 'kn-IN', bn: 'bn-IN', mr: 'mr-IN', gu: 'gu-IN', pa: 'pa-IN', en: 'en-IN' },
-  cartesia: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', en: 'en' },
+  cartesia: Object.fromEntries(['en', 'zh', 'de', 'es', 'ru', 'ko', 'fr', 'ja', 'pt', 'tr', 'pl', 'ca', 'nl', 'ar', 'sv', 'it', 'id', 'hi', 'fi', 'vi', 'he', 'uk', 'el', 'ms', 'cs', 'ro', 'da', 'hu', 'ta', 'no', 'th', 'ur', 'hr', 'bg', 'lt', 'la', 'mi', 'ml', 'cy', 'sk', 'te', 'fa', 'lv', 'bn', 'sr', 'az', 'sl', 'kn', 'et', 'mk', 'br', 'eu', 'is', 'hy', 'ne', 'mn', 'bs', 'kk', 'sq', 'sw', 'gl', 'mr', 'pa', 'si', 'km', 'sn', 'yo', 'so', 'af', 'oc', 'ka', 'be', 'tg', 'sd', 'gu', 'am', 'yi', 'lo', 'uz', 'fo', 'ht', 'ps', 'tk', 'nn', 'mt', 'sa', 'lb', 'my', 'bo', 'tl', 'mg', 'as', 'tt', 'haw', 'ln', 'ha', 'ba', 'jw', 'su', 'yue'].map(code => [code, code]).concat([['auto', null]])),
+  chariot: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', or: 'or', sa: 'sa', en: 'en' },
+  gnani: { auto: 'indic-auto', te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', ml: 'ml-IN', kn: 'kn-IN', bn: 'bn-IN', mr: 'mr-IN', gu: 'gu-IN', pa: 'pa-IN', en: 'en-IN' },
   groq: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', en: 'en' },
   elevenlabs: { auto: null, te: 'tel', hi: 'hin', ta: 'tam', ml: 'mal', kn: 'kan', bn: 'ben', mr: 'mar', gu: 'guj', pa: 'pan', en: 'eng' },
   deepgram: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', en: 'en' },
@@ -43,7 +46,12 @@ const LANGUAGE_ALIASES = Object.freeze({
   pa: 'pa',
   punjabi: 'pa',
   en: 'en',
-  english: 'en'
+  english: 'en',
+  as: 'as', assamese: 'as',
+  or: 'or', odia: 'or', od: 'or',
+  ne: 'ne', nepali: 'ne',
+  ur: 'ur', urdu: 'ur',
+  sa: 'sa', sanskrit: 'sa'
 });
 
 function combineSignals(timeoutMs, externalSignal) {
@@ -156,8 +164,12 @@ class BaseTranscriptionProvider {
   }
 
   normalizeLanguage(lang = 'auto') {
-    const rawKey = String(lang || 'auto').toLowerCase();
-    return LANGUAGE_ALIASES[rawKey] || rawKey;
+    const rawKey = String(lang || 'auto').trim().toLowerCase().replace(/_/g, '-');
+    if (LANGUAGE_ALIASES[rawKey]) return LANGUAGE_ALIASES[rawKey];
+    // Accept BCP-47 values (for example te-IN, hi-IN, en-US) while preserving
+    // language-specific mappings in each provider's own language table.
+    const primarySubtag = rawKey.split('-')[0];
+    return LANGUAGE_ALIASES[primarySubtag] || primarySubtag || 'auto';
   }
 
   mapLanguage(lang = 'auto') {

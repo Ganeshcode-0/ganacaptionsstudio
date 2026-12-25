@@ -3,7 +3,7 @@
  * and multilingual Indic/global support (including Telugu and Hindi).
  */
 
-const { BaseTranscriptionProvider, buildMultipartBody, buildEstimatedWords } = require('../base-provider');
+const { BaseTranscriptionProvider, buildMultipartBody } = require('../base-provider');
 const { ProviderError } = require('../../errors/app-errors');
 
 class CartesiaProvider extends BaseTranscriptionProvider {
@@ -11,7 +11,7 @@ class CartesiaProvider extends BaseTranscriptionProvider {
     super('cartesia', options);
     this.baseUrl = options.baseUrl || 'https://api.cartesia.ai';
     this.model = options.model || 'ink-whisper';
-    this.apiVersion = options.apiVersion || '2025-04-16';
+    this.apiVersion = options.apiVersion || '2026-08-14';
   }
 
   async testConnection(options = {}) {
@@ -35,7 +35,7 @@ class CartesiaProvider extends BaseTranscriptionProvider {
       provider: 'cartesia',
       status: 'connected',
       sampleCount: Array.isArray(data?.data) ? data.data.length : 0,
-      message: 'Connected to Cartesia ink-whisper API!'
+      message: 'Connected to Cartesia API credentials.'
     };
   }
 
@@ -59,7 +59,7 @@ class CartesiaProvider extends BaseTranscriptionProvider {
     );
 
     const { data } = await this.requestJsonWithRetry(
-      `${this.baseUrl}/audio/transcriptions`,
+      `${this.baseUrl}/stt`,
       {
         method: 'POST',
         headers: {
@@ -132,7 +132,8 @@ class CartesiaProvider extends BaseTranscriptionProvider {
         text: segText,
         textTelugu: canonicalLang === 'te' ? segText : '',
         textEnglish: canonicalLang === 'en' ? segText : '',
-        words: buildEstimatedWords(segText, 0, totalDur)
+        words: [],
+        timing_source: 'none'
       });
     }
 
@@ -140,7 +141,7 @@ class CartesiaProvider extends BaseTranscriptionProvider {
       provider: this.name,
       model: this.model,
       language: data.language || mappedLang || canonicalLang,
-      timing_source: hasRealWords ? 'asr_word' : 'estimated',
+      timing_source: hasRealWords ? 'asr_word' : 'none',
       segments
     };
   }

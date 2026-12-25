@@ -127,13 +127,32 @@ class EntitlementService {
     units,
     period = currentBillingPeriodStart(),
     isOwnerAdmin = false,
-    jobSucceeded = true
+    jobSucceeded = true,
+    provider = null,
+    model = null,
+    videoDurationSec = null,
+    processingDurationSec = null
   }) {
     if (!userId || !jobId || !Number.isInteger(units) || units <= 0) {
       throw new ValidationError('userId, jobId, and positive integer units are required.');
     }
     if (jobSucceeded === false) {
       return { deduplicated: false, deducted: false, skippedReason: 'job_failed' };
+    }
+    // Delegate to the atomic PostgreSQL usage RPC when the persistent store is active.
+    if (typeof this.store.consumeQuotaAtomic === 'function') {
+      return this.store.consumeQuotaAtomic({
+        userId,
+        jobId,
+        metricType,
+        units,
+        period,
+        isOwnerAdmin,
+        provider,
+        model,
+        videoDurationSec,
+        processingDurationSec
+      });
     }
     if (isOwnerAdmin === true) {
       return {
@@ -187,6 +206,34 @@ class EntitlementService {
     const entry = { userId, jobId, metricType, deltaUnits: units, billingPeriodStart: period, idempotencyKey };
     this.store.ledgerByKey.set(idempotencyKey, entry);
     return { deduplicated: false, deducted: true, entry, counter: { ...counter } };
+  }
+
+  /**
+   * Refunds a quota reservation when the upstream transcription fails.
+   * PostgreSQL uses the existing refund_usage_quota RPC; the in-memory store
+   * reverses the corresponding counter and removes the idempotency ledger row.
+   */
+  async refundQuota({ jobId, metricType }) {
+    if (!jobId || !metricType) {
+      throw new ValidationError('jobId and metricType are required to refund quota.');
+    }
+    if (typeof this.store.refundQuotaAtomic === 'function') {
+      return this.store.refundQuotaAtomic({ jobId, metricType });
+    }
+    const key = String(jobId) + ':' + String(metricType);
+    const entry = this.store.ledgerByKey?.get(key);
+    if (!entry) return { refunded: false, reason: 'reservation_not_found' };
+
+    const counterKey = entry.userId + ':' + entry.billingPeriodStart;
+    const counter = this.store.counters?.get(counterKey);
+    if (counter) {
+      if (metricType === 'ai_minutes') counter.aiMinutesUsed = Math.max(0, counter.aiMinutesUsed - entry.deltaUnits);
+      else if (metricType === 'rough_cut_minutes') counter.roughCutMinutesUsed = Math.max(0, counter.roughCutMinutesUsed - entry.deltaUnits);
+      else if (metricType === 'exports') counter.exportsCount = Math.max(0, counter.exportsCount - entry.deltaUnits);
+      else if (metricType === 'storage_bytes') counter.storageBytesUsed = Math.max(0, counter.storageBytesUsed - entry.deltaUnits);
+    }
+    this.store.ledgerByKey.delete(key);
+    return { refunded: true, entry };
   }
 }
 
