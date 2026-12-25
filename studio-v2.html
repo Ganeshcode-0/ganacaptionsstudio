@@ -4208,8 +4208,29 @@
               return { word: token, start: wordStart, end: wordEnd, timing_source: 'estimated' };
             });
           }
-          for (let index = 0; index < words.length; index += cap) {
-            const part = words.slice(index, index + cap);
+          const groups = [];
+          let currentGroup = [];
+          const punctuationBreak = /[,.!?;:।॥…]$/u;
+          const maxCueCharacters = 32;
+          words.forEach(word => {
+            const previous = currentGroup[currentGroup.length - 1];
+            const gapMs = previous ? Math.round((word.start - previous.end) * 1000) : 0;
+            const currentTextLength = currentGroup.reduce((sum, item) => sum + Array.from(item.word).length + 1, 0);
+            const shouldBreak = previous && (
+              currentGroup.length >= cap ||
+              gapMs > 320 ||
+              punctuationBreak.test(previous.word) ||
+              currentTextLength + Array.from(word.word).length > maxCueCharacters
+            );
+            if (shouldBreak) {
+              groups.push(currentGroup);
+              currentGroup = [];
+            }
+            currentGroup.push(word);
+          });
+          if (currentGroup.length) groups.push(currentGroup);
+
+          groups.forEach((part, groupIndex) => {
             const originalText = part.map(word => word.word).join(' ').trim();
             const displayWords = part.map(word => {
               let displayWord = word.word;
@@ -4218,22 +4239,33 @@
               }
               return { ...word, displayWord };
             });
+            const scores = displayWords.map(word => {
+              const token = String(word.word || '').toLocaleLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+              const isNumber = /[\p{N}]/u.test(token);
+              const isStopWord = /^(a|an|the|is|am|are|was|were|to|of|in|on|at|and|or|for|with|this|that|it|we|you|i|my|your)$/u.test(token);
+              return (isNumber ? 4 : 0) + (word.isKeyword ? 3 : 0) +
+                (!isStopWord && Array.from(token).length >= 5 ? 2 : 0) +
+                (!isStopWord && Array.from(token).length >= 3 ? 1 : 0);
+            });
+            const heroWordIndex = scores.length ? scores.indexOf(Math.max(...scores)) : -1;
             const displayText = displayWords.map(word => word.displayWord).join(' ');
             output.push({
-              id: 'auto_' + Date.now() + '_' + segmentIndex + '_' + index,
+              id: 'auto_' + Date.now() + '_' + segmentIndex + '_' + groupIndex,
               start: Number(part[0].start.toFixed(3)),
               end: Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)),
               text: displayText,
               _origText: originalText,
-              words: displayWords.map(word => ({
+              heroWordIndex,
+              words: displayWords.map((word, wordIndex) => ({
                 word: word.displayWord, text: word.displayWord, asrText: word.word,
                 start: Number(word.start.toFixed(3)), end: Number(word.end.toFixed(3)),
                 startMs: Math.round(word.start * 1000), endMs: Math.round(word.end * 1000),
-                timing_source: word.timing_source
+                timing_source: word.timing_source,
+                isKeyword: Boolean(word.isKeyword || wordIndex === heroWordIndex)
               })),
               timingSource: part.every(word => word.timing_source === 'asr_word') ? 'asr_word' : 'estimated'
             });
-          }
+          });
         });
         return output;
       }
