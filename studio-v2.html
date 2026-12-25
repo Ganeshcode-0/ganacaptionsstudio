@@ -2166,7 +2166,7 @@
               start: valid ? Number(startMs) / 1000 : null,
               end: valid ? Number(endMs) / 1000 : null,
               timing_source: word.timing_source || (valid ? 'asr_word' : 'unmatched'),
-              hasMeasuredTiming: valid && !['estimated', 'segment_estimated', 'unmatched'].includes(word.timing_source)
+              hasMeasuredTiming: valid && !['estimated', 'segment_estimated', 'unmatched', 'unknown'].includes(word.timing_source)
             };
           }).filter(word => word.text);
         }
@@ -3045,7 +3045,7 @@
               text: token, word: token,
               startMs, endMs,
               start: startMs / 1000, end: endMs / 1000,
-              timing_source: previous.timing_source || previous.timingSource || 'asr_word'
+              timing_source: previous.timing_source || previous.timingSource || 'unknown'
             });
           }
           return {
