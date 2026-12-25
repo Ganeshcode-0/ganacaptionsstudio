@@ -1285,6 +1285,7 @@
       function openProject(projectId) {
         const proj = state.projects.find(p => p.id === projectId);
         if (!proj) return;
+        const templateMigration = window.GanaFiveTemplates?.migrateProject?.(proj);
         state.activeProjectId = projectId;
         state.view = 'editor';
         state.undoStack = [];
@@ -1316,6 +1317,12 @@
           vid.src = activeUrl;
           vid.muted = state.muted;
           document.getElementById('reattachOverlay').classList.add('hidden');
+        if (templateMigration?.changed) {
+          saveStorage();
+          if (templateMigration.migratedCaptions) {
+            showToast('Legacy caption styles converted to the five-template library. Word timing was preserved.');
+          }
+        }
         } else if (window.ganaIdbSync) {
           vid.removeAttribute('src');
           vid.load();
@@ -2593,118 +2600,91 @@
         return out;
       }
 
-      function templatePreviewWordCount(card) {
-        const exact = window.GanaExactTemplateLibrary?.getById?.(card?.id);
-        const exactLines = exact ? [exact.l1, exact.l2, exact.l3] : [];
-        const layerSamples = Array.isArray(card?.layers) ? card.layers.map(layer => layer?.textSample) : [];
-        const explicitLines = exactLines.length ? exactLines : [card?.l1, card?.l2, card?.l3];
-        const sampleText = [...explicitLines, ...layerSamples].filter(Boolean).join(' ').trim();
-        const previewMarkup = String(card?.previewHtml || card?.preview || '');
-        const previewText = previewMarkup.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/gi, ' ').trim();
-        const plain = sampleText || previewText || String(card?.name || '').trim();
-        const found = plain.split(/\s+/).filter(Boolean).length;
-        return Math.max(1, Math.min(4, found || 3));
+      function getAllBuiltInTemplates() {
+        return window.GanaFiveTemplates?.getAll?.() || [];
+      }
+
+      function applyTemplateToCaption(caption, card) {
+        if (!caption || !card || !window.GanaFiveTemplates) return false;
+        const before = {
+          text: caption.text,
+          words: caption.words,
+          start: caption.start,
+          end: caption.end,
+          startMs: caption.startMs,
+          endMs: caption.endMs,
+          timingSource: caption.timingSource,
+          wordTimingStatus: caption.wordTimingStatus
+        };
+        window.GanaFiveTemplates.applyToCaption(caption, card.id);
+        // A template is presentation only. Keep the exact timed transcript intact.
+        caption.text = before.text;
+        caption.words = before.words;
+        if (before.start !== undefined) caption.start = before.start;
+        if (before.end !== undefined) caption.end = before.end;
+        if (before.startMs !== undefined) caption.startMs = before.startMs;
+        if (before.endMs !== undefined) caption.endMs = before.endMs;
+        if (before.timingSource !== undefined) caption.timingSource = before.timingSource;
+        if (before.wordTimingStatus !== undefined) caption.wordTimingStatus = before.wordTimingStatus;
+        return true;
       }
 
       function applyTemplateAcrossProject(card) {
-        const proj = getActiveProject();
-        if (!proj || !card) return 0;
-        const targetWords = templatePreviewWordCount(card);
-        const exact = Boolean(window.GanaExactTemplateLibrary?.getById?.(card.id));
-        const stylePatch = exact ? null : (card.style || {});
-        const scriptMode = proj.scriptFormat || state.lang || 'en';
-        const rebuilt = [];
-        (proj.captions || []).forEach(caption => {
-          const split = splitCaptionToWordCues(caption, targetWords, stylePatch, scriptMode);
-          split.forEach(cue => {
-            if (exact) {
-              cue.tplId = card.id;
-              cue.templateId = card.id;
-              cue.templateScale = Number(cue.templateScale) || 100;
-              delete cue.templateLines;
-              delete cue.exactTemplateLines;
-            } else {
-              cue.tplId = card.id;
-              delete cue.templateId;
-            }
-            rebuilt.push(cue);
-          });
+        const project = getActiveProject();
+        if (!project || !Array.isArray(project.captions) || !card) return 0;
+        let count = 0;
+        project.captions.forEach(caption => {
+          if (applyTemplateToCaption(caption, card)) count += 1;
         });
-        if (rebuilt.length) proj.captions = rebuilt.sort((a, b) => a.start - b.start);
-        return rebuilt.length;
-      }
-
-      function getAllBuiltInTemplates() {
-        const exactList = window.GanaExactTemplateLibrary ? window.GanaExactTemplateLibrary.getAll() : EXACT_MATCH_CARDS;
-        const proList = Array.isArray(window.GANA_PRO_TEMPLATES) ? window.GANA_PRO_TEMPLATES : [];
-        return [...exactList, ...proList];
+        return count;
       }
 
       function renderTemplateCards() {
         const grid = document.getElementById('templateCardGrid');
-        const sel = getSelectedCaption();
-        const exactLibrary = window.GanaExactTemplateLibrary;
-        const exactList = exactLibrary ? exactLibrary.getAll() : EXACT_MATCH_CARDS;
-        const builtIn = getAllBuiltInTemplates();
-        const query = String(state.templateSearchQuery || '').trim().toLowerCase();
+        if (!grid) return;
+        const cards = getAllBuiltInTemplates();
+        const selected = getSelectedCaption();
+        const selectedId = window.GanaFiveTemplates?.resolveId?.(
+          selected?.tplId || selected?.templateId || selected?.exactTemplateId
+        ) || 'gana_clean';
 
-        let cards;
-        if (state.activeTplCat === 'custom') {
-          cards = state.customTemplates;
-        } else if (state.activeTplCat === 'exact') {
-          cards = exactList;
-        } else if (state.activeTplCat === 'all') {
-          cards = [...builtIn, ...state.customTemplates];
-        } else {
-          cards = builtIn.filter(c => c.category === state.activeTplCat || c.tier === state.activeTplCat);
-        }
-        if (query) {
-          cards = cards.filter(c => String(c.name || '').toLowerCase().includes(query) || String(c.category || '').toLowerCase().includes(query));
-        }
-
-        if (!cards.length) {
-          grid.innerHTML = `<div class="col-span-3 p-5 text-center rounded-xl bg-[#0B0E16] border border-dashed border-white/15 text-xs text-slate-400">${state.activeTplCat === 'custom' ? 'No custom templates yet. Style any caption and tap <strong>+ Save</strong>.' : 'No matching templates found.'}</div>`;
+        if (cards.length !== 5) {
+          grid.innerHTML = '<div class="col-span-full p-4 text-center rounded-xl border border-rose-400/30 bg-rose-500/5 text-xs text-rose-200">The five-template catalogue failed validation. Template selection is disabled.</div>';
           return;
         }
 
         grid.innerHTML = cards.map(card => {
-          const st = card.style || {};
-          const isActive = sel && (sel.tplId === card.id || sel.templateId === card.id);
-          const colorCss = st.gradient
-            ? `background-image:linear-gradient(90deg,${st.color},${st.gradTo || '#E84FE0'});-webkit-background-clip:text;background-clip:text;color:transparent;`
-            : `color:${st.color || '#FFFFFF'};`;
-          const isExactCard = Boolean(exactLibrary && exactLibrary.getById(card.id));
-          const previewHtml = isExactCard
-            ? exactLibrary.renderCardHtml(card)
-            : (card.previewHtml ? card.previewHtml : `<span class="tp-flame text-center leading-tight whitespace-pre-line break-words" style="font-family:${st.fontFamily || 'Montserrat, sans-serif'};font-weight:${st.fontWeight || 800};font-style:${st.italic ? 'italic' : 'normal'};font-size:13px;${colorCss}">${escapeHtml(card.preview || card.name)}</span>`);
-          const badgeHtml = card.badge
-            ? `<span class="absolute top-1 right-1 px-1.5 py-0.5 rounded text-[8px] font-black ${card.tier === 'pro' ? 'bg-[#00E5B8]/20 text-[#00E5B8] border border-[#00E5B8]/40' : 'bg-white/10 text-slate-200'}">${escapeHtml(card.badge)}</span>`
-            : '';
+          const active = selected && selectedId === card.id;
+          const preview = window.GanaFiveTemplates.renderCardHtml(card);
           return `
-            <button type="button" data-apply-tpl="${escapeHtml(card.id)}" class="flex flex-col items-center gap-1 group text-left">
-              <div class="w-full aspect-[3/4] rounded-xl bg-[#07080B] border-2 ${isActive ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30'} relative flex items-center justify-center p-1.5 overflow-hidden transition">
-                ${isActive ? '<span class="absolute top-1 left-1 w-4 h-4 rounded-full bg-[#FF9F1C] text-[#07090F] text-[10px] font-black flex items-center justify-center">✓</span>' : ''}
-                ${badgeHtml}
-                ${previewHtml}
+            <button type="button" data-apply-tpl="${escapeHtml(card.id)}" class="flex min-w-0 flex-col items-center gap-1 group text-left" title="${escapeHtml(card.description)}">
+              <div class="w-full aspect-[3/4] rounded-xl bg-[#07080B] border-2 ${active ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30'} relative flex items-center justify-center p-2 overflow-hidden transition">
+                ${active ? '<span class="absolute top-1 left-1 w-4 h-4 rounded-full bg-[#FF9F1C] text-[#07090F] text-[10px] font-black flex items-center justify-center">✓</span>' : ''}
+                ${preview}
               </div>
-              <span class="text-[10px] text-slate-300 font-medium truncate w-full text-center">${escapeHtml(card.name)}</span>
+              <span class="text-[10px] text-slate-200 font-semibold truncate w-full text-center">${escapeHtml(card.name)}</span>
+              <span class="text-[9px] text-slate-500 text-center leading-tight">${escapeHtml(card.description)}</span>
             </button>
           `;
         }).join('');
 
-        grid.querySelectorAll('[data-apply-tpl]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const cardId = btn.getAttribute('data-apply-tpl');
-            const all = [...builtIn, ...state.customTemplates];
-            const card = all.find(x => x.id === cardId);
-            if (!getSelectedCaption()) { showToast('Add or select a caption first'); return; }
-            if (!card) return;
-
+        grid.querySelectorAll('[data-apply-tpl]').forEach(button => {
+          button.addEventListener('click', () => {
+            const card = window.GanaFiveTemplates.getById(button.getAttribute('data-apply-tpl'));
+            const caption = getSelectedCaption();
+            if (!caption) {
+              showToast('Select a caption first');
+              return;
+            }
             pushUndo();
-            const count = applyTemplateAcrossProject(card);
-            renderAll();
+            if (!applyTemplateToCaption(caption, card)) return;
             saveStorage();
-            showToast(`Applied "${card.name}" · ${templatePreviewWordCount(card)} words per cue · ${count} cues`);
+            renderStageCaptions(false);
+            renderCueList();
+            renderTimeline();
+            syncStyleControls();
+            renderTemplateCards();
+            showToast('Applied ' + card.name + '. Word text and timestamps were preserved.');
           });
         });
       }
@@ -4456,69 +4436,19 @@
         e.target.value = '';
       });
 
-      // Templates
-      document.getElementById('templateSearchInput')?.addEventListener('input', (e) => {
-        state.templateSearchQuery = e.target.value || '';
-        renderTemplateCards();
-      });
+      // Five-template caption system.
       document.getElementById('btnApplyTemplateAll')?.addEventListener('click', () => {
         const list = getCaptions();
         if (!list.length) { showToast('No captions to style'); return; }
-        const sel = getSelectedCaption() || list[0];
-        const all = [...getAllBuiltInTemplates(), ...state.customTemplates];
-        const card = all.find(x => x.id === sel?.tplId) || all[0];
-        if (!card) return;
+        const selected = getSelectedCaption() || list[0];
+        const card = window.GanaFiveTemplates.getById(
+          selected.tplId || selected.templateId || selected.exactTemplateId || 'gana_clean'
+        );
         pushUndo();
-        list.forEach(c => Object.assign(c, JSON.parse(JSON.stringify(card.style)), { tplId: card.id }));
+        const count = applyTemplateAcrossProject(card);
         saveStorage();
-        renderStageCaptions(true);
-        renderTimeline();
-        renderTemplateCards();
-        syncStyleControls();
-        showToast(`Applied "${card.name}" to all ${list.length} captions`);
-      });
-      document.querySelectorAll('.tcat-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.activeTplCat = btn.getAttribute('data-tcat');
-          document.querySelectorAll('.tcat-btn').forEach(b => {
-            const active = b.getAttribute('data-tcat') === state.activeTplCat;
-            b.className = 'tcat-btn px-2.5 py-1 rounded-full whitespace-nowrap ' + (active ? 'bg-[#FF9F1C] text-[#07090F]' : 'bg-white/5 text-slate-300');
-          });
-          renderTemplateCards();
-        });
-      });
-      document.getElementById('btnSaveCustomTemplate').addEventListener('click', () => {
-        if (!getSelectedCaption()) { showToast('Select a styled caption first'); return; }
-        document.getElementById('customTplNameInput').value = '';
-        setFlexVisibility('modalSaveTemplate', true);
-      });
-      document.getElementById('closeSaveTplModal').addEventListener('click', () => setFlexVisibility('modalSaveTemplate', false));
-      document.getElementById('btnConfirmSaveTpl').addEventListener('click', () => {
-        const c = getSelectedCaption();
-        if (!c) return;
-        const name = document.getElementById('customTplNameInput').value.trim() || ('Custom ' + (state.customTemplates.length + 1));
-        state.customTemplates.unshift({
-          id: 'custom_' + Date.now(),
-          name,
-          preview: c.text.slice(0, 14) || name,
-          style: JSON.parse(JSON.stringify({
-            color: c.color, gradient: c.gradient, gradTo: c.gradTo, fontFamily: c.fontFamily,
-            fontWeight: c.fontWeight, italic: c.italic, uppercase: c.uppercase, fontSize: c.fontSize,
-            y: c.y, behindPerson: c.behindPerson, strokeWidth: c.strokeWidth, strokeColor: c.strokeColor,
-            shadowOpacity: c.shadowOpacity, shadowBlur: c.shadowBlur, shadowDist: c.shadowDist, shadowColor: c.shadowColor,
-            glowIntensity: c.glowIntensity, glowRange: c.glowRange, glowColor: c.glowColor,
-            bgOpacity: c.bgOpacity, bgColor: c.bgColor, bgRadius: c.bgRadius, animIn: c.animIn, animDur: c.animDur
-          }))
-        });
-        saveStorage();
-        setFlexVisibility('modalSaveTemplate', false);
-        state.activeTplCat = 'custom';
-        document.querySelectorAll('.tcat-btn').forEach(b => {
-          const active = b.getAttribute('data-tcat') === 'custom';
-          b.className = 'tcat-btn px-2.5 py-1 rounded-full ' + (active ? 'bg-[#FF9F1C] text-[#07090F]' : 'bg-white/5 text-slate-300');
-        });
-        renderTemplateCards();
-        showToast(`Saved "${name}"`);
+        renderAll();
+        showToast('Applied ' + card.name + ' to ' + count + ' captions. All word timings were preserved.');
       });
 
       async function resolveCaptionMediaFile(proj) {
@@ -5220,7 +5150,7 @@
       document.getElementById('btnExportJSON').addEventListener('click', () => {
         const p = getActiveProject();
         if (!p) return;
-        downloadText(`${p.name}-template.json`, JSON.stringify({ project: p.name, captions: p.captions, customTemplates: state.customTemplates }, null, 2), 'application/json');
+        downloadText(`${p.name}-template.json`, JSON.stringify({ project: p.name, captions: p.captions, templateCatalogVersion: window.GanaFiveTemplates?.version || 1 }, null, 2), 'application/json');
         showToast('Downloaded Template JSON');
       });
 
