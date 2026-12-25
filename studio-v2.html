@@ -1754,7 +1754,8 @@
               start: word.start, end: word.end, startMs, endMs, timing_source: word.timing_source
             };
             return {
-              word: match.scriptText, text: match.scriptText, asrText: word.asrText || match.recognizedText,
+              word: match.scriptText, text: match.scriptText, referenceText: match.scriptText,
+              asrText: word.asrText || match.recognizedText,
               start: word.start, end: word.end, startMs, endMs,
               timing_source: word.timing_source, scriptAligned: true,
               matchSimilarity: Number(match.similarity.toFixed(3))
@@ -2183,7 +2184,9 @@
         caption.words = records.map((record, index) => {
           const nextText = index === selection.index ? text : record.text;
           return {
-            word: nextText, text: nextText, asrText: record.asrText,
+            word: nextText, text: nextText,
+            referenceText: nextText !== record.text ? nextText : record.referenceText,
+            asrText: record.asrText,
             start: index === selection.index ? validation.startMs / 1000 : record.start,
             end: index === selection.index ? validation.endMs / 1000 : record.end,
             startMs: index === selection.index ? validation.startMs : Math.round(record.start * 1000),
@@ -3203,6 +3206,7 @@
           id: previous?.id || cue.id + '_w' + index,
           word: token,
           text: token,
+          referenceText: previous && token !== (previous.text || previous.word) ? token : previous?.referenceText,
           asrText: previous?.asrText || previous?.word || previous?.text || undefined,
           start: Number(wordStart.toFixed(3)),
           end: Number(Math.max(wordStart + 0.02, wordEnd).toFixed(3)),
@@ -3254,6 +3258,7 @@
             id: previous.id || cue.id + '_w' + newIndex,
             word: tokens[newIndex],
             text: tokens[newIndex],
+            referenceText: tokens[newIndex] !== (previous.text || previous.word) ? tokens[newIndex] : previous.referenceText,
             asrText: previous.asrText || previous.word || previous.text || undefined,
             start: wordStart,
             end: wordEnd,
@@ -3644,7 +3649,7 @@
             }
             if (Array.isArray(cue.words) && cue.words.length) {
               cue.words = cue.words.map(word => {
-                const sourceText = word.asrText || word.word || word.text || '';
+                const sourceText = word.referenceText || word.asrText || word.word || word.text || '';
                 let displayText = sourceText;
                 if (state.lang === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(sourceText)) {
                   displayText = window.transliterationEngine.toTenglish(sourceText);
