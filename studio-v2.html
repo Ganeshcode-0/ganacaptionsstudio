@@ -3033,10 +3033,10 @@
           const sameWord = Boolean(normalize(previousText)) && normalize(previousText) === normalize(token);
           const startMs = previous.startMs !== null && previous.startMs !== undefined && previous.startMs !== ''
             ? Math.round(Number(previous.startMs))
-            : (Number.isFinite(Number(previous.start)) ? Math.round(Number(previous.start) * 1000) : null);
+            : (previous.start !== null && previous.start !== undefined && previous.start !== '' && Number.isFinite(Number(previous.start)) ? Math.round(Number(previous.start) * 1000) : null);
           const endMs = previous.endMs !== null && previous.endMs !== undefined && previous.endMs !== ''
             ? Math.round(Number(previous.endMs))
-            : (Number.isFinite(Number(previous.end)) ? Math.round(Number(previous.end) * 1000) : null);
+            : (previous.end !== null && previous.end !== undefined && previous.end !== '' && Number.isFinite(Number(previous.end)) ? Math.round(Number(previous.end) * 1000) : null);
           const hasValidTiming = startMs !== null && endMs !== null && Number.isFinite(startMs) &&
             Number.isFinite(endMs) && endMs > startMs;
           if (sameWord && hasValidTiming) {
@@ -3780,8 +3780,8 @@
 
           if (!allWordsTimed) {
             const text = String(segment.text || tokens.join(' ')).trim();
-            if (!text) return;
-            pushCue(words, 0, text, segmentHasRange ? segmentStart : null, segmentHasRange ? segmentEnd : null, false);
+            if (!text || !segmentHasRange) return;
+            pushCue(words, 0, text, segmentStart, segmentEnd, false);
             return;
           }
 
