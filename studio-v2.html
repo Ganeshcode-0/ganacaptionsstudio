@@ -946,68 +946,8 @@
         { name: 'Space Grotesk', css: "'Space Grotesk', sans-serif", sample: 'Modern' }
       ];
 
-      const EXACT_MATCH_CARDS = [
-        {
-          id: 'clip5a_orange_3d_editorial',
-          name: 'Orange 3D Editorial',
-          previewHtml: `<div class="tp-3d flex flex-col items-center leading-[0.86]"><span style="font-family:'Playfair Display',serif;font-style:italic;font-size:11px;color:#FFFFFF;align-self:flex-start;">this</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:14px;color:#FF981A;">3D text</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:10px;color:#FFFFFF;align-self:flex-end;">effect</span></div>`,
-          style: { color: '#FF981A', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: false, fontSize: 38, y: 50, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 15, glowRange: 12, glowColor: '#FF981A', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
-        },
-        {
-          id: 'clip6a_periwinkle_glow_stack',
-          name: 'Periwinkle Glow',
-          previewHtml: `<div class="tp-blue flex flex-col items-center leading-[0.92]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:9px;color:#FFFFFF;">all done</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#85A5FF;text-shadow:0 0 12px #85A5FF;">automatically</span></div>`,
-          style: { color: '#85A5FF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 36, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#85A5FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.20 }
-        },
-        {
-          id: 'clip7_condensed_slam_sequence',
-          name: 'Condensed Slam',
-          previewHtml: `<div class="tp-slam flex flex-col items-start leading-[0.84]"><span style="font-family:'Anton',sans-serif;font-size:20px;color:#FFFFFF;letter-spacing:0.02em;">LOGO</span><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:9px;color:#FFFFFF;">design</span></div>`,
-          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Anton', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 50, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.14 }
-        },
-        {
-          id: 'clip8_violet_type_script',
-          name: 'Violet Script',
-          previewHtml: `<div class="tp-kinetic flex flex-col items-center leading-[0.86]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:13px;color:#A77BFF;text-shadow:0 0 12px rgba(167,123,255,0.95);">Premium</span><span style="font-family:'Allura',cursive;font-size:17px;color:#FFFFFF;margin-top:-4px;margin-left:14px;">Captions</span></div>`,
-          style: { color: '#A77BFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#A77BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'wipe', animDur: 0.22 }
-        },
-        {
-          id: 'ac_beast_vermilion_red',
-          name: 'Beast Vermilion',
-          previewHtml: `<div class="tp-flame flex flex-col items-center leading-[0.88]"><span style="font-family:'Inter Tight',sans-serif;font-weight:800;font-size:10px;color:#FFFFFF;">STOP</span><span style="font-family:'Dancing Script',cursive;font-weight:700;font-size:18px;color:#EA4E33;text-shadow:0 0 12px rgba(234,78,51,0.85);">Scrolling</span></div>`,
-          style: { color: '#EA4E33', gradient: false, fontFamily: "'Inter Tight', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 65, glowRange: 18, glowColor: '#EA4E33', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.18 }
-        },
-        {
-          id: 'ac_purple_glow',
-          name: 'Purple Neon',
-          previewHtml: `<div class="tp-sapphire flex flex-col items-center leading-[0.9]"><span style="font-family:'Inter',sans-serif;font-weight:600;font-size:9px;color:#FFFFFF;">next level</span><span style="font-family:'Bowlby One SC',sans-serif;font-size:13px;color:#BB00FF;text-shadow:0 0 14px #BB00FF;">NEON</span></div>`,
-          style: { color: '#BB00FF', gradient: false, fontFamily: "'Bowlby One SC', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 38, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 90, glowRange: 24, glowColor: '#BB00FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 }
-        },
-        {
-          id: 'ac_yellow_glow_bg',
-          name: 'Yellow Dark Pill',
-          previewHtml: `<div class="tp-drop px-2.5 py-1 rounded-md bg-black/80 border border-white/15"><span style="font-family:'Cookie',cursive;font-size:18px;color:#FBFF00;text-shadow:0 0 10px rgba(251,255,0,0.65);">Golden Hook</span></div>`,
-          style: { color: '#FBFF00', gradient: false, fontFamily: "'Cookie', cursive", fontWeight: 400, italic: false, uppercase: false, fontSize: 42, y: 58, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 55, glowRange: 14, glowColor: '#FBFF00', bgOpacity: 75, bgColor: '#07090F', bgRadius: 10, animIn: 'blur_snap', animDur: 0.20 }
-        },
-        {
-          id: 'ac_auto_cap_2_red',
-          name: 'Crimson Italic',
-          previewHtml: `<div class="tp-kinetic flex items-baseline gap-1"><span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:12px;color:#FFFFFF;">auto</span><span style="font-family:'Playfair Display',serif;font-weight:700;font-style:italic;font-size:15px;color:#FA232D;">caption</span></div>`,
-          style: { color: '#FA232D', gradient: false, fontFamily: "'Playfair Display', serif", fontWeight: 700, italic: true, uppercase: false, fontSize: 38, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 25, glowRange: 12, glowColor: '#FA232D', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.16 }
-        },
-        {
-          id: 'ac_blockbuster',
-          name: 'Blockbuster',
-          previewHtml: `<div class="tp-slam flex flex-col items-center leading-[0.86]"><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:13px;color:#D72828;text-shadow:0 0 12px rgba(215,40,40,0.85);">CINEMA</span><span style="font-family:'Alex Brush',cursive;font-size:16px;color:#FFFFFF;margin-top:-3px;">Story</span></div>`,
-          style: { color: '#D72828', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 44, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 55, glowRange: 18, glowColor: '#D72828', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
-        },
-        {
-          id: 'ac_rose_love',
-          name: 'Rose Luxury',
-          previewHtml: `<div class="tp-gold flex flex-col items-center leading-[0.88]"><span style="font-family:'Great Vibes',cursive;font-size:16px;color:#FF0095;">$300K</span><span style="font-family:'DM Serif Display',serif;font-size:11px;color:#FFCD61;margin-top:-3px;">Luxury</span></div>`,
-          style: { color: '#FF0095', gradient: true, gradTo: '#FFCD61', fontFamily: "'DM Serif Display', serif", fontWeight: 400, italic: false, uppercase: false, fontSize: 44, y: 26, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 45, glowRange: 16, glowColor: '#FF0095', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.16 }
-        }
-      ];
+      // All user-facing caption templates come from GanaFiveTemplates.
+
 
       const ANIM_OPTIONS = {
         in: [
@@ -1282,7 +1222,6 @@
         setFlexVisibility('editorView', false);
         setFlexVisibility('homeView', true);
         setFlexVisibility('modalExport', false);
-        setFlexVisibility('modalSaveTemplate', false);
         renderDraftsGrid();
       }
 
@@ -1312,7 +1251,6 @@
         document.getElementById('captionWordsPerCue').value = String(state.wordsPerCue || 3);
         setFlexVisibility('homeView', false);
         setFlexVisibility('modalExport', false);
-        setFlexVisibility('modalSaveTemplate', false);
         setFlexVisibility('editorView', true);
 
         const vid = document.getElementById('stageVideo');
@@ -1668,21 +1606,20 @@
 
       // ==================== SMART KINETIC CLASSIFIER & SCRIPT AUTO-SYNC ====================
       function classifySmartStyle(text, idx) {
-        const t = text.trim();
+        const t = String(text || '').trim();
         const isTelugu = /[\u0C00-\u0C7F]/.test(t);
-        let tplId = 'premium_minimal';
+        let tplId = 'gana_clean';
         if (/[$₹]\s*\d/.test(t) || /\d+[KMB%]/i.test(t)) {
-          tplId = 'ac_rose_love';
-        } else if (/^(NOT|STOP|FREE|NEW|NOW|STEP|TAKE|NEXT|NEVER|YES|NO)$/i.test(t) || (t === t.toUpperCase() && t.length >= 2 && t.length <= 14 && /[A-Z]/.test(t))) {
-          const punchPool = ['clip7_condensed_slam_sequence', 'clip6a_periwinkle_glow_stack', 'clip8_violet_type_script', 'clip5a_orange_3d_editorial'];
-          tplId = punchPool[idx % punchPool.length];
-        } else if (t.split(/\s+/).length <= 2 && idx % 3 === 1) {
-          tplId = idx % 2 === 0 ? 'ac_yellow_glow_bg' : 'clip9_emerald_serif_editorial';
+          tplId = 'gana_editorial';
+        } else if (/^(NOT|STOP|FREE|NEW|NOW|STEP|TAKE|NEXT|NEVER|YES|NO)$/i.test(t) ||
+          (t === t.toUpperCase() && t.length >= 2 && t.length <= 14 && /[A-Z]/.test(t))) {
+          tplId = 'gana_kinetic';
+        } else if (t.split(/\s+/).filter(Boolean).length <= 2 && idx % 3 === 1) {
+          tplId = 'gana_podcast';
         }
-        const card = EXACT_MATCH_CARDS.find(c => c.id === tplId) || EXACT_MATCH_CARDS[0];
-        const st = JSON.parse(JSON.stringify(card.style));
-        if (isTelugu || state.lang === 'te') st.fontFamily = "'Noto Sans Telugu', sans-serif";
-        return { tplId, style: st };
+        const style = window.GanaFiveTemplates?.cloneStyle?.(tplId) || {};
+        if (isTelugu || state.lang === 'te') style.fontFamily = "'Noto Sans Telugu', sans-serif";
+        return { tplId, style };
       }
 
       function generateCaptionsFromScript(rawScript) {
@@ -1960,6 +1897,40 @@
         lastPreviewMaskVideoTime = currentVideoTime;
       }
 
+      function applyDomCaptionSafeZone(element, cue, safeZone, frameWidth, frameHeight) {
+        if (!element || !safeZone) return;
+        const pct = value => Math.max(0, Math.min(45, Number(value) || 0));
+        const leftPct = pct(safeZone.left);
+        const rightPct = pct(safeZone.right);
+        const topPct = pct(safeZone.top);
+        const bottomPct = pct(safeZone.bottom);
+        const maxWidth = Math.max(1, frameWidth * (100 - leftPct - rightPct) / 100);
+        const maxHeight = Math.max(1, frameHeight * (100 - topPct - bottomPct) / 100);
+        element.style.boxSizing = 'border-box';
+        element.style.maxWidth = maxWidth + 'px';
+        element.style.overflowWrap = 'anywhere';
+        element.style.whiteSpace = 'pre-wrap';
+        element.style.textAlign = 'center';
+
+        let measured = element.getBoundingClientRect();
+        if (measured.height > maxHeight && measured.height > 0) {
+          const currentSize = parseFloat(getComputedStyle(element).fontSize) || 16;
+          element.style.fontSize = Math.max(8, currentSize * maxHeight / measured.height) + 'px';
+          measured = element.getBoundingClientRect();
+        }
+        const originX = (Number.isFinite(Number(cue?.x)) ? Number(cue.x) : 50) * frameWidth / 100;
+        const originY = (Number.isFinite(Number(cue?.y)) ? Number(cue.y) : 50) * frameHeight / 100;
+        const minX = frameWidth * leftPct / 100 + measured.width / 2;
+        const maxX = frameWidth - frameWidth * rightPct / 100 - measured.width / 2;
+        const minY = frameHeight * topPct / 100 + measured.height / 2;
+        const maxY = frameHeight - frameHeight * bottomPct / 100 - measured.height / 2;
+        const clamp = (value, min, max) => min <= max ? Math.max(min, Math.min(max, value)) : frameWidth / 2;
+        const centerX = clamp(originX, minX, maxX);
+        const centerY = minY <= maxY ? Math.max(minY, Math.min(maxY, originY)) : frameHeight / 2;
+        element.style.left = centerX + 'px';
+        element.style.top = centerY + 'px';
+      }
+
       function renderStageCaptions(replayAnim = false) {
         const frontLayer = document.getElementById('captionRenderLayer');
         const behindLayer = document.getElementById('captionBehindLayer');
@@ -1986,7 +1957,7 @@
               return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
                 exactLibrary?.getById?.(templateId)?.schema || null;
             })
-          : { active: getCaptions().filter(c => currentTimeMs >= Math.round(c.start * 1000) && currentTimeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })), behind: [], front: [] };
+          : { active: getCaptions().filter(c => currentTimeMs >= Math.round(c.start * 1000) && currentTimeMs < Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })), behind: [], front: [] };
 
         const wantsBehind = Boolean(state.maskOn && video?.src && plan.behind.length);
         const maskReady = wantsBehind && Boolean(window.personMaskEngine?.isReady?.(video));
@@ -2017,14 +1988,19 @@
               exactElement.dataset.currentTimeMs = String(frameState.timeMs);
             }
             targetLayer.appendChild(exactElement);
+            applyDomCaptionSafeZone(exactElement, renderCue, frameState?.safeZone, frameWidth, frameHeight);
             return;
           }
 
           const element = document.createElement('div');
           element.style.cssText = buildCaptionStyleString(renderCue, replayAnim);
           const records = Array.isArray(renderCue.words) ? renderCue.words : [];
-          if (frameState?.activeWordIndex >= 0 && records.length) {
-            element.innerHTML = records.map((word, index) => {
+          const speakerLabel = window.GanaRenderSpec?.getSpeakerLabel?.(renderCue);
+          const speakerMarkup = speakerLabel
+            ? '<span data-gana-speaker-label style="display:block;width:max-content;max-width:100%;margin:0 auto .28em;padding:.16em .58em;border-radius:999px;background:rgba(8,12,20,.82);color:#FFFFFF;font:700 .52em/1.25 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;">' + escapeHtml(speakerLabel) + '</span>'
+            : '';
+          if (records.length) {
+            element.innerHTML = speakerMarkup + records.map((word, index) => {
               const wordText = String(word.text || word.word || '');
               const activeWord = index === frameState.activeWordIndex;
               const emphasis = Boolean(word.isKeyword || word.emphasis || word.isEmphasis);
@@ -2033,15 +2009,16 @@
               const activeTextColor = renderCue.activeWordTextColor || '#090A0E';
               const style = activeWord
                 ? (highlightStyle === 'text'
-                    ? 'color:' + activeBackground + ';display:inline-block;transform:scale(' + frameState.wordScale.toFixed(3) + ');transform-origin:center bottom;'
-                    : 'background:' + activeBackground + ';color:' + activeTextColor + ';border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + frameState.wordScale.toFixed(3) + ');transform-origin:center bottom;')
+                    ? 'color:' + activeBackground + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;'
+                    : 'background:' + activeBackground + ';color:' + activeTextColor + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;')
                 : (emphasis ? 'text-shadow:0 0 12px ' + (renderCue.glowColor || 'rgba(249,115,22,.65)') + ';' : '');
               return '<span data-word-index="' + index + '" style="' + style + '">' + escapeHtml(wordText) + '</span>';
             }).join(' ');
           } else {
-            element.textContent = renderCue.text;
+            element.innerHTML = speakerMarkup + '<span data-caption-text>' + escapeHtml(renderCue.text || '') + '</span>';
           }
           targetLayer.appendChild(element);
+          applyDomCaptionSafeZone(element, renderCue, frameState?.safeZone, frameWidth, frameHeight);
 
           if (replayAnim && renderCue.customAnimationData && (renderCue.animIn === 'custom' || renderCue.animOut === 'custom')) {
             try {
@@ -3161,7 +3138,7 @@
         const proj = getActiveProject();
         if (!proj) return;
         pushUndo();
-        const base = (EXACT_MATCH_CARDS.find(c => c.id === 'ac_rose_love') || EXACT_MATCH_CARDS[0]).style;
+        const base = window.GanaFiveTemplates?.cloneStyle?.('gana_editorial') || {};
         const startT = +state.currentTime.toFixed(2);
         const endT = +Math.min(state.duration, startT + 1.2).toFixed(2);
         const cue = Object.assign(JSON.parse(JSON.stringify(base)), {
@@ -3342,7 +3319,7 @@
         return lines;
       }
 
-      function drawTimedWordOverlays(ctx, caption, layout, activeIndex, activeScale, frameWidth, lineHeight) {
+      function drawTimedWordOverlays(ctx, caption, layout, activeIndex, activeScale, activeOpacity, frameWidth, lineHeight) {
         if (!layout || !Array.isArray(caption.words)) return;
         const activeBackground = caption.activeWordBackground || caption.highlightBackground || '#F97316';
         const activeColor = caption.activeWordTextColor || '#090A0E';
@@ -3364,6 +3341,7 @@
             const scale = Math.max(0.82, Math.min(1.12, Number(activeScale) || 1));
             ctx.save();
             ctx.translate(centerX, lineY);
+            ctx.globalAlpha *= Math.max(0, Math.min(1, Number(activeOpacity) || 0));
             ctx.scale(scale, scale);
             if (caption.highlightStyle !== 'text') {
               const padX = Math.max(3, frameWidth * 0.008);
@@ -3399,29 +3377,37 @@
         if (anim.blur > 0.2 && 'filter' in ctx) ctx.filter = `blur(${anim.blur.toFixed(1)}px)`;
 
         const tx = ((c.x || 50) / 100) * w + anim.dx * refScale;
-        const ty = (c.y / 100) * h + anim.dy * refScale;
-        ctx.translate(tx, ty);
-        if (anim.rot) ctx.rotate(anim.rot);
-        if (anim.scale !== 1) ctx.scale(anim.scale, anim.scale);
-
+        const ty = ((c.y || 50) / 100) * h + anim.dy * refScale;
         const fontFamily = c.fontFamily || "'Inter', 'Noto Sans Telugu', sans-serif";
         ctx.font = `${c.italic ? 'italic ' : ''}${c.fontWeight || 800} ${fontPx}px ${fontFamily}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
+        const templateId = c.tplId || c.templateId || c.exactTemplateId || 'gana_clean';
+        const templateSpec = window.GanaRenderSpec?.getTemplateSpec?.(templateId) || null;
+        const safeZone = templateSpec?.safeZone || templateSpec?.spec?.safeZone || null;
+        const safeBounds = window.GanaRenderSpec?.resolveSafeZone?.(safeZone, w, h);
+        const maxTextWidth = safeBounds?.maxWidth || w * 0.88;
         const txt = c.uppercase ? (c.text || '').toUpperCase() : (c.text || '');
-        const timedWordLayout = buildTimedWordLayout(ctx, c, w * 0.88);
+        const timedWordLayout = buildTimedWordLayout(ctx, c, maxTextWidth);
         const lines = timedWordLayout
           ? timedWordLayout.map(line => line.words.map(item => item.text).join(' '))
-          : wrapCanvasLines(ctx, txt, w * 0.88);
+          : wrapCanvasLines(ctx, txt, maxTextWidth);
         const lineH = fontPx * 1.08;
         const maxLineW = lines.reduce((m, ln) => Math.max(m, ctx.measureText(ln).width), 0);
         const totalH = lines.length * lineH;
-        const templateId = c.tplId || c.templateId || c.exactTemplateId || 'gana_clean';
-        const templateSpec = window.GanaRenderSpec?.getTemplateSpec?.(templateId) || null;
+        const speakerLabel = window.GanaRenderSpec?.getSpeakerLabel?.(c);
+        const labelHeight = speakerLabel ? Math.max(14, fontPx * 0.9) : 0;
         const frameState = window.GanaRenderSpec?.evaluateTemplateFrame?.(
           c, templateSpec, Math.round(t * 1000)
         ) || null;
+        const safePlacement = window.GanaRenderSpec?.clampCenterToSafeZone?.(
+          tx, ty, maxLineW, totalH + labelHeight, w, h, safeZone
+        ) || { x: tx, y: ty, scale: 1 };
+        ctx.translate(safePlacement.x, safePlacement.y);
+        if (anim.rot) ctx.rotate(anim.rot);
+        const finalScale = anim.scale * safePlacement.scale;
+        if (finalScale !== 1) ctx.scale(finalScale, finalScale);
 
         if (anim.wipeRatio < 0.999) {
           ctx.beginPath();
@@ -3445,6 +3431,44 @@
         }
 
         const startY = -((lines.length - 1) * lineH) / 2;
+        const drawBaseLines = (method) => {
+          const skipActive = timedWordLayout && frameState?.activeWordIndex >= 0 &&
+            frameState.wordOpacity < 0.999;
+          if (!skipActive) {
+            lines.forEach((line, index) => ctx[method](line, 0, startY + index * lineH));
+            return;
+          }
+          timedWordLayout.forEach((line, lineIndex) => {
+            const lineLeft = -line.width / 2;
+            const lineY = startY + lineIndex * lineH;
+            line.words.forEach(item => {
+              if (item.index === frameState.activeWordIndex) return;
+              const centerX = lineLeft + item.x + item.width / 2;
+              ctx[method](item.text, centerX, lineY);
+            });
+          });
+        };
+
+        if (speakerLabel) {
+          ctx.save();
+          const labelFont = Math.max(10, fontPx * 0.52);
+          ctx.font = `700 ${labelFont}px Inter, sans-serif`;
+          const labelWidth = ctx.measureText(speakerLabel.toUpperCase()).width;
+          const padX = labelFont * 0.72;
+          const padY = labelFont * 0.28;
+          const labelY = -totalH / 2 - labelFont * 0.85;
+          ctx.fillStyle = 'rgba(8,12,20,.82)';
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(-labelWidth / 2 - padX, labelY - labelFont / 2 - padY, labelWidth + padX * 2, labelFont + padY * 2, labelFont);
+          else ctx.rect(-labelWidth / 2 - padX, labelY - labelFont / 2 - padY, labelWidth + padX * 2, labelFont + padY * 2);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(speakerLabel.toUpperCase(), 0, labelY);
+          ctx.restore();
+          ctx.font = `${c.italic ? 'italic ' : ''}${c.fontWeight || 800} ${fontPx}px ${fontFamily}`;
+        }
 
         if (c.glowIntensity > 0) {
           ctx.save();
@@ -3453,7 +3477,7 @@
           ctx.shadowOffsetX = 0;
           ctx.shadowOffsetY = 0;
           ctx.fillStyle = c.color || '#FFFFFF';
-          lines.forEach((ln, idx) => ctx.fillText(ln, 0, startY + idx * lineH));
+          drawBaseLines('fillText');
           ctx.restore();
         }
 
@@ -3467,7 +3491,7 @@
           ctx.lineWidth = c.strokeWidth * 2 * refScale;
           ctx.strokeStyle = c.strokeColor || '#07090F';
           ctx.lineJoin = 'round';
-          lines.forEach((ln, idx) => ctx.strokeText(ln, 0, startY + idx * lineH));
+          drawBaseLines('strokeText');
         }
 
         if (c.gradient) {
@@ -3478,11 +3502,11 @@
         } else {
           ctx.fillStyle = c.color || '#FFFFFF';
         }
-        lines.forEach((ln, idx) => ctx.fillText(ln, 0, startY + idx * lineH));
+        drawBaseLines('fillText');
         if (timedWordLayout && frameState && frameState.activeWordIndex >= 0) {
           drawTimedWordOverlays(
             ctx, c, timedWordLayout, frameState.activeWordIndex,
-            frameState.wordScale, w, lineH
+            frameState.wordScale, frameState.wordOpacity, w, lineH
           );
         }
         ctx.restore();
@@ -4014,7 +4038,7 @@
             return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
               window.GanaExactTemplateLibrary?.getById?.(templateId)?.schema || null;
           }) || {
-            active: proj.captions.filter(c => timeMs >= Math.round(c.start * 1000) && timeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })),
+            active: proj.captions.filter(c => timeMs >= Math.round(c.start * 1000) && timeMs < Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })),
             behind: [],
             front: []
           };
@@ -4782,10 +4806,10 @@
           const estimatedWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source !== 'asr_word').length, 0);
           setAutoCaptionStage(4, 'Building caption cues and applying the selected layout…');
           pushUndo();
-          const baseTpl = EXACT_MATCH_CARDS.find(template => template.id === 'clip5a_orange_3d_editorial')?.style || EXACT_MATCH_CARDS[0].style;
-          proj.captions = cues.map((cue, index) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
-            tplId: 'clip5a_orange_3d_editorial', x: 50, y: 62, behindPerson: false,
-            animOut: 'fade_out', animLoop: 'none'
+          const baseTpl = window.GanaFiveTemplates?.cloneStyle?.('gana_clean') || {};
+          proj.captions = cues.map((cue) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
+            tplId: 'gana_clean', templateId: 'gana_clean', x: 50, y: 76, behindPerson: false,
+            animOut: 'none', animLoop: 'none'
           }));
           proj.scriptFormat = state.lang;
           proj.transcriptionTimingSummary = { measuredWords, estimatedWords, provider: payload.provider || json.provider || 'auto' };
@@ -5075,9 +5099,6 @@
         }
       });
       document.getElementById('btnCancelExport')?.addEventListener('click', cancelActiveExport);
-      document.getElementById('modalSaveTemplate').addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) setFlexVisibility('modalSaveTemplate', false);
-      });
       document.getElementById('btnExportVideo').addEventListener('click', exportBurnedInVideo);
 
       document.getElementById('fontSearchInput')?.addEventListener('input', (e) => {
@@ -5324,18 +5345,7 @@ app.endUndoGroup();`;
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           const exportModal = document.getElementById('modalExport');
-          const saveTemplateModal = document.getElementById('modalSaveTemplate');
-          if (exportModal && !exportModal.classList.contains('hidden')) {
-            if (activeExportRecorder && activeExportRecorder.state !== 'inactive') cancelActiveExport();
-            else setFlexVisibility('modalExport', false);
-            e.preventDefault();
-            return;
-          }
-          if (saveTemplateModal && !saveTemplateModal.classList.contains('hidden')) {
-            setFlexVisibility('modalSaveTemplate', false);
-            e.preventDefault();
-            return;
-          }
+
         }
         if (state.view !== 'editor') return;
         const active = document.activeElement;
@@ -5479,8 +5489,11 @@ app.endUndoGroup();`;
       }
 
       // ==================== INIT ====================
+      // The canonical five-template specs are registered synchronously by
+      // js/five-templates.js. The legacy JSON catalogue is merged lazily only
+      // for unknown legacy IDs and must not replace canonical specifications.
       window.GanaRenderSpec?.loadTemplateSpecs?.().catch(error => {
-        console.warn('[Gana] JSON template specification catalogue unavailable; built-in template defaults remain active.', error);
+        console.warn('[Gana] Legacy template specification catalogue unavailable; canonical five-template defaults remain active.', error);
       });
       loadStorage();
       setupCanvasBboxInteractions();

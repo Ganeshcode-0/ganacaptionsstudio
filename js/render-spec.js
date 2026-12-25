@@ -95,6 +95,13 @@
     return time >= Number(startMs) && time <= Number(endMs);
   }
 
+  // Caption cues use half-open intervals so touching cues never render together.
+  function isInHalfOpenInterval(timeMs, startMs, endMs) {
+    if (!finite(timeMs) || !finite(startMs) || !finite(endMs) || Number(endMs) <= Number(startMs)) return false;
+    const time = Math.round(Number(timeMs));
+    return time >= Number(startMs) && time < Number(endMs);
+  }
+
   function resolveActiveWords(cue, timeMs) {
     const words = Array.isArray(cue && cue.words) ? cue.words : [];
     let activeIndex = -1;
@@ -151,7 +158,7 @@
     const timing = getCueTimingMs(cue);
     const t = Math.round(Number(timeMs) || 0);
     const cueHasTiming = Number.isFinite(timing.startMs) && Number.isFinite(timing.endMs);
-    const cueActive = cueHasTiming && isInClosedInterval(t, timing.startMs, timing.endMs);
+    const cueActive = cueHasTiming && isInHalfOpenInterval(t, timing.startMs, timing.endMs);
     const words = resolveActiveWords(cue, t);
     const animation = templateSpec && (templateSpec.animation || templateSpec.spec?.animation || templateSpec.animationSpec) || {};
     const entryMs = clamp(Number(animation.entryMs) || 120, 1, 10000);
@@ -166,6 +173,9 @@
     if (words.activeIndex >= 0 && (animationType === 'spring_pop_highlight' || animation.scaleMode === 'spring_pop')) {
       wordScale = springPopScale(words.activeProgress);
     }
+    const wordOpacity = words.activeIndex >= 0 && animationType === 'word_fade'
+      ? cubicOut(clamp(words.activeProgress / 0.22, 0, 1))
+      : 1;
     const safeZone = templateSpec && (templateSpec.safeZone || templateSpec.spec?.safeZone) || null;
     return {
       timeMs: t,
@@ -173,10 +183,13 @@
       cueEndMs: timing.endMs,
       cueActive,
       activeWords: words.active,
-      activeWordIndex: cueActive ? words.activeIndex : -1,
+      // Word boundaries remain queryable through the final word's inclusive
+      // endpoint; project-level cue selection is still half-open.
+      activeWordIndex: words.activeIndex,
       activeWord,
       wordProgress: cueActive ? words.activeProgress : 0,
       wordScale: cueActive ? wordScale : 1,
+      wordOpacity: cueActive ? wordOpacity : 1,
       cueEntryProgress,
       cueExitProgress,
       isEntering: cueActive && elapsedMs >= 0 && elapsedMs < entryMs,
@@ -187,6 +200,56 @@
       safeZone,
       metrics: metrics || null
     };
+  }
+
+  function resolveSafeZone(safeZone, frameWidth, frameHeight) {
+    const width = Math.max(1, Number(frameWidth) || 1);
+    const height = Math.max(1, Number(frameHeight) || 1);
+    const source = safeZone || {};
+    const clampPct = value => clamp(finite(value) ? Number(value) : 0, 0, 45);
+    const leftPct = clampPct(source.left);
+    const rightPct = clampPct(source.right);
+    const topPct = clampPct(source.top);
+    const bottomPct = clampPct(source.bottom);
+    return {
+      left: width * leftPct / 100,
+      right: width * rightPct / 100,
+      top: height * topPct / 100,
+      bottom: height * bottomPct / 100,
+      maxWidth: width * Math.max(0.1, 100 - leftPct - rightPct) / 100,
+      maxHeight: height * Math.max(0.1, 100 - topPct - bottomPct) / 100
+    };
+  }
+
+  function clampCenterToSafeZone(centerX, centerY, contentWidth, contentHeight, frameWidth, frameHeight, safeZone) {
+    const bounds = resolveSafeZone(safeZone, frameWidth, frameHeight);
+    const measuredWidth = Math.max(0, Number(contentWidth) || 0);
+    const measuredHeight = Math.max(0, Number(contentHeight) || 0);
+    const fitScale = Math.min(
+      1,
+      bounds.maxWidth / Math.max(1, measuredWidth),
+      bounds.maxHeight / Math.max(1, measuredHeight)
+    );
+    const fittedWidth = measuredWidth * fitScale;
+    const fittedHeight = measuredHeight * fitScale;
+    const width = Math.max(1, Number(frameWidth) || 1);
+    const height = Math.max(1, Number(frameHeight) || 1);
+    const requestedX = finite(centerX) ? Number(centerX) : width / 2;
+    const requestedY = finite(centerY) ? Number(centerY) : height / 2;
+    const x = clamp(requestedX, bounds.left + fittedWidth / 2, width - bounds.right - fittedWidth / 2);
+    const y = clamp(requestedY, bounds.top + fittedHeight / 2, height - bounds.bottom - fittedHeight / 2);
+    return { x, y, scale: fitScale, ...bounds };
+  }
+
+  function getSpeakerLabel(cue) {
+    if (!cue || typeof cue !== 'object') return null;
+    const explicit = cue.speakerName || cue.speakerLabel || cue.speaker?.name;
+    if (explicit != null && String(explicit).trim()) return String(explicit).trim();
+    if (cue.speakerId != null && String(cue.speakerId).trim()) {
+      const id = String(cue.speakerId).trim();
+      return /^speaker\s/i.test(id) ? id : 'Speaker ' + id;
+    }
+    return null;
   }
 
   function evaluateProjectFrame(project, timeMs, templateResolver) {
@@ -218,7 +281,9 @@
         if (!response || !response.ok) throw new Error('Template specification catalogue could not be loaded.');
         const document = await response.json();
         if (!document || !Array.isArray(document.templates)) throw new Error('Template specification catalogue has an invalid schema.');
-        const next = new Map();
+        // Preserve in-memory canonical template specs. The JSON catalogue is a
+        // legacy compatibility source and must never replace current IDs.
+        const next = new Map(templateSpecMap);
         document.templates.forEach(source => {
           if (!source || typeof source.id !== 'string') return;
           // Accept both the canonical nested spec shape and the earlier
@@ -238,7 +303,7 @@
             animation: source.animation || nestedSpec.animation || null,
             safeZone: source.safeZone || nestedSpec.safeZone || null
           });
-          next.set(source.id, normalized);
+          if (!next.has(source.id)) next.set(source.id, normalized);
         });
         templateSpecMap = next;
         return Array.from(templateSpecMap.values());
@@ -288,6 +353,10 @@
     getWordTimingMs,
     syncWordTiming,
     isInClosedInterval,
+    isInHalfOpenInterval,
+    resolveSafeZone,
+    clampCenterToSafeZone,
+    getSpeakerLabel,
     resolveActiveWords,
     springPopScale,
     evaluateTemplateFrame,

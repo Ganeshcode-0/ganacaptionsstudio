@@ -130,20 +130,23 @@ test('does not claim unknown template IDs are renderable', () => {
   assert.equal(templates.serializeSvg({ tplId: 'not-a-template', text: 'x' }, 0, 1080, 1920), null);
 });
 
-test('standalone library and Studio renderer use the same 16 template IDs', () => {
+test('standalone library loads the same canonical five-template catalogue as Studio V2', () => {
   const libraryHtml = fs.readFileSync(path.join(repoRoot, 'template-library.html'), 'utf8');
-  const start = libraryHtml.indexOf('const TEMPLATES = [');
-  const end = libraryHtml.indexOf('let activeId', start);
-  assert.ok(start >= 0 && end > start);
-  const libraryIds = [...libraryHtml.slice(start, end).matchAll(/\bid:\s*'([^']+)'/g)].map(match => match[1]);
-  assert.deepEqual(libraryIds, EXPECTED_TEMPLATE_IDS);
+  const fiveTemplates = require('../../js/five-templates');
+  const ids = fiveTemplates.getAll().map(item => item.id);
+  assert.deepEqual(ids, ['gana_clean', 'gana_kinetic', 'gana_editorial', 'gana_podcast', 'gana_cinematic_depth']);
+  assert.match(libraryHtml, /src="js\/five-templates\.js"/);
+  assert.match(libraryHtml, /library\?\.getAll\?\.\(\)/);
+  assert.doesNotMatch(libraryHtml, /sapphire_script_glow|molten_gold_sparkle|clip5a_orange_3d_editorial/);
 });
 
-test('Studio V2 uses the exact renderer for preview, selection and final video export', () => {
+test('Studio V2 uses the canonical frame evaluator for preview and canvas export', () => {
   const studioHtml = fs.readFileSync(path.join(repoRoot, 'studio-v2.html'), 'utf8');
-  assert.match(studioHtml, /src="js\/exact-template-engine\.js"/);
-  assert.match(studioHtml, /exactLibrary\.getAll\(\)/);
-  assert.match(studioHtml, /exactLibrary\.createSceneElement\(renderCue/);
-  assert.match(studioHtml, /await exactLibrary\.drawToCanvas\(/);
-  assert.match(studioHtml, /No inaccurate fallback video was saved/);
+  assert.match(studioHtml, /src="js\/render-spec\.js"/);
+  assert.match(studioHtml, /src="js\/five-templates\.js"/);
+  assert.match(studioHtml, /accuracy\.evaluateProjectFrame\(project/);
+  assert.match(studioHtml, /window\.GanaRenderSpec\?\.evaluateProjectFrame\?\.\(proj, timeMs/);
+  assert.match(studioHtml, /renderCaptionCueToCanvas\(ctx, renderCue, t, w, h\)/);
+  assert.match(studioHtml, /window\.__ganaRenderCaptionToCanvas/);
+  assert.doesNotMatch(studioHtml, /src="js\/exact-template-engine\.js"/);
 });
