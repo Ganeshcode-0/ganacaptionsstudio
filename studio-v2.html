@@ -4001,6 +4001,43 @@
         }
       }
 
+      document.getElementById('btnAutoCaptionsTop').addEventListener('click', autoGenerateCaptionsFromVideo);
+      document.getElementById('btnCancelAutoCaptions')?.addEventListener('click', () => activeCaptionAbortController?.abort());
+      const btnSaveDriveSync = null;
+      const driveSyncBadge = document.getElementById('driveSyncStatusBadge');
+      function updateDriveBadge(status, message) {
+        if (!driveSyncBadge) return;
+        driveSyncBadge.classList.remove('hidden', 'text-emerald-300', 'text-amber-300', 'text-rose-300', 'text-slate-400');
+        driveSyncBadge.textContent = message || status;
+        if (status === 'synced') driveSyncBadge.classList.add('text-emerald-300');
+        else if (status === 'uploading' || status === 'saving') driveSyncBadge.classList.add('text-amber-300');
+        else if (status === 'failed') driveSyncBadge.classList.add('text-rose-300');
+        else driveSyncBadge.classList.add('text-slate-400');
+      }
+      if (window.ganaIdbSync) {
+        window.ganaIdbSync.onStatusChange = (st) => updateDriveBadge(st.state, st.label || st.detail);
+      }
+      if (btnSaveDriveSync) {
+        btnSaveDriveSync.addEventListener('click', async () => {
+          const proj = getActiveProject();
+          if (!proj) {
+            updateDriveBadge('failed', 'No active project to save.');
+            return;
+          }
+          if (!window.ganaIdbSync) {
+            updateDriveBadge('failed', 'Sync engine unavailable.');
+            return;
+          }
+          try {
+            await window.ganaIdbSync.saveEditLocallyAndQueue(proj);
+            await window.ganaIdbSync.flushProject(proj.id);
+          } catch (err) {
+            updateDriveBadge('failed', err?.message || 'Sync failed — saved on this device.');
+          }
+        });
+      }
+      const btnRefreshDriveProjects = null;
+      const homeDriveNotice = null;
       function showHomeDriveNotice(msg, isError = false) {
         if (!homeDriveNotice) return;
         homeDriveNotice.textContent = msg;
