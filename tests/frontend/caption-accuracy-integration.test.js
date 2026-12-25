@@ -99,6 +99,14 @@ test('Studio V2 burned-in export adds source audio to the recorded stream', () =
   assert.match(html, /vid\.muted = false/);
 });
 
+test('timeline edits and template reflow update cue seconds and millisecond fields together', () => {
+  assert.match(html, /function setCaptionIntervalSeconds\(caption, startSeconds, endSeconds\)/);
+  assert.match(html, /GanaRenderSpec\?\.setCueTimingMs\?\.\(caption, startMs, endMs\)/);
+  assert.match(html, /startMs: Math\.round\(start \* 1000\),\s*endMs: Math\.round\(end \* 1000\),\s*text,/);
+  assert.match(html, /setCaptionIntervalSeconds\(c, nextStart, origEnd\)/);
+  assert.match(html, /setCaptionIntervalSeconds\(c, nextStart, \+\(nextStart \+ dur\)\.toFixed\(3\)\)/);
+});
+
 test('untimed caption cues are not placed on the visual timeline', () => {
   assert.match(html, /hasTimelineTiming = cue => window\.GanaRenderSpec/);
   assert.match(html, /if \(!hasTimelineTiming\(c\)\) return/);
