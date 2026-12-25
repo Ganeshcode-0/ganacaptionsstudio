@@ -3749,13 +3749,20 @@
         captureCanvas.width = w;
         captureCanvas.height = h;
         const captureCtx = captureCanvas.getContext('2d');
-        const useOffscreenCanvas = canAttemptWebCodecs;
-        const canvas = useOffscreenCanvas ? new OffscreenCanvas(w, h) : captureCanvas;
+        let useOffscreenCanvas = canAttemptWebCodecs;
+        let canvas = useOffscreenCanvas ? new OffscreenCanvas(w, h) : captureCanvas;
         if (canvas !== captureCanvas) {
           canvas.width = w;
           canvas.height = h;
         }
-        const ctx = canvas.getContext('2d');
+        let ctx = canvas.getContext('2d');
+        if (!ctx && canvas !== captureCanvas) {
+          // Keep export available on browsers exposing OffscreenCanvas without
+          // a usable 2D context; this falls through to MediaRecorder.
+          useOffscreenCanvas = false;
+          canvas = captureCanvas;
+          ctx = captureCtx;
+        }
         if (!ctx || !captureCtx) {
           progressWrap.classList.add('hidden');
           showToast('The browser could not create an export canvas.');
@@ -3830,7 +3837,7 @@
               webCodecsSession = candidate;
               exportMimeType = candidate.mimeType || 'video/mp4';
               exportFileExtension = candidate.fileExtension || 'mp4';
-              showToast('Browser hardware-accelerated export is ready.');
+              showToast('Browser WebCodecs export is ready.');
             } else if (candidate?.reason) {
               console.info('[Gana] WebCodecs unavailable; using MediaRecorder fallback:', candidate.reason);
             }
