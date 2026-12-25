@@ -2028,9 +2028,14 @@
               const wordText = String(word.text || word.word || '');
               const activeWord = index === frameState.activeWordIndex;
               const emphasis = Boolean(word.isKeyword || word.emphasis || word.isEmphasis);
+              const highlightStyle = String(renderCue.highlightStyle || 'background').toLowerCase();
+              const activeBackground = renderCue.activeWordBackground || renderCue.highlightBackground || renderCue.highlightColor || '#F97316';
+              const activeTextColor = renderCue.activeWordTextColor || '#090A0E';
               const style = activeWord
-                ? 'background:#F97316;color:#090A0E;border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + frameState.wordScale.toFixed(3) + ');transform-origin:center bottom;'
-                : (emphasis ? 'text-shadow:0 0 12px rgba(249,115,22,.65);' : '');
+                ? (highlightStyle === 'text'
+                    ? 'color:' + activeBackground + ';display:inline-block;transform:scale(' + frameState.wordScale.toFixed(3) + ');transform-origin:center bottom;'
+                    : 'background:' + activeBackground + ';color:' + activeTextColor + ';border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + frameState.wordScale.toFixed(3) + ');transform-origin:center bottom;')
+                : (emphasis ? 'text-shadow:0 0 12px ' + (renderCue.glowColor || 'rgba(249,115,22,.65)') + ';' : '');
               return '<span data-word-index="' + index + '" style="' + style + '">' + escapeHtml(wordText) + '</span>';
             }).join(' ');
           } else {
