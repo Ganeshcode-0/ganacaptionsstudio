@@ -28,16 +28,19 @@ test('word chips expose each word with millisecond start and end values', () => 
   assert.match(html, /timingChanged \|\| timingVerified/);
   assert.match(html, /validateWordTiming/);
   assert.match(html, /const displayWords = part\.map/);
-  assert.match(html, /word: word\.displayWord, text: word\.displayWord, asrText: word\.word/);
+  assert.match(html, /word: word\.displayWord,\\s*text: word\.displayWord,\\s*asrText: word\.word/);
   assert.match(html, /startMs: index === selection\.index \? validation\.startMs/);
   assert.match(html, /timing_source: index === selection\.index && \(timingChanged \|\| timingVerified\) \? 'manual'/);
 });
 
-test('whole-caption text edits retain matched word timings and mark inserted words estimated', () => {
+test('whole-caption text edits preserve timed matches and leave unmatched words untimed', () => {
   assert.match(html, /function syncCueWordsPreserveTiming\(cue, newText\)/);
   assert.match(html, /alignScriptToTimedWords\?\.\(tokens\.join\(' '\), oldTimedWords\)/);
-  assert.match(html, /timing_source: 'estimated'/);
-  assert.match(html, /const wordEnd = offset === runTokens\.length - 1 \? right/);
+  assert.match(html, /const oldWordIndexes = \[\]/);
+  assert.match(html, /oldWordIndexes\[match\.wordIndex\]/);
+  assert.match(html, /timing_source: 'unmatched'/);
+  assert.match(html, /start: null/);
+  assert.match(html, /cue\.wordTimingStatus = 'partial'/);
   assert.match(html, /captionWordRecords/);
 });
 
@@ -53,7 +56,7 @@ test('Studio preview and export share the same millisecond frame evaluator and l
   assert.match(html, /id="captionBehindLayer"/);
   assert.match(html, /id="personForegroundCanvas"/);
   assert.match(html, /evaluateProjectFrame\(project, currentTimeMs/);
-  assert.match(html, /evaluateProjectFrame\(proj, timeMs\)/);
+  assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs\)/);
   assert.match(html, /requestVideoFrameCallback/);
   assert.ok(html.indexOf('for (const entry of behindEntries)') < html.indexOf('extractForeground('));
   assert.ok(html.indexOf('extractForeground(\n                vid') < html.indexOf('for (const entry of frontEntries)'));
@@ -139,7 +142,7 @@ test('script alignment requires measured ASR or manually reviewed word timings',
 });
 
 test('unknown legacy word timing sources remain estimated rather than being relabelled as ASR', () => {
-  assert.match(html, /timing_source: word\.timing_source \|\| 'estimated'/);
+  assert.match(html, /timing_source: word\.timing_source \|\| \(hasTiming \? 'estimated' : 'unmatched'\)/);
 });
 
 test('preview and export both use optical fit from shared template glyph metrics', () => {
