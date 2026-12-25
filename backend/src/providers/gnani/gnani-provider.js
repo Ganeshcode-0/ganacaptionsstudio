@@ -11,7 +11,7 @@ class GnaniProvider extends BaseTranscriptionProvider {
   constructor(options = {}) {
     super('gnani', options);
     this.baseUrl = options.baseUrl || 'https://api.vachana.ai';
-    this.model = options.model || 'prisma-v3';
+    this.model = options.model || 'prisma-v3.0';
   }
 
   async testConnection() {
@@ -40,6 +40,7 @@ class GnaniProvider extends BaseTranscriptionProvider {
     const mappedLanguage = this.mapLanguage(language);
     const format = this.resolveFormat(options);
     const fields = [
+      { name: 'model', value: this.model },
       { name: 'format', value: format },
       { name: 'itn_native_numerals', value: 'true' }
     ];
