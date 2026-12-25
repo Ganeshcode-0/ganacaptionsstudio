@@ -1960,6 +1960,40 @@
         lastPreviewMaskVideoTime = currentVideoTime;
       }
 
+      function applyDomCaptionSafeZone(element, cue, safeZone, frameWidth, frameHeight) {
+        if (!element || !safeZone) return;
+        const pct = value => Math.max(0, Math.min(45, Number(value) || 0));
+        const leftPct = pct(safeZone.left);
+        const rightPct = pct(safeZone.right);
+        const topPct = pct(safeZone.top);
+        const bottomPct = pct(safeZone.bottom);
+        const maxWidth = Math.max(1, frameWidth * (100 - leftPct - rightPct) / 100);
+        const maxHeight = Math.max(1, frameHeight * (100 - topPct - bottomPct) / 100);
+        element.style.boxSizing = 'border-box';
+        element.style.maxWidth = maxWidth + 'px';
+        element.style.overflowWrap = 'anywhere';
+        element.style.whiteSpace = 'pre-wrap';
+        element.style.textAlign = 'center';
+
+        let measured = element.getBoundingClientRect();
+        if (measured.height > maxHeight && measured.height > 0) {
+          const currentSize = parseFloat(getComputedStyle(element).fontSize) || 16;
+          element.style.fontSize = Math.max(8, currentSize * maxHeight / measured.height) + 'px';
+          measured = element.getBoundingClientRect();
+        }
+        const originX = (Number.isFinite(Number(cue?.x)) ? Number(cue.x) : 50) * frameWidth / 100;
+        const originY = (Number.isFinite(Number(cue?.y)) ? Number(cue.y) : 50) * frameHeight / 100;
+        const minX = frameWidth * leftPct / 100 + measured.width / 2;
+        const maxX = frameWidth - frameWidth * rightPct / 100 - measured.width / 2;
+        const minY = frameHeight * topPct / 100 + measured.height / 2;
+        const maxY = frameHeight - frameHeight * bottomPct / 100 - measured.height / 2;
+        const clamp = (value, min, max) => min <= max ? Math.max(min, Math.min(max, value)) : frameWidth / 2;
+        const centerX = clamp(originX, minX, maxX);
+        const centerY = minY <= maxY ? Math.max(minY, Math.min(maxY, originY)) : frameHeight / 2;
+        element.style.left = centerX + 'px';
+        element.style.top = centerY + 'px';
+      }
+
       function renderStageCaptions(replayAnim = false) {
         const frontLayer = document.getElementById('captionRenderLayer');
         const behindLayer = document.getElementById('captionBehindLayer');
@@ -2017,14 +2051,19 @@
               exactElement.dataset.currentTimeMs = String(frameState.timeMs);
             }
             targetLayer.appendChild(exactElement);
+            applyDomCaptionSafeZone(exactElement, renderCue, frameState?.safeZone, frameWidth, frameHeight);
             return;
           }
 
           const element = document.createElement('div');
           element.style.cssText = buildCaptionStyleString(renderCue, replayAnim);
           const records = Array.isArray(renderCue.words) ? renderCue.words : [];
-          if (frameState?.activeWordIndex >= 0 && records.length) {
-            element.innerHTML = records.map((word, index) => {
+          const speakerLabel = window.GanaRenderSpec?.getSpeakerLabel?.(renderCue);
+          const speakerMarkup = speakerLabel
+            ? '<span data-gana-speaker-label style="display:block;width:max-content;max-width:100%;margin:0 auto .28em;padding:.16em .58em;border-radius:999px;background:rgba(8,12,20,.82);color:#FFFFFF;font:700 .52em/1.25 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;">' + escapeHtml(speakerLabel) + '</span>'
+            : '';
+          if (records.length) {
+            element.innerHTML = speakerMarkup + records.map((word, index) => {
               const wordText = String(word.text || word.word || '');
               const activeWord = index === frameState.activeWordIndex;
               const emphasis = Boolean(word.isKeyword || word.emphasis || word.isEmphasis);
@@ -2033,15 +2072,16 @@
               const activeTextColor = renderCue.activeWordTextColor || '#090A0E';
               const style = activeWord
                 ? (highlightStyle === 'text'
-                    ? 'color:' + activeBackground + ';display:inline-block;transform:scale(' + frameState.wordScale.toFixed(3) + ');transform-origin:center bottom;'
-                    : 'background:' + activeBackground + ';color:' + activeTextColor + ';border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + frameState.wordScale.toFixed(3) + ');transform-origin:center bottom;')
+                    ? 'color:' + activeBackground + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;'
+                    : 'background:' + activeBackground + ';color:' + activeTextColor + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;')
                 : (emphasis ? 'text-shadow:0 0 12px ' + (renderCue.glowColor || 'rgba(249,115,22,.65)') + ';' : '');
               return '<span data-word-index="' + index + '" style="' + style + '">' + escapeHtml(wordText) + '</span>';
             }).join(' ');
           } else {
-            element.textContent = renderCue.text;
+            element.innerHTML = speakerMarkup + '<span data-caption-text>' + escapeHtml(renderCue.text || '') + '</span>';
           }
           targetLayer.appendChild(element);
+          applyDomCaptionSafeZone(element, renderCue, frameState?.safeZone, frameWidth, frameHeight);
 
           if (replayAnim && renderCue.customAnimationData && (renderCue.animIn === 'custom' || renderCue.animOut === 'custom')) {
             try {
@@ -3342,7 +3382,7 @@
         return lines;
       }
 
-      function drawTimedWordOverlays(ctx, caption, layout, activeIndex, activeScale, frameWidth, lineHeight) {
+      function drawTimedWordOverlays(ctx, caption, layout, activeIndex, activeScale, activeOpacity, frameWidth, lineHeight) {
         if (!layout || !Array.isArray(caption.words)) return;
         const activeBackground = caption.activeWordBackground || caption.highlightBackground || '#F97316';
         const activeColor = caption.activeWordTextColor || '#090A0E';
@@ -3364,6 +3404,7 @@
             const scale = Math.max(0.82, Math.min(1.12, Number(activeScale) || 1));
             ctx.save();
             ctx.translate(centerX, lineY);
+            ctx.globalAlpha *= Math.max(0, Math.min(1, Number(activeOpacity) || 0));
             ctx.scale(scale, scale);
             if (caption.highlightStyle !== 'text') {
               const padX = Math.max(3, frameWidth * 0.008);
@@ -3399,29 +3440,37 @@
         if (anim.blur > 0.2 && 'filter' in ctx) ctx.filter = `blur(${anim.blur.toFixed(1)}px)`;
 
         const tx = ((c.x || 50) / 100) * w + anim.dx * refScale;
-        const ty = (c.y / 100) * h + anim.dy * refScale;
-        ctx.translate(tx, ty);
-        if (anim.rot) ctx.rotate(anim.rot);
-        if (anim.scale !== 1) ctx.scale(anim.scale, anim.scale);
-
+        const ty = ((c.y || 50) / 100) * h + anim.dy * refScale;
         const fontFamily = c.fontFamily || "'Inter', 'Noto Sans Telugu', sans-serif";
         ctx.font = `${c.italic ? 'italic ' : ''}${c.fontWeight || 800} ${fontPx}px ${fontFamily}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
+        const templateId = c.tplId || c.templateId || c.exactTemplateId || 'gana_clean';
+        const templateSpec = window.GanaRenderSpec?.getTemplateSpec?.(templateId) || null;
+        const safeZone = templateSpec?.safeZone || templateSpec?.spec?.safeZone || null;
+        const safeBounds = window.GanaRenderSpec?.resolveSafeZone?.(safeZone, w, h);
+        const maxTextWidth = safeBounds?.maxWidth || w * 0.88;
         const txt = c.uppercase ? (c.text || '').toUpperCase() : (c.text || '');
-        const timedWordLayout = buildTimedWordLayout(ctx, c, w * 0.88);
+        const timedWordLayout = buildTimedWordLayout(ctx, c, maxTextWidth);
         const lines = timedWordLayout
           ? timedWordLayout.map(line => line.words.map(item => item.text).join(' '))
-          : wrapCanvasLines(ctx, txt, w * 0.88);
+          : wrapCanvasLines(ctx, txt, maxTextWidth);
         const lineH = fontPx * 1.08;
         const maxLineW = lines.reduce((m, ln) => Math.max(m, ctx.measureText(ln).width), 0);
         const totalH = lines.length * lineH;
-        const templateId = c.tplId || c.templateId || c.exactTemplateId || 'gana_clean';
-        const templateSpec = window.GanaRenderSpec?.getTemplateSpec?.(templateId) || null;
+        const speakerLabel = window.GanaRenderSpec?.getSpeakerLabel?.(c);
+        const labelHeight = speakerLabel ? Math.max(12, fontPx * 0.62) : 0;
         const frameState = window.GanaRenderSpec?.evaluateTemplateFrame?.(
           c, templateSpec, Math.round(t * 1000)
         ) || null;
+        const safePlacement = window.GanaRenderSpec?.clampCenterToSafeZone?.(
+          tx, ty, maxLineW, totalH + labelHeight, w, h, safeZone
+        ) || { x: tx, y: ty, scale: 1 };
+        ctx.translate(safePlacement.x, safePlacement.y);
+        if (anim.rot) ctx.rotate(anim.rot);
+        const finalScale = anim.scale * safePlacement.scale;
+        if (finalScale !== 1) ctx.scale(finalScale, finalScale);
 
         if (anim.wipeRatio < 0.999) {
           ctx.beginPath();
@@ -3445,6 +3494,27 @@
         }
 
         const startY = -((lines.length - 1) * lineH) / 2;
+
+        if (speakerLabel) {
+          ctx.save();
+          const labelFont = Math.max(10, fontPx * 0.52);
+          ctx.font = `700 ${labelFont}px Inter, sans-serif`;
+          const labelWidth = ctx.measureText(speakerLabel.toUpperCase()).width;
+          const padX = labelFont * 0.72;
+          const padY = labelFont * 0.28;
+          const labelY = -totalH / 2 - labelFont * 0.85;
+          ctx.fillStyle = 'rgba(8,12,20,.82)';
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(-labelWidth / 2 - padX, labelY - labelFont / 2 - padY, labelWidth + padX * 2, labelFont + padY * 2, labelFont);
+          else ctx.rect(-labelWidth / 2 - padX, labelY - labelFont / 2 - padY, labelWidth + padX * 2, labelFont + padY * 2);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(speakerLabel.toUpperCase(), 0, labelY);
+          ctx.restore();
+          ctx.font = `${c.italic ? 'italic ' : ''}${c.fontWeight || 800} ${fontPx}px ${fontFamily}`;
+        }
 
         if (c.glowIntensity > 0) {
           ctx.save();
@@ -3482,7 +3552,7 @@
         if (timedWordLayout && frameState && frameState.activeWordIndex >= 0) {
           drawTimedWordOverlays(
             ctx, c, timedWordLayout, frameState.activeWordIndex,
-            frameState.wordScale, w, lineH
+            frameState.wordScale, frameState.wordOpacity, w, lineH
           );
         }
         ctx.restore();
@@ -4782,10 +4852,10 @@
           const estimatedWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source !== 'asr_word').length, 0);
           setAutoCaptionStage(4, 'Building caption cues and applying the selected layout…');
           pushUndo();
-          const baseTpl = EXACT_MATCH_CARDS.find(template => template.id === 'clip5a_orange_3d_editorial')?.style || EXACT_MATCH_CARDS[0].style;
-          proj.captions = cues.map((cue, index) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
-            tplId: 'clip5a_orange_3d_editorial', x: 50, y: 62, behindPerson: false,
-            animOut: 'fade_out', animLoop: 'none'
+          const baseTpl = window.GanaFiveTemplates?.cloneStyle?.('gana_clean') || {};
+          proj.captions = cues.map((cue) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
+            tplId: 'gana_clean', templateId: 'gana_clean', x: 50, y: 76, behindPerson: false,
+            animOut: 'none', animLoop: 'none'
           }));
           proj.scriptFormat = state.lang;
           proj.transcriptionTimingSummary = { measuredWords, estimatedWords, provider: payload.provider || json.provider || 'auto' };
@@ -5479,8 +5549,11 @@ app.endUndoGroup();`;
       }
 
       // ==================== INIT ====================
+      // The canonical five-template specs are registered synchronously by
+      // js/five-templates.js. The legacy JSON catalogue is merged lazily only
+      // for unknown legacy IDs and must not replace canonical specifications.
       window.GanaRenderSpec?.loadTemplateSpecs?.().catch(error => {
-        console.warn('[Gana] JSON template specification catalogue unavailable; built-in template defaults remain active.', error);
+        console.warn('[Gana] Legacy template specification catalogue unavailable; canonical five-template defaults remain active.', error);
       });
       loadStorage();
       setupCanvasBboxInteractions();
