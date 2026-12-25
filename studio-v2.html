@@ -16,6 +16,7 @@
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
   <script src="js/exact-template-engine.js"></script>
+  <script src="js/caption-accuracy.js"></script>
   <script src="js/pro-templates.js"></script>
   <script src="js/creator-assets.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -23,6 +24,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Anton&family=Bebas+Neue&family=Bodoni+Moda:wght@700&family=Bowlby+One+SC&family=Caveat:wght@500;700&family=Cookie&family=Cormorant+Garamond:wght@700&family=DM+Sans:wght@500;700&family=DM+Serif+Display:ital@0;1&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter+Tight:wght@400;600;700;800&family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600&family=JetBrains+Mono:wght@600;700&family=League+Spartan:wght@700&family=Lora:wght@500&family=Manrope:wght@500&family=Michroma&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500;1,800&family=Noto+Sans+Telugu:wght@400;500;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,400;1,500;1,600;1,700&family=Poppins:ital,wght@0,600;0,700;0,800;1,700&family=Rajdhani:wght@600&family=Sora:wght@700&family=Space+Grotesk:wght@600;700&family=Syne:wght@800&display=swap" rel="stylesheet" />
   <style>
     .hidden { display: none !important; }
+    @keyframes ganaCaptionPulse { 0%,100% { transform:scale(1); box-shadow:0 0 0 0 rgba(249,115,22,.34); } 50% { transform:scale(1.06); box-shadow:0 0 0 8px rgba(249,115,22,0); } }
+    @keyframes ganaCaptionIndeterminate { 0% { transform:translateX(-120%); } 100% { transform:translateX(340%); } }
+    .gana-caption-pulse { animation:ganaCaptionPulse 1.35s ease-in-out infinite; }
+    .auto-caption-indeterminate { animation:ganaCaptionIndeterminate 1.5s ease-in-out infinite; }
     :root { --brand-cream: #FFF7ED; --brand-orange: #F97316; }
     :root {
       --bg-obsidian: #07090F;
@@ -627,14 +632,49 @@
                 <select id="captionWordsPerCue" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white"><option value="1">1 word</option><option value="2">2 words</option><option value="3" selected>3 words</option><option value="4">4 words</option></select>
               </label>
             </div>
-            <div id="autoCaptionProgressWrap" class="hidden p-2.5 rounded-xl border border-[#00E5B8]/25 bg-[#00E5B8]/5 space-y-2">
-              <div class="flex items-center justify-between text-[11px]"><span id="autoCaptionProgressLabel" class="text-slate-200">Preparing transcription…</span><span id="autoCaptionProgressPct" class="font-mono text-[#00E5B8]">0%</span></div>
-              <div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div id="autoCaptionProgressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-[#00E5B8] to-[#FF9F1C] transition-[width] duration-200"></div></div>
+            <div id="autoCaptionProgressWrap" class="hidden p-3 rounded-xl border border-[#F97316]/30 bg-[#F97316]/5 space-y-3">
+              <div class="flex items-center gap-2.5">
+                <div class="gana-caption-pulse flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F97316] text-[#07090F] text-sm font-black">G</div>
+                <div class="min-w-0 flex-1">
+                  <div id="autoCaptionProgressLabel" class="text-[11px] font-semibold text-white">Preparing source media…</div>
+                  <div id="autoCaptionProgressStep" class="mt-0.5 text-[10px] text-slate-400">Step 1 of 5</div>
+                </div>
+                <span id="autoCaptionProgressPct" class="text-[10px] font-mono text-[#F97316]">WAIT</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div id="autoCaptionProgressBar" class="auto-caption-indeterminate h-full w-1/3 rounded-full bg-gradient-to-r from-[#F97316] to-[#FF9F1C]"></div></div>
+              <div id="autoCaptionStepList" class="grid grid-cols-2 gap-1 text-[10px] text-slate-500">
+                <span data-caption-step="0">○ Prepare media</span><span data-caption-step="1">○ Send request</span>
+                <span data-caption-step="2">○ Transcribe audio</span><span data-caption-step="3">○ Validate word times</span>
+                <span data-caption-step="4">○ Build captions</span>
+              </div>
               <div class="flex justify-end"><button id="btnCancelAutoCaptions" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs text-slate-200 hover:bg-white/15">Cancel</button></div>
             </div>
 
             <!-- Sub-panel A: Timecoded Captions List -->
             <div id="panelCueList" class="space-y-2"></div>
+            <div id="selectedWordTimingEditor" class="hidden rounded-xl border border-[#F97316]/30 bg-[#F97316]/5 p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-[11px] font-bold text-white">Word timing editor</div>
+                <span id="selectedWordTimingSource" class="text-[9px] text-slate-400">Measured timing</span>
+              </div>
+              <div id="selectedWordTimingLabel" class="text-[10px] text-slate-300">Select a word to edit its timing.</div>
+              <label class="block space-y-1 text-[10px] text-slate-400">Word text
+                <input id="selectedWordTextInput" type="text" class="w-full rounded-lg bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white outline-none focus:border-[#F97316]" />
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="space-y-1 text-[10px] text-slate-400">Start (milliseconds)
+                  <input id="selectedWordStartMsInput" type="number" min="0" step="1" class="w-full rounded-lg bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white outline-none focus:border-[#F97316]" />
+                </label>
+                <label class="space-y-1 text-[10px] text-slate-400">End (milliseconds)
+                  <input id="selectedWordEndMsInput" type="number" min="1" step="1" class="w-full rounded-lg bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white outline-none focus:border-[#F97316]" />
+                </label>
+              </div>
+              <div class="flex items-center justify-end gap-2">
+                <button id="btnCancelWordTimingEdit" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-[10px] text-slate-300">Cancel</button>
+                <button id="btnSaveWordTimingEdit" type="button" class="px-3 py-1.5 rounded-lg bg-[#F97316] text-[10px] font-bold text-[#07090F]">Save word</button>
+              </div>
+              <div id="wordTimingValidationMessage" class="text-[10px] text-rose-300" aria-live="polite"></div>
+            </div>
 
             <!-- Sub-panel B: Real Script-to-Timeline Auto-Sync, SRT Import & Spell-Check -->
             <div id="panelScriptSync" class="hidden space-y-3">
@@ -646,10 +686,12 @@
                 </div>
                 <textarea id="refScriptInput" rows="5" class="w-full rounded-xl bg-[#141824] border border-white/10 p-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#FF9F1C]" placeholder="Paste your English, Tenglish, or తెలుగు script here. Use ALL CAPS or $numbers for punch words (e.g. My service is NOT based on $300K)..."></textarea>
                 <div class="grid grid-cols-2 gap-2">
-                  <button id="btnGenerateFromScript" type="button" class="py-2 rounded-xl bg-[#FF9F1C] text-[#07090F] font-bold text-xs hover:brightness-110 transition">Auto-Sync to Video</button>
+                  <button id="btnGenerateFromScript" type="button" class="py-2 rounded-xl bg-[#FF9F1C] text-[#07090F] font-bold text-xs hover:brightness-110 transition">Align Script to Speech</button>
                   <button id="btnRunSpellCheck" type="button" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs transition">Spell-Check Cues</button>
                 </div>
+                <div class="text-[10px] text-slate-500">Alignment uses measured recognition word times. Unmatched script words are reported, never assigned invented timings.</div>
               </div>
+              <div id="scriptAlignmentSummary" class="hidden rounded-xl border border-white/10 bg-[#0B0E16] p-2.5 text-[10px] text-slate-300 space-y-1"></div>
               <div id="spellCheckResults" class="space-y-1.5"></div>
             </div>
           </div>
