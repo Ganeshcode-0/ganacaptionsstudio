@@ -11,7 +11,7 @@ class CartesiaProvider extends BaseTranscriptionProvider {
     super('cartesia', options);
     this.baseUrl = options.baseUrl || 'https://api.cartesia.ai';
     this.model = options.model || 'ink-whisper';
-    this.apiVersion = options.apiVersion || '2025-04-16';
+    this.apiVersion = options.apiVersion || '2024-06-10';
   }
 
   async testConnection(options = {}) {
@@ -35,7 +35,7 @@ class CartesiaProvider extends BaseTranscriptionProvider {
       provider: 'cartesia',
       status: 'connected',
       sampleCount: Array.isArray(data?.data) ? data.data.length : 0,
-      message: 'Connected to Cartesia ink-whisper API!'
+      message: 'Connected to Cartesia API credentials.'
     };
   }
 
@@ -59,7 +59,7 @@ class CartesiaProvider extends BaseTranscriptionProvider {
     );
 
     const { data } = await this.requestJsonWithRetry(
-      `${this.baseUrl}/audio/transcriptions`,
+      `${this.baseUrl}/stt`,
       {
         method: 'POST',
         headers: {
