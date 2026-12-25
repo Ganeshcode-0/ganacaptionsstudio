@@ -35,6 +35,7 @@
     if (word.timing_source === 'asr_word' || word.timing_source === 'word_timestamp' || word.timing_source === 'word_timestamps') return 'ASR';
     if (word.timing_source === 'manual') return 'MANUAL';
     if (word.timing_source === 'estimated' || word.timing_source === 'segment_estimated') return 'ESTIMATED';
+    if (word.timing_source === 'unknown') return 'UNVERIFIED';
     return 'UNMATCHED';
   }
 
@@ -244,7 +245,18 @@
       return;
     }
 
-    const result = engine.alignScriptToTimedWords(rawScript, references.map(function (item) { return item.normalized; }));
+    const tokenNormalizer = function (value) {
+      const text = String(value == null ? '' : value);
+      const transliterator = window.transliterationEngine;
+      if (/[\u0C00-\u0C7F]/.test(text) && typeof transliterator?.toTenglish === 'function') {
+        try { return transliterator.toTenglish(text); } catch (_) {}
+      }
+      return text;
+    };
+    const result = engine.alignScriptToTimedWords(rawScript, references.map(function (item) { return item.normalized; }), {
+      tokenNormalizer,
+      matchThreshold: 0.72
+    });
     if (!result.matchedCount) {
       renderAlignmentResult(result);
       bridge.showToast?.('No reliable script-to-speech word matches were found. Existing captions were left unchanged.');
