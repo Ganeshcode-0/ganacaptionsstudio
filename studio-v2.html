@@ -3790,14 +3790,13 @@
             const sourceTrack = audioRoute.destinationNode.stream.getAudioTracks()[0];
             if (sourceTrack) {
               exportAudioTrack = sourceTrack.clone();
-              stream.addTrack(exportAudioTrack);
             }
             // The Web Audio monitor gain controls preview sound; the recording
             // destination remains unmuted even when the editor preview is muted.
             vid.muted = false;
           } catch (audioError) {
             exportAudioWarning = audioError?.message || 'Audio could not be routed to the export.';
-            try { stream.getTracks().forEach(track => track.stop()); } catch (_) {}
+            try { exportAudioTrack?.stop?.(); } catch (_) {}
             progressWrap.classList.add('hidden');
             if (vid._ganaStudioExportAudio) {
               vid.muted = false;
@@ -3831,7 +3830,6 @@
               webCodecsSession = candidate;
               exportMimeType = candidate.mimeType || 'video/mp4';
               exportFileExtension = candidate.fileExtension || 'mp4';
-              await webCodecsSession.start();
               showToast('Browser hardware-accelerated export is ready.');
             } else if (candidate?.reason) {
               console.info('[Gana] WebCodecs unavailable; using MediaRecorder fallback:', candidate.reason);
@@ -3843,33 +3841,57 @@
           }
         }
 
-        if (!webCodecsSession) {
-          if (typeof MediaRecorder === 'undefined') {
-            try { exportAudioTrack?.stop?.(); } catch (_) {}
-            progressWrap.classList.add('hidden');
-            showToast('WebCodecs could not start and MediaRecorder is unavailable in this browser.');
+        let resolveExportDone;
+        const done = new Promise(resolve => { resolveExportDone = resolve; });
+        const handleRecorderData = (event) => {
+          if (event.data && event.data.size) chunks.push(event.data);
+        };
+        const handleRecorderStop = () => {
+          if (activeExportCancelRequested) {
+            resolveExportDone();
             return;
           }
+          if (renderError) {
+            showToast('Video export stopped because an exact template could not be rendered. No inaccurate fallback video was saved.');
+            resolveExportDone();
+            return;
+          }
+          const blob = chunks.length === 1 && chunks[0] instanceof Blob
+            ? chunks[0]
+            : new Blob(chunks, { type: exportMimeType });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = \`\${proj.name}\${captionsOnly ? '-captions-only' : '-captioned'}.\${exportFileExtension}\`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          resolveExportDone();
+        };
+        const createMediaRecorderFallback = () => {
           const stream = captureCanvas.captureStream(30);
-          if (exportAudioTrack) stream.addTrack(exportAudioTrack);
+          if (exportAudioTrack && exportAudioTrack.readyState !== 'ended') stream.addTrack(exportAudioTrack);
           const requestedMime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
             ? 'video/webm;codecs=vp9'
             : 'video/webm';
-          recorder = new MediaRecorder(stream, {
+          const fallback = new MediaRecorder(stream, {
             mimeType: requestedMime,
             videoBitsPerSecond: qualityPreset.bitrate
           });
-          exportMimeType = recorder.mimeType || requestedMime;
+          exportMimeType = fallback.mimeType || requestedMime;
           exportFileExtension = exportMimeType.includes('mp4') ? 'mp4' : 'webm';
-        } else {
-          // Adapt the asynchronous muxer to the stop/onstop lifecycle already
-          // used by the editor's cancel, completion and error handling.
-          let adapterState = 'recording';
+          fallback.ondataavailable = handleRecorderData;
+          fallback.onstop = handleRecorderStop;
+          return fallback;
+        };
+
+        let adapterState = 'inactive';
+        if (webCodecsSession) {
           recorder = {
             get state() { return adapterState; },
             stream: { getTracks: () => [] },
-            onstop: null,
+            onstop: handleRecorderStop,
             ondataavailable: null,
+            start() { adapterState = 'recording'; return true; },
             stop() {
               if (adapterState === 'inactive') return;
               adapterState = 'finalizing';
@@ -3887,6 +3909,14 @@
               });
             }
           };
+        } else {
+          if (typeof MediaRecorder === 'undefined') {
+            try { exportAudioTrack?.stop?.(); } catch (_) {}
+            progressWrap.classList.add('hidden');
+            showToast('WebCodecs could not start and MediaRecorder is unavailable in this browser.');
+            return;
+          }
+          recorder = createMediaRecorderFallback();
         }
 
         activeExportRecorder = recorder;
@@ -3894,34 +3924,27 @@
         if (exportStartButton) exportStartButton.disabled = true;
         const cancelButton = document.getElementById('btnCancelExport');
         if (cancelButton) cancelButton.classList.remove('hidden');
-        recorder.ondataavailable = (e) => {
-          if (e.data && e.data.size) chunks.push(e.data);
+
+        const startExportRecorder = async () => {
+          if (!webCodecsSession) {
+            recorder.start();
+            return true;
+          }
+          try {
+            await webCodecsSession.start();
+            recorder.start();
+            return true;
+          } catch (webCodecsStartError) {
+            console.warn('[Gana] WebCodecs start failed; falling back to MediaRecorder:', webCodecsStartError);
+            try { await webCodecsSession.cancel(); } catch (_) {}
+            webCodecsSession = null;
+            if (typeof MediaRecorder === 'undefined') return false;
+            recorder = createMediaRecorderFallback();
+            activeExportRecorder = recorder;
+            recorder.start();
+            return true;
+          }
         };
-
-        const done = new Promise((resolve) => {
-          recorder.onstop = () => {
-            if (activeExportCancelRequested) {
-              resolve();
-              return;
-            }
-            if (renderError) {
-              showToast('Video export stopped because an exact template could not be rendered. No inaccurate fallback video was saved.');
-              resolve();
-              return;
-            }
-            const blob = chunks.length === 1 && chunks[0] instanceof Blob
-              ? chunks[0]
-              : new Blob(chunks, { type: exportMimeType });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `${proj.name}${captionsOnly ? '-captions-only' : '-captioned'}.${exportFileExtension}`;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1500);
-            resolve();
-          };
-        });
-
         const totalDur = (vid.src && isFinite(vid.duration) && vid.duration > 0) ? vid.duration : state.duration;
         let exportMaskAvailable = false;
         const wantsExportMask = Boolean(state.maskOn && vid.src && proj.captions.some(cue => cue.behindPerson));
@@ -3944,10 +3967,23 @@
               state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime
             );
           }
-          if (!webCodecsSession) recorder.start();
+          if (!await startExportRecorder()) {
+            activeExportRecorder = null;
+            if (exportStartButton) exportStartButton.disabled = false;
+            if (cancelButton) cancelButton.classList.add('hidden');
+            try { exportAudioTrack?.stop?.(); } catch (_) {}
+            progressWrap.classList.add('hidden');
+            showToast('WebCodecs could not start and MediaRecorder is unavailable in this browser.');
+            return;
+          }
           await vid.play().catch(() => {});
-        } else {
-          if (!webCodecsSession) recorder.start();
+        } else if (!await startExportRecorder()) {
+          activeExportRecorder = null;
+          if (exportStartButton) exportStartButton.disabled = false;
+          if (cancelButton) cancelButton.classList.add('hidden');
+          progressWrap.classList.add('hidden');
+          showToast('WebCodecs could not start and MediaRecorder is unavailable in this browser.');
+          return;
         }
 
         const startWall = performance.now();
