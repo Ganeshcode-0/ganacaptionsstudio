@@ -2604,6 +2604,8 @@
             id: i === 0 ? caption.id : `${caption.id}_seg_${i / count}_${Date.now().toString(36)}`,
             start: +start.toFixed(3),
             end: +end.toFixed(3),
+            startMs: Math.round(start * 1000),
+            endMs: Math.round(end * 1000),
             text,
             words: chunk.map(w => ({
               word: w.text, text: w.text, asrText: w.asrText || w.text, referenceText: w.referenceText,
