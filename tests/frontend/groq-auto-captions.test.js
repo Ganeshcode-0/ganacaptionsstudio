@@ -38,5 +38,13 @@ test('Auto Captions continues through the backend plan router with Groq configur
     studio,
     /\/api\/transcribe\?language=.*provider=auto/
   );
-  assert.match(studio, /Transcribing audio · estimated progress/);
+  assert.match(studio, /Transcribing speech · estimated progress/);
+});
+
+
+test('Auto Captions progress is provider-neutral and identifies post-ASR alignment stages', () => {
+  assert.match(studio, /Preparing audio…/);
+  assert.match(studio, /Aligning word timestamps…/);
+  assert.match(studio, /Preparing caption cues…/);
+  assert.doesNotMatch(studio, /Groq.*progress/i);
 });
