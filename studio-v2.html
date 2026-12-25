@@ -3597,7 +3597,16 @@
         const video = document.getElementById('stageVideo');
         if (video) {
           video.pause();
-          video.muted = state.muted;
+          video.muted = false;
+          if (video._ganaStudioExportAudio) {
+            try {
+              video._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
+                state.muted ? 0 : 1, video._ganaStudioExportAudio.audioContext.currentTime
+              );
+            } catch (_) {}
+          } else {
+            video.muted = state.muted;
+          }
         }
         if (activeExportVideoFrameCallbackId !== null && typeof video?.cancelVideoFrameCallback === 'function') {
           try { video.cancelVideoFrameCallback(activeExportVideoFrameCallbackId); } catch (_) {}
@@ -3646,6 +3655,45 @@
         const ctx = canvas.getContext('2d');
 
         const stream = canvas.captureStream(30);
+        let exportAudioTrack = null;
+        let exportAudioWarning = null;
+        if (vid.src) {
+          try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) throw new Error('Web Audio is unavailable in this browser.');
+            if (!vid._ganaStudioExportAudio) {
+              const audioContext = new AudioContextClass();
+              const sourceNode = audioContext.createMediaElementSource(vid);
+              const destinationNode = audioContext.createMediaStreamDestination();
+              const monitorGain = audioContext.createGain();
+              sourceNode.connect(destinationNode);
+              sourceNode.connect(monitorGain);
+              monitorGain.connect(audioContext.destination);
+              vid._ganaStudioExportAudio = { audioContext, sourceNode, destinationNode, monitorGain };
+            }
+            const audioRoute = vid._ganaStudioExportAudio;
+            if (audioRoute.audioContext.state === 'suspended') await audioRoute.audioContext.resume();
+            audioRoute.monitorGain.gain.setValueAtTime(state.muted ? 0 : 1, audioRoute.audioContext.currentTime);
+            const sourceTrack = audioRoute.destinationNode.stream.getAudioTracks()[0];
+            if (sourceTrack) {
+              exportAudioTrack = sourceTrack.clone();
+              stream.addTrack(exportAudioTrack);
+            }
+            // The Web Audio monitor gain controls preview sound; the recording
+            // destination remains unmuted even when the editor preview is muted.
+            vid.muted = false;
+          } catch (audioError) {
+            exportAudioWarning = audioError?.message || 'Audio could not be routed to the export.';
+            try { stream.getTracks().forEach(track => track.stop()); } catch (_) {}
+            if (exportStartButton) exportStartButton.disabled = false;
+            if (cancelButton) cancelButton.classList.add('hidden');
+            progressWrap.classList.add('hidden');
+            activeExportRecorder = null;
+            vid.muted = state.muted;
+            showToast('Export cancelled: ' + exportAudioWarning);
+            return;
+          }
+        }
         const recorder = new MediaRecorder(stream, {
           mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm',
           videoBitsPerSecond: qualityPreset.bitrate
@@ -3829,6 +3877,14 @@
         }
         activeExportRecorder = null;
         if (activeExportCancelRequested) {
+          if (vid._ganaStudioExportAudio) {
+            try {
+              vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
+                state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime
+              );
+            } catch (_) {}
+          }
+          if (vid) vid.muted = false;
           activeExportCancelRequested = false;
           if (exportStartButton) exportStartButton.disabled = false;
           if (cancelButton) cancelButton.classList.add('hidden');
@@ -3841,6 +3897,10 @@
           return;
         }
         if (renderError) {
+          if (vid) vid.muted = false;
+          if (vid?._ganaStudioExportAudio) {
+            try { vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime); } catch (_) {}
+          }
           if (exportStartButton) exportStartButton.disabled = false;
           if (cancelButton) cancelButton.classList.add('hidden');
           if (vid) vid.muted = state.muted;
@@ -3850,11 +3910,25 @@
           return;
         }
         if (exportStartButton) exportStartButton.disabled = false;
+        if (vid) vid.muted = false;
+        if (vid?._ganaStudioExportAudio) {
+          try { vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime); } catch (_) {}
+        }
         proj.exported = true;
         proj.updated = nowStamp();
         saveStorage();
         vid.muted = state.muted;
         try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
+        if (exportAudioTrack && exportAudioTrack.readyState !== 'ended') {
+          try { exportAudioTrack.stop(); } catch (_) {}
+        }
+        if (vid._ganaStudioExportAudio) {
+          try {
+            vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
+              state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime
+            );
+          } catch (_) {}
+        }
         progressWrap.classList.add('hidden');
         if (cancelButton) cancelButton.classList.add('hidden');
         setFlexVisibility('modalExport', false);
@@ -4019,7 +4093,17 @@
       document.getElementById('btnMaskToggleStage').addEventListener('click', () => { state.maskOn = !state.maskOn; renderStageCaptions(false); });
       document.getElementById('btnToggleMute').addEventListener('click', () => {
         state.muted = !state.muted;
-        document.getElementById('stageVideo').muted = state.muted;
+        const stageVideo = document.getElementById('stageVideo');
+        if (stageVideo?._ganaStudioExportAudio) {
+          try {
+            stageVideo._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
+              state.muted ? 0 : 1, stageVideo._ganaStudioExportAudio.audioContext.currentTime
+            );
+            stageVideo.muted = false;
+          } catch (_) { stageVideo.muted = state.muted; }
+        } else {
+          stageVideo.muted = state.muted;
+        }
         document.getElementById('btnToggleMute').textContent = state.muted ? '🔇' : '🔊';
       });
       document.getElementById('btnFullscreen').addEventListener('click', () => {
