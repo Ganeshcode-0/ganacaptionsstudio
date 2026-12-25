@@ -16,11 +16,10 @@
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
   <script src="js/render-spec.js"></script>
-  <script src="js/exact-template-engine.js"></script>
+  <script src="js/five-templates.js"></script>
   <script src="js/caption-accuracy.js"></script>
   <script src="js/masking.js"></script>
   <script src="js/webcodecs-export.js"></script>
-  <script src="js/pro-templates.js"></script>
   <script src="js/creator-assets.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -709,24 +708,12 @@
             </div>
           </div>
 
-          <!-- TAB 2: VISUAL TEMPLATE GALLERY GRID -->
+          <!-- Five reviewed caption systems; no custom or legacy template registries. -->
           <div id="tabTemplates" class="hidden space-y-2.5">
-            <div class="flex items-center gap-1.5">
-              <input id="templateSearchInput" type="search" placeholder="Search 60+ templates (e.g. Real Estate, Aura, Tokyo)..." class="flex-1 bg-[#0B0E16] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#00E5B8]" />
-              <button id="btnApplyTemplateAll" type="button" title="Apply active template style to every caption" class="px-2.5 py-1.5 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/35 text-[11px] font-bold shrink-0 hover:bg-[#FF9F1C]/25">Apply All</button>
-              <button id="btnSaveCustomTemplate" type="button" class="px-2.5 py-1.5 rounded-lg bg-[#00E5B8]/15 text-[#00E5B8] border border-[#00E5B8]/30 text-[11px] font-bold shrink-0">+ Save</button>
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[11px] text-slate-400">Five caption systems. Applying a style never changes word or caption timing.</div>
+              <button id="btnApplyTemplateAll" type="button" title="Apply the selected caption style to every caption" class="px-2.5 py-1.5 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/35 text-[11px] font-bold shrink-0 hover:bg-[#FF9F1C]/25">Apply to all</button>
             </div>
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] font-semibold">
-              <button type="button" data-tcat="all" class="tcat-btn px-2.5 py-1 rounded-full bg-[#FF9F1C] text-[#07090F] whitespace-nowrap">All Templates</button>
-              <button type="button" data-tcat="pro" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Pro Creator</button>
-              <button type="button" data-tcat="creators" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Creators</button>
-              <button type="button" data-tcat="glow" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Glow</button>
-              <button type="button" data-tcat="minimal" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Minimal</button>
-              <button type="button" data-tcat="editorial" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Editorial</button>
-              <button type="button" data-tcat="exact" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">16 Exact Clip</button>
-              <button type="button" data-tcat="custom" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">My Custom</button>
-            </div>
-
             <div id="templateCardGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
           </div>
 
@@ -880,21 +867,6 @@
   </div>
 
   <!-- ==================== MODALS ==================== -->
-  <!-- Save Custom Template Modal -->
-  <div id="modalSaveTemplate" style="z-index:9000" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-[#141824] border border-white/15 p-5 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">Save Custom Template</h3>
-        <button id="closeSaveTplModal" type="button" class="text-slate-400 hover:text-white text-lg">✕</button>
-      </div>
-      <div class="space-y-2">
-        <label class="text-xs text-slate-400">Template Name</label>
-        <input id="customTplNameInput" type="text" placeholder="e.g. Telugu Hook Bold" class="w-full rounded-xl bg-[#0B0E16] border border-white/15 px-3 py-2 text-sm text-white outline-none focus:border-[#00E5B8]" />
-      </div>
-      <button id="btnConfirmSaveTpl" type="button" class="w-full py-2.5 rounded-xl bg-[#00E5B8] text-[#07090F] font-bold text-sm hover:brightness-110 transition">Save to My Custom</button>
-    </div>
-  </div>
-
   <!-- Export Modal (SRT + JSON + Real Burned-In Video Render) -->
   <div id="modalExport" style="z-index:9000" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-[#141824] border border-white/15 p-5 space-y-4 shadow-2xl">
