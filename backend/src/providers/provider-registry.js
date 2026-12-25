@@ -25,6 +25,12 @@ function normalizeProviderNames(values, fallback) {
   return Array.from(new Set(source.map(value => String(value || '').trim().toLowerCase()).filter(Boolean)));
 }
 
+// The main caption workflow requires individual word boundaries. Gnani's
+// published REST response is transcript-only, so keep it explicit-only.
+const CAPTION_WORD_TIMING_PROVIDERS = new Set([
+  'groq', 'deepgram', 'cartesia', 'chariot', 'gemini35', 'sarvam', 'indic_whisperx', 'elevenlabs'
+]);
+
 function createProviderRegistry(options = {}) {
   const providerKeys = options.providers || {};
   const shared = {
@@ -119,12 +125,13 @@ function createProviderRegistry(options = {}) {
       }
 
       const priority = freePriority.filter(name => freeAllowlist.has(name) && registry.has(name));
-      const configured = priority
+      const captionPriority = priority.filter(name => CAPTION_WORD_TIMING_PROVIDERS.has(name));
+      const configured = captionPriority
         .map(name => registry.get(name))
         .filter(provider => provider.isConfigured() && providerSupportsLanguage(provider, language));
       const candidates = configured.length
         ? configured
-        : priority.map(name => registry.get(name)).filter(provider => providerSupportsLanguage(provider, language));
+        : captionPriority.map(name => registry.get(name)).filter(provider => providerSupportsLanguage(provider, language));
       const primary = candidates[0] || get('groq');
       const fallbacks = candidates.slice(1);
       return { primary, fallback: fallbacks[0] || null, fallbacks };
@@ -194,4 +201,9 @@ function createProviderRegistry(options = {}) {
   };
 }
 
-module.exports = { createProviderRegistry, DEFAULT_FREE_ASR_ALLOWLIST, DEFAULT_FREE_ASR_PRIORITY };
+module.exports = {
+  createProviderRegistry,
+  DEFAULT_FREE_ASR_ALLOWLIST,
+  DEFAULT_FREE_ASR_PRIORITY,
+  CAPTION_WORD_TIMING_PROVIDERS
+};
