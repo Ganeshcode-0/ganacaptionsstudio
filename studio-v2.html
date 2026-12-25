@@ -2109,6 +2109,20 @@
         }
       }
 
+      function setCaptionIntervalSeconds(caption, startSeconds, endSeconds) {
+        const startMs = Math.max(0, Math.round(Number(startSeconds) * 1000));
+        const endMs = Math.round(Number(endSeconds) * 1000);
+        if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return false;
+        const result = window.GanaRenderSpec?.setCueTimingMs?.(caption, startMs, endMs);
+        if (!result && caption) {
+          caption.startMs = startMs;
+          caption.endMs = endMs;
+          caption.start = startMs / 1000;
+          caption.end = endMs / 1000;
+        }
+        return true;
+      }
+
       function renderTimeline() {
         const proj = getActiveProject();
         if (!proj) return;
@@ -2168,14 +2182,15 @@
               if (Math.abs(dx) > 2) moved = true;
               const dt = dx / state.pxPerSec;
               if (trimSide === 'left') {
-                c.start = Math.max(0, Math.min(origEnd - 0.15, +(origStart + dt).toFixed(2)));
+                const nextStart = Math.max(0, Math.min(origEnd - 0.15, +(origStart + dt).toFixed(3)));
+                setCaptionIntervalSeconds(c, nextStart, origEnd);
               } else if (trimSide === 'right') {
-                c.end = Math.max(origStart + 0.15, +(origEnd + dt).toFixed(2));
+                const nextEnd = Math.max(origStart + 0.15, +(origEnd + dt).toFixed(3));
+                setCaptionIntervalSeconds(c, origStart, nextEnd);
               } else {
                 const dur = origEnd - origStart;
-                const ns = Math.max(0, +(origStart + dt).toFixed(2));
-                c.start = ns;
-                c.end = +(ns + dur).toFixed(2);
+                const nextStart = Math.max(0, +(origStart + dt).toFixed(3));
+                setCaptionIntervalSeconds(c, nextStart, +(nextStart + dur).toFixed(3));
               }
               renderTimeline();
               renderStageCaptions(false);
@@ -2223,8 +2238,7 @@
                   const dx = ev.clientX - startX;
                   if (Math.abs(dx) > 2) moved = true;
                   const nextStart = Math.max(0, +(originalStart + dx / state.pxPerSec).toFixed(3));
-                  c.start = nextStart;
-                  c.end = +(nextStart + (originalEnd - originalStart)).toFixed(3);
+                  setCaptionIntervalSeconds(c, nextStart, +(nextStart + (originalEnd - originalStart)).toFixed(3));
                   renderTimeline();
                   renderStageCaptions(false);
                 };
@@ -2456,8 +2470,16 @@
             const index = captions.findIndex(item => item.id === button.getAttribute('data-merge-next'));
             if (index >= 0 && index < captions.length - 1) {
               pushUndo();
-              captions[index].text = (captions[index].text + ' ' + captions[index + 1].text).trim();
-              captions[index].end = captions[index + 1].end;
+              const firstCue = captions[index];
+              const nextCue = captions[index + 1];
+              firstCue.text = (firstCue.text + ' ' + nextCue.text).trim();
+              firstCue.words = [
+                ...(Array.isArray(firstCue.words) ? firstCue.words : []),
+                ...(Array.isArray(nextCue.words) ? nextCue.words : [])
+              ];
+              if (window.GanaRenderSpec?.hasCueTiming?.(firstCue) && window.GanaRenderSpec?.hasCueTiming?.(nextCue)) {
+                setCaptionIntervalSeconds(firstCue, firstCue.start, nextCue.end);
+              }
               captions.splice(index + 1, 1);
               selectCaption(captions[index].id, true);
               showToast('Merged with next caption');
@@ -2473,16 +2495,21 @@
             pushUndo();
             const previous = captions[index];
             const next = captions[index + 1];
-            const start = +Number(previous.end).toFixed(2);
-            let end = +(start + 1.0).toFixed(2);
-            if (next) {
-              const gap = +(next.start - start).toFixed(2);
-              if (gap >= 0.35) end = +Math.min(next.start, start + 1.0).toFixed(2);
+            const previousHasTiming = window.GanaRenderSpec?.hasCueTiming?.(previous);
+            const start = previousHasTiming ? Number(previous.end) : Number(state.currentTime) || 0;
+            let end = +(start + 1.0).toFixed(3);
+            if (next && window.GanaRenderSpec?.hasCueTiming?.(next)) {
+              const gap = +(next.start - start).toFixed(3);
+              if (gap >= 0.35) end = +Math.min(next.start, start + 1.0).toFixed(3);
               else {
-                const shift = +(1.0 - Math.max(0, gap)).toFixed(2);
+                const shift = +(1.0 - Math.max(0, gap)).toFixed(3);
                 for (let cursor = index + 1; cursor < captions.length; cursor++) {
-                  captions[cursor].start = +(captions[cursor].start + shift).toFixed(2);
-                  captions[cursor].end = +(captions[cursor].end + shift).toFixed(2);
+                  if (!window.GanaRenderSpec?.hasCueTiming?.(captions[cursor])) continue;
+                  setCaptionIntervalSeconds(
+                    captions[cursor],
+                    +(captions[cursor].start + shift).toFixed(3),
+                    +(captions[cursor].end + shift).toFixed(3)
+                  );
                 }
               }
             }
@@ -2490,6 +2517,8 @@
               id: 'c_' + Date.now(),
               start,
               end,
+              startMs: Math.round(start * 1000),
+              endMs: Math.round(end * 1000),
               text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'New caption'
             });
             delete newCue.words;
@@ -3088,9 +3117,23 @@
           pushUndo();
           const copy = JSON.parse(JSON.stringify(list[idx]));
           copy.id = 'c_' + Date.now();
-          const dur = +(copy.end - copy.start).toFixed(2);
-          copy.start = copy.end;
-          copy.end = +(copy.start + dur).toFixed(2);
+          if (!window.GanaRenderSpec?.hasCueTiming?.(copy)) {
+            showToast('This cue has no timing to duplicate yet. Assign its word timings first.');
+            return;
+          }
+          const dur = +(copy.end - copy.start).toFixed(3);
+          const originalStart = copy.start;
+          const originalEnd = copy.end;
+          const shiftMs = Math.round((originalEnd - originalStart) * 1000);
+          setCaptionIntervalSeconds(copy, originalEnd, originalEnd + dur);
+          if (Array.isArray(copy.words)) {
+            copy.words = copy.words.map(word => {
+              if (!Number.isInteger(word.startMs) || !Number.isInteger(word.endMs)) return word;
+              const startMs = word.startMs + shiftMs;
+              const endMs = word.endMs + shiftMs;
+              return { ...word, startMs, endMs, start: startMs / 1000, end: endMs / 1000 };
+            });
+          }
           list.splice(idx + 1, 0, copy);
           selectCaption(copy.id, true);
           showToast('Caption duplicated');
@@ -3102,18 +3145,40 @@
         const idx = list.findIndex(x => x.id === state.selectedId);
         if (idx < 0) { showToast('Select a caption to split'); return; }
         const c = list[idx];
-        const mid = +((c.start + c.end) / 2).toFixed(2);
+        if (!window.GanaRenderSpec?.hasCueTiming?.(c)) {
+          showToast('This caption has no cue timing to split.');
+          return;
+        }
+        const mid = +((c.start + c.end) / 2).toFixed(3);
         if (mid - c.start < 0.15) { showToast('Caption too short to split'); return; }
         pushUndo();
-        const words = c.text.trim().split(/\s+/);
-        const half = Math.max(1, Math.ceil(words.length / 2));
         const right = JSON.parse(JSON.stringify(c));
         right.id = 'c_' + Date.now();
-        right.start = mid;
-        c.end = mid;
-        if (words.length > 1) {
-          c.text = words.slice(0, half).join(' ');
-          right.text = words.slice(half).join(' ');
+        if (Array.isArray(c.words) && c.words.length) {
+          const allWordsTimed = c.words.every(word => window.GanaRenderSpec?.hasWordTiming?.(word));
+          if (!allWordsTimed) {
+            showToast('Assign timings to every word before splitting this caption.');
+            return;
+          }
+          const half = Math.max(1, Math.ceil(c.words.length / 2));
+          const leftWords = c.words.slice(0, half);
+          const rightWords = c.words.slice(half);
+          if (!rightWords.length) { showToast('Add more words before splitting this caption.'); return; }
+          c.words = leftWords;
+          right.words = rightWords;
+          c.text = leftWords.map(word => word.text || word.word).join(' ');
+          right.text = rightWords.map(word => word.text || word.word).join(' ');
+          setCaptionIntervalSeconds(c, leftWords[0].startMs / 1000, leftWords[leftWords.length - 1].endMs / 1000);
+          setCaptionIntervalSeconds(right, rightWords[0].startMs / 1000, rightWords[rightWords.length - 1].endMs / 1000);
+        } else {
+          const words = c.text.trim().split(/\s+/);
+          const half = Math.max(1, Math.ceil(words.length / 2));
+          setCaptionIntervalSeconds(c, c.start, mid);
+          setCaptionIntervalSeconds(right, mid, c.end);
+          if (words.length > 1) {
+            c.text = words.slice(0, half).join(' ');
+            right.text = words.slice(half).join(' ');
+          }
         }
         list.splice(idx + 1, 0, right);
         selectCaption(right.id, true);
@@ -3142,6 +3207,8 @@
           id: 'c_' + Date.now(),
           start: startT,
           end: Math.max(startT + 0.3, endT),
+          startMs: Math.round(startT * 1000),
+          endMs: Math.round(Math.max(startT + 0.3, endT) * 1000),
           text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'NEW TEXT',
           fontFamily: state.lang === 'te' ? "'Noto Sans Telugu', sans-serif" : "'Montserrat', sans-serif",
           tplId: 'ac_rose_love',
