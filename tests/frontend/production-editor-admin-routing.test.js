@@ -11,7 +11,6 @@ test('Studio hidden utility always wins over flex display utility', () => {
   assert.match(studioHtml, /\.hidden\s*\{\s*display:\s*none\s*!important;\s*\}/);
   assert.match(studioHtml, /id="editorView"[^>]*class="hidden[^"]*flex-col/);
   assert.match(studioHtml, /id="modalExport"[^>]*class="hidden[^"]*flex/);
-  assert.match(studioHtml, /id="modalSaveTemplate"[^>]*class="hidden[^"]*flex/);
 });
 
 test('Home and editor views use a single visibility helper for show/hide transitions', () => {
@@ -22,13 +21,12 @@ test('Home and editor views use a single visibility helper for show/hide transit
   assert.match(studioHtml, /setFlexVisibility\('editorView', true\)/);
 });
 
-test('Export and Save Template dialogs start hidden, open, and close by button, backdrop, and Escape', () => {
+test('Export dialog opens and closes cleanly; retired custom-template modal has no dangling wiring', () => {
   assert.match(studioHtml, /setFlexVisibility\('modalExport', true\)/);
   assert.match(studioHtml, /setFlexVisibility\('modalExport', false\)/);
-  assert.match(studioHtml, /setFlexVisibility\('modalSaveTemplate', true\)/);
-  assert.match(studioHtml, /setFlexVisibility\('modalSaveTemplate', false\)/);
   assert.match(studioHtml, /if \(e\.key === 'Escape'\)/);
   assert.match(studioHtml, /e\.target === e\.currentTarget/);
+  assert.doesNotMatch(studioHtml, /modalSaveTemplate|btnSaveCustomTemplate/);
 });
 
 test('Cloudflare Pages Admin route uses built-in pretty URLs without a conflicting rewrite', () => {
