@@ -3736,7 +3736,7 @@
                   end: valid ? endMs / 1000 : null,
                   timing_source: timingSource,
                   emphasis: Boolean(word.emphasis || word.isKeyword || word.keyword),
-                  confidence: Number.isFinite(Number(word.confidence)) ? Number(word.confidence) : null
+                  confidence: word.confidence !== null && word.confidence !== undefined && word.confidence !== '' && Number.isFinite(Number(word.confidence)) ? Number(word.confidence) : null
                 };
               })
             : tokens.map((token, index) => ({
@@ -3752,7 +3752,7 @@
           );
           const segmentStart = segment.startMs !== null && segment.startMs !== undefined && segment.startMs !== ''
             ? Math.round(Number(segment.startMs))
-            : (segment.start !== null && segment.start !== undefined && segment.start !== '' ? Math.round(Number(segment.start) * 1000) : 0);
+            : (segment.start !== null && segment.start !== undefined && segment.start !== '' ? Math.round(Number(segment.start) * 1000) : null);
           const segmentEnd = segment.endMs !== null && segment.endMs !== undefined && segment.endMs !== ''
             ? Math.round(Number(segment.endMs))
             : (segment.end !== null && segment.end !== undefined && segment.end !== '' ? Math.round(Number(segment.end) * 1000) : null);
