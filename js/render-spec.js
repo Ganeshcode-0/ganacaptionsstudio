@@ -159,7 +159,9 @@
       cueExitProgress,
       isEntering: cueActive && elapsedMs >= 0 && elapsedMs < entryMs,
       isExiting: cueActive && remainingMs >= 0 && remainingMs < exitMs,
-      maskLayer: (cue && (cue.maskLayer || (cue.behindPerson ? 'behind' : 'front'))) || animation.defaultMaskLayer || 'front',
+      maskLayer: cue?.maskLayer || (cue?.behindPerson === true ? 'behind' : (cue?.behindPerson === false
+        ? 'front'
+        : (animation.defaultMaskLayer || templateSpec?.defaultMaskLayer || templateSpec?.spec?.defaultMaskLayer || 'front'))),
       safeZone,
       metrics: metrics || null
     };
