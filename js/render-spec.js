@@ -167,6 +167,46 @@
     };
   }
 
+  let templateSpecMap = new Map();
+  let templateSpecsLoadPromise = null;
+
+  async function loadTemplateSpecs(url = 'assets/templates/premium_templates.json', fetchImpl = root.fetch) {
+    if (templateSpecsLoadPromise) return templateSpecsLoadPromise;
+    if (typeof fetchImpl !== 'function') return [];
+    templateSpecsLoadPromise = (async () => {
+      try {
+        const response = await fetchImpl(url, { cache: 'force-cache' });
+        if (!response || !response.ok) throw new Error('Template specification catalogue could not be loaded.');
+        const document = await response.json();
+        if (!document || !Array.isArray(document.templates)) throw new Error('Template specification catalogue has an invalid schema.');
+        const next = new Map();
+        document.templates.forEach(spec => {
+          if (!spec || typeof spec.id !== 'string' || !spec.spec || typeof spec.spec !== 'object') return;
+          next.set(spec.id, Object.freeze(spec));
+        });
+        templateSpecMap = next;
+        return Array.from(templateSpecMap.values());
+      } catch (error) {
+        templateSpecsLoadPromise = null;
+        throw error;
+      }
+    })();
+    return templateSpecsLoadPromise;
+  }
+
+  function getTemplateSpec(id) {
+    return templateSpecMap.get(String(id || '')) || null;
+  }
+
+  function setTemplateSpecs(specs) {
+    const next = new Map();
+    (Array.isArray(specs) ? specs : []).forEach(spec => {
+      if (spec && typeof spec.id === 'string' && spec.spec && typeof spec.spec === 'object') next.set(spec.id, Object.freeze(spec));
+    });
+    templateSpecMap = next;
+    return Array.from(templateSpecMap.values());
+  }
+
   function frameIndexToMs(frameIndex, fps) {
     const rate = Math.max(1, Number(fps) || 30);
     return Math.round((Math.max(0, Number(frameIndex) || 0) / rate) * 1000);
@@ -185,7 +225,10 @@
     springPopScale,
     evaluateTemplateFrame,
     evaluateProjectFrame,
-    frameIndexToMs
+    frameIndexToMs,
+    loadTemplateSpecs,
+    getTemplateSpec,
+    setTemplateSpecs
   };
   root.GanaRenderSpec = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
