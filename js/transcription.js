@@ -204,11 +204,11 @@ class TranscriptionService {
             text: wText,
             textTenglish: wTeng,
             textEnglish: wEng,
-            start: Number(Number(w.start !== undefined ? w.start : segStart).toFixed(2)),
-            end: Number(Number(w.end !== undefined ? w.end : segEnd).toFixed(2)),
+            start: Number(w.start),
+            end: Number(w.end),
             timingSource: w.timing_source || w.timingSource || seg.timing_source || 'unknown'
           };
-        }),
+        }).filter(w => w.text && Number.isFinite(w.start) && Number.isFinite(w.end) && w.end >= w.start),
         x: 50,
         y: 80,
         ...defaultStyle
