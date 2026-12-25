@@ -3845,6 +3845,10 @@
             throw new Error(apiMessage || json?.message || `Transcription failed (HTTP ${resp.status}).`);
           }
           if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+          if (captionProgressTimer) {
+            clearInterval(captionProgressTimer);
+            captionProgressTimer = null;
+          }
           setAutoCaptionProgress(94, 'Aligning word timestamps…');
           const payload = json.data || json;
           const segments = Array.isArray(payload.segments) ? payload.segments : [];
