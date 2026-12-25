@@ -4899,9 +4899,21 @@
         a.href = url; a.download = filename; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
+      function getExportableTimedCaptions(project) {
+        const captions = Array.isArray(project?.captions) ? project.captions : [];
+        const timed = captions.filter(cue => window.GanaRenderSpec?.hasCueTiming?.(cue) ??
+          (cue?.start != null && cue?.end != null && Number.isFinite(Number(cue.start)) &&
+            Number.isFinite(Number(cue.end)) && Number(cue.end) > Number(cue.start)));
+        return { timed, skipped: captions.length - timed.length };
+      }
+      function timedExportNotice(label, skipped) {
+        showToast(label + (skipped ? ' · omitted ' + skipped + ' cue(s) without timing' : ''));
+      }
       document.getElementById('btnExportSRT').addEventListener('click', () => {
         const p = getActiveProject();
         if (!p || !p.captions.length) { showToast('No captions to export'); return; }
+        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
+        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
         const toSrtTime = (s) => {
           const hrs = String(Math.floor(s / 3600)).padStart(2, '0');
           const mins = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
@@ -4909,10 +4921,10 @@
           const ms = String(Math.round((s % 1) * 1000)).padStart(3, '0');
           return `${hrs}:${mins}:${secs},${ms}`;
         };
-        const srt = p.captions.map((c, i) => `${i + 1}\n${toSrtTime(c.start)} --> ${toSrtTime(c.end)}\n${c.text}\n`).join('\n');
+        const srt = timedCaptions.map((c, i) => `${i + 1}\n${toSrtTime(c.start)} --> ${toSrtTime(c.end)}\n${c.text}\n`).join('\n');
         downloadText(`${p.name}.srt`, srt, 'text/plain');
         p.exported = true; saveStorage();
-        showToast('Downloaded .SRT');
+        timedExportNotice('Downloaded .SRT', skipped);
       });
       document.getElementById('btnExportJSON').addEventListener('click', () => {
         const p = getActiveProject();
@@ -4955,11 +4967,13 @@
       document.getElementById('btnExportPremiereXml').addEventListener('click', () => {
         const p = getActiveProject();
         if (!p || !p.captions.length) { showToast('No captions to export'); return; }
+        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
+        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
         const [w, h] = getExportDims();
         const fps = 30;
         const durFrames = Math.max(fps, Math.round(state.duration * fps));
         const escXml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        const items = p.captions.map((c, idx) => {
+        const items = timedCaptions.map((c, idx) => {
           const sf = Math.round(c.start * fps);
           const ef = Math.max(sf + 1, Math.round(c.end * fps));
           const fontName = (c.fontFamily || 'Montserrat').replace(/['"]/g, '').split(',')[0].trim();
@@ -4996,12 +5010,14 @@ ${items}
   </sequence>
 </xmeml>`;
         downloadText(`${p.name}-premiere.xml`, xml, 'application/xml');
-        showToast('Downloaded Premiere / Resolve .XML');
+        timedExportNotice('Downloaded Premiere / Resolve .XML', skipped);
       });
 
       document.getElementById('btnExportAeJsx').addEventListener('click', () => {
         const p = getActiveProject();
         if (!p || !p.captions.length) { showToast('No captions to export'); return; }
+        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
+        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
         const [w, h] = getExportDims();
         const fps = 30;
         const hexToRgb01 = (hex) => {
@@ -5009,7 +5025,7 @@ ${items}
           const n = parseInt(clean.length === 3 ? clean.split('').map(x => x + x).join('') : clean, 16) || 0xFFFFFF;
           return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map(v => +v.toFixed(3));
         };
-        const lines = p.captions.map((c) => {
+        const lines = timedCaptions.map((c) => {
           const txt = JSON.stringify(c.uppercase ? c.text.toUpperCase() : c.text);
           const fontName = JSON.stringify((c.fontFamily || 'Montserrat').replace(/['"]/g, '').split(',')[0].trim());
           const size = Math.round((c.fontSize || 34) * (h / 390));
@@ -5042,12 +5058,14 @@ var comp = app.project.items.addComp(${JSON.stringify(p.name + ' Captions')}, ${
 ${lines}
 app.endUndoGroup();`;
         downloadText(`${p.name}-after-effects.jsx`, jsx, 'text/javascript');
-        showToast('Downloaded Styled After Effects .JSX');
+        timedExportNotice('Downloaded Styled After Effects .JSX', skipped);
       });
 
       document.getElementById('btnExportAss').addEventListener('click', () => {
         const p = getActiveProject();
         if (!p || !p.captions.length) { showToast('No captions to export'); return; }
+        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
+        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
         const [w, h] = getExportDims();
         const toAssTime = (s) => {
           const hrs = Math.floor(s / 3600);
@@ -5060,7 +5078,7 @@ app.endUndoGroup();`;
           const clean = (hex || '#FFFFFF').replace('#', '').padStart(6, 'F');
           return `&H00${clean.slice(4, 6)}${clean.slice(2, 4)}${clean.slice(0, 2)}`.toUpperCase();
         };
-        const dialogues = p.captions.map(c => {
+        const dialogues = timedCaptions.map(c => {
           const px = Math.round(((c.x || 50) / 100) * w);
           const py = Math.round((c.y / 100) * h);
           const fs = Math.round((c.fontSize || 34) * (h / 390));
@@ -5070,7 +5088,7 @@ app.endUndoGroup();`;
         }).join('\n');
         const ass = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${w}\nPlayResY: ${h}\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: GanaDefault,Montserrat,72,&H00FFFFFF,&H00000000,&H80000000,-1,0,1,3,2,5,20,20,20,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${dialogues}\n`;
         downloadText(`${p.name}-styled.ass`, ass, 'text/plain');
-        showToast('Downloaded Styled .ASS');
+        timedExportNotice('Downloaded Styled .ASS', skipped);
       });
 
       // Keyboard shortcuts (Space play/pause)
