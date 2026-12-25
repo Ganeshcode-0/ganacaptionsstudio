@@ -94,9 +94,10 @@
     return previous[right.length];
   }
 
-  function tokenSimilarity(a, b) {
-    const left = normalizeToken(a);
-    const right = normalizeToken(b);
+  function tokenSimilarity(a, b, normalizer) {
+    const prepare = value => normalizeToken(typeof normalizer === 'function' ? normalizer(value) : value);
+    const left = prepare(a);
+    const right = prepare(b);
     if (!left || !right) return 0;
     if (left === right) return 1;
     return Math.max(0, 1 - editDistance(left, right) / Math.max(left.length, right.length));
@@ -105,6 +106,7 @@
   function alignScriptToTimedWords(script, sourceWords, options) {
     const config = options || {};
     const threshold = Math.max(0.5, Math.min(1, finite(config.matchThreshold) ?? 0.72));
+    const normalizer = typeof config.tokenNormalizer === 'function' ? config.tokenNormalizer : null;
     const scriptTokens = String(script == null ? '' : script)
       .split(/\s+/u)
       .map(text => text.trim())
@@ -129,7 +131,7 @@
     for (let i = 1; i <= speechCount; i += 1) {
       for (let j = 1; j <= scriptCount; j += 1) {
         const speechWord = asrWords[i - 1];
-        const similarity = tokenSimilarity(speechWord.text, scriptTokens[j - 1]);
+        const similarity = tokenSimilarity(speechWord.text, scriptTokens[j - 1], normalizer);
         const canMatch = speechWord.hasMeasuredTiming && similarity >= threshold;
         const substitute = canMatch ? (1 - similarity) * 0.68 : 2.15;
         const choices = [
@@ -160,7 +162,7 @@
           startMs: word.startMs,
           endMs: word.endMs,
           timing_source: word.timing_source,
-          similarity: tokenSimilarity(word.text, scriptText)
+          similarity: tokenSimilarity(word.text, scriptText, normalizer)
         });
         i -= 1;
         j -= 1;
