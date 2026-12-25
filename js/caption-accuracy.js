@@ -89,7 +89,7 @@
     for (let i = 1; i < rows; i++) {
       for (let j = 1; j < cols; j++) {
         const similarity = tokenSimilarity(reference[i - 1], source[j - 1].text);
-        const pairScore = similarity >= threshold ? 1 + similarity : -0.9;
+        const pairScore = similarity >= threshold ? 1 + similarity : -1.5;
         const candidates = [
           { value: score[i - 1][j - 1] + pairScore, direction: 3 },
           { value: score[i - 1][j] - gapPenalty, direction: 1 },
