@@ -93,6 +93,8 @@ test('Studio V2 burned-in export adds source audio to the recorded stream', () =
   assert.match(html, /createMediaElementSource\(vid\)/);
   assert.match(html, /createMediaStreamDestination\(\)/);
   assert.match(html, /sourceNode\.connect\(destinationNode\)/);
+  assert.match(html, /connected: false/);
+  assert.ok(html.indexOf('vid._ganaStudioExportAudio = {') < html.indexOf('if (!audioRoute.connected)'));
   assert.match(html, /monitorGain\.gain\.setValueAtTime\(state\.muted \? 0 : 1/);
   assert.match(html, /exportAudioTrack = sourceTrack\.clone\(\)/);
   assert.match(html, /stream\.addTrack\(exportAudioTrack\)/);
