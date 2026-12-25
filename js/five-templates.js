@@ -14,7 +14,8 @@
     'strokeColor', 'shadowOpacity', 'shadowBlur', 'shadowDist', 'shadowColor',
     'glowIntensity', 'glowRange', 'glowColor', 'bgOpacity', 'bgColor',
     'bgRadius', 'animIn', 'animOut', 'animLoop', 'animDur', 'x', 'y',
-    'behindPerson', 'activeWordBackground', 'activeWordTextColor'
+    'behindPerson', 'activeWordBackground', 'activeWordTextColor',
+    'letterSpacing', 'lineHeight', 'textAlign'
   ]);
 
   const TEMPLATES = Object.freeze([
@@ -28,8 +29,8 @@
       style: Object.freeze({
         templateId: 'gana_clean',
         fontFamily: "'Inter', 'Noto Sans Telugu', sans-serif",
-        fontSize: 34,
-        fontWeight: 800,
+        fontSize: 32,
+        fontWeight: 700,
         italic: false,
         uppercase: false,
         color: '#FFFFFF',
@@ -48,11 +49,14 @@
         bgOpacity: 0,
         bgColor: '#07090F',
         bgRadius: 8,
+        letterSpacing: 0,
+        lineHeight: 1.24,
+        textAlign: 'center',
         animIn: 'none',
         animOut: 'none',
         animDur: 0.12,
         x: 50,
-        y: 76,
+        y: 78,
         behindPerson: false
       }),
       spec: Object.freeze({
@@ -75,22 +79,25 @@
         fontSize: 38,
         fontWeight: 900,
         italic: false,
-        uppercase: false,
+        uppercase: true,
         color: '#FFFFFF',
         gradient: false,
-        highlightColor: '#FF9F1C',
+        highlightColor: '#F97316',
         highlightStyle: 'background',
-        activeWordBackground: '#FF9F1C',
-        activeWordTextColor: '#090A0E',
-        strokeWidth: 1.25,
+        activeWordBackground: '#F97316',
+        activeWordTextColor: '#FFFFFF',
+        strokeWidth: 2,
         strokeColor: '#07090F',
-        shadowOpacity: 88,
-        shadowBlur: 12,
+        shadowOpacity: 90,
+        shadowBlur: 14,
         shadowDist: 4,
         shadowColor: '#000000',
         glowIntensity: 0,
         bgOpacity: 0,
-        bgRadius: 9,
+        bgRadius: 10,
+        letterSpacing: 0.02,
+        lineHeight: 1.15,
+        textAlign: 'center',
         animIn: 'none',
         animOut: 'none',
         animDur: 0.12,
@@ -102,7 +109,7 @@
         animation: { type: 'spring_pop_highlight', entryMs: 100, exitMs: 80 },
         safeZone: { left: 6, right: 6, top: 12, bottom: 18 },
         layout: { maxLines: 2, maxWidthPct: 88, stableBlock: true },
-        words: { highlight: 'single', scale: 1.08, preserveOrder: true }
+        words: { highlight: 'single', scale: 1.12, preserveOrder: true }
       })
     },
     {
@@ -110,30 +117,33 @@
       name: 'Gana Editorial',
       category: 'Editorial',
       order: 3,
-      description: 'A restrained editorial hierarchy with a single accent word and stable line breaks.',
+      description: 'A restrained serif editorial hierarchy with warm underline emphasis and airy spacing.',
       preview: 'Editorial focus',
       style: Object.freeze({
         templateId: 'gana_editorial',
-        fontFamily: "'DM Sans', 'Noto Sans Telugu', sans-serif",
-        fontSize: 34,
-        fontWeight: 600,
-        italic: false,
+        fontFamily: "'Playfair Display', 'Georgia', 'Noto Sans Telugu', serif",
+        fontSize: 35,
+        fontWeight: 700,
+        italic: true,
         uppercase: false,
-        color: '#F7F3EA',
+        color: '#FAF6EE',
         gradient: false,
         highlightColor: '#EBCB83',
-        highlightStyle: 'text',
+        highlightStyle: 'underline',
         activeWordBackground: '#EBCB83',
         activeWordTextColor: '#15110A',
         strokeWidth: 0.5,
         strokeColor: '#07090F',
-        shadowOpacity: 65,
-        shadowBlur: 12,
+        shadowOpacity: 68,
+        shadowBlur: 14,
         shadowDist: 2,
         shadowColor: '#000000',
         glowIntensity: 0,
         bgOpacity: 0,
         bgRadius: 8,
+        letterSpacing: 0.015,
+        lineHeight: 1.32,
+        textAlign: 'center',
         animIn: 'none',
         animOut: 'none',
         animDur: 0.16,
@@ -145,7 +155,7 @@
         animation: { type: 'word_fade', entryMs: 140, exitMs: 100 },
         safeZone: { left: 7, right: 7, top: 14, bottom: 18 },
         layout: { maxLines: 2, maxWidthPct: 86, stableBlock: true },
-        words: { highlight: 'text', scale: 1, preserveOrder: true }
+        words: { highlight: 'underline', scale: 1, preserveOrder: true }
       })
     },
     {
@@ -153,21 +163,21 @@
       name: 'Gana Podcast',
       category: 'Speaker',
       order: 4,
-      description: 'A compact, high-contrast caption panel for interviews and talking-head videos.',
+      description: 'A compact, high-contrast left-aligned caption card with speaker badges for interviews.',
       preview: 'Podcast speech',
       style: Object.freeze({
         templateId: 'gana_podcast',
-        fontFamily: "'Inter', 'Noto Sans Telugu', sans-serif",
-        fontSize: 32,
+        fontFamily: "'DM Sans', 'Inter', 'Noto Sans Telugu', sans-serif",
+        fontSize: 30,
         fontWeight: 700,
         italic: false,
         uppercase: false,
         color: '#FFFFFF',
         gradient: false,
-        highlightColor: '#5FE3EE',
+        highlightColor: '#00E5B8',
         highlightStyle: 'background',
-        activeWordBackground: '#5FE3EE',
-        activeWordTextColor: '#081317',
+        activeWordBackground: '#00E5B8',
+        activeWordTextColor: '#071315',
         strokeWidth: 0,
         strokeColor: '#07090F',
         shadowOpacity: 72,
@@ -175,9 +185,12 @@
         shadowDist: 2,
         shadowColor: '#000000',
         glowIntensity: 0,
-        bgOpacity: 78,
-        bgColor: '#101820',
-        bgRadius: 12,
+        bgOpacity: 86,
+        bgColor: '#0F172A',
+        bgRadius: 14,
+        letterSpacing: 0,
+        lineHeight: 1.26,
+        textAlign: 'left',
         animIn: 'none',
         animOut: 'none',
         animDur: 0.14,
@@ -197,35 +210,40 @@
       name: 'Gana Cinematic Depth',
       category: 'Depth',
       order: 5,
-      description: 'A restrained depth style. Behind-person text falls back to front when masking is unavailable.',
+      description: 'Layered uppercase depth typography. Behind-person text falls back cleanly when masking is unavailable.',
       preview: 'Cinematic depth',
       style: Object.freeze({
         templateId: 'gana_cinematic_depth',
-        fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
-        fontSize: 42,
+        fontFamily: "'Oswald', 'Montserrat', 'Noto Sans Telugu', sans-serif",
+        fontSize: 44,
         fontWeight: 800,
         italic: false,
-        uppercase: false,
+        uppercase: true,
         color: '#FFFFFF',
         gradient: false,
-        highlightColor: '#5FE3D9',
+        highlightColor: '#38BDF8',
         highlightStyle: 'text',
-        activeWordBackground: '#5FE3D9',
+        activeWordBackground: '#38BDF8',
         activeWordTextColor: '#081313',
         strokeWidth: 1.5,
         strokeColor: '#07090F',
-        shadowOpacity: 90,
-        shadowBlur: 16,
-        shadowDist: 5,
+        shadowOpacity: 92,
+        shadowBlur: 20,
+        shadowDist: 6,
         shadowColor: '#000000',
-        glowIntensity: 0,
+        glowIntensity: 24,
+        glowRange: 14,
+        glowColor: '#38BDF8',
         bgOpacity: 0,
         bgRadius: 8,
+        letterSpacing: 0.04,
+        lineHeight: 1.12,
+        textAlign: 'center',
         animIn: 'none',
         animOut: 'none',
         animDur: 0.16,
         x: 50,
-        y: 58,
+        y: 52,
         behindPerson: true
       }),
       spec: Object.freeze({
@@ -384,21 +402,37 @@
   function renderCardHtml(template) {
     const item = getById(template?.id);
     const style = item.style;
-    const color = style.highlightColor || style.color;
+    const accent = style.highlightColor || style.color;
     const textColor = style.color || '#FFFFFF';
+    const align = style.textAlign === 'left' ? 'flex-start' : 'center';
+    const textAlign = style.textAlign === 'left' ? 'left' : 'center';
     const bg = style.bgOpacity > 0
       ? 'background:' + style.bgColor + ';padding:8px 11px;border-radius:' + style.bgRadius + 'px;'
       : '';
+    const italicCss = style.italic ? 'font-style:italic;' : '';
+    const upperCss = style.uppercase ? 'text-transform:uppercase;' : '';
+    const baseTextCss = 'font-family:' + style.fontFamily + ';font-weight:' + style.fontWeight + ';' + italicCss + upperCss + 'font-size:clamp(10px,2.8vw,14px);line-height:1.15;';
+    const speakerBadge = item.id === 'gana_podcast'
+      ? '<span style="font:800 8px/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.14);color:#CBD5E1;margin-bottom:2px;">HOST</span>'
+      : (item.id === 'gana_cinematic_depth'
+          ? '<span style="font:800 8px/1 Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:2px 6px;border-radius:999px;background:rgba(56,189,248,.16);color:#38BDF8;margin-bottom:2px;">DEPTH</span>'
+          : '');
     const words = {
-      gana_clean: ['THIS IS', 'CLEAR'],
+      gana_clean: ['This is', 'clear'],
       gana_kinetic: ['MAKE IT', 'MOVE'],
-      gana_editorial: ['A STORY', 'MATTERS'],
-      gana_podcast: ['TALK', 'CLEARLY'],
+      gana_editorial: ['A story', 'matters'],
+      gana_podcast: ['Talk', 'clearly'],
       gana_cinematic_depth: ['BEHIND', 'THE WORD']
     }[item.id];
-    return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;max-width:100%;text-align:center;' + bg + '">' +
-      '<span style="font-family:' + style.fontFamily + ';font-weight:' + style.fontWeight + ';font-size:clamp(9px,3vw,15px);line-height:1.05;color:' + textColor + ';text-shadow:0 2px 6px rgba(0,0,0,.8)">' + words[0] + '</span>' +
-      '<span style="font-family:' + style.fontFamily + ';font-weight:' + style.fontWeight + ';font-size:clamp(11px,3.5vw,19px);line-height:1.05;color:' + color + ';text-shadow:0 2px 8px rgba(0,0,0,.7)">' + words[1] + '</span>' +
+    const activeStyle = style.highlightStyle === 'background'
+      ? 'background:' + (style.activeWordBackground || accent) + ';color:' + (style.activeWordTextColor || '#111') + ';padding:1px 6px;border-radius:5px;display:inline-block;'
+      : (style.highlightStyle === 'underline'
+          ? 'color:' + accent + ';border-bottom:2px solid ' + accent + ';padding-bottom:1px;display:inline-block;'
+          : 'color:' + accent + ';text-shadow:0 0 12px ' + (style.glowColor || accent) + ';');
+    return '<div style="display:flex;flex-direction:column;align-items:' + align + ';justify-content:center;gap:3px;max-width:100%;text-align:' + textAlign + ';' + bg + '">' +
+      speakerBadge +
+      '<span style="' + baseTextCss + 'color:' + textColor + ';text-shadow:0 2px 6px rgba(0,0,0,.8)">' + words[0] + '</span>' +
+      '<span style="' + baseTextCss + activeStyle + '">' + words[1] + '</span>' +
       '</div>';
   }
 

@@ -162,3 +162,28 @@ test('Studio V2 only loads the five-template registry, not the retired 16+45 gal
   assert.doesNotMatch(html, /60\+ templates/);
   assert.doesNotMatch(html, /btnSaveCustomTemplate/);
 });
+
+test('All five templates have genuinely distinct visual signatures and shared layout helpers handle Telugu/mixed text', () => {
+  const signatures = new Set(templates.getAll().map(t => {
+    const s = t.style;
+    return [s.fontFamily, s.italic, s.uppercase, s.highlightStyle, s.bgOpacity > 0, s.behindPerson, s.textAlign].join('|');
+  }));
+  assert.equal(signatures.size, 5);
+
+  const graphemes = renderSpec.segmentGraphemes('తెలుగు');
+  assert.deepEqual(graphemes, ['తె', 'లు', 'గు']);
+
+  const wrapped = renderSpec.wrapCaptionWords(
+    [{ text: 'Nenu' }, { text: 'తెలుగు' }, { text: 'super,' }, { text: 'bro!' }],
+    s => s.length * 14,
+    180,
+    2
+  );
+  assert.equal(wrapped.length, 2);
+  assert.ok(wrapped.every(line => line.words.length >= 1));
+
+  for (const [w, h] of [[540, 960], [960, 540], [540, 540], [540, 675]]) {
+    const px = renderSpec.computeResponsiveFontSize(34, w, h);
+    assert.ok(px >= 16 && px <= 72, `Unexpected font size ${px} for ${w}x${h}`);
+  }
+});

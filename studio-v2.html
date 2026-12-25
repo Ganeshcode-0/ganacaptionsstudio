@@ -1797,9 +1797,9 @@
           font-style: ${c.italic ? 'italic' : 'normal'};
           text-transform: ${c.uppercase ? 'uppercase' : 'none'};
           font-size: ${pxSize}px;
-          line-height: 1.05;
-          letter-spacing: -0.02em;
-          text-align: center;
+          line-height: ${c.lineHeight || 1.15};
+          letter-spacing: ${Number.isFinite(Number(c.letterSpacing)) ? c.letterSpacing + 'em' : '-0.02em'};
+          text-align: ${c.textAlign || 'center'};
           white-space: pre-wrap;
           max-width: 90%;
           text-shadow: ${shadows.length ? shadows.join(', ') : 'none'};
@@ -2010,7 +2010,9 @@
               const style = activeWord
                 ? (highlightStyle === 'text'
                     ? 'color:' + activeBackground + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;'
-                    : 'background:' + activeBackground + ';color:' + activeTextColor + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;')
+                    : (highlightStyle === 'underline'
+                        ? 'color:' + activeBackground + ';border-bottom:2px solid ' + activeBackground + ';padding-bottom:1px;opacity:' + (frameState?.wordOpacity ?? 1) + ';display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;'
+                        : 'background:' + activeBackground + ';color:' + activeTextColor + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;'))
                 : (emphasis ? 'text-shadow:0 0 12px ' + (renderCue.glowColor || 'rgba(249,115,22,.65)') + ';' : '');
               return '<span data-word-index="' + index + '" style="' + style + '">' + escapeHtml(wordText) + '</span>';
             }).join(' ');
