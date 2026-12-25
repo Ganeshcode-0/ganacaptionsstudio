@@ -57,6 +57,8 @@ test('Studio preview and export share the same millisecond frame evaluator and l
   assert.match(html, /id="personForegroundCanvas"/);
   assert.match(html, /evaluateProjectFrame\(project, currentTimeMs/);
   assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs\)/);
+  assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs, cue =>/);
+  assert.match(html, /getTemplateSpec\?\.\(templateId\)/);
   assert.match(html, /requestVideoFrameCallback/);
   const exportStart = html.indexOf('async function exportBurnedInVideo()');
   const exportEnd = html.indexOf('// Keyboard shortcuts', exportStart);
