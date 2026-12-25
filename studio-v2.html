@@ -3906,7 +3906,11 @@
           }
 
           const timeMs = Math.round(t * 1000);
-          const framePlan = window.GanaRenderSpec?.evaluateProjectFrame?.(proj, timeMs) || {
+          const framePlan = window.GanaRenderSpec?.evaluateProjectFrame?.(proj, timeMs, cue => {
+            const templateId = cue.tplId || cue.templateId || cue.exactTemplateId;
+            return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
+              window.GanaExactTemplateLibrary?.getById?.(templateId)?.schema || null;
+          }) || {
             active: proj.captions.filter(c => timeMs >= Math.round(c.start * 1000) && timeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })),
             behind: [],
             front: []
