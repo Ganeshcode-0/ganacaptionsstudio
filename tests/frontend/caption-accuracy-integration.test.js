@@ -40,7 +40,7 @@ test('whole-caption text edits retain matched word timings and mark inserted wor
 
 test('script-mode switches keep per-word display text and ASR source text separate', () => {
   assert.match(html, /const sourceText = word\.referenceText \|\| word\.asrText/);
-  assert.match(html, /word\.asrText =/);
+  assert.match(html, /asrText: sourceText/);
   assert.match(html, /cue\.words = cue\.words\.map|cue\.words = cue\.words\.map/);
   assert.match(html, /referenceText: String\(word\.referenceText \|\| ''\)/);
 });
