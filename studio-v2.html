@@ -3588,6 +3588,8 @@
       // ==================== EXPORT MODAL ====================
       let activeExportRecorder = null;
       let activeExportCancelRequested = false;
+      let activeExportVideoFrameCallbackId = null;
+      let activeExportRafId = null;
 
       function cancelActiveExport() {
         if (!activeExportRecorder || activeExportRecorder.state === 'inactive') return;
@@ -3596,6 +3598,14 @@
         if (video) {
           video.pause();
           video.muted = state.muted;
+        }
+        if (activeExportVideoFrameCallbackId !== null && typeof video?.cancelVideoFrameCallback === 'function') {
+          try { video.cancelVideoFrameCallback(activeExportVideoFrameCallbackId); } catch (_) {}
+          activeExportVideoFrameCallbackId = null;
+        }
+        if (activeExportRafId !== null) {
+          cancelAnimationFrame(activeExportRafId);
+          activeExportRafId = null;
         }
         try { activeExportRecorder.stop(); } catch (_) {}
         try { activeExportRecorder.stream?.getTracks?.().forEach(track => track.stop()); } catch (_) {}
@@ -3696,12 +3706,35 @@
         }
 
         const startWall = performance.now();
-        const drawLoop = async () => {
-          if (activeExportCancelRequested) {
-            if (recorder.state !== 'inactive') recorder.stop();
+        const scheduleNextExportFrame = () => {
+          if (activeExportCancelRequested || recorder.state === 'inactive') return;
+          if (vid.src && typeof vid.requestVideoFrameCallback === 'function') {
+            activeExportVideoFrameCallbackId = vid.requestVideoFrameCallback((_now, metadata) => {
+              const frameTime = Number.isFinite(Number(metadata?.mediaTime)) ? Number(metadata.mediaTime) : vid.currentTime;
+              drawLoop(frameTime).catch(error => {
+                renderError = error;
+                console.error('[Gana] Video frame export failed:', error);
+                if (recorder.state !== 'inactive') recorder.stop();
+              });
+            });
+          } else {
+            activeExportRafId = requestAnimationFrame(() => {
+              drawLoop().catch(error => {
+                renderError = error;
+                console.error('[Gana] Video render failed:', error);
+                if (recorder.state !== 'inactive') recorder.stop();
+              });
+            });
+          }
+        };
+        const drawLoop = async presentedMediaTime => {
+          if (activeExportCancelRequested || recorder.state === 'inactive') {
+            if (activeExportCancelRequested && recorder.state !== 'inactive') recorder.stop();
             return;
           }
-          const t = vid.src ? vid.currentTime : ((performance.now() - startWall) / 1000);
+          const t = vid.src
+            ? (Number.isFinite(Number(presentedMediaTime)) ? Number(presentedMediaTime) : vid.currentTime)
+            : ((performance.now() - startWall) / 1000);
           const p = Math.min(100, Math.round((t / totalDur) * 100));
           bar.style.width = p + '%';
           pct.textContent = p + '%';
@@ -3776,14 +3809,24 @@
 
           const finished = vid.src ? (vid.ended || t >= totalDur - 0.04) : (t >= totalDur);
           if (!finished) {
-            requestAnimationFrame(() => { drawLoop().catch(error => { renderError = error; console.error('[Gana] Video render failed:', error); if (recorder.state !== 'inactive') recorder.stop(); }); });
+            scheduleNextExportFrame();
           } else {
             if (vid.src) vid.pause();
+            activeExportVideoFrameCallbackId = null;
+            activeExportRafId = null;
             recorder.stop();
           }
         };
-        requestAnimationFrame(() => { drawLoop().catch(error => { renderError = error; console.error('[Gana] Video render failed:', error); if (recorder.state !== 'inactive') recorder.stop(); }); });
+        scheduleNextExportFrame();
         await done;
+        if (activeExportVideoFrameCallbackId !== null && typeof vid.cancelVideoFrameCallback === 'function') {
+          try { vid.cancelVideoFrameCallback(activeExportVideoFrameCallbackId); } catch (_) {}
+          activeExportVideoFrameCallbackId = null;
+        }
+        if (activeExportRafId !== null) {
+          cancelAnimationFrame(activeExportRafId);
+          activeExportRafId = null;
+        }
         activeExportRecorder = null;
         if (activeExportCancelRequested) {
           activeExportCancelRequested = false;
