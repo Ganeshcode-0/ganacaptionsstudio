@@ -305,7 +305,7 @@ test('CartesiaProvider sends ink-whisper multipart STT with word timestamps, nor
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ data: [{ id: 'v1', name: 'Sample Voice' }] }));
     }
-    if (req.url === '/audio/transcriptions') {
+    if (req.url === '/stt') {
       if (seenAuth === 'Bearer bad_cartesia_key') {
         res.writeHead(401, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ error: { message: 'Invalid Cartesia API key' } }));
@@ -341,7 +341,7 @@ test('CartesiaProvider sends ink-whisper multipart STT with word timestamps, nor
     assert.equal(res.model, 'ink-whisper');
     assert.equal(res.timing_source, 'asr_word');
     assert.equal(seenAuth, 'Bearer sk_cartesia_test_123');
-    assert.equal(seenCartesiaVersion, '2025-04-16');
+    assert.equal(seenCartesiaVersion, '2024-06-10');
     assert.ok(seenBody.includes('ink-whisper'));
     assert.ok(seenBody.includes('timestamp_granularities[]'));
     assert.equal(res.segments[0].words.length, 2);
