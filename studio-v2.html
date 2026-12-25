@@ -1893,82 +1893,216 @@
         `;
       }
 
+      let previewMaskLoadPromise = null;
+      let lastPreviewMaskAt = 0;
+      let lastPreviewMaskVideoTime = -1;
+
+      function requestPreviewPersonMask(video) {
+        if (previewMaskLoadPromise || !window.personMaskEngine) return;
+        const label = document.getElementById('maskStageLabel');
+        if (label) label.textContent = 'Depth: Loading';
+        previewMaskLoadPromise = window.personMaskEngine.ensureLoaded((status, message) => {
+          if (label) label.textContent = status === 'ready' ? 'Depth: ON' : (status === 'error' ? 'Depth: Unavailable' : 'Depth: Loading');
+          if (message && status === 'error') console.warn('[Gana] Subject masking:', message);
+        }, video).then(ready => {
+          if (ready) renderStageCaptions(false);
+          else {
+            if (label) label.textContent = 'Depth: Unavailable';
+            showToast('Subject masking is unavailable in this browser. Captions remain in front of the video.');
+          }
+          return ready;
+        }).catch(error => {
+          if (label) label.textContent = 'Depth: Unavailable';
+          console.warn('[Gana] Subject masking could not load:', error);
+          return false;
+        }).finally(() => { previewMaskLoadPromise = null; });
+      }
+
+      function faceBoxToStage(faceBox, video, frameWidth, frameHeight) {
+        if (!faceBox || !video?.videoWidth || !video?.videoHeight) return null;
+        const scale = Math.min(frameWidth / video.videoWidth, frameHeight / video.videoHeight);
+        const drawnWidth = video.videoWidth * scale;
+        const drawnHeight = video.videoHeight * scale;
+        const offsetX = (frameWidth - drawnWidth) / 2;
+        const offsetY = (frameHeight - drawnHeight) / 2;
+        return {
+          x: (offsetX + faceBox.x * drawnWidth) / frameWidth,
+          y: (offsetY + faceBox.y * drawnHeight) / frameHeight,
+          width: faceBox.width * drawnWidth / frameWidth,
+          height: faceBox.height * drawnHeight / frameHeight
+        };
+      }
+
+      function updatePreviewPersonForeground(video, frameEl, maskReady) {
+        const canvas = document.getElementById('personForegroundCanvas');
+        if (!canvas) return;
+        if (!state.maskOn || !maskReady || !video?.src || !video.videoWidth || !video.videoHeight) {
+          const context = canvas.getContext('2d');
+          context?.clearRect(0, 0, canvas.width, canvas.height);
+          canvas.classList.add('hidden');
+          lastPreviewMaskVideoTime = -1;
+          return;
+        }
+        const now = performance.now();
+        const currentVideoTime = Number(video.currentTime) || 0;
+        if (now - lastPreviewMaskAt < 50 && Math.abs(currentVideoTime - lastPreviewMaskVideoTime) < 0.12) return;
+        lastPreviewMaskAt = now;
+
+        const sourceForeground = window.personMaskEngine.extractForeground(
+          video, video.videoWidth, video.videoHeight, false
+        );
+        if (!sourceForeground) {
+          canvas.classList.add('hidden');
+          return;
+        }
+
+        const cssWidth = Math.max(1, frameEl.clientWidth);
+        const cssHeight = Math.max(1, frameEl.clientHeight);
+        const dpr = Math.max(1, Math.min(2, Number(window.devicePixelRatio) || 1));
+        const pixelWidth = Math.round(cssWidth * dpr);
+        const pixelHeight = Math.round(cssHeight * dpr);
+        if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+          canvas.width = pixelWidth;
+          canvas.height = pixelHeight;
+          canvas.style.width = cssWidth + 'px';
+          canvas.style.height = cssHeight + 'px';
+        }
+        const context = canvas.getContext('2d', { alpha: true });
+        context.setTransform(dpr, 0, 0, dpr, 0, 0);
+        context.clearRect(0, 0, cssWidth, cssHeight);
+        const scale = Math.min(cssWidth / video.videoWidth, cssHeight / video.videoHeight);
+        const drawWidth = video.videoWidth * scale;
+        const drawHeight = video.videoHeight * scale;
+        context.drawImage(sourceForeground, (cssWidth - drawWidth) / 2, (cssHeight - drawHeight) / 2, drawWidth, drawHeight);
+        canvas.classList.remove('hidden');
+        lastPreviewMaskVideoTime = currentVideoTime;
+      }
+
       function renderStageCaptions(replayAnim = false) {
-        document.getElementById('maskStageLabel').textContent = state.maskOn ? 'Depth: ON' : 'Depth: OFF';
-        const layer = document.getElementById('captionRenderLayer');
-        const activeCues = getCaptions().filter(c => state.currentTime >= c.start && state.currentTime <= c.end);
-        layer.innerHTML = '';
-
-
-        const activeProject = getActiveProject();
+        const frontLayer = document.getElementById('captionRenderLayer');
+        const behindLayer = document.getElementById('captionBehindLayer');
         const frameEl = document.getElementById('videoFrame');
-        const frameHeight = Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 390;
-        activeCues.forEach(c => {
-          const exactLibrary = window.GanaExactTemplateLibrary;
-          const exactElement = exactLibrary && exactLibrary.createSceneElement(c, {
+        const video = document.getElementById('stageVideo');
+        const project = getActiveProject();
+        const frameWidth = Math.max(1, frameEl.clientWidth || Number(frameEl.dataset.computedWidth) || 390);
+        const frameHeight = Math.max(1, Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 390);
+        const currentTimeMs = Math.round((Number(state.currentTime) || 0) * 1000);
+        const accuracy = window.GanaRenderSpec;
+
+        frontLayer.innerHTML = '';
+        behindLayer.innerHTML = '';
+        document.getElementById('maskStageLabel').textContent = state.maskOn ? 'Depth: ON' : 'Depth: OFF';
+
+        if (project && accuracy) {
+          // Keep legacy seconds fields and canonical millisecond fields synchronized.
+          (project.captions || []).forEach(cue => accuracy.syncCueTiming(cue));
+        }
+        const exactLibrary = window.GanaExactTemplateLibrary;
+        const plan = project && accuracy
+          ? accuracy.evaluateProjectFrame(project, currentTimeMs, cue => {
+              const template = exactLibrary?.getById?.(cue.tplId || cue.templateId || cue.exactTemplateId);
+              return template?.schema || null;
+            })
+          : { active: getCaptions().filter(c => currentTimeMs >= Math.round(c.start * 1000) && currentTimeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })), behind: [], front: [] };
+
+        const wantsBehind = Boolean(state.maskOn && video?.src && plan.behind.length);
+        const maskReady = wantsBehind && Boolean(window.personMaskEngine?.isReady?.(video));
+        if (wantsBehind && !maskReady) requestPreviewPersonMask(video);
+        const faceSource = maskReady ? window.personMaskEngine.detectFace(video) : null;
+        const faceForStage = faceBoxToStage(faceSource, video, frameWidth, frameHeight);
+        const behindEntries = maskReady ? plan.behind : [];
+        const frontEntries = maskReady ? plan.front : plan.active;
+
+        const renderOne = (cue, frameState, targetLayer, applyFaceAvoidance) => {
+          let renderCue = cue;
+          if (applyFaceAvoidance && faceForStage && window.personMaskEngine?.resolveFaceSafeY) {
+            const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForStage, frameWidth, frameHeight);
+            if (safe.adjusted) renderCue = { ...cue, y: safe.y };
+          }
+          const exactElement = exactLibrary && exactLibrary.createSceneElement(renderCue, {
             currentTime: state.currentTime,
             frameHeight,
-            frameWidth: frameEl.clientWidth || Number(frameEl.dataset.computedWidth) || frameHeight,
-            scriptMode: activeProject?.scriptMode || state.lang
+            frameWidth,
+            scriptMode: project?.scriptMode || state.lang
           });
           if (exactElement) {
-            layer.appendChild(exactElement);
+            if (frameState) {
+              exactElement.dataset.activeWordIndex = String(frameState.activeWordIndex);
+              exactElement.dataset.currentTimeMs = String(frameState.timeMs);
+            }
+            targetLayer.appendChild(exactElement);
             return;
           }
 
-          const el = document.createElement('div');
-          el.textContent = c.text;
-          el.style.cssText = buildCaptionStyleString(c, replayAnim);
-          layer.appendChild(el);
-          if (replayAnim && c.customAnimationData && (c.animIn === 'custom' || c.animOut === 'custom')) {
+          const element = document.createElement('div');
+          element.style.cssText = buildCaptionStyleString(renderCue, replayAnim);
+          const records = Array.isArray(renderCue.words) ? renderCue.words : [];
+          if (frameState?.activeWordIndex >= 0 && records.length) {
+            element.innerHTML = records.map((word, index) => {
+              const wordText = String(word.text || word.word || '');
+              const activeWord = index === frameState.activeWordIndex;
+              const emphasis = Boolean(word.isKeyword || word.emphasis || word.isEmphasis);
+              const style = activeWord
+                ? 'background:#F97316;color:#090A0E;border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + frameState.wordScale.toFixed(3) + ');transform-origin:center bottom;'
+                : (emphasis ? 'text-shadow:0 0 12px rgba(249,115,22,.65);' : '');
+              return '<span data-word-index="' + index + '" style="' + style + '">' + escapeHtml(wordText) + '</span>';
+            }).join(' ');
+          } else {
+            element.textContent = renderCue.text;
+          }
+          targetLayer.appendChild(element);
+
+          if (replayAnim && renderCue.customAnimationData && (renderCue.animIn === 'custom' || renderCue.animOut === 'custom')) {
             try {
-              el.animate(c.customAnimationData.keyframes, {
-                duration: Math.max(80, Number(c.customAnimationData.durationMs) || 500),
-                easing: c.customAnimationData.easing || 'ease-out',
+              element.animate(renderCue.customAnimationData.keyframes, {
+                duration: Math.max(80, Number(renderCue.customAnimationData.durationMs) || 500),
+                easing: renderCue.customAnimationData.easing || 'ease-out',
                 fill: 'both'
               });
             } catch (_) {}
-          } else if (replayAnim && c.animIn && c.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === c.animIn)) {
-            const animObj = window.GanaAnimationEngine.getById(c.animIn);
-            const durMs = Math.max(120, Math.round((c.animDur || (animObj.props.durationMs / 1000) || 0.35) * 1000));
+          } else if (replayAnim && renderCue.animIn && renderCue.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === renderCue.animIn)) {
+            const animObj = window.GanaAnimationEngine.getById(renderCue.animIn);
+            const durMs = Math.max(120, Math.round((renderCue.animDur || (animObj.props.durationMs / 1000) || 0.35) * 1000));
             const steps = [0, 0.25, 0.5, 0.75, 1];
-            const kfs = steps.map(p => {
-              const f = window.GanaAnimationEngine.evaluateFrame(c.animIn, p, animObj.props);
+            const keyframes = steps.map(progress => {
+              const frame = window.GanaAnimationEngine.evaluateFrame(renderCue.animIn, progress, animObj.props);
               return {
-                opacity: f.opacity,
-                transform: 'translate(-50%, -50%) translate3d(' + f.tx + 'px, ' + f.ty + 'px, 0) scale(' + f.scale + ') rotate(' + f.rotateDeg + 'deg)',
-                filter: f.blurPx > 0.1 ? 'blur(' + f.blurPx + 'px)' : 'none',
-                clipPath: f.clipPath || 'inset(0 0 0 0)'
+                opacity: frame.opacity,
+                transform: 'translate(-50%, -50%) translate3d(' + frame.tx + 'px, ' + frame.ty + 'px, 0) scale(' + frame.scale + ') rotate(' + frame.rotateDeg + 'deg)',
+                filter: frame.blurPx > 0.1 ? 'blur(' + frame.blurPx + 'px)' : 'none',
+                clipPath: frame.clipPath || 'inset(0 0 0 0)'
               };
             });
-            try { el.animate(kfs, { duration: durMs, easing: 'linear', fill: 'forwards' }); } catch (e) {}
+            try { element.animate(keyframes, { duration: durMs, easing: 'linear', fill: 'forwards' }); } catch (_) {}
           }
-        });
+        };
 
-        const sel = getSelectedCaption();
+        behindEntries.forEach(entry => renderOne(entry.cue, entry.frame, behindLayer, true));
+        updatePreviewPersonForeground(video, frameEl, maskReady);
+        frontEntries.forEach(entry => renderOne(entry.cue, entry.frame, frontLayer, false));
+
+        const selected = getSelectedCaption();
         const bbox = document.getElementById('canvasSelectionBox');
         const ghost = document.getElementById('bboxGhostText');
-        if (sel && state.currentTime >= sel.start && state.currentTime <= sel.end) {
+        if (selected && currentTimeMs >= Math.round(selected.start * 1000) && currentTimeMs <= Math.round(selected.end * 1000)) {
           bbox.classList.remove('hidden');
-          bbox.style.left = (sel.x || 50) + '%';
-          bbox.style.top = sel.y + '%';
-          const frameEl = document.getElementById('videoFrame');
-          const scaleFactor = Math.max(0.55, Math.min(1.15, ((Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 360) / 390)));
-          ghost.style.fontFamily = sel.fontFamily || "'Montserrat', sans-serif";
-          ghost.style.fontWeight = sel.fontWeight || 800;
-          ghost.style.fontStyle = sel.italic ? 'italic' : 'normal';
-          ghost.style.textTransform = sel.uppercase ? 'uppercase' : 'none';
-          const exactTemplateScale = window.GanaExactTemplateLibrary?.has?.(sel)
-            ? Math.max(35, Math.min(200, Number(sel.templateScale) || 100)) / 100
+          bbox.style.left = (selected.x || 50) + '%';
+          bbox.style.top = selected.y + '%';
+          const scaleFactor = Math.max(0.55, Math.min(1.15, frameHeight / 390));
+          ghost.style.fontFamily = selected.fontFamily || "'Montserrat', sans-serif";
+          ghost.style.fontWeight = selected.fontWeight || 800;
+          ghost.style.fontStyle = selected.italic ? 'italic' : 'normal';
+          ghost.style.textTransform = selected.uppercase ? 'uppercase' : 'none';
+          const exactTemplateScale = exactLibrary?.has?.(selected)
+            ? Math.max(35, Math.min(200, Number(selected.templateScale) || 100)) / 100
             : 1;
-          ghost.style.fontSize = Math.round((sel.fontSize || 32) * scaleFactor * exactTemplateScale) + 'px';
-          ghost.textContent = sel.text || 'Text';
+          ghost.style.fontSize = Math.round((selected.fontSize || 32) * scaleFactor * exactTemplateScale) + 'px';
+          ghost.textContent = selected.text || 'Text';
         } else {
           bbox.classList.add('hidden');
         }
       }
 
-      // ==================== TIMELINE RENDER & DRAG/TRIM ====================
       function renderTimeline() {
         const proj = getActiveProject();
         if (!proj) return;
