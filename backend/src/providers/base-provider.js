@@ -8,8 +8,11 @@ const { ProviderError, TimeoutError, ValidationError } = require('../errors/app-
 
 const PROVIDER_LANGUAGE_MAP = Object.freeze({
   gemini: { auto: 'auto', te: 'Telugu/English', hi: 'Hindi/English', ta: 'Tamil', ml: 'Malayalam', kn: 'Kannada', bn: 'Bengali', mr: 'Marathi', gu: 'Gujarati', pa: 'Punjabi', en: 'English' },
+  gemini35: { auto: null, te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', ml: 'ml-IN', kn: 'kn-IN', bn: 'bn-IN', mr: 'mr-IN', gu: 'gu-IN', pa: 'pa-IN', en: 'en-US' },
   sarvam: { auto: 'unknown', te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', ml: 'ml-IN', kn: 'kn-IN', bn: 'bn-IN', mr: 'mr-IN', gu: 'gu-IN', pa: 'pa-IN', en: 'en-IN' },
   cartesia: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', en: 'en' },
+  chariot: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', en: 'en' },
+  gnani: { auto: null, te: 'te-IN', hi: 'hi-IN', ta: 'ta-IN', ml: 'ml-IN', kn: 'kn-IN', bn: 'bn-IN', mr: 'mr-IN', gu: 'gu-IN', pa: 'pa-IN', en: 'en-IN' },
   groq: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', en: 'en' },
   elevenlabs: { auto: null, te: 'tel', hi: 'hin', ta: 'tam', ml: 'mal', kn: 'kan', bn: 'ben', mr: 'mar', gu: 'guj', pa: 'pan', en: 'eng' },
   deepgram: { auto: null, te: 'te', hi: 'hi', ta: 'ta', ml: 'ml', kn: 'kn', bn: 'bn', mr: 'mr', gu: 'gu', pa: 'pa', en: 'en' },
@@ -43,7 +46,12 @@ const LANGUAGE_ALIASES = Object.freeze({
   pa: 'pa',
   punjabi: 'pa',
   en: 'en',
-  english: 'en'
+  english: 'en',
+  as: 'as', assamese: 'as',
+  or: 'or', odia: 'or', od: 'or',
+  ne: 'ne', nepali: 'ne',
+  ur: 'ur', urdu: 'ur',
+  sa: 'sa', sanskrit: 'sa'
 });
 
 function combineSignals(timeoutMs, externalSignal) {
