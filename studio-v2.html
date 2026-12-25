@@ -1222,7 +1222,6 @@
         setFlexVisibility('editorView', false);
         setFlexVisibility('homeView', true);
         setFlexVisibility('modalExport', false);
-        setFlexVisibility('modalSaveTemplate', false);
         renderDraftsGrid();
       }
 
@@ -1252,7 +1251,6 @@
         document.getElementById('captionWordsPerCue').value = String(state.wordsPerCue || 3);
         setFlexVisibility('homeView', false);
         setFlexVisibility('modalExport', false);
-        setFlexVisibility('modalSaveTemplate', false);
         setFlexVisibility('editorView', true);
 
         const vid = document.getElementById('stageVideo');
@@ -5101,9 +5099,6 @@
         }
       });
       document.getElementById('btnCancelExport')?.addEventListener('click', cancelActiveExport);
-      document.getElementById('modalSaveTemplate').addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) setFlexVisibility('modalSaveTemplate', false);
-      });
       document.getElementById('btnExportVideo').addEventListener('click', exportBurnedInVideo);
 
       document.getElementById('fontSearchInput')?.addEventListener('input', (e) => {
@@ -5350,18 +5345,7 @@ app.endUndoGroup();`;
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           const exportModal = document.getElementById('modalExport');
-          const saveTemplateModal = document.getElementById('modalSaveTemplate');
-          if (exportModal && !exportModal.classList.contains('hidden')) {
-            if (activeExportRecorder && activeExportRecorder.state !== 'inactive') cancelActiveExport();
-            else setFlexVisibility('modalExport', false);
-            e.preventDefault();
-            return;
-          }
-          if (saveTemplateModal && !saveTemplateModal.classList.contains('hidden')) {
-            setFlexVisibility('modalSaveTemplate', false);
-            e.preventDefault();
-            return;
-          }
+
         }
         if (state.view !== 'editor') return;
         const active = document.activeElement;
