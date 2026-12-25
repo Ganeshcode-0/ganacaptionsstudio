@@ -669,6 +669,10 @@
                   <input id="selectedWordEndMsInput" type="number" min="1" step="1" class="w-full rounded-lg bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white outline-none focus:border-[#F97316]" />
                 </label>
               </div>
+              <label class="flex items-center gap-2 text-[10px] text-slate-400">
+                <input id="selectedWordTimingVerified" type="checkbox" class="accent-[#F97316]" />
+                I reviewed these word timings
+              </label>
               <div class="flex items-center justify-end gap-2">
                 <button id="btnCancelWordTimingEdit" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-[10px] text-slate-300">Cancel</button>
                 <button id="btnSaveWordTimingEdit" type="button" class="px-3 py-1.5 rounded-lg bg-[#F97316] text-[10px] font-bold text-[#07090F]">Save word</button>
@@ -2135,6 +2139,7 @@
         document.getElementById('selectedWordTextInput').value = word.text;
         document.getElementById('selectedWordStartMsInput').value = String(Math.round(word.start * 1000));
         document.getElementById('selectedWordEndMsInput').value = String(Math.round(word.end * 1000));
+        document.getElementById('selectedWordTimingVerified').checked = word.timing_source === 'manual';
         const sourceLabel = word.timing_source === 'asr_word'
           ? 'Speech-recognition timing'
           : (word.timing_source === 'manual' ? 'Manually adjusted timing' : 'Estimated timing — review required');
@@ -2174,6 +2179,7 @@
         pushUndo();
         const timingChanged = Math.round(word.start * 1000) !== validation.startMs ||
           Math.round(word.end * 1000) !== validation.endMs;
+        const timingVerified = document.getElementById('selectedWordTimingVerified').checked;
         caption.words = records.map((record, index) => {
           const nextText = index === selection.index ? text : record.text;
           return {
@@ -2182,7 +2188,7 @@
             end: index === selection.index ? validation.endMs / 1000 : record.end,
             startMs: index === selection.index ? validation.startMs : Math.round(record.start * 1000),
             endMs: index === selection.index ? validation.endMs : Math.round(record.end * 1000),
-            timing_source: index === selection.index && timingChanged ? 'manual' : record.timing_source,
+            timing_source: index === selection.index && (timingChanged || timingVerified) ? 'manual' : record.timing_source,
             scriptAligned: Boolean(record.scriptAligned)
           };
         });
@@ -3857,6 +3863,12 @@
         document.getElementById('autoCaptionProgressLabel').textContent = label || 'Processing captions…';
         document.getElementById('autoCaptionProgressStep').textContent = current >= 5 ? 'Completed all 5 steps' : 'Step ' + (current + 1) + ' of 5';
         document.getElementById('autoCaptionProgressPct').textContent = current >= 5 ? 'DONE' : 'RUNNING';
+        const progressBar = document.getElementById('autoCaptionProgressBar');
+        if (progressBar) {
+          progressBar.classList.toggle('auto-caption-indeterminate', current < 5);
+          progressBar.classList.toggle('w-1/3', current < 5);
+          progressBar.classList.toggle('w-full', current >= 5);
+        }
         document.querySelectorAll('[data-caption-step]').forEach(node => {
           const index = Number(node.getAttribute('data-caption-step'));
           const labelText = ['Prepare media', 'Send request', 'Transcribe audio', 'Validate word times', 'Build captions'][index] || 'Processing';
