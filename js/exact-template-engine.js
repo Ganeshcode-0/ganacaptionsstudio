@@ -600,7 +600,14 @@ const TEMPLATES = [
   function measureTemplateInkBounds(markup, cacheKey) {
     if (typeof document === 'undefined' || !document.body) return null;
     const fontsReady = !document.fonts || document.fonts.status === 'loaded';
-    if (fontsReady && INK_BOUNDS_CACHE.has(cacheKey)) return INK_BOUNDS_CACHE.get(cacheKey);
+    if (!fontsReady) {
+      if (document.fonts?.ready && !measureTemplateInkBounds.fontReadyScheduled) {
+        measureTemplateInkBounds.fontReadyScheduled = true;
+        document.fonts.ready.then(() => INK_BOUNDS_CACHE.clear()).catch(() => {});
+      }
+      return null;
+    }
+    if (INK_BOUNDS_CACHE.has(cacheKey)) return INK_BOUNDS_CACHE.get(cacheKey);
 
     const probe = document.createElement('div');
     probe.setAttribute('aria-hidden', 'true');
