@@ -9,6 +9,9 @@ const root = path.resolve(__dirname, '../..');
 const html = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
 const engine = fs.readFileSync(path.join(root, 'js/exact-template-engine.js'), 'utf8');
 const workflow = fs.readFileSync(path.join(root, 'js/caption-accuracy.js'), 'utf8');
+const renderSpec = fs.readFileSync(path.join(root, 'js/render-spec.js'), 'utf8');
+const masking = fs.readFileSync(path.join(root, 'js/masking.js'), 'utf8');
+const exporter = fs.readFileSync(path.join(root, 'js/export.js'), 'utf8');
 
 test('Studio loads the pure accuracy module before its editor controller runs', () => {
   assert.match(html, /src="js\/caption-accuracy\.js"/);
@@ -43,6 +46,49 @@ test('script-mode switches keep per-word display text and ASR source text separa
   assert.match(html, /asrText: sourceText/);
   assert.match(html, /cue\.words = cue\.words\.map|cue\.words = cue\.words\.map/);
   assert.match(html, /referenceText: String\(word\.referenceText \|\| ''\)/);
+});
+
+test('Studio preview and export share the same millisecond frame evaluator and layer order', () => {
+  assert.match(html, /src="js\/render-spec\.js"/);
+  assert.match(html, /id="captionBehindLayer"/);
+  assert.match(html, /id="personForegroundCanvas"/);
+  assert.match(html, /evaluateProjectFrame\(project, currentTimeMs/);
+  assert.match(html, /evaluateProjectFrame\(proj, timeMs\)/);
+  assert.match(html, /requestVideoFrameCallback/);
+  assert.ok(html.indexOf('for (const entry of behindEntries)') < html.indexOf('extractForeground('));
+  assert.ok(html.indexOf('extractForeground(\n                vid') < html.indexOf('for (const entry of frontEntries)'));
+});
+
+test('Studio loads MediaPipe masking and performs optional face-aware placement in preview and export', () => {
+  assert.match(html, /src="js\/masking\.js"/);
+  assert.match(html, /requestPreviewPersonMask/);
+  assert.match(html, /detectFace\(video\)/);
+  assert.match(html, /resolveFaceSafeY/);
+  assert.match(html, /ensureLoaded\(/);
+  assert.match(masking, /FaceDetector\.createFromOptions/);
+  assert.match(masking, /detectForVideo/);
+  assert.match(masking, /faceBox/);
+  assert.match(exporter, /resolveFaceSafeY/);
+});
+
+test('JSON premium template specs are loaded and resolved by ID', () => {
+  assert.match(renderSpec, /loadTemplateSpecs/);
+  assert.match(renderSpec, /getTemplateSpec/);
+  assert.match(html, /loadTemplateSpecs\?\.\(\)/);
+});
+
+test('unmatched script words are visible without fabricated per-word intervals', () => {
+  assert.match(html, /No timing/);
+  assert.match(html, /timing_source: 'unmatched'/);
+  assert.match(html, /No audio match — assign timing manually/);
+  assert.match(html, /if \(!oldWords\.length\) \{[\s\S]{0,180}cue\.wordTimingStatus = 'needs_alignment'/);
+  assert.match(html, /records\.some\(word => !Number\.isFinite\(word\.start\)/);
+});
+
+test('word emphasis is editable and retained in caption data', () => {
+  assert.match(html, /selectedWordEmphasisToggle/);
+  assert.match(html, /isKeyword: index === selection\.index \? isKeyword/);
+  assert.match(html, /heroWordIndex/);
 });
 
 test('script alignment requires measured ASR or manually reviewed word timings', () => {
