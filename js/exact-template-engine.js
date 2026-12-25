@@ -596,6 +596,7 @@ const TEMPLATES = [
   }
 
   function measureTemplateOptics(caption, template, frameWidth, frameHeight, lines) {
+    ensureStyles();
     const accuracy = root.GanaCaptionAccuracyEngine;
     const safeWidth = Math.max(1, safeNum(frameWidth, 220, 1, 16384));
     const safeHeight = Math.max(1, safeNum(frameHeight, 390, 1, 16384));
