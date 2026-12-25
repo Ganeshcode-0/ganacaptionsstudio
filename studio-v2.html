@@ -3688,7 +3688,12 @@
             exportAudioWarning = audioError?.message || 'Audio could not be routed to the export.';
             try { stream.getTracks().forEach(track => track.stop()); } catch (_) {}
             progressWrap.classList.add('hidden');
-            vid.muted = state.muted;
+            if (vid._ganaStudioExportAudio) {
+              vid.muted = false;
+              try { vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime); } catch (_) {}
+            } else {
+              vid.muted = state.muted;
+            }
             showToast('Export cancelled: ' + exportAudioWarning);
             return;
           }
@@ -3745,7 +3750,12 @@
         proj.captions.forEach(cue => window.GanaRenderSpec?.syncCueTiming?.(cue));
         if (vid.src) {
           vid.currentTime = 0;
-          vid.muted = true;
+          vid.muted = false;
+          if (vid._ganaStudioExportAudio) {
+            vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
+              state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime
+            );
+          }
           recorder.start();
           await vid.play().catch(() => {});
         } else {
@@ -3887,7 +3897,6 @@
           activeExportCancelRequested = false;
           if (exportStartButton) exportStartButton.disabled = false;
           if (cancelButton) cancelButton.classList.add('hidden');
-          if (vid) vid.muted = state.muted;
           try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
           progressWrap.classList.add('hidden');
           bar.style.width = '0%';
@@ -3902,7 +3911,6 @@
           }
           if (exportStartButton) exportStartButton.disabled = false;
           if (cancelButton) cancelButton.classList.add('hidden');
-          if (vid) vid.muted = state.muted;
           try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
           progressWrap.classList.add('hidden');
           activeExportRecorder = null;
@@ -3916,7 +3924,7 @@
         proj.exported = true;
         proj.updated = nowStamp();
         saveStorage();
-        vid.muted = state.muted;
+        vid.muted = false;
         try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
         if (exportAudioTrack && exportAudioTrack.readyState !== 'ended') {
           try { exportAudioTrack.stop(); } catch (_) {}
