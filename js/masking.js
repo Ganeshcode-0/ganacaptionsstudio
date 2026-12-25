@@ -13,6 +13,10 @@ class PersonMaskEngine {
     this.lastTimestamp = 0;
     this.lastProcessedVideoTime = -1;
     this.personLabelIndex = -1;
+    this.faceDetector = null;
+    this.faceDetectionUnavailable = false;
+    this.lastFaceDetectionVideoTime = -1;
+    this.lastFaceBox = null;
     this.error = null;
 
     // Reusable offscreen canvases for zero-GC 60fps compositing
@@ -120,6 +124,21 @@ class PersonMaskEngine {
         const labels = typeof this.segmenter.getLabels === 'function' ? this.segmenter.getLabels() : [];
         const pIdx = labels.findIndex(l => /person|foreground|selfie/i.test(l));
         this.personLabelIndex = pIdx >= 0 ? pIdx : (labels.length > 1 ? 1 : 0);
+
+        // Face detection is optional. If it is unavailable, person segmentation
+        // still works and the compositor safely falls back to the user's chosen Y.
+        try {
+          const { FaceDetector } = visionPkg;
+          const faceModelUrl = 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+          this.faceDetector = await withTimeout(FaceDetector.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: faceModelUrl, delegate: 'CPU' },
+            runningMode: 'VIDEO'
+          }), 6500, 'Face detector model init');
+        } catch (faceErr) {
+          this.faceDetector = null;
+          this.faceDetectionUnavailable = true;
+          console.warn('[PersonMask] Optional face detector unavailable; face avoidance disabled:', faceErr?.message || faceErr);
+        }
 
         this.ready = true;
         if (onStatus) onStatus('ready', 'AI Subject Mask Ready ✨');
@@ -245,8 +264,52 @@ class PersonMaskEngine {
     }
   }
 
+  detectFaceBox(videoEl, forceRefresh = false) {
+    if (!this.faceDetector || !videoEl || videoEl.readyState < 2 ||
+        !videoEl.videoWidth || !videoEl.videoHeight) return this.lastFaceBox;
+    const currentTime = Number(videoEl.currentTime) || 0;
+    if (!forceRefresh && this.lastFaceDetectionVideoTime >= 0 &&
+        Math.abs(currentTime - this.lastFaceDetectionVideoTime) < 0.18) {
+      return this.lastFaceBox;
+    }
+    this.lastFaceDetectionVideoTime = currentTime;
+    const timestampMs = Math.max(this.lastTimestamp + 1, Math.round(performance.now()));
+    this.lastTimestamp = timestampMs;
+    let result = null;
+    try {
+      result = this.faceDetector.detectForVideo(videoEl, timestampMs);
+      const box = result?.detections?.[0]?.boundingBox;
+      if (!box) {
+        this.lastFaceBox = null;
+        return null;
+      }
+      const x = Number(box.originX);
+      const y = Number(box.originY);
+      const width = Number(box.width);
+      const height = Number(box.height);
+      if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) {
+        this.lastFaceBox = null;
+        return null;
+      }
+      this.lastFaceBox = {
+        x: Math.max(0, Math.min(1, x / videoEl.videoWidth)),
+        y: Math.max(0, Math.min(1, y / videoEl.videoHeight)),
+        width: Math.max(0, Math.min(1, width / videoEl.videoWidth)),
+        height: Math.max(0, Math.min(1, height / videoEl.videoHeight))
+      };
+      return this.lastFaceBox;
+    } catch (faceErr) {
+      console.warn('[PersonMask] Face detection frame failed:', faceErr);
+      return this.lastFaceBox;
+    } finally {
+      if (result && typeof result.close === 'function') result.close();
+    }
+  }
+
   resetCache() {
     this.lastProcessedVideoTime = -1;
+    this.lastFaceDetectionVideoTime = -1;
+    this.lastFaceBox = null;
   }
 }
 
