@@ -59,6 +59,8 @@ No adapter is allowed to manufacture word timings when upstream does not return 
 - The plan is derived from authenticated server-side subscription data. The browser cannot upgrade its own plan by supplying a query parameter.
 - The direct transcription route reserves the user's monthly AI-minute quota before upstream processing and refunds the reservation if all provider attempts fail.
 - A fallback is attempted only for explicit rate-limit, quota, or provider-not-configured errors. Ambiguous 5xx/network failures do not automatically trigger another paid transcription.
+- Gnani is not an automatic caption fallback because its documented REST response is transcript-only. It may be selected explicitly for transcript-only use, but the current caption timeline cannot claim per-word timing from it.
+- Cartesia's batch `/stt` endpoint uses Ink-Whisper and is billed at 1 credit per 2 seconds of audio. The marketed 111-minute free allowance refers to Ink-2; do not assume the same minute allowance applies to batch Ink-Whisper. The batch model supports a broad language list, but language must be specified because omitted language defaults to English.
 
 ## Cost and compliance
 
