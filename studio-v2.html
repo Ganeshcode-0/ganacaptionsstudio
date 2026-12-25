@@ -4421,10 +4421,18 @@
 
         (segments || []).forEach((segment, segmentIndex) => {
           const rawWords = Array.isArray(segment.words) ? segment.words : [];
+          const readSourceWordTime = (word, edge) => {
+            const ms = edge === 'start' ? word?.startMs : word?.endMs;
+            if (Number.isInteger(ms)) return ms / 1000;
+            const seconds = edge === 'start' ? word?.start : word?.end;
+            return seconds == null || seconds === '' || !Number.isFinite(Number(seconds)) ? null : Number(seconds);
+          };
           let words = rawWords.map(word => ({
+            id: word.id || null,
             word: String(word.word || word.text || '').trim(),
-            start: word.start == null || word.start === '' ? null : Number(word.start),
-            end: word.end == null || word.end === '' ? null : Number(word.end),
+            start: readSourceWordTime(word, 'start'),
+            end: readSourceWordTime(word, 'end'),
+            confidence: word.confidence == null ? null : Number(word.confidence),
             timing_source: word.timing_source || word.timingSource || 'asr_word',
             isKeyword: Boolean(word.isKeyword || word.emphasis || word.isEmphasis)
           })).filter(word => word.word);
@@ -4521,9 +4529,11 @@
               _origText: originalText,
               heroWordIndex,
               words: displayWords.map((word, wordIndex) => ({
+                id: word.id || undefined,
                 word: word.displayWord,
                 text: word.displayWord,
                 asrText: word.word,
+                confidence: Number.isFinite(word.confidence) ? word.confidence : undefined,
                 start: hasWordInterval(word) ? Number(word.start.toFixed(3)) : null,
                 end: hasWordInterval(word) ? Number(word.end.toFixed(3)) : null,
                 startMs: hasWordInterval(word) ? Math.round(word.start * 1000) : null,
@@ -4584,18 +4594,24 @@
           const payload = json.data || json;
           const segments = Array.isArray(payload.segments) ? payload.segments : [];
           const fallbackWordList = Array.isArray(payload.words) ? payload.words : [];
-          const firstTimedWord = fallbackWordList.find(word =>
-            word?.start != null && word?.end != null && Number.isFinite(Number(word.start)) &&
-            Number.isFinite(Number(word.end)) && Number(word.end) > Number(word.start)
-          );
-          const lastTimedWord = fallbackWordList.slice().reverse().find(word =>
-            word?.start != null && word?.end != null && Number.isFinite(Number(word.start)) &&
-            Number.isFinite(Number(word.end)) && Number(word.end) > Number(word.start)
-          );
+          const readFallbackWordTime = (word, edge) => {
+            const ms = edge === 'start' ? word?.startMs : word?.endMs;
+            if (Number.isInteger(ms)) return ms / 1000;
+            const seconds = edge === 'start' ? word?.start : word?.end;
+            return seconds == null || seconds === '' || !Number.isFinite(Number(seconds)) ? null : Number(seconds);
+          };
+          const firstTimedWord = fallbackWordList.find(word => {
+            const start = readFallbackWordTime(word, 'start'), end = readFallbackWordTime(word, 'end');
+            return start !== null && end !== null && end > start;
+          });
+          const lastTimedWord = fallbackWordList.slice().reverse().find(word => {
+            const start = readFallbackWordTime(word, 'start'), end = readFallbackWordTime(word, 'end');
+            return start !== null && end !== null && end > start;
+          });
           const fallbackWords = fallbackWordList.length
             ? [{
-                start: firstTimedWord ? Number(firstTimedWord.start) : null,
-                end: lastTimedWord ? Number(lastTimedWord.end) : null,
+                start: firstTimedWord ? readFallbackWordTime(firstTimedWord, 'start') : null,
+                end: lastTimedWord ? readFallbackWordTime(lastTimedWord, 'end') : null,
                 text: fallbackWordList.map(word => word.word || word.text).join(' '),
                 words: fallbackWordList
               }]
