@@ -45,6 +45,17 @@ test('word animation progress is deterministic for a given frame timestamp', () 
   assert.equal(a.wordScale, 1.08);
 });
 
+test('unmatched script words without intervals never become active at time zero', () => {
+  const cue = { startMs: 0, endMs: 1200, words: [
+    { text: 'known', startMs: 100, endMs: 300, timing_source: 'asr_word' },
+    { text: 'unmatched', startMs: null, endMs: null, start: null, end: null, timing_source: 'unmatched' }
+  ] };
+  assert.equal(render.hasWordTiming(cue.words[0]), true);
+  assert.equal(render.hasWordTiming(cue.words[1]), false);
+  assert.equal(render.resolveActiveWords(cue, 0).activeIndex, -1);
+  assert.equal(render.resolveActiveWords(cue, 200).activeIndex, 0);
+});
+
 test('frame-index conversion is integer and independent of render wall-clock time', () => {
   assert.equal(render.frameIndexToMs(15, 30), 500);
   assert.equal(render.frameIndexToMs(24, 24), 1000);
