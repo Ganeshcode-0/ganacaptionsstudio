@@ -71,7 +71,11 @@ function createProviderRegistry(options = {}) {
   }
 
   function providerSupportsLanguage(provider, language) {
-    if (!language || String(language).toLowerCase() === 'auto') return true;
+    if (!language || String(language).toLowerCase() === 'auto') {
+      // Cartesia batch STT defaults to English when language is omitted; never
+      // route an unknown-language clip there because that can translate speech.
+      return provider.name !== 'cartesia';
+    }
     try {
       provider.mapLanguage(language);
       return true;
