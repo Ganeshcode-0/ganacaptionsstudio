@@ -341,7 +341,7 @@ test('CartesiaProvider sends ink-whisper multipart STT with word timestamps, nor
     assert.equal(res.model, 'ink-whisper');
     assert.equal(res.timing_source, 'asr_word');
     assert.equal(seenAuth, 'Bearer sk_cartesia_test_123');
-    assert.equal(seenCartesiaVersion, '2024-06-10');
+    assert.equal(seenCartesiaVersion, '2026-08-14');
     assert.ok(seenBody.includes('ink-whisper'));
     assert.ok(seenBody.includes('timestamp_granularities[]'));
     assert.equal(res.segments[0].words.length, 2);
