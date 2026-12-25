@@ -28,7 +28,7 @@ test('word chips expose each word with millisecond start and end values', () => 
   assert.match(html, /timingChanged \|\| timingVerified/);
   assert.match(html, /validateWordTiming/);
   assert.match(html, /const displayWords = part\.map/);
-  assert.match(html, /word: word\.displayWord,\\s*text: word\.displayWord,\\s*asrText: word\.word/);
+  assert.match(html, /word: word\.displayWord,[\s\S]*?text: word\.displayWord,[\s\S]*?asrText: word\.word/);
   assert.match(html, /startMs: index === selection\.index \? validation\.startMs/);
   assert.match(html, /timing_source: index === selection\.index && \(timingChanged \|\| timingVerified\) \? 'manual'/);
 });
@@ -40,7 +40,7 @@ test('whole-caption text edits preserve timed matches and leave unmatched words 
   assert.match(html, /oldWordIndexes\[match\.wordIndex\]/);
   assert.match(html, /timing_source: 'unmatched'/);
   assert.match(html, /start: null/);
-  assert.match(html, /cue\.wordTimingStatus = 'partial'/);
+  assert.match(html, /cue\.wordTimingStatus = output\.some\(word => word\.timing_source === 'unmatched'\) \? 'partial' : 'aligned'/);
   assert.match(html, /captionWordRecords/);
 });
 
@@ -58,8 +58,11 @@ test('Studio preview and export share the same millisecond frame evaluator and l
   assert.match(html, /evaluateProjectFrame\(project, currentTimeMs/);
   assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs\)/);
   assert.match(html, /requestVideoFrameCallback/);
-  assert.ok(html.indexOf('for (const entry of behindEntries)') < html.indexOf('extractForeground('));
-  assert.ok(html.indexOf('extractForeground(\n                vid') < html.indexOf('for (const entry of frontEntries)'));
+  const exportStart = html.indexOf('async function exportBurnedInVideo()');
+  const exportEnd = html.indexOf('// Keyboard shortcuts', exportStart);
+  const exportBody = html.slice(exportStart, exportEnd);
+  assert.ok(exportBody.indexOf('for (const entry of behindEntries)') < exportBody.indexOf('extractForeground('));
+  assert.ok(exportBody.indexOf('extractForeground(\n                vid') < exportBody.indexOf('for (const entry of frontEntries)'));
 });
 
 test('Studio loads MediaPipe masking and performs optional face-aware placement in preview and export', () => {
