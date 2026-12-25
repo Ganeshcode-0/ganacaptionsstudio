@@ -21,7 +21,11 @@ test('word chips expose each word with millisecond start and end values', () => 
   assert.match(html, /data-word-edit=/);
   assert.match(html, /selectedWordStartMsInput/);
   assert.match(html, /selectedWordEndMsInput/);
+  assert.match(html, /selectedWordTimingVerified/);
+  assert.match(html, /timingChanged \|\| timingVerified/);
   assert.match(html, /validateWordTiming/);
+  assert.match(html, /const displayWords = part\.map/);
+  assert.match(html, /word: word\.displayWord, text: word\.displayWord, asrText: word\.word/);
   assert.match(html, /startMs: index === selection\.index \? validation\.startMs/);
   assert.match(html, /timing_source: index === selection\.index && timingChanged \? 'manual'/);
 });
