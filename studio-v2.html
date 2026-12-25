@@ -2002,8 +2002,9 @@
         const exactLibrary = window.GanaExactTemplateLibrary;
         const plan = project && accuracy
           ? accuracy.evaluateProjectFrame(project, currentTimeMs, cue => {
-              const template = exactLibrary?.getById?.(cue.tplId || cue.templateId || cue.exactTemplateId);
-              return template?.schema || null;
+              const templateId = cue.tplId || cue.templateId || cue.exactTemplateId;
+              return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
+                exactLibrary?.getById?.(templateId)?.schema || null;
             })
           : { active: getCaptions().filter(c => currentTimeMs >= Math.round(c.start * 1000) && currentTimeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })), behind: [], front: [] };
 
@@ -5080,6 +5081,9 @@ app.endUndoGroup();`;
       }
 
       // ==================== INIT ====================
+      window.GanaRenderSpec?.loadTemplateSpecs?.().catch(error => {
+        console.warn('[Gana] JSON template specification catalogue unavailable; built-in template defaults remain active.', error);
+      });
       loadStorage();
       setupCanvasBboxInteractions();
       setStyleSubTab('text');
