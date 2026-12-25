@@ -185,6 +185,8 @@ class TranscriptionService {
 
       const segStart = Number(Number(seg.start || 0).toFixed(2));
       const segEnd = Number(Number(seg.end || (segStart + 2.2)).toFixed(2));
+      const timingSource = seg.timing_source || seg.timingSource || 'unknown';
+      const rawWords = Array.isArray(seg.words) ? seg.words : [];
 
       return {
         id: 'cap_' + Date.now() + '_' + idx,
@@ -193,7 +195,8 @@ class TranscriptionService {
         text: rawText,
         textTenglish: rawTenglish,
         textEnglish: rawEnglish,
-        words: (seg.words || []).map(w => {
+        timingSource,
+        words: rawWords.map(w => {
           const wText = w.text || w.word || '';
           const wTeng = w.textTenglish || (win?.transliterationEngine ? win.transliterationEngine.toTenglish(wText) : wText);
           const wEng = w.textEnglish || '';
@@ -308,6 +311,7 @@ class TranscriptionService {
         end: Number((t + dur).toFixed(2)),
         text,
         textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text,
+        timingSource: 'none',
         words: [],
         x: 50,
         y: 80,
