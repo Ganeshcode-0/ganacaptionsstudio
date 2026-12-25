@@ -56,7 +56,7 @@ test('Studio preview and export share the same millisecond frame evaluator and l
   assert.match(html, /id="captionBehindLayer"/);
   assert.match(html, /id="personForegroundCanvas"/);
   assert.match(html, /evaluateProjectFrame\(project, currentTimeMs/);
-  assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs\)/);
+  assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs, cue =>/);
   assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs, cue =>/);
   assert.match(html, /getTemplateSpec\?\.\(templateId\)/);
   assert.match(html, /requestVideoFrameCallback/);
@@ -94,7 +94,7 @@ test('timed word alignment maps back to original source indexes after filtering 
 test('Studio V2 burned-in export adds source audio to the recorded stream', () => {
   assert.match(html, /createMediaElementSource\(vid\)/);
   assert.match(html, /createMediaStreamDestination\(\)/);
-  assert.match(html, /sourceNode\.connect\(destinationNode\)/);
+  assert.match(html, /audioRoute\.sourceNode\.connect\(audioRoute\.destinationNode\)/);
   assert.match(html, /connected: false/);
   assert.ok(html.indexOf('vid._ganaStudioExportAudio = {') < html.indexOf('if (!audioRoute.connected)'));
   assert.match(html, /monitorGain\.gain\.setValueAtTime\(state\.muted \? 0 : 1/);
