@@ -2495,10 +2495,18 @@
 
       function captionWordRecords(caption) {
         const supplied = Array.isArray(caption?.words) ? caption.words : [];
+        const readWordSeconds = (word, edge) => {
+          const msValue = edge === 'start' ? word.startMs : word.endMs;
+          if (Number.isInteger(msValue)) return msValue / 1000;
+          const secondsValue = edge === 'start' ? word.start : word.end;
+          return secondsValue == null || secondsValue === '' || !Number.isFinite(Number(secondsValue))
+            ? NaN : Number(secondsValue);
+        };
         if (supplied.length) {
           return supplied.map((word, index) => {
-            const start = Number.isFinite(Number(word.startMs)) ? Number(word.startMs) / 1000 : Number(word.start);
-            const end = Number.isFinite(Number(word.endMs)) ? Number(word.endMs) / 1000 : Number(word.end);
+            const start = readWordSeconds(word, 'start');
+            const end = readWordSeconds(word, 'end');
+            const hasTiming = Number.isFinite(start) && Number.isFinite(end) && end > start;
             return {
               text: String(word.text || word.word || '').trim(),
               asrText: String(word.asrText || word.word || word.text || '').trim(),
@@ -2506,30 +2514,30 @@
               isKeyword: Boolean(word.isKeyword || word.emphasis || word.isEmphasis),
               start,
               end,
-              timing_source: word.timing_source || 'estimated',
+              startMs: hasTiming ? Math.round(start * 1000) : null,
+              endMs: hasTiming ? Math.round(end * 1000) : null,
+              timing_source: word.timing_source || (hasTiming ? 'estimated' : 'unmatched'),
               sourceIndex: index,
               scriptAligned: Boolean(word.scriptAligned)
             };
-          }).filter(item => item.text && Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start);
+          }).filter(item => item.text);
         }
         const tokens = String(caption?.text || '').trim().split(/\s+/).filter(Boolean);
-        if (!tokens.length) return [];
-        const start = Number(caption.start) || 0;
-        const end = Math.max(start + 0.12, Number(caption.end) || start + tokens.length * 0.3);
-        const total = tokens.reduce((sum, token) => sum + Math.max(1, token.length), 0);
-        let cursor = start;
-        return tokens.map((token, index) => {
-          const share = (Math.max(1, token.length) / total) * (end - start);
-          const wordStart = cursor;
-          const wordEnd = index === tokens.length - 1 ? end : Math.max(wordStart + 0.025, cursor + share);
-          cursor = wordEnd;
-          return { text: token, start: wordStart, end: wordEnd, timing_source: 'estimated', sourceIndex: index, scriptAligned: false };
-        });
+        return tokens.map((token, index) => ({
+          text: token, asrText: token, start: NaN, end: NaN,
+          startMs: null, endMs: null, timing_source: 'unmatched',
+          sourceIndex: index, scriptAligned: false, isKeyword: false
+        }));
       }
 
       function splitCaptionToWordCues(caption, wordsPerCue = state.wordsPerCue || 3, stylePatch = null, scriptMode = state.lang) {
         const records = captionWordRecords(caption);
         if (!records.length) return [];
+        if (records.some(word => !Number.isFinite(word.start) || !Number.isFinite(word.end) || word.end <= word.start)) {
+          const unchanged = JSON.parse(JSON.stringify(caption));
+          if (stylePatch) Object.assign(unchanged, JSON.parse(JSON.stringify(stylePatch)));
+          return [unchanged];
+        }
         const count = Math.max(1, Math.min(4, Number(wordsPerCue) || 3));
         const out = [];
         for (let i = 0; i < records.length; i += count) {
@@ -3350,65 +3358,69 @@
         cue._origText = newText;
         if (!tokens.length) { cue.words = []; return; }
 
-        const start = Math.max(0, Number(cue.start) || 0);
-        const end = Math.max(start + 0.1, Number(cue.end) || start + 1);
-        const makeEstimated = (token, index, wordStart, wordEnd, previous) => ({
+        const hasTime = word => Number.isInteger(word?.startMs) && Number.isInteger(word?.endMs) && word.endMs > word.startMs ||
+          word?.start != null && word?.end != null && Number.isFinite(Number(word.start)) &&
+          Number.isFinite(Number(word.end)) && Number(word.end) > Number(word.start);
+        const readSeconds = (word, edge) => {
+          const ms = edge === 'start' ? word?.startMs : word?.endMs;
+          if (Number.isInteger(ms)) return ms / 1000;
+          const value = edge === 'start' ? word?.start : word?.end;
+          return value == null || value === '' || !Number.isFinite(Number(value)) ? NaN : Number(value);
+        };
+        const unmatchedWord = (token, index, previous = null) => ({
           id: previous?.id || cue.id + '_w' + index,
           word: token,
           text: token,
-          referenceText: previous && token !== (previous.text || previous.word) ? token : previous?.referenceText,
+          referenceText: token !== (previous?.text || previous?.word) ? token : previous?.referenceText,
           asrText: previous?.asrText || previous?.word || previous?.text || undefined,
-          start: Number(wordStart.toFixed(3)),
-          end: Number(Math.max(wordStart + 0.02, wordEnd).toFixed(3)),
-          startMs: Math.round(wordStart * 1000),
-          endMs: Math.round(Math.max(wordStart + 0.02, wordEnd) * 1000),
-          timing_source: 'estimated'
+          isKeyword: Boolean(previous?.isKeyword),
+          start: null,
+          end: null,
+          startMs: null,
+          endMs: null,
+          timing_source: 'unmatched'
         });
 
         if (!oldWords.length) {
-          const weight = tokens.reduce((sum, token) => sum + Math.max(1, Array.from(token).length), 0) || tokens.length;
-          let cursor = start;
-          cue.words = tokens.map((token, index) => {
-            const share = Math.max(1, Array.from(token).length) / weight;
-            const wordStart = cursor;
-            const wordEnd = index === tokens.length - 1 ? end : cursor + share * (end - start);
-            cursor = wordEnd;
-            return makeEstimated(token, index, wordStart, wordEnd, null);
-          });
+          cue.words = tokens.map((token, index) => unmatchedWord(token, index));
+          cue.wordTimingStatus = 'needs_alignment';
           return;
         }
 
-        const accuracy = window.GanaCaptionAccuracy;
-        const oldTimedWords = oldWords.map(word => ({
-          text: word.text || word.word || '',
-          start: Number.isFinite(Number(word.startMs)) ? Number(word.startMs) / 1000 : Number(word.start),
-          end: Number.isFinite(Number(word.endMs)) ? Number(word.endMs) / 1000 : Number(word.end),
-          timing_source: word.timing_source || 'estimated'
-        }));
-        const alignment = accuracy?.alignScriptToTimedWords?.(tokens.join(' '), oldTimedWords);
+        const oldTimedWords = oldWords.map(word => {
+          const measuredOrReviewed = ['asr_word', 'manual'].includes(String(word.timing_source || '').toLowerCase());
+          return {
+            text: word.referenceText || word.text || word.word || '',
+            start: hasTime(word) && measuredOrReviewed ? readSeconds(word, 'start') : NaN,
+            end: hasTime(word) && measuredOrReviewed ? readSeconds(word, 'end') : NaN,
+            timing_source: word.timing_source || 'estimated'
+          };
+        });
+        const alignment = window.GanaCaptionAccuracy?.alignScriptToTimedWords?.(tokens.join(' '), oldTimedWords);
         const matches = new Map((alignment?.matches || []).map(match => [match.scriptIndex, match.wordIndex]));
 
-        // When the token count is unchanged, a single-word spelling correction
-        // keeps that word's existing timing even if its spelling is very different.
+        // With an unchanged token count, treat same-position spelling edits as
+        // edits to the existing word. Preserve its timing source; never invent one.
         if (tokens.length === oldWords.length) {
           tokens.forEach((token, index) => {
-            if (!matches.has(index)) matches.set(index, index);
+            if (!matches.has(index) && hasTime(oldWords[index])) matches.set(index, index);
           });
         }
 
         const output = new Array(tokens.length);
         matches.forEach((oldIndex, newIndex) => {
           const previous = oldWords[oldIndex];
-          if (!previous) return;
-          const wordStart = Number.isFinite(Number(previous.startMs)) ? Number(previous.startMs) / 1000 : Number(previous.start);
-          const wordEnd = Number.isFinite(Number(previous.endMs)) ? Number(previous.endMs) / 1000 : Number(previous.end);
+          if (!previous || !hasTime(previous)) return;
+          const wordStart = readSeconds(previous, 'start');
+          const wordEnd = readSeconds(previous, 'end');
           if (!Number.isFinite(wordStart) || !Number.isFinite(wordEnd) || wordEnd <= wordStart) return;
+          const textWasCorrected = tokens[newIndex] !== (previous.text || previous.word);
           output[newIndex] = {
             ...previous,
             id: previous.id || cue.id + '_w' + newIndex,
             word: tokens[newIndex],
             text: tokens[newIndex],
-            referenceText: tokens[newIndex] !== (previous.text || previous.word) ? tokens[newIndex] : previous.referenceText,
+            referenceText: textWasCorrected ? tokens[newIndex] : previous.referenceText,
             asrText: previous.asrText || previous.word || previous.text || undefined,
             start: wordStart,
             end: wordEnd,
@@ -3418,40 +3430,13 @@
           };
         });
 
-        // New words are assigned estimates only inside the interval between the
-        // nearest preserved word timings. They are never labelled as ASR timings.
-        let cursorIndex = 0;
-        while (cursorIndex < tokens.length) {
-          if (output[cursorIndex]) { cursorIndex++; continue; }
-          const runStart = cursorIndex;
-          while (cursorIndex < tokens.length && !output[cursorIndex]) cursorIndex++;
-          const runEnd = cursorIndex;
-          const previousAnchor = runStart > 0 ? output[runStart - 1] : null;
-          const nextAnchor = runEnd < tokens.length ? output[runEnd] : null;
-          let left = previousAnchor ? previousAnchor.end : start;
-          let right = nextAnchor ? nextAnchor.start : end;
-          if (!Number.isFinite(left)) left = start;
-          if (!Number.isFinite(right)) right = end;
-          if (right - left < (runEnd - runStart) * 0.02) {
-            left = start;
-            right = end;
-          }
-          const runTokens = tokens.slice(runStart, runEnd);
-          const totalWeight = runTokens.reduce((sum, token) => sum + Math.max(1, Array.from(token).length), 0) || runTokens.length;
-          let point = left;
-          runTokens.forEach((token, offset) => {
-            const index = runStart + offset;
-            const share = Math.max(1, Array.from(token).length) / totalWeight;
-            const wordStart = point;
-            const wordEnd = offset === runTokens.length - 1 ? right : point + share * (right - left);
-            output[index] = makeEstimated(token, index, wordStart, wordEnd, null);
-            point = wordEnd;
-          });
+        for (let index = 0; index < tokens.length; index++) {
+          if (!output[index]) output[index] = unmatchedWord(tokens[index], index, oldWords[index] || null);
         }
         cue.words = output;
+        cue.wordTimingStatus = output.some(word => word.timing_source === 'unmatched') ? 'partial' : 'aligned';
       }
 
-      // ==================== EXPORT QUALITY INSPECTOR ====================
       function runExportQualityCheck() {
         const box = document.getElementById('exportQualityReport');
         const p = getActiveProject();
