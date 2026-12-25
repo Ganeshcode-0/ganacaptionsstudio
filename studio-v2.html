@@ -3196,19 +3196,104 @@
         const tokens = String(newText || '').trim().split(/\s+/).filter(Boolean);
         cue.text = newText;
         if (!tokens.length) { cue.words = []; return; }
-        const start = Number(cue.start) || 0;
+
+        const start = Math.max(0, Number(cue.start) || 0);
         const end = Math.max(start + 0.1, Number(cue.end) || start + 1);
-        const total = end - start;
-        const oldByIdx = oldWords;
-        cue.words = tokens.map((tok, i) => {
-          const prev = oldByIdx[i];
-          if (prev && prev.text === tok && typeof prev.start === 'number' && typeof prev.end === 'number') {
-            return { id: prev.id || `${cue.id}_w${i}`, text: tok, start: prev.start, end: prev.end };
-          }
-          const ws = +(start + (total * i) / tokens.length).toFixed(3);
-          const we = +(start + (total * (i + 1)) / tokens.length).toFixed(3);
-          return { id: `${cue.id}_w${i}`, text: tok, start: ws, end: Math.max(ws + 0.02, we) };
+        const makeEstimated = (token, index, wordStart, wordEnd, previous) => ({
+          id: previous?.id || cue.id + '_w' + index,
+          word: token,
+          text: token,
+          asrText: previous?.asrText || previous?.word || previous?.text || undefined,
+          start: Number(wordStart.toFixed(3)),
+          end: Number(Math.max(wordStart + 0.02, wordEnd).toFixed(3)),
+          startMs: Math.round(wordStart * 1000),
+          endMs: Math.round(Math.max(wordStart + 0.02, wordEnd) * 1000),
+          timing_source: 'estimated'
         });
+
+        if (!oldWords.length) {
+          const weight = tokens.reduce((sum, token) => sum + Math.max(1, Array.from(token).length), 0) || tokens.length;
+          let cursor = start;
+          cue.words = tokens.map((token, index) => {
+            const share = Math.max(1, Array.from(token).length) / weight;
+            const wordStart = cursor;
+            const wordEnd = index === tokens.length - 1 ? end : cursor + share * (end - start);
+            cursor = wordEnd;
+            return makeEstimated(token, index, wordStart, wordEnd, null);
+          });
+          return;
+        }
+
+        const accuracy = window.GanaCaptionAccuracy;
+        const oldTimedWords = oldWords.map(word => ({
+          text: word.text || word.word || '',
+          start: Number.isFinite(Number(word.startMs)) ? Number(word.startMs) / 1000 : Number(word.start),
+          end: Number.isFinite(Number(word.endMs)) ? Number(word.endMs) / 1000 : Number(word.end),
+          timing_source: word.timing_source || 'estimated'
+        }));
+        const alignment = accuracy?.alignScriptToTimedWords?.(tokens.join(' '), oldTimedWords);
+        const matches = new Map((alignment?.matches || []).map(match => [match.scriptIndex, match.wordIndex]));
+
+        // When the token count is unchanged, a single-word spelling correction
+        // keeps that word's existing timing even if its spelling is very different.
+        if (tokens.length === oldWords.length) {
+          tokens.forEach((token, index) => {
+            if (!matches.has(index)) matches.set(index, index);
+          });
+        }
+
+        const output = new Array(tokens.length);
+        matches.forEach((oldIndex, newIndex) => {
+          const previous = oldWords[oldIndex];
+          if (!previous) return;
+          const wordStart = Number.isFinite(Number(previous.startMs)) ? Number(previous.startMs) / 1000 : Number(previous.start);
+          const wordEnd = Number.isFinite(Number(previous.endMs)) ? Number(previous.endMs) / 1000 : Number(previous.end);
+          if (!Number.isFinite(wordStart) || !Number.isFinite(wordEnd) || wordEnd <= wordStart) return;
+          output[newIndex] = {
+            ...previous,
+            id: previous.id || cue.id + '_w' + newIndex,
+            word: tokens[newIndex],
+            text: tokens[newIndex],
+            asrText: previous.asrText || previous.word || previous.text || undefined,
+            start: wordStart,
+            end: wordEnd,
+            startMs: Math.round(wordStart * 1000),
+            endMs: Math.round(wordEnd * 1000),
+            timing_source: previous.timing_source || 'estimated'
+          };
+        });
+
+        // New words are assigned estimates only inside the interval between the
+        // nearest preserved word timings. They are never labelled as ASR timings.
+        let cursorIndex = 0;
+        while (cursorIndex < tokens.length) {
+          if (output[cursorIndex]) { cursorIndex++; continue; }
+          const runStart = cursorIndex;
+          while (cursorIndex < tokens.length && !output[cursorIndex]) cursorIndex++;
+          const runEnd = cursorIndex;
+          const previousAnchor = runStart > 0 ? output[runStart - 1] : null;
+          const nextAnchor = runEnd < tokens.length ? output[runEnd] : null;
+          let left = previousAnchor ? previousAnchor.end : start;
+          let right = nextAnchor ? nextAnchor.start : end;
+          if (!Number.isFinite(left)) left = start;
+          if (!Number.isFinite(right)) right = end;
+          if (right - left < (runEnd - runStart) * 0.02) {
+            left = start;
+            right = end;
+          }
+          const runTokens = tokens.slice(runStart, runEnd);
+          const totalWeight = runTokens.reduce((sum, token) => sum + Math.max(1, Array.from(token).length), 0) || runTokens.length;
+          let point = left;
+          runTokens.forEach((token, offset) => {
+            const index = runStart + offset;
+            const share = Math.max(1, Array.from(token).length) / totalWeight;
+            const wordStart = point;
+            const wordEnd = offset === runTokens.length - 1 ? right : point + share * (right - left);
+            output[index] = makeEstimated(token, index, wordStart, wordEnd, oldWords[index] || null);
+            point = wordEnd;
+          });
+        }
+        cue.words = output;
       }
 
       // ==================== EXPORT QUALITY INSPECTOR ====================
@@ -3556,6 +3641,16 @@
             } else {
               cue.text = cue._origText;
               cue.fontFamily = "'Montserrat', sans-serif";
+            }
+            if (Array.isArray(cue.words) && cue.words.length) {
+              cue.words = cue.words.map(word => {
+                const sourceText = word.asrText || word.word || word.text || '';
+                let displayText = sourceText;
+                if (state.lang === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(sourceText)) {
+                  displayText = window.transliterationEngine.toTenglish(sourceText);
+                }
+                return { ...word, word: displayText, text: displayText, asrText: sourceText };
+              });
             }
           });
           renderAll();
