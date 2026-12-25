@@ -30,7 +30,7 @@ test('Video restoration in the editor also repopulates the in-memory transcripti
 test('Auto Captions renders the backend message instead of coercing the error object', () => {
   assert.match(studio, /const apiError = json\?\.error/);
   assert.match(studio, /typeof apiError === 'string' \? apiError : apiError\?\.message/);
-  assert.match(studio, /Auto-captions: \$\{err\.message/);
+  assert.match(studio, /showToast\('Auto-captions: ' \+ \(error\.message/);
 });
 
 test('Auto Captions continues through the backend plan router with Groq configured as its primary free provider', () => {
@@ -38,5 +38,7 @@ test('Auto Captions continues through the backend plan router with Groq configur
     studio,
     /\/api\/transcribe\?language=.*provider=auto/
   );
-  assert.match(studio, /Transcribing audio · estimated progress/);
+  assert.match(studio, /setAutoCaptionStage\(2, 'Transcription is running/);
+  assert.match(studio, /auto-caption-indeterminate/);
+  assert.doesNotMatch(studio, /estimated progress/);
 });
