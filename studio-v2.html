@@ -15,8 +15,10 @@
   <script src="js/animation-engine.js"></script>
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
+  <script src="js/render-spec.js"></script>
   <script src="js/exact-template-engine.js"></script>
   <script src="js/caption-accuracy.js"></script>
+  <script src="js/masking.js"></script>
   <script src="js/pro-templates.js"></script>
   <script src="js/creator-assets.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -482,7 +484,9 @@
             <div id="snapGuideV" class="snap-guide-v hidden"></div>
             <div id="snapGuideH" class="snap-guide-h hidden"></div>
 
-            <!-- Caption Rendering Layer -->
+            <!-- Four-layer composition: video → behind text → person cutout → front text -->
+            <div id="captionBehindLayer" class="absolute inset-0 z-10 pointer-events-none overflow-hidden"></div>
+            <canvas id="personForegroundCanvas" class="absolute inset-0 z-[15] pointer-events-none hidden" aria-hidden="true"></canvas>
             <div id="captionRenderLayer" class="absolute inset-0 z-20 pointer-events-none overflow-hidden"></div>
 
             <!-- On-Canvas CapCut Selection Bounding Box -->
@@ -669,6 +673,10 @@
                   <input id="selectedWordEndMsInput" type="number" min="1" step="1" class="w-full rounded-lg bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white outline-none focus:border-[#F97316]" />
                 </label>
               </div>
+              <label class="flex items-center gap-2 text-[10px] text-slate-400">
+                <input id="selectedWordEmphasisToggle" type="checkbox" class="accent-[#F97316]" />
+                Emphasize this word
+              </label>
               <label class="flex items-center gap-2 text-[10px] text-slate-400">
                 <input id="selectedWordTimingVerified" type="checkbox" class="accent-[#F97316]" />
                 I reviewed these word timings
