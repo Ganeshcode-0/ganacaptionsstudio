@@ -164,8 +164,12 @@ class BaseTranscriptionProvider {
   }
 
   normalizeLanguage(lang = 'auto') {
-    const rawKey = String(lang || 'auto').toLowerCase();
-    return LANGUAGE_ALIASES[rawKey] || rawKey;
+    const rawKey = String(lang || 'auto').trim().toLowerCase().replace(/_/g, '-');
+    if (LANGUAGE_ALIASES[rawKey]) return LANGUAGE_ALIASES[rawKey];
+    // Accept BCP-47 values (for example te-IN, hi-IN, en-US) while preserving
+    // language-specific mappings in each provider's own language table.
+    const primarySubtag = rawKey.split('-')[0];
+    return LANGUAGE_ALIASES[primarySubtag] || primarySubtag || 'auto';
   }
 
   mapLanguage(lang = 'auto') {
