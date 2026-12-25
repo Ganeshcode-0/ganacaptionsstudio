@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('../../js/render-spec');
 const templates = require('../../js/exact-template-engine');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -91,6 +92,28 @@ test('serializes the same multi-layer template into a canvas-export SVG frame', 
   assert.match(svg, /linear-gradient/);
 });
 
+test('exact template preview/export markup highlights the same active word using ms timing', () => {
+  const caption = {
+    id: 'timed-caption',
+    tplId: 'clip5a_orange_3d_editorial',
+    text: 'we make magic',
+    start: 0,
+    end: 1,
+    x: 50,
+    y: 55,
+    words: [
+      { text: 'we', startMs: 0, endMs: 180, timing_source: 'asr_word' },
+      { text: 'make', startMs: 200, endMs: 470, timing_source: 'asr_word' },
+      { text: 'magic', startMs: 500, endMs: 950, timing_source: 'asr_word' }
+    ]
+  };
+  const svg = templates.serializeSvg(caption, 0.3, 1080, 1920, { scriptMode: 'english' });
+  assert.match(svg, /data-active-word-index="1"/);
+  assert.match(svg, /class="gana-active-word" data-word-index="1"/);
+  assert.match(svg, /background:#F97316/);
+  assert.match(svg, /transform:scale\(1\.0?\d*\)/);
+});
+
 test('escapes untrusted caption text before inserting it into template HTML', () => {
   const svg = templates.serializeSvg({
     tplId: 'ac_blockbuster',
@@ -120,7 +143,7 @@ test('Studio V2 uses the exact renderer for preview, selection and final video e
   const studioHtml = fs.readFileSync(path.join(repoRoot, 'studio-v2.html'), 'utf8');
   assert.match(studioHtml, /src="js\/exact-template-engine\.js"/);
   assert.match(studioHtml, /exactLibrary\.getAll\(\)/);
-  assert.match(studioHtml, /exactLibrary\.createSceneElement\(c/);
+  assert.match(studioHtml, /exactLibrary\.createSceneElement\(renderCue/);
   assert.match(studioHtml, /await exactLibrary\.drawToCanvas\(/);
   assert.match(studioHtml, /No inaccurate fallback video was saved/);
 });

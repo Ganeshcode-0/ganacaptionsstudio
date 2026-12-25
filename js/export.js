@@ -488,18 +488,36 @@ class VideoExporter {
       // 2. Collect ALL active captions and text overlays visible at curTime
       const renderLayers = getActiveRenderLayers(project, curTime);
 
-      // 3. Draw layers configured behind speaker
+      // 3. Draw layers configured behind speaker. Face avoidance is transient:
+      // it does not rewrite saved caption coordinates and uses the same helper
+      // as Studio V2 preview.
+      const canMaskPerson = Boolean(hasRealVideo && project.personMaskEnabled && window.personMaskEngine && window.personMaskEngine.isReady(video));
+      const sourceFaceBox = canMaskPerson ? window.personMaskEngine.detectFace(video) : null;
+      const videoPlacement = hasRealVideo
+        ? this.computeVideoPlacement(video.videoWidth || width, video.videoHeight || height, width, height)
+        : null;
+      const faceBoxForCanvas = sourceFaceBox && videoPlacement ? {
+        x: (videoPlacement.dx + sourceFaceBox.x * videoPlacement.dWidth) / width,
+        y: (videoPlacement.dy + sourceFaceBox.y * videoPlacement.dHeight) / height,
+        width: sourceFaceBox.width * videoPlacement.dWidth / width,
+        height: sourceFaceBox.height * videoPlacement.dHeight / height
+      } : null;
       renderLayers.behind.forEach((entry) => {
-        this.renderLayerToCanvas(ctx, entry, curTime, project.scriptMode, width, height);
+        let renderEntry = entry;
+        if (faceBoxForCanvas && window.personMaskEngine?.resolveFaceSafeY) {
+          const safe = window.personMaskEngine.resolveFaceSafeY(entry.item, faceBoxForCanvas, width, height);
+          if (safe.adjusted) renderEntry = { ...entry, item: { ...entry.item, y: safe.y } };
+        }
+        this.renderLayerToCanvas(ctx, renderEntry, curTime, project.scriptMode, width, height);
       });
 
       // 4. Draw person cutout over behind layers with soft silhouette contact shadow if Subject Masking is active
-      if (hasRealVideo && project.personMaskEnabled && window.personMaskEngine && window.personMaskEngine.isReady(video)) {
+      if (canMaskPerson) {
         const vw = video.videoWidth || width;
         const vh = video.videoHeight || height;
-        const fgCanvas = window.personMaskEngine.extractForeground(video, vw, vh);
+        const fgCanvas = window.personMaskEngine.extractForeground(video, vw, vh, true);
         if (fgCanvas) {
-          const { dx, dy, dWidth, dHeight } = this.computeVideoPlacement(vw, vh, width, height);
+          const { dx, dy, dWidth, dHeight } = videoPlacement || this.computeVideoPlacement(vw, vh, width, height);
           ctx.save();
           ctx.shadowColor = 'rgba(0, 0, 0, 0.48)';
           ctx.shadowBlur = Math.round(16 * (width / 720));

@@ -15,7 +15,10 @@
   <script src="js/animation-engine.js"></script>
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
+  <script src="js/render-spec.js"></script>
   <script src="js/exact-template-engine.js"></script>
+  <script src="js/caption-accuracy.js"></script>
+  <script src="js/masking.js"></script>
   <script src="js/pro-templates.js"></script>
   <script src="js/creator-assets.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -23,6 +26,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Anton&family=Bebas+Neue&family=Bodoni+Moda:wght@700&family=Bowlby+One+SC&family=Caveat:wght@500;700&family=Cookie&family=Cormorant+Garamond:wght@700&family=DM+Sans:wght@500;700&family=DM+Serif+Display:ital@0;1&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter+Tight:wght@400;600;700;800&family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600&family=JetBrains+Mono:wght@600;700&family=League+Spartan:wght@700&family=Lora:wght@500&family=Manrope:wght@500&family=Michroma&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500;1,800&family=Noto+Sans+Telugu:wght@400;500;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,400;1,500;1,600;1,700&family=Poppins:ital,wght@0,600;0,700;0,800;1,700&family=Rajdhani:wght@600&family=Sora:wght@700&family=Space+Grotesk:wght@600;700&family=Syne:wght@800&display=swap" rel="stylesheet" />
   <style>
     .hidden { display: none !important; }
+    @keyframes ganaCaptionPulse { 0%,100% { transform:scale(1); box-shadow:0 0 0 0 rgba(249,115,22,.34); } 50% { transform:scale(1.06); box-shadow:0 0 0 8px rgba(249,115,22,0); } }
+    @keyframes ganaCaptionIndeterminate { 0% { transform:translateX(-120%); } 100% { transform:translateX(340%); } }
+    .gana-caption-pulse { animation:ganaCaptionPulse 1.35s ease-in-out infinite; }
+    .auto-caption-indeterminate { animation:ganaCaptionIndeterminate 1.5s ease-in-out infinite; }
     :root { --brand-cream: #FFF7ED; --brand-orange: #F97316; }
     :root {
       --bg-obsidian: #07090F;
@@ -477,7 +484,9 @@
             <div id="snapGuideV" class="snap-guide-v hidden"></div>
             <div id="snapGuideH" class="snap-guide-h hidden"></div>
 
-            <!-- Caption Rendering Layer -->
+            <!-- Four-layer composition: video → behind text → person cutout → front text -->
+            <div id="captionBehindLayer" class="absolute inset-0 z-10 pointer-events-none overflow-hidden"></div>
+            <canvas id="personForegroundCanvas" class="absolute inset-0 z-[15] pointer-events-none hidden" aria-hidden="true"></canvas>
             <div id="captionRenderLayer" class="absolute inset-0 z-20 pointer-events-none overflow-hidden"></div>
 
             <!-- On-Canvas CapCut Selection Bounding Box -->
@@ -627,14 +636,57 @@
                 <select id="captionWordsPerCue" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white"><option value="1">1 word</option><option value="2">2 words</option><option value="3" selected>3 words</option><option value="4">4 words</option></select>
               </label>
             </div>
-            <div id="autoCaptionProgressWrap" class="hidden p-2.5 rounded-xl border border-[#00E5B8]/25 bg-[#00E5B8]/5 space-y-2">
-              <div class="flex items-center justify-between text-[11px]"><span id="autoCaptionProgressLabel" class="text-slate-200">Preparing transcription…</span><span id="autoCaptionProgressPct" class="font-mono text-[#00E5B8]">0%</span></div>
-              <div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div id="autoCaptionProgressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-[#00E5B8] to-[#FF9F1C] transition-[width] duration-200"></div></div>
+            <div id="autoCaptionProgressWrap" class="hidden p-3 rounded-xl border border-[#F97316]/30 bg-[#F97316]/5 space-y-3">
+              <div class="flex items-center gap-2.5">
+                <div class="gana-caption-pulse flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F97316] text-[#07090F] text-sm font-black">G</div>
+                <div class="min-w-0 flex-1">
+                  <div id="autoCaptionProgressLabel" class="text-[11px] font-semibold text-white">Preparing source media…</div>
+                  <div id="autoCaptionProgressStep" class="mt-0.5 text-[10px] text-slate-400">Step 1 of 5</div>
+                </div>
+                <span id="autoCaptionProgressPct" class="text-[10px] font-mono text-[#F97316]">WAIT</span>
+              </div>
+              <div class="h-1.5 rounded-full bg-white/10 overflow-hidden"><div id="autoCaptionProgressBar" class="auto-caption-indeterminate h-full w-1/3 rounded-full bg-gradient-to-r from-[#F97316] to-[#FF9F1C]"></div></div>
+              <div id="autoCaptionStepList" class="grid grid-cols-2 gap-1 text-[10px] text-slate-500">
+                <span data-caption-step="0">○ Prepare media</span><span data-caption-step="1">○ Send request</span>
+                <span data-caption-step="2">○ Transcribe audio</span><span data-caption-step="3">○ Validate word times</span>
+                <span data-caption-step="4">○ Build captions</span>
+              </div>
               <div class="flex justify-end"><button id="btnCancelAutoCaptions" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 text-xs text-slate-200 hover:bg-white/15">Cancel</button></div>
             </div>
 
             <!-- Sub-panel A: Timecoded Captions List -->
             <div id="panelCueList" class="space-y-2"></div>
+            <div id="selectedWordTimingEditor" class="hidden rounded-xl border border-[#F97316]/30 bg-[#F97316]/5 p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-[11px] font-bold text-white">Word timing editor</div>
+                <span id="selectedWordTimingSource" class="text-[9px] text-slate-400">Measured timing</span>
+              </div>
+              <div id="selectedWordTimingLabel" class="text-[10px] text-slate-300">Select a word to edit its timing.</div>
+              <label class="block space-y-1 text-[10px] text-slate-400">Word text
+                <input id="selectedWordTextInput" type="text" class="w-full rounded-lg bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white outline-none focus:border-[#F97316]" />
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="space-y-1 text-[10px] text-slate-400">Start (milliseconds)
+                  <input id="selectedWordStartMsInput" type="number" min="0" step="1" class="w-full rounded-lg bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white outline-none focus:border-[#F97316]" />
+                </label>
+                <label class="space-y-1 text-[10px] text-slate-400">End (milliseconds)
+                  <input id="selectedWordEndMsInput" type="number" min="1" step="1" class="w-full rounded-lg bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white outline-none focus:border-[#F97316]" />
+                </label>
+              </div>
+              <label class="flex items-center gap-2 text-[10px] text-slate-400">
+                <input id="selectedWordEmphasisToggle" type="checkbox" class="accent-[#F97316]" />
+                Emphasize this word
+              </label>
+              <label class="flex items-center gap-2 text-[10px] text-slate-400">
+                <input id="selectedWordTimingVerified" type="checkbox" class="accent-[#F97316]" />
+                I reviewed these word timings
+              </label>
+              <div class="flex items-center justify-end gap-2">
+                <button id="btnCancelWordTimingEdit" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-[10px] text-slate-300">Cancel</button>
+                <button id="btnSaveWordTimingEdit" type="button" class="px-3 py-1.5 rounded-lg bg-[#F97316] text-[10px] font-bold text-[#07090F]">Save word</button>
+              </div>
+              <div id="wordTimingValidationMessage" class="text-[10px] text-rose-300" aria-live="polite"></div>
+            </div>
 
             <!-- Sub-panel B: Real Script-to-Timeline Auto-Sync, SRT Import & Spell-Check -->
             <div id="panelScriptSync" class="hidden space-y-3">
@@ -646,10 +698,12 @@
                 </div>
                 <textarea id="refScriptInput" rows="5" class="w-full rounded-xl bg-[#141824] border border-white/10 p-2.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#FF9F1C]" placeholder="Paste your English, Tenglish, or తెలుగు script here. Use ALL CAPS or $numbers for punch words (e.g. My service is NOT based on $300K)..."></textarea>
                 <div class="grid grid-cols-2 gap-2">
-                  <button id="btnGenerateFromScript" type="button" class="py-2 rounded-xl bg-[#FF9F1C] text-[#07090F] font-bold text-xs hover:brightness-110 transition">Auto-Sync to Video</button>
+                  <button id="btnGenerateFromScript" type="button" class="py-2 rounded-xl bg-[#FF9F1C] text-[#07090F] font-bold text-xs hover:brightness-110 transition">Align Script to Speech</button>
                   <button id="btnRunSpellCheck" type="button" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs transition">Spell-Check Cues</button>
                 </div>
+                <div class="text-[10px] text-slate-500">Alignment uses measured recognition word times. Unmatched script words are reported, never assigned invented timings.</div>
               </div>
+              <div id="scriptAlignmentSummary" class="hidden rounded-xl border border-white/10 bg-[#0B0E16] p-2.5 text-[10px] text-slate-300 space-y-1"></div>
               <div id="spellCheckResults" class="space-y-1.5"></div>
             </div>
           </div>
@@ -1654,45 +1708,95 @@
       function generateCaptionsFromScript(rawScript) {
         const proj = getActiveProject();
         if (!proj) return;
-        const clean = rawScript.trim();
-        if (!clean) { showToast('Paste your script first'); return; }
-        pushUndo();
+        const clean = String(rawScript || '').trim();
+        if (!clean) { showToast('Paste your reference script first'); return; }
+        const accuracy = window.GanaCaptionAccuracy;
+        if (!accuracy?.alignScriptToTimedWords) {
+          showToast('Script alignment engine is unavailable. Reload the editor and try again.');
+          return;
+        }
 
-        // Split into natural 2-4 word phrases or preserve line breaks
-        const lines = clean.split(/\n+/).map(l => l.trim()).filter(Boolean);
-        let chunks = [];
-        lines.forEach(line => {
-          const words = line.split(/\s+/);
-          if (words.length <= 4) {
-            chunks.push(line);
-          } else {
-            for (let i = 0; i < words.length; i += 3) {
-              chunks.push(words.slice(i, i + 3).join(' '));
-            }
+        const timedWords = [];
+        const sourceLocations = [];
+        (proj.captions || []).forEach(caption => {
+          captionWordRecords(caption).forEach((word, localIndex) => {
+            const source = String(word.timing_source || '').toLowerCase();
+            if (!Number.isFinite(word.start) || !Number.isFinite(word.end) || word.end <= word.start) return;
+            if (!['asr_word', 'manual'].includes(source)) return;
+            sourceLocations.push({ cueId: caption.id, localIndex });
+            timedWords.push({ text: word.text, start: word.start, end: word.end, timing_source: source });
+          });
+        });
+
+        if (!timedWords.length) {
+          showToast('Generate a transcript with real word timings first. Script-only timing is not invented.');
+          return;
+        }
+
+        const alignment = accuracy.alignScriptToTimedWords(clean, timedWords);
+        if (!alignment.matchedCount) {
+          const summary = document.getElementById('scriptAlignmentSummary');
+          if (summary) {
+            summary.classList.remove('hidden');
+            summary.textContent = 'No reliable word matches were found. Check that the pasted script uses the same spoken language/script as the transcript.';
           }
+          showToast('No reliable script-to-speech matches found');
+          return;
+        }
+
+        pushUndo();
+        const replacements = new Map();
+        alignment.matches.forEach(match => {
+          const location = sourceLocations[match.wordIndex];
+          if (location) replacements.set(location.cueId + ':' + location.localIndex, match);
         });
 
-        const totalDur = Math.max(2, proj.durationSec || 10);
-        const slot = totalDur / Math.max(1, chunks.length);
-        proj.captions = chunks.map((txt, i) => {
-          const { tplId, style } = classifySmartStyle(txt, i);
-          return Object.assign({
-            id: 'c_' + Date.now() + '_' + i,
-            start: +(i * slot).toFixed(2),
-            end: +Math.min(totalDur, (i + 1) * slot).toFixed(2),
-            text: txt,
-            tplId,
-            x: 50,
-            animOut: 'fade_out',
-            animLoop: 'none'
-          }, style);
+        (proj.captions || []).forEach(caption => {
+          const records = captionWordRecords(caption);
+          caption.words = records.map((word, localIndex) => {
+            const match = replacements.get(caption.id + ':' + localIndex);
+            const startMs = Math.round(word.start * 1000);
+            const endMs = Math.round(word.end * 1000);
+            if (!match) return {
+              word: word.text, text: word.text, asrText: word.asrText, isKeyword: Boolean(word.isKeyword),
+              start: word.start, end: word.end, startMs, endMs, timing_source: word.timing_source
+            };
+            return {
+              word: match.scriptText, text: match.scriptText, referenceText: match.scriptText,
+              asrText: word.asrText || match.recognizedText,
+              start: word.start, end: word.end, startMs, endMs,
+              timing_source: word.timing_source, scriptAligned: true, isKeyword: Boolean(word.isKeyword),
+              matchSimilarity: Number(match.similarity.toFixed(3))
+            };
+          });
+          caption.text = caption.words.map(word => word.text || word.word).join(' ').trim();
+          caption._origText = caption.text;
+          caption.scriptAlignmentMatchedCount = caption.words.filter(word => word.scriptAligned).length;
         });
+
+        proj.scriptAlignmentReport = {
+          matchedCount: alignment.matchedCount,
+          referenceCount: alignment.referenceCount,
+          unmatchedScript: alignment.unmatchedScript.map(item => item.text),
+          unmatchedTranscript: alignment.unmatchedTranscript.map(item => item.text),
+          updatedAt: new Date().toISOString()
+        };
         proj.updated = nowStamp();
         saveStorage();
-        selectCaption(proj.captions[0]?.id || null, true);
-        // Switch back to Timecoded view so user immediately sees their generated captions
-        document.getElementById('subTabCueList').click();
-        showToast(`Synced ${proj.captions.length} kinetic captions to video`);
+        renderAll();
+
+        const report = document.getElementById('scriptAlignmentSummary');
+        if (report) {
+          report.classList.remove('hidden');
+          const unmatched = alignment.unmatchedScript.map(item => item.text);
+          const extras = alignment.unmatchedTranscript.map(item => item.text);
+          report.innerHTML =
+            '<div class="font-semibold text-[#00E5B8]">Matched ' + alignment.matchedCount + ' of ' + alignment.referenceCount + ' script words to measured speech timings.</div>' +
+            '<div>Matched words keep their original start/end times. No timestamps were created for unmatched script words.</div>' +
+            (unmatched.length ? '<div class="text-amber-300">No audio timing: ' + escapeHtml(unmatched.join(', ')) + '</div>' : '') +
+            (extras.length ? '<div class="text-slate-400">Extra recognized words retained: ' + escapeHtml(extras.join(', ')) + '</div>' : '');
+        }
+        showToast('Aligned ' + alignment.matchedCount + ' script words; speech timings preserved');
       }
 
       function parseSrtContent(srtText) {
@@ -1789,87 +1893,246 @@
         `;
       }
 
+      let previewMaskLoadPromise = null;
+      let previewMaskFailedUntil = 0;
+      let lastPreviewMaskAt = 0;
+      let lastPreviewMaskVideoTime = -1;
+
+      function requestPreviewPersonMask(video) {
+        if (previewMaskLoadPromise || !window.personMaskEngine || Date.now() < previewMaskFailedUntil) return;
+        const label = document.getElementById('maskStageLabel');
+        if (label) label.textContent = 'Depth: Loading';
+        previewMaskLoadPromise = window.personMaskEngine.ensureLoaded((status, message) => {
+          if (label) label.textContent = status === 'ready' ? 'Depth: ON' : (status === 'error' ? 'Depth: Unavailable' : 'Depth: Loading');
+          if (message && status === 'error') console.warn('[Gana] Subject masking:', message);
+        }, video).then(ready => {
+          if (ready) renderStageCaptions(false);
+          else {
+            previewMaskFailedUntil = Date.now() + 30000;
+            if (label) label.textContent = 'Depth: Unavailable';
+            showToast('Subject masking is unavailable in this browser. Captions remain in front of the video.');
+          }
+          return ready;
+        }).catch(error => {
+          if (label) label.textContent = 'Depth: Unavailable';
+          console.warn('[Gana] Subject masking could not load:', error);
+          return false;
+        }).finally(() => { previewMaskLoadPromise = null; });
+      }
+
+      function faceBoxToStage(faceBox, video, frameWidth, frameHeight) {
+        if (!faceBox || !video?.videoWidth || !video?.videoHeight) return null;
+        const scale = Math.min(frameWidth / video.videoWidth, frameHeight / video.videoHeight);
+        const drawnWidth = video.videoWidth * scale;
+        const drawnHeight = video.videoHeight * scale;
+        const offsetX = (frameWidth - drawnWidth) / 2;
+        const offsetY = (frameHeight - drawnHeight) / 2;
+        return {
+          x: (offsetX + faceBox.x * drawnWidth) / frameWidth,
+          y: (offsetY + faceBox.y * drawnHeight) / frameHeight,
+          width: faceBox.width * drawnWidth / frameWidth,
+          height: faceBox.height * drawnHeight / frameHeight
+        };
+      }
+
+      function updatePreviewPersonForeground(video, frameEl, maskReady) {
+        const canvas = document.getElementById('personForegroundCanvas');
+        if (!canvas) return;
+        if (!state.maskOn || !maskReady || !video?.src || !video.videoWidth || !video.videoHeight) {
+          const context = canvas.getContext('2d');
+          context?.clearRect(0, 0, canvas.width, canvas.height);
+          canvas.classList.add('hidden');
+          lastPreviewMaskVideoTime = -1;
+          return;
+        }
+        const now = performance.now();
+        const currentVideoTime = Number(video.currentTime) || 0;
+        if (now - lastPreviewMaskAt < 50 && Math.abs(currentVideoTime - lastPreviewMaskVideoTime) < 0.12) return;
+        lastPreviewMaskAt = now;
+
+        const sourceForeground = window.personMaskEngine.extractForeground(
+          video, video.videoWidth, video.videoHeight, false
+        );
+        if (!sourceForeground) {
+          canvas.classList.add('hidden');
+          return;
+        }
+
+        const cssWidth = Math.max(1, frameEl.clientWidth);
+        const cssHeight = Math.max(1, frameEl.clientHeight);
+        const dpr = Math.max(1, Math.min(2, Number(window.devicePixelRatio) || 1));
+        const pixelWidth = Math.round(cssWidth * dpr);
+        const pixelHeight = Math.round(cssHeight * dpr);
+        if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+          canvas.width = pixelWidth;
+          canvas.height = pixelHeight;
+          canvas.style.width = cssWidth + 'px';
+          canvas.style.height = cssHeight + 'px';
+        }
+        const context = canvas.getContext('2d', { alpha: true });
+        context.setTransform(dpr, 0, 0, dpr, 0, 0);
+        context.clearRect(0, 0, cssWidth, cssHeight);
+        const scale = Math.min(cssWidth / video.videoWidth, cssHeight / video.videoHeight);
+        const drawWidth = video.videoWidth * scale;
+        const drawHeight = video.videoHeight * scale;
+        context.drawImage(sourceForeground, (cssWidth - drawWidth) / 2, (cssHeight - drawHeight) / 2, drawWidth, drawHeight);
+        canvas.classList.remove('hidden');
+        lastPreviewMaskVideoTime = currentVideoTime;
+      }
+
       function renderStageCaptions(replayAnim = false) {
-        document.getElementById('maskStageLabel').textContent = state.maskOn ? 'Depth: ON' : 'Depth: OFF';
-        const layer = document.getElementById('captionRenderLayer');
-        const activeCues = getCaptions().filter(c => state.currentTime >= c.start && state.currentTime <= c.end);
-        layer.innerHTML = '';
-
-
-        const activeProject = getActiveProject();
+        const frontLayer = document.getElementById('captionRenderLayer');
+        const behindLayer = document.getElementById('captionBehindLayer');
         const frameEl = document.getElementById('videoFrame');
-        const frameHeight = Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 390;
-        activeCues.forEach(c => {
-          const exactLibrary = window.GanaExactTemplateLibrary;
-          const exactElement = exactLibrary && exactLibrary.createSceneElement(c, {
+        const video = document.getElementById('stageVideo');
+        const project = getActiveProject();
+        const frameWidth = Math.max(1, frameEl.clientWidth || Number(frameEl.dataset.computedWidth) || 390);
+        const frameHeight = Math.max(1, Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 390);
+        const currentTimeMs = Math.round((Number(state.currentTime) || 0) * 1000);
+        const accuracy = window.GanaRenderSpec;
+
+        frontLayer.innerHTML = '';
+        behindLayer.innerHTML = '';
+        document.getElementById('maskStageLabel').textContent = state.maskOn ? 'Depth: ON' : 'Depth: OFF';
+
+        if (project && accuracy) {
+          // Keep legacy seconds fields and canonical millisecond fields synchronized.
+          (project.captions || []).forEach(cue => accuracy.syncCueTiming(cue));
+        }
+        const exactLibrary = window.GanaExactTemplateLibrary;
+        const plan = project && accuracy
+          ? accuracy.evaluateProjectFrame(project, currentTimeMs, cue => {
+              const templateId = cue.tplId || cue.templateId || cue.exactTemplateId;
+              return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
+                exactLibrary?.getById?.(templateId)?.schema || null;
+            })
+          : { active: getCaptions().filter(c => currentTimeMs >= Math.round(c.start * 1000) && currentTimeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })), behind: [], front: [] };
+
+        const wantsBehind = Boolean(state.maskOn && video?.src && plan.behind.length);
+        const maskReady = wantsBehind && Boolean(window.personMaskEngine?.isReady?.(video));
+        if (wantsBehind && !maskReady) {
+          if (Date.now() < previewMaskFailedUntil) document.getElementById('maskStageLabel').textContent = 'Depth: Unavailable';
+          else requestPreviewPersonMask(video);
+        }
+        const faceSource = maskReady ? window.personMaskEngine.detectFace(video) : null;
+        const faceForStage = faceBoxToStage(faceSource, video, frameWidth, frameHeight);
+        const behindEntries = maskReady ? plan.behind : [];
+        const frontEntries = maskReady ? plan.front : plan.active;
+
+        const renderOne = (cue, frameState, targetLayer, applyFaceAvoidance) => {
+          let renderCue = cue;
+          if (applyFaceAvoidance && faceForStage && window.personMaskEngine?.resolveFaceSafeY) {
+            const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForStage, frameWidth, frameHeight);
+            if (safe.adjusted) renderCue = { ...cue, y: safe.y };
+          }
+          const exactElement = exactLibrary && exactLibrary.createSceneElement(renderCue, {
             currentTime: state.currentTime,
             frameHeight,
-            scriptMode: activeProject?.scriptMode || state.lang
+            frameWidth,
+            scriptMode: project?.scriptMode || state.lang
           });
           if (exactElement) {
-            layer.appendChild(exactElement);
+            if (frameState) {
+              exactElement.dataset.activeWordIndex = String(frameState.activeWordIndex);
+              exactElement.dataset.currentTimeMs = String(frameState.timeMs);
+            }
+            targetLayer.appendChild(exactElement);
             return;
           }
 
-          const el = document.createElement('div');
-          el.textContent = c.text;
-          el.style.cssText = buildCaptionStyleString(c, replayAnim);
-          layer.appendChild(el);
-          if (replayAnim && c.customAnimationData && (c.animIn === 'custom' || c.animOut === 'custom')) {
+          const element = document.createElement('div');
+          element.style.cssText = buildCaptionStyleString(renderCue, replayAnim);
+          const records = Array.isArray(renderCue.words) ? renderCue.words : [];
+          if (frameState?.activeWordIndex >= 0 && records.length) {
+            element.innerHTML = records.map((word, index) => {
+              const wordText = String(word.text || word.word || '');
+              const activeWord = index === frameState.activeWordIndex;
+              const emphasis = Boolean(word.isKeyword || word.emphasis || word.isEmphasis);
+              const style = activeWord
+                ? 'background:#F97316;color:#090A0E;border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + frameState.wordScale.toFixed(3) + ');transform-origin:center bottom;'
+                : (emphasis ? 'text-shadow:0 0 12px rgba(249,115,22,.65);' : '');
+              return '<span data-word-index="' + index + '" style="' + style + '">' + escapeHtml(wordText) + '</span>';
+            }).join(' ');
+          } else {
+            element.textContent = renderCue.text;
+          }
+          targetLayer.appendChild(element);
+
+          if (replayAnim && renderCue.customAnimationData && (renderCue.animIn === 'custom' || renderCue.animOut === 'custom')) {
             try {
-              el.animate(c.customAnimationData.keyframes, {
-                duration: Math.max(80, Number(c.customAnimationData.durationMs) || 500),
-                easing: c.customAnimationData.easing || 'ease-out',
+              element.animate(renderCue.customAnimationData.keyframes, {
+                duration: Math.max(80, Number(renderCue.customAnimationData.durationMs) || 500),
+                easing: renderCue.customAnimationData.easing || 'ease-out',
                 fill: 'both'
               });
             } catch (_) {}
-          } else if (replayAnim && c.animIn && c.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === c.animIn)) {
-            const animObj = window.GanaAnimationEngine.getById(c.animIn);
-            const durMs = Math.max(120, Math.round((c.animDur || (animObj.props.durationMs / 1000) || 0.35) * 1000));
+          } else if (replayAnim && renderCue.animIn && renderCue.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === renderCue.animIn)) {
+            const animObj = window.GanaAnimationEngine.getById(renderCue.animIn);
+            const durMs = Math.max(120, Math.round((renderCue.animDur || (animObj.props.durationMs / 1000) || 0.35) * 1000));
             const steps = [0, 0.25, 0.5, 0.75, 1];
-            const kfs = steps.map(p => {
-              const f = window.GanaAnimationEngine.evaluateFrame(c.animIn, p, animObj.props);
+            const keyframes = steps.map(progress => {
+              const frame = window.GanaAnimationEngine.evaluateFrame(renderCue.animIn, progress, animObj.props);
               return {
-                opacity: f.opacity,
-                transform: 'translate(-50%, -50%) translate3d(' + f.tx + 'px, ' + f.ty + 'px, 0) scale(' + f.scale + ') rotate(' + f.rotateDeg + 'deg)',
-                filter: f.blurPx > 0.1 ? 'blur(' + f.blurPx + 'px)' : 'none',
-                clipPath: f.clipPath || 'inset(0 0 0 0)'
+                opacity: frame.opacity,
+                transform: 'translate(-50%, -50%) translate3d(' + frame.tx + 'px, ' + frame.ty + 'px, 0) scale(' + frame.scale + ') rotate(' + frame.rotateDeg + 'deg)',
+                filter: frame.blurPx > 0.1 ? 'blur(' + frame.blurPx + 'px)' : 'none',
+                clipPath: frame.clipPath || 'inset(0 0 0 0)'
               };
             });
-            try { el.animate(kfs, { duration: durMs, easing: 'linear', fill: 'forwards' }); } catch (e) {}
+            try { element.animate(keyframes, { duration: durMs, easing: 'linear', fill: 'forwards' }); } catch (_) {}
           }
-        });
+        };
 
-        const sel = getSelectedCaption();
+        behindEntries.forEach(entry => renderOne(entry.cue, entry.frame, behindLayer, true));
+        updatePreviewPersonForeground(video, frameEl, maskReady);
+        frontEntries.forEach(entry => renderOne(entry.cue, entry.frame, frontLayer, false));
+
+        const selected = getSelectedCaption();
         const bbox = document.getElementById('canvasSelectionBox');
         const ghost = document.getElementById('bboxGhostText');
-        if (sel && state.currentTime >= sel.start && state.currentTime <= sel.end) {
+        if (selected && currentTimeMs >= Math.round(selected.start * 1000) && currentTimeMs <= Math.round(selected.end * 1000)) {
           bbox.classList.remove('hidden');
-          bbox.style.left = (sel.x || 50) + '%';
-          bbox.style.top = sel.y + '%';
-          const frameEl = document.getElementById('videoFrame');
-          const scaleFactor = Math.max(0.55, Math.min(1.15, ((Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 360) / 390)));
-          ghost.style.fontFamily = sel.fontFamily || "'Montserrat', sans-serif";
-          ghost.style.fontWeight = sel.fontWeight || 800;
-          ghost.style.fontStyle = sel.italic ? 'italic' : 'normal';
-          ghost.style.textTransform = sel.uppercase ? 'uppercase' : 'none';
-          const exactTemplateScale = window.GanaExactTemplateLibrary?.has?.(sel)
-            ? Math.max(35, Math.min(200, Number(sel.templateScale) || 100)) / 100
+          bbox.style.left = (selected.x || 50) + '%';
+          bbox.style.top = selected.y + '%';
+          const scaleFactor = Math.max(0.55, Math.min(1.15, frameHeight / 390));
+          ghost.style.fontFamily = selected.fontFamily || "'Montserrat', sans-serif";
+          ghost.style.fontWeight = selected.fontWeight || 800;
+          ghost.style.fontStyle = selected.italic ? 'italic' : 'normal';
+          ghost.style.textTransform = selected.uppercase ? 'uppercase' : 'none';
+          const exactTemplateScale = exactLibrary?.has?.(selected)
+            ? Math.max(35, Math.min(200, Number(selected.templateScale) || 100)) / 100
             : 1;
-          ghost.style.fontSize = Math.round((sel.fontSize || 32) * scaleFactor * exactTemplateScale) + 'px';
-          ghost.textContent = sel.text || 'Text';
+          ghost.style.fontSize = Math.round((selected.fontSize || 32) * scaleFactor * exactTemplateScale) + 'px';
+          ghost.textContent = selected.text || 'Text';
         } else {
           bbox.classList.add('hidden');
         }
       }
 
-      // ==================== TIMELINE RENDER & DRAG/TRIM ====================
+      function setCaptionIntervalSeconds(caption, startSeconds, endSeconds) {
+        const startMs = Math.max(0, Math.round(Number(startSeconds) * 1000));
+        const endMs = Math.round(Number(endSeconds) * 1000);
+        if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return false;
+        const result = window.GanaRenderSpec?.setCueTimingMs?.(caption, startMs, endMs);
+        if (!result && caption) {
+          caption.startMs = startMs;
+          caption.endMs = endMs;
+          caption.start = startMs / 1000;
+          caption.end = endMs / 1000;
+        }
+        return true;
+      }
+
       function renderTimeline() {
         const proj = getActiveProject();
         if (!proj) return;
         const captions = proj.captions;
-        const maxCueEnd = captions.length ? Math.max(...captions.map(c => c.end)) : 0;
-        state.duration = Math.max(proj.durationSec || 10, maxCueEnd + 0.5);
+        const hasTimelineTiming = cue => window.GanaRenderSpec?.hasCueTiming?.(cue) ??
+          (cue?.start != null && cue?.end != null && Number.isFinite(Number(cue.start)) &&
+            Number.isFinite(Number(cue.end)) && Number(cue.end) > Number(cue.start));
+        const timedCaptions = captions.filter(hasTimelineTiming);
+        const maxCueEnd = timedCaptions.length ? Math.max(...timedCaptions.map(c => Number(c.end))) : 0;
+        state.duration = Math.max(Number(proj.durationSec) || 10, maxCueEnd + 0.5);
         const totalW = Math.max(600, Math.ceil(state.duration * state.pxPerSec) + 120);
         document.getElementById('timelineCanvas').style.width = totalW + 'px';
         renderFilmstrip(proj.filmstrip || [], proj.waveform || []);
@@ -1891,6 +2154,7 @@
         trackFront.innerHTML = '';
 
         captions.forEach(c => {
+          if (!hasTimelineTiming(c)) return;
           const left = Math.round(c.start * state.pxPerSec);
           const width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec));
           const el = document.createElement('div');
@@ -1918,14 +2182,15 @@
               if (Math.abs(dx) > 2) moved = true;
               const dt = dx / state.pxPerSec;
               if (trimSide === 'left') {
-                c.start = Math.max(0, Math.min(origEnd - 0.15, +(origStart + dt).toFixed(2)));
+                const nextStart = Math.max(0, Math.min(origEnd - 0.15, +(origStart + dt).toFixed(3)));
+                setCaptionIntervalSeconds(c, nextStart, origEnd);
               } else if (trimSide === 'right') {
-                c.end = Math.max(origStart + 0.15, +(origEnd + dt).toFixed(2));
+                const nextEnd = Math.max(origStart + 0.15, +(origEnd + dt).toFixed(3));
+                setCaptionIntervalSeconds(c, origStart, nextEnd);
               } else {
                 const dur = origEnd - origStart;
-                const ns = Math.max(0, +(origStart + dt).toFixed(2));
-                c.start = ns;
-                c.end = +(ns + dur).toFixed(2);
+                const nextStart = Math.max(0, +(origStart + dt).toFixed(3));
+                setCaptionIntervalSeconds(c, nextStart, +(nextStart + dur).toFixed(3));
               }
               renderTimeline();
               renderStageCaptions(false);
@@ -1956,7 +2221,7 @@
           extraTracks.forEach(track => {
             const lane = extraWrap.querySelector(`[data-extra-track="${CSS.escape(track.id)}"]`);
             if (!lane) return;
-            captions.filter(c => c.trackId === track.id).forEach(c => {
+            captions.filter(c => c.trackId === track.id && hasTimelineTiming(c)).forEach(c => {
               const clip = document.createElement('div');
               clip.className = 'tl-clip' + (c.id === state.selectedId ? ' selected' : '');
               clip.style.left = Math.round(c.start * state.pxPerSec) + 'px';
@@ -1973,8 +2238,7 @@
                   const dx = ev.clientX - startX;
                   if (Math.abs(dx) > 2) moved = true;
                   const nextStart = Math.max(0, +(originalStart + dx / state.pxPerSec).toFixed(3));
-                  c.start = nextStart;
-                  c.end = +(nextStart + (originalEnd - originalStart)).toFixed(3);
+                  setCaptionIntervalSeconds(c, nextStart, +(nextStart + (originalEnd - originalStart)).toFixed(3));
                   renderTimeline();
                   renderStageCaptions(false);
                 };
@@ -2024,109 +2288,247 @@
         if (tab === 'animation') renderAnimationCards();
       }
 
+      let selectedWordTiming = null;
+
+      function renderSelectedWordTimingEditor() {
+        const panel = document.getElementById('selectedWordTimingEditor');
+        if (!panel) return;
+        const project = getActiveProject();
+        const selection = selectedWordTiming;
+        const caption = project && selection && project.captions.find(item => item.id === selection.captionId);
+        const words = caption ? captionWordRecords(caption) : [];
+        const word = caption && words[selection.index];
+        if (!word) {
+          panel.classList.add('hidden');
+          return;
+        }
+        panel.classList.remove('hidden');
+        document.getElementById('selectedWordTimingLabel').textContent =
+          'Word ' + (selection.index + 1) + ' of ' + words.length + ' · ' + caption.text;
+        document.getElementById('selectedWordTextInput').value = word.text;
+        document.getElementById('selectedWordStartMsInput').value = Number.isFinite(word.startMs) ? String(word.startMs) : '';
+        document.getElementById('selectedWordEndMsInput').value = Number.isFinite(word.endMs) ? String(word.endMs) : '';
+        document.getElementById('selectedWordEmphasisToggle').checked = Boolean(word.isKeyword);
+        document.getElementById('selectedWordTimingVerified').checked = word.timing_source === 'manual';
+        const sourceLabel = word.timing_source === 'asr_word'
+          ? 'Speech-recognition timing'
+          : (word.timing_source === 'manual' ? 'Manually adjusted timing'
+            : (word.timing_source === 'unmatched' ? 'No audio match — assign timing manually' : 'Estimated timing — review required'));
+        document.getElementById('selectedWordTimingSource').textContent = sourceLabel;
+        document.getElementById('wordTimingValidationMessage').textContent = '';
+      }
+
+      function saveSelectedWordTiming() {
+        const project = getActiveProject();
+        const selection = selectedWordTiming;
+        const caption = project && selection && project.captions.find(item => item.id === selection.captionId);
+        if (!caption) return;
+        const records = captionWordRecords(caption);
+        const word = records[selection.index];
+        if (!word) return;
+        const startMs = Number(document.getElementById('selectedWordStartMsInput').value);
+        const endMs = Number(document.getElementById('selectedWordEndMsInput').value);
+        const previous = records[selection.index - 1];
+        const next = records[selection.index + 1];
+        const validation = window.GanaCaptionAccuracy?.validateWordTiming?.({
+          startMs, endMs,
+          durationMs: Math.max(Number(project.durationSec) || 0, Number(state.duration) || 0) * 1000,
+          previousEndMs: previous && Number.isFinite(previous.end) ? Math.round(previous.end * 1000) : undefined,
+          nextStartMs: next && Number.isFinite(next.start) ? Math.round(next.start * 1000) : undefined
+        }) || { valid: false, reason: 'Timing validation is unavailable. Reload the editor.' };
+        const validationMessage = document.getElementById('wordTimingValidationMessage');
+        if (!validation.valid) {
+          validationMessage.textContent = validation.reason;
+          return;
+        }
+        const text = document.getElementById('selectedWordTextInput').value.trim();
+        if (!text) {
+          validationMessage.textContent = 'Word text cannot be empty.';
+          return;
+        }
+
+        pushUndo();
+        const timingChanged = Math.round(word.start * 1000) !== validation.startMs ||
+          Math.round(word.end * 1000) !== validation.endMs;
+        const timingVerified = document.getElementById('selectedWordTimingVerified').checked;
+        const isKeyword = document.getElementById('selectedWordEmphasisToggle').checked;
+        caption.words = records.map((record, index) => {
+          const nextText = index === selection.index ? text : record.text;
+          return {
+            word: nextText, text: nextText,
+            referenceText: nextText !== record.text ? nextText : record.referenceText,
+            asrText: record.asrText,
+            isKeyword: index === selection.index ? isKeyword : Boolean(record.isKeyword),
+            start: index === selection.index ? validation.startMs / 1000 : (Number.isFinite(record.start) ? record.start : null),
+            end: index === selection.index ? validation.endMs / 1000 : (Number.isFinite(record.end) ? record.end : null),
+            startMs: index === selection.index ? validation.startMs : (Number.isFinite(record.start) ? Math.round(record.start * 1000) : null),
+            endMs: index === selection.index ? validation.endMs : (Number.isFinite(record.end) ? Math.round(record.end * 1000) : null),
+            timing_source: index === selection.index && (timingChanged || timingVerified) ? 'manual' : record.timing_source,
+            scriptAligned: Boolean(record.scriptAligned)
+          };
+        });
+        caption.text = caption.words.map(item => item.text || item.word).join(' ').trim();
+        caption._origText = caption.text;
+        const timedCaptionWords = caption.words.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start);
+        if (timedCaptionWords.length === caption.words.length && timedCaptionWords.length) {
+          caption.start = Math.min(...timedCaptionWords.map(item => Number(item.start)));
+          caption.end = Math.max(...timedCaptionWords.map(item => Number(item.end)));
+          caption.startMs = Math.round(caption.start * 1000);
+          caption.endMs = Math.round(caption.end * 1000);
+        }
+        caption.timingSource = caption.words.some(item => item.timing_source === 'manual') ? 'manual' :
+          (caption.words.every(item => item.timing_source === 'asr_word') ? 'asr_word' : 'estimated');
+        project.updated = nowStamp();
+        saveStorage();
+        renderAll();
+        selectedWordTiming = selection;
+        renderSelectedWordTimingEditor();
+        showToast(timingChanged ? 'Word text and millisecond timing saved' : 'Word text saved; measured timing preserved');
+      }
+
       function renderCueList() {
         const container = document.getElementById('panelCueList');
         const list = getCaptions();
         if (!list.length) {
-          container.innerHTML = `
-            <div class="p-4 rounded-xl bg-[#0B0E16] border border-dashed border-white/15 text-center space-y-2.5">
-              <div class="text-xs font-semibold text-white">No captions on this video yet</div>
-              <div class="text-[11px] text-slate-400">Auto-generate captions from your video audio, add manually, or paste a script.</div>
-              <div class="flex flex-wrap gap-2 justify-center">
-                <button type="button" id="btnEmptyAutoCaptions" class="px-3 py-1.5 rounded-lg bg-[#00E5B8] text-[#07090F] font-bold text-xs">✨ Auto-Generate</button>
-                <button type="button" id="btnEmptyAddCue" class="px-3 py-1.5 rounded-lg bg-[#FF9F1C] text-[#07090F] font-bold text-xs">+ Add</button>
-                <button type="button" id="btnEmptyOpenScript" class="px-3 py-1.5 rounded-lg bg-white/10 text-white font-semibold text-xs">Script / SRT</button>
-              </div>
-            </div>
-          `;
+          container.innerHTML = '<div class="p-4 rounded-xl bg-[#0B0E16] border border-dashed border-white/15 text-center space-y-2.5">' +
+            '<div class="text-xs font-semibold text-white">No captions on this video yet</div>' +
+            '<div class="text-[11px] text-slate-400">Auto-generate captions from your video audio, add manually, or paste a script.</div>' +
+            '<div class="flex flex-wrap gap-2 justify-center">' +
+            '<button type="button" id="btnEmptyAutoCaptions" class="px-3 py-1.5 rounded-lg bg-[#00E5B8] text-[#07090F] font-bold text-xs">✨ Auto-Generate</button>' +
+            '<button type="button" id="btnEmptyAddCue" class="px-3 py-1.5 rounded-lg bg-[#FF9F1C] text-[#07090F] font-bold text-xs">+ Add</button>' +
+            '<button type="button" id="btnEmptyOpenScript" class="px-3 py-1.5 rounded-lg bg-white/10 text-white font-semibold text-xs">Script / SRT</button>' +
+            '</div></div>';
           document.getElementById('btnEmptyAutoCaptions').addEventListener('click', autoGenerateCaptionsFromVideo);
           document.getElementById('btnEmptyAddCue').addEventListener('click', addNewCaptionAtPlayhead);
           document.getElementById('btnEmptyOpenScript').addEventListener('click', () => document.getElementById('subTabScriptSync').click());
+          renderSelectedWordTimingEditor();
           return;
         }
 
-        container.innerHTML = list.map((c, idx) => {
-          const isSel = c.id === state.selectedId;
-          return `
-            <div class="rounded-xl p-2.5 border transition-colors ${isSel ? 'bg-[#1a1f2e] border-[#FF9F1C]/60' : 'bg-[#0E121B] border-white/10 hover:border-white/20'}" data-cue-row="${c.id}">
-              <div class="flex items-center justify-between gap-2 mb-1.5">
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded-md bg-white/5 text-[10px] font-mono text-slate-400">${fmtShortTime(c.start)}–${fmtShortTime(c.end)}</span>
-                  ${idx < list.length - 1 ? `<button type="button" data-merge-next="${c.id}" class="text-[10px] font-medium text-slate-400 hover:text-[#FF9F1C] transition-colors">⊞ Merge next</button>` : ''}
-                </div>
-                <button type="button" data-insert-after="${c.id}" title="Insert caption below" class="w-6 h-6 rounded-md hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold">+</button>
-              </div>
-              <input type="text" data-edit-cue="${c.id}" value="${escapeHtml(c.text)}" class="w-full bg-transparent text-sm font-medium text-white outline-none focus:bg-[#07090F] focus:px-2 focus:py-1 rounded-lg transition-all" />
-            </div>
-          `;
+        container.innerHTML = list.map((caption, idx) => {
+          const isSelected = caption.id === state.selectedId;
+          const words = captionWordRecords(caption);
+          const chips = words.map((word, wordIndex) => {
+            const time = Number.isFinite(word.startMs) && Number.isFinite(word.endMs)
+              ? word.startMs + '–' + word.endMs + ' ms'
+              : 'No timing';
+            const isActive = selectedWordTiming && selectedWordTiming.captionId === caption.id && selectedWordTiming.index === wordIndex;
+            return '<button type="button" data-word-edit="' + escapeHtml(caption.id) + '" data-word-index="' + wordIndex + '" class="px-1.5 py-1 rounded-md border text-[9px] ' +
+              (isActive ? 'border-[#F97316] bg-[#F97316]/15 text-white' : 'border-white/10 bg-black/20 text-slate-400 hover:text-white') +
+              '" title="Edit word timing">' + escapeHtml(word.text) + ' <span class="font-mono opacity-70">' + time + '</span></button>';
+          }).join('');
+          return '<div class="rounded-xl p-2.5 border transition-colors ' +
+            (isSelected ? 'bg-[#1a1f2e] border-[#FF9F1C]/60' : 'bg-[#0E121B] border-white/10 hover:border-white/20') +
+            '" data-cue-row="' + escapeHtml(caption.id) + '">' +
+            '<div class="flex items-center justify-between gap-2 mb-1.5"><div class="flex items-center gap-2">' +
+            '<span class="px-2 py-0.5 rounded-md bg-white/5 text-[10px] font-mono text-slate-400">' +
+            (window.GanaRenderSpec?.hasCueTiming?.(caption)
+              ? fmtShortTime(caption.start) + '–' + fmtShortTime(caption.end)
+              : 'No cue timing') + '</span>' +
+            (idx < list.length - 1 ? '<button type="button" data-merge-next="' + escapeHtml(caption.id) + '" class="text-[10px] font-medium text-slate-400 hover:text-[#FF9F1C] transition-colors">⊞ Merge next</button>' : '') +
+            '</div><button type="button" data-insert-after="' + escapeHtml(caption.id) + '" title="Insert caption below" class="w-6 h-6 rounded-md hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold">+</button></div>' +
+            '<input type="text" data-edit-cue="' + escapeHtml(caption.id) + '" value="' + escapeHtml(caption.text) + '" class="w-full bg-transparent text-sm font-medium text-white outline-none focus:bg-[#07090F] focus:px-2 focus:py-1 rounded-lg transition-all" />' +
+            (chips ? '<div class="mt-2 flex flex-wrap gap-1.5">' + chips + '</div>' : '') +
+            '</div>';
         }).join('');
 
         container.querySelectorAll('[data-cue-row]').forEach(row => {
-          row.addEventListener('click', () => selectCaption(row.getAttribute('data-cue-row'), true));
+          row.addEventListener('click', event => {
+            if (event.target.closest('[data-word-edit]') || event.target.closest('input') || event.target.closest('button')) return;
+            selectCaption(row.getAttribute('data-cue-row'), true);
+          });
         });
-        container.querySelectorAll('[data-edit-cue]').forEach(inp => {
-          inp.addEventListener('input', (e) => {
-            const c = getCaptions().find(x => x.id === inp.getAttribute('data-edit-cue'));
-            if (c) {
-              syncCueWordsPreserveTiming(c, e.target.value);
+        container.querySelectorAll('[data-edit-cue]').forEach(input => {
+          input.addEventListener('input', event => {
+            const caption = getCaptions().find(item => item.id === input.getAttribute('data-edit-cue'));
+            if (caption) {
+              syncCueWordsPreserveTiming(caption, event.target.value);
               renderStageCaptions(false);
               renderTimeline();
-              if (state.selectedId === c.id) document.getElementById('styleTextInput').value = c.text;
+              if (state.selectedId === caption.id) document.getElementById('styleTextInput').value = caption.text;
             }
           });
-          inp.addEventListener('change', () => pushUndo());
+          input.addEventListener('change', () => pushUndo());
         });
-        container.querySelectorAll('[data-merge-next]').forEach(btn => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const list = getCaptions();
-            const idx = list.findIndex(x => x.id === btn.getAttribute('data-merge-next'));
-            if (idx >= 0 && idx < list.length - 1) {
+        container.querySelectorAll('[data-word-edit]').forEach(button => {
+          button.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const caption = getCaptions().find(item => item.id === button.getAttribute('data-word-edit'));
+            const wordIndex = Number(button.getAttribute('data-word-index'));
+            if (!caption || !Number.isInteger(wordIndex)) return;
+            if (state.selectedId !== caption.id) selectCaption(caption.id, true);
+            selectedWordTiming = { captionId: caption.id, index: wordIndex };
+            renderSelectedWordTimingEditor();
+            renderCueList();
+          });
+        });
+        container.querySelectorAll('[data-merge-next]').forEach(button => {
+          button.addEventListener('click', event => {
+            event.stopPropagation();
+            const captions = getCaptions();
+            const index = captions.findIndex(item => item.id === button.getAttribute('data-merge-next'));
+            if (index >= 0 && index < captions.length - 1) {
               pushUndo();
-              list[idx].text = (list[idx].text + ' ' + list[idx + 1].text).trim();
-              list[idx].end = list[idx + 1].end;
-              list.splice(idx + 1, 1);
-              selectCaption(list[idx].id, true);
+              const firstCue = captions[index];
+              const nextCue = captions[index + 1];
+              firstCue.text = (firstCue.text + ' ' + nextCue.text).trim();
+              firstCue.words = [
+                ...(Array.isArray(firstCue.words) ? firstCue.words : []),
+                ...(Array.isArray(nextCue.words) ? nextCue.words : [])
+              ];
+              if (window.GanaRenderSpec?.hasCueTiming?.(firstCue) && window.GanaRenderSpec?.hasCueTiming?.(nextCue)) {
+                setCaptionIntervalSeconds(firstCue, firstCue.start, nextCue.end);
+              }
+              captions.splice(index + 1, 1);
+              selectCaption(captions[index].id, true);
               showToast('Merged with next caption');
             }
           });
         });
-        container.querySelectorAll('[data-insert-after]').forEach(btn => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const list = getCaptions();
-            const idx = list.findIndex(x => x.id === btn.getAttribute('data-insert-after'));
-            if (idx >= 0) {
-              pushUndo();
-              const prev = list[idx];
-              const next = list[idx + 1];
-              const start = +prev.end.toFixed(2);
-              let end = +(start + 1.0).toFixed(2);
-              if (next) {
-                const gap = +(next.start - start).toFixed(2);
-                if (gap >= 0.35) {
-                  end = +Math.min(next.start, start + 1.0).toFixed(2);
-                } else {
-                  const shift = +(1.0 - Math.max(0, gap)).toFixed(2);
-                  for (let k = idx + 1; k < list.length; k++) {
-                    list[k].start = +(list[k].start + shift).toFixed(2);
-                    list[k].end = +(list[k].end + shift).toFixed(2);
-                  }
+        container.querySelectorAll('[data-insert-after]').forEach(button => {
+          button.addEventListener('click', event => {
+            event.stopPropagation();
+            const captions = getCaptions();
+            const index = captions.findIndex(item => item.id === button.getAttribute('data-insert-after'));
+            if (index < 0) return;
+            pushUndo();
+            const previous = captions[index];
+            const next = captions[index + 1];
+            const previousHasTiming = window.GanaRenderSpec?.hasCueTiming?.(previous);
+            const start = previousHasTiming ? Number(previous.end) : Number(state.currentTime) || 0;
+            let end = +(start + 1.0).toFixed(3);
+            if (next && window.GanaRenderSpec?.hasCueTiming?.(next)) {
+              const gap = +(next.start - start).toFixed(3);
+              if (gap >= 0.35) end = +Math.min(next.start, start + 1.0).toFixed(3);
+              else {
+                const shift = +(1.0 - Math.max(0, gap)).toFixed(3);
+                for (let cursor = index + 1; cursor < captions.length; cursor++) {
+                  if (!window.GanaRenderSpec?.hasCueTiming?.(captions[cursor])) continue;
+                  setCaptionIntervalSeconds(
+                    captions[cursor],
+                    +(captions[cursor].start + shift).toFixed(3),
+                    +(captions[cursor].end + shift).toFixed(3)
+                  );
                 }
               }
-              const newCue = Object.assign(JSON.parse(JSON.stringify(prev)), {
-                id: 'c_' + Date.now(),
-                start,
-                end,
-                text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'New caption'
-              });
-              list.splice(idx + 1, 0, newCue);
-              saveStorage();
-              selectCaption(newCue.id, true);
-              showToast('Caption inserted');
             }
+            const newCue = Object.assign(JSON.parse(JSON.stringify(previous)), {
+              id: 'c_' + Date.now(),
+              start,
+              end,
+              startMs: Math.round(start * 1000),
+              endMs: Math.round(end * 1000),
+              text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'New caption'
+            });
+            delete newCue.words;
+            captions.splice(index + 1, 0, newCue);
+            saveStorage();
+            selectCaption(newCue.id, true);
+            showToast('Caption inserted');
           });
         });
+        renderSelectedWordTimingEditor();
       }
 
       function unlockSelectedCaptionStyle(caption) {
@@ -2143,32 +2545,49 @@
 
       function captionWordRecords(caption) {
         const supplied = Array.isArray(caption?.words) ? caption.words : [];
+        const readWordSeconds = (word, edge) => {
+          const msValue = edge === 'start' ? word.startMs : word.endMs;
+          if (Number.isInteger(msValue)) return msValue / 1000;
+          const secondsValue = edge === 'start' ? word.start : word.end;
+          return secondsValue == null || secondsValue === '' || !Number.isFinite(Number(secondsValue))
+            ? NaN : Number(secondsValue);
+        };
         if (supplied.length) {
-          return supplied.map((word, i) => ({
-            text: String(word.word || word.text || '').trim(),
-            start: Number(word.start),
-            end: Number(word.end),
-            timing_source: word.timing_source || (word.start !== undefined ? 'asr_word' : 'estimated')
-          })).filter(x => x.text && Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start);
+          return supplied.map((word, index) => {
+            const start = readWordSeconds(word, 'start');
+            const end = readWordSeconds(word, 'end');
+            const hasTiming = Number.isFinite(start) && Number.isFinite(end) && end > start;
+            return {
+              text: String(word.text || word.word || '').trim(),
+              asrText: String(word.asrText || word.word || word.text || '').trim(),
+              referenceText: String(word.referenceText || '').trim() || undefined,
+              isKeyword: Boolean(word.isKeyword || word.emphasis || word.isEmphasis),
+              start,
+              end,
+              startMs: hasTiming ? Math.round(start * 1000) : null,
+              endMs: hasTiming ? Math.round(end * 1000) : null,
+              timing_source: word.timing_source || (hasTiming ? 'estimated' : 'unmatched'),
+              sourceIndex: index,
+              scriptAligned: Boolean(word.scriptAligned)
+            };
+          }).filter(item => item.text);
         }
         const tokens = String(caption?.text || '').trim().split(/\s+/).filter(Boolean);
-        if (!tokens.length) return [];
-        const start = Number(caption.start) || 0;
-        const end = Math.max(start + 0.12, Number(caption.end) || start + tokens.length * 0.3);
-        const total = tokens.reduce((sum, token) => sum + Math.max(1, token.length), 0);
-        let cursor = start;
-        return tokens.map((token, index) => {
-          const share = (Math.max(1, token.length) / total) * (end - start);
-          const wordStart = cursor;
-          const wordEnd = index === tokens.length - 1 ? end : Math.max(wordStart + 0.025, cursor + share);
-          cursor = wordEnd;
-          return { text: token, start: wordStart, end: wordEnd, timing_source: 'estimated' };
-        });
+        return tokens.map((token, index) => ({
+          text: token, asrText: token, start: NaN, end: NaN,
+          startMs: null, endMs: null, timing_source: 'unmatched',
+          sourceIndex: index, scriptAligned: false, isKeyword: false
+        }));
       }
 
       function splitCaptionToWordCues(caption, wordsPerCue = state.wordsPerCue || 3, stylePatch = null, scriptMode = state.lang) {
         const records = captionWordRecords(caption);
         if (!records.length) return [];
+        if (records.some(word => !Number.isFinite(word.start) || !Number.isFinite(word.end) || word.end <= word.start)) {
+          const unchanged = JSON.parse(JSON.stringify(caption));
+          if (stylePatch) Object.assign(unchanged, JSON.parse(JSON.stringify(stylePatch)));
+          return [unchanged];
+        }
         const count = Math.max(1, Math.min(4, Number(wordsPerCue) || 3));
         const out = [];
         for (let i = 0; i < records.length; i += count) {
@@ -2185,8 +2604,14 @@
             id: i === 0 ? caption.id : `${caption.id}_seg_${i / count}_${Date.now().toString(36)}`,
             start: +start.toFixed(3),
             end: +end.toFixed(3),
+            startMs: Math.round(start * 1000),
+            endMs: Math.round(end * 1000),
             text,
-            words: chunk.map(w => ({ word: w.text, text: w.text, start: w.start, end: w.end, timing_source: w.timing_source })),
+            words: chunk.map(w => ({
+              word: w.text, text: w.text, asrText: w.asrText || w.text, referenceText: w.referenceText,
+              start: w.start, end: w.end, startMs: Math.round(w.start * 1000), endMs: Math.round(w.end * 1000),
+              timing_source: w.timing_source, scriptAligned: Boolean(w.scriptAligned), isKeyword: Boolean(w.isKeyword)
+            })),
             _origText: caption._origText || caption.text
           };
           if (stylePatch) Object.assign(next, JSON.parse(JSON.stringify(stylePatch)));
@@ -2534,11 +2959,16 @@
 
       // ==================== SELECTION & PLAYBACK ====================
       function selectCaption(id, jumpPlayhead = true) {
+        if (selectedWordTiming && selectedWordTiming.captionId !== id) selectedWordTiming = null;
         state.selectedId = id;
         const c = getSelectedCaption();
         if (c && jumpPlayhead) {
-          state.currentTime = +(c.start + Math.min(0.18, (c.end - c.start) / 2)).toFixed(2);
-          syncVideoTime();
+          if (window.GanaRenderSpec?.hasCueTiming?.(c)) {
+            state.currentTime = +(c.start + Math.min(0.18, (c.end - c.start) / 2)).toFixed(3);
+            syncVideoTime();
+          } else {
+            showToast('This script word has no audio timing yet. Assign its start and end milliseconds in the word inspector.');
+          }
         }
         renderStageCaptions(true);
         renderTimeline();
@@ -2689,9 +3119,23 @@
           pushUndo();
           const copy = JSON.parse(JSON.stringify(list[idx]));
           copy.id = 'c_' + Date.now();
-          const dur = +(copy.end - copy.start).toFixed(2);
-          copy.start = copy.end;
-          copy.end = +(copy.start + dur).toFixed(2);
+          if (!window.GanaRenderSpec?.hasCueTiming?.(copy)) {
+            showToast('This cue has no timing to duplicate yet. Assign its word timings first.');
+            return;
+          }
+          const dur = +(copy.end - copy.start).toFixed(3);
+          const originalStart = copy.start;
+          const originalEnd = copy.end;
+          const shiftMs = Math.round((originalEnd - originalStart) * 1000);
+          setCaptionIntervalSeconds(copy, originalEnd, originalEnd + dur);
+          if (Array.isArray(copy.words)) {
+            copy.words = copy.words.map(word => {
+              if (!Number.isInteger(word.startMs) || !Number.isInteger(word.endMs)) return word;
+              const startMs = word.startMs + shiftMs;
+              const endMs = word.endMs + shiftMs;
+              return { ...word, startMs, endMs, start: startMs / 1000, end: endMs / 1000 };
+            });
+          }
           list.splice(idx + 1, 0, copy);
           selectCaption(copy.id, true);
           showToast('Caption duplicated');
@@ -2703,18 +3147,41 @@
         const idx = list.findIndex(x => x.id === state.selectedId);
         if (idx < 0) { showToast('Select a caption to split'); return; }
         const c = list[idx];
-        const mid = +((c.start + c.end) / 2).toFixed(2);
+        if (!window.GanaRenderSpec?.hasCueTiming?.(c)) {
+          showToast('This caption has no cue timing to split.');
+          return;
+        }
+        const mid = +((c.start + c.end) / 2).toFixed(3);
         if (mid - c.start < 0.15) { showToast('Caption too short to split'); return; }
         pushUndo();
-        const words = c.text.trim().split(/\s+/);
-        const half = Math.max(1, Math.ceil(words.length / 2));
         const right = JSON.parse(JSON.stringify(c));
         right.id = 'c_' + Date.now();
-        right.start = mid;
-        c.end = mid;
-        if (words.length > 1) {
-          c.text = words.slice(0, half).join(' ');
-          right.text = words.slice(half).join(' ');
+        if (Array.isArray(c.words) && c.words.length) {
+          c.words.forEach(word => window.GanaRenderSpec?.syncWordTiming?.(word));
+          const allWordsTimed = c.words.every(word => window.GanaRenderSpec?.hasWordTiming?.(word));
+          if (!allWordsTimed) {
+            showToast('Assign timings to every word before splitting this caption.');
+            return;
+          }
+          const half = Math.max(1, Math.ceil(c.words.length / 2));
+          const leftWords = c.words.slice(0, half);
+          const rightWords = c.words.slice(half);
+          if (!rightWords.length) { showToast('Add more words before splitting this caption.'); return; }
+          c.words = leftWords;
+          right.words = rightWords;
+          c.text = leftWords.map(word => word.text || word.word).join(' ');
+          right.text = rightWords.map(word => word.text || word.word).join(' ');
+          setCaptionIntervalSeconds(c, leftWords[0].startMs / 1000, leftWords[leftWords.length - 1].endMs / 1000);
+          setCaptionIntervalSeconds(right, rightWords[0].startMs / 1000, rightWords[rightWords.length - 1].endMs / 1000);
+        } else {
+          const words = c.text.trim().split(/\s+/);
+          const half = Math.max(1, Math.ceil(words.length / 2));
+          setCaptionIntervalSeconds(c, c.start, mid);
+          setCaptionIntervalSeconds(right, mid, c.end);
+          if (words.length > 1) {
+            c.text = words.slice(0, half).join(' ');
+            right.text = words.slice(half).join(' ');
+          }
         }
         list.splice(idx + 1, 0, right);
         selectCaption(right.id, true);
@@ -2743,6 +3210,8 @@
           id: 'c_' + Date.now(),
           start: startT,
           end: Math.max(startT + 0.3, endT),
+          startMs: Math.round(startT * 1000),
+          endMs: Math.round(Math.max(startT + 0.3, endT) * 1000),
           text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'NEW TEXT',
           fontFamily: state.lang === 'te' ? "'Noto Sans Telugu', sans-serif" : "'Montserrat', sans-serif",
           tplId: 'ac_rose_love',
@@ -2890,6 +3359,77 @@
         return { alpha, dx, dy, scale, rot, blur, wipeRatio };
       }
 
+      function buildTimedWordLayout(ctx, caption, maxWidth) {
+        const words = Array.isArray(caption?.words) ? caption.words : [];
+        if (!words.length) return null;
+        const spaceWidth = ctx.measureText(' ').width;
+        const lines = [];
+        let line = [];
+        let lineWidth = 0;
+        words.forEach((word, index) => {
+          const rawText = String(word.text || word.word || '');
+          const text = caption.uppercase ? rawText.toUpperCase() : rawText;
+          const wordWidth = ctx.measureText(text).width;
+          const nextWidth = lineWidth + (line.length ? spaceWidth : 0) + wordWidth;
+          if (line.length && nextWidth > maxWidth) {
+            lines.push({ words: line, width: lineWidth });
+            line = [];
+            lineWidth = 0;
+          }
+          const x = lineWidth + (line.length ? spaceWidth : 0);
+          line.push({ index, word, text, width: wordWidth, x });
+          lineWidth = x + wordWidth;
+        });
+        if (line.length) lines.push({ words: line, width: lineWidth });
+        return lines;
+      }
+
+      function drawTimedWordOverlays(ctx, caption, layout, activeIndex, activeScale, frameWidth, lineHeight) {
+        if (!layout || !Array.isArray(caption.words)) return;
+        const activeBackground = caption.activeWordBackground || caption.highlightBackground || '#F97316';
+        const activeColor = caption.activeWordTextColor || '#090A0E';
+        const spaceWidth = ctx.measureText(' ').width;
+        layout.forEach((line, lineIndex) => {
+          const lineY = -((layout.length - 1) * lineHeight) / 2 + lineIndex * lineHeight;
+          const lineLeft = -line.width / 2;
+          line.words.forEach(item => {
+            const centerX = lineLeft + item.x + item.width / 2;
+            if (item.word?.isKeyword && item.index !== activeIndex) {
+              ctx.save();
+              ctx.fillStyle = caption.highlightColor || '#FF9F1C';
+              ctx.shadowColor = caption.glowColor || 'rgba(249,115,22,.48)';
+              ctx.shadowBlur = Math.max(0, Number(caption.glowIntensity) || 8);
+              ctx.fillText(item.text, centerX, lineY);
+              ctx.restore();
+            }
+            if (item.index !== activeIndex) return;
+            const scale = Math.max(0.82, Math.min(1.12, Number(activeScale) || 1));
+            ctx.save();
+            ctx.translate(centerX, lineY);
+            ctx.scale(scale, scale);
+            if (caption.highlightStyle !== 'text') {
+              const padX = Math.max(3, frameWidth * 0.008);
+              const padY = Math.max(2, lineHeight * 0.06);
+              const pillW = item.width + padX * 2;
+              const pillH = lineHeight * 0.84 + padY;
+              const radius = Math.min(pillH / 2, 8 * (frameWidth / 1080));
+              ctx.fillStyle = activeBackground;
+              ctx.shadowColor = 'rgba(0,0,0,.28)';
+              ctx.shadowBlur = 8 * (frameWidth / 1080);
+              ctx.beginPath();
+              if (ctx.roundRect) ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, radius);
+              else ctx.rect(-pillW / 2, -pillH / 2, pillW, pillH);
+              ctx.fill();
+            }
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = caption.highlightStyle === 'text' ? (caption.highlightColor || '#F97316') : activeColor;
+            ctx.fillText(item.text, 0, 0);
+            ctx.restore();
+          });
+        });
+      }
+
       function renderCaptionCueToCanvas(ctx, c, t, w, h) {
         const refScale = h / 390;
         const fontPx = Math.round((c.fontSize || 32) * refScale);
@@ -2911,10 +3451,16 @@
         ctx.textBaseline = 'middle';
 
         const txt = c.uppercase ? (c.text || '').toUpperCase() : (c.text || '');
-        const lines = wrapCanvasLines(ctx, txt, w * 0.88);
+        const timedWordLayout = buildTimedWordLayout(ctx, c, w * 0.88);
+        const lines = timedWordLayout
+          ? timedWordLayout.map(line => line.words.map(item => item.text).join(' '))
+          : wrapCanvasLines(ctx, txt, w * 0.88);
         const lineH = fontPx * 1.08;
         const maxLineW = lines.reduce((m, ln) => Math.max(m, ctx.measureText(ln).width), 0);
         const totalH = lines.length * lineH;
+        const frameState = window.GanaRenderSpec?.evaluateTemplateFrame?.(
+          c, { animation: { target: 'word', type: 'spring_pop_highlight', entryMs: 120, exitMs: 90 } }, Math.round(t * 1000)
+        ) || null;
 
         if (anim.wipeRatio < 0.999) {
           ctx.beginPath();
@@ -2972,6 +3518,12 @@
           ctx.fillStyle = c.color || '#FFFFFF';
         }
         lines.forEach((ln, idx) => ctx.fillText(ln, 0, startY + idx * lineH));
+        if (timedWordLayout && frameState && frameState.activeWordIndex >= 0) {
+          drawTimedWordOverlays(
+            ctx, c, timedWordLayout, frameState.activeWordIndex,
+            frameState.wordScale, w, lineH
+          );
+        }
         ctx.restore();
       }
       window.__ganaRenderCaptionToCanvas = renderCaptionCueToCanvas;
@@ -2981,23 +3533,94 @@
         const oldWords = Array.isArray(cue.words) ? cue.words : [];
         const tokens = String(newText || '').trim().split(/\s+/).filter(Boolean);
         cue.text = newText;
+        cue._origText = newText;
         if (!tokens.length) { cue.words = []; return; }
-        const start = Number(cue.start) || 0;
-        const end = Math.max(start + 0.1, Number(cue.end) || start + 1);
-        const total = end - start;
-        const oldByIdx = oldWords;
-        cue.words = tokens.map((tok, i) => {
-          const prev = oldByIdx[i];
-          if (prev && prev.text === tok && typeof prev.start === 'number' && typeof prev.end === 'number') {
-            return { id: prev.id || `${cue.id}_w${i}`, text: tok, start: prev.start, end: prev.end };
-          }
-          const ws = +(start + (total * i) / tokens.length).toFixed(3);
-          const we = +(start + (total * (i + 1)) / tokens.length).toFixed(3);
-          return { id: `${cue.id}_w${i}`, text: tok, start: ws, end: Math.max(ws + 0.02, we) };
+
+        const hasTime = word => Number.isInteger(word?.startMs) && Number.isInteger(word?.endMs) && word.endMs > word.startMs ||
+          word?.start != null && word?.end != null && Number.isFinite(Number(word.start)) &&
+          Number.isFinite(Number(word.end)) && Number(word.end) > Number(word.start);
+        const readSeconds = (word, edge) => {
+          const ms = edge === 'start' ? word?.startMs : word?.endMs;
+          if (Number.isInteger(ms)) return ms / 1000;
+          const value = edge === 'start' ? word?.start : word?.end;
+          return value == null || value === '' || !Number.isFinite(Number(value)) ? NaN : Number(value);
+        };
+        const unmatchedWord = (token, index, previous = null) => ({
+          id: previous?.id || cue.id + '_w' + index,
+          word: token,
+          text: token,
+          referenceText: token !== (previous?.text || previous?.word) ? token : previous?.referenceText,
+          asrText: previous?.asrText || previous?.word || previous?.text || undefined,
+          isKeyword: Boolean(previous?.isKeyword),
+          start: null,
+          end: null,
+          startMs: null,
+          endMs: null,
+          timing_source: 'unmatched'
         });
+
+        if (!oldWords.length) {
+          cue.words = tokens.map((token, index) => unmatchedWord(token, index));
+          cue.wordTimingStatus = 'needs_alignment';
+          return;
+        }
+
+        const oldTimedWords = [];
+        const oldWordIndexes = [];
+        oldWords.forEach((word, sourceIndex) => {
+          const measuredOrReviewed = ['asr_word', 'manual'].includes(String(word.timing_source || '').toLowerCase());
+          if (!hasTime(word) || !measuredOrReviewed) return;
+          oldWordIndexes.push(sourceIndex);
+          oldTimedWords.push({
+            text: word.referenceText || word.text || word.word || '',
+            start: readSeconds(word, 'start'),
+            end: readSeconds(word, 'end'),
+            timing_source: word.timing_source
+          });
+        });
+        const alignment = window.GanaCaptionAccuracy?.alignScriptToTimedWords?.(tokens.join(' '), oldTimedWords);
+        const matches = new Map((alignment?.matches || []).map(match => [
+          match.scriptIndex, oldWordIndexes[match.wordIndex]
+        ]));
+
+        // With an unchanged token count, treat same-position spelling edits as
+        // edits to the existing word. Preserve its timing source; never invent one.
+        if (tokens.length === oldWords.length) {
+          tokens.forEach((token, index) => {
+            if (!matches.has(index) && hasTime(oldWords[index])) matches.set(index, index);
+          });
+        }
+
+        const output = new Array(tokens.length);
+        matches.forEach((oldIndex, newIndex) => {
+          const previous = oldWords[oldIndex];
+          if (!previous || !hasTime(previous)) return;
+          const wordStart = readSeconds(previous, 'start');
+          const wordEnd = readSeconds(previous, 'end');
+          if (!Number.isFinite(wordStart) || !Number.isFinite(wordEnd) || wordEnd <= wordStart) return;
+          const textWasCorrected = tokens[newIndex] !== (previous.text || previous.word);
+          output[newIndex] = {
+            ...previous,
+            id: previous.id || cue.id + '_w' + newIndex,
+            word: tokens[newIndex],
+            text: tokens[newIndex],
+            referenceText: textWasCorrected ? tokens[newIndex] : previous.referenceText,
+            asrText: previous.asrText || previous.word || previous.text || undefined,
+            start: wordStart,
+            end: wordEnd,
+            startMs: Math.round(wordStart * 1000),
+            endMs: Math.round(wordEnd * 1000),
+            timing_source: previous.timing_source || 'estimated'
+          };
+        });
+
+        for (let index = 0; index < tokens.length; index++) {
+          if (!output[index]) output[index] = unmatchedWord(tokens[index], index, oldWords[index] || null);
+        }
+        cue.words = output;
+        cue.wordTimingStatus = output.some(word => word.timing_source === 'unmatched') ? 'partial' : 'aligned';
       }
 
-      // ==================== EXPORT QUALITY INSPECTOR ====================
       function runExportQualityCheck() {
         const box = document.getElementById('exportQualityReport');
         const p = getActiveProject();
@@ -3054,6 +3677,8 @@
       // ==================== EXPORT MODAL ====================
       let activeExportRecorder = null;
       let activeExportCancelRequested = false;
+      let activeExportVideoFrameCallbackId = null;
+      let activeExportRafId = null;
 
       function cancelActiveExport() {
         if (!activeExportRecorder || activeExportRecorder.state === 'inactive') return;
@@ -3061,7 +3686,24 @@
         const video = document.getElementById('stageVideo');
         if (video) {
           video.pause();
-          video.muted = state.muted;
+          video.muted = false;
+          if (video._ganaStudioExportAudio) {
+            try {
+              video._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
+                state.muted ? 0 : 1, video._ganaStudioExportAudio.audioContext.currentTime
+              );
+            } catch (_) {}
+          } else {
+            video.muted = state.muted;
+          }
+        }
+        if (activeExportVideoFrameCallbackId !== null && typeof video?.cancelVideoFrameCallback === 'function') {
+          try { video.cancelVideoFrameCallback(activeExportVideoFrameCallbackId); } catch (_) {}
+          activeExportVideoFrameCallbackId = null;
+        }
+        if (activeExportRafId !== null) {
+          cancelAnimationFrame(activeExportRafId);
+          activeExportRafId = null;
         }
         try { activeExportRecorder.stop(); } catch (_) {}
         try { activeExportRecorder.stream?.getTracks?.().forEach(track => track.stop()); } catch (_) {}
@@ -3102,6 +3744,54 @@
         const ctx = canvas.getContext('2d');
 
         const stream = canvas.captureStream(30);
+        let exportAudioTrack = null;
+        let exportAudioWarning = null;
+        if (vid.src) {
+          try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) throw new Error('Web Audio is unavailable in this browser.');
+            if (!vid._ganaStudioExportAudio) {
+              const audioContext = new AudioContextClass();
+              const sourceNode = audioContext.createMediaElementSource(vid);
+              const destinationNode = audioContext.createMediaStreamDestination();
+              const monitorGain = audioContext.createGain();
+              // Store the source node immediately: HTMLMediaElement can only
+              // be passed to createMediaElementSource once in its lifetime.
+              vid._ganaStudioExportAudio = {
+                audioContext, sourceNode, destinationNode, monitorGain, connected: false
+              };
+            }
+            const audioRoute = vid._ganaStudioExportAudio;
+            if (!audioRoute.connected) {
+              audioRoute.sourceNode.connect(audioRoute.destinationNode);
+              audioRoute.sourceNode.connect(audioRoute.monitorGain);
+              audioRoute.monitorGain.connect(audioRoute.audioContext.destination);
+              audioRoute.connected = true;
+            }
+            if (audioRoute.audioContext.state === 'suspended') await audioRoute.audioContext.resume();
+            audioRoute.monitorGain.gain.setValueAtTime(state.muted ? 0 : 1, audioRoute.audioContext.currentTime);
+            const sourceTrack = audioRoute.destinationNode.stream.getAudioTracks()[0];
+            if (sourceTrack) {
+              exportAudioTrack = sourceTrack.clone();
+              stream.addTrack(exportAudioTrack);
+            }
+            // The Web Audio monitor gain controls preview sound; the recording
+            // destination remains unmuted even when the editor preview is muted.
+            vid.muted = false;
+          } catch (audioError) {
+            exportAudioWarning = audioError?.message || 'Audio could not be routed to the export.';
+            try { stream.getTracks().forEach(track => track.stop()); } catch (_) {}
+            progressWrap.classList.add('hidden');
+            if (vid._ganaStudioExportAudio) {
+              vid.muted = false;
+              try { vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime); } catch (_) {}
+            } else {
+              vid.muted = state.muted;
+            }
+            showToast('Export cancelled: ' + exportAudioWarning);
+            return;
+          }
+        }
         const recorder = new MediaRecorder(stream, {
           mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm',
           videoBitsPerSecond: qualityPreset.bitrate
@@ -3139,9 +3829,27 @@
         });
 
         const totalDur = (vid.src && isFinite(vid.duration) && vid.duration > 0) ? vid.duration : state.duration;
+        let exportMaskAvailable = false;
+        const wantsExportMask = Boolean(state.maskOn && vid.src && proj.captions.some(cue => cue.behindPerson));
+        if (wantsExportMask && window.personMaskEngine) {
+          const label = document.getElementById('maskStageLabel');
+          if (label) label.textContent = 'Depth: Preparing';
+          exportMaskAvailable = await window.personMaskEngine.ensureLoaded((status) => {
+            if (label) label.textContent = status === 'ready' ? 'Depth: ON' : (status === 'error' ? 'Depth: Unavailable' : 'Depth: Preparing');
+          }, vid);
+          if (!exportMaskAvailable) {
+            showToast('Subject masking could not load. This export will keep all captions in front of the video.');
+          }
+        }
+        proj.captions.forEach(cue => window.GanaRenderSpec?.syncCueTiming?.(cue));
         if (vid.src) {
           vid.currentTime = 0;
-          vid.muted = true;
+          vid.muted = false;
+          if (vid._ganaStudioExportAudio) {
+            vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
+              state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime
+            );
+          }
           recorder.start();
           await vid.play().catch(() => {});
         } else {
@@ -3149,12 +3857,35 @@
         }
 
         const startWall = performance.now();
-        const drawLoop = async () => {
-          if (activeExportCancelRequested) {
-            if (recorder.state !== 'inactive') recorder.stop();
+        const scheduleNextExportFrame = () => {
+          if (activeExportCancelRequested || recorder.state === 'inactive') return;
+          if (vid.src && typeof vid.requestVideoFrameCallback === 'function') {
+            activeExportVideoFrameCallbackId = vid.requestVideoFrameCallback((_now, metadata) => {
+              const frameTime = Number.isFinite(Number(metadata?.mediaTime)) ? Number(metadata.mediaTime) : vid.currentTime;
+              drawLoop(frameTime).catch(error => {
+                renderError = error;
+                console.error('[Gana] Video frame export failed:', error);
+                if (recorder.state !== 'inactive') recorder.stop();
+              });
+            });
+          } else {
+            activeExportRafId = requestAnimationFrame(() => {
+              drawLoop().catch(error => {
+                renderError = error;
+                console.error('[Gana] Video render failed:', error);
+                if (recorder.state !== 'inactive') recorder.stop();
+              });
+            });
+          }
+        };
+        const drawLoop = async presentedMediaTime => {
+          if (activeExportCancelRequested || recorder.state === 'inactive') {
+            if (activeExportCancelRequested && recorder.state !== 'inactive') recorder.stop();
             return;
           }
-          const t = vid.src ? vid.currentTime : ((performance.now() - startWall) / 1000);
+          const t = vid.src
+            ? (Number.isFinite(Number(presentedMediaTime)) ? Number(presentedMediaTime) : vid.currentTime)
+            : ((performance.now() - startWall) / 1000);
           const p = Math.min(100, Math.round((t / totalDur) * 100));
           bar.style.width = p + '%';
           pct.textContent = p + '%';
@@ -3174,44 +3905,96 @@
             ctx.drawImage(vid, (w - dw) / 2, (h - dh) / 2, dw, dh);
           }
 
-          const active = proj.captions.filter(c => t >= c.start && t <= c.end);
+          const timeMs = Math.round(t * 1000);
+          const framePlan = window.GanaRenderSpec?.evaluateProjectFrame?.(proj, timeMs, cue => {
+            const templateId = cue.tplId || cue.templateId || cue.exactTemplateId;
+            return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
+              window.GanaExactTemplateLibrary?.getById?.(templateId)?.schema || null;
+          }) || {
+            active: proj.captions.filter(c => timeMs >= Math.round(c.start * 1000) && timeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })),
+            behind: [],
+            front: []
+          };
+          const behindEntries = exportMaskAvailable ? framePlan.behind : [];
+          const frontEntries = exportMaskAvailable ? framePlan.front : framePlan.active;
+          const faceSource = exportMaskAvailable ? window.personMaskEngine.detectFace(vid) : null;
+          const faceForExport = faceBoxToStage(faceSource, vid, w, h);
 
-          for (const c of active) {
-            const exactLibrary = window.GanaExactTemplateLibrary;
-            if (exactLibrary && exactLibrary.has(c)) {
-              try {
-                const drewExactTemplate = await exactLibrary.drawToCanvas(
-                  ctx, c, t, w, h,
-                  { scriptMode: proj.scriptMode || state.lang }
-                );
-                if (!drewExactTemplate) throw new Error('Exact template renderer returned no frame for ' + (c.tplId || c.templateId));
-              } catch (error) {
-                renderError = error;
-                console.error('[Gana] Exact-template canvas render failed; export cancelled.', error);
-                recorder.stop();
-                return;
-              }
-            } else {
-              renderCaptionCueToCanvas(ctx, c, t, w, h);
+          const drawCaption = async (cue, applyFaceAvoidance) => {
+            let renderCue = cue;
+            if (applyFaceAvoidance && faceForExport && window.personMaskEngine?.resolveFaceSafeY) {
+              const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForExport, w, h);
+              if (safe.adjusted) renderCue = { ...cue, y: safe.y };
             }
+            const exactLibrary = window.GanaExactTemplateLibrary;
+            if (exactLibrary && exactLibrary.has(renderCue)) {
+              const drewExactTemplate = await exactLibrary.drawToCanvas(
+                ctx, renderCue, t, w, h,
+                { scriptMode: proj.scriptMode || state.lang }
+              );
+              if (!drewExactTemplate) throw new Error('Exact template renderer returned no frame for ' + (renderCue.tplId || renderCue.templateId));
+            } else {
+              renderCaptionCueToCanvas(ctx, renderCue, t, w, h);
+            }
+          };
+
+          try {
+            for (const entry of behindEntries) await drawCaption(entry.cue, true);
+
+            // Foreground person cutout sits above behind text and below front captions.
+            if (exportMaskAvailable && vid.videoWidth && vid.videoHeight) {
+              const foreground = window.personMaskEngine.extractForeground(
+                vid, vid.videoWidth, vid.videoHeight, true
+              );
+              if (foreground) {
+                const scale = Math.min(w / vid.videoWidth, h / vid.videoHeight);
+                const drawWidth = vid.videoWidth * scale;
+                const drawHeight = vid.videoHeight * scale;
+                ctx.drawImage(foreground, (w - drawWidth) / 2, (h - drawHeight) / 2, drawWidth, drawHeight);
+              }
+            }
+
+            for (const entry of frontEntries) await drawCaption(entry.cue, false);
+          } catch (error) {
+            renderError = error;
+            console.error('[Gana] Shared preview/export frame rendering failed.', error);
+            recorder.stop();
+            return;
           }
 
           const finished = vid.src ? (vid.ended || t >= totalDur - 0.04) : (t >= totalDur);
           if (!finished) {
-            requestAnimationFrame(() => { drawLoop().catch(error => { renderError = error; console.error('[Gana] Video render failed:', error); if (recorder.state !== 'inactive') recorder.stop(); }); });
+            scheduleNextExportFrame();
           } else {
             if (vid.src) vid.pause();
+            activeExportVideoFrameCallbackId = null;
+            activeExportRafId = null;
             recorder.stop();
           }
         };
-        requestAnimationFrame(() => { drawLoop().catch(error => { renderError = error; console.error('[Gana] Video render failed:', error); if (recorder.state !== 'inactive') recorder.stop(); }); });
+        scheduleNextExportFrame();
         await done;
+        if (activeExportVideoFrameCallbackId !== null && typeof vid.cancelVideoFrameCallback === 'function') {
+          try { vid.cancelVideoFrameCallback(activeExportVideoFrameCallbackId); } catch (_) {}
+          activeExportVideoFrameCallbackId = null;
+        }
+        if (activeExportRafId !== null) {
+          cancelAnimationFrame(activeExportRafId);
+          activeExportRafId = null;
+        }
         activeExportRecorder = null;
         if (activeExportCancelRequested) {
+          if (vid._ganaStudioExportAudio) {
+            try {
+              vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
+                state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime
+              );
+            } catch (_) {}
+          }
+          if (vid) vid.muted = false;
           activeExportCancelRequested = false;
           if (exportStartButton) exportStartButton.disabled = false;
           if (cancelButton) cancelButton.classList.add('hidden');
-          if (vid) vid.muted = state.muted;
           try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
           progressWrap.classList.add('hidden');
           bar.style.width = '0%';
@@ -3220,20 +4003,37 @@
           return;
         }
         if (renderError) {
+          if (vid) vid.muted = false;
+          if (vid?._ganaStudioExportAudio) {
+            try { vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime); } catch (_) {}
+          }
           if (exportStartButton) exportStartButton.disabled = false;
           if (cancelButton) cancelButton.classList.add('hidden');
-          if (vid) vid.muted = state.muted;
           try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
           progressWrap.classList.add('hidden');
           activeExportRecorder = null;
           return;
         }
         if (exportStartButton) exportStartButton.disabled = false;
+        if (vid) vid.muted = false;
+        if (vid?._ganaStudioExportAudio) {
+          try { vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime); } catch (_) {}
+        }
         proj.exported = true;
         proj.updated = nowStamp();
         saveStorage();
-        vid.muted = state.muted;
+        vid.muted = false;
         try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
+        if (exportAudioTrack && exportAudioTrack.readyState !== 'ended') {
+          try { exportAudioTrack.stop(); } catch (_) {}
+        }
+        if (vid._ganaStudioExportAudio) {
+          try {
+            vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
+              state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime
+            );
+          } catch (_) {}
+        }
         progressWrap.classList.add('hidden');
         if (cancelButton) cancelButton.classList.add('hidden');
         setFlexVisibility('modalExport', false);
@@ -3343,6 +4143,16 @@
               cue.text = cue._origText;
               cue.fontFamily = "'Montserrat', sans-serif";
             }
+            if (Array.isArray(cue.words) && cue.words.length) {
+              cue.words = cue.words.map(word => {
+                const sourceText = word.referenceText || word.asrText || word.word || word.text || '';
+                let displayText = sourceText;
+                if (state.lang === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(sourceText)) {
+                  displayText = window.transliterationEngine.toTenglish(sourceText);
+                }
+                return { ...word, word: displayText, text: displayText, asrText: sourceText };
+              });
+            }
           });
           renderAll();
         }
@@ -3388,7 +4198,17 @@
       document.getElementById('btnMaskToggleStage').addEventListener('click', () => { state.maskOn = !state.maskOn; renderStageCaptions(false); });
       document.getElementById('btnToggleMute').addEventListener('click', () => {
         state.muted = !state.muted;
-        document.getElementById('stageVideo').muted = state.muted;
+        const stageVideo = document.getElementById('stageVideo');
+        if (stageVideo?._ganaStudioExportAudio) {
+          try {
+            stageVideo._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
+              state.muted ? 0 : 1, stageVideo._ganaStudioExportAudio.audioContext.currentTime
+            );
+            stageVideo.muted = false;
+          } catch (_) { stageVideo.muted = state.muted; }
+        } else {
+          stageVideo.muted = state.muted;
+        }
         document.getElementById('btnToggleMute').textContent = state.muted ? '🔇' : '🔊';
       });
       document.getElementById('btnFullscreen').addEventListener('click', () => {
@@ -3475,6 +4295,11 @@
       });
       document.getElementById('btnGenerateFromScript').addEventListener('click', () => generateCaptionsFromScript(document.getElementById('refScriptInput').value));
       document.getElementById('btnRunSpellCheck').addEventListener('click', runReferenceSpellCheck);
+      document.getElementById('btnSaveWordTimingEdit')?.addEventListener('click', saveSelectedWordTiming);
+      document.getElementById('btnCancelWordTimingEdit')?.addEventListener('click', () => {
+        selectedWordTiming = null;
+        renderSelectedWordTimingEditor();
+      });
       document.getElementById('btnImportSrtTrigger').addEventListener('click', () => document.getElementById('srtFileInput').click());
       document.getElementById('srtFileInput').addEventListener('change', (e) => {
         const file = e.target.files[0];
@@ -3631,11 +4456,32 @@
       function setAutoCaptionProgress(percent, label) {
         const wrap = document.getElementById('autoCaptionProgressWrap');
         if (!wrap) return;
-        const value = Math.max(0, Math.min(100, Number(percent) || 0));
         wrap.classList.remove('hidden');
-        document.getElementById('autoCaptionProgressBar').style.width = value.toFixed(1) + '%';
-        document.getElementById('autoCaptionProgressPct').textContent = Math.round(value) + '%';
+        document.getElementById('autoCaptionProgressPct').textContent = Number(percent) >= 100 ? 'DONE' : 'RUNNING';
         if (label) document.getElementById('autoCaptionProgressLabel').textContent = label;
+      }
+
+      function setAutoCaptionStage(step, label) {
+        const wrap = document.getElementById('autoCaptionProgressWrap');
+        if (!wrap) return;
+        wrap.classList.remove('hidden');
+        const current = Math.max(0, Math.min(5, Number(step) || 0));
+        document.getElementById('autoCaptionProgressLabel').textContent = label || 'Processing captions…';
+        document.getElementById('autoCaptionProgressStep').textContent = current >= 5 ? 'Completed all 5 steps' : 'Step ' + (current + 1) + ' of 5';
+        document.getElementById('autoCaptionProgressPct').textContent = current >= 5 ? 'DONE' : 'RUNNING';
+        const progressBar = document.getElementById('autoCaptionProgressBar');
+        if (progressBar) {
+          progressBar.classList.toggle('auto-caption-indeterminate', current < 5);
+          progressBar.classList.toggle('w-1/3', current < 5);
+          progressBar.classList.toggle('w-full', current >= 5);
+        }
+        document.querySelectorAll('[data-caption-step]').forEach(node => {
+          const index = Number(node.getAttribute('data-caption-step'));
+          const labelText = ['Prepare media', 'Send request', 'Transcribe audio', 'Validate word times', 'Build captions'][index] || 'Processing';
+          node.textContent = (index < current ? '✓ ' : (index === current ? '● ' : '○ ')) + labelText;
+          node.classList.toggle('text-[#F97316]', index === current);
+          node.classList.toggle('text-[#00E5B8]', index < current);
+        });
       }
 
       function resetAutoCaptionProgress() {
@@ -3643,50 +4489,148 @@
         captionProgressTimer = null;
         activeCaptionAbortController = null;
         const wrap = document.getElementById('autoCaptionProgressWrap');
-        if (wrap) setTimeout(() => wrap.classList.add('hidden'), 700);
+        if (wrap) setTimeout(() => wrap.classList.add('hidden'), 1400);
       }
 
       function groupTranscriptSegments(segments, wordsPerCue, scriptMode) {
         const output = [];
         const cap = Math.max(1, Math.min(4, Number(wordsPerCue) || 3));
+        const hasWordInterval = word =>
+          word.start != null && word.end != null &&
+          Number.isFinite(Number(word.start)) && Number.isFinite(Number(word.end)) &&
+          Number(word.end) > Number(word.start);
+
         (segments || []).forEach((segment, segmentIndex) => {
           const rawWords = Array.isArray(segment.words) ? segment.words : [];
-          let words = rawWords.map((w, index) => ({
-            word: String(w.word || w.text || '').trim(),
-            start: Number(w.start),
-            end: Number(w.end),
-            timing_source: w.timing_source || (Number.isFinite(Number(w.start)) ? 'asr_word' : 'estimated')
-          })).filter(w => w.word);
-          if (!words.length) {
-            const tokens = String(segment.text || '').trim().split(/\s+/).filter(Boolean);
-            const start = Number(segment.start) || 0;
-            const end = Math.max(start + 0.12, Number(segment.end) || start + Math.max(0.4, tokens.length * 0.28));
-            const weight = tokens.reduce((sum, t) => sum + Math.max(1, t.length), 0) || tokens.length;
-            let cursor = start;
-            words = tokens.map((token, index) => {
-              const wordStart = cursor;
-              const wordEnd = index === tokens.length - 1 ? end : Math.max(wordStart + 0.025, cursor + (Math.max(1, token.length) / weight) * (end - start));
-              cursor = wordEnd;
-              return { word: token, start: wordStart, end: wordEnd, timing_source: 'estimated' };
-            });
-          }
-          for (let i = 0; i < words.length; i += cap) {
-            const part = words.slice(i, i + cap);
-            const originalText = part.map(w => w.word).join(' ').trim();
-            let displayText = originalText;
-            if (scriptMode === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(displayText)) {
-              displayText = window.transliterationEngine.toTenglish(displayText);
+          const readSourceWordTime = (word, edge) => {
+            const ms = edge === 'start' ? word?.startMs : word?.endMs;
+            if (Number.isInteger(ms)) return ms / 1000;
+            const seconds = edge === 'start' ? word?.start : word?.end;
+            return seconds == null || seconds === '' || !Number.isFinite(Number(seconds)) ? null : Number(seconds);
+          };
+          let words = rawWords.map(word => ({
+            id: word.id || null,
+            word: String(word.word || word.text || '').trim(),
+            start: readSourceWordTime(word, 'start'),
+            end: readSourceWordTime(word, 'end'),
+            confidence: word.confidence == null ? null : Number(word.confidence),
+            timing_source: word.timing_source || word.timingSource || 'asr_word',
+            isKeyword: Boolean(word.isKeyword || word.emphasis || word.isEmphasis)
+          })).filter(word => word.word);
+
+          const hasAnyMeasuredWordInterval = words.some(hasWordInterval);
+          if (!hasAnyMeasuredWordInterval) {
+            const tokens = words.length ? words.map(word => word.word) : String(segment.text || '').trim().split(/\s+/).filter(Boolean);
+            const hasSegmentInterval = segment.start != null && segment.start !== '' &&
+              segment.end != null && segment.end !== '' &&
+              Number.isFinite(Number(segment.start)) && Number.isFinite(Number(segment.end)) &&
+              Number(segment.end) > Number(segment.start);
+            if (hasSegmentInterval) {
+              // A segment-level interval can support only explicitly estimated
+              // sub-word boundaries. Do not spread words over the whole video.
+              const safeStart = Number(segment.start);
+              const safeEnd = Number(segment.end);
+              const weight = tokens.reduce((sum, token) => sum + Math.max(1, Array.from(token).length), 0) || tokens.length;
+              let cursor = safeStart;
+              words = tokens.map((token, index) => {
+                const wordStart = cursor;
+                const wordEnd = index === tokens.length - 1 ? safeEnd :
+                  Math.max(wordStart + 0.025, cursor + (Math.max(1, Array.from(token).length) / Math.max(1, weight)) * (safeEnd - safeStart));
+                cursor = wordEnd;
+                return { word: token, start: wordStart, end: wordEnd, timing_source: 'estimated', isKeyword: false };
+              });
+            } else {
+              words = tokens.map(token => ({
+                word: token, start: null, end: null, timing_source: 'unmatched', isKeyword: false
+              }));
             }
+          } else {
+            // Preserve every real provider timestamp. Words with missing/invalid
+            // intervals remain explicitly untimed instead of stretching the whole
+            // segment and overwriting otherwise valid word timing.
+            words = words.map(word => hasWordInterval(word)
+              ? word
+              : { ...word, start: null, end: null, timing_source: 'unmatched' });
+          }
+
+          const groups = [];
+          let currentGroup = [];
+          const flushCurrentGroup = () => {
+            if (currentGroup.length) groups.push(currentGroup);
+            currentGroup = [];
+          };
+          const punctuationBreak = /[,.!?;:।॥…]$/u;
+          const maxCueCharacters = 32;
+
+          words.forEach(word => {
+            if (!hasWordInterval(word)) {
+              flushCurrentGroup();
+              groups.push([word]);
+              return;
+            }
+            const previous = currentGroup[currentGroup.length - 1];
+            const gapMs = previous ? Math.round((word.start - previous.end) * 1000) : 0;
+            const currentTextLength = currentGroup.reduce((sum, item) => sum + Array.from(item.word).length + 1, 0);
+            const shouldBreak = previous && (
+              currentGroup.length >= cap ||
+              gapMs > 320 ||
+              punctuationBreak.test(previous.word) ||
+              currentTextLength + Array.from(word.word).length > maxCueCharacters
+            );
+            if (shouldBreak) flushCurrentGroup();
+            currentGroup.push(word);
+          });
+          flushCurrentGroup();
+
+          groups.forEach((part, groupIndex) => {
+            const timedGroup = part.every(hasWordInterval);
+            const originalText = part.map(word => word.word).join(' ').trim();
+            const displayWords = part.map(word => {
+              let displayWord = word.word;
+              if (scriptMode === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(displayWord)) {
+                displayWord = window.transliterationEngine.toTenglish(displayWord);
+              }
+              return { ...word, displayWord };
+            });
+            const scores = displayWords.map(word => {
+              const token = String(word.word || '').toLocaleLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
+              const isNumber = /[\p{N}]/u.test(token);
+              const isStopWord = /^(a|an|the|is|am|are|was|were|to|of|in|on|at|and|or|for|with|this|that|it|we|you|i|my|your)$/u.test(token);
+              return (isNumber ? 4 : 0) + (word.isKeyword ? 3 : 0) +
+                (!isStopWord && Array.from(token).length >= 5 ? 2 : 0) +
+                (!isStopWord && Array.from(token).length >= 3 ? 1 : 0);
+            });
+            const heroWordIndex = scores.length ? scores.indexOf(Math.max(...scores)) : -1;
+            const displayText = displayWords.map(word => word.displayWord).join(' ');
+            const cueStart = timedGroup ? Number(part[0].start.toFixed(3)) : null;
+            const cueEnd = timedGroup ? Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)) : null;
             output.push({
-              id: `auto_${Date.now()}_${segmentIndex}_${i}`,
-              start: Number(part[0].start.toFixed(3)),
-              end: Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)),
+              id: 'auto_' + Date.now() + '_' + segmentIndex + '_' + groupIndex,
+              start: cueStart,
+              end: cueEnd,
+              startMs: timedGroup ? Math.round(cueStart * 1000) : null,
+              endMs: timedGroup ? Math.round(cueEnd * 1000) : null,
               text: displayText,
               _origText: originalText,
-              words: part.map(w => ({ word: w.word, text: w.word, start: w.start, end: w.end, timing_source: w.timing_source })),
-              timingSource: part.every(w => w.timing_source === 'asr_word') ? 'asr_word' : 'estimated'
+              heroWordIndex,
+              words: displayWords.map((word, wordIndex) => ({
+                id: word.id || undefined,
+                word: word.displayWord,
+                text: word.displayWord,
+                asrText: word.word,
+                confidence: Number.isFinite(word.confidence) ? word.confidence : undefined,
+                start: hasWordInterval(word) ? Number(word.start.toFixed(3)) : null,
+                end: hasWordInterval(word) ? Number(word.end.toFixed(3)) : null,
+                startMs: hasWordInterval(word) ? Math.round(word.start * 1000) : null,
+                endMs: hasWordInterval(word) ? Math.round(word.end * 1000) : null,
+                timing_source: word.timing_source,
+                isKeyword: Boolean(word.isKeyword || wordIndex === heroWordIndex)
+              })),
+              timingSource: timedGroup
+                ? (part.every(word => word.timing_source === 'asr_word') ? 'asr_word' : 'estimated')
+                : 'unmatched'
             });
-          }
+          });
         });
         return output;
       }
@@ -3698,68 +4642,91 @@
           showToast('A caption job is already running.');
           return;
         }
+        const controller = new AbortController();
+        activeCaptionAbortController = controller;
         try {
+          setAutoCaptionStage(0, 'Checking the original video and preparing the request…');
           const file = await resolveCaptionMediaFile(proj);
           if (!file) {
             showToast('Source video is unavailable. Re-link or upload the video, then try Auto again.');
             document.getElementById('subTabScriptSync').click();
             return;
           }
+          if (file.size > 200 * 1024 * 1024) {
+            throw new Error('This file exceeds the current 200 MB transcription request limit. Use a shorter or smaller source file.');
+          }
           const apiBase = (window.GANA_CONFIG && window.GANA_CONFIG.apiBaseUrl) || '';
           const langParam = state.lang === 'te' || state.lang === 'tenglish' ? 'te' : 'auto';
-          const scriptMode = state.lang === 'tenglish' ? 'tenglish' : (state.lang === 'te' ? 'original' : 'original');
-          const controller = new AbortController();
-          activeCaptionAbortController = controller;
+          const scriptMode = state.lang === 'tenglish' ? 'tenglish' : 'original';
           const wordsPerCue = Math.max(1, Math.min(4, Number(document.getElementById('captionWordsPerCue')?.value || state.wordsPerCue || 3)));
           state.wordsPerCue = wordsPerCue;
-          const startAt = performance.now();
-          const estimatedMs = Math.max(7000, Math.min(120000, (Number(proj.durationSec) || 30) * 850));
-          setAutoCaptionProgress(2, 'Preparing audio and contacting transcription service…');
-          captionProgressTimer = setInterval(() => {
-            if (!activeCaptionAbortController) return;
-            const elapsed = performance.now() - startAt;
-            // The server does not stream job progress; this is a smooth time estimate, not provider telemetry.
-            const estimated = Math.min(92, 8 + 84 * (1 - Math.exp(-elapsed / estimatedMs)));
-            setAutoCaptionProgress(estimated, 'Transcribing audio · estimated progress');
-          }, 120);
-          const resp = await fetch(`${apiBase}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`, {
-            method: 'POST',
-            headers: { 'Content-Type': file.type || 'video/mp4' },
-            body: file,
-            signal: controller.signal
-          });
+          setAutoCaptionStage(1, 'Source media is ready. Sending the transcription request…');
+          const requestHeaders = { 'Content-Type': file.type || 'video/mp4' };
+          const accessToken = window.ganaAuth?.getAccessToken?.();
+          if (accessToken) requestHeaders.Authorization = 'Bearer ' + accessToken;
+          setAutoCaptionStage(2, 'Transcription is running. Waiting for the speech service response…');
+          const resp = await fetch(`${apiBase.replace(/\/+$/, '')}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`, {
+              method: 'POST', headers: requestHeaders, body: file, signal: controller.signal
+            });
           const json = await resp.json().catch(() => ({}));
           if (!resp.ok || !json.success) {
             const apiError = json?.error;
             const apiMessage = typeof apiError === 'string' ? apiError : apiError?.message;
-            throw new Error(apiMessage || json?.message || `Transcription failed (HTTP ${resp.status}).`);
+            throw new Error(apiMessage || json?.message || 'Transcription failed (HTTP ' + resp.status + ').');
           }
           if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+          setAutoCaptionStage(3, 'Checking the returned word timings and transcript structure…');
           const payload = json.data || json;
           const segments = Array.isArray(payload.segments) ? payload.segments : [];
-          const fallbackWords = Array.isArray(payload.words) && payload.words.length
-            ? [{ start: 0, end: Number(proj.durationSec) || state.duration, text: payload.words.map(w => w.word || w.text).join(' '), words: payload.words }]
+          const fallbackWordList = Array.isArray(payload.words) ? payload.words : [];
+          const readFallbackWordTime = (word, edge) => {
+            const ms = edge === 'start' ? word?.startMs : word?.endMs;
+            if (Number.isInteger(ms)) return ms / 1000;
+            const seconds = edge === 'start' ? word?.start : word?.end;
+            return seconds == null || seconds === '' || !Number.isFinite(Number(seconds)) ? null : Number(seconds);
+          };
+          const firstTimedWord = fallbackWordList.find(word => {
+            const start = readFallbackWordTime(word, 'start'), end = readFallbackWordTime(word, 'end');
+            return start !== null && end !== null && end > start;
+          });
+          const lastTimedWord = fallbackWordList.slice().reverse().find(word => {
+            const start = readFallbackWordTime(word, 'start'), end = readFallbackWordTime(word, 'end');
+            return start !== null && end !== null && end > start;
+          });
+          const fallbackWords = fallbackWordList.length
+            ? [{
+                start: firstTimedWord ? readFallbackWordTime(firstTimedWord, 'start') : null,
+                end: lastTimedWord ? readFallbackWordTime(lastTimedWord, 'end') : null,
+                text: fallbackWordList.map(word => word.word || word.text).join(' '),
+                words: fallbackWordList
+              }]
             : [];
           const cues = groupTranscriptSegments(segments.length ? segments : fallbackWords, wordsPerCue, state.lang);
           if (!cues.length) throw new Error('No speech segments detected.');
+          const measuredWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source === 'asr_word').length, 0);
+          const estimatedWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source !== 'asr_word').length, 0);
+          setAutoCaptionStage(4, 'Building caption cues and applying the selected layout…');
           pushUndo();
-          const baseTpl = EXACT_MATCH_CARDS.find(t => t.id === 'clip5a_orange_3d_editorial')?.style || EXACT_MATCH_CARDS[0].style;
-          proj.captions = cues.map((cue, idx) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
-            tplId: 'clip5a_orange_3d_editorial',
-            x: 50, y: 62, behindPerson: false,
+          const baseTpl = EXACT_MATCH_CARDS.find(template => template.id === 'clip5a_orange_3d_editorial')?.style || EXACT_MATCH_CARDS[0].style;
+          proj.captions = cues.map((cue, index) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
+            tplId: 'clip5a_orange_3d_editorial', x: 50, y: 62, behindPerson: false,
             animOut: 'fade_out', animLoop: 'none'
           }));
           proj.scriptFormat = state.lang;
+          proj.transcriptionTimingSummary = { measuredWords, estimatedWords, provider: payload.provider || json.provider || 'auto' };
           saveStorage();
+          selectedWordTiming = null;
           selectCaption(proj.captions[0].id, true);
           renderAll();
-          setAutoCaptionProgress(100, 'Captions generated successfully');
-          showToast(`Generated ${proj.captions.length} captions · ${wordsPerCue} words per cue`);
-        } catch (err) {
-          if (err?.name === 'AbortError' || activeCaptionAbortController?.signal.aborted) {
+          setAutoCaptionStage(5, 'Captions are ready. ' + measuredWords + ' measured words' +
+            (estimatedWords ? ' · ' + estimatedWords + ' estimated words to review.' : '.'));
+          showToast('Generated ' + proj.captions.length + ' captions · ' + measuredWords +
+            ' measured word timings' + (estimatedWords ? ' · ' + estimatedWords + ' estimated' : ''));
+        } catch (error) {
+          if (error?.name === 'AbortError' || activeCaptionAbortController?.signal.aborted) {
             showToast('Caption generation cancelled. Your existing captions were kept.');
           } else {
-            showToast(`Auto-captions: ${err.message || 'Check backend / try again'}`);
+            showToast('Auto-captions: ' + (error.message || 'Check backend / try again'));
           }
         } finally {
           resetAutoCaptionProgress();
@@ -4086,9 +5053,21 @@
         a.href = url; a.download = filename; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
+      function getExportableTimedCaptions(project) {
+        const captions = Array.isArray(project?.captions) ? project.captions : [];
+        const timed = captions.filter(cue => window.GanaRenderSpec?.hasCueTiming?.(cue) ??
+          (cue?.start != null && cue?.end != null && Number.isFinite(Number(cue.start)) &&
+            Number.isFinite(Number(cue.end)) && Number(cue.end) > Number(cue.start)));
+        return { timed, skipped: captions.length - timed.length };
+      }
+      function timedExportNotice(label, skipped) {
+        showToast(label + (skipped ? ' · omitted ' + skipped + ' cue(s) without timing' : ''));
+      }
       document.getElementById('btnExportSRT').addEventListener('click', () => {
         const p = getActiveProject();
         if (!p || !p.captions.length) { showToast('No captions to export'); return; }
+        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
+        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
         const toSrtTime = (s) => {
           const hrs = String(Math.floor(s / 3600)).padStart(2, '0');
           const mins = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
@@ -4096,10 +5075,10 @@
           const ms = String(Math.round((s % 1) * 1000)).padStart(3, '0');
           return `${hrs}:${mins}:${secs},${ms}`;
         };
-        const srt = p.captions.map((c, i) => `${i + 1}\n${toSrtTime(c.start)} --> ${toSrtTime(c.end)}\n${c.text}\n`).join('\n');
+        const srt = timedCaptions.map((c, i) => `${i + 1}\n${toSrtTime(c.start)} --> ${toSrtTime(c.end)}\n${c.text}\n`).join('\n');
         downloadText(`${p.name}.srt`, srt, 'text/plain');
         p.exported = true; saveStorage();
-        showToast('Downloaded .SRT');
+        timedExportNotice('Downloaded .SRT', skipped);
       });
       document.getElementById('btnExportJSON').addEventListener('click', () => {
         const p = getActiveProject();
@@ -4142,11 +5121,13 @@
       document.getElementById('btnExportPremiereXml').addEventListener('click', () => {
         const p = getActiveProject();
         if (!p || !p.captions.length) { showToast('No captions to export'); return; }
+        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
+        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
         const [w, h] = getExportDims();
         const fps = 30;
         const durFrames = Math.max(fps, Math.round(state.duration * fps));
         const escXml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        const items = p.captions.map((c, idx) => {
+        const items = timedCaptions.map((c, idx) => {
           const sf = Math.round(c.start * fps);
           const ef = Math.max(sf + 1, Math.round(c.end * fps));
           const fontName = (c.fontFamily || 'Montserrat').replace(/['"]/g, '').split(',')[0].trim();
@@ -4183,12 +5164,14 @@ ${items}
   </sequence>
 </xmeml>`;
         downloadText(`${p.name}-premiere.xml`, xml, 'application/xml');
-        showToast('Downloaded Premiere / Resolve .XML');
+        timedExportNotice('Downloaded Premiere / Resolve .XML', skipped);
       });
 
       document.getElementById('btnExportAeJsx').addEventListener('click', () => {
         const p = getActiveProject();
         if (!p || !p.captions.length) { showToast('No captions to export'); return; }
+        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
+        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
         const [w, h] = getExportDims();
         const fps = 30;
         const hexToRgb01 = (hex) => {
@@ -4196,7 +5179,7 @@ ${items}
           const n = parseInt(clean.length === 3 ? clean.split('').map(x => x + x).join('') : clean, 16) || 0xFFFFFF;
           return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map(v => +v.toFixed(3));
         };
-        const lines = p.captions.map((c) => {
+        const lines = timedCaptions.map((c) => {
           const txt = JSON.stringify(c.uppercase ? c.text.toUpperCase() : c.text);
           const fontName = JSON.stringify((c.fontFamily || 'Montserrat').replace(/['"]/g, '').split(',')[0].trim());
           const size = Math.round((c.fontSize || 34) * (h / 390));
@@ -4229,12 +5212,14 @@ var comp = app.project.items.addComp(${JSON.stringify(p.name + ' Captions')}, ${
 ${lines}
 app.endUndoGroup();`;
         downloadText(`${p.name}-after-effects.jsx`, jsx, 'text/javascript');
-        showToast('Downloaded Styled After Effects .JSX');
+        timedExportNotice('Downloaded Styled After Effects .JSX', skipped);
       });
 
       document.getElementById('btnExportAss').addEventListener('click', () => {
         const p = getActiveProject();
         if (!p || !p.captions.length) { showToast('No captions to export'); return; }
+        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
+        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
         const [w, h] = getExportDims();
         const toAssTime = (s) => {
           const hrs = Math.floor(s / 3600);
@@ -4247,7 +5232,7 @@ app.endUndoGroup();`;
           const clean = (hex || '#FFFFFF').replace('#', '').padStart(6, 'F');
           return `&H00${clean.slice(4, 6)}${clean.slice(2, 4)}${clean.slice(0, 2)}`.toUpperCase();
         };
-        const dialogues = p.captions.map(c => {
+        const dialogues = timedCaptions.map(c => {
           const px = Math.round(((c.x || 50) / 100) * w);
           const py = Math.round((c.y / 100) * h);
           const fs = Math.round((c.fontSize || 34) * (h / 390));
@@ -4257,7 +5242,7 @@ app.endUndoGroup();`;
         }).join('\n');
         const ass = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${w}\nPlayResY: ${h}\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: GanaDefault,Montserrat,72,&H00FFFFFF,&H00000000,&H80000000,-1,0,1,3,2,5,20,20,20,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${dialogues}\n`;
         downloadText(`${p.name}-styled.ass`, ass, 'text/plain');
-        showToast('Downloaded Styled .ASS');
+        timedExportNotice('Downloaded Styled .ASS', skipped);
       });
 
       // Keyboard shortcuts (Space play/pause)
@@ -4419,6 +5404,9 @@ app.endUndoGroup();`;
       }
 
       // ==================== INIT ====================
+      window.GanaRenderSpec?.loadTemplateSpecs?.().catch(error => {
+        console.warn('[Gana] JSON template specification catalogue unavailable; built-in template defaults remain active.', error);
+      });
       loadStorage();
       setupCanvasBboxInteractions();
       setStyleSubTab('text');
