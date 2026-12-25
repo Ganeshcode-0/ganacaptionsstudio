@@ -3952,8 +3952,7 @@
           const accessToken = window.ganaAuth?.getAccessToken?.();
           if (accessToken) requestHeaders.Authorization = 'Bearer ' + accessToken;
           setAutoCaptionStage(2, 'Transcription is running. Waiting for the speech service response…');
-          const resp = await fetch(apiBase.replace(/\/+$/, '') + '/api/transcribe?language=' +
-            encodeURIComponent(langParam) + '&scriptMode=' + encodeURIComponent(scriptMode) + '&provider=auto', {
+          const resp = await fetch(`${apiBase.replace(/\/+$/, '')}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`, {
               method: 'POST', headers: requestHeaders, body: file, signal: controller.signal
             });
           const json = await resp.json().catch(() => ({}));
