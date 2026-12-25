@@ -16,6 +16,7 @@
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
   <script src="js/exact-template-engine.js"></script>
+  <script src="js/caption-accuracy-engine.js"></script>
   <script src="js/pro-templates.js"></script>
   <script src="js/creator-assets.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -2143,54 +2144,94 @@
 
       function captionWordRecords(caption) {
         const supplied = Array.isArray(caption?.words) ? caption.words : [];
+        const accuracy = window.GanaCaptionAccuracyEngine;
         if (supplied.length) {
-          return supplied.map((word, i) => ({
-            text: String(word.word || word.text || '').trim(),
-            start: Number(word.start),
-            end: Number(word.end),
-            timing_source: word.timing_source || (word.start !== undefined ? 'asr_word' : 'estimated')
-          })).filter(x => x.text && Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start);
+          if (accuracy?.normalizeWords) {
+            return accuracy.normalizeWords(supplied).map(word => Object.assign({}, word, {
+              word: word.text,
+              start: word.startMs === null ? null : word.startMs / 1000,
+              end: word.endMs === null ? null : word.endMs / 1000
+            }));
+          }
+          return supplied.map((word, index) => {
+            const startMs = word.startMs ?? (Number.isFinite(Number(word.start)) ? Math.round(Number(word.start) * 1000) : null);
+            const endMs = word.endMs ?? (Number.isFinite(Number(word.end)) ? Math.round(Number(word.end) * 1000) : null);
+            const valid = startMs !== null && endMs !== null && Number.isFinite(Number(startMs)) && Number.isFinite(Number(endMs)) && Number(endMs) > Number(startMs);
+            return {
+              id: word.id || `${caption.id}_w${index}`,
+              text: String(word.word || word.text || '').trim(),
+              word: String(word.word || word.text || '').trim(),
+              startMs: valid ? Number(startMs) : null,
+              endMs: valid ? Number(endMs) : null,
+              start: valid ? Number(startMs) / 1000 : null,
+              end: valid ? Number(endMs) / 1000 : null,
+              timing_source: word.timing_source || (valid ? 'asr_word' : 'unmatched'),
+              hasMeasuredTiming: valid && !['estimated', 'segment_estimated', 'unmatched'].includes(word.timing_source)
+            };
+          }).filter(word => word.text);
         }
-        const tokens = String(caption?.text || '').trim().split(/\s+/).filter(Boolean);
-        if (!tokens.length) return [];
-        const start = Number(caption.start) || 0;
-        const end = Math.max(start + 0.12, Number(caption.end) || start + tokens.length * 0.3);
-        const total = tokens.reduce((sum, token) => sum + Math.max(1, token.length), 0);
-        let cursor = start;
-        return tokens.map((token, index) => {
-          const share = (Math.max(1, token.length) / total) * (end - start);
-          const wordStart = cursor;
-          const wordEnd = index === tokens.length - 1 ? end : Math.max(wordStart + 0.025, cursor + share);
-          cursor = wordEnd;
-          return { text: token, start: wordStart, end: wordEnd, timing_source: 'estimated' };
-        });
+        return String(caption?.text || '').trim().split(/\s+/).filter(Boolean).map((token, index) => ({
+          id: `${caption?.id || 'caption'}_w${index}`,
+          text: token,
+          word: token,
+          startMs: null,
+          endMs: null,
+          start: null,
+          end: null,
+          timing_source: 'unmatched',
+          hasMeasuredTiming: false
+        }));
       }
 
       function splitCaptionToWordCues(caption, wordsPerCue = state.wordsPerCue || 3, stylePatch = null, scriptMode = state.lang) {
         const records = captionWordRecords(caption);
         if (!records.length) return [];
+        // Never divide a cue into fabricated word-time slots. Without measured word
+        // boundaries, retain the cue intact until its words are aligned or timed.
+        const canSplit = records.every(word => word.hasMeasuredTiming === true &&
+          Number.isFinite(word.startMs) && Number.isFinite(word.endMs) && word.endMs > word.startMs);
+        if (!canSplit) {
+          const preserved = JSON.parse(JSON.stringify(caption));
+          if (stylePatch) Object.assign(preserved, JSON.parse(JSON.stringify(stylePatch)));
+          return [preserved];
+        }
         const count = Math.max(1, Math.min(4, Number(wordsPerCue) || 3));
         const out = [];
-        for (let i = 0; i < records.length; i += count) {
-          const chunk = records.slice(i, i + count);
-          const start = Number(chunk[0].start);
-          const end = Math.max(start + 0.04, Number(chunk[chunk.length - 1].end));
-          const originalText = chunk.map(w => w.text).join(' ').trim();
+        let i = 0;
+        while (i < records.length) {
+          let endIndex = i + 1;
+          while (endIndex < records.length && endIndex - i < count) {
+            const pauseMs = records[endIndex].startMs - records[endIndex - 1].endMs;
+            if (pauseMs > 320) break;
+            endIndex += 1;
+          }
+          const chunk = records.slice(i, endIndex);
+          const startMs = Number(chunk[0].startMs);
+          const endMs = Number(chunk[chunk.length - 1].endMs);
+          const start = startMs / 1000;
+          const end = endMs / 1000;
+          const originalText = chunk.map(word => word.text).join(' ').trim();
           let text = originalText;
           if (scriptMode === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(text)) {
             text = window.transliterationEngine.toTenglish(text);
           }
           const next = {
             ...JSON.parse(JSON.stringify(caption)),
-            id: i === 0 ? caption.id : `${caption.id}_seg_${i / count}_${Date.now().toString(36)}`,
+            id: i === 0 ? caption.id : `${caption.id}_seg_${i}_${Date.now().toString(36)}`,
+            startMs, endMs,
             start: +start.toFixed(3),
             end: +end.toFixed(3),
             text,
-            words: chunk.map(w => ({ word: w.text, text: w.text, start: w.start, end: w.end, timing_source: w.timing_source })),
+            words: chunk.map(word => Object.assign({}, word, {
+              word: word.text, text: word.text,
+              start: word.startMs / 1000, end: word.endMs / 1000
+            })),
+            timingSource: 'asr_word',
             _origText: caption._origText || caption.text
           };
           if (stylePatch) Object.assign(next, JSON.parse(JSON.stringify(stylePatch)));
           out.push(next);
+          i = endIndex;
         }
         return out;
       }
@@ -2982,18 +3023,38 @@
         const tokens = String(newText || '').trim().split(/\s+/).filter(Boolean);
         cue.text = newText;
         if (!tokens.length) { cue.words = []; return; }
-        const start = Number(cue.start) || 0;
-        const end = Math.max(start + 0.1, Number(cue.end) || start + 1);
-        const total = end - start;
-        const oldByIdx = oldWords;
-        cue.words = tokens.map((tok, i) => {
-          const prev = oldByIdx[i];
-          if (prev && prev.text === tok && typeof prev.start === 'number' && typeof prev.end === 'number') {
-            return { id: prev.id || `${cue.id}_w${i}`, text: tok, start: prev.start, end: prev.end };
+        const accuracy = window.GanaCaptionAccuracyEngine;
+        const normalize = (value) => accuracy?.normalizeToken
+          ? accuracy.normalizeToken(value)
+          : String(value || '').normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}\s]/gu, '');
+        cue.words = tokens.map((token, index) => {
+          const previous = oldWords[index] || {};
+          const previousText = String(previous.text || previous.word || '');
+          const sameWord = Boolean(normalize(previousText)) && normalize(previousText) === normalize(token);
+          const startMs = previous.startMs !== null && previous.startMs !== undefined && previous.startMs !== ''
+            ? Math.round(Number(previous.startMs))
+            : (Number.isFinite(Number(previous.start)) ? Math.round(Number(previous.start) * 1000) : null);
+          const endMs = previous.endMs !== null && previous.endMs !== undefined && previous.endMs !== ''
+            ? Math.round(Number(previous.endMs))
+            : (Number.isFinite(Number(previous.end)) ? Math.round(Number(previous.end) * 1000) : null);
+          const hasValidTiming = startMs !== null && endMs !== null && Number.isFinite(startMs) &&
+            Number.isFinite(endMs) && endMs > startMs;
+          if (sameWord && hasValidTiming) {
+            return Object.assign({}, previous, {
+              id: previous.id || `${cue.id}_w${index}`,
+              text: token, word: token,
+              startMs, endMs,
+              start: startMs / 1000, end: endMs / 1000,
+              timing_source: previous.timing_source || previous.timingSource || 'asr_word'
+            });
           }
-          const ws = +(start + (total * i) / tokens.length).toFixed(3);
-          const we = +(start + (total * (i + 1)) / tokens.length).toFixed(3);
-          return { id: `${cue.id}_w${i}`, text: tok, start: ws, end: Math.max(ws + 0.02, we) };
+          return {
+            id: previous.id || `${cue.id}_w${index}`,
+            text: token, word: token,
+            startMs: null, endMs: null, start: null, end: null,
+            timing_source: 'unmatched',
+            alignmentStatus: 'unmatched_script'
+          };
         });
       }
 
@@ -3649,43 +3710,92 @@
       function groupTranscriptSegments(segments, wordsPerCue, scriptMode) {
         const output = [];
         const cap = Math.max(1, Math.min(4, Number(wordsPerCue) || 3));
+        const accuracy = window.GanaCaptionAccuracyEngine;
         (segments || []).forEach((segment, segmentIndex) => {
           const rawWords = Array.isArray(segment.words) ? segment.words : [];
-          let words = rawWords.map((w, index) => ({
-            word: String(w.word || w.text || '').trim(),
-            start: Number(w.start),
-            end: Number(w.end),
-            timing_source: w.timing_source || (Number.isFinite(Number(w.start)) ? 'asr_word' : 'estimated')
-          })).filter(w => w.word);
-          if (!words.length) {
-            const tokens = String(segment.text || '').trim().split(/\s+/).filter(Boolean);
-            const start = Number(segment.start) || 0;
-            const end = Math.max(start + 0.12, Number(segment.end) || start + Math.max(0.4, tokens.length * 0.28));
-            const weight = tokens.reduce((sum, t) => sum + Math.max(1, t.length), 0) || tokens.length;
-            let cursor = start;
-            words = tokens.map((token, index) => {
-              const wordStart = cursor;
-              const wordEnd = index === tokens.length - 1 ? end : Math.max(wordStart + 0.025, cursor + (Math.max(1, token.length) / weight) * (end - start));
-              cursor = wordEnd;
-              return { word: token, start: wordStart, end: wordEnd, timing_source: 'estimated' };
-            });
-          }
-          for (let i = 0; i < words.length; i += cap) {
-            const part = words.slice(i, i + cap);
-            const originalText = part.map(w => w.word).join(' ').trim();
+          const tokens = rawWords.length
+            ? rawWords.map(word => String(word.word || word.text || '').trim()).filter(Boolean)
+            : String(segment.text || '').trim().split(/\s+/).filter(Boolean);
+          const words = rawWords.length
+            ? rawWords.map((word, index) => {
+                const startMs = word.startMs !== null && word.startMs !== undefined && word.startMs !== ''
+                  ? Math.round(Number(word.startMs))
+                  : (word.start !== null && word.start !== undefined && word.start !== '' ? Math.round(Number(word.start) * 1000) : null);
+                const endMs = word.endMs !== null && word.endMs !== undefined && word.endMs !== ''
+                  ? Math.round(Number(word.endMs))
+                  : (word.end !== null && word.end !== undefined && word.end !== '' ? Math.round(Number(word.end) * 1000) : null);
+                const valid = Number.isFinite(startMs) && Number.isFinite(endMs) && startMs >= 0 && endMs > startMs;
+                const token = String(word.word || word.text || '').trim();
+                const timingSource = word.timing_source || (valid ? 'asr_word' : 'unmatched');
+                return {
+                  id: word.id || `auto_${Date.now()}_${segmentIndex}_w${index}`,
+                  word: token, text: token,
+                  startMs: valid ? startMs : null,
+                  endMs: valid ? endMs : null,
+                  start: valid ? startMs / 1000 : null,
+                  end: valid ? endMs / 1000 : null,
+                  timing_source: timingSource,
+                  emphasis: Boolean(word.emphasis || word.isKeyword || word.keyword),
+                  confidence: Number.isFinite(Number(word.confidence)) ? Number(word.confidence) : null
+                };
+              })
+            : tokens.map((token, index) => ({
+                id: `auto_${Date.now()}_${segmentIndex}_w${index}`,
+                word: token, text: token,
+                startMs: null, endMs: null, start: null, end: null,
+                timing_source: 'unmatched',
+                alignmentStatus: 'segment_only'
+              }));
+          const allWordsTimed = words.length > 0 && words.every(word =>
+            Number.isFinite(word.startMs) && Number.isFinite(word.endMs) &&
+            word.endMs > word.startMs && !['estimated', 'segment_estimated', 'unmatched'].includes(word.timing_source)
+          );
+          const segmentStart = segment.startMs !== null && segment.startMs !== undefined && segment.startMs !== ''
+            ? Math.round(Number(segment.startMs))
+            : (segment.start !== null && segment.start !== undefined && segment.start !== '' ? Math.round(Number(segment.start) * 1000) : 0);
+          const segmentEnd = segment.endMs !== null && segment.endMs !== undefined && segment.endMs !== ''
+            ? Math.round(Number(segment.endMs))
+            : (segment.end !== null && segment.end !== undefined && segment.end !== '' ? Math.round(Number(segment.end) * 1000) : null);
+          const segmentHasRange = Number.isFinite(segmentStart) && segmentStart >= 0 &&
+            Number.isFinite(segmentEnd) && segmentEnd > segmentStart;
+
+          const pushCue = (part, index, fallbackText, startMs, endMs, measured) => {
+            const originalText = (fallbackText || part.map(word => word.word).join(' ')).trim();
             let displayText = originalText;
             if (scriptMode === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(displayText)) {
               displayText = window.transliterationEngine.toTenglish(displayText);
             }
             output.push({
-              id: `auto_${Date.now()}_${segmentIndex}_${i}`,
-              start: Number(part[0].start.toFixed(3)),
-              end: Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)),
+              id: `auto_${Date.now()}_${segmentIndex}_${index}`,
+              startMs, endMs,
+              start: startMs === null ? Number(segment.start) || 0 : startMs / 1000,
+              end: endMs === null ? Number(segment.end) || Number(segment.start) || 0 : endMs / 1000,
               text: displayText,
               _origText: originalText,
-              words: part.map(w => ({ word: w.word, text: w.word, start: w.start, end: w.end, timing_source: w.timing_source })),
-              timingSource: part.every(w => w.timing_source === 'asr_word') ? 'asr_word' : 'estimated'
+              words: part,
+              timingSource: measured ? 'asr_word' : 'segment_only',
+              alignmentWarnings: measured ? [] : ['Word-level timestamps unavailable; script alignment cannot assign measured word timing.']
             });
+          };
+
+          if (!allWordsTimed) {
+            const text = String(segment.text || tokens.join(' ')).trim();
+            if (!text) return;
+            pushCue(words, 0, text, segmentHasRange ? segmentStart : null, segmentHasRange ? segmentEnd : null, false);
+            return;
+          }
+
+          let index = 0;
+          while (index < words.length) {
+            let next = index + 1;
+            while (next < words.length && next - index < cap) {
+              const pauseMs = words[next].startMs - words[next - 1].endMs;
+              if (pauseMs > 320) break;
+              next += 1;
+            }
+            const part = words.slice(index, next);
+            pushCue(part, index, null, part[0].startMs, part[part.length - 1].endMs, true);
+            index = next;
           }
         });
         return output;
@@ -3714,13 +3824,13 @@
           state.wordsPerCue = wordsPerCue;
           const startAt = performance.now();
           const estimatedMs = Math.max(7000, Math.min(120000, (Number(proj.durationSec) || 30) * 850));
-          setAutoCaptionProgress(2, 'Preparing audio and contacting transcription service…');
+          setAutoCaptionProgress(2, 'Preparing audio…');
           captionProgressTimer = setInterval(() => {
             if (!activeCaptionAbortController) return;
             const elapsed = performance.now() - startAt;
             // The server does not stream job progress; this is a smooth time estimate, not provider telemetry.
             const estimated = Math.min(92, 8 + 84 * (1 - Math.exp(-elapsed / estimatedMs)));
-            setAutoCaptionProgress(estimated, 'Transcribing audio · estimated progress');
+            setAutoCaptionProgress(estimated, 'Transcribing speech · estimated progress');
           }, 120);
           const resp = await fetch(`${apiBase}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`, {
             method: 'POST',
@@ -3735,11 +3845,13 @@
             throw new Error(apiMessage || json?.message || `Transcription failed (HTTP ${resp.status}).`);
           }
           if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+          setAutoCaptionProgress(94, 'Aligning word timestamps…');
           const payload = json.data || json;
           const segments = Array.isArray(payload.segments) ? payload.segments : [];
           const fallbackWords = Array.isArray(payload.words) && payload.words.length
             ? [{ start: 0, end: Number(proj.durationSec) || state.duration, text: payload.words.map(w => w.word || w.text).join(' '), words: payload.words }]
             : [];
+          setAutoCaptionProgress(97, 'Preparing caption cues…');
           const cues = groupTranscriptSegments(segments.length ? segments : fallbackWords, wordsPerCue, state.lang);
           if (!cues.length) throw new Error('No speech segments detected.');
           pushUndo();
@@ -4418,6 +4530,22 @@ app.endUndoGroup();`;
         }
       }
 
+      // Public, same-page bridge used by the isolated word inspector module.
+      // It deliberately exposes only existing editor actions and in-memory state.
+      window.GanaCaptionStudioBridge = Object.freeze({
+        state,
+        getActiveProject,
+        getSelectedCaption,
+        getCaptions,
+        pushUndo,
+        saveStorage,
+        renderAll,
+        renderStageCaptions,
+        renderTimeline,
+        selectCaption,
+        showToast
+      });
+
       // ==================== INIT ====================
       loadStorage();
       setupCanvasBboxInteractions();
@@ -4428,5 +4556,6 @@ app.endUndoGroup();`;
       bootstrapAuthAndDrive();
     })();
   </script>
+  <script src="js/caption-accuracy-ui.js"></script>
 </body>
 </html>
