@@ -1118,7 +1118,11 @@
       }
 
       function getActiveProject() {
-        return state.projects.find(p => p.id === state.activeProjectId) || null;
+        const project = state.projects.find(p => p.id === state.activeProjectId) || null;
+        // Also catches captions added by later imports/transcription after the
+        // project has already been migrated. This only changes presentation IDs/styles.
+        if (project) window.GanaFiveTemplates?.migrateProject?.(project);
+        return project;
       }
       function getCaptions() {
         const p = getActiveProject();
@@ -1317,12 +1321,6 @@
           vid.src = activeUrl;
           vid.muted = state.muted;
           document.getElementById('reattachOverlay').classList.add('hidden');
-        if (templateMigration?.changed) {
-          saveStorage();
-          if (templateMigration.migratedCaptions) {
-            showToast('Legacy caption styles converted to the five-template library. Word timing was preserved.');
-          }
-        }
         } else if (window.ganaIdbSync) {
           vid.removeAttribute('src');
           vid.load();
