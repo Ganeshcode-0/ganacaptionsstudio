@@ -182,6 +182,7 @@
               state = 'inactive';
               return new Blob([buffer], { type: candidate.format.mimeType });
             } catch (error) {
+              try { await output.cancel(); } catch (_) {}
               state = 'inactive';
               throw error;
             }
