@@ -90,6 +90,8 @@ if (config.databaseUrl) {
 
 const providerRegistry = createProviderRegistry({
   providers: config.providers,
+  freePlanProviderAllowlist: config.freeAsrProviderAllowlist,
+  freePlanProviderPriority: config.freeAsrProviderPriority,
   timeoutMs: config.jobTimeoutSeconds * 1000,
   maxRetries: 2
 });
