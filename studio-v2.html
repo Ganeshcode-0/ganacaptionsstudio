@@ -2351,9 +2351,11 @@
         caption.text = caption.words.map(item => item.text || item.word).join(' ').trim();
         caption._origText = caption.text;
         const timedCaptionWords = caption.words.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start);
-        if (timedCaptionWords.length) {
+        if (timedCaptionWords.length === caption.words.length && timedCaptionWords.length) {
           caption.start = Math.min(...timedCaptionWords.map(item => Number(item.start)));
           caption.end = Math.max(...timedCaptionWords.map(item => Number(item.end)));
+          caption.startMs = Math.round(caption.start * 1000);
+          caption.endMs = Math.round(caption.end * 1000);
         }
         caption.timingSource = caption.words.some(item => item.timing_source === 'manual') ? 'manual' :
           (caption.words.every(item => item.timing_source === 'asr_word') ? 'asr_word' : 'estimated');
@@ -3685,10 +3687,7 @@
           } catch (audioError) {
             exportAudioWarning = audioError?.message || 'Audio could not be routed to the export.';
             try { stream.getTracks().forEach(track => track.stop()); } catch (_) {}
-            if (exportStartButton) exportStartButton.disabled = false;
-            if (cancelButton) cancelButton.classList.add('hidden');
             progressWrap.classList.add('hidden');
-            activeExportRecorder = null;
             vid.muted = state.muted;
             showToast('Export cancelled: ' + exportAudioWarning);
             return;
