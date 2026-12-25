@@ -35,7 +35,7 @@ const {
   validateVerifyPaymentPayload,
   validatePagination
 } = require('./schemas/api-schemas');
-const { ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
+const { AuthenticationError, ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
 const { writeEnvFileAtomic } = require('./config/env');
 const { extractAudio } = require('./media/ffmpeg-pipeline');
 const { handleRazorpayWebhook, runPaymentReconciliation } = require('./billing/webhook-handler');
@@ -401,14 +401,24 @@ function createBackendApp(deps = {}) {
 
         // Resolve plan strictly from authenticated user's server-side entitlement (never trust client plan param)
         let planCode = 'free';
+        let authUser = null;
         if (req.headers?.authorization && authMiddleware?.authenticateRequest) {
-          const authUser = await authMiddleware.authenticateRequest(req);
-          if (entitlementService?.store?.getUserPlan) {
+          authUser = await authMiddleware.authenticateRequest(req);
+          if (entitlementService?.store?.getEffectivePlan) {
+            const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
+            planCode = effectivePlan?.planCode || 'free';
+          } else if (entitlementService?.store?.getUserPlan) {
             planCode = (await entitlementService.store.getUserPlan(authUser.id)) || 'free';
           }
+        } else if (config?.mode === 'production' || config?.nodeEnv === 'production') {
+          throw new AuthenticationError('Sign in is required before using transcription.');
         }
 
-        const { primary } = providerRegistry.selectForPlan({ planCode, requestedProvider: rawProviderParam });
+        const { primary } = providerRegistry.selectForPlan({
+          planCode,
+          requestedProvider: rawProviderParam,
+          language
+        });
         const providerName = primary.name;
         primary.requireConfigured();
 
@@ -447,25 +457,55 @@ function createBackendApp(deps = {}) {
         if (transcriptionAbortController.signal.aborted) {
           throw new ValidationError('Transcription was cancelled because the client disconnected.');
         }
-        const result = await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
-          signal: transcriptionAbortController.signal,
-          planCode,
-          requestedProvider: rawProviderParam,
-          language,
-          mode,
-          scriptMode,
-          durationSec,
-          mimeType
-        });
-        return sendJson(res, 200, {
-          success: true,
-          planCode,
-          provider: result.provider || providerName,
-          model: result.model,
-          language: result.language || language,
-          timing_source: result.timing_source,
-          data: result
-        });
+
+        // Reserve the authenticated user's plan minutes before spending any provider credits.
+        // Failed upstream jobs are refunded; successful jobs retain the reservation.
+        const quotaJobId = authUser?.id ? crypto.randomUUID() : null;
+        let quotaReserved = false;
+        if (quotaJobId && entitlementService?.assertAndConsumeQuota) {
+          const billedMinutes = Math.max(1, Math.ceil((Number(durationSec) || 60) / 60));
+          await entitlementService.assertAndConsumeQuota({
+            userId: authUser.id,
+            jobId: quotaJobId,
+            metricType: 'ai_minutes',
+            units: billedMinutes,
+            provider: providerName,
+            model: primary.model || null,
+            videoDurationSec: Number(durationSec) || null
+          });
+          quotaReserved = true;
+        }
+
+        try {
+          const result = await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
+            signal: transcriptionAbortController.signal,
+            planCode,
+            requestedProvider: rawProviderParam,
+            language,
+            mode,
+            scriptMode,
+            durationSec,
+            mimeType
+          });
+          return sendJson(res, 200, {
+            success: true,
+            planCode,
+            provider: result.provider || providerName,
+            model: result.model,
+            language: result.language || language,
+            timing_source: result.timing_source,
+            data: result
+          });
+        } catch (transcriptionError) {
+          if (quotaReserved) {
+            try {
+              await entitlementService.refundQuota({ jobId: quotaJobId, metricType: 'ai_minutes' });
+            } catch (refundError) {
+              logger?.error?.({ msg: 'Failed to refund transcription quota reservation', requestId, error: refundError.message });
+            }
+          }
+          throw transcriptionError;
+        }
       }
 
       // Serve Static Frontend Assets (GET requests not prefixed with /api/)
