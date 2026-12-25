@@ -17,6 +17,7 @@
   <script src="js/color-palettes.js"></script>
   <script src="js/exact-template-engine.js"></script>
   <script src="js/caption-accuracy-engine.js"></script>
+  <script src="js/masking.js"></script>
   <script src="js/pro-templates.js"></script>
   <script src="js/creator-assets.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1791,53 +1792,78 @@
       }
 
       function renderStageCaptions(replayAnim = false) {
-        document.getElementById('maskStageLabel').textContent = state.maskOn ? 'Depth: ON' : 'Depth: OFF';
         const layer = document.getElementById('captionRenderLayer');
         const activeCues = getCaptions().filter(c => state.currentTime >= c.start && state.currentTime <= c.end);
         layer.innerHTML = '';
 
-
         const activeProject = getActiveProject();
         const frameEl = document.getElementById('videoFrame');
+        const stageVideo = document.getElementById('stageVideo');
         const frameHeight = Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 390;
+        const frameWidth = frameEl.clientWidth || Math.round(frameHeight * 9 / 16);
+        const useBehindMask = Boolean(
+          state.maskOn && stageVideo?.src && stageVideo.videoWidth > 0 &&
+          activeCues.some(caption => Boolean(caption.behindPerson))
+        );
+
+        const behindLayer = document.createElement('div');
+        const frontLayer = document.createElement('div');
+        const layerStyle = 'position:absolute;inset:0;pointer-events:none;overflow:visible;';
+        behindLayer.style.cssText = layerStyle + 'z-index:1;';
+        frontLayer.style.cssText = layerStyle + 'z-index:3;';
+        layer.appendChild(behindLayer);
+        if (useBehindMask) {
+          const foregroundCanvas = document.createElement('canvas');
+          foregroundCanvas.id = 'stagePersonCutoutCanvas';
+          foregroundCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;';
+          layer.appendChild(foregroundCanvas);
+        }
+        layer.appendChild(frontLayer);
+
         activeCues.forEach(c => {
+          const isBehind = useBehindMask && Boolean(c.behindPerson);
+          const targetLayer = isBehind ? behindLayer : frontLayer;
+          const renderCue = isBehind && window.GanaStudioV2Mask?.adjustCaption
+            ? window.GanaStudioV2Mask.adjustCaption(c, frameWidth, frameHeight)
+            : c;
           const exactLibrary = window.GanaExactTemplateLibrary;
-          const exactElement = exactLibrary && exactLibrary.createSceneElement(c, {
+          const exactElement = exactLibrary && exactLibrary.createSceneElement(renderCue, {
             currentTime: state.currentTime,
+            frameWidth,
             frameHeight,
             scriptMode: activeProject?.scriptMode || state.lang
           });
           if (exactElement) {
-            layer.appendChild(exactElement);
+            targetLayer.appendChild(exactElement);
             return;
           }
 
           const el = document.createElement('div');
-          el.textContent = c.text;
-          el.style.cssText = buildCaptionStyleString(c, replayAnim);
-          layer.appendChild(el);
-          if (replayAnim && c.customAnimationData && (c.animIn === 'custom' || c.animOut === 'custom')) {
+          el.textContent = renderCue.text;
+          el.style.cssText = buildCaptionStyleString(renderCue, replayAnim);
+          targetLayer.appendChild(el);
+          if (replayAnim && renderCue.customAnimationData && (renderCue.animIn === 'custom' || renderCue.animOut === 'custom')) {
             try {
-              el.animate(c.customAnimationData.keyframes, {
-                duration: Math.max(80, Number(c.customAnimationData.durationMs) || 500),
-                easing: c.customAnimationData.easing || 'ease-out',
+              el.animate(renderCue.customAnimationData.keyframes, {
+                duration: Math.max(80, Number(renderCue.customAnimationData.durationMs) || 500),
+                easing: renderCue.customAnimationData.easing || 'ease-out',
                 fill: 'both'
               });
             } catch (_) {}
-          } else if (replayAnim && c.animIn && c.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === c.animIn)) {
-            const animObj = window.GanaAnimationEngine.getById(c.animIn);
-            const durMs = Math.max(120, Math.round((c.animDur || (animObj.props.durationMs / 1000) || 0.35) * 1000));
+          } else if (replayAnim && renderCue.animIn && renderCue.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === renderCue.animIn)) {
+            const animObj = window.GanaAnimationEngine.getById(renderCue.animIn);
+            const durMs = Math.max(120, Math.round((renderCue.animDur || (animObj.props.durationMs / 1000) || 0.35) * 1000));
             const steps = [0, 0.25, 0.5, 0.75, 1];
             const kfs = steps.map(p => {
-              const f = window.GanaAnimationEngine.evaluateFrame(c.animIn, p, animObj.props);
+              const animationFrame = window.GanaAnimationEngine.evaluateFrame(renderCue.animIn, p, animObj.props);
               return {
-                opacity: f.opacity,
-                transform: 'translate(-50%, -50%) translate3d(' + f.tx + 'px, ' + f.ty + 'px, 0) scale(' + f.scale + ') rotate(' + f.rotateDeg + 'deg)',
-                filter: f.blurPx > 0.1 ? 'blur(' + f.blurPx + 'px)' : 'none',
-                clipPath: f.clipPath || 'inset(0 0 0 0)'
+                opacity: animationFrame.opacity,
+                transform: 'translate(-50%, -50%) translate3d(' + animationFrame.tx + 'px, ' + animationFrame.ty + 'px, 0) scale(' + animationFrame.scale + ') rotate(' + animationFrame.rotateDeg + 'deg)',
+                filter: animationFrame.blurPx > 0.1 ? 'blur(' + animationFrame.blurPx + 'px)' : 'none',
+                clipPath: animationFrame.clipPath || 'inset(0 0 0 0)'
               };
             });
-            try { el.animate(kfs, { duration: durMs, easing: 'linear', fill: 'forwards' }); } catch (e) {}
+            try { el.animate(kfs, { duration: durMs, easing: 'linear', fill: 'forwards' }); } catch (_) {}
           }
         });
 
@@ -1862,6 +1888,8 @@
         } else {
           bbox.classList.add('hidden');
         }
+        if (window.GanaStudioV2Mask) window.GanaStudioV2Mask.refresh();
+        else document.getElementById('maskStageLabel').textContent = state.maskOn ? 'Depth: ON' : 'Depth: OFF';
       }
 
       // ==================== TIMELINE RENDER & DRAG/TRIM ====================
@@ -4561,5 +4589,6 @@ app.endUndoGroup();`;
     })();
   </script>
   <script src="js/caption-accuracy-ui.js"></script>
+  <script src="js/studio-v2-person-mask.js"></script>
 </body>
 </html>
