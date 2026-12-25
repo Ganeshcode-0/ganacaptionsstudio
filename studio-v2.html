@@ -4414,36 +4414,63 @@
       function groupTranscriptSegments(segments, wordsPerCue, scriptMode) {
         const output = [];
         const cap = Math.max(1, Math.min(4, Number(wordsPerCue) || 3));
+        const hasWordInterval = word =>
+          word.start != null && word.end != null &&
+          Number.isFinite(Number(word.start)) && Number.isFinite(Number(word.end)) &&
+          Number(word.end) > Number(word.start);
+
         (segments || []).forEach((segment, segmentIndex) => {
           const rawWords = Array.isArray(segment.words) ? segment.words : [];
           let words = rawWords.map(word => ({
             word: String(word.word || word.text || '').trim(),
-            start: Number(word.start),
-            end: Number(word.end),
-            timing_source: word.timing_source || word.timingSource || 'asr_word'
+            start: word.start == null || word.start === '' ? null : Number(word.start),
+            end: word.end == null || word.end === '' ? null : Number(word.end),
+            timing_source: word.timing_source || word.timingSource || 'asr_word',
+            isKeyword: Boolean(word.isKeyword || word.emphasis || word.isEmphasis)
           })).filter(word => word.word);
-          const hasCompleteWordTimings = words.length > 0 && words.every(word =>
-            Number.isFinite(word.start) && Number.isFinite(word.end) && word.end > word.start
-          );
-          if (!hasCompleteWordTimings) {
+
+          const hasAnyMeasuredWordInterval = words.some(hasWordInterval);
+          if (!hasAnyMeasuredWordInterval) {
+            // When a provider returns only segment timestamps, distribute estimates
+            // within the segment, but mark every generated word as estimated.
             const tokens = words.length ? words.map(word => word.word) : String(segment.text || '').trim().split(/\s+/).filter(Boolean);
-            const start = Number.isFinite(Number(segment.start)) ? Number(segment.start) : 0;
-            const end = Math.max(start + 0.12, Number.isFinite(Number(segment.end)) ? Number(segment.end) : start + Math.max(0.4, tokens.length * 0.28));
+            const startTime = segment.start == null || segment.start === '' ? 0 : Number(segment.start);
+            const endTime = segment.end == null || segment.end === '' ? startTime + Math.max(0.4, tokens.length * 0.28) : Number(segment.end);
+            const safeStart = Number.isFinite(startTime) ? startTime : 0;
+            const safeEnd = Math.max(safeStart + 0.12, Number.isFinite(endTime) ? endTime : safeStart + Math.max(0.4, tokens.length * 0.28));
             const weight = tokens.reduce((sum, token) => sum + Math.max(1, Array.from(token).length), 0) || tokens.length;
-            let cursor = start;
+            let cursor = safeStart;
             words = tokens.map((token, index) => {
               const wordStart = cursor;
-              const wordEnd = index === tokens.length - 1 ? end :
-                Math.max(wordStart + 0.025, cursor + (Math.max(1, Array.from(token).length) / weight) * (end - start));
+              const wordEnd = index === tokens.length - 1 ? safeEnd :
+                Math.max(wordStart + 0.025, cursor + (Math.max(1, Array.from(token).length) / Math.max(1, weight)) * (safeEnd - safeStart));
               cursor = wordEnd;
-              return { word: token, start: wordStart, end: wordEnd, timing_source: 'estimated' };
+              return { word: token, start: wordStart, end: wordEnd, timing_source: 'estimated', isKeyword: false };
             });
+          } else {
+            // Preserve every real provider timestamp. Words with missing/invalid
+            // intervals remain explicitly untimed instead of stretching the whole
+            // segment and overwriting otherwise valid word timing.
+            words = words.map(word => hasWordInterval(word)
+              ? word
+              : { ...word, start: null, end: null, timing_source: 'unmatched' });
           }
+
           const groups = [];
           let currentGroup = [];
+          const flushCurrentGroup = () => {
+            if (currentGroup.length) groups.push(currentGroup);
+            currentGroup = [];
+          };
           const punctuationBreak = /[,.!?;:।॥…]$/u;
           const maxCueCharacters = 32;
+
           words.forEach(word => {
+            if (!hasWordInterval(word)) {
+              flushCurrentGroup();
+              groups.push([word]);
+              return;
+            }
             const previous = currentGroup[currentGroup.length - 1];
             const gapMs = previous ? Math.round((word.start - previous.end) * 1000) : 0;
             const currentTextLength = currentGroup.reduce((sum, item) => sum + Array.from(item.word).length + 1, 0);
@@ -4453,15 +4480,13 @@
               punctuationBreak.test(previous.word) ||
               currentTextLength + Array.from(word.word).length > maxCueCharacters
             );
-            if (shouldBreak) {
-              groups.push(currentGroup);
-              currentGroup = [];
-            }
+            if (shouldBreak) flushCurrentGroup();
             currentGroup.push(word);
           });
-          if (currentGroup.length) groups.push(currentGroup);
+          flushCurrentGroup();
 
           groups.forEach((part, groupIndex) => {
+            const timedGroup = part.every(hasWordInterval);
             const originalText = part.map(word => word.word).join(' ').trim();
             const displayWords = part.map(word => {
               let displayWord = word.word;
@@ -4482,19 +4507,25 @@
             const displayText = displayWords.map(word => word.displayWord).join(' ');
             output.push({
               id: 'auto_' + Date.now() + '_' + segmentIndex + '_' + groupIndex,
-              start: Number(part[0].start.toFixed(3)),
-              end: Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)),
+              start: timedGroup ? Number(part[0].start.toFixed(3)) : null,
+              end: timedGroup ? Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)) : null,
               text: displayText,
               _origText: originalText,
               heroWordIndex,
               words: displayWords.map((word, wordIndex) => ({
-                word: word.displayWord, text: word.displayWord, asrText: word.word,
-                start: Number(word.start.toFixed(3)), end: Number(word.end.toFixed(3)),
-                startMs: Math.round(word.start * 1000), endMs: Math.round(word.end * 1000),
+                word: word.displayWord,
+                text: word.displayWord,
+                asrText: word.word,
+                start: hasWordInterval(word) ? Number(word.start.toFixed(3)) : null,
+                end: hasWordInterval(word) ? Number(word.end.toFixed(3)) : null,
+                startMs: hasWordInterval(word) ? Math.round(word.start * 1000) : null,
+                endMs: hasWordInterval(word) ? Math.round(word.end * 1000) : null,
                 timing_source: word.timing_source,
                 isKeyword: Boolean(word.isKeyword || wordIndex === heroWordIndex)
               })),
-              timingSource: part.every(word => word.timing_source === 'asr_word') ? 'asr_word' : 'estimated'
+              timingSource: timedGroup
+                ? (part.every(word => word.timing_source === 'asr_word') ? 'asr_word' : 'estimated')
+                : 'unmatched'
             });
           });
         });
