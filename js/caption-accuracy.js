@@ -167,26 +167,98 @@
     return { valid: true, startMs, endMs };
   }
 
-  function measureInkBounds(context, text, font, strokeWidth) {
+  function measureInkBounds(context, text, font, strokeWidth, shadow = null) {
     if (!context || typeof context.measureText !== 'function') return null;
-    context.save && context.save();
     if (font) context.font = String(font);
-    const metrics = context.measureText(String(text || ''));
-    context.restore && context.restore();
-    const number = (value, fallback) => Number.isFinite(Number(value)) ? Number(value) : fallback;
-    const left = number(metrics.actualBoundingBoxLeft, 0);
-    const right = number(metrics.actualBoundingBoxRight, number(metrics.width, 0));
+    const value = String(text || '');
+    const metrics = context.measureText(value);
+    const number = (input, fallback) => Number.isFinite(Number(input)) ? Number(input) : fallback;
+    const metricLeft = number(metrics.actualBoundingBoxLeft, 0);
+    const metricRight = number(metrics.actualBoundingBoxRight, number(metrics.width, 0));
     const ascent = number(metrics.actualBoundingBoxAscent, number(metrics.fontBoundingBoxAscent, 0));
     const descent = number(metrics.actualBoundingBoxDescent, number(metrics.fontBoundingBoxDescent, 0));
-    const stroke = Math.max(0, Number(strokeWidth) || 0) / 2;
+    const stroke = Math.max(0, Number(strokeWidth) || 0);
+    const fontMatch = String(context.font || '').match(/([\d.]+)px/);
+    const fontSize = Math.max(8, Number(fontMatch && fontMatch[1]) || ascent + descent || 24);
+    const canvas = context.canvas;
+
+    // Browser path: scan the actual rendered glyph alpha, including outline and
+    // configured shadow. This captures bearings/combining marks that advance
+    // width alone cannot describe. Non-canvas test contexts use metric fallback.
+    if (canvas && typeof context.getImageData === 'function' && typeof context.fillText === 'function') {
+      const shadowData = shadow && typeof shadow === 'object' ? shadow : {};
+      const shadowBlur = Math.max(0, Number(shadowData.blur) || 0);
+      const shadowX = Number(shadowData.x) || 0;
+      const shadowY = Number(shadowData.y) || 0;
+      const padding = Math.ceil(stroke + shadowBlur * 2 + Math.max(Math.abs(shadowX), Math.abs(shadowY)) + 8);
+      const width = Math.max(64, Math.min(4096, Math.ceil(number(metrics.width, 0) + fontSize * 2 + padding * 2)));
+      const height = Math.max(64, Math.min(1024, Math.ceil(fontSize * 2.8 + padding * 2)));
+      canvas.width = width;
+      canvas.height = height;
+      context.save && context.save();
+      try {
+        context.font = String(font || context.font);
+        context.textAlign = 'center';
+        context.textBaseline = 'alphabetic';
+        context.lineJoin = 'round';
+        context.lineWidth = stroke;
+        context.strokeStyle = '#FFFFFF';
+        context.fillStyle = '#FFFFFF';
+        context.shadowColor = shadowData.color || 'rgba(0,0,0,0)';
+        context.shadowBlur = shadowBlur;
+        context.shadowOffsetX = shadowX;
+        context.shadowOffsetY = shadowY;
+        const originX = width / 2;
+        const baselineY = padding + fontSize * 1.45;
+        if (stroke > 0 && typeof context.strokeText === 'function') context.strokeText(value, originX, baselineY);
+        context.fillText(value, originX, baselineY);
+        const pixels = context.getImageData(0, 0, width, height).data;
+        let minX = width, maxX = -1, minY = height, maxY = -1;
+        for (let y = 0; y < height; y++) {
+          for (let x = 0; x < width; x++) {
+            if (pixels[(y * width + x) * 4 + 3] <= 10) continue;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+        if (maxX >= minX && maxY >= minY) {
+          const inkWidth = maxX - minX + 1;
+          const inkHeight = maxY - minY + 1;
+          const inkCenterX = (minX + maxX + 1) / 2;
+          return {
+            left: originX - minX,
+            right: maxX + 1 - originX,
+            top: baselineY - minY,
+            bottom: maxY + 1 - baselineY,
+            width: inkWidth,
+            height: inkHeight,
+            advanceWidth: number(metrics.width, 0),
+            inkLeft: minX,
+            inkRight: maxX + 1,
+            inkTop: minY,
+            inkBottom: maxY + 1,
+            opticalShiftX: originX - inkCenterX
+          };
+        }
+      } catch (_) {
+        // Fall through to metrics if a browser blocks canvas readback.
+      } finally {
+        context.restore && context.restore();
+      }
+    }
+
+    const halfStroke = stroke / 2;
     return {
-      left: Math.max(0, left) + stroke,
-      right: Math.max(0, right) + stroke,
-      top: Math.max(0, ascent) + stroke,
-      bottom: Math.max(0, descent) + stroke,
-      width: Math.max(0, left + right) + stroke * 2,
-      height: Math.max(0, ascent + descent) + stroke * 2,
-      advanceWidth: number(metrics.width, 0)
+      left: Math.max(0, metricLeft) + halfStroke,
+      right: Math.max(0, metricRight) + halfStroke,
+      top: Math.max(0, ascent) + halfStroke,
+      bottom: Math.max(0, descent) + halfStroke,
+      width: Math.max(0, metricLeft + metricRight) + stroke,
+      height: Math.max(0, ascent + descent) + stroke,
+      advanceWidth: number(metrics.width, 0),
+      opticalShiftX: (metricLeft - metricRight) / 2
     };
   }
 
