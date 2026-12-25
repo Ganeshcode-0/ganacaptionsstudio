@@ -3,7 +3,7 @@
  * and multilingual Indic/global support (including Telugu and Hindi).
  */
 
-const { BaseTranscriptionProvider, buildMultipartBody, buildEstimatedWords } = require('../base-provider');
+const { BaseTranscriptionProvider, buildMultipartBody } = require('../base-provider');
 const { ProviderError } = require('../../errors/app-errors');
 
 class CartesiaProvider extends BaseTranscriptionProvider {
@@ -132,7 +132,8 @@ class CartesiaProvider extends BaseTranscriptionProvider {
         text: segText,
         textTelugu: canonicalLang === 'te' ? segText : '',
         textEnglish: canonicalLang === 'en' ? segText : '',
-        words: buildEstimatedWords(segText, 0, totalDur)
+        words: [],
+        timing_source: 'none'
       });
     }
 
@@ -140,7 +141,7 @@ class CartesiaProvider extends BaseTranscriptionProvider {
       provider: this.name,
       model: this.model,
       language: data.language || mappedLang || canonicalLang,
-      timing_source: hasRealWords ? 'asr_word' : 'estimated',
+      timing_source: hasRealWords ? 'asr_word' : 'none',
       segments
     };
   }
