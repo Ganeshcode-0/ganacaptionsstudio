@@ -629,7 +629,18 @@ const TEMPLATES = [
           const style = getComputedStyle(element);
           context.font = [style.fontStyle, style.fontWeight, style.fontSize, style.fontFamily].filter(Boolean).join(' ');
           const strokeValue = parseFloat(style.webkitTextStrokeWidth || style.getPropertyValue('-webkit-text-stroke-width')) || 0;
-          const measured = root.GanaCaptionAccuracy?.measureInkBounds?.(context, directText, context.font, strokeValue);
+          const shadowText = String(style.textShadow || '');
+          const shadowParts = shadowText.split(',').map(part => {
+            const values = part.match(/(-?[\d.]+)px\s+(-?[\d.]+)px(?:\s+([\d.]+)px)?/);
+            return values ? {
+              x: Number(values[1]),
+              y: Number(values[2]),
+              blur: Number(values[3]) || 0,
+              color: part.replace(values[0], '').trim() || 'rgba(0,0,0,0)'
+            } : null;
+          }).filter(Boolean);
+          const shadow = shadowParts.reduce((best, item) => !best || item.blur > best.blur ? item : best, null);
+          const measured = root.GanaCaptionAccuracy?.measureInkBounds?.(context, directText, context.font, strokeValue, shadow);
           if (measured) {
             inkWidth = Math.max(inkWidth, measured.width);
             inkHeight = Math.max(inkHeight, measured.height);
@@ -672,6 +683,10 @@ const TEMPLATES = [
     if (!result || typeof document === 'undefined') return null;
     const frameHeight = safeNum(options && options.frameHeight, 390, 120, 8192);
     const currentTime = safeNum(options && options.currentTime, Number(caption.start || 0), 0, 86400);
+    const frameTimeMs = Math.round(currentTime * 1000);
+    const frameState = root.GanaRenderSpec?.evaluateTemplateFrame?.(
+      caption, result.template.schema || {}, frameTimeMs
+    ) || null;
     const elapsed = Math.max(0, currentTime - Number(caption.start || 0));
     const x = safeNum(caption.x, 50, 0, 100);
     const y = safeNum(caption.y, 50, 0, 100);
@@ -682,7 +697,13 @@ const TEMPLATES = [
     wrapper.className = 'gana-exact-template-scene';
     wrapper.dataset.templateId = result.template.id;
     wrapper.dataset.captionId = String(caption.id || '');
-    wrapper.style.cssText = `position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${(frameHeight / 390 * scale * fitScale).toFixed(5)});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;pointer-events:none;--dur:${result.template.baseDur || 2.6}s;overflow:visible;`;
+    if (frameState) {
+      wrapper.dataset.currentTimeMs = String(frameState.timeMs);
+      wrapper.dataset.activeWordIndex = String(frameState.activeWordIndex);
+      wrapper.dataset.wordProgress = String(frameState.wordProgress);
+      wrapper.dataset.maskLayer = frameState.maskLayer;
+    }
+    wrapper.style.cssText = `position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${(frameHeight / 390 * scale * fitScale).toFixed(5)});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;pointer-events:none;--dur:${result.template.baseDur || 2.6}s;--gana-word-progress:${frameState ? frameState.wordProgress : 0};--gana-word-scale:${frameState ? frameState.wordScale : 1};overflow:visible;`;
     wrapper.innerHTML = result.html;
     applyTimelinePhase(wrapper, elapsed);
     return wrapper;
@@ -706,7 +727,13 @@ const TEMPLATES = [
     const fitScale = opticalFitScale(caption, result, width, height);
     const transformScale = height / 390 * scale * fitScale;
     const elapsed = Math.max(0, Number(time || 0) - Number(caption.start || 0));
-    const html = `<div xmlns="http://www.w3.org/1999/xhtml" style="position:absolute;inset:0;width:${width}px;height:${height}px;overflow:hidden;background:transparent;"><div class="gana-exact-template-scene" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${transformScale});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;--dur:${result.template.baseDur || 2.6}s;overflow:visible;">${result.html}</div></div>`;
+    const frameState = root.GanaRenderSpec?.evaluateTemplateFrame?.(
+      caption, result.template.schema || {}, Math.round(Number(time || 0) * 1000)
+    ) || null;
+    const wordFrameAttrs = frameState
+      ? ' data-current-time-ms="' + frameState.timeMs + '" data-active-word-index="' + frameState.activeWordIndex + '" data-word-progress="' + frameState.wordProgress + '" data-mask-layer="' + frameState.maskLayer + '"'
+      : '';
+    const html = `<div xmlns="http://www.w3.org/1999/xhtml" style="position:absolute;inset:0;width:${width}px;height:${height}px;overflow:hidden;background:transparent;"><div class="gana-exact-template-scene" ${wordFrameAttrs} style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${transformScale});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;--dur:${result.template.baseDur || 2.6}s;--gana-word-progress:${frameState ? frameState.wordProgress : 0};--gana-word-scale:${frameState ? frameState.wordScale : 1};overflow:visible;">${result.html}</div></div>`;
     const fontCss = GOOGLE_FONT_URL ? `@import url('${GOOGLE_FONT_URL}');` : '';
     const phaseCss = `.gana-exact-template-scene *{animation-delay:-${elapsed.toFixed(4)}s!important;animation-iteration-count:1!important;animation-fill-mode:both!important}`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;position:relative;overflow:hidden;"><style><![CDATA[${fontCss}${STYLE_TEXT}${phaseCss}]]></style>${html}</div></foreignObject></svg>`;
