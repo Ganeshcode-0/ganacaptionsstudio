@@ -2281,13 +2281,14 @@
         document.getElementById('selectedWordTimingLabel').textContent =
           'Word ' + (selection.index + 1) + ' of ' + words.length + ' · ' + caption.text;
         document.getElementById('selectedWordTextInput').value = word.text;
-        document.getElementById('selectedWordStartMsInput').value = String(Math.round(word.start * 1000));
-        document.getElementById('selectedWordEndMsInput').value = String(Math.round(word.end * 1000));
+        document.getElementById('selectedWordStartMsInput').value = Number.isFinite(word.startMs) ? String(word.startMs) : '';
+        document.getElementById('selectedWordEndMsInput').value = Number.isFinite(word.endMs) ? String(word.endMs) : '';
         document.getElementById('selectedWordEmphasisToggle').checked = Boolean(word.isKeyword);
         document.getElementById('selectedWordTimingVerified').checked = word.timing_source === 'manual';
         const sourceLabel = word.timing_source === 'asr_word'
           ? 'Speech-recognition timing'
-          : (word.timing_source === 'manual' ? 'Manually adjusted timing' : 'Estimated timing — review required');
+          : (word.timing_source === 'manual' ? 'Manually adjusted timing'
+            : (word.timing_source === 'unmatched' ? 'No audio match — assign timing manually' : 'Estimated timing — review required'));
         document.getElementById('selectedWordTimingSource').textContent = sourceLabel;
         document.getElementById('wordTimingValidationMessage').textContent = '';
       }
@@ -2307,8 +2308,8 @@
         const validation = window.GanaCaptionAccuracy?.validateWordTiming?.({
           startMs, endMs,
           durationMs: Math.max(Number(project.durationSec) || 0, Number(state.duration) || 0) * 1000,
-          previousEndMs: previous ? Math.round(previous.end * 1000) : undefined,
-          nextStartMs: next ? Math.round(next.start * 1000) : undefined
+          previousEndMs: previous && Number.isFinite(previous.end) ? Math.round(previous.end * 1000) : undefined,
+          nextStartMs: next && Number.isFinite(next.start) ? Math.round(next.start * 1000) : undefined
         }) || { valid: false, reason: 'Timing validation is unavailable. Reload the editor.' };
         const validationMessage = document.getElementById('wordTimingValidationMessage');
         if (!validation.valid) {
@@ -2333,18 +2334,21 @@
             referenceText: nextText !== record.text ? nextText : record.referenceText,
             asrText: record.asrText,
             isKeyword: index === selection.index ? isKeyword : Boolean(record.isKeyword),
-            start: index === selection.index ? validation.startMs / 1000 : record.start,
-            end: index === selection.index ? validation.endMs / 1000 : record.end,
-            startMs: index === selection.index ? validation.startMs : Math.round(record.start * 1000),
-            endMs: index === selection.index ? validation.endMs : Math.round(record.end * 1000),
+            start: index === selection.index ? validation.startMs / 1000 : (Number.isFinite(record.start) ? record.start : null),
+            end: index === selection.index ? validation.endMs / 1000 : (Number.isFinite(record.end) ? record.end : null),
+            startMs: index === selection.index ? validation.startMs : (Number.isFinite(record.start) ? Math.round(record.start * 1000) : null),
+            endMs: index === selection.index ? validation.endMs : (Number.isFinite(record.end) ? Math.round(record.end * 1000) : null),
             timing_source: index === selection.index && (timingChanged || timingVerified) ? 'manual' : record.timing_source,
             scriptAligned: Boolean(record.scriptAligned)
           };
         });
         caption.text = caption.words.map(item => item.text || item.word).join(' ').trim();
         caption._origText = caption.text;
-        caption.start = Math.min(...caption.words.map(item => Number(item.start)));
-        caption.end = Math.max(...caption.words.map(item => Number(item.end)));
+        const timedCaptionWords = caption.words.filter(item => Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start);
+        if (timedCaptionWords.length) {
+          caption.start = Math.min(...timedCaptionWords.map(item => Number(item.start)));
+          caption.end = Math.max(...timedCaptionWords.map(item => Number(item.end)));
+        }
         caption.timingSource = caption.words.some(item => item.timing_source === 'manual') ? 'manual' :
           (caption.words.every(item => item.timing_source === 'asr_word') ? 'asr_word' : 'estimated');
         project.updated = nowStamp();
@@ -2378,7 +2382,9 @@
           const isSelected = caption.id === state.selectedId;
           const words = captionWordRecords(caption);
           const chips = words.map((word, wordIndex) => {
-            const time = Math.round(word.start * 1000) + '–' + Math.round(word.end * 1000) + ' ms';
+            const time = Number.isFinite(word.startMs) && Number.isFinite(word.endMs)
+              ? word.startMs + '–' + word.endMs + ' ms'
+              : 'No timing';
             const isActive = selectedWordTiming && selectedWordTiming.captionId === caption.id && selectedWordTiming.index === wordIndex;
             return '<button type="button" data-word-edit="' + escapeHtml(caption.id) + '" data-word-index="' + wordIndex + '" class="px-1.5 py-1 rounded-md border text-[9px] ' +
               (isActive ? 'border-[#F97316] bg-[#F97316]/15 text-white' : 'border-white/10 bg-black/20 text-slate-400 hover:text-white') +
