@@ -14,6 +14,9 @@ class PersonMaskEngine {
     this.lastFaceTimestamp = 0;
     this.lastFaceCheckAt = 0;
     this.lastFaceBox = null;
+    this.faceLayoutCache = new Map();
+    this.layoutCanvas = document.createElement('canvas');
+    this.layoutCtx = this.layoutCanvas.getContext('2d');
     this.loadingPromise = null;
     this.ready = false;
     this.enabled = false;
@@ -328,12 +331,19 @@ class PersonMaskEngine {
     const fontSize = Math.max(8, Number(caption.fontSize) || 34) * (height / 390) *
       (Math.max(35, Math.min(200, Number(caption.templateScale) || 100)) / 100);
     const textLines = String(caption.text || '').split('\n');
-    const measureCanvas = document.createElement('canvas');
-    const ctx = measureCanvas.getContext('2d');
+    const ctx = this.layoutCtx;
     const fontFamily = caption.fontFamily || "'Montserrat', sans-serif";
     ctx.font = (caption.fontWeight || 800) + ' ' + fontSize + 'px ' + fontFamily;
     const textWidth = Math.min(width * 0.88, Math.max(...textLines.map(line => ctx.measureText(line).width), fontSize));
     const textHeight = Math.max(fontSize * 1.18, textLines.length * fontSize * 1.2);
+    const cacheKey = [
+      caption.id || '', String(caption.text || ''), Math.round(frameWidth), Math.round(frameHeight),
+      Math.round(faceBox.x * 1000), Math.round(faceBox.y * 1000),
+      Math.round(faceBox.width * 1000), Math.round(faceBox.height * 1000),
+      Math.round(Number(caption.x) || 50), Math.round(Number(caption.y) || 50),
+      Math.round(fontSize), fontFamily
+    ].join('|');
+    if (this.faceLayoutCache.has(cacheKey)) return this.faceLayoutCache.get(cacheKey);
     const x = (Number(caption.x) || 50) / 100 * width;
     const y = (Number(caption.y) || 50) / 100 * height;
     const halfW = textWidth / 2;
@@ -358,7 +368,10 @@ class PersonMaskEngine {
     ].filter(value => value !== null);
     if (!candidates.length) return { y: Number(caption.y) || 50, adjusted: false, reason: 'face-overlap-no-safe-space' };
     candidates.sort((a, b) => Math.abs(a - y) - Math.abs(b - y));
-    return { y: maskClamp((candidates[0] / height) * 100, 14, 82), adjusted: true };
+    const result = { y: maskClamp((candidates[0] / height) * 100, 14, 82), adjusted: true };
+    this.faceLayoutCache.set(cacheKey, result);
+    if (this.faceLayoutCache.size > 250) this.faceLayoutCache.delete(this.faceLayoutCache.keys().next().value);
+    return result;
   }
 
   resetCache() {
