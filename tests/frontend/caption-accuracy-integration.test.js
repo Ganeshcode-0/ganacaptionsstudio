@@ -27,7 +27,7 @@ test('word chips expose each word with millisecond start and end values', () => 
   assert.match(html, /const displayWords = part\.map/);
   assert.match(html, /word: word\.displayWord, text: word\.displayWord, asrText: word\.word/);
   assert.match(html, /startMs: index === selection\.index \? validation\.startMs/);
-  assert.match(html, /timing_source: index === selection\.index && timingChanged \? 'manual'/);
+  assert.match(html, /timing_source: index === selection\.index && \(timingChanged \|\| timingVerified\) \? 'manual'/);
 });
 
 test('script alignment requires measured ASR or manually reviewed word timings', () => {
