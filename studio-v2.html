@@ -1894,11 +1894,12 @@
       }
 
       let previewMaskLoadPromise = null;
+      let previewMaskFailedUntil = 0;
       let lastPreviewMaskAt = 0;
       let lastPreviewMaskVideoTime = -1;
 
       function requestPreviewPersonMask(video) {
-        if (previewMaskLoadPromise || !window.personMaskEngine) return;
+        if (previewMaskLoadPromise || !window.personMaskEngine || Date.now() < previewMaskFailedUntil) return;
         const label = document.getElementById('maskStageLabel');
         if (label) label.textContent = 'Depth: Loading';
         previewMaskLoadPromise = window.personMaskEngine.ensureLoaded((status, message) => {
@@ -1907,6 +1908,7 @@
         }, video).then(ready => {
           if (ready) renderStageCaptions(false);
           else {
+            previewMaskFailedUntil = Date.now() + 30000;
             if (label) label.textContent = 'Depth: Unavailable';
             showToast('Subject masking is unavailable in this browser. Captions remain in front of the video.');
           }
@@ -2007,7 +2009,10 @@
 
         const wantsBehind = Boolean(state.maskOn && video?.src && plan.behind.length);
         const maskReady = wantsBehind && Boolean(window.personMaskEngine?.isReady?.(video));
-        if (wantsBehind && !maskReady) requestPreviewPersonMask(video);
+        if (wantsBehind && !maskReady) {
+          if (Date.now() < previewMaskFailedUntil) document.getElementById('maskStageLabel').textContent = 'Depth: Unavailable';
+          else requestPreviewPersonMask(video);
+        }
         const faceSource = maskReady ? window.personMaskEngine.detectFace(video) : null;
         const faceForStage = faceBoxToStage(faceSource, video, frameWidth, frameHeight);
         const behindEntries = maskReady ? plan.behind : [];
