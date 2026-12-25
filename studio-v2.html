@@ -276,8 +276,8 @@
       min-height: 0;
       overflow: hidden;
     }
-    #timelineSection { height: clamp(240px, 34vh, 360px) !important; min-height: 220px; }
-    #timelineScroll { overflow-x: auto !important; overflow-y: auto !important; min-height: 0; }
+    #timelineSection { height: clamp(240px, 34vh, 360px) !important; min-height: 220px; display: flex; flex-direction: column; overflow: hidden; }
+    #timelineScroll { flex: 1 1 0%; overflow-x: auto !important; overflow-y: auto !important; min-height: 0; }
     #timelineCanvas { height: auto !important; min-height: 100%; }
     #timelineExtraTracks { min-height: 0; }
     .timeline-extra-row { height: 38px; margin-top: 4px; position: relative; border-top: 1px solid rgba(255,255,255,.045); }
@@ -4119,8 +4119,22 @@
             recorder.stop();
           }
         };
+        const handleVideoEnded = () => {
+          if (activeExportCancelRequested || recorder.state === 'inactive') return;
+          if (activeExportVideoFrameCallbackId !== null && typeof vid.cancelVideoFrameCallback === 'function') {
+            try { vid.cancelVideoFrameCallback(activeExportVideoFrameCallbackId); } catch (_) {}
+            activeExportVideoFrameCallbackId = null;
+          }
+          if (activeExportRafId !== null) {
+            cancelAnimationFrame(activeExportRafId);
+            activeExportRafId = null;
+          }
+          recorder.stop();
+        };
+        if (vid.src) vid.addEventListener('ended', handleVideoEnded, { once: true });
         scheduleNextExportFrame();
         await done;
+        if (vid.src) vid.removeEventListener('ended', handleVideoEnded);
         if (activeExportVideoFrameCallbackId !== null && typeof vid.cancelVideoFrameCallback === 'function') {
           try { vid.cancelVideoFrameCallback(activeExportVideoFrameCallbackId); } catch (_) {}
           activeExportVideoFrameCallbackId = null;
