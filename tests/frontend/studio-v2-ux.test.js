@@ -59,20 +59,22 @@ test('Auto Captions preserves real word timestamps and groups one to four words 
   assert.ok(studio.includes("timing_source === 'asr_word'"));
 });
 
-test('Template reflow preserves selected Tenglish script while retaining original word timestamps', () => {
-  assert.ok(studio.includes('function splitCaptionToWordCues(caption, wordsPerCue = state.wordsPerCue || 3, stylePatch = null, scriptMode = state.lang)'));
-  assert.ok(studio.includes("scriptMode === 'tenglish' && window.transliterationEngine"));
-  assert.ok(studio.includes('const scriptMode = proj.scriptFormat || state.lang || \'en\''));
-  assert.ok(studio.includes('splitCaptionToWordCues(caption, targetWords, stylePatch, scriptMode)'));
-  assert.ok(studio.includes('_origText: caption._origText || caption.text'));
+test('Opening projects preserves the selected script format and migrates template presentation only', () => {
+  assert.ok(studio.includes('const scriptMode = proj.scriptFormat || proj.scriptMode || \'en\''));
+  assert.ok(studio.includes("state.lang = ['te','tenglish','en'].includes(scriptMode) ? scriptMode : 'en'"));
+  assert.ok(studio.includes('window.GanaFiveTemplates?.migrateProject?.(proj)'));
+  assert.ok(studio.includes('function applyTemplateToCaption(caption, card)'));
+  assert.ok(studio.includes('caption.words = before.words'));
+  assert.ok(studio.includes('caption.startMs = before.startMs'));
 });
 
-test('Applying a template adapts every cue to the words shown by the template preview', () => {
-  assert.ok(studio.includes('function templatePreviewWordCount(card)'));
+test('Applying a template changes visual styling without rebuilding transcript cues', () => {
+  assert.ok(studio.includes('function applyTemplateToCaption(caption, card)'));
+  assert.ok(studio.includes('window.GanaFiveTemplates.applyToCaption(caption, card.id)'));
   assert.ok(studio.includes('function applyTemplateAcrossProject(card)'));
-  assert.ok(studio.includes('const targetWords = templatePreviewWordCount(card)'));
-  assert.ok(studio.includes('proj.captions = rebuilt.sort'));
-  assert.ok(studio.includes('words per cue'));
+  assert.ok(studio.includes('if (before.startMs !== undefined) caption.startMs = before.startMs'));
+  assert.ok(studio.includes('if (before.endMs !== undefined) caption.endMs = before.endMs'));
+  assert.doesNotMatch(studio, /function templatePreviewWordCount\(card\)/);
 });
 
 test('Error handler does not attempt to write to a destroyed client response', () => {
