@@ -337,6 +337,7 @@
     Object.assign(caption, cloneStyle(template.id));
     caption.tplId = template.id;
     caption.templateId = template.id;
+    caption.ganaTemplateVersion = 1;
     delete caption.exactTemplateId;
     if (preservePosition) {
       if (Number.isFinite(Number(oldX))) caption.x = Number(oldX);
