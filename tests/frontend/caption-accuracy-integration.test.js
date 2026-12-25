@@ -77,6 +77,28 @@ test('JSON premium template specs are loaded and resolved by ID', () => {
   assert.match(html, /loadTemplateSpecs\?\.\(\)/);
 });
 
+test('timed word alignment maps back to original source indexes after filtering untimed words', () => {
+  assert.match(html, /const oldWordIndexes = \[\]/);
+  assert.match(html, /oldWordIndexes\.push\(sourceIndex\)/);
+  assert.match(html, /oldWordIndexes\[match\.wordIndex\]/);
+});
+
+test('Studio V2 burned-in export adds source audio to the recorded stream', () => {
+  assert.match(html, /createMediaElementSource\(vid\)/);
+  assert.match(html, /createMediaStreamDestination\(\)/);
+  assert.match(html, /sourceNode\.connect\(destinationNode\)/);
+  assert.match(html, /monitorGain\.gain\.setValueAtTime\(state\.muted \? 0 : 1/);
+  assert.match(html, /exportAudioTrack = sourceTrack\.clone\(\)/);
+  assert.match(html, /stream\.addTrack\(exportAudioTrack\)/);
+  assert.match(html, /vid\.muted = false/);
+});
+
+test('untimed caption cues are not placed on the visual timeline', () => {
+  assert.match(html, /hasTimelineTiming = cue => window\.GanaRenderSpec/);
+  assert.match(html, /if \(!hasTimelineTiming\(c\)\) return/);
+  assert.match(html, /No cue timing/);
+});
+
 test('unmatched script words are visible without fabricated per-word intervals', () => {
   assert.match(html, /No timing/);
   assert.match(html, /timing_source: 'unmatched'/);
