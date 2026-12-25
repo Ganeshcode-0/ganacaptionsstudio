@@ -3298,7 +3298,7 @@
             const share = Math.max(1, Array.from(token).length) / totalWeight;
             const wordStart = point;
             const wordEnd = offset === runTokens.length - 1 ? right : point + share * (right - left);
-            output[index] = makeEstimated(token, index, wordStart, wordEnd, oldWords[index] || null);
+            output[index] = makeEstimated(token, index, wordStart, wordEnd, null);
             point = wordEnd;
           });
         }
