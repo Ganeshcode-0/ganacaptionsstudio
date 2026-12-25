@@ -1746,11 +1746,11 @@
             const startMs = Math.round(word.start * 1000);
             const endMs = Math.round(word.end * 1000);
             if (!match) return {
-              word: word.text, text: word.text, start: word.start, end: word.end,
-              startMs, endMs, timing_source: word.timing_source
+              word: word.text, text: word.text, asrText: word.asrText,
+              start: word.start, end: word.end, startMs, endMs, timing_source: word.timing_source
             };
             return {
-              word: match.scriptText, text: match.scriptText, asrText: match.recognizedText,
+              word: match.scriptText, text: match.scriptText, asrText: word.asrText || match.recognizedText,
               start: word.start, end: word.end, startMs, endMs,
               timing_source: word.timing_source, scriptAligned: true,
               matchSimilarity: Number(match.similarity.toFixed(3))
@@ -2177,7 +2177,7 @@
         caption.words = records.map((record, index) => {
           const nextText = index === selection.index ? text : record.text;
           return {
-            word: nextText, text: nextText,
+            word: nextText, text: nextText, asrText: record.asrText,
             start: index === selection.index ? validation.startMs / 1000 : record.start,
             end: index === selection.index ? validation.endMs / 1000 : record.end,
             startMs: index === selection.index ? validation.startMs : Math.round(record.start * 1000),
@@ -2344,7 +2344,8 @@
             const start = Number.isFinite(Number(word.startMs)) ? Number(word.startMs) / 1000 : Number(word.start);
             const end = Number.isFinite(Number(word.endMs)) ? Number(word.endMs) / 1000 : Number(word.end);
             return {
-              text: String(word.word || word.text || '').trim(),
+              text: String(word.text || word.word || '').trim(),
+              asrText: String(word.asrText || word.word || word.text || '').trim(),
               start,
               end,
               timing_source: word.timing_source || 'estimated',
@@ -2388,7 +2389,11 @@
             start: +start.toFixed(3),
             end: +end.toFixed(3),
             text,
-            words: chunk.map(w => ({ word: w.text, text: w.text, start: w.start, end: w.end, timing_source: w.timing_source })),
+            words: chunk.map(w => ({
+              word: w.text, text: w.text, asrText: w.asrText || w.text,
+              start: w.start, end: w.end, startMs: Math.round(w.start * 1000), endMs: Math.round(w.end * 1000),
+              timing_source: w.timing_source, scriptAligned: Boolean(w.scriptAligned)
+            })),
             _origText: caption._origText || caption.text
           };
           if (stylePatch) Object.assign(next, JSON.parse(JSON.stringify(stylePatch)));
@@ -3900,18 +3905,22 @@
           for (let index = 0; index < words.length; index += cap) {
             const part = words.slice(index, index + cap);
             const originalText = part.map(word => word.word).join(' ').trim();
-            let displayText = originalText;
-            if (scriptMode === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(displayText)) {
-              displayText = window.transliterationEngine.toTenglish(displayText);
-            }
+            const displayWords = part.map(word => {
+              let displayWord = word.word;
+              if (scriptMode === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(displayWord)) {
+                displayWord = window.transliterationEngine.toTenglish(displayWord);
+              }
+              return { ...word, displayWord };
+            });
+            const displayText = displayWords.map(word => word.displayWord).join(' ');
             output.push({
               id: 'auto_' + Date.now() + '_' + segmentIndex + '_' + index,
               start: Number(part[0].start.toFixed(3)),
               end: Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)),
               text: displayText,
               _origText: originalText,
-              words: part.map(word => ({
-                word: word.word, text: word.word,
+              words: displayWords.map(word => ({
+                word: word.displayWord, text: word.displayWord, asrText: word.word,
                 start: Number(word.start.toFixed(3)), end: Number(word.end.toFixed(3)),
                 startMs: Math.round(word.start * 1000), endMs: Math.round(word.end * 1000),
                 timing_source: word.timing_source
