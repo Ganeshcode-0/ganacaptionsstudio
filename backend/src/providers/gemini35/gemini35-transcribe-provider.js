@@ -14,14 +14,14 @@ const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 function base64url(value) {
   return Buffer.from(value).toString('base64')
     .replace(/=/g, '')
-    .replace(/\\+/g, '-')
-    .replace(/\\//g, '_');
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
 }
 
 function parseDurationSeconds(value) {
   if (Number.isFinite(Number(value))) return Number(value);
   if (typeof value === 'string') {
-    const match = value.trim().match(/^(-?\\d+(?:\\.\\d+)?)s$/);
+    const match = value.trim().match(/^(-?\d+(?:\.\d+)?)s$/);
     if (match) return Number(match[1]);
     const numeric = Number(value);
     return Number.isFinite(numeric) ? numeric : NaN;
