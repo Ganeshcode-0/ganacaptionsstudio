@@ -97,8 +97,9 @@
 
   function resolveActiveWords(cue, timeMs) {
     const words = Array.isArray(cue && cue.words) ? cue.words : [];
-    const active = [];
     let activeIndex = -1;
+    let activeStartMs = -Infinity;
+    let activeEndMs = NaN;
     let activeProgress = 0;
     let activeDurationMs = 0;
     const t = Math.round(Number(timeMs) || 0);
@@ -106,20 +107,27 @@
     words.forEach((word, index) => {
       const timing = getWordTimingMs(word);
       if (!Number.isFinite(timing.startMs) || !Number.isFinite(timing.endMs) || timing.endMs <= timing.startMs) return;
-      if (!isInClosedInterval(t, timing.startMs, timing.endMs)) return;
-      active.push({ index, word, startMs: timing.startMs, endMs: timing.endMs });
-      // At touching boundaries, choose the later spoken word to prevent a
-      // one-frame double-highlight when adjacent word intervals share an ms.
-      if (activeIndex < 0 || timing.startMs >= getWordTimingMs(words[activeIndex]).startMs) {
+      // Word intervals are half-open [start, end), so a touching boundary
+      // activates the next word exactly once. Only the final valid word may
+      // include its end boundary to avoid a blank final frame.
+      const isFinalWord = index === words.length - 1;
+      const activeAtTime = t >= timing.startMs &&
+        (t < timing.endMs || (isFinalWord && t === timing.endMs));
+      if (!activeAtTime) return;
+      if (timing.startMs > activeStartMs || (timing.startMs === activeStartMs && index > activeIndex)) {
         activeIndex = index;
-        activeDurationMs = timing.endMs - timing.startMs;
+        activeStartMs = timing.startMs;
+        activeEndMs = timing.endMs;
       }
     });
 
     if (activeIndex >= 0) {
-      const timing = getWordTimingMs(words[activeIndex]);
-      activeProgress = clamp((t - timing.startMs) / Math.max(1, timing.endMs - timing.startMs), 0, 1);
+      activeDurationMs = activeEndMs - activeStartMs;
+      activeProgress = clamp((t - activeStartMs) / Math.max(1, activeDurationMs), 0, 1);
     }
+    const active = activeIndex >= 0
+      ? [{ index: activeIndex, word: words[activeIndex], startMs: activeStartMs, endMs: activeEndMs }]
+      : [];
     return { active, activeIndex, activeProgress, activeDurationMs };
   }
 
@@ -209,9 +217,26 @@
         const document = await response.json();
         if (!document || !Array.isArray(document.templates)) throw new Error('Template specification catalogue has an invalid schema.');
         const next = new Map();
-        document.templates.forEach(spec => {
-          if (!spec || typeof spec.id !== 'string' || !spec.spec || typeof spec.spec !== 'object') return;
-          next.set(spec.id, Object.freeze(spec));
+        document.templates.forEach(source => {
+          if (!source || typeof source.id !== 'string') return;
+          // Accept both the canonical nested spec shape and the earlier
+          // premium_templates.json shape (layout/layers/timing at root).
+          const nestedSpec = source.spec && typeof source.spec === 'object'
+            ? source.spec
+            : {
+                layout: source.layout || {},
+                layers: source.layers || {},
+                timing: source.timing || {},
+                telugu: source.telugu || {},
+                controls: source.controls || {}
+              };
+          const normalized = Object.freeze({
+            ...source,
+            spec: nestedSpec,
+            animation: source.animation || nestedSpec.animation || null,
+            safeZone: source.safeZone || nestedSpec.safeZone || null
+          });
+          next.set(source.id, normalized);
         });
         templateSpecMap = next;
         return Array.from(templateSpecMap.values());
@@ -229,8 +254,17 @@
 
   function setTemplateSpecs(specs) {
     const next = new Map();
-    (Array.isArray(specs) ? specs : []).forEach(spec => {
-      if (spec && typeof spec.id === 'string' && spec.spec && typeof spec.spec === 'object') next.set(spec.id, Object.freeze(spec));
+    (Array.isArray(specs) ? specs : []).forEach(source => {
+      if (!source || typeof source.id !== 'string') return;
+      const nestedSpec = source.spec && typeof source.spec === 'object'
+        ? source.spec
+        : { layout: source.layout || {}, layers: source.layers || {}, timing: source.timing || {}, telugu: source.telugu || {} };
+      next.set(source.id, Object.freeze({
+        ...source,
+        spec: nestedSpec,
+        animation: source.animation || nestedSpec.animation || null,
+        safeZone: source.safeZone || nestedSpec.safeZone || null
+      }));
     });
     templateSpecMap = next;
     return Array.from(templateSpecMap.values());
