@@ -684,6 +684,49 @@ const TEMPLATES = [
     });
   }
 
+  function decorateActiveWordMarkup(markup, caption, frameState, lines) {
+    const activeIndex = Number(frameState && frameState.activeWordIndex);
+    const words = Array.isArray(caption && caption.words) ? caption.words : [];
+    if (!Number.isInteger(activeIndex) || activeIndex < 0 || !words[activeIndex]) return markup;
+    const activeWord = String(words[activeIndex].text || words[activeIndex].word || '').trim();
+    if (!activeWord) return markup;
+
+    const flattened = (Array.isArray(lines) ? lines : [])
+      .join(' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    const renderedTarget = flattened[activeIndex] || activeWord;
+    const target = esc(renderedTarget);
+    const precedingMatches = flattened.slice(0, activeIndex).filter(word => word === renderedTarget).length;
+    let seenMatches = 0;
+    let highlighted = false;
+    const background = esc(caption.activeWordBackground || caption.highlightColor || '#F97316');
+    const foreground = esc(caption.activeWordTextColor || '#090A0E');
+    const scale = safeNum(frameState.wordScale, 1, 0.82, 1.12).toFixed(3);
+    const replacement = '<span class="gana-active-word" data-word-index="' + activeIndex +
+      '" style="background:' + background + ';color:' + foreground +
+      ';border-radius:.18em;padding:0 .12em;display:inline-block;position:relative;z-index:4;' +
+      'transform:scale(' + scale + ');transform-origin:center bottom;box-decoration-break:clone;">' +
+      target + '</span>';
+
+    // Only alter text nodes. This avoids matching font names or CSS attributes
+    // when a spoken word happens to equal a template's style token.
+    return String(markup || '').replace(/>([^<]+)</g, (whole, textNode) => {
+      if (highlighted) return whole;
+      const tokens = Array.from(textNode.matchAll(/\S+/g));
+      for (const tokenMatch of tokens) {
+        if (tokenMatch[0] !== target) continue;
+        if (seenMatches++ !== precedingMatches) continue;
+        const index = tokenMatch.index;
+        const wrapped = textNode.slice(0, index) + replacement + textNode.slice(index + tokenMatch[0].length);
+        highlighted = true;
+        return '>' + wrapped + '<';
+      }
+      return whole;
+    });
+  }
+
   function createSceneElement(caption, options) {
     ensureStyles();
     const result = createMarkup(caption, options);
@@ -712,7 +755,7 @@ const TEMPLATES = [
       wrapper.dataset.maskLayer = frameState.maskLayer;
     }
     wrapper.style.cssText = `position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${(frameHeight / 390 * scale * fitScale).toFixed(5)});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;pointer-events:none;--dur:${result.template.baseDur || 2.6}s;--gana-word-progress:${frameState ? frameState.wordProgress : 0};--gana-word-scale:${frameState ? frameState.wordScale : 1};overflow:visible;`;
-    wrapper.innerHTML = result.html;
+    wrapper.innerHTML = decorateActiveWordMarkup(result.html, caption, frameState, result.lines);
     applyTimelinePhase(wrapper, elapsed);
     return wrapper;
   }
@@ -742,7 +785,8 @@ const TEMPLATES = [
     const wordFrameAttrs = frameState
       ? ' data-current-time-ms="' + frameState.timeMs + '" data-active-word-index="' + frameState.activeWordIndex + '" data-word-progress="' + frameState.wordProgress + '" data-mask-layer="' + frameState.maskLayer + '"'
       : '';
-    const html = `<div xmlns="http://www.w3.org/1999/xhtml" style="position:absolute;inset:0;width:${width}px;height:${height}px;overflow:hidden;background:transparent;"><div class="gana-exact-template-scene" ${wordFrameAttrs} style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${transformScale});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;--dur:${result.template.baseDur || 2.6}s;--gana-word-progress:${frameState ? frameState.wordProgress : 0};--gana-word-scale:${frameState ? frameState.wordScale : 1};overflow:visible;">${result.html}</div></div>`;
+    const activeMarkup = decorateActiveWordMarkup(result.html, caption, frameState, result.lines);
+    const html = `<div xmlns="http://www.w3.org/1999/xhtml" style="position:absolute;inset:0;width:${width}px;height:${height}px;overflow:hidden;background:transparent;"><div class="gana-exact-template-scene" ${wordFrameAttrs} style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${transformScale});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;--dur:${result.template.baseDur || 2.6}s;--gana-word-progress:${frameState ? frameState.wordProgress : 0};--gana-word-scale:${frameState ? frameState.wordScale : 1};overflow:visible;">${activeMarkup}</div></div>`;
     const fontCss = GOOGLE_FONT_URL ? `@import url('${GOOGLE_FONT_URL}');` : '';
     const phaseCss = `.gana-exact-template-scene *{animation-delay:-${elapsed.toFixed(4)}s!important;animation-iteration-count:1!important;animation-fill-mode:both!important}`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;position:relative;overflow:hidden;"><style><![CDATA[${fontCss}${STYLE_TEXT}${phaseCss}]]></style>${html}</div></foreignObject></svg>`;
