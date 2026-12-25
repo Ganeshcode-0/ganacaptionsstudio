@@ -116,7 +116,7 @@
     const t = Math.round(Number(timeMs) || 0);
     const cueActive = isInClosedInterval(t, timing.startMs, timing.endMs);
     const words = resolveActiveWords(cue, t);
-    const animation = templateSpec && templateSpec.animation || {};
+    const animation = templateSpec && (templateSpec.animation || templateSpec.spec?.animation || templateSpec.animationSpec) || {};
     const entryMs = clamp(Number(animation.entryMs) || 120, 1, 10000);
     const exitMs = clamp(Number(animation.exitMs) || 90, 1, 10000);
     const elapsedMs = t - timing.startMs;
@@ -129,7 +129,7 @@
     if (words.activeIndex >= 0 && /spring|pop|word/i.test(animationType)) {
       wordScale = springPopScale(words.activeProgress);
     }
-    const safeZone = templateSpec && templateSpec.safeZone || null;
+    const safeZone = templateSpec && (templateSpec.safeZone || templateSpec.spec?.safeZone) || null;
     return {
       timeMs: t,
       cueStartMs: timing.startMs,
