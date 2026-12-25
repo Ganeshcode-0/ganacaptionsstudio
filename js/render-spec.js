@@ -183,7 +183,9 @@
       cueEndMs: timing.endMs,
       cueActive,
       activeWords: words.active,
-      activeWordIndex: cueActive ? words.activeIndex : -1,
+      // Word boundaries remain queryable through the final word's inclusive
+      // endpoint; project-level cue selection is still half-open.
+      activeWordIndex: words.activeIndex,
       activeWord,
       wordProgress: cueActive ? words.activeProgress : 0,
       wordScale: cueActive ? wordScale : 1,
