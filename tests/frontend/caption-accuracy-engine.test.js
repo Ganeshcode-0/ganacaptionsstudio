@@ -86,3 +86,15 @@ test('closed intervals include a word end boundary', () => {
   }, {}, 200);
   assert.equal(frame.activeWordIndex, 0);
 });
+
+test('null and empty timing fields remain absent instead of becoming zero', () => {
+  const [missing, empty] = engine.normalizeWords([
+    { text: 'untimed', startMs: null, endMs: null, start: null, end: null, timing_source: 'unmatched' },
+    { text: 'empty', startMs: '', endMs: '', timing_source: 'unmatched' }
+  ]);
+  assert.equal(missing.startMs, null);
+  assert.equal(missing.endMs, null);
+  assert.equal(missing.hasMeasuredTiming, false);
+  assert.equal(empty.startMs, null);
+  assert.equal(empty.endMs, null);
+});
