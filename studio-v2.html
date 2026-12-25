@@ -1783,7 +1783,6 @@
             (extras.length ? '<div class="text-slate-400">Extra recognized words retained: ' + escapeHtml(extras.join(', ')) + '</div>' : '');
         }
         showToast('Aligned ' + alignment.matchedCount + ' script words; speech timings preserved');
-        document.getElementById('subTabCueList').click();
       }
 
       function parseSrtContent(srtText) {
@@ -2348,7 +2347,7 @@
               text: String(word.word || word.text || '').trim(),
               start,
               end,
-              timing_source: word.timing_source || (Number.isFinite(start) && Number.isFinite(end) ? 'asr_word' : 'estimated'),
+              timing_source: word.timing_source || 'estimated',
               sourceIndex: index,
               scriptAligned: Boolean(word.scriptAligned)
             };
