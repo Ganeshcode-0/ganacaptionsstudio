@@ -1758,14 +1758,14 @@
             const startMs = Math.round(word.start * 1000);
             const endMs = Math.round(word.end * 1000);
             if (!match) return {
-              word: word.text, text: word.text, asrText: word.asrText,
+              word: word.text, text: word.text, asrText: word.asrText, isKeyword: Boolean(word.isKeyword),
               start: word.start, end: word.end, startMs, endMs, timing_source: word.timing_source
             };
             return {
               word: match.scriptText, text: match.scriptText, referenceText: match.scriptText,
               asrText: word.asrText || match.recognizedText,
               start: word.start, end: word.end, startMs, endMs,
-              timing_source: word.timing_source, scriptAligned: true,
+              timing_source: word.timing_source, scriptAligned: true, isKeyword: Boolean(word.isKeyword),
               matchSimilarity: Number(match.similarity.toFixed(3))
             };
           });
@@ -2283,6 +2283,7 @@
         document.getElementById('selectedWordTextInput').value = word.text;
         document.getElementById('selectedWordStartMsInput').value = String(Math.round(word.start * 1000));
         document.getElementById('selectedWordEndMsInput').value = String(Math.round(word.end * 1000));
+        document.getElementById('selectedWordEmphasisToggle').checked = Boolean(word.isKeyword);
         document.getElementById('selectedWordTimingVerified').checked = word.timing_source === 'manual';
         const sourceLabel = word.timing_source === 'asr_word'
           ? 'Speech-recognition timing'
@@ -2324,12 +2325,14 @@
         const timingChanged = Math.round(word.start * 1000) !== validation.startMs ||
           Math.round(word.end * 1000) !== validation.endMs;
         const timingVerified = document.getElementById('selectedWordTimingVerified').checked;
+        const isKeyword = document.getElementById('selectedWordEmphasisToggle').checked;
         caption.words = records.map((record, index) => {
           const nextText = index === selection.index ? text : record.text;
           return {
             word: nextText, text: nextText,
             referenceText: nextText !== record.text ? nextText : record.referenceText,
             asrText: record.asrText,
+            isKeyword: index === selection.index ? isKeyword : Boolean(record.isKeyword),
             start: index === selection.index ? validation.startMs / 1000 : record.start,
             end: index === selection.index ? validation.endMs / 1000 : record.end,
             startMs: index === selection.index ? validation.startMs : Math.round(record.start * 1000),
@@ -2500,6 +2503,7 @@
               text: String(word.text || word.word || '').trim(),
               asrText: String(word.asrText || word.word || word.text || '').trim(),
               referenceText: String(word.referenceText || '').trim() || undefined,
+              isKeyword: Boolean(word.isKeyword || word.emphasis || word.isEmphasis),
               start,
               end,
               timing_source: word.timing_source || 'estimated',
@@ -2546,7 +2550,7 @@
             words: chunk.map(w => ({
               word: w.text, text: w.text, asrText: w.asrText || w.text, referenceText: w.referenceText,
               start: w.start, end: w.end, startMs: Math.round(w.start * 1000), endMs: Math.round(w.end * 1000),
-              timing_source: w.timing_source, scriptAligned: Boolean(w.scriptAligned)
+              timing_source: w.timing_source, scriptAligned: Boolean(w.scriptAligned), isKeyword: Boolean(w.isKeyword)
             })),
             _origText: caption._origText || caption.text
           };
