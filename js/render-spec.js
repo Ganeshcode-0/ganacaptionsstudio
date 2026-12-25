@@ -232,8 +232,10 @@
     const fittedHeight = measuredHeight * fitScale;
     const width = Math.max(1, Number(frameWidth) || 1);
     const height = Math.max(1, Number(frameHeight) || 1);
-    const x = clamp(Number(centerX) || width / 2, bounds.left + fittedWidth / 2, width - bounds.right - fittedWidth / 2);
-    const y = clamp(Number(centerY) || height / 2, bounds.top + fittedHeight / 2, height - bounds.bottom - fittedHeight / 2);
+    const requestedX = finite(centerX) ? Number(centerX) : width / 2;
+    const requestedY = finite(centerY) ? Number(centerY) : height / 2;
+    const x = clamp(requestedX, bounds.left + fittedWidth / 2, width - bounds.right - fittedWidth / 2);
+    const y = clamp(requestedY, bounds.top + fittedHeight / 2, height - bounds.bottom - fittedHeight / 2);
     return { x, y, scale: fitScale, ...bounds };
   }
 
