@@ -1762,6 +1762,7 @@
             };
           });
           caption.text = caption.words.map(word => word.text || word.word).join(' ').trim();
+          caption._origText = caption.text;
           caption.scriptAlignmentMatchedCount = caption.words.filter(word => word.scriptAligned).length;
         });
 
@@ -2196,6 +2197,7 @@
           };
         });
         caption.text = caption.words.map(item => item.text || item.word).join(' ').trim();
+        caption._origText = caption.text;
         caption.start = Math.min(...caption.words.map(item => Number(item.start)));
         caption.end = Math.max(...caption.words.map(item => Number(item.end)));
         caption.timingSource = caption.words.some(item => item.timing_source === 'manual') ? 'manual' :
@@ -2355,6 +2357,7 @@
             return {
               text: String(word.text || word.word || '').trim(),
               asrText: String(word.asrText || word.word || word.text || '').trim(),
+              referenceText: String(word.referenceText || '').trim() || undefined,
               start,
               end,
               timing_source: word.timing_source || 'estimated',
@@ -2399,7 +2402,7 @@
             end: +end.toFixed(3),
             text,
             words: chunk.map(w => ({
-              word: w.text, text: w.text, asrText: w.asrText || w.text,
+              word: w.text, text: w.text, asrText: w.asrText || w.text, referenceText: w.referenceText,
               start: w.start, end: w.end, startMs: Math.round(w.start * 1000), endMs: Math.round(w.end * 1000),
               timing_source: w.timing_source, scriptAligned: Boolean(w.scriptAligned)
             })),
@@ -3198,6 +3201,7 @@
         const oldWords = Array.isArray(cue.words) ? cue.words : [];
         const tokens = String(newText || '').trim().split(/\s+/).filter(Boolean);
         cue.text = newText;
+        cue._origText = newText;
         if (!tokens.length) { cue.words = []; return; }
 
         const start = Math.max(0, Number(cue.start) || 0);
