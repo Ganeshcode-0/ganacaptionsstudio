@@ -18,19 +18,32 @@
     return secondsToMs(fallbackSeconds);
   }
 
-  function getCueTimingMs(cue) {
+  function hasCueTiming(cue) {
     const source = cue || {};
+    const hasStart = Number.isInteger(source.startMs) || finite(source.start);
+    const hasEnd = Number.isInteger(source.endMs) || finite(source.end);
+    if (!hasStart || !hasEnd) return false;
     const startMs = Number.isInteger(source.startMs) ? source.startMs : secondsToMs(source.start);
     const endMs = Number.isInteger(source.endMs) ? source.endMs : secondsToMs(source.end);
-    return { startMs, endMs: Math.max(startMs, endMs) };
+    return endMs > startMs;
+  }
+
+  function getCueTimingMs(cue) {
+    const source = cue || {};
+    if (!hasCueTiming(source)) return { startMs: NaN, endMs: NaN };
+    const startMs = Number.isInteger(source.startMs) ? source.startMs : secondsToMs(source.start);
+    const endMs = Number.isInteger(source.endMs) ? source.endMs : secondsToMs(source.end);
+    return { startMs, endMs };
   }
 
   function syncCueTiming(cue) {
-    if (!cue || typeof cue !== 'object') return null;
-    const startMs = secondsToMs(cue.start);
-    const endMs = Math.max(startMs, secondsToMs(cue.end));
+    if (!cue || typeof cue !== 'object' || !hasCueTiming(cue)) return null;
+    const startMs = Number.isInteger(cue.startMs) ? cue.startMs : secondsToMs(cue.start);
+    const endMs = Number.isInteger(cue.endMs) ? cue.endMs : secondsToMs(cue.end);
     cue.startMs = startMs;
     cue.endMs = endMs;
+    cue.start = startMs / 1000;
+    cue.end = endMs / 1000;
     return { startMs, endMs };
   }
 
@@ -65,7 +78,8 @@
   }
 
   function isInClosedInterval(timeMs, startMs, endMs) {
-    const time = Math.round(Number(timeMs) || 0);
+    if (!finite(timeMs) || !finite(startMs) || !finite(endMs) || Number(endMs) < Number(startMs)) return false;
+    const time = Math.round(Number(timeMs));
     return time >= Number(startMs) && time <= Number(endMs);
   }
 
@@ -114,13 +128,14 @@
   function evaluateTemplateFrame(cue, templateSpec, timeMs, metrics) {
     const timing = getCueTimingMs(cue);
     const t = Math.round(Number(timeMs) || 0);
-    const cueActive = isInClosedInterval(t, timing.startMs, timing.endMs);
+    const cueHasTiming = Number.isFinite(timing.startMs) && Number.isFinite(timing.endMs);
+    const cueActive = cueHasTiming && isInClosedInterval(t, timing.startMs, timing.endMs);
     const words = resolveActiveWords(cue, t);
     const animation = templateSpec && (templateSpec.animation || templateSpec.spec?.animation || templateSpec.animationSpec) || {};
     const entryMs = clamp(Number(animation.entryMs) || 120, 1, 10000);
     const exitMs = clamp(Number(animation.exitMs) || 90, 1, 10000);
-    const elapsedMs = t - timing.startMs;
-    const remainingMs = timing.endMs - t;
+    const elapsedMs = cueHasTiming ? t - timing.startMs : 0;
+    const remainingMs = cueHasTiming ? timing.endMs - t : 0;
     const cueEntryProgress = clamp(elapsedMs / entryMs, 0, 1);
     const cueExitProgress = clamp(remainingMs / exitMs, 0, 1);
     const activeWord = words.activeIndex >= 0 && cue.words ? cue.words[words.activeIndex] : null;
@@ -215,6 +230,7 @@
   const api = {
     secondsToMs,
     toMs,
+    hasCueTiming,
     getCueTimingMs,
     syncCueTiming,
     hasWordTiming,
