@@ -42,7 +42,7 @@ test('optical ink metrics include actual glyph overhang and stroke expansion', (
       return { width: 40, actualBoundingBoxLeft: 2, actualBoundingBoxRight: 42, actualBoundingBoxAscent: 18, actualBoundingBoxDescent: 5 };
     }
   }, 'Example', '700 20px Inter', 4);
-  assert.equal(metrics.width, 46);
+  assert.equal(metrics.width, 48);
   assert.equal(metrics.height, 27);
   assert.equal(accuracy.fitScaleForBounds({ width: 1200, height: 800 }, { maxWidth: 900, maxHeight: 700 }), 0.75);
 });
