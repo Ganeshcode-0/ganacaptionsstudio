@@ -2736,6 +2736,7 @@
 
       // ==================== SELECTION & PLAYBACK ====================
       function selectCaption(id, jumpPlayhead = true) {
+        if (selectedWordTiming && selectedWordTiming.captionId !== id) selectedWordTiming = null;
         state.selectedId = id;
         const c = getSelectedCaption();
         if (c && jumpPlayhead) {
