@@ -131,7 +131,8 @@ test('Studio V2 uses the exact renderer for preview, selection and final video e
 test('uses the shared millisecond frame evaluator for exact-template preview and export', () => {
   const template = templates.getById('sapphire_script_glow');
   const caption = {
-    id: 'frame-test', startMs: 1000, endMs: 2200,
+    id: 'frame-test', templateId: 'sapphire_script_glow',
+    startMs: 1000, endMs: 2200,
     start: 1, end: 2.2, text: 'one two',
     words: [{ text: 'one', startMs: 1000, endMs: 1400, timing_source: 'asr_word' }]
   };
