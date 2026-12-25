@@ -250,3 +250,14 @@ test('Studio V2 loads the timing engine and word inspector through a narrow edit
   assert.ok(studio.includes('window.GanaCaptionStudioBridge = Object.freeze'));
   assert.ok(studio.includes('function alignExistingScript(rawScript)') === false, 'alignment UI is isolated in its own module');
 });
+
+
+test('Caption word-record fallback never coerces null timestamps into zero milliseconds', () => {
+  const start = studio.indexOf('function captionWordRecords(caption)');
+  const end = studio.indexOf('function splitCaptionToWordCues(', start);
+  const helper = studio.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(helper, /word\.start !== null && word\.start !== undefined && word\.start !== ''/);
+  assert.match(helper, /word\.end !== null && word\.end !== undefined && word\.end !== ''/);
+  assert.match(helper, /startMs: null, endMs: null/);
+});
