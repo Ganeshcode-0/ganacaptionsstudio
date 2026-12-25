@@ -104,13 +104,15 @@
     let activeDurationMs = 0;
     const t = Math.round(Number(timeMs) || 0);
 
-    words.forEach((word, index) => {
-      const timing = getWordTimingMs(word);
-      if (!Number.isFinite(timing.startMs) || !Number.isFinite(timing.endMs) || timing.endMs <= timing.startMs) return;
+    const validWords = words.map((word, index) => ({ word, index, timing: getWordTimingMs(word) }))
+      .filter(item => Number.isFinite(item.timing.startMs) && Number.isFinite(item.timing.endMs) &&
+        item.timing.endMs > item.timing.startMs);
+    validWords.forEach((item, validIndex) => {
+      const { word, index, timing } = item;
       // Word intervals are half-open [start, end), so a touching boundary
-      // activates the next word exactly once. Only the final valid word may
+      // activates the next word exactly once. Only the last valid word may
       // include its end boundary to avoid a blank final frame.
-      const isFinalWord = index === words.length - 1;
+      const isFinalWord = validIndex === validWords.length - 1;
       const activeAtTime = t >= timing.startMs &&
         (t < timing.endMs || (isFinalWord && t === timing.endMs));
       if (!activeAtTime) return;
@@ -161,7 +163,7 @@
     const activeWord = words.activeIndex >= 0 && cue.words ? cue.words[words.activeIndex] : null;
     const animationType = String(animation.type || '');
     let wordScale = 1;
-    if (words.activeIndex >= 0 && /spring|pop|word/i.test(animationType)) {
+    if (words.activeIndex >= 0 && (animationType === 'spring_pop_highlight' || animation.scaleMode === 'spring_pop')) {
       wordScale = springPopScale(words.activeProgress);
     }
     const safeZone = templateSpec && (templateSpec.safeZone || templateSpec.spec?.safeZone) || null;
