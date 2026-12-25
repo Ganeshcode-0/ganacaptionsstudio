@@ -3893,7 +3893,7 @@
             ondataavailable: null,
             start() { adapterState = 'recording'; return true; },
             stop() {
-              if (adapterState === 'inactive') return;
+              if (adapterState === 'inactive' || adapterState === 'finalizing') return;
               adapterState = 'finalizing';
               const shouldCancel = activeExportCancelRequested || Boolean(renderError);
               const task = shouldCancel
@@ -4147,6 +4147,7 @@
           if (exportStartButton) exportStartButton.disabled = false;
           if (cancelButton) cancelButton.classList.add('hidden');
           try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
+          try { exportAudioTrack?.stop?.(); } catch (_) {}
           progressWrap.classList.add('hidden');
           bar.style.width = '0%';
           pct.textContent = '0%';
@@ -4161,6 +4162,7 @@
           if (exportStartButton) exportStartButton.disabled = false;
           if (cancelButton) cancelButton.classList.add('hidden');
           try { recorder.stream.getTracks().forEach(track => track.stop()); } catch (_) {}
+          try { exportAudioTrack?.stop?.(); } catch (_) {}
           progressWrap.classList.add('hidden');
           activeExportRecorder = null;
           return;
