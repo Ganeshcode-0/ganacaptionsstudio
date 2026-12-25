@@ -11,7 +11,7 @@ class CartesiaProvider extends BaseTranscriptionProvider {
     super('cartesia', options);
     this.baseUrl = options.baseUrl || 'https://api.cartesia.ai';
     this.model = options.model || 'ink-whisper';
-    this.apiVersion = options.apiVersion || '2024-06-10';
+    this.apiVersion = options.apiVersion || '2026-08-14';
   }
 
   async testConnection(options = {}) {
