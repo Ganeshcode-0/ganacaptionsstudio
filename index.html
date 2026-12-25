@@ -463,9 +463,16 @@
         if (btn) btn.addEventListener('click', startGoogleAuth);
       });
 
-      // Auto-redirect returning authenticated users cleanly
+      // When already signed in, let the user stay on Landing if they want and show "Open Studio ->" on CTAs
       if (window.ganaAuth?.getState?.()?.isAuthenticated) {
-        window.location.href = '/studio-v2';
+        const setLabel = (id, text) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = text;
+        };
+        setLabel('btnStartCreating', 'Open Studio ↗');
+        setLabel('btnHeroGoogle', 'Open Studio →');
+        setLabel('btnRingStart', 'Open Studio ↗');
+        setLabel('btnMcpStart', 'Open Studio →');
       }
     })();
   </script>
