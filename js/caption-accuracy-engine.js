@@ -34,10 +34,10 @@
     const endMs = hasMs ? Math.round(Number(source.endMs)) : toMilliseconds(source.end);
     const validTiming = startMs !== null && endMs !== null && endMs > startMs;
     const suppliedSource = String(source.timing_source || source.timingSource || '').trim().toLowerCase();
-    const timingSource = suppliedSource || (validTiming ? 'asr_word' : 'unmatched');
+    const timingSource = suppliedSource || (validTiming ? 'unknown' : 'unmatched');
     const measured = validTiming &&
-      !NON_MEASURED_SOURCES.has(timingSource) &&
-      (MEASURED_SOURCES.has(timingSource) || !suppliedSource);
+      MEASURED_SOURCES.has(timingSource) &&
+      !NON_MEASURED_SOURCES.has(timingSource);
     return {
       id: String(source.id || 'word_' + index),
       text,
