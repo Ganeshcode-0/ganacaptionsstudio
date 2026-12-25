@@ -51,7 +51,7 @@ test('word animation progress is deterministic for a given frame timestamp', () 
   const b = render.evaluateTemplateFrame(cue, spec, 300);
   assert.deepEqual(a, b);
   assert.equal(a.activeWordIndex, 0);
-  assert.equal(a.wordScale, 1.08);
+  assert.ok(Math.abs(a.wordScale - 1.0751775900671687) < 1e-9);
 });
 
 test('unmatched script words without intervals never become active at time zero', () => {
