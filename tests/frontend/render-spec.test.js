@@ -4,6 +4,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const render = require('../../js/render-spec.js');
 
+test('setting a cue interval in milliseconds updates both canonical and legacy fields', () => {
+  const cue = { start: 1, end: 2, startMs: 1000, endMs: 2000 };
+  assert.deepEqual(render.setCueTimingMs(cue, 3456, 7890), { startMs: 3456, endMs: 7890 });
+  assert.equal(cue.startMs, 3456);
+  assert.equal(cue.endMs, 7890);
+  assert.equal(cue.start, 3.456);
+  assert.equal(cue.end, 7.89);
+});
+
 test('canonical word and cue timing is stored as integer milliseconds', () => {
   const cue = { start: 1.2344, end: 2.3456 };
   const word = { start: 1.2344, end: 1.6788 };
