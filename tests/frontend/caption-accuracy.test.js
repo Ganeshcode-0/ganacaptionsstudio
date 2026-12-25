@@ -47,6 +47,33 @@ test('optical ink metrics include actual glyph overhang and stroke expansion', (
   assert.equal(accuracy.fitScaleForBounds({ width: 1200, height: 800 }, { maxWidth: 900, maxHeight: 700 }), 0.75);
 });
 
+test('optical measurement scans rendered canvas alpha when readback is available', () => {
+  const canvas = { width: 300, height: 150 };
+  const context = {
+    canvas,
+    font: '700 24px Inter',
+    save() {},
+    restore() {},
+    measureText() { return { width: 50, actualBoundingBoxLeft: 4, actualBoundingBoxRight: 46, actualBoundingBoxAscent: 18, actualBoundingBoxDescent: 5 }; },
+    strokeText() {},
+    fillText() {},
+    getImageData() {
+      const data = new Uint8ClampedArray(canvas.width * canvas.height * 4);
+      for (let y = 30; y <= 54; y++) {
+        for (let x = 40; x <= 80; x++) data[(y * canvas.width + x) * 4 + 3] = 255;
+      }
+      return { data };
+    }
+  };
+  const measured = accuracy.measureInkBounds(context, 'Glyph', '700 24px Inter', 2);
+  assert.equal(measured.inkLeft, 40);
+  assert.equal(measured.inkRight, 81);
+  assert.equal(measured.inkTop, 30);
+  assert.equal(measured.inkBottom, 55);
+  assert.equal(measured.width, 41);
+  assert.equal(measured.height, 25);
+});
+
 test('word editor contract preserves millisecond values as canonical edited values', () => {
   const result = accuracy.validateWordTiming({
     startMs: 1025, endMs: 1420, durationMs: 12000, previousEndMs: 1000, nextStartMs: 1500
