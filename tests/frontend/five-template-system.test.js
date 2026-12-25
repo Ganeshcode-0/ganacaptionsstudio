@@ -142,9 +142,9 @@ test('Kinetic pop is template-specific; Clean and Editorial keep a neutral scale
     end: 1,
     words: [{ text: 'hello', startMs: 0, endMs: 500 }]
   };
-  const clean = renderSpec.evaluateTemplateFrame(cue, templates.getById('gana_clean'), 100);
-  const kinetic = renderSpec.evaluateTemplateFrame(cue, templates.getById('gana_kinetic'), 100);
-  const editorial = renderSpec.evaluateTemplateFrame(cue, templates.getById('gana_editorial'), 100);
+  const clean = renderSpec.evaluateTemplateFrame(cue, templates.getById('gana_clean'), 300);
+  const kinetic = renderSpec.evaluateTemplateFrame(cue, templates.getById('gana_kinetic'), 300);
+  const editorial = renderSpec.evaluateTemplateFrame(cue, templates.getById('gana_editorial'), 300);
   assert.equal(clean.activeWordIndex, 0);
   assert.equal(kinetic.activeWordIndex, 0);
   assert.equal(editorial.activeWordIndex, 0);
