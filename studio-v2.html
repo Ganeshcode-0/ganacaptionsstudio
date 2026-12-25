@@ -3589,6 +3589,19 @@
         });
 
         const totalDur = (vid.src && isFinite(vid.duration) && vid.duration > 0) ? vid.duration : state.duration;
+        let exportMaskAvailable = false;
+        const wantsExportMask = Boolean(state.maskOn && vid.src && proj.captions.some(cue => cue.behindPerson));
+        if (wantsExportMask && window.personMaskEngine) {
+          const label = document.getElementById('maskStageLabel');
+          if (label) label.textContent = 'Depth: Preparing';
+          exportMaskAvailable = await window.personMaskEngine.ensureLoaded((status) => {
+            if (label) label.textContent = status === 'ready' ? 'Depth: ON' : (status === 'error' ? 'Depth: Unavailable' : 'Depth: Preparing');
+          }, vid);
+          if (!exportMaskAvailable) {
+            showToast('Subject masking could not load. This export will keep all captions in front of the video.');
+          }
+        }
+        proj.captions.forEach(cue => window.GanaRenderSpec?.syncCueTiming?.(cue));
         if (vid.src) {
           vid.currentTime = 0;
           vid.muted = true;
@@ -3624,26 +3637,57 @@
             ctx.drawImage(vid, (w - dw) / 2, (h - dh) / 2, dw, dh);
           }
 
-          const active = proj.captions.filter(c => t >= c.start && t <= c.end);
+          const timeMs = Math.round(t * 1000);
+          const framePlan = window.GanaRenderSpec?.evaluateProjectFrame?.(proj, timeMs) || {
+            active: proj.captions.filter(c => timeMs >= Math.round(c.start * 1000) && timeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })),
+            behind: [],
+            front: []
+          };
+          const behindEntries = exportMaskAvailable ? framePlan.behind : [];
+          const frontEntries = exportMaskAvailable ? framePlan.front : framePlan.active;
+          const faceSource = exportMaskAvailable ? window.personMaskEngine.detectFace(vid) : null;
+          const faceForExport = faceBoxToStage(faceSource, vid, w, h);
 
-          for (const c of active) {
-            const exactLibrary = window.GanaExactTemplateLibrary;
-            if (exactLibrary && exactLibrary.has(c)) {
-              try {
-                const drewExactTemplate = await exactLibrary.drawToCanvas(
-                  ctx, c, t, w, h,
-                  { scriptMode: proj.scriptMode || state.lang }
-                );
-                if (!drewExactTemplate) throw new Error('Exact template renderer returned no frame for ' + (c.tplId || c.templateId));
-              } catch (error) {
-                renderError = error;
-                console.error('[Gana] Exact-template canvas render failed; export cancelled.', error);
-                recorder.stop();
-                return;
-              }
-            } else {
-              renderCaptionCueToCanvas(ctx, c, t, w, h);
+          const drawCaption = async (cue, applyFaceAvoidance) => {
+            let renderCue = cue;
+            if (applyFaceAvoidance && faceForExport && window.personMaskEngine?.resolveFaceSafeY) {
+              const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForExport, w, h);
+              if (safe.adjusted) renderCue = { ...cue, y: safe.y };
             }
+            const exactLibrary = window.GanaExactTemplateLibrary;
+            if (exactLibrary && exactLibrary.has(renderCue)) {
+              const drewExactTemplate = await exactLibrary.drawToCanvas(
+                ctx, renderCue, t, w, h,
+                { scriptMode: proj.scriptMode || state.lang }
+              );
+              if (!drewExactTemplate) throw new Error('Exact template renderer returned no frame for ' + (renderCue.tplId || renderCue.templateId));
+            } else {
+              renderCaptionCueToCanvas(ctx, renderCue, t, w, h);
+            }
+          };
+
+          try {
+            for (const entry of behindEntries) await drawCaption(entry.cue, true);
+
+            // Foreground person cutout sits above behind text and below front captions.
+            if (exportMaskAvailable && vid.videoWidth && vid.videoHeight) {
+              const foreground = window.personMaskEngine.extractForeground(
+                vid, vid.videoWidth, vid.videoHeight, true
+              );
+              if (foreground) {
+                const scale = Math.min(w / vid.videoWidth, h / vid.videoHeight);
+                const drawWidth = vid.videoWidth * scale;
+                const drawHeight = vid.videoHeight * scale;
+                ctx.drawImage(foreground, (w - drawWidth) / 2, (h - drawHeight) / 2, drawWidth, drawHeight);
+              }
+            }
+
+            for (const entry of frontEntries) await drawCaption(entry.cue, false);
+          } catch (error) {
+            renderError = error;
+            console.error('[Gana] Shared preview/export frame rendering failed.', error);
+            recorder.stop();
+            return;
           }
 
           const finished = vid.src ? (vid.ended || t >= totalDur - 0.04) : (t >= totalDur);
