@@ -109,3 +109,12 @@ test('supports transliteration-aware matching through a caller-supplied normaliz
   assert.equal(result.alignedWords[0].text, 'namaskaram');
   assert.equal(result.alignedWords[0].startMs, 100);
 });
+
+
+test('legacy timed records without a provenance label remain unverified', () => {
+  const [legacy] = engine.normalizeWords([{ text: 'legacy', start: 0.1, end: 0.4 }]);
+  assert.equal(legacy.startMs, 100);
+  assert.equal(legacy.endMs, 400);
+  assert.equal(legacy.timing_source, 'unknown');
+  assert.equal(legacy.hasMeasuredTiming, false);
+});
