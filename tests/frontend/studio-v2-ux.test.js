@@ -53,7 +53,8 @@ test('Language and cue density are inside Caption tools, not the editor header',
 test('Auto Captions preserves real word timestamps and groups one to four words per cue', () => {
   assert.ok(studio.includes('function groupTranscriptSegments(segments, wordsPerCue, scriptMode)'));
   assert.ok(studio.includes('const cap = Math.max(1, Math.min(4, Number(wordsPerCue) || 3))'));
-  assert.ok(studio.includes('start: Number(part[0].start.toFixed(3))'));
+  assert.ok(studio.includes('const cueStart = timedGroup ? Number(part[0].start.toFixed(3)) : null;'));
+  assert.ok(studio.includes('startMs: timedGroup ? Math.round(cueStart * 1000) : null'));
   assert.ok(studio.includes('part[part.length - 1].end'));
   assert.ok(studio.includes("timing_source === 'asr_word'"));
 });
@@ -140,7 +141,7 @@ test('Uploaded Creator keyframes are rendered by the export canvas renderer', ()
 });
 
 test('Exact-template selection bounds follow the templateScale value', () => {
-  assert.ok(studio.includes('const exactTemplateScale = window.GanaExactTemplateLibrary?.has?.(sel)'));
+  assert.ok(studio.includes('const exactTemplateScale = exactLibrary?.has?.(selected)'));
   assert.ok(studio.includes('scaleFactor * exactTemplateScale'));
 });
 
