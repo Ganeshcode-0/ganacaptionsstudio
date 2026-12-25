@@ -1,0 +1,180 @@
+/* Gana Captions Studio — shared, deterministic caption frame contract.
+ * All public timeline times are integer milliseconds. Legacy seconds fields are
+ * mirrored for compatibility with older editor/export code.
+ */
+(function (root) {
+  'use strict';
+
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const finite = value => Number.isFinite(Number(value));
+
+  function secondsToMs(seconds) {
+    return finite(seconds) ? Math.round(Number(seconds) * 1000) : 0;
+  }
+
+  function toMs(value, fallbackSeconds = 0) {
+    if (Number.isInteger(value)) return value;
+    if (finite(value)) return Math.round(Number(value));
+    return secondsToMs(fallbackSeconds);
+  }
+
+  function getCueTimingMs(cue) {
+    const source = cue || {};
+    const startMs = Number.isInteger(source.startMs) ? source.startMs : secondsToMs(source.start);
+    const endMs = Number.isInteger(source.endMs) ? source.endMs : secondsToMs(source.end);
+    return { startMs, endMs: Math.max(startMs, endMs) };
+  }
+
+  function syncCueTiming(cue) {
+    if (!cue || typeof cue !== 'object') return null;
+    const startMs = secondsToMs(cue.start);
+    const endMs = Math.max(startMs, secondsToMs(cue.end));
+    cue.startMs = startMs;
+    cue.endMs = endMs;
+    return { startMs, endMs };
+  }
+
+  function getWordTimingMs(word) {
+    const source = word || {};
+    const startMs = Number.isInteger(source.startMs) ? source.startMs : secondsToMs(source.start);
+    const endMs = Number.isInteger(source.endMs) ? source.endMs : secondsToMs(source.end);
+    return { startMs, endMs: Math.max(startMs, endMs) };
+  }
+
+  function syncWordTiming(word) {
+    if (!word || typeof word !== 'object') return null;
+    const startMs = Number.isInteger(word.startMs) ? word.startMs : secondsToMs(word.start);
+    const endMs = Number.isInteger(word.endMs) ? word.endMs : secondsToMs(word.end);
+    const safeEndMs = Math.max(startMs, endMs);
+    word.startMs = startMs;
+    word.endMs = safeEndMs;
+    word.start = startMs / 1000;
+    word.end = safeEndMs / 1000;
+    return { startMs, endMs: safeEndMs };
+  }
+
+  function isInClosedInterval(timeMs, startMs, endMs) {
+    const time = Math.round(Number(timeMs) || 0);
+    return time >= Number(startMs) && time <= Number(endMs);
+  }
+
+  function resolveActiveWords(cue, timeMs) {
+    const words = Array.isArray(cue && cue.words) ? cue.words : [];
+    const active = [];
+    let activeIndex = -1;
+    let activeProgress = 0;
+    let activeDurationMs = 0;
+    const t = Math.round(Number(timeMs) || 0);
+
+    words.forEach((word, index) => {
+      const timing = getWordTimingMs(word);
+      if (timing.endMs <= timing.startMs) return;
+      if (!isInClosedInterval(t, timing.startMs, timing.endMs)) return;
+      active.push({ index, word, startMs: timing.startMs, endMs: timing.endMs });
+      // At touching boundaries, choose the later spoken word to prevent a
+      // one-frame double-highlight when adjacent word intervals share an ms.
+      if (activeIndex < 0 || timing.startMs >= getWordTimingMs(words[activeIndex]).startMs) {
+        activeIndex = index;
+        activeDurationMs = timing.endMs - timing.startMs;
+      }
+    });
+
+    if (activeIndex >= 0) {
+      const timing = getWordTimingMs(words[activeIndex]);
+      activeProgress = clamp((t - timing.startMs) / Math.max(1, timing.endMs - timing.startMs), 0, 1);
+    }
+    return { active, activeIndex, activeProgress, activeDurationMs };
+  }
+
+  function cubicOut(progress) {
+    return 1 - Math.pow(1 - clamp(progress, 0, 1), 3);
+  }
+
+  function springPopScale(progress) {
+    const p = clamp(progress, 0, 1);
+    if (p < 0.68) return 0.82 + (1.08 - 0.82) * cubicOut(p / 0.68);
+    return 1.08 - 0.08 * cubicOut((p - 0.68) / 0.32);
+  }
+
+  /**
+   * Shared pure frame evaluator used by Studio preview and burned-in export.
+   * templateSpec is optional; a missing spec yields neutral word/cue state.
+   */
+  function evaluateTemplateFrame(cue, templateSpec, timeMs, metrics) {
+    const timing = getCueTimingMs(cue);
+    const t = Math.round(Number(timeMs) || 0);
+    const cueActive = isInClosedInterval(t, timing.startMs, timing.endMs);
+    const words = resolveActiveWords(cue, t);
+    const animation = templateSpec && templateSpec.animation || {};
+    const entryMs = clamp(Number(animation.entryMs) || 120, 1, 10000);
+    const exitMs = clamp(Number(animation.exitMs) || 90, 1, 10000);
+    const elapsedMs = t - timing.startMs;
+    const remainingMs = timing.endMs - t;
+    const cueEntryProgress = clamp(elapsedMs / entryMs, 0, 1);
+    const cueExitProgress = clamp(remainingMs / exitMs, 0, 1);
+    const activeWord = words.activeIndex >= 0 && cue.words ? cue.words[words.activeIndex] : null;
+    const animationType = String(animation.type || '');
+    let wordScale = 1;
+    if (words.activeIndex >= 0 && /spring|pop|word/i.test(animationType)) {
+      wordScale = springPopScale(words.activeProgress);
+    }
+    const safeZone = templateSpec && templateSpec.safeZone || null;
+    return {
+      timeMs: t,
+      cueStartMs: timing.startMs,
+      cueEndMs: timing.endMs,
+      cueActive,
+      activeWords: words.active,
+      activeWordIndex: cueActive ? words.activeIndex : -1,
+      activeWord,
+      wordProgress: cueActive ? words.activeProgress : 0,
+      wordScale: cueActive ? wordScale : 1,
+      cueEntryProgress,
+      cueExitProgress,
+      isEntering: cueActive && elapsedMs >= 0 && elapsedMs < entryMs,
+      isExiting: cueActive && remainingMs >= 0 && remainingMs < exitMs,
+      maskLayer: (cue && (cue.maskLayer || (cue.behindPerson ? 'behind' : 'front'))) || animation.defaultMaskLayer || 'front',
+      safeZone,
+      metrics: metrics || null
+    };
+  }
+
+  function evaluateProjectFrame(project, timeMs, templateResolver) {
+    const captions = Array.isArray(project && project.captions) ? project.captions : [];
+    const t = Math.round(Number(timeMs) || 0);
+    const active = [];
+    captions.forEach(cue => {
+      const spec = typeof templateResolver === 'function' ? templateResolver(cue) : null;
+      const frame = evaluateTemplateFrame(cue, spec, t);
+      if (frame.cueActive) active.push({ cue, frame, templateSpec: spec });
+    });
+    return {
+      timeMs: t,
+      active,
+      behind: active.filter(entry => entry.frame.maskLayer === 'behind'),
+      front: active.filter(entry => entry.frame.maskLayer !== 'behind')
+    };
+  }
+
+  function frameIndexToMs(frameIndex, fps) {
+    const rate = Math.max(1, Number(fps) || 30);
+    return Math.round((Math.max(0, Number(frameIndex) || 0) / rate) * 1000);
+  }
+
+  const api = {
+    secondsToMs,
+    toMs,
+    getCueTimingMs,
+    syncCueTiming,
+    getWordTimingMs,
+    syncWordTiming,
+    isInClosedInterval,
+    resolveActiveWords,
+    springPopScale,
+    evaluateTemplateFrame,
+    evaluateProjectFrame,
+    frameIndexToMs
+  };
+  root.GanaRenderSpec = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
