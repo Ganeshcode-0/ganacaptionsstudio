@@ -98,13 +98,13 @@ test('Backend transcription propagates client disconnect cancellation through FF
   assert.ok(backendApp.includes('deps.mediaTools.extractAudio({ buffer: buf }, { signal: transcriptionAbortController.signal })'));
 });
 
-test('Auto Captions has an abortable request and an honest animated estimated-percent display', () => {
+test('Auto Captions has an abortable request and honest animated stage progress', () => {
   assert.ok(studio.includes('id="autoCaptionProgressWrap"'));
   assert.ok(studio.includes('id="autoCaptionProgressBar"'));
   assert.ok(studio.includes('id="btnCancelAutoCaptions"'));
   assert.ok(studio.includes('new AbortController()'));
   assert.ok(studio.includes('signal: controller.signal'));
-  assert.ok(studio.includes('estimated progress'));
+  assert.ok(studio.includes('Transcription is running') && studio.includes('auto-caption-indeterminate'));
   assert.ok(studio.includes('activeCaptionAbortController?.abort()'));
 });
 
