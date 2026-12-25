@@ -46,7 +46,9 @@ class GnaniProvider extends BaseTranscriptionProvider {
     ];
     if (mappedLanguage) {
       fields.push({ name: 'language_code', value: mappedLanguage });
-      fields.push({ name: 'preferred_language', value: mappedLanguage });
+      if (mappedLanguage !== 'indic-auto') {
+        fields.push({ name: 'preferred_language', value: mappedLanguage });
+      }
     }
 
     const { contentType, body } = buildMultipartBody(fields, [{
