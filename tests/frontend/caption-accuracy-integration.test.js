@@ -12,7 +12,9 @@ const workflow = fs.readFileSync(path.join(root, 'js/caption-accuracy.js'), 'utf
 
 test('Studio loads the pure accuracy module before its editor controller runs', () => {
   assert.match(html, /src="js\/caption-accuracy\.js"/);
-  assert.ok(html.indexOf('js/caption-accuracy.js') < html.indexOf('<script>\n     (function'));
+  assert.ok(html.indexOf('js/caption-accuracy.js') < html.indexOf('<script>\n    (function'));
+  assert.ok(html.includes('const driveSyncBadge = document.getElementById'));
+  assert.ok(html.includes('const homeDriveNotice = null;'));
 });
 
 test('word chips expose each word with millisecond start and end values', () => {
