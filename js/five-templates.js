@@ -366,14 +366,14 @@
 
   function migrateProject(project) {
     if (!project || typeof project !== 'object') return { changed: false, migratedCaptions: 0 };
-    if (project.ganaTemplateSystemVersion === 1) return { changed: false, migratedCaptions: 0 };
     if (!Array.isArray(project.captions)) project.captions = [];
     let migratedCaptions = 0;
     project.captions.forEach(caption => {
       if (migrateCaption(caption)) migratedCaptions += 1;
     });
+    const versionChanged = project.ganaTemplateSystemVersion !== 1;
     project.ganaTemplateSystemVersion = 1;
-    return { changed: true, migratedCaptions };
+    return { changed: versionChanged || migratedCaptions > 0, migratedCaptions };
   }
 
   function getAll() {
