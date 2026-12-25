@@ -27,7 +27,7 @@
     const rate = Math.max(1, Number(fps) || 30);
     const input = Number(timestampSeconds);
     const current = Number.isFinite(input) ? Math.max(0, input) : 0;
-    if (!Number.isFinite(Number(previousTimestampSeconds))) {
+    if (previousTimestampSeconds === null || previousTimestampSeconds === undefined || !Number.isFinite(Number(previousTimestampSeconds))) {
       return { timestamp: 0, duration: 1 / rate };
     }
     const previous = Math.max(0, Number(previousTimestampSeconds));
@@ -201,7 +201,7 @@
         return session;
       } catch (error) {
         errors.push(candidate.id + ': ' + (error && error.message ? error.message : String(error)));
-        if (output && output.state !== 'cancelled' && output.state !== 'finalized') {
+        if (output && output.state !== 'canceled' && output.state !== 'finalized') {
           try { await output.cancel(); } catch (_) {}
         }
       }
