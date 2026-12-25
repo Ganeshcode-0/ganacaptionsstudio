@@ -13,6 +13,15 @@ test('canonical word and cue timing is stored as integer milliseconds', () => {
   assert.equal(word.end, 1.679);
 });
 
+test('caption cues without a valid time interval never activate or sync to zero', () => {
+  const cue = { text: 'script only', start: null, end: null, startMs: null, endMs: null };
+  assert.equal(render.hasCueTiming(cue), false);
+  assert.equal(render.syncCueTiming(cue), null);
+  const frame = render.evaluateTemplateFrame(cue, null, 0);
+  assert.equal(frame.cueActive, false);
+  assert.equal(frame.activeWordIndex, -1);
+});
+
 test('closed interval lookup includes exact word start and end boundaries', () => {
   const cue = { startMs: 1000, endMs: 1900, words: [
     { text: 'one', startMs: 1000, endMs: 1300 },
