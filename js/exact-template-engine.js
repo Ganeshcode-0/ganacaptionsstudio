@@ -595,21 +595,101 @@ const TEMPLATES = [
     });
   }
 
+  function measureTemplateOptics(caption, template, frameWidth, frameHeight, lines) {
+    const accuracy = root.GanaCaptionAccuracyEngine;
+    const safeWidth = Math.max(1, safeNum(frameWidth, 220, 1, 16384));
+    const safeHeight = Math.max(1, safeNum(frameHeight, 390, 1, 16384));
+    const baseScale = safeHeight / 390 * (safeNum(caption && caption.templateScale, 100, 35, 200) / 100);
+    const logicalSafeWidth = safeWidth / Math.max(0.01, baseScale);
+    const fallback = { scale: 1, opticalShiftX: 0, maxInkWidth: 0, safeZoneWidth: logicalSafeWidth };
+    if (!accuracy || typeof accuracy.measureTextInkBounds !== 'function' ||
+        typeof document === 'undefined' || !document.body || !template || typeof template.render !== 'function') {
+      return fallback;
+    }
+
+    const probe = document.createElement('div');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:fixed;left:-30000px;top:0;visibility:hidden;opacity:0;pointer-events:none;contain:layout style paint;display:inline-flex;align-items:center;justify-content:center;white-space:normal;';
+    probe.innerHTML = template.render(lines[0] || '', lines[1] || '', lines[2] || '', true);
+    document.body.appendChild(probe);
+    try {
+      const measurements = [];
+      const nodes = Array.from(probe.querySelectorAll('*'));
+      nodes.forEach(node => {
+        const directText = Array.from(node.childNodes || [])
+          .filter(child => child.nodeType === 3)
+          .map(child => child.nodeValue || '')
+          .join(' ')
+          .trim();
+        if (!directText) return;
+        const computed = root.getComputedStyle ? root.getComputedStyle(node) : node.style;
+        const fontSize = parseFloat(computed.fontSize) || 32;
+        const stroke = parseFloat(computed.webkitTextStrokeWidth || computed.WebkitTextStrokeWidth) || 0;
+        const measured = accuracy.measureTextInkBounds(directText, {
+          fontFamily: computed.fontFamily || 'sans-serif',
+          fontWeight: computed.fontWeight || 700,
+          fontStyle: computed.fontStyle || 'normal',
+          fontSize,
+          strokeWidth: stroke,
+          textShadow: computed.textShadow || 'none',
+          shadowColor: computed.textShadowColor || 'rgba(0,0,0,0.65)'
+        });
+        if (measured) measurements.push(measured);
+      });
+      if (!measurements.length) return fallback;
+      const layout = accuracy.computeOpticalLayout(measurements.map((_, index) => String(index)), {}, {
+        safeZoneWidth: logicalSafeWidth,
+        measure: (_, index) => measurements[index]
+      });
+      return {
+        scale: safeNum(layout.scale, 1, 0.35, 1),
+        opticalShiftX: safeNum(layout.opticalShiftX, 0, -safeWidth, safeWidth),
+        maxInkWidth: safeNum(layout.maxInkWidth, 0, 0, 32768),
+        safeZoneWidth: logicalSafeWidth
+      };
+    } catch (_) {
+      return fallback;
+    } finally {
+      probe.remove();
+    }
+  }
+
+  function getTemplateFrame(caption, template, currentTimeSeconds, metrics) {
+    const accuracy = root.GanaCaptionAccuracyEngine;
+    if (accuracy && typeof accuracy.evaluateTemplateFrame === 'function') {
+      return accuracy.evaluateTemplateFrame(caption, template, Math.round(Number(currentTimeSeconds || 0) * 1000), metrics);
+    }
+    const start = Number(caption && caption.start) || 0;
+    const end = Number(caption && caption.end) || start;
+    return {
+      active: Number(currentTimeSeconds) >= start && Number(currentTimeSeconds) <= end,
+      elapsedMs: Math.max(0, (Number(currentTimeSeconds) - start) * 1000),
+      remainingMs: Math.max(0, (end - Number(currentTimeSeconds)) * 1000)
+    };
+  }
+
   function createSceneElement(caption, options) {
     ensureStyles();
     const result = createMarkup(caption, options);
     if (!result || typeof document === 'undefined') return null;
-    const frameHeight = safeNum(options && options.frameHeight, 390, 120, 8192);
+    const frameElement = document.getElementById('videoFrame');
+    const frameHeight = safeNum(options && options.frameHeight, frameElement && (frameElement.clientHeight || Number(frameElement.dataset.computedHeight)) || 390, 120, 8192);
+    const frameWidth = safeNum(options && options.frameWidth, frameElement && frameElement.clientWidth || frameHeight * 9 / 16, 60, 8192);
     const currentTime = safeNum(options && options.currentTime, Number(caption.start || 0), 0, 86400);
-    const elapsed = Math.max(0, currentTime - Number(caption.start || 0));
-    const x = safeNum(caption.x, 50, 0, 100);
+    const optics = measureTemplateOptics(caption, result.template, frameWidth, frameHeight, result.lines);
+    const frame = getTemplateFrame(caption, result.template, currentTime, optics);
+    if (!frame.active) return null;
+    const elapsed = Math.max(0, frame.elapsedMs / 1000);
+    const x = safeNum(caption.x, 50, 0, 100) + (optics.opticalShiftX / Math.max(1, optics.safeZoneWidth)) * 100;
     const y = safeNum(caption.y, 50, 0, 100);
     const scale = safeNum(caption.templateScale || 100, 100, 35, 200) / 100;
     const wrapper = document.createElement('div');
     wrapper.className = 'gana-exact-template-scene';
     wrapper.dataset.templateId = result.template.id;
     wrapper.dataset.captionId = String(caption.id || '');
-    wrapper.style.cssText = `position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${(frameHeight / 390 * scale).toFixed(5)});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;pointer-events:none;--dur:${result.template.baseDur || 2.6}s;overflow:visible;`;
+    wrapper.dataset.frameMs = String(frame.currentMs == null ? Math.round(currentTime * 1000) : frame.currentMs);
+    wrapper.dataset.inkWidth = String(optics.maxInkWidth || 0);
+    wrapper.style.cssText = `position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${(frameHeight / 390 * scale * optics.scale).toFixed(5)});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;pointer-events:none;--dur:${result.template.baseDur || 2.6}s;overflow:visible;`;
     wrapper.innerHTML = result.html;
     applyTimelinePhase(wrapper, elapsed);
     return wrapper;
@@ -628,11 +708,15 @@ const TEMPLATES = [
   function serializeSvg(caption, time, width, height, options) {
     const result = createMarkup(caption, options || {});
     if (!result) return null;
-    const x = safeNum(caption.x, 50, 0, 100), y = safeNum(caption.y, 50, 0, 100);
+    const optics = measureTemplateOptics(caption, result.template, width, height, result.lines);
+    const frame = getTemplateFrame(caption, result.template, time, optics);
+    if (!frame.active) return null;
+    const x = safeNum(caption.x, 50, 0, 100) + (optics.opticalShiftX / Math.max(1, optics.safeZoneWidth)) * 100;
+    const y = safeNum(caption.y, 50, 0, 100);
     const scale = safeNum(caption.templateScale || 100, 100, 35, 200) / 100;
-    const transformScale = height / 390 * scale;
-    const elapsed = Math.max(0, Number(time || 0) - Number(caption.start || 0));
-    const html = `<div xmlns="http://www.w3.org/1999/xhtml" style="position:absolute;inset:0;width:${width}px;height:${height}px;overflow:hidden;background:transparent;"><div class="gana-exact-template-scene" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${transformScale});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;--dur:${result.template.baseDur || 2.6}s;overflow:visible;">${result.html}</div></div>`;
+    const transformScale = height / 390 * scale * optics.scale;
+    const elapsed = Math.max(0, frame.elapsedMs / 1000);
+    const html = `<div xmlns="http://www.w3.org/1999/xhtml" style="position:absolute;inset:0;width:${width}px;height:${height}px;overflow:hidden;background:transparent;"><div class="gana-exact-template-scene" data-frame-ms="${frame.currentMs == null ? Math.round(Number(time || 0) * 1000) : frame.currentMs}" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%) scale(${transformScale});transform-origin:center center;display:inline-flex;align-items:center;justify-content:center;max-width:96%;--dur:${result.template.baseDur || 2.6}s;overflow:visible;">${result.html}</div></div>`;
     const fontCss = GOOGLE_FONT_URL ? `@import url('${GOOGLE_FONT_URL}');` : '';
     const phaseCss = `.gana-exact-template-scene *{animation-delay:-${elapsed.toFixed(4)}s!important;animation-iteration-count:1!important;animation-fill-mode:both!important}`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;position:relative;overflow:hidden;"><style><![CDATA[${fontCss}${STYLE_TEXT}${phaseCss}]]></style>${html}</div></foreignObject></svg>`;
@@ -671,7 +755,9 @@ const TEMPLATES = [
     createSceneElement,
     drawToCanvas,
     linesFor,
-    serializeSvg
+    serializeSvg,
+    measureTemplateOptics,
+    getTemplateFrame
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.GanaExactTemplateLibrary;
 })(typeof window !== 'undefined' ? window : globalThis);
