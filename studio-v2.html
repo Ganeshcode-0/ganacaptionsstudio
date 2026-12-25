@@ -2182,8 +2182,12 @@
             }));
           }
           return supplied.map((word, index) => {
-            const startMs = word.startMs ?? (Number.isFinite(Number(word.start)) ? Math.round(Number(word.start) * 1000) : null);
-            const endMs = word.endMs ?? (Number.isFinite(Number(word.end)) ? Math.round(Number(word.end) * 1000) : null);
+            const startMs = word.startMs !== null && word.startMs !== undefined && word.startMs !== ''
+              ? Math.round(Number(word.startMs))
+              : (word.start !== null && word.start !== undefined && word.start !== '' && Number.isFinite(Number(word.start)) ? Math.round(Number(word.start) * 1000) : null);
+            const endMs = word.endMs !== null && word.endMs !== undefined && word.endMs !== ''
+              ? Math.round(Number(word.endMs))
+              : (word.end !== null && word.end !== undefined && word.end !== '' && Number.isFinite(Number(word.end)) ? Math.round(Number(word.end) * 1000) : null);
             const valid = startMs !== null && endMs !== null && Number.isFinite(Number(startMs)) && Number.isFinite(Number(endMs)) && Number(endMs) > Number(startMs);
             return {
               id: word.id || `${caption.id}_w${index}`,
