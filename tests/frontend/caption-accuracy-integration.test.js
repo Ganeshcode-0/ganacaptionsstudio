@@ -30,6 +30,21 @@ test('word chips expose each word with millisecond start and end values', () => 
   assert.match(html, /timing_source: index === selection\.index && \(timingChanged \|\| timingVerified\) \? 'manual'/);
 });
 
+test('whole-caption text edits retain matched word timings and mark inserted words estimated', () => {
+  assert.match(html, /function syncCueWordsPreserveTiming\(cue, newText\)/);
+  assert.match(html, /alignScriptToTimedWords\?\.\(tokens\.join\(' '\), oldTimedWords\)/);
+  assert.match(html, /timing_source: 'estimated'/);
+  assert.match(html, /const wordEnd = offset === runTokens\.length - 1 \? right/);
+  assert.match(html, /captionWordRecords/);
+});
+
+test('script-mode switches keep per-word display text and ASR source text separate', () => {
+  assert.match(html, /const sourceText = word\.referenceText \|\| word\.asrText/);
+  assert.match(html, /word\.asrText =/);
+  assert.match(html, /cue\.words = cue\.words\.map|cue\.words = cue\.words\.map/);
+  assert.match(html, /referenceText: String\(word\.referenceText \|\| ''\)/);
+});
+
 test('script alignment requires measured ASR or manually reviewed word timings', () => {
   assert.match(html, /alignScriptToTimedWords\(clean, timedWords\)/);
   assert.match(html, /if \(!\['asr_word', 'manual'\]\.includes\(source\)\) return;/);
