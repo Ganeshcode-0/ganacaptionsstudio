@@ -3404,7 +3404,8 @@
         if (anim.rot) ctx.rotate(anim.rot);
         if (anim.scale !== 1) ctx.scale(anim.scale, anim.scale);
 
-        ctx.font = `${c.italic ? 'italic ' : ''}${c.fontWeight || 800} ${fontPx}px ${c.fontFamily || 'Montserrat, sans-serif'}`;
+        const fontFamily = c.fontFamily || "'Inter', 'Noto Sans Telugu', sans-serif";
+        ctx.font = `${c.italic ? 'italic ' : ''}${c.fontWeight || 800} ${fontPx}px ${fontFamily}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
