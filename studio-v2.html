@@ -3484,17 +3484,23 @@
           return;
         }
 
-        const oldTimedWords = oldWords.map(word => {
+        const oldTimedWords = [];
+        const oldWordIndexes = [];
+        oldWords.forEach((word, sourceIndex) => {
           const measuredOrReviewed = ['asr_word', 'manual'].includes(String(word.timing_source || '').toLowerCase());
-          return {
+          if (!hasTime(word) || !measuredOrReviewed) return;
+          oldWordIndexes.push(sourceIndex);
+          oldTimedWords.push({
             text: word.referenceText || word.text || word.word || '',
-            start: hasTime(word) && measuredOrReviewed ? readSeconds(word, 'start') : NaN,
-            end: hasTime(word) && measuredOrReviewed ? readSeconds(word, 'end') : NaN,
-            timing_source: word.timing_source || 'estimated'
-          };
+            start: readSeconds(word, 'start'),
+            end: readSeconds(word, 'end'),
+            timing_source: word.timing_source
+          });
         });
         const alignment = window.GanaCaptionAccuracy?.alignScriptToTimedWords?.(tokens.join(' '), oldTimedWords);
-        const matches = new Map((alignment?.matches || []).map(match => [match.scriptIndex, match.wordIndex]));
+        const matches = new Map((alignment?.matches || []).map(match => [
+          match.scriptIndex, oldWordIndexes[match.wordIndex]
+        ]));
 
         // With an unchanged token count, treat same-position spelling edits as
         // edits to the existing word. Preserve its timing source; never invent one.
