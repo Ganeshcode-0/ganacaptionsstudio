@@ -98,3 +98,14 @@ test('null and empty timing fields remain absent instead of becoming zero', () =
   assert.equal(empty.startMs, null);
   assert.equal(empty.endMs, null);
 });
+
+
+test('supports transliteration-aware matching through a caller-supplied normalizer', () => {
+  const transliterate = value => ({ 'నమస్కారం': 'namaskaram', 'namaskaram': 'namaskaram' }[value] || value);
+  const result = engine.alignScriptToTimedWords('namaskaram', [
+    { text: 'నమస్కారం', startMs: 100, endMs: 650, timing_source: 'asr_word' }
+  ], { tokenNormalizer: transliterate });
+  assert.equal(result.matchedCount, 1);
+  assert.equal(result.alignedWords[0].text, 'namaskaram');
+  assert.equal(result.alignedWords[0].startMs, 100);
+});
