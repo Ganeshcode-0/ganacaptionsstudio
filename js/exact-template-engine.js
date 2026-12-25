@@ -684,8 +684,9 @@ const TEMPLATES = [
     const frameHeight = safeNum(options && options.frameHeight, 390, 120, 8192);
     const currentTime = safeNum(options && options.currentTime, Number(caption.start || 0), 0, 86400);
     const frameTimeMs = Math.round(currentTime * 1000);
+    const declarativeSpec = root.GanaRenderSpec?.getTemplateSpec?.(result.template.id);
     const frameState = root.GanaRenderSpec?.evaluateTemplateFrame?.(
-      caption, result.template.schema || {}, frameTimeMs
+      caption, declarativeSpec || result.template.schema || {}, frameTimeMs
     ) || null;
     const elapsed = Math.max(0, currentTime - Number(caption.start || 0));
     const x = safeNum(caption.x, 50, 0, 100);
@@ -727,8 +728,9 @@ const TEMPLATES = [
     const fitScale = opticalFitScale(caption, result, width, height);
     const transformScale = height / 390 * scale * fitScale;
     const elapsed = Math.max(0, Number(time || 0) - Number(caption.start || 0));
+    const declarativeSpec = root.GanaRenderSpec?.getTemplateSpec?.(result.template.id);
     const frameState = root.GanaRenderSpec?.evaluateTemplateFrame?.(
-      caption, result.template.schema || {}, Math.round(Number(time || 0) * 1000)
+      caption, declarativeSpec || result.template.schema || {}, Math.round(Number(time || 0) * 1000)
     ) || null;
     const wordFrameAttrs = frameState
       ? ' data-current-time-ms="' + frameState.timeMs + '" data-active-word-index="' + frameState.activeWordIndex + '" data-word-progress="' + frameState.wordProgress + '" data-mask-layer="' + frameState.maskLayer + '"'
