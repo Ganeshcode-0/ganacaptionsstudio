@@ -16,6 +16,9 @@ class TranscriptionService {
       'auto': 'Smart Automatic Speech Engine',
       'indic_whisperx': 'IndicConformer + WhisperX Alignment Engine',
       'cartesia': 'Ink-Whisper Speech Engine',
+      'chariot': 'Indic Speech Engine',
+      'gnani': 'Indic Language Speech Engine',
+      'gemini35': 'Global Speech Engine',
       'sarvam': 'Indic Speech Engine',
       'deepgram': 'Global Speech Engine',
       'gemini': 'Multilingual Speech Engine',
@@ -43,7 +46,10 @@ class TranscriptionService {
           cartesiaConfigured: data.cartesiaConfigured ?? Boolean(p.cartesia?.configured),
           sarvamConfigured: data.sarvamConfigured ?? Boolean(p.sarvam?.configured),
           groqConfigured: data.groqConfigured ?? Boolean(p.groq?.configured),
-          elevenlabsConfigured: data.elevenlabsConfigured ?? Boolean(p.elevenlabs?.configured)
+          elevenlabsConfigured: data.elevenlabsConfigured ?? Boolean(p.elevenlabs?.configured),
+          chariotConfigured: Boolean(p.chariot?.configured),
+          gnaniConfigured: Boolean(p.gnani?.configured),
+          gemini35Configured: Boolean(p.gemini35?.configured)
         };
       }
     } catch (e) {
@@ -57,7 +63,10 @@ class TranscriptionService {
       cartesiaConfigured: false,
       sarvamConfigured: false,
       groqConfigured: false,
-      elevenlabsConfigured: false
+      elevenlabsConfigured: false,
+      chariotConfigured: false,
+      gnaniConfigured: false,
+      gemini35Configured: false
     };
   }
 
@@ -121,6 +130,8 @@ class TranscriptionService {
     } else if (resolvedProvider === 'elevenlabs') {
       if (Array.isArray(result.data?.segments)) return this.normalizeGemini(result.data, language);
       return this.normalizeElevenLabs(result.data, language);
+    } else if (['chariot', 'gnani', 'gemini35'].includes(resolvedProvider)) {
+      return this.normalizeGemini(result.data, language);
     }
 
     if (Array.isArray(result.data?.segments)) {
@@ -191,7 +202,8 @@ class TranscriptionService {
             textTenglish: wTeng,
             textEnglish: wEng,
             start: Number(Number(w.start !== undefined ? w.start : segStart).toFixed(2)),
-            end: Number(Number(w.end !== undefined ? w.end : segEnd).toFixed(2))
+            end: Number(Number(w.end !== undefined ? w.end : segEnd).toFixed(2)),
+            timingSource: w.timing_source || w.timingSource || seg.timing_source || 'unknown'
           };
         }),
         x: 50,
