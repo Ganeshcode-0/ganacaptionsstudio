@@ -99,6 +99,24 @@ test('untimed caption cues are not placed on the visual timeline', () => {
   assert.match(html, /No cue timing/);
 });
 
+test('partial provider word timestamps are preserved while only missing words remain untimed', () => {
+  assert.match(html, /const hasAnyMeasuredWordInterval = words\.some\(hasWordInterval\)/);
+  assert.match(html, /timing_source: 'unmatched'/);
+  assert.match(html, /if \(!hasAnyMeasuredWordInterval\)/);
+  assert.match(html, /const hasSegmentInterval = segment\.start != null/);
+  assert.match(html, /Number\.isInteger\(ms\)\) return ms \/ 1000/);
+  assert.match(html, /start: hasWordInterval\(word\) \? Number\(word\.start\.toFixed\(3\)\) : null/);
+});
+
+test('subtitle and NLE exports omit cues with no valid interval', () => {
+  assert.match(html, /function getExportableTimedCaptions\(project\)/);
+  assert.match(html, /const \{ timed: timedCaptions, skipped \} = getExportableTimedCaptions\(p\)/);
+  assert.match(html, /const srt = timedCaptions\.map/);
+  assert.match(html, /const items = timedCaptions\.map/);
+  assert.match(html, /const lines = timedCaptions\.map/);
+  assert.match(html, /const dialogues = timedCaptions\.map/);
+});
+
 test('unmatched script words are visible without fabricated per-word intervals', () => {
   assert.match(html, /No timing/);
   assert.match(html, /timing_source: 'unmatched'/);
