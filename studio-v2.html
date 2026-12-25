@@ -3750,12 +3750,17 @@
         captureCanvas.height = h;
         const captureCtx = captureCanvas.getContext('2d');
         let useOffscreenCanvas = canAttemptWebCodecs;
-        let canvas = useOffscreenCanvas ? new OffscreenCanvas(w, h) : captureCanvas;
-        if (canvas !== captureCanvas) {
-          canvas.width = w;
-          canvas.height = h;
+        let canvas = captureCanvas;
+        if (useOffscreenCanvas) {
+          try {
+            canvas = new OffscreenCanvas(w, h);
+          } catch (offscreenError) {
+            useOffscreenCanvas = false;
+            console.warn('[Gana] OffscreenCanvas unavailable for this export; using the regular canvas.', offscreenError);
+          }
         }
-        let ctx = canvas.getContext('2d');
+        let ctx = null;
+        try { ctx = canvas.getContext('2d'); } catch (_) { ctx = null; }
         if (!ctx && canvas !== captureCanvas) {
           // Keep export available on browsers exposing OffscreenCanvas without
           // a usable 2D context; this falls through to MediaRecorder.
