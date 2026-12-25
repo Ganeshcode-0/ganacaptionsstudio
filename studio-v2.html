@@ -2113,8 +2113,12 @@
         const proj = getActiveProject();
         if (!proj) return;
         const captions = proj.captions;
-        const maxCueEnd = captions.length ? Math.max(...captions.map(c => c.end)) : 0;
-        state.duration = Math.max(proj.durationSec || 10, maxCueEnd + 0.5);
+        const hasTimelineTiming = cue => window.GanaRenderSpec?.hasCueTiming?.(cue) ??
+          (cue?.start != null && cue?.end != null && Number.isFinite(Number(cue.start)) &&
+            Number.isFinite(Number(cue.end)) && Number(cue.end) > Number(cue.start));
+        const timedCaptions = captions.filter(hasTimelineTiming);
+        const maxCueEnd = timedCaptions.length ? Math.max(...timedCaptions.map(c => Number(c.end))) : 0;
+        state.duration = Math.max(Number(proj.durationSec) || 10, maxCueEnd + 0.5);
         const totalW = Math.max(600, Math.ceil(state.duration * state.pxPerSec) + 120);
         document.getElementById('timelineCanvas').style.width = totalW + 'px';
         renderFilmstrip(proj.filmstrip || [], proj.waveform || []);
@@ -2136,6 +2140,7 @@
         trackFront.innerHTML = '';
 
         captions.forEach(c => {
+          if (!hasTimelineTiming(c)) return;
           const left = Math.round(c.start * state.pxPerSec);
           const width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec));
           const el = document.createElement('div');
@@ -2201,7 +2206,7 @@
           extraTracks.forEach(track => {
             const lane = extraWrap.querySelector(`[data-extra-track="${CSS.escape(track.id)}"]`);
             if (!lane) return;
-            captions.filter(c => c.trackId === track.id).forEach(c => {
+            captions.filter(c => c.trackId === track.id && hasTimelineTiming(c)).forEach(c => {
               const clip = document.createElement('div');
               clip.className = 'tl-clip' + (c.id === state.selectedId ? ' selected' : '');
               clip.style.left = Math.round(c.start * state.pxPerSec) + 'px';
@@ -2403,7 +2408,9 @@
             '" data-cue-row="' + escapeHtml(caption.id) + '">' +
             '<div class="flex items-center justify-between gap-2 mb-1.5"><div class="flex items-center gap-2">' +
             '<span class="px-2 py-0.5 rounded-md bg-white/5 text-[10px] font-mono text-slate-400">' +
-            fmtShortTime(caption.start) + '–' + fmtShortTime(caption.end) + '</span>' +
+            (window.GanaRenderSpec?.hasCueTiming?.(caption)
+              ? fmtShortTime(caption.start) + '–' + fmtShortTime(caption.end)
+              : 'No cue timing') + '</span>' +
             (idx < list.length - 1 ? '<button type="button" data-merge-next="' + escapeHtml(caption.id) + '" class="text-[10px] font-medium text-slate-400 hover:text-[#FF9F1C] transition-colors">⊞ Merge next</button>' : '') +
             '</div><button type="button" data-insert-after="' + escapeHtml(caption.id) + '" title="Insert caption below" class="w-6 h-6 rounded-md hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold">+</button></div>' +
             '<input type="text" data-edit-cue="' + escapeHtml(caption.id) + '" value="' + escapeHtml(caption.text) + '" class="w-full bg-transparent text-sm font-medium text-white outline-none focus:bg-[#07090F] focus:px-2 focus:py-1 rounded-lg transition-all" />' +
@@ -2925,8 +2932,12 @@
         state.selectedId = id;
         const c = getSelectedCaption();
         if (c && jumpPlayhead) {
-          state.currentTime = +(c.start + Math.min(0.18, (c.end - c.start) / 2)).toFixed(2);
-          syncVideoTime();
+          if (window.GanaRenderSpec?.hasCueTiming?.(c)) {
+            state.currentTime = +(c.start + Math.min(0.18, (c.end - c.start) / 2)).toFixed(3);
+            syncVideoTime();
+          } else {
+            showToast('This script word has no audio timing yet. Assign its start and end milliseconds in the word inspector.');
+          }
         }
         renderStageCaptions(true);
         renderTimeline();
