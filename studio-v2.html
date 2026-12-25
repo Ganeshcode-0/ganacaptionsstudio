@@ -3275,6 +3275,77 @@
         return { alpha, dx, dy, scale, rot, blur, wipeRatio };
       }
 
+      function buildTimedWordLayout(ctx, caption, maxWidth) {
+        const words = Array.isArray(caption?.words) ? caption.words : [];
+        if (!words.length) return null;
+        const spaceWidth = ctx.measureText(' ').width;
+        const lines = [];
+        let line = [];
+        let lineWidth = 0;
+        words.forEach((word, index) => {
+          const rawText = String(word.text || word.word || '');
+          const text = caption.uppercase ? rawText.toUpperCase() : rawText;
+          const wordWidth = ctx.measureText(text).width;
+          const nextWidth = lineWidth + (line.length ? spaceWidth : 0) + wordWidth;
+          if (line.length && nextWidth > maxWidth) {
+            lines.push({ words: line, width: lineWidth });
+            line = [];
+            lineWidth = 0;
+          }
+          const x = lineWidth + (line.length ? spaceWidth : 0);
+          line.push({ index, word, text, width: wordWidth, x });
+          lineWidth = x + wordWidth;
+        });
+        if (line.length) lines.push({ words: line, width: lineWidth });
+        return lines;
+      }
+
+      function drawTimedWordOverlays(ctx, caption, layout, activeIndex, activeScale, frameWidth, lineHeight) {
+        if (!layout || !Array.isArray(caption.words)) return;
+        const activeBackground = caption.activeWordBackground || caption.highlightBackground || '#F97316';
+        const activeColor = caption.activeWordTextColor || '#090A0E';
+        const spaceWidth = ctx.measureText(' ').width;
+        layout.forEach((line, lineIndex) => {
+          const lineY = -((layout.length - 1) * lineHeight) / 2 + lineIndex * lineHeight;
+          const lineLeft = -line.width / 2;
+          line.words.forEach(item => {
+            const centerX = lineLeft + item.x + item.width / 2;
+            if (item.word?.isKeyword && item.index !== activeIndex) {
+              ctx.save();
+              ctx.fillStyle = caption.highlightColor || '#FF9F1C';
+              ctx.shadowColor = caption.glowColor || 'rgba(249,115,22,.48)';
+              ctx.shadowBlur = Math.max(0, Number(caption.glowIntensity) || 8);
+              ctx.fillText(item.text, centerX, lineY);
+              ctx.restore();
+            }
+            if (item.index !== activeIndex) return;
+            const scale = Math.max(0.82, Math.min(1.12, Number(activeScale) || 1));
+            ctx.save();
+            ctx.translate(centerX, lineY);
+            ctx.scale(scale, scale);
+            if (caption.highlightStyle !== 'text') {
+              const padX = Math.max(3, frameWidth * 0.008);
+              const padY = Math.max(2, lineHeight * 0.06);
+              const pillW = item.width + padX * 2;
+              const pillH = lineHeight * 0.84 + padY;
+              const radius = Math.min(pillH / 2, 8 * (frameWidth / 1080));
+              ctx.fillStyle = activeBackground;
+              ctx.shadowColor = 'rgba(0,0,0,.28)';
+              ctx.shadowBlur = 8 * (frameWidth / 1080);
+              ctx.beginPath();
+              if (ctx.roundRect) ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, radius);
+              else ctx.rect(-pillW / 2, -pillH / 2, pillW, pillH);
+              ctx.fill();
+            }
+            ctx.shadowColor = 'transparent';
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = caption.highlightStyle === 'text' ? (caption.highlightColor || '#F97316') : activeColor;
+            ctx.fillText(item.text, 0, 0);
+            ctx.restore();
+          });
+        });
+      }
+
       function renderCaptionCueToCanvas(ctx, c, t, w, h) {
         const refScale = h / 390;
         const fontPx = Math.round((c.fontSize || 32) * refScale);
@@ -3296,10 +3367,16 @@
         ctx.textBaseline = 'middle';
 
         const txt = c.uppercase ? (c.text || '').toUpperCase() : (c.text || '');
-        const lines = wrapCanvasLines(ctx, txt, w * 0.88);
+        const timedWordLayout = buildTimedWordLayout(ctx, c, w * 0.88);
+        const lines = timedWordLayout
+          ? timedWordLayout.map(line => line.words.map(item => item.text).join(' '))
+          : wrapCanvasLines(ctx, txt, w * 0.88);
         const lineH = fontPx * 1.08;
         const maxLineW = lines.reduce((m, ln) => Math.max(m, ctx.measureText(ln).width), 0);
         const totalH = lines.length * lineH;
+        const frameState = window.GanaRenderSpec?.evaluateTemplateFrame?.(
+          c, { animation: { target: 'word', type: 'spring_pop_highlight', entryMs: 120, exitMs: 90 } }, Math.round(t * 1000)
+        ) || null;
 
         if (anim.wipeRatio < 0.999) {
           ctx.beginPath();
@@ -3357,6 +3434,12 @@
           ctx.fillStyle = c.color || '#FFFFFF';
         }
         lines.forEach((ln, idx) => ctx.fillText(ln, 0, startY + idx * lineH));
+        if (timedWordLayout && frameState && frameState.activeWordIndex >= 0) {
+          drawTimedWordOverlays(
+            ctx, c, timedWordLayout, frameState.activeWordIndex,
+            frameState.wordScale, w, lineH
+          );
+        }
         ctx.restore();
       }
       window.__ganaRenderCaptionToCanvas = renderCaptionCueToCanvas;
