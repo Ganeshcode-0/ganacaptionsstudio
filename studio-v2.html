@@ -1959,7 +1959,7 @@
               return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
                 exactLibrary?.getById?.(templateId)?.schema || null;
             })
-          : { active: getCaptions().filter(c => currentTimeMs >= Math.round(c.start * 1000) && currentTimeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })), behind: [], front: [] };
+          : { active: getCaptions().filter(c => currentTimeMs >= Math.round(c.start * 1000) && currentTimeMs < Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })), behind: [], front: [] };
 
         const wantsBehind = Boolean(state.maskOn && video?.src && plan.behind.length);
         const maskReady = wantsBehind && Boolean(window.personMaskEngine?.isReady?.(video));
@@ -3399,7 +3399,7 @@
         const maxLineW = lines.reduce((m, ln) => Math.max(m, ctx.measureText(ln).width), 0);
         const totalH = lines.length * lineH;
         const speakerLabel = window.GanaRenderSpec?.getSpeakerLabel?.(c);
-        const labelHeight = speakerLabel ? Math.max(12, fontPx * 0.62) : 0;
+        const labelHeight = speakerLabel ? Math.max(14, fontPx * 0.9) : 0;
         const frameState = window.GanaRenderSpec?.evaluateTemplateFrame?.(
           c, templateSpec, Math.round(t * 1000)
         ) || null;
@@ -3433,6 +3433,23 @@
         }
 
         const startY = -((lines.length - 1) * lineH) / 2;
+        const drawBaseLines = (method) => {
+          const skipActive = timedWordLayout && frameState?.activeWordIndex >= 0 &&
+            frameState.wordOpacity < 0.999;
+          if (!skipActive) {
+            lines.forEach((line, index) => ctx[method](line, 0, startY + index * lineH));
+            return;
+          }
+          timedWordLayout.forEach((line, lineIndex) => {
+            const lineLeft = -line.width / 2;
+            const lineY = startY + lineIndex * lineH;
+            line.words.forEach(item => {
+              if (item.index === frameState.activeWordIndex) return;
+              const centerX = lineLeft + item.x + item.width / 2;
+              ctx[method](item.text, centerX, lineY);
+            });
+          });
+        };
 
         if (speakerLabel) {
           ctx.save();
@@ -3462,7 +3479,7 @@
           ctx.shadowOffsetX = 0;
           ctx.shadowOffsetY = 0;
           ctx.fillStyle = c.color || '#FFFFFF';
-          lines.forEach((ln, idx) => ctx.fillText(ln, 0, startY + idx * lineH));
+          drawBaseLines('fillText');
           ctx.restore();
         }
 
@@ -3476,7 +3493,7 @@
           ctx.lineWidth = c.strokeWidth * 2 * refScale;
           ctx.strokeStyle = c.strokeColor || '#07090F';
           ctx.lineJoin = 'round';
-          lines.forEach((ln, idx) => ctx.strokeText(ln, 0, startY + idx * lineH));
+          drawBaseLines('strokeText');
         }
 
         if (c.gradient) {
@@ -3487,7 +3504,7 @@
         } else {
           ctx.fillStyle = c.color || '#FFFFFF';
         }
-        lines.forEach((ln, idx) => ctx.fillText(ln, 0, startY + idx * lineH));
+        drawBaseLines('fillText');
         if (timedWordLayout && frameState && frameState.activeWordIndex >= 0) {
           drawTimedWordOverlays(
             ctx, c, timedWordLayout, frameState.activeWordIndex,
@@ -4023,7 +4040,7 @@
             return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
               window.GanaExactTemplateLibrary?.getById?.(templateId)?.schema || null;
           }) || {
-            active: proj.captions.filter(c => timeMs >= Math.round(c.start * 1000) && timeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })),
+            active: proj.captions.filter(c => timeMs >= Math.round(c.start * 1000) && timeMs < Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })),
             behind: [],
             front: []
           };
