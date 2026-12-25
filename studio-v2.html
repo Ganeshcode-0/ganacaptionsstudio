@@ -3155,6 +3155,7 @@
         const right = JSON.parse(JSON.stringify(c));
         right.id = 'c_' + Date.now();
         if (Array.isArray(c.words) && c.words.length) {
+          c.words.forEach(word => window.GanaRenderSpec?.syncWordTiming?.(word));
           const allWordsTimed = c.words.every(word => window.GanaRenderSpec?.hasWordTiming?.(word));
           if (!allWordsTimed) {
             showToast('Assign timings to every word before splitting this caption.');
@@ -4588,10 +4589,14 @@
             });
             const heroWordIndex = scores.length ? scores.indexOf(Math.max(...scores)) : -1;
             const displayText = displayWords.map(word => word.displayWord).join(' ');
+            const cueStart = timedGroup ? Number(part[0].start.toFixed(3)) : null;
+            const cueEnd = timedGroup ? Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)) : null;
             output.push({
               id: 'auto_' + Date.now() + '_' + segmentIndex + '_' + groupIndex,
-              start: timedGroup ? Number(part[0].start.toFixed(3)) : null,
-              end: timedGroup ? Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)) : null,
+              start: cueStart,
+              end: cueEnd,
+              startMs: timedGroup ? Math.round(cueStart * 1000) : null,
+              endMs: timedGroup ? Math.round(cueEnd * 1000) : null,
               text: displayText,
               _origText: originalText,
               heroWordIndex,
