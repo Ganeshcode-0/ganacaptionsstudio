@@ -143,7 +143,7 @@ test('Studio V2 uses the exact renderer for preview, selection and final video e
   const studioHtml = fs.readFileSync(path.join(repoRoot, 'studio-v2.html'), 'utf8');
   assert.match(studioHtml, /src="js\/exact-template-engine\.js"/);
   assert.match(studioHtml, /exactLibrary\.getAll\(\)/);
-  assert.match(studioHtml, /exactLibrary\.createSceneElement\(c/);
+  assert.match(studioHtml, /exactLibrary\.createSceneElement\(renderCue/);
   assert.match(studioHtml, /await exactLibrary\.drawToCanvas\(/);
   assert.match(studioHtml, /No inaccurate fallback video was saved/);
 });
