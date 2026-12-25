@@ -6,7 +6,7 @@
   'use strict';
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-  const finite = value => Number.isFinite(Number(value));
+  const finite = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
 
   function secondsToMs(seconds) {
     return finite(seconds) ? Math.round(Number(seconds) * 1000) : 0;
@@ -34,15 +34,26 @@
     return { startMs, endMs };
   }
 
+  function hasWordTiming(word) {
+    const source = word || {};
+    const hasStart = Number.isInteger(source.startMs) || finite(source.start);
+    const hasEnd = Number.isInteger(source.endMs) || finite(source.end);
+    if (!hasStart || !hasEnd) return false;
+    const startMs = Number.isInteger(source.startMs) ? source.startMs : secondsToMs(source.start);
+    const endMs = Number.isInteger(source.endMs) ? source.endMs : secondsToMs(source.end);
+    return endMs > startMs;
+  }
+
   function getWordTimingMs(word) {
     const source = word || {};
+    if (!hasWordTiming(source)) return { startMs: NaN, endMs: NaN };
     const startMs = Number.isInteger(source.startMs) ? source.startMs : secondsToMs(source.start);
     const endMs = Number.isInteger(source.endMs) ? source.endMs : secondsToMs(source.end);
     return { startMs, endMs: Math.max(startMs, endMs) };
   }
 
   function syncWordTiming(word) {
-    if (!word || typeof word !== 'object') return null;
+    if (!word || typeof word !== 'object' || !hasWordTiming(word)) return null;
     const startMs = Number.isInteger(word.startMs) ? word.startMs : secondsToMs(word.start);
     const endMs = Number.isInteger(word.endMs) ? word.endMs : secondsToMs(word.end);
     const safeEndMs = Math.max(startMs, endMs);
@@ -68,7 +79,7 @@
 
     words.forEach((word, index) => {
       const timing = getWordTimingMs(word);
-      if (timing.endMs <= timing.startMs) return;
+      if (!Number.isFinite(timing.startMs) || !Number.isFinite(timing.endMs) || timing.endMs <= timing.startMs) return;
       if (!isInClosedInterval(t, timing.startMs, timing.endMs)) return;
       active.push({ index, word, startMs: timing.startMs, endMs: timing.endMs });
       // At touching boundaries, choose the later spoken word to prevent a
@@ -166,6 +177,7 @@
     toMs,
     getCueTimingMs,
     syncCueTiming,
+    hasWordTiming,
     getWordTimingMs,
     syncWordTiming,
     isInClosedInterval,
