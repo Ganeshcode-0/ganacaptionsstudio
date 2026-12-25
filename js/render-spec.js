@@ -47,6 +47,18 @@
     return { startMs, endMs };
   }
 
+  function setCueTimingMs(cue, startMs, endMs) {
+    if (!cue || typeof cue !== 'object' || !Number.isFinite(Number(startMs)) || !Number.isFinite(Number(endMs))) return null;
+    const start = Math.max(0, Math.round(Number(startMs)));
+    const end = Math.round(Number(endMs));
+    if (end <= start) return null;
+    cue.startMs = start;
+    cue.endMs = end;
+    cue.start = start / 1000;
+    cue.end = end / 1000;
+    return { startMs: start, endMs: end };
+  }
+
   function hasWordTiming(word) {
     const source = word || {};
     const hasStart = Number.isInteger(source.startMs) || finite(source.start);
@@ -235,6 +247,7 @@
     hasCueTiming,
     getCueTimingMs,
     syncCueTiming,
+    setCueTimingMs,
     hasWordTiming,
     getWordTimingMs,
     syncWordTiming,
