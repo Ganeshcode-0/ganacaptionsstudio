@@ -370,6 +370,23 @@ test('CartesiaProvider sends ink-whisper multipart STT with word timestamps, nor
   }
 });
 
+test('Cartesia does not fabricate per-word timings when the upstream response omits words', async () => {
+  const { CartesiaProvider } = require('../../backend/src/providers/cartesia/cartesia-provider');
+  const provider = new CartesiaProvider({
+    apiKey: 'cartesia-test',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ text: 'ನಮಸ್ಕಾರ', language: 'kn', duration: 2.4 })
+    }),
+    maxRetries: 0
+  });
+  const result = await provider.transcribe(Buffer.from('mock-audio'), { language: 'kn', durationSec: 2.4 });
+  assert.equal(result.timing_source, 'none');
+  assert.equal(result.segments[0].timing_source, 'none');
+  assert.deepEqual(result.segments[0].words, []);
+});
+
 test('IndicWhisperXProvider connects cleanly to sidecar, aligns word timestamps + IndicXlit Romanization, and leads Indic priority when configured', async () => {
   let seenAuth = '';
   const { server, baseUrl } = await startMockServer((req, res) => {
