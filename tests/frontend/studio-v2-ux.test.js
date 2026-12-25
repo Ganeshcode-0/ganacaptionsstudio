@@ -53,9 +53,10 @@ test('Language and cue density are inside Caption tools, not the editor header',
 test('Auto Captions preserves real word timestamps and groups one to four words per cue', () => {
   assert.ok(studio.includes('function groupTranscriptSegments(segments, wordsPerCue, scriptMode)'));
   assert.ok(studio.includes('const cap = Math.max(1, Math.min(4, Number(wordsPerCue) || 3))'));
-  assert.ok(studio.includes('start: Number(part[0].start.toFixed(3))'));
-  assert.ok(studio.includes('part[part.length - 1].end'));
-  assert.ok(studio.includes("timing_source === 'asr_word'"));
+  assert.ok(studio.includes('startMs, endMs'));
+  assert.ok(studio.includes('const pauseMs = words[next].startMs - words[next - 1].endMs'));
+  assert.ok(studio.includes("timingSource: measured ? 'asr_word' : 'segment_only'"));
+  assert.ok(studio.includes("timing_source: 'unmatched'"));
 });
 
 test('Template reflow preserves selected Tenglish script while retaining original word timestamps', () => {
@@ -230,4 +231,22 @@ test('Admin page removes the hard-coded owner email and server protects all admi
   assert.ok(backendApp.includes('requireVerifiedOwnerOnly(req);'));
   assert.ok(authz.includes('function requireOwnerAdmin(req)'));
   assert.ok(authz.includes('isVerifiedOwnerAdmin(user)'));
+});
+
+
+test('Word corrections do not fabricate replacement word boundaries', () => {
+  const start = studio.indexOf('function syncCueWordsPreserveTiming(cue, newText)');
+  const end = studio.indexOf('// ==================== EXPORT QUALITY INSPECTOR', start);
+  const helper = studio.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(helper, /startMs: null, endMs: null, start: null, end: null/);
+  assert.match(helper, /timing_source: 'unmatched'/);
+  assert.doesNotMatch(helper, /total \* \(i \+ 1\) \/ tokens\.length/);
+});
+
+test('Studio V2 loads the timing engine and word inspector through a narrow editor bridge', () => {
+  assert.ok(studio.includes('js/caption-accuracy-engine.js'));
+  assert.ok(studio.includes('js/caption-accuracy-ui.js'));
+  assert.ok(studio.includes('window.GanaCaptionStudioBridge = Object.freeze'));
+  assert.ok(studio.includes('function alignExistingScript(rawScript)') === false, 'alignment UI is isolated in its own module');
 });
