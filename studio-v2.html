@@ -19,6 +19,7 @@
   <script src="js/exact-template-engine.js"></script>
   <script src="js/caption-accuracy.js"></script>
   <script src="js/masking.js"></script>
+  <script src="js/webcodecs-export.js"></script>
   <script src="js/pro-templates.js"></script>
   <script src="js/creator-assets.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -3722,8 +3723,11 @@
           showToast('Attach a video file first (or select Captions Only)');
           return;
         }
-        if (typeof MediaRecorder === 'undefined') {
-          showToast('Browser does not support MediaRecorder; use .SRT export');
+        const canAttemptWebCodecs = Boolean(
+          window.GanaWebCodecsExport?.supportsWebCodecs?.(window)
+        );
+        if (typeof MediaRecorder === 'undefined' && !canAttemptWebCodecs) {
+          showToast('This browser has no supported video encoder. Use .SRT export instead.');
           return;
         }
         stopPlayback();
@@ -3738,12 +3742,25 @@
         const qScale = qualityPreset.longEdge / Math.max(baseW, baseH);
         const w = Math.max(2, Math.round((baseW * qScale) / 2) * 2);
         const h = Math.max(2, Math.round((baseH * qScale) / 2) * 2);
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
+        // The same renderer targets OffscreenCanvas for WebCodecs. A regular
+        // HTML canvas mirrors each completed frame only when MediaRecorder is
+        // needed as the browser-compatibility fallback.
+        const captureCanvas = document.createElement('canvas');
+        captureCanvas.width = w;
+        captureCanvas.height = h;
+        const captureCtx = captureCanvas.getContext('2d');
+        const useOffscreenCanvas = canAttemptWebCodecs;
+        const canvas = useOffscreenCanvas ? new OffscreenCanvas(w, h) : captureCanvas;
+        if (canvas !== captureCanvas) {
+          canvas.width = w;
+          canvas.height = h;
+        }
         const ctx = canvas.getContext('2d');
-
-        const stream = canvas.captureStream(30);
+        if (!ctx || !captureCtx) {
+          progressWrap.classList.add('hidden');
+          showToast('The browser could not create an export canvas.');
+          return;
+        }
         let exportAudioTrack = null;
         let exportAudioWarning = null;
         if (vid.src) {
@@ -3792,19 +3809,94 @@
             return;
           }
         }
-        const recorder = new MediaRecorder(stream, {
-          mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm',
-          videoBitsPerSecond: qualityPreset.bitrate
-        });
-        activeExportRecorder = recorder;
+        let webCodecsSession = null;
+        let exportMimeType = 'video/webm';
+        let exportFileExtension = 'webm';
+        let renderError = null;
+        let recorder = null;
+        const chunks = [];
         activeExportCancelRequested = false;
+
+        if (useOffscreenCanvas && window.GanaWebCodecsExport?.createSession) {
+          try {
+            const candidate = await window.GanaWebCodecsExport.createSession({
+              canvas,
+              width: w,
+              height: h,
+              fps: 30,
+              bitrate: qualityPreset.bitrate,
+              audioTrack: exportAudioTrack
+            });
+            if (candidate?.supported) {
+              webCodecsSession = candidate;
+              exportMimeType = candidate.mimeType || 'video/mp4';
+              exportFileExtension = candidate.fileExtension || 'mp4';
+              await webCodecsSession.start();
+              showToast('Browser hardware-accelerated export is ready.');
+            } else if (candidate?.reason) {
+              console.info('[Gana] WebCodecs unavailable; using MediaRecorder fallback:', candidate.reason);
+            }
+          } catch (webCodecsError) {
+            console.warn('[Gana] WebCodecs setup failed; checking MediaRecorder fallback:', webCodecsError);
+            try { await webCodecsSession?.cancel?.(); } catch (_) {}
+            webCodecsSession = null;
+          }
+        }
+
+        if (!webCodecsSession) {
+          if (typeof MediaRecorder === 'undefined') {
+            try { exportAudioTrack?.stop?.(); } catch (_) {}
+            progressWrap.classList.add('hidden');
+            showToast('WebCodecs could not start and MediaRecorder is unavailable in this browser.');
+            return;
+          }
+          const stream = captureCanvas.captureStream(30);
+          if (exportAudioTrack) stream.addTrack(exportAudioTrack);
+          const requestedMime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+            ? 'video/webm;codecs=vp9'
+            : 'video/webm';
+          recorder = new MediaRecorder(stream, {
+            mimeType: requestedMime,
+            videoBitsPerSecond: qualityPreset.bitrate
+          });
+          exportMimeType = recorder.mimeType || requestedMime;
+          exportFileExtension = exportMimeType.includes('mp4') ? 'mp4' : 'webm';
+        } else {
+          // Adapt the asynchronous muxer to the stop/onstop lifecycle already
+          // used by the editor's cancel, completion and error handling.
+          let adapterState = 'recording';
+          recorder = {
+            get state() { return adapterState; },
+            stream: { getTracks: () => [] },
+            onstop: null,
+            ondataavailable: null,
+            stop() {
+              if (adapterState === 'inactive') return;
+              adapterState = 'finalizing';
+              const shouldCancel = activeExportCancelRequested || Boolean(renderError);
+              const task = shouldCancel
+                ? webCodecsSession.cancel().then(() => null)
+                : webCodecsSession.finalize();
+              Promise.resolve(task).then(blob => {
+                if (blob) chunks.push(blob);
+              }).catch(error => {
+                renderError = renderError || error;
+              }).finally(() => {
+                adapterState = 'inactive';
+                if (typeof recorder.onstop === 'function') recorder.onstop();
+              });
+            }
+          };
+        }
+
+        activeExportRecorder = recorder;
         const exportStartButton = document.getElementById('btnExportVideo');
         if (exportStartButton) exportStartButton.disabled = true;
         const cancelButton = document.getElementById('btnCancelExport');
         if (cancelButton) cancelButton.classList.remove('hidden');
-        const chunks = [];
-        let renderError = null;
-        recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size) chunks.push(e.data);
+        };
 
         const done = new Promise((resolve) => {
           recorder.onstop = () => {
@@ -3817,11 +3909,13 @@
               resolve();
               return;
             }
-            const blob = new Blob(chunks, { type: 'video/webm' });
+            const blob = chunks.length === 1 && chunks[0] instanceof Blob
+              ? chunks[0]
+              : new Blob(chunks, { type: exportMimeType });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `${proj.name}${captionsOnly ? '-captions-only' : '-captioned'}.webm`;
+            a.download = `${proj.name}${captionsOnly ? '-captions-only' : '-captioned'}.${exportFileExtension}`;
             a.click();
             setTimeout(() => URL.revokeObjectURL(url), 1500);
             resolve();
@@ -3850,13 +3944,14 @@
               state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime
             );
           }
-          recorder.start();
+          if (!webCodecsSession) recorder.start();
           await vid.play().catch(() => {});
         } else {
-          recorder.start();
+          if (!webCodecsSession) recorder.start();
         }
 
         const startWall = performance.now();
+        let lastWebCodecsTimestamp = null;
         const scheduleNextExportFrame = () => {
           if (activeExportCancelRequested || recorder.state === 'inactive') return;
           if (vid.src && typeof vid.requestVideoFrameCallback === 'function') {
@@ -3962,6 +4057,26 @@
             return;
           }
 
+          if (webCodecsSession) {
+            try {
+              const timing = window.GanaWebCodecsExport.normalizeFrameTimestamp(
+                t, lastWebCodecsTimestamp, 30
+              );
+              // Awaiting addFrame applies encoder backpressure instead of
+              // queueing unbounded frames in memory.
+              await webCodecsSession.addFrame(timing.timestamp, timing.duration);
+              lastWebCodecsTimestamp = timing.timestamp;
+            } catch (encodingError) {
+              renderError = encodingError;
+              console.error('[Gana] WebCodecs frame encoding failed.', encodingError);
+              recorder.stop();
+              return;
+            }
+          } else if (canvas !== captureCanvas) {
+            captureCtx.clearRect(0, 0, w, h);
+            captureCtx.drawImage(canvas, 0, 0, w, h);
+          }
+
           const finished = vid.src ? (vid.ended || t >= totalDur - 0.04) : (t >= totalDur);
           if (!finished) {
             scheduleNextExportFrame();
@@ -4037,7 +4152,7 @@
         progressWrap.classList.add('hidden');
         if (cancelButton) cancelButton.classList.add('hidden');
         setFlexVisibility('modalExport', false);
-        showToast('Exported captioned video (.WebM)');
+        showToast('Exported captioned video (.' + exportFileExtension.toUpperCase() + ')');
       }
 
       // ==================== SPELL CHECK ====================
