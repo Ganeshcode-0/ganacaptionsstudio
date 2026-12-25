@@ -318,6 +318,9 @@ function createBackendApp(deps = {}) {
           groqConfigured: Boolean(providersStatus.groq?.configured),
           elevenlabsConfigured: Boolean(providersStatus.elevenlabs?.configured),
           deepgramConfigured: Boolean(providersStatus.deepgram?.configured),
+          chariotConfigured: Boolean(providersStatus.chariot?.configured),
+          gnaniConfigured: Boolean(providersStatus.gnani?.configured),
+          gemini35Configured: Boolean(providersStatus.gemini35?.configured),
           storage: {
             mode: effectiveStorageMode,
             localFirst: effectiveStorageMode === 'local-first',
@@ -501,7 +504,7 @@ function createBackendApp(deps = {}) {
             try {
               await entitlementService.refundQuota({ jobId: quotaJobId, metricType: 'ai_minutes' });
             } catch (refundError) {
-              logger?.error?.({ msg: 'Failed to refund transcription quota reservation', requestId, error: refundError.message });
+              logger?.error?.({ msg: 'Failed to refund transcription quota reservation', requestId: req.requestId || null, error: refundError.message });
             }
           }
           throw transcriptionError;
