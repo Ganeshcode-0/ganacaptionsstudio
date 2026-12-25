@@ -2193,8 +2193,8 @@
           };
         });
         caption.text = caption.words.map(item => item.text || item.word).join(' ').trim();
-        caption.start = Math.min(Number(caption.start) || validation.startMs / 1000, caption.words[0]?.start ?? validation.startMs / 1000);
-        caption.end = Math.max(Number(caption.end) || validation.endMs / 1000, caption.words[caption.words.length - 1]?.end ?? validation.endMs / 1000);
+        caption.start = Math.min(...caption.words.map(item => Number(item.start)));
+        caption.end = Math.max(...caption.words.map(item => Number(item.end)));
         caption.timingSource = caption.words.some(item => item.timing_source === 'manual') ? 'manual' :
           (caption.words.every(item => item.timing_source === 'asr_word') ? 'asr_word' : 'estimated');
         project.updated = nowStamp();
