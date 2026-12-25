@@ -3755,12 +3755,19 @@
               const sourceNode = audioContext.createMediaElementSource(vid);
               const destinationNode = audioContext.createMediaStreamDestination();
               const monitorGain = audioContext.createGain();
-              sourceNode.connect(destinationNode);
-              sourceNode.connect(monitorGain);
-              monitorGain.connect(audioContext.destination);
-              vid._ganaStudioExportAudio = { audioContext, sourceNode, destinationNode, monitorGain };
+              // Store the source node immediately: HTMLMediaElement can only
+              // be passed to createMediaElementSource once in its lifetime.
+              vid._ganaStudioExportAudio = {
+                audioContext, sourceNode, destinationNode, monitorGain, connected: false
+              };
             }
             const audioRoute = vid._ganaStudioExportAudio;
+            if (!audioRoute.connected) {
+              audioRoute.sourceNode.connect(audioRoute.destinationNode);
+              audioRoute.sourceNode.connect(audioRoute.monitorGain);
+              audioRoute.monitorGain.connect(audioRoute.audioContext.destination);
+              audioRoute.connected = true;
+            }
             if (audioRoute.audioContext.state === 'suspended') await audioRoute.audioContext.resume();
             audioRoute.monitorGain.gain.setValueAtTime(state.muted ? 0 : 1, audioRoute.audioContext.currentTime);
             const sourceTrack = audioRoute.destinationNode.stream.getAudioTracks()[0];
