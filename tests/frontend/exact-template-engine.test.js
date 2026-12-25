@@ -2,6 +2,8 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const accuracy = require('../../js/caption-accuracy-engine');
+global.GanaCaptionAccuracyEngine = accuracy;
 const templates = require('../../js/exact-template-engine');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -123,4 +125,28 @@ test('Studio V2 uses the exact renderer for preview, selection and final video e
   assert.match(studioHtml, /exactLibrary\.createSceneElement\(c/);
   assert.match(studioHtml, /await exactLibrary\.drawToCanvas\(/);
   assert.match(studioHtml, /No inaccurate fallback video was saved/);
+});
+
+
+test('uses the shared millisecond frame evaluator for exact-template preview and export', () => {
+  const template = templates.getById('sapphire_script_glow');
+  const caption = {
+    id: 'frame-test', startMs: 1000, endMs: 2200,
+    start: 1, end: 2.2, text: 'one two',
+    words: [{ text: 'one', startMs: 1000, endMs: 1400, timing_source: 'asr_word' }]
+  };
+  const frame = templates.getTemplateFrame(caption, template, 1.25, {});
+  assert.equal(frame.active, true);
+  assert.equal(frame.elapsedMs, 250);
+  assert.equal(frame.activeWordIndex, 0);
+  assert.equal(templates.serializeSvg(caption, 0.5, 1080, 1920), null);
+  const svg = templates.serializeSvg(caption, 1.25, 1080, 1920);
+  assert.ok(svg.includes('data-frame-ms="1250"'));
+});
+
+test('exposes shared optical measurement helpers for preview and export', () => {
+  assert.equal(typeof templates.measureTemplateOptics, 'function');
+  assert.equal(typeof templates.getTemplateFrame, 'function');
+  const fallback = templates.measureTemplateOptics({}, templates.getById('sapphire_script_glow'), 220, 390, ['one', 'two', 'three']);
+  assert.equal(fallback.scale, 1);
 });
