@@ -1289,7 +1289,7 @@
       function openProject(projectId) {
         const proj = state.projects.find(p => p.id === projectId);
         if (!proj) return;
-        const templateMigration = window.GanaFiveTemplates?.migrateProject?.(proj);
+        window.GanaFiveTemplates?.migrateProject?.(proj);
         state.activeProjectId = projectId;
         state.view = 'editor';
         state.undoStack = [];
@@ -1383,6 +1383,8 @@
         renderFilmstrip(proj.filmstrip || [], proj.waveform || []);
         resizeFixedStage();
         renderAll();
+        // Persist the legacy-template migration without changing cue/word timing.
+        saveStorage();
       }
 
       // ==================== RENDER HOME LOCAL DRAFTS ====================
