@@ -4431,22 +4431,30 @@
 
           const hasAnyMeasuredWordInterval = words.some(hasWordInterval);
           if (!hasAnyMeasuredWordInterval) {
-            // When a provider returns only segment timestamps, distribute estimates
-            // within the segment, but mark every generated word as estimated.
             const tokens = words.length ? words.map(word => word.word) : String(segment.text || '').trim().split(/\s+/).filter(Boolean);
-            const startTime = segment.start == null || segment.start === '' ? 0 : Number(segment.start);
-            const endTime = segment.end == null || segment.end === '' ? startTime + Math.max(0.4, tokens.length * 0.28) : Number(segment.end);
-            const safeStart = Number.isFinite(startTime) ? startTime : 0;
-            const safeEnd = Math.max(safeStart + 0.12, Number.isFinite(endTime) ? endTime : safeStart + Math.max(0.4, tokens.length * 0.28));
-            const weight = tokens.reduce((sum, token) => sum + Math.max(1, Array.from(token).length), 0) || tokens.length;
-            let cursor = safeStart;
-            words = tokens.map((token, index) => {
-              const wordStart = cursor;
-              const wordEnd = index === tokens.length - 1 ? safeEnd :
-                Math.max(wordStart + 0.025, cursor + (Math.max(1, Array.from(token).length) / Math.max(1, weight)) * (safeEnd - safeStart));
-              cursor = wordEnd;
-              return { word: token, start: wordStart, end: wordEnd, timing_source: 'estimated', isKeyword: false };
-            });
+            const hasSegmentInterval = segment.start != null && segment.start !== '' &&
+              segment.end != null && segment.end !== '' &&
+              Number.isFinite(Number(segment.start)) && Number.isFinite(Number(segment.end)) &&
+              Number(segment.end) > Number(segment.start);
+            if (hasSegmentInterval) {
+              // A segment-level interval can support only explicitly estimated
+              // sub-word boundaries. Do not spread words over the whole video.
+              const safeStart = Number(segment.start);
+              const safeEnd = Number(segment.end);
+              const weight = tokens.reduce((sum, token) => sum + Math.max(1, Array.from(token).length), 0) || tokens.length;
+              let cursor = safeStart;
+              words = tokens.map((token, index) => {
+                const wordStart = cursor;
+                const wordEnd = index === tokens.length - 1 ? safeEnd :
+                  Math.max(wordStart + 0.025, cursor + (Math.max(1, Array.from(token).length) / Math.max(1, weight)) * (safeEnd - safeStart));
+                cursor = wordEnd;
+                return { word: token, start: wordStart, end: wordEnd, timing_source: 'estimated', isKeyword: false };
+              });
+            } else {
+              words = tokens.map(token => ({
+                word: token, start: null, end: null, timing_source: 'unmatched', isKeyword: false
+              }));
+            }
           } else {
             // Preserve every real provider timestamp. Words with missing/invalid
             // intervals remain explicitly untimed instead of stretching the whole
@@ -4575,8 +4583,22 @@
           setAutoCaptionStage(3, 'Checking the returned word timings and transcript structure…');
           const payload = json.data || json;
           const segments = Array.isArray(payload.segments) ? payload.segments : [];
-          const fallbackWords = Array.isArray(payload.words) && payload.words.length
-            ? [{ start: 0, end: Number(proj.durationSec) || state.duration, text: payload.words.map(word => word.word || word.text).join(' '), words: payload.words }]
+          const fallbackWordList = Array.isArray(payload.words) ? payload.words : [];
+          const firstTimedWord = fallbackWordList.find(word =>
+            word?.start != null && word?.end != null && Number.isFinite(Number(word.start)) &&
+            Number.isFinite(Number(word.end)) && Number(word.end) > Number(word.start)
+          );
+          const lastTimedWord = fallbackWordList.slice().reverse().find(word =>
+            word?.start != null && word?.end != null && Number.isFinite(Number(word.start)) &&
+            Number.isFinite(Number(word.end)) && Number(word.end) > Number(word.start)
+          );
+          const fallbackWords = fallbackWordList.length
+            ? [{
+                start: firstTimedWord ? Number(firstTimedWord.start) : null,
+                end: lastTimedWord ? Number(lastTimedWord.end) : null,
+                text: fallbackWordList.map(word => word.word || word.text).join(' '),
+                words: fallbackWordList
+              }]
             : [];
           const cues = groupTranscriptSegments(segments.length ? segments : fallbackWords, wordsPerCue, state.lang);
           if (!cues.length) throw new Error('No speech segments detected.');
