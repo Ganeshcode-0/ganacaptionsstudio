@@ -1696,45 +1696,94 @@
       function generateCaptionsFromScript(rawScript) {
         const proj = getActiveProject();
         if (!proj) return;
-        const clean = rawScript.trim();
-        if (!clean) { showToast('Paste your script first'); return; }
-        pushUndo();
+        const clean = String(rawScript || '').trim();
+        if (!clean) { showToast('Paste your reference script first'); return; }
+        const accuracy = window.GanaCaptionAccuracy;
+        if (!accuracy?.alignScriptToTimedWords) {
+          showToast('Script alignment engine is unavailable. Reload the editor and try again.');
+          return;
+        }
 
-        // Split into natural 2-4 word phrases or preserve line breaks
-        const lines = clean.split(/\n+/).map(l => l.trim()).filter(Boolean);
-        let chunks = [];
-        lines.forEach(line => {
-          const words = line.split(/\s+/);
-          if (words.length <= 4) {
-            chunks.push(line);
-          } else {
-            for (let i = 0; i < words.length; i += 3) {
-              chunks.push(words.slice(i, i + 3).join(' '));
-            }
+        const timedWords = [];
+        const sourceLocations = [];
+        (proj.captions || []).forEach(caption => {
+          captionWordRecords(caption).forEach((word, localIndex) => {
+            const source = String(word.timing_source || '').toLowerCase();
+            if (!Number.isFinite(word.start) || !Number.isFinite(word.end) || word.end <= word.start) return;
+            if (!['asr_word', 'manual'].includes(source)) return;
+            sourceLocations.push({ cueId: caption.id, localIndex });
+            timedWords.push({ text: word.text, start: word.start, end: word.end, timing_source: source });
+          });
+        });
+
+        if (!timedWords.length) {
+          showToast('Generate a transcript with real word timings first. Script-only timing is not invented.');
+          return;
+        }
+
+        const alignment = accuracy.alignScriptToTimedWords(clean, timedWords);
+        if (!alignment.matchedCount) {
+          const summary = document.getElementById('scriptAlignmentSummary');
+          if (summary) {
+            summary.classList.remove('hidden');
+            summary.textContent = 'No reliable word matches were found. Check that the pasted script uses the same spoken language/script as the transcript.';
           }
+          showToast('No reliable script-to-speech matches found');
+          return;
+        }
+
+        pushUndo();
+        const replacements = new Map();
+        alignment.matches.forEach(match => {
+          const location = sourceLocations[match.wordIndex];
+          if (location) replacements.set(location.cueId + ':' + location.localIndex, match);
         });
 
-        const totalDur = Math.max(2, proj.durationSec || 10);
-        const slot = totalDur / Math.max(1, chunks.length);
-        proj.captions = chunks.map((txt, i) => {
-          const { tplId, style } = classifySmartStyle(txt, i);
-          return Object.assign({
-            id: 'c_' + Date.now() + '_' + i,
-            start: +(i * slot).toFixed(2),
-            end: +Math.min(totalDur, (i + 1) * slot).toFixed(2),
-            text: txt,
-            tplId,
-            x: 50,
-            animOut: 'fade_out',
-            animLoop: 'none'
-          }, style);
+        (proj.captions || []).forEach(caption => {
+          const records = captionWordRecords(caption);
+          caption.words = records.map((word, localIndex) => {
+            const match = replacements.get(caption.id + ':' + localIndex);
+            const startMs = Math.round(word.start * 1000);
+            const endMs = Math.round(word.end * 1000);
+            if (!match) return {
+              word: word.text, text: word.text, start: word.start, end: word.end,
+              startMs, endMs, timing_source: word.timing_source
+            };
+            return {
+              word: match.scriptText, text: match.scriptText, asrText: match.recognizedText,
+              start: word.start, end: word.end, startMs, endMs,
+              timing_source: word.timing_source, scriptAligned: true,
+              matchSimilarity: Number(match.similarity.toFixed(3))
+            };
+          });
+          caption.text = caption.words.map(word => word.text || word.word).join(' ').trim();
+          caption.scriptAlignmentMatchedCount = caption.words.filter(word => word.scriptAligned).length;
         });
+
+        proj.scriptAlignmentReport = {
+          matchedCount: alignment.matchedCount,
+          referenceCount: alignment.referenceCount,
+          unmatchedScript: alignment.unmatchedScript.map(item => item.text),
+          unmatchedTranscript: alignment.unmatchedTranscript.map(item => item.text),
+          updatedAt: new Date().toISOString()
+        };
         proj.updated = nowStamp();
         saveStorage();
-        selectCaption(proj.captions[0]?.id || null, true);
-        // Switch back to Timecoded view so user immediately sees their generated captions
+        renderAll();
+
+        const report = document.getElementById('scriptAlignmentSummary');
+        if (report) {
+          report.classList.remove('hidden');
+          const unmatched = alignment.unmatchedScript.map(item => item.text);
+          const extras = alignment.unmatchedTranscript.map(item => item.text);
+          report.innerHTML =
+            '<div class="font-semibold text-[#00E5B8]">Matched ' + alignment.matchedCount + ' of ' + alignment.referenceCount + ' script words to measured speech timings.</div>' +
+            '<div>Matched words keep their original start/end times. No timestamps were created for unmatched script words.</div>' +
+            (unmatched.length ? '<div class="text-amber-300">No audio timing: ' + escapeHtml(unmatched.join(', ')) + '</div>' : '') +
+            (extras.length ? '<div class="text-slate-400">Extra recognized words retained: ' + escapeHtml(extras.join(', ')) + '</div>' : '');
+        }
+        showToast('Aligned ' + alignment.matchedCount + ' script words; speech timings preserved');
         document.getElementById('subTabCueList').click();
-        showToast(`Synced ${proj.captions.length} kinetic captions to video`);
       }
 
       function parseSrtContent(srtText) {
@@ -1846,6 +1895,7 @@
           const exactElement = exactLibrary && exactLibrary.createSceneElement(c, {
             currentTime: state.currentTime,
             frameHeight,
+            frameWidth: frameEl.clientWidth || Number(frameEl.dataset.computedWidth) || frameHeight,
             scriptMode: activeProject?.scriptMode || state.lang
           });
           if (exactElement) {
@@ -2066,109 +2116,214 @@
         if (tab === 'animation') renderAnimationCards();
       }
 
+      let selectedWordTiming = null;
+
+      function renderSelectedWordTimingEditor() {
+        const panel = document.getElementById('selectedWordTimingEditor');
+        if (!panel) return;
+        const project = getActiveProject();
+        const selection = selectedWordTiming;
+        const caption = project && selection && project.captions.find(item => item.id === selection.captionId);
+        const words = caption ? captionWordRecords(caption) : [];
+        const word = caption && words[selection.index];
+        if (!word) {
+          panel.classList.add('hidden');
+          return;
+        }
+        panel.classList.remove('hidden');
+        document.getElementById('selectedWordTimingLabel').textContent =
+          'Word ' + (selection.index + 1) + ' of ' + words.length + ' · ' + caption.text;
+        document.getElementById('selectedWordTextInput').value = word.text;
+        document.getElementById('selectedWordStartMsInput').value = String(Math.round(word.start * 1000));
+        document.getElementById('selectedWordEndMsInput').value = String(Math.round(word.end * 1000));
+        const sourceLabel = word.timing_source === 'asr_word'
+          ? 'Speech-recognition timing'
+          : (word.timing_source === 'manual' ? 'Manually adjusted timing' : 'Estimated timing — review required');
+        document.getElementById('selectedWordTimingSource').textContent = sourceLabel;
+        document.getElementById('wordTimingValidationMessage').textContent = '';
+      }
+
+      function saveSelectedWordTiming() {
+        const project = getActiveProject();
+        const selection = selectedWordTiming;
+        const caption = project && selection && project.captions.find(item => item.id === selection.captionId);
+        if (!caption) return;
+        const records = captionWordRecords(caption);
+        const word = records[selection.index];
+        if (!word) return;
+        const startMs = Number(document.getElementById('selectedWordStartMsInput').value);
+        const endMs = Number(document.getElementById('selectedWordEndMsInput').value);
+        const previous = records[selection.index - 1];
+        const next = records[selection.index + 1];
+        const validation = window.GanaCaptionAccuracy?.validateWordTiming?.({
+          startMs, endMs,
+          durationMs: Math.max(Number(project.durationSec) || 0, Number(state.duration) || 0) * 1000,
+          previousEndMs: previous ? Math.round(previous.end * 1000) : undefined,
+          nextStartMs: next ? Math.round(next.start * 1000) : undefined
+        }) || { valid: false, reason: 'Timing validation is unavailable. Reload the editor.' };
+        const validationMessage = document.getElementById('wordTimingValidationMessage');
+        if (!validation.valid) {
+          validationMessage.textContent = validation.reason;
+          return;
+        }
+        const text = document.getElementById('selectedWordTextInput').value.trim();
+        if (!text) {
+          validationMessage.textContent = 'Word text cannot be empty.';
+          return;
+        }
+
+        pushUndo();
+        const timingChanged = Math.round(word.start * 1000) !== validation.startMs ||
+          Math.round(word.end * 1000) !== validation.endMs;
+        caption.words = records.map((record, index) => {
+          const nextText = index === selection.index ? text : record.text;
+          return {
+            word: nextText, text: nextText,
+            start: index === selection.index ? validation.startMs / 1000 : record.start,
+            end: index === selection.index ? validation.endMs / 1000 : record.end,
+            startMs: index === selection.index ? validation.startMs : Math.round(record.start * 1000),
+            endMs: index === selection.index ? validation.endMs : Math.round(record.end * 1000),
+            timing_source: index === selection.index && timingChanged ? 'manual' : record.timing_source,
+            scriptAligned: Boolean(record.scriptAligned)
+          };
+        });
+        caption.text = caption.words.map(item => item.text || item.word).join(' ').trim();
+        caption.start = Math.min(Number(caption.start) || validation.startMs / 1000, caption.words[0]?.start ?? validation.startMs / 1000);
+        caption.end = Math.max(Number(caption.end) || validation.endMs / 1000, caption.words[caption.words.length - 1]?.end ?? validation.endMs / 1000);
+        caption.timingSource = caption.words.some(item => item.timing_source === 'manual') ? 'manual' :
+          (caption.words.every(item => item.timing_source === 'asr_word') ? 'asr_word' : 'estimated');
+        project.updated = nowStamp();
+        saveStorage();
+        renderAll();
+        selectedWordTiming = selection;
+        renderSelectedWordTimingEditor();
+        showToast(timingChanged ? 'Word text and millisecond timing saved' : 'Word text saved; measured timing preserved');
+      }
+
       function renderCueList() {
         const container = document.getElementById('panelCueList');
         const list = getCaptions();
         if (!list.length) {
-          container.innerHTML = `
-            <div class="p-4 rounded-xl bg-[#0B0E16] border border-dashed border-white/15 text-center space-y-2.5">
-              <div class="text-xs font-semibold text-white">No captions on this video yet</div>
-              <div class="text-[11px] text-slate-400">Auto-generate captions from your video audio, add manually, or paste a script.</div>
-              <div class="flex flex-wrap gap-2 justify-center">
-                <button type="button" id="btnEmptyAutoCaptions" class="px-3 py-1.5 rounded-lg bg-[#00E5B8] text-[#07090F] font-bold text-xs">✨ Auto-Generate</button>
-                <button type="button" id="btnEmptyAddCue" class="px-3 py-1.5 rounded-lg bg-[#FF9F1C] text-[#07090F] font-bold text-xs">+ Add</button>
-                <button type="button" id="btnEmptyOpenScript" class="px-3 py-1.5 rounded-lg bg-white/10 text-white font-semibold text-xs">Script / SRT</button>
-              </div>
-            </div>
-          `;
+          container.innerHTML = '<div class="p-4 rounded-xl bg-[#0B0E16] border border-dashed border-white/15 text-center space-y-2.5">' +
+            '<div class="text-xs font-semibold text-white">No captions on this video yet</div>' +
+            '<div class="text-[11px] text-slate-400">Auto-generate captions from your video audio, add manually, or paste a script.</div>' +
+            '<div class="flex flex-wrap gap-2 justify-center">' +
+            '<button type="button" id="btnEmptyAutoCaptions" class="px-3 py-1.5 rounded-lg bg-[#00E5B8] text-[#07090F] font-bold text-xs">✨ Auto-Generate</button>' +
+            '<button type="button" id="btnEmptyAddCue" class="px-3 py-1.5 rounded-lg bg-[#FF9F1C] text-[#07090F] font-bold text-xs">+ Add</button>' +
+            '<button type="button" id="btnEmptyOpenScript" class="px-3 py-1.5 rounded-lg bg-white/10 text-white font-semibold text-xs">Script / SRT</button>' +
+            '</div></div>';
           document.getElementById('btnEmptyAutoCaptions').addEventListener('click', autoGenerateCaptionsFromVideo);
           document.getElementById('btnEmptyAddCue').addEventListener('click', addNewCaptionAtPlayhead);
           document.getElementById('btnEmptyOpenScript').addEventListener('click', () => document.getElementById('subTabScriptSync').click());
+          renderSelectedWordTimingEditor();
           return;
         }
 
-        container.innerHTML = list.map((c, idx) => {
-          const isSel = c.id === state.selectedId;
-          return `
-            <div class="rounded-xl p-2.5 border transition-colors ${isSel ? 'bg-[#1a1f2e] border-[#FF9F1C]/60' : 'bg-[#0E121B] border-white/10 hover:border-white/20'}" data-cue-row="${c.id}">
-              <div class="flex items-center justify-between gap-2 mb-1.5">
-                <div class="flex items-center gap-2">
-                  <span class="px-2 py-0.5 rounded-md bg-white/5 text-[10px] font-mono text-slate-400">${fmtShortTime(c.start)}–${fmtShortTime(c.end)}</span>
-                  ${idx < list.length - 1 ? `<button type="button" data-merge-next="${c.id}" class="text-[10px] font-medium text-slate-400 hover:text-[#FF9F1C] transition-colors">⊞ Merge next</button>` : ''}
-                </div>
-                <button type="button" data-insert-after="${c.id}" title="Insert caption below" class="w-6 h-6 rounded-md hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold">+</button>
-              </div>
-              <input type="text" data-edit-cue="${c.id}" value="${escapeHtml(c.text)}" class="w-full bg-transparent text-sm font-medium text-white outline-none focus:bg-[#07090F] focus:px-2 focus:py-1 rounded-lg transition-all" />
-            </div>
-          `;
+        container.innerHTML = list.map((caption, idx) => {
+          const isSelected = caption.id === state.selectedId;
+          const words = captionWordRecords(caption);
+          const chips = words.map((word, wordIndex) => {
+            const time = Math.round(word.start * 1000) + '–' + Math.round(word.end * 1000) + ' ms';
+            const isActive = selectedWordTiming && selectedWordTiming.captionId === caption.id && selectedWordTiming.index === wordIndex;
+            return '<button type="button" data-word-edit="' + escapeHtml(caption.id) + '" data-word-index="' + wordIndex + '" class="px-1.5 py-1 rounded-md border text-[9px] ' +
+              (isActive ? 'border-[#F97316] bg-[#F97316]/15 text-white' : 'border-white/10 bg-black/20 text-slate-400 hover:text-white') +
+              '" title="Edit word timing">' + escapeHtml(word.text) + ' <span class="font-mono opacity-70">' + time + '</span></button>';
+          }).join('');
+          return '<div class="rounded-xl p-2.5 border transition-colors ' +
+            (isSelected ? 'bg-[#1a1f2e] border-[#FF9F1C]/60' : 'bg-[#0E121B] border-white/10 hover:border-white/20') +
+            '" data-cue-row="' + escapeHtml(caption.id) + '">' +
+            '<div class="flex items-center justify-between gap-2 mb-1.5"><div class="flex items-center gap-2">' +
+            '<span class="px-2 py-0.5 rounded-md bg-white/5 text-[10px] font-mono text-slate-400">' +
+            fmtShortTime(caption.start) + '–' + fmtShortTime(caption.end) + '</span>' +
+            (idx < list.length - 1 ? '<button type="button" data-merge-next="' + escapeHtml(caption.id) + '" class="text-[10px] font-medium text-slate-400 hover:text-[#FF9F1C] transition-colors">⊞ Merge next</button>' : '') +
+            '</div><button type="button" data-insert-after="' + escapeHtml(caption.id) + '" title="Insert caption below" class="w-6 h-6 rounded-md hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center text-sm font-bold">+</button></div>' +
+            '<input type="text" data-edit-cue="' + escapeHtml(caption.id) + '" value="' + escapeHtml(caption.text) + '" class="w-full bg-transparent text-sm font-medium text-white outline-none focus:bg-[#07090F] focus:px-2 focus:py-1 rounded-lg transition-all" />' +
+            (chips ? '<div class="mt-2 flex flex-wrap gap-1.5">' + chips + '</div>' : '') +
+            '</div>';
         }).join('');
 
         container.querySelectorAll('[data-cue-row]').forEach(row => {
-          row.addEventListener('click', () => selectCaption(row.getAttribute('data-cue-row'), true));
+          row.addEventListener('click', event => {
+            if (event.target.closest('[data-word-edit]') || event.target.closest('input') || event.target.closest('button')) return;
+            selectCaption(row.getAttribute('data-cue-row'), true);
+          });
         });
-        container.querySelectorAll('[data-edit-cue]').forEach(inp => {
-          inp.addEventListener('input', (e) => {
-            const c = getCaptions().find(x => x.id === inp.getAttribute('data-edit-cue'));
-            if (c) {
-              syncCueWordsPreserveTiming(c, e.target.value);
+        container.querySelectorAll('[data-edit-cue]').forEach(input => {
+          input.addEventListener('input', event => {
+            const caption = getCaptions().find(item => item.id === input.getAttribute('data-edit-cue'));
+            if (caption) {
+              syncCueWordsPreserveTiming(caption, event.target.value);
               renderStageCaptions(false);
               renderTimeline();
-              if (state.selectedId === c.id) document.getElementById('styleTextInput').value = c.text;
+              if (state.selectedId === caption.id) document.getElementById('styleTextInput').value = caption.text;
             }
           });
-          inp.addEventListener('change', () => pushUndo());
+          input.addEventListener('change', () => pushUndo());
         });
-        container.querySelectorAll('[data-merge-next]').forEach(btn => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const list = getCaptions();
-            const idx = list.findIndex(x => x.id === btn.getAttribute('data-merge-next'));
-            if (idx >= 0 && idx < list.length - 1) {
+        container.querySelectorAll('[data-word-edit]').forEach(button => {
+          button.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const caption = getCaptions().find(item => item.id === button.getAttribute('data-word-edit'));
+            const wordIndex = Number(button.getAttribute('data-word-index'));
+            if (!caption || !Number.isInteger(wordIndex)) return;
+            if (state.selectedId !== caption.id) selectCaption(caption.id, true);
+            selectedWordTiming = { captionId: caption.id, index: wordIndex };
+            renderSelectedWordTimingEditor();
+            renderCueList();
+          });
+        });
+        container.querySelectorAll('[data-merge-next]').forEach(button => {
+          button.addEventListener('click', event => {
+            event.stopPropagation();
+            const captions = getCaptions();
+            const index = captions.findIndex(item => item.id === button.getAttribute('data-merge-next'));
+            if (index >= 0 && index < captions.length - 1) {
               pushUndo();
-              list[idx].text = (list[idx].text + ' ' + list[idx + 1].text).trim();
-              list[idx].end = list[idx + 1].end;
-              list.splice(idx + 1, 1);
-              selectCaption(list[idx].id, true);
+              captions[index].text = (captions[index].text + ' ' + captions[index + 1].text).trim();
+              captions[index].end = captions[index + 1].end;
+              captions.splice(index + 1, 1);
+              selectCaption(captions[index].id, true);
               showToast('Merged with next caption');
             }
           });
         });
-        container.querySelectorAll('[data-insert-after]').forEach(btn => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const list = getCaptions();
-            const idx = list.findIndex(x => x.id === btn.getAttribute('data-insert-after'));
-            if (idx >= 0) {
-              pushUndo();
-              const prev = list[idx];
-              const next = list[idx + 1];
-              const start = +prev.end.toFixed(2);
-              let end = +(start + 1.0).toFixed(2);
-              if (next) {
-                const gap = +(next.start - start).toFixed(2);
-                if (gap >= 0.35) {
-                  end = +Math.min(next.start, start + 1.0).toFixed(2);
-                } else {
-                  const shift = +(1.0 - Math.max(0, gap)).toFixed(2);
-                  for (let k = idx + 1; k < list.length; k++) {
-                    list[k].start = +(list[k].start + shift).toFixed(2);
-                    list[k].end = +(list[k].end + shift).toFixed(2);
-                  }
+        container.querySelectorAll('[data-insert-after]').forEach(button => {
+          button.addEventListener('click', event => {
+            event.stopPropagation();
+            const captions = getCaptions();
+            const index = captions.findIndex(item => item.id === button.getAttribute('data-insert-after'));
+            if (index < 0) return;
+            pushUndo();
+            const previous = captions[index];
+            const next = captions[index + 1];
+            const start = +Number(previous.end).toFixed(2);
+            let end = +(start + 1.0).toFixed(2);
+            if (next) {
+              const gap = +(next.start - start).toFixed(2);
+              if (gap >= 0.35) end = +Math.min(next.start, start + 1.0).toFixed(2);
+              else {
+                const shift = +(1.0 - Math.max(0, gap)).toFixed(2);
+                for (let cursor = index + 1; cursor < captions.length; cursor++) {
+                  captions[cursor].start = +(captions[cursor].start + shift).toFixed(2);
+                  captions[cursor].end = +(captions[cursor].end + shift).toFixed(2);
                 }
               }
-              const newCue = Object.assign(JSON.parse(JSON.stringify(prev)), {
-                id: 'c_' + Date.now(),
-                start,
-                end,
-                text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'New caption'
-              });
-              list.splice(idx + 1, 0, newCue);
-              saveStorage();
-              selectCaption(newCue.id, true);
-              showToast('Caption inserted');
             }
+            const newCue = Object.assign(JSON.parse(JSON.stringify(previous)), {
+              id: 'c_' + Date.now(),
+              start,
+              end,
+              text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'New caption'
+            });
+            delete newCue.words;
+            captions.splice(index + 1, 0, newCue);
+            saveStorage();
+            selectCaption(newCue.id, true);
+            showToast('Caption inserted');
           });
         });
+        renderSelectedWordTimingEditor();
       }
 
       function unlockSelectedCaptionStyle(caption) {
@@ -2186,12 +2341,18 @@
       function captionWordRecords(caption) {
         const supplied = Array.isArray(caption?.words) ? caption.words : [];
         if (supplied.length) {
-          return supplied.map((word, i) => ({
-            text: String(word.word || word.text || '').trim(),
-            start: Number(word.start),
-            end: Number(word.end),
-            timing_source: word.timing_source || (word.start !== undefined ? 'asr_word' : 'estimated')
-          })).filter(x => x.text && Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start);
+          return supplied.map((word, index) => {
+            const start = Number.isFinite(Number(word.startMs)) ? Number(word.startMs) / 1000 : Number(word.start);
+            const end = Number.isFinite(Number(word.endMs)) ? Number(word.endMs) / 1000 : Number(word.end);
+            return {
+              text: String(word.word || word.text || '').trim(),
+              start,
+              end,
+              timing_source: word.timing_source || (Number.isFinite(start) && Number.isFinite(end) ? 'asr_word' : 'estimated'),
+              sourceIndex: index,
+              scriptAligned: Boolean(word.scriptAligned)
+            };
+          }).filter(item => item.text && Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start);
         }
         const tokens = String(caption?.text || '').trim().split(/\s+/).filter(Boolean);
         if (!tokens.length) return [];
@@ -2204,7 +2365,7 @@
           const wordStart = cursor;
           const wordEnd = index === tokens.length - 1 ? end : Math.max(wordStart + 0.025, cursor + share);
           cursor = wordEnd;
-          return { text: token, start: wordStart, end: wordEnd, timing_source: 'estimated' };
+          return { text: token, start: wordStart, end: wordEnd, timing_source: 'estimated', sourceIndex: index, scriptAligned: false };
         });
       }
 
@@ -3517,6 +3678,11 @@
       });
       document.getElementById('btnGenerateFromScript').addEventListener('click', () => generateCaptionsFromScript(document.getElementById('refScriptInput').value));
       document.getElementById('btnRunSpellCheck').addEventListener('click', runReferenceSpellCheck);
+      document.getElementById('btnSaveWordTimingEdit')?.addEventListener('click', saveSelectedWordTiming);
+      document.getElementById('btnCancelWordTimingEdit')?.addEventListener('click', () => {
+        selectedWordTiming = null;
+        renderSelectedWordTimingEditor();
+      });
       document.getElementById('btnImportSrtTrigger').addEventListener('click', () => document.getElementById('srtFileInput').click());
       document.getElementById('srtFileInput').addEventListener('change', (e) => {
         const file = e.target.files[0];
@@ -3673,11 +3839,26 @@
       function setAutoCaptionProgress(percent, label) {
         const wrap = document.getElementById('autoCaptionProgressWrap');
         if (!wrap) return;
-        const value = Math.max(0, Math.min(100, Number(percent) || 0));
         wrap.classList.remove('hidden');
-        document.getElementById('autoCaptionProgressBar').style.width = value.toFixed(1) + '%';
-        document.getElementById('autoCaptionProgressPct').textContent = Math.round(value) + '%';
+        document.getElementById('autoCaptionProgressPct').textContent = Number(percent) >= 100 ? 'DONE' : 'RUNNING';
         if (label) document.getElementById('autoCaptionProgressLabel').textContent = label;
+      }
+
+      function setAutoCaptionStage(step, label) {
+        const wrap = document.getElementById('autoCaptionProgressWrap');
+        if (!wrap) return;
+        wrap.classList.remove('hidden');
+        const current = Math.max(0, Math.min(5, Number(step) || 0));
+        document.getElementById('autoCaptionProgressLabel').textContent = label || 'Processing captions…';
+        document.getElementById('autoCaptionProgressStep').textContent = current >= 5 ? 'Completed all 5 steps' : 'Step ' + (current + 1) + ' of 5';
+        document.getElementById('autoCaptionProgressPct').textContent = current >= 5 ? 'DONE' : 'RUNNING';
+        document.querySelectorAll('[data-caption-step]').forEach(node => {
+          const index = Number(node.getAttribute('data-caption-step'));
+          const labelText = ['Prepare media', 'Send request', 'Transcribe audio', 'Validate word times', 'Build captions'][index] || 'Processing';
+          node.textContent = (index < current ? '✓ ' : (index === current ? '● ' : '○ ')) + labelText;
+          node.classList.toggle('text-[#F97316]', index === current);
+          node.classList.toggle('text-[#00E5B8]', index < current);
+        });
       }
 
       function resetAutoCaptionProgress() {
@@ -3685,7 +3866,7 @@
         captionProgressTimer = null;
         activeCaptionAbortController = null;
         const wrap = document.getElementById('autoCaptionProgressWrap');
-        if (wrap) setTimeout(() => wrap.classList.add('hidden'), 700);
+        if (wrap) setTimeout(() => wrap.classList.add('hidden'), 1400);
       }
 
       function groupTranscriptSegments(segments, wordsPerCue, scriptMode) {
@@ -3693,40 +3874,49 @@
         const cap = Math.max(1, Math.min(4, Number(wordsPerCue) || 3));
         (segments || []).forEach((segment, segmentIndex) => {
           const rawWords = Array.isArray(segment.words) ? segment.words : [];
-          let words = rawWords.map((w, index) => ({
-            word: String(w.word || w.text || '').trim(),
-            start: Number(w.start),
-            end: Number(w.end),
-            timing_source: w.timing_source || (Number.isFinite(Number(w.start)) ? 'asr_word' : 'estimated')
-          })).filter(w => w.word);
-          if (!words.length) {
-            const tokens = String(segment.text || '').trim().split(/\s+/).filter(Boolean);
-            const start = Number(segment.start) || 0;
-            const end = Math.max(start + 0.12, Number(segment.end) || start + Math.max(0.4, tokens.length * 0.28));
-            const weight = tokens.reduce((sum, t) => sum + Math.max(1, t.length), 0) || tokens.length;
+          let words = rawWords.map(word => ({
+            word: String(word.word || word.text || '').trim(),
+            start: Number(word.start),
+            end: Number(word.end),
+            timing_source: word.timing_source || word.timingSource || 'asr_word'
+          })).filter(word => word.word);
+          const hasCompleteWordTimings = words.length > 0 && words.every(word =>
+            Number.isFinite(word.start) && Number.isFinite(word.end) && word.end > word.start
+          );
+          if (!hasCompleteWordTimings) {
+            const tokens = words.length ? words.map(word => word.word) : String(segment.text || '').trim().split(/\s+/).filter(Boolean);
+            const start = Number.isFinite(Number(segment.start)) ? Number(segment.start) : 0;
+            const end = Math.max(start + 0.12, Number.isFinite(Number(segment.end)) ? Number(segment.end) : start + Math.max(0.4, tokens.length * 0.28));
+            const weight = tokens.reduce((sum, token) => sum + Math.max(1, Array.from(token).length), 0) || tokens.length;
             let cursor = start;
             words = tokens.map((token, index) => {
               const wordStart = cursor;
-              const wordEnd = index === tokens.length - 1 ? end : Math.max(wordStart + 0.025, cursor + (Math.max(1, token.length) / weight) * (end - start));
+              const wordEnd = index === tokens.length - 1 ? end :
+                Math.max(wordStart + 0.025, cursor + (Math.max(1, Array.from(token).length) / weight) * (end - start));
               cursor = wordEnd;
               return { word: token, start: wordStart, end: wordEnd, timing_source: 'estimated' };
             });
           }
-          for (let i = 0; i < words.length; i += cap) {
-            const part = words.slice(i, i + cap);
-            const originalText = part.map(w => w.word).join(' ').trim();
+          for (let index = 0; index < words.length; index += cap) {
+            const part = words.slice(index, index + cap);
+            const originalText = part.map(word => word.word).join(' ').trim();
             let displayText = originalText;
             if (scriptMode === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(displayText)) {
               displayText = window.transliterationEngine.toTenglish(displayText);
             }
             output.push({
-              id: `auto_${Date.now()}_${segmentIndex}_${i}`,
+              id: 'auto_' + Date.now() + '_' + segmentIndex + '_' + index,
               start: Number(part[0].start.toFixed(3)),
               end: Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)),
               text: displayText,
               _origText: originalText,
-              words: part.map(w => ({ word: w.word, text: w.word, start: w.start, end: w.end, timing_source: w.timing_source })),
-              timingSource: part.every(w => w.timing_source === 'asr_word') ? 'asr_word' : 'estimated'
+              words: part.map(word => ({
+                word: word.word, text: word.word,
+                start: Number(word.start.toFixed(3)), end: Number(word.end.toFixed(3)),
+                startMs: Math.round(word.start * 1000), endMs: Math.round(word.end * 1000),
+                timing_source: word.timing_source
+              })),
+              timingSource: part.every(word => word.timing_source === 'asr_word') ? 'asr_word' : 'estimated'
             });
           }
         });
@@ -3740,111 +3930,78 @@
           showToast('A caption job is already running.');
           return;
         }
+        const controller = new AbortController();
+        activeCaptionAbortController = controller;
         try {
+          setAutoCaptionStage(0, 'Checking the original video and preparing the request…');
           const file = await resolveCaptionMediaFile(proj);
           if (!file) {
             showToast('Source video is unavailable. Re-link or upload the video, then try Auto again.');
             document.getElementById('subTabScriptSync').click();
             return;
           }
+          if (file.size > 200 * 1024 * 1024) {
+            throw new Error('This file exceeds the current 200 MB transcription request limit. Use a shorter or smaller source file.');
+          }
           const apiBase = (window.GANA_CONFIG && window.GANA_CONFIG.apiBaseUrl) || '';
           const langParam = state.lang === 'te' || state.lang === 'tenglish' ? 'te' : 'auto';
-          const scriptMode = state.lang === 'tenglish' ? 'tenglish' : (state.lang === 'te' ? 'original' : 'original');
-          const controller = new AbortController();
-          activeCaptionAbortController = controller;
+          const scriptMode = state.lang === 'tenglish' ? 'tenglish' : 'original';
           const wordsPerCue = Math.max(1, Math.min(4, Number(document.getElementById('captionWordsPerCue')?.value || state.wordsPerCue || 3)));
           state.wordsPerCue = wordsPerCue;
-          const startAt = performance.now();
-          const estimatedMs = Math.max(7000, Math.min(120000, (Number(proj.durationSec) || 30) * 850));
-          setAutoCaptionProgress(2, 'Preparing audio and contacting transcription service…');
-          captionProgressTimer = setInterval(() => {
-            if (!activeCaptionAbortController) return;
-            const elapsed = performance.now() - startAt;
-            // The server does not stream job progress; this is a smooth time estimate, not provider telemetry.
-            const estimated = Math.min(92, 8 + 84 * (1 - Math.exp(-elapsed / estimatedMs)));
-            setAutoCaptionProgress(estimated, 'Transcribing audio · estimated progress');
-          }, 120);
-          const resp = await fetch(`${apiBase}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`, {
-            method: 'POST',
-            headers: { 'Content-Type': file.type || 'video/mp4' },
-            body: file,
-            signal: controller.signal
-          });
+          setAutoCaptionStage(1, 'Source media is ready. Sending the transcription request…');
+          const requestHeaders = { 'Content-Type': file.type || 'video/mp4' };
+          const accessToken = window.ganaAuth?.getAccessToken?.();
+          if (accessToken) requestHeaders.Authorization = 'Bearer ' + accessToken;
+          setAutoCaptionStage(2, 'Transcription is running. Waiting for the speech service response…');
+          const resp = await fetch(apiBase.replace(/\/+$/, '') + '/api/transcribe?language=' +
+            encodeURIComponent(langParam) + '&scriptMode=' + encodeURIComponent(scriptMode) + '&provider=auto', {
+              method: 'POST', headers: requestHeaders, body: file, signal: controller.signal
+            });
           const json = await resp.json().catch(() => ({}));
           if (!resp.ok || !json.success) {
             const apiError = json?.error;
             const apiMessage = typeof apiError === 'string' ? apiError : apiError?.message;
-            throw new Error(apiMessage || json?.message || `Transcription failed (HTTP ${resp.status}).`);
+            throw new Error(apiMessage || json?.message || 'Transcription failed (HTTP ' + resp.status + ').');
           }
           if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
+          setAutoCaptionStage(3, 'Checking the returned word timings and transcript structure…');
           const payload = json.data || json;
           const segments = Array.isArray(payload.segments) ? payload.segments : [];
           const fallbackWords = Array.isArray(payload.words) && payload.words.length
-            ? [{ start: 0, end: Number(proj.durationSec) || state.duration, text: payload.words.map(w => w.word || w.text).join(' '), words: payload.words }]
+            ? [{ start: 0, end: Number(proj.durationSec) || state.duration, text: payload.words.map(word => word.word || word.text).join(' '), words: payload.words }]
             : [];
           const cues = groupTranscriptSegments(segments.length ? segments : fallbackWords, wordsPerCue, state.lang);
           if (!cues.length) throw new Error('No speech segments detected.');
+          const measuredWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source === 'asr_word').length, 0);
+          const estimatedWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source !== 'asr_word').length, 0);
+          setAutoCaptionStage(4, 'Building caption cues and applying the selected layout…');
           pushUndo();
-          const baseTpl = EXACT_MATCH_CARDS.find(t => t.id === 'clip5a_orange_3d_editorial')?.style || EXACT_MATCH_CARDS[0].style;
-          proj.captions = cues.map((cue, idx) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
-            tplId: 'clip5a_orange_3d_editorial',
-            x: 50, y: 62, behindPerson: false,
+          const baseTpl = EXACT_MATCH_CARDS.find(template => template.id === 'clip5a_orange_3d_editorial')?.style || EXACT_MATCH_CARDS[0].style;
+          proj.captions = cues.map((cue, index) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
+            tplId: 'clip5a_orange_3d_editorial', x: 50, y: 62, behindPerson: false,
             animOut: 'fade_out', animLoop: 'none'
           }));
           proj.scriptFormat = state.lang;
+          proj.transcriptionTimingSummary = { measuredWords, estimatedWords, provider: payload.provider || json.provider || 'auto' };
           saveStorage();
+          selectedWordTiming = null;
           selectCaption(proj.captions[0].id, true);
           renderAll();
-          setAutoCaptionProgress(100, 'Captions generated successfully');
-          showToast(`Generated ${proj.captions.length} captions · ${wordsPerCue} words per cue`);
-        } catch (err) {
-          if (err?.name === 'AbortError' || activeCaptionAbortController?.signal.aborted) {
+          setAutoCaptionStage(5, 'Captions are ready. ' + measuredWords + ' measured words' +
+            (estimatedWords ? ' · ' + estimatedWords + ' estimated words to review.' : '.'));
+          showToast('Generated ' + proj.captions.length + ' captions · ' + measuredWords +
+            ' measured word timings' + (estimatedWords ? ' · ' + estimatedWords + ' estimated' : ''));
+        } catch (error) {
+          if (error?.name === 'AbortError' || activeCaptionAbortController?.signal.aborted) {
             showToast('Caption generation cancelled. Your existing captions were kept.');
           } else {
-            showToast(`Auto-captions: ${err.message || 'Check backend / try again'}`);
+            showToast('Auto-captions: ' + (error.message || 'Check backend / try again'));
           }
         } finally {
           resetAutoCaptionProgress();
         }
       }
 
-      document.getElementById('btnAutoCaptionsTop').addEventListener('click', autoGenerateCaptionsFromVideo);
-      document.getElementById('btnCancelAutoCaptions')?.addEventListener('click', () => activeCaptionAbortController?.abort());
-      const btnSaveDriveSync = null;
-      const driveSyncBadge = document.getElementById('driveSyncStatusBadge');
-      function updateDriveBadge(status, message) {
-        if (!driveSyncBadge) return;
-        driveSyncBadge.classList.remove('hidden', 'text-emerald-300', 'text-amber-300', 'text-rose-300', 'text-slate-400');
-        driveSyncBadge.textContent = message || status;
-        if (status === 'synced') driveSyncBadge.classList.add('text-emerald-300');
-        else if (status === 'uploading' || status === 'saving') driveSyncBadge.classList.add('text-amber-300');
-        else if (status === 'failed') driveSyncBadge.classList.add('text-rose-300');
-        else driveSyncBadge.classList.add('text-slate-400');
-      }
-      if (window.ganaIdbSync) {
-        window.ganaIdbSync.onStatusChange = (st) => updateDriveBadge(st.state, st.label || st.detail);
-      }
-      if (btnSaveDriveSync) {
-        btnSaveDriveSync.addEventListener('click', async () => {
-          const proj = getActiveProject();
-          if (!proj) {
-            updateDriveBadge('failed', 'No active project to save.');
-            return;
-          }
-          if (!window.ganaIdbSync) {
-            updateDriveBadge('failed', 'Sync engine unavailable.');
-            return;
-          }
-          try {
-            await window.ganaIdbSync.saveEditLocallyAndQueue(proj);
-            await window.ganaIdbSync.flushProject(proj.id);
-          } catch (err) {
-            updateDriveBadge('failed', err?.message || 'Sync failed — saved on this device.');
-          }
-        });
-      }
-      const btnRefreshDriveProjects = null;
-      const homeDriveNotice = null;
       function showHomeDriveNotice(msg, isError = false) {
         if (!homeDriveNotice) return;
         homeDriveNotice.textContent = msg;
