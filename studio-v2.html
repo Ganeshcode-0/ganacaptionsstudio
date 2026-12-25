@@ -946,68 +946,8 @@
         { name: 'Space Grotesk', css: "'Space Grotesk', sans-serif", sample: 'Modern' }
       ];
 
-      const EXACT_MATCH_CARDS = [
-        {
-          id: 'clip5a_orange_3d_editorial',
-          name: 'Orange 3D Editorial',
-          previewHtml: `<div class="tp-3d flex flex-col items-center leading-[0.86]"><span style="font-family:'Playfair Display',serif;font-style:italic;font-size:11px;color:#FFFFFF;align-self:flex-start;">this</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:14px;color:#FF981A;">3D text</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:10px;color:#FFFFFF;align-self:flex-end;">effect</span></div>`,
-          style: { color: '#FF981A', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: false, fontSize: 38, y: 50, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 15, glowRange: 12, glowColor: '#FF981A', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
-        },
-        {
-          id: 'clip6a_periwinkle_glow_stack',
-          name: 'Periwinkle Glow',
-          previewHtml: `<div class="tp-blue flex flex-col items-center leading-[0.92]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:9px;color:#FFFFFF;">all done</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#85A5FF;text-shadow:0 0 12px #85A5FF;">automatically</span></div>`,
-          style: { color: '#85A5FF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 36, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#85A5FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.20 }
-        },
-        {
-          id: 'clip7_condensed_slam_sequence',
-          name: 'Condensed Slam',
-          previewHtml: `<div class="tp-slam flex flex-col items-start leading-[0.84]"><span style="font-family:'Anton',sans-serif;font-size:20px;color:#FFFFFF;letter-spacing:0.02em;">LOGO</span><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:9px;color:#FFFFFF;">design</span></div>`,
-          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Anton', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 50, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.14 }
-        },
-        {
-          id: 'clip8_violet_type_script',
-          name: 'Violet Script',
-          previewHtml: `<div class="tp-kinetic flex flex-col items-center leading-[0.86]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:13px;color:#A77BFF;text-shadow:0 0 12px rgba(167,123,255,0.95);">Premium</span><span style="font-family:'Allura',cursive;font-size:17px;color:#FFFFFF;margin-top:-4px;margin-left:14px;">Captions</span></div>`,
-          style: { color: '#A77BFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#A77BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'wipe', animDur: 0.22 }
-        },
-        {
-          id: 'ac_beast_vermilion_red',
-          name: 'Beast Vermilion',
-          previewHtml: `<div class="tp-flame flex flex-col items-center leading-[0.88]"><span style="font-family:'Inter Tight',sans-serif;font-weight:800;font-size:10px;color:#FFFFFF;">STOP</span><span style="font-family:'Dancing Script',cursive;font-weight:700;font-size:18px;color:#EA4E33;text-shadow:0 0 12px rgba(234,78,51,0.85);">Scrolling</span></div>`,
-          style: { color: '#EA4E33', gradient: false, fontFamily: "'Inter Tight', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 65, glowRange: 18, glowColor: '#EA4E33', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.18 }
-        },
-        {
-          id: 'ac_purple_glow',
-          name: 'Purple Neon',
-          previewHtml: `<div class="tp-sapphire flex flex-col items-center leading-[0.9]"><span style="font-family:'Inter',sans-serif;font-weight:600;font-size:9px;color:#FFFFFF;">next level</span><span style="font-family:'Bowlby One SC',sans-serif;font-size:13px;color:#BB00FF;text-shadow:0 0 14px #BB00FF;">NEON</span></div>`,
-          style: { color: '#BB00FF', gradient: false, fontFamily: "'Bowlby One SC', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 38, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 90, glowRange: 24, glowColor: '#BB00FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 }
-        },
-        {
-          id: 'ac_yellow_glow_bg',
-          name: 'Yellow Dark Pill',
-          previewHtml: `<div class="tp-drop px-2.5 py-1 rounded-md bg-black/80 border border-white/15"><span style="font-family:'Cookie',cursive;font-size:18px;color:#FBFF00;text-shadow:0 0 10px rgba(251,255,0,0.65);">Golden Hook</span></div>`,
-          style: { color: '#FBFF00', gradient: false, fontFamily: "'Cookie', cursive", fontWeight: 400, italic: false, uppercase: false, fontSize: 42, y: 58, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 55, glowRange: 14, glowColor: '#FBFF00', bgOpacity: 75, bgColor: '#07090F', bgRadius: 10, animIn: 'blur_snap', animDur: 0.20 }
-        },
-        {
-          id: 'ac_auto_cap_2_red',
-          name: 'Crimson Italic',
-          previewHtml: `<div class="tp-kinetic flex items-baseline gap-1"><span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:12px;color:#FFFFFF;">auto</span><span style="font-family:'Playfair Display',serif;font-weight:700;font-style:italic;font-size:15px;color:#FA232D;">caption</span></div>`,
-          style: { color: '#FA232D', gradient: false, fontFamily: "'Playfair Display', serif", fontWeight: 700, italic: true, uppercase: false, fontSize: 38, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 25, glowRange: 12, glowColor: '#FA232D', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.16 }
-        },
-        {
-          id: 'ac_blockbuster',
-          name: 'Blockbuster',
-          previewHtml: `<div class="tp-slam flex flex-col items-center leading-[0.86]"><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:13px;color:#D72828;text-shadow:0 0 12px rgba(215,40,40,0.85);">CINEMA</span><span style="font-family:'Alex Brush',cursive;font-size:16px;color:#FFFFFF;margin-top:-3px;">Story</span></div>`,
-          style: { color: '#D72828', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 44, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 55, glowRange: 18, glowColor: '#D72828', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
-        },
-        {
-          id: 'ac_rose_love',
-          name: 'Rose Luxury',
-          previewHtml: `<div class="tp-gold flex flex-col items-center leading-[0.88]"><span style="font-family:'Great Vibes',cursive;font-size:16px;color:#FF0095;">$300K</span><span style="font-family:'DM Serif Display',serif;font-size:11px;color:#FFCD61;margin-top:-3px;">Luxury</span></div>`,
-          style: { color: '#FF0095', gradient: true, gradTo: '#FFCD61', fontFamily: "'DM Serif Display', serif", fontWeight: 400, italic: false, uppercase: false, fontSize: 44, y: 26, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 45, glowRange: 16, glowColor: '#FF0095', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.16 }
-        }
-      ];
+      // All user-facing caption templates come from GanaFiveTemplates.
+
 
       const ANIM_OPTIONS = {
         in: [
@@ -1668,21 +1608,20 @@
 
       // ==================== SMART KINETIC CLASSIFIER & SCRIPT AUTO-SYNC ====================
       function classifySmartStyle(text, idx) {
-        const t = text.trim();
+        const t = String(text || '').trim();
         const isTelugu = /[\u0C00-\u0C7F]/.test(t);
-        let tplId = 'premium_minimal';
+        let tplId = 'gana_clean';
         if (/[$₹]\s*\d/.test(t) || /\d+[KMB%]/i.test(t)) {
-          tplId = 'ac_rose_love';
-        } else if (/^(NOT|STOP|FREE|NEW|NOW|STEP|TAKE|NEXT|NEVER|YES|NO)$/i.test(t) || (t === t.toUpperCase() && t.length >= 2 && t.length <= 14 && /[A-Z]/.test(t))) {
-          const punchPool = ['clip7_condensed_slam_sequence', 'clip6a_periwinkle_glow_stack', 'clip8_violet_type_script', 'clip5a_orange_3d_editorial'];
-          tplId = punchPool[idx % punchPool.length];
-        } else if (t.split(/\s+/).length <= 2 && idx % 3 === 1) {
-          tplId = idx % 2 === 0 ? 'ac_yellow_glow_bg' : 'clip9_emerald_serif_editorial';
+          tplId = 'gana_editorial';
+        } else if (/^(NOT|STOP|FREE|NEW|NOW|STEP|TAKE|NEXT|NEVER|YES|NO)$/i.test(t) ||
+          (t === t.toUpperCase() && t.length >= 2 && t.length <= 14 && /[A-Z]/.test(t))) {
+          tplId = 'gana_kinetic';
+        } else if (t.split(/\s+/).filter(Boolean).length <= 2 && idx % 3 === 1) {
+          tplId = 'gana_podcast';
         }
-        const card = EXACT_MATCH_CARDS.find(c => c.id === tplId) || EXACT_MATCH_CARDS[0];
-        const st = JSON.parse(JSON.stringify(card.style));
-        if (isTelugu || state.lang === 'te') st.fontFamily = "'Noto Sans Telugu', sans-serif";
-        return { tplId, style: st };
+        const style = window.GanaFiveTemplates?.cloneStyle?.(tplId) || {};
+        if (isTelugu || state.lang === 'te') style.fontFamily = "'Noto Sans Telugu', sans-serif";
+        return { tplId, style };
       }
 
       function generateCaptionsFromScript(rawScript) {
@@ -3201,7 +3140,7 @@
         const proj = getActiveProject();
         if (!proj) return;
         pushUndo();
-        const base = (EXACT_MATCH_CARDS.find(c => c.id === 'ac_rose_love') || EXACT_MATCH_CARDS[0]).style;
+        const base = window.GanaFiveTemplates?.cloneStyle?.('gana_editorial') || {};
         const startT = +state.currentTime.toFixed(2);
         const endT = +Math.min(state.duration, startT + 1.2).toFixed(2);
         const cue = Object.assign(JSON.parse(JSON.stringify(base)), {
