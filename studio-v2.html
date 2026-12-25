@@ -3409,8 +3409,10 @@
         const lineH = fontPx * 1.08;
         const maxLineW = lines.reduce((m, ln) => Math.max(m, ctx.measureText(ln).width), 0);
         const totalH = lines.length * lineH;
+        const templateId = c.tplId || c.templateId || c.exactTemplateId || 'gana_clean';
+        const templateSpec = window.GanaRenderSpec?.getTemplateSpec?.(templateId) || null;
         const frameState = window.GanaRenderSpec?.evaluateTemplateFrame?.(
-          c, { animation: { target: 'word', type: 'spring_pop_highlight', entryMs: 120, exitMs: 90 } }, Math.round(t * 1000)
+          c, templateSpec, Math.round(t * 1000)
         ) || null;
 
         if (anim.wipeRatio < 0.999) {
