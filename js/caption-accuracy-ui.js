@@ -111,12 +111,16 @@
     next.timingSource = next.timing_source;
     caption.words[index] = next;
     caption.text = caption.words.map(function (item) { return String(item.text || item.word || '').trim(); }).filter(Boolean).join(' ');
-    const timed = engine.normalizeWords(caption.words).filter(function (item) {
-      return item.startMs !== null && item.endMs !== null && item.endMs > item.startMs;
-    });
-    if (timed.length) {
-      caption.start = Math.min.apply(null, timed.map(function (item) { return item.startMs; })) / 1000;
-      caption.end = Math.max.apply(null, timed.map(function (item) { return item.endMs; })) / 1000;
+    const timingWasEdited = Object.prototype.hasOwnProperty.call(patch, 'startMs') ||
+      Object.prototype.hasOwnProperty.call(patch, 'endMs');
+    const normalizedWords = engine.normalizeWords(caption.words);
+    const allWordsMeasured = normalizedWords.length === caption.words.length && normalizedWords.length > 0 &&
+      normalizedWords.every(function (item) {
+        return item.hasMeasuredTiming && item.startMs !== null && item.endMs !== null && item.endMs > item.startMs;
+      });
+    if (timingWasEdited && allWordsMeasured) {
+      caption.start = Math.min.apply(null, normalizedWords.map(function (item) { return item.startMs; })) / 1000;
+      caption.end = Math.max.apply(null, normalizedWords.map(function (item) { return item.endMs; })) / 1000;
       caption.startMs = Math.round(caption.start * 1000);
       caption.endMs = Math.round(caption.end * 1000);
     }
@@ -288,12 +292,14 @@
     captions.forEach(function (caption) {
       const words = Array.isArray(caption.words) ? caption.words : [];
       if (words.length) caption.text = words.map(function (word) { return String(word.text || word.word || '').trim(); }).filter(Boolean).join(' ');
-      const timed = engine.normalizeWords(words).filter(function (word) {
-        return word.startMs !== null && word.endMs !== null && word.endMs > word.startMs;
-      });
-      if (timed.length) {
-        caption.start = Math.min.apply(null, timed.map(function (word) { return word.startMs; })) / 1000;
-        caption.end = Math.max.apply(null, timed.map(function (word) { return word.endMs; })) / 1000;
+      const timedWords = engine.normalizeWords(words);
+      const allWordsMeasured = timedWords.length === words.length && timedWords.length > 0 &&
+        timedWords.every(function (word) {
+          return word.hasMeasuredTiming && word.startMs !== null && word.endMs !== null && word.endMs > word.startMs;
+        });
+      if (allWordsMeasured) {
+        caption.start = Math.min.apply(null, timedWords.map(function (word) { return word.startMs; })) / 1000;
+        caption.end = Math.max.apply(null, timedWords.map(function (word) { return word.endMs; })) / 1000;
         caption.startMs = Math.round(caption.start * 1000);
         caption.endMs = Math.round(caption.end * 1000);
       }
