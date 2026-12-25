@@ -75,6 +75,29 @@ test('Pro Creator routes to Sarvam while Free provider allowlist does not expose
   );
 });
 
+test('Gnani is excluded from automatic caption routing but remains explicitly selectable', () => {
+  const registry = createProviderRegistry({
+    providers: {
+      gnaniApiKey: 'gnani-test',
+      chariotApiKey: 'chariot-test',
+      groqApiKey: 'groq-test'
+    },
+    freePlanProviderAllowlist: ['gnani', 'chariot', 'groq'],
+    freePlanProviderPriority: ['gnani', 'chariot', 'groq']
+  });
+  const automatic = registry.selectForPlan({
+    planCode: 'free',
+    requestedProvider: 'auto',
+    language: 'te'
+  });
+  assert.equal(automatic.primary.name, 'chariot');
+  assert.deepEqual(automatic.fallbacks.map(provider => provider.name), ['groq']);
+  assert.equal(
+    registry.selectForPlan({ planCode: 'free', requestedProvider: 'gnani', language: 'te' }).primary.name,
+    'gnani'
+  );
+});
+
 test('Chariot adapter marks word timestamps as provider-estimated and never calls real provider in tests', async () => {
   let seenPath = '';
   let seenKey = '';
