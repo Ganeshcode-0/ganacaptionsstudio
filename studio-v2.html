@@ -487,8 +487,10 @@
 
             <!-- Four-layer composition: video → behind text → person cutout → front text -->
             <div id="captionBehindLayer" class="absolute inset-0 z-10 pointer-events-none overflow-hidden"></div>
+            <canvas id="captionStageBehindCanvas" class="absolute inset-0 z-[11] pointer-events-none w-full h-full"></canvas>
             <canvas id="personForegroundCanvas" class="absolute inset-0 z-[15] pointer-events-none hidden" aria-hidden="true"></canvas>
             <div id="captionRenderLayer" class="absolute inset-0 z-20 pointer-events-none overflow-hidden"></div>
+            <canvas id="captionStageFrontCanvas" class="absolute inset-0 z-[21] pointer-events-none w-full h-full"></canvas>
 
             <!-- On-Canvas CapCut Selection Bounding Box -->
             <div id="canvasSelectionBox" class="canvas-bbox hidden">
@@ -728,6 +730,19 @@
               <div class="text-[11px] text-slate-400">16 caption templates. Applying a style never changes word or caption timing.</div>
               <button id="btnApplyTemplateAll" type="button" title="Apply the selected caption style to every caption" class="px-2.5 py-1.5 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/35 text-[11px] font-bold shrink-0 hover:bg-[#FF9F1C]/25">Apply to all</button>
             </div>
+            <div class="flex flex-wrap items-center gap-2 bg-[#0B0E16] border border-white/10 rounded-xl p-2 text-[10px]">
+              <span class="text-slate-400 font-bold uppercase tracking-wider">Scope</span>
+              <select id="tplScopeSelect" class="bg-[#141824] border border-white/10 rounded-lg px-2 py-1 text-white outline-none focus:border-[#FF9F1C]">
+                <option value="selected">Selected cue</option>
+                <option value="all">Entire video</option>
+                <option value="range">Timeline range (ms)</option>
+              </select>
+              <div id="tplRangeControls" class="hidden flex items-center gap-1.5">
+                <input id="tplRangeStartMs" type="number" min="0" step="50" value="0" placeholder="Start ms" class="w-20 bg-[#141824] border border-white/10 rounded-lg px-2 py-1 text-white outline-none" />
+                <span class="text-slate-500">–</span>
+                <input id="tplRangeEndMs" type="number" min="1" step="50" value="5000" placeholder="End ms" class="w-20 bg-[#141824] border border-white/10 rounded-lg px-2 py-1 text-white outline-none" />
+              </div>
+            </div>
             <div id="templateCardGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
           </div>
 
@@ -739,6 +754,40 @@
                 <button id="btnStyleBehindToggle" type="button" class="px-2 py-0.5 rounded-full text-[10px] font-bold border transition"></button>
               </div>
               <input id="styleTextInput" type="text" placeholder="Select or add a caption..." class="w-full bg-[#141824] border border-white/10 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-white outline-none focus:border-[#FF9F1C]" />
+            </div>
+
+            <div id="tierScopeBar" class="flex items-center gap-1 bg-[#0B0E16] border border-white/10 rounded-xl p-1 text-[10px] font-bold">
+              <button type="button" data-tier-scope="shared" class="flex-1 py-1 rounded-lg bg-[#FF9F1C] text-[#07090F]">Shared</button>
+              <button type="button" data-tier-scope="tier1" class="flex-1 py-1 rounded-lg text-slate-400 hover:text-white">Line 1</button>
+              <button type="button" data-tier-scope="tier2" class="flex-1 py-1 rounded-lg text-slate-400 hover:text-white">Line 2</button>
+              <button type="button" data-tier-scope="tier3" class="flex-1 py-1 rounded-lg text-slate-400 hover:text-white">Line 3</button>
+            </div>
+            <div id="tierOverridePanel" class="hidden bg-[#0B0E16] border border-[#FF9F1C]/25 rounded-xl p-2.5 space-y-2 text-[10px]">
+              <div class="flex items-center justify-between">
+                <span id="tierOverrideTitle" class="font-bold text-[#FFB454] uppercase tracking-wider">Line 1 Override</span>
+                <button id="btnResetTierOverride" type="button" class="px-2 py-0.5 rounded bg-white/10 text-slate-300 hover:bg-white/15">Reset tier</button>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="space-y-1 text-slate-400">Font
+                  <input id="tierFontInput" type="text" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1 text-white outline-none" />
+                </label>
+                <label class="space-y-1 text-slate-400">Weight
+                  <select id="tierWeightSelect" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1 text-white outline-none">
+                    <option value="400">400 Regular</option><option value="600">600 SemiBold</option><option value="700">700 Bold</option><option value="800">800 ExtraBold</option><option value="900">900 Black</option>
+                  </select>
+                </label>
+              </div>
+              <div class="grid grid-cols-3 gap-2 items-end">
+                <label class="space-y-1 text-slate-400">Size <span id="tierSizeVal" class="text-white font-mono">24</span>
+                  <input id="tierSizeRange" type="range" min="10" max="96" value="24" class="cc-slider w-full" />
+                </label>
+                <label class="space-y-1 text-slate-400">Glow <span id="tierGlowVal" class="text-white font-mono">0</span>
+                  <input id="tierGlowRange" type="range" min="0" max="48" value="0" class="cc-slider w-full" />
+                </label>
+                <label class="space-y-1 text-slate-400">Color
+                  <input id="tierColorInput" type="color" value="#FFFFFF" class="w-full h-7 rounded border border-white/15 bg-transparent cursor-pointer" />
+                </label>
+              </div>
             </div>
 
             <div class="flex items-center gap-1 overflow-x-auto pb-1 border-b border-white/10 text-[11px] font-semibold">
@@ -2087,9 +2136,43 @@
         element.style.top = centerY + 'px';
       }
 
+      function resolveCanonicalTemplateForCue(cue) {
+        const canonicalId = cue?.tplId || cue?.templateId;
+        const base = canonicalId && window.GanaFiveTemplates?.getById?.(canonicalId)?.canonical;
+        if (!base) return null;
+        const ov = cue?.tierOverrides;
+        const hasPos = Number.isFinite(Number(cue?.x)) || Number.isFinite(Number(cue?.y));
+        if (!ov && !hasPos) return base;
+        const cfg = JSON.parse(JSON.stringify(base));
+        if (Number.isFinite(Number(cue?.x))) cfg.position.x = Number(cue.x);
+        if (Number.isFinite(Number(cue?.y))) cfg.position.y = Number(cue.y);
+        if (ov?.tier1) Object.assign(cfg.tier1, ov.tier1);
+        if (ov?.tier2) Object.assign(cfg.tier2, ov.tier2);
+        if (ov?.tier3) Object.assign(cfg.tier3, ov.tier3);
+        return cfg;
+      }
+
+      function prepareStageOverlayCanvas(canvasEl, frameWidth, frameHeight) {
+        if (!canvasEl) return null;
+        const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+        const pw = Math.max(1, Math.round(frameWidth * dpr));
+        const ph = Math.max(1, Math.round(frameHeight * dpr));
+        if (canvasEl.width !== pw || canvasEl.height !== ph) {
+          canvasEl.width = pw;
+          canvasEl.height = ph;
+        }
+        const ctx = canvasEl.getContext('2d');
+        if (!ctx) return null;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, frameWidth, frameHeight);
+        return ctx;
+      }
+
       function renderStageCaptions(replayAnim = false) {
         const frontLayer = document.getElementById('captionRenderLayer');
         const behindLayer = document.getElementById('captionBehindLayer');
+        const frontStageCtx = prepareStageOverlayCanvas(document.getElementById('captionStageFrontCanvas'), Math.max(1, document.getElementById('videoFrame').clientWidth || Number(document.getElementById('videoFrame').dataset.computedWidth) || 390), Math.max(1, Number(document.getElementById('videoFrame').dataset.computedHeight) || document.getElementById('videoFrame').clientHeight || 390));
+        const behindStageCtx = prepareStageOverlayCanvas(document.getElementById('captionStageBehindCanvas'), Math.max(1, document.getElementById('videoFrame').clientWidth || Number(document.getElementById('videoFrame').dataset.computedWidth) || 390), Math.max(1, Number(document.getElementById('videoFrame').dataset.computedHeight) || document.getElementById('videoFrame').clientHeight || 390));
         const frameEl = document.getElementById('videoFrame');
         const video = document.getElementById('stageVideo');
         const project = getActiveProject();
@@ -2126,30 +2209,24 @@
         const behindEntries = maskReady ? plan.behind : [];
         const frontEntries = maskReady ? plan.front : plan.active;
 
-        const renderOne = (cue, frameState, targetLayer, applyFaceAvoidance) => {
+        const renderOne = (cue, frameState, targetLayer, stageCtx, applyFaceAvoidance) => {
           let renderCue = cue;
           if (applyFaceAvoidance && faceForStage && window.personMaskEngine?.resolveFaceSafeY) {
             const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForStage, frameWidth, frameHeight);
             if (safe.adjusted) renderCue = { ...cue, y: safe.y };
           }
-          const exactElement = exactLibrary && exactLibrary.createSceneElement(renderCue, {
-            currentTime: state.currentTime,
-            frameHeight,
-            frameWidth,
-            scriptMode: project?.scriptMode || state.lang
-          });
-          if (exactElement) {
-            if (frameState) {
-              exactElement.dataset.activeWordIndex = String(frameState.activeWordIndex);
-              exactElement.dataset.currentTimeMs = String(frameState.timeMs);
-            }
-            targetLayer.appendChild(exactElement);
-            applyDomCaptionSafeZone(exactElement, renderCue, frameState?.safeZone, frameWidth, frameHeight);
-            return;
+          const canonicalTpl = resolveCanonicalTemplateForCue(renderCue);
+          let renderedOnStageCanvas = false;
+          if (canonicalTpl && stageCtx && window.GanaCanonicalTemplateEngine?.renderCaptionFrame && renderCue?.text) {
+            const desc = window.GanaCanonicalTemplateEngine.renderCaptionFrame(
+              stageCtx, frameWidth, frameHeight, Number(state.currentTime) || 0, renderCue, canonicalTpl
+            );
+            renderedOnStageCanvas = Boolean(desc && desc.rendered !== false);
           }
 
           const element = document.createElement('div');
-          element.style.cssText = buildCaptionStyleString(renderCue, replayAnim);
+          element.dataset.templateId = String(renderCue.tplId || renderCue.templateId || '');
+          element.style.cssText = buildCaptionStyleString(renderCue, replayAnim) + (renderedOnStageCanvas ? ';opacity:0;pointer-events:none;' : '');
           const records = Array.isArray(renderCue.words) ? renderCue.words : [];
           const speakerLabel = window.GanaRenderSpec?.getSpeakerLabel?.(renderCue);
           const speakerMarkup = speakerLabel
@@ -2203,9 +2280,9 @@
           }
         };
 
-        behindEntries.forEach(entry => renderOne(entry.cue, entry.frame, behindLayer, true));
+        behindEntries.forEach(entry => renderOne(entry.cue, entry.frame, behindLayer, behindStageCtx, true));
         updatePreviewPersonForeground(video, frameEl, maskReady);
-        frontEntries.forEach(entry => renderOne(entry.cue, entry.frame, frontLayer, false));
+        frontEntries.forEach(entry => renderOne(entry.cue, entry.frame, frontLayer, frontStageCtx, false));
 
         const selected = getSelectedCaption();
         const bbox = document.getElementById('canvasSelectionBox');
@@ -2825,6 +2902,41 @@
         grid.querySelectorAll('[data-apply-tpl]').forEach(button => {
           button.addEventListener('click', () => {
             const card = window.GanaFiveTemplates.getById(button.getAttribute('data-apply-tpl'));
+            const scope = document.getElementById('tplScopeSelect')?.value || 'selected';
+            const project = getActiveProject();
+            if (scope === 'all') {
+              if (!project) return;
+              pushUndo();
+              applyTemplateToProject(project, card);
+              saveStorage();
+              renderStageCaptions(false);
+              renderCueList();
+              renderTimeline();
+              syncStyleControls();
+              renderTemplateCards();
+              showToast('Applied ' + card.name + ' to entire video. Word timing preserved.');
+              return;
+            }
+            if (scope === 'range') {
+              if (!project) return;
+              const startMs = Math.max(0, Number(document.getElementById('tplRangeStartMs')?.value) || 0);
+              const endMs = Math.max(startMs + 1, Number(document.getElementById('tplRangeEndMs')?.value) || startMs + 1);
+              pushUndo();
+              let applied = 0;
+              (project.captions || []).forEach(c => {
+                const cs = Number.isFinite(Number(c.startMs)) ? Number(c.startMs) : Math.round((Number(c.start) || 0) * 1000);
+                const ce = Number.isFinite(Number(c.endMs)) ? Number(c.endMs) : Math.round((Number(c.end) || 0) * 1000);
+                if (ce > startMs && cs < endMs && applyTemplateToCaption(c, card)) applied += 1;
+              });
+              saveStorage();
+              renderStageCaptions(false);
+              renderCueList();
+              renderTimeline();
+              syncStyleControls();
+              renderTemplateCards();
+              showToast(`Applied ${card.name} to ${applied} cue(s) in range. Word timing preserved.`);
+              return;
+            }
             const caption = getSelectedCaption();
             if (!caption) {
               showToast('Select a caption first');
@@ -2842,6 +2954,70 @@
           });
         });
       }
+
+      let activeTierScope = 'shared';
+      function syncTierInspectorUI() {
+        const panel = document.getElementById('tierOverridePanel');
+        if (!panel) return;
+        document.querySelectorAll('#tierScopeBar [data-tier-scope]').forEach(btn => {
+          const isAct = btn.getAttribute('data-tier-scope') === activeTierScope;
+          btn.className = 'flex-1 py-1 rounded-lg ' + (isAct ? 'bg-[#FF9F1C] text-[#07090F]' : 'text-slate-400 hover:text-white');
+        });
+        const c = getSelectedCaption();
+        if (activeTierScope === 'shared' || !c) {
+          panel.classList.add('hidden');
+          return;
+        }
+        panel.classList.remove('hidden');
+        const resolved = resolveCanonicalTemplateForCue(c);
+        const tier = resolved?.[activeTierScope] || resolved?.tier1 || {};
+        document.getElementById('tierOverrideTitle').textContent = activeTierScope.replace('tier', 'Line ') + ' Override';
+        document.getElementById('tierFontInput').value = tier.font || 'Inter';
+        document.getElementById('tierWeightSelect').value = String(tier.weight || 700);
+        document.getElementById('tierSizeRange').value = String(Math.round(Number(tier.size) || 24));
+        document.getElementById('tierSizeVal').textContent = String(Math.round(Number(tier.size) || 24));
+        document.getElementById('tierGlowRange').value = String(Math.round(Number(tier.glowBlur) || 0));
+        document.getElementById('tierGlowVal').textContent = String(Math.round(Number(tier.glowBlur) || 0));
+        document.getElementById('tierColorInput').value = /^#[0-9a-fA-F]{6}$/.test(String(tier.color || '')) ? tier.color : '#FFFFFF';
+      }
+
+      function updateSelectedTierOverride(patch) {
+        const c = getSelectedCaption();
+        if (!c || activeTierScope === 'shared') return;
+        pushUndo();
+        if (!c.tierOverrides || typeof c.tierOverrides !== 'object') c.tierOverrides = {};
+        c.tierOverrides[activeTierScope] = Object.assign({}, c.tierOverrides[activeTierScope] || {}, patch);
+        saveStorage();
+        renderStageCaptions(false);
+        syncTierInspectorUI();
+      }
+
+      document.getElementById('tplScopeSelect')?.addEventListener('change', (e) => {
+        document.getElementById('tplRangeControls')?.classList.toggle('hidden', e.target.value !== 'range');
+      });
+      document.querySelectorAll('#tierScopeBar [data-tier-scope]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTierScope = btn.getAttribute('data-tier-scope') || 'shared';
+          syncTierInspectorUI();
+        });
+      });
+      document.getElementById('tierFontInput')?.addEventListener('change', (e) => updateSelectedTierOverride({ font: e.target.value.trim() || 'Inter' }));
+      document.getElementById('tierWeightSelect')?.addEventListener('change', (e) => updateSelectedTierOverride({ weight: Number(e.target.value) || 700 }));
+      document.getElementById('tierSizeRange')?.addEventListener('input', (e) => updateSelectedTierOverride({ size: Number(e.target.value) || 24 }));
+      document.getElementById('tierGlowRange')?.addEventListener('input', (e) => {
+        const v = Number(e.target.value) || 0;
+        updateSelectedTierOverride({ glowEnabled: v > 0, glowBlur: v });
+      });
+      document.getElementById('tierColorInput')?.addEventListener('input', (e) => updateSelectedTierOverride({ color: e.target.value }));
+      document.getElementById('btnResetTierOverride')?.addEventListener('click', () => {
+        const c = getSelectedCaption();
+        if (!c || activeTierScope === 'shared' || !c.tierOverrides) return;
+        pushUndo();
+        delete c.tierOverrides[activeTierScope];
+        saveStorage();
+        renderStageCaptions(false);
+        syncTierInspectorUI();
+      });
       function setStyleSubTab(sub) {
         state.activeStyleTab = sub;
         ['text', 'font', 'stroke', 'shadow', 'glow', 'bg'].forEach(s => {
@@ -2872,6 +3048,7 @@
         }
         bBtn.textContent = c.behindPerson ? 'Behind Head: ON' : 'Front of Torso';
         bBtn.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition ' + (c.behindPerson ? 'bg-[#6E34FD]/25 border-[#6E34FD] text-purple-200' : 'bg-white/5 border-white/15 text-slate-300');
+        syncTierInspectorUI();
 
         renderSwatches('textColorSwatches', c.color, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.color = hex; renderStageCaptions(false); syncStyleControls(); });
         renderSwatches('strokeColorSwatches', c.strokeColor, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.strokeColor = hex; if (!c.strokeWidth) c.strokeWidth = 2; renderStageCaptions(false); syncStyleControls(); });
@@ -3539,8 +3716,7 @@
       }
 
       function renderCaptionCueToCanvas(ctx, c, t, w, h) {
-        const canonicalId = c?.tplId || c?.templateId;
-        const canonicalTpl = canonicalId && window.GanaFiveTemplates?.getById?.(canonicalId)?.canonical;
+        const canonicalTpl = resolveCanonicalTemplateForCue(c);
         if (canonicalTpl && window.GanaCanonicalTemplateEngine?.renderCaptionFrame && c?.text) {
           const rendered = window.GanaCanonicalTemplateEngine.renderCaptionFrame(ctx, w, h, t, c, canonicalTpl);
           if (rendered && rendered.rendered !== false) return;
