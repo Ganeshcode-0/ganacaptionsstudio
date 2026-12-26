@@ -34,10 +34,11 @@ test('Auto Captions renders the backend message instead of coercing the error ob
 });
 
 test('Auto Captions continues through the backend plan router with Groq configured as its primary free provider', () => {
-  assert.match(
-    studio,
-    /\/api\/transcribe\?language=.*provider=auto/
-  );
+  assert.match(studio, /const transcriptionQuery = new URLSearchParams\(/);
+  assert.match(studio, /provider: selectedProvider/);
+  assert.match(studio, /if \(selectedModel\) transcriptionQuery\.set\('model', selectedModel\)/);
+  assert.match(studio, /\/api\/transcribe\?' \+ transcriptionQuery\.toString\(\)/);
+  assert.match(studio, /method: 'POST', headers: requestHeaders, body: file/);
   assert.match(studio, /setAutoCaptionStage\(2, 'Transcription is running/);
   assert.match(studio, /auto-caption-indeterminate/);
   assert.doesNotMatch(studio, /estimated progress/);
