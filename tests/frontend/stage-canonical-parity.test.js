@@ -286,7 +286,8 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
 
     const result = await cdp.send('Runtime.evaluate', {
       returnByValue: true,
-      expression: `(() => {
+      awaitPromise: true,
+      expression: `(async () => {
         document.querySelector('[data-open-proj="stage_parity_proj"]').click();
         const ruler = document.getElementById('timelineRuler');
         if (ruler) {
@@ -317,6 +318,18 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
         if (btns.length !== 16) throw new Error('Expected 16 template buttons, got ' + btns.length);
 
         const sel = document.getElementById('aspectSelect');
+        const waitForStageInk = async (label) => {
+          for (let attempt = 0; attempt < 120; attempt++) {
+            const pixels = frontCanvas.getContext('2d').getImageData(0, 0, frontCanvas.width, frontCanvas.height).data;
+            let alphaPixels = 0;
+            for (let i = 3; i < pixels.length; i += 16) {
+              if (pixels[i] > 10) alphaPixels++;
+            }
+            if (alphaPixels >= 10) return alphaPixels;
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          throw new Error('Timed out waiting for the font-ready stage repaint: ' + label);
+        };
         const ratios = ['9:16', '16:9', '1:1', '4:5'];
         const ratioDimensions = {
           '9:16': [1080, 1920],
@@ -348,6 +361,7 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
           for (const r of ratios) {
             sel.value = r;
             sel.dispatchEvent(new Event('change', { bubbles: true }));
+            await waitForStageInk(btn.getAttribute('data-apply-tpl') + ' / ' + r + ' / selected cue');
             const ctx = frontCanvas.getContext('2d');
             const img = ctx.getImageData(0, 0, frontCanvas.width, frontCanvas.height).data;
             let alphaPixels = 0;
@@ -361,6 +375,7 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
             nonBlankChecks++;
             for (const timeSec of sampleTimesSec) {
               seekTo(timeSec);
+              await waitForStageInk(btn.getAttribute('data-apply-tpl') + ' / ' + r + ' / ' + Math.round(timeSec * 1000) + 'ms');
               const sampled = ctx.getImageData(0, 0, frontCanvas.width, frontCanvas.height).data;
               let sampledAlphaPixels = 0;
               for (let i = 3; i < sampled.length; i += 16) {

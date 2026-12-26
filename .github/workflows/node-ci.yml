@@ -49,15 +49,15 @@ jobs:
           ffmpeg -version
           ffprobe -version
 
-      - name: Install Chrome for template visual regression tests
-        uses: browser-actions/setup-chrome@v1
-        id: setup-chrome
-
       - name: Syntax check
         run: npm run syntax-check
 
       - name: Run backend and frontend tests
         run: npm test
+
+      - name: Install Chrome for template visual regression tests
+        uses: browser-actions/setup-chrome@v1
+        id: setup-chrome
 
       - name: Run 16-template stage parity browser test
         env:
