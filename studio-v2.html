@@ -990,6 +990,7 @@
       // Runtime-only map of projectId -> active Blob URL & File
       const sessionVideoUrls = new Map();
       const sessionVideoFiles = new Map();
+      let videoSourceReplacementInProgress = false;
 
       let state = {
         view: 'home',
@@ -1578,6 +1579,16 @@
           showToast('Please select a valid video file (MP4, MOV, WebM)');
           return;
         }
+        if (replaceCurrent) {
+          if (activeExportRecorder && activeExportRecorder.state !== 'inactive') {
+            showToast('Wait for the current export to finish before replacing the video.');
+            return;
+          }
+          videoSourceReplacementInProgress = true;
+          const exportButton = document.getElementById('btnExportVideo');
+          if (exportButton) exportButton.disabled = true;
+        }
+        try {
         showToast('Loading video & extracting filmstrip...');
         const meta = await extractVideoMetadataAndFrames(file);
         const sizeLabel = Math.max(1, Math.round(file.size / 1048576)) + 'M';
@@ -1668,9 +1679,16 @@
         } else {
           updateDriveBadge('failed', 'Cloud sync engine unavailable — video is local only.');
           showToast('Cloud sync is unavailable. This video is saved only in this browser.');
+        }        } finally {
+          if (replaceCurrent) {
+            videoSourceReplacementInProgress = false;
+            const exportButton = document.getElementById('btnExportVideo');
+            if (exportButton && (!activeExportRecorder || activeExportRecorder.state === 'inactive')) {
+              exportButton.disabled = false;
+            }
+          }
         }
       }
-
       // ==================== FIXED STAGE LOCK ====================
       function resizeFixedStage() {
         const box = document.getElementById('fixedStageBox');
@@ -3806,6 +3824,10 @@
       }
 
       async function exportBurnedInVideo() {
+        if (videoSourceReplacementInProgress) {
+          showToast('Wait until the selected video is ready before exporting.');
+          return;
+        }
         if (activeExportRecorder && activeExportRecorder.state !== 'inactive') {
           showToast('An export is already running.');
           return;
@@ -3851,89 +3873,22 @@
         // this preflight, Chrome may leave the source video paused and MediaRecorder
         // will never receive frames. Keep the preflight muted so no audio leaks.
         if (vid.src) {
-          // Start playback directly from the Export click so browser activation
-          // is available, then wait for real decoded frames before building the
-          // audio/recorder graph. A play() promise can resolve before Chromium
-          // has presented its first frame; starting the recorder at that point
-          // can leave requestVideoFrameCallback idle forever.
+          // Prime playback directly from the Export click before async audio and
+          // canvas setup can consume transient user activation. Keep it muted
+          // until the export audio route is configured below.
+          try { vid.currentTime = 0; } catch (_) {}
+          vid.muted = true;
           try {
-            try { vid.currentTime = 0; } catch (_) {}
-            vid.muted = true;
             const activationPlayback = vid.play();
             if (activationPlayback && typeof activationPlayback.then === 'function') {
               await activationPlayback;
             }
-
-            if (typeof vid.requestVideoFrameCallback === 'function') {
-              let decodedFrames = 0;
-              let callbackId = null;
-              let timeoutId = null;
-              await new Promise((resolve, reject) => {
-                const finish = (error) => {
-                  if (timeoutId !== null) clearTimeout(timeoutId);
-                  if (callbackId !== null && typeof vid.cancelVideoFrameCallback === 'function') {
-                    try { vid.cancelVideoFrameCallback(callbackId); } catch (_) {}
-                  }
-                  if (error) reject(error);
-                  else resolve();
-                };
-                const onFrame = () => {
-                  decodedFrames += 1;
-                  if (decodedFrames >= 3) {
-                    finish();
-                    return;
-                  }
-                  callbackId = vid.requestVideoFrameCallback(onFrame);
-                };
-                timeoutId = setTimeout(() => {
-                  finish(new Error('The source video did not produce enough decoded frames.'));
-                }, 1800);
-                callbackId = vid.requestVideoFrameCallback(onFrame);
-              });
-            } else {
-              const warmupStart = vid.currentTime;
-              const warmupDeadline = performance.now() + 1800;
-              await new Promise((resolve, reject) => {
-                const poll = () => {
-                  if (vid.currentTime - warmupStart >= 0.08) {
-                    resolve();
-                  } else if (performance.now() >= warmupDeadline) {
-                    reject(new Error('The source video did not advance during decoder warm-up.'));
-                  } else {
-                    setTimeout(poll, 20);
-                  }
-                };
-                poll();
-              });
-            }
-
-            // Warm the decoder, then rewind while paused so the recorded file
-            // still begins at source time zero. Playback is started again only
-            // after the recorder has been created and started below.
-            vid.pause();
-            await new Promise((resolve) => {
-              let settled = false;
-              const finish = () => {
-                if (settled) return;
-                settled = true;
-                vid.removeEventListener('seeked', finish);
-                resolve();
-              };
-              vid.addEventListener('seeked', finish, { once: true });
-              try {
-                vid.currentTime = 0;
-                if (!vid.seeking) finish();
-              } catch (_) {
-                finish();
-              }
-              setTimeout(finish, 1200);
-            });
           } catch (playbackError) {
             try { vid.pause(); } catch (_) {}
             vid.muted = state.muted;
             progressWrap?.classList.add('hidden');
             document.getElementById('modalExport')?.classList.remove('hidden');
-            showToast('Video could not prepare decoded frames. Press Play once, then retry export.');
+            showToast('Browser blocked video playback. Press Play once, then retry export.');
             return;
           }
         }
@@ -4173,7 +4128,7 @@
         }
         proj.captions.forEach(cue => window.GanaRenderSpec?.syncCueTiming?.(cue));
         if (vid.src) {
-          // The preflight already warmed and rewound the source to frame zero.
+          vid.currentTime = 0;
           vid.muted = false;
           if (vid._ganaStudioExportAudio) {
             vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
