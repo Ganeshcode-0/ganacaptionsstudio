@@ -503,7 +503,9 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
     // Element.click() called from Runtime.evaluate does not reliably grant
     // transient user activation in headless Chrome. AudioContext.resume() and
     // HTMLMediaElement.play() are therefore rejected on some CI runners.
-    window.__ganaCapturedBlobs = [];
+    await cdp.send('Runtime.evaluate', {
+      expression: 'window.__ganaCapturedBlobs = [];'
+    });
     const getElementCenter = async (selector) => {
       const result = await cdp.send('Runtime.evaluate', {
         returnByValue: true,
