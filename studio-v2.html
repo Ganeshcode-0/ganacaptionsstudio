@@ -1596,7 +1596,6 @@
         if (replaceCurrent && getActiveProject()) {
           const proj = getActiveProject();
           const oldUrl = sessionVideoUrls.get(proj.id);
-          if (oldUrl) URL.revokeObjectURL(oldUrl);
           sessionVideoUrls.set(proj.id, meta.url);
           sessionVideoFiles.set(proj.id, file);
           proj.durationSec = meta.duration;
@@ -1613,6 +1612,32 @@
           proj.updated = nowStamp();
           saveStorage();
           openProject(proj.id);
+          if (oldUrl && oldUrl !== meta.url) {
+            const stageVideo = document.getElementById('stageVideo');
+            const newSourceReady = stageVideo ? await new Promise((resolve) => {
+              let settled = false;
+              const finish = (ready) => {
+                if (settled) return;
+                settled = true;
+                stageVideo.removeEventListener('loadedmetadata', checkReady);
+                stageVideo.removeEventListener('error', onError);
+                resolve(ready);
+              };
+              const checkReady = () => {
+                if (stageVideo.currentSrc === meta.url && stageVideo.readyState >= 1) finish(true);
+              };
+              const onError = () => finish(false);
+              stageVideo.addEventListener('loadedmetadata', checkReady);
+              stageVideo.addEventListener('error', onError);
+              checkReady();
+              setTimeout(() => finish(
+                stageVideo.currentSrc === meta.url && stageVideo.readyState >= 1
+              ), 3000);
+            }) : false;
+            // Keep the prior blob alive until the replacement has actually
+            // become the stage video's active source.
+            if (newSourceReady) URL.revokeObjectURL(oldUrl);
+          }
           showToast('Video attached to project');
           return;
         }
@@ -1679,7 +1704,8 @@
         } else {
           updateDriveBadge('failed', 'Cloud sync engine unavailable — video is local only.');
           showToast('Cloud sync is unavailable. This video is saved only in this browser.');
-        }        } finally {
+        }
+        } finally {
           if (replaceCurrent) {
             videoSourceReplacementInProgress = false;
             const exportButton = document.getElementById('btnExportVideo');
