@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
-const { spawn, execFileSync } = require('node:child_process');
+const { spawn, spawnSync, execFileSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '../..');
 
@@ -142,15 +142,46 @@ async function launchChrome(targetUrl) {
   };
 }
 
-function detectPulseOnsets(ffmpegPath, mediaPath) {
-  const res = execFileSync(ffmpegPath, [
+function extractRawGrayFrame(ffmpegPath, mediaPath, timeSeconds, width = 540, height = 960) {
+  const out = spawnSync(ffmpegPath, [
+    '-v', 'error',
     '-i', mediaPath,
-    '-af', 'silencedetect=noise=-35dB:d=0.1',
-    '-f', 'null', '-'
-  ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  // silencedetect prints to stderr, which execFileSync captures only on error unless redirected;
-  // wait: Node execFileSync returns stdout; let's use spawnSync to read stderr reliably.
-  return res;
+    '-ss', String(timeSeconds),
+    '-frames:v', '1',
+    '-vf', `scale=${width}:${height}:flags=bilinear,format=gray`,
+    '-f', 'rawvideo',
+    '-pix_fmt', 'gray',
+    'pipe:1'
+  ], { encoding: null, maxBuffer: width * height + 1024 });
+  if (out.error) throw out.error;
+  if (out.status !== 0) {
+    throw new Error(`FFmpeg frame extraction failed at ${timeSeconds}s: ${String(out.stderr || '')}`);
+  }
+  const frame = Buffer.from(out.stdout || []);
+  if (frame.length !== width * height) {
+    throw new Error(`Expected ${width * height} grayscale pixels at ${timeSeconds}s, got ${frame.length}`);
+  }
+  return frame;
+}
+
+function countBrightPixels(frame, threshold = 180) {
+  let count = 0;
+  for (const value of frame) if (value >= threshold) count++;
+  return count;
+}
+
+function saveVideoFramePng(ffmpegPath, mediaPath, timeSeconds, outputPath) {
+  const out = spawnSync(ffmpegPath, [
+    '-y', '-v', 'error',
+    '-i', mediaPath,
+    '-ss', String(timeSeconds),
+    '-frames:v', '1',
+    outputPath
+  ], { encoding: 'utf8' });
+  if (out.error) throw out.error;
+  if (out.status !== 0 || !fs.existsSync(outputPath)) {
+    throw new Error(`Could not save encoded-video evidence frame at ${timeSeconds}s: ${out.stderr || ''}`);
+  }
 }
 
 function getSilenceLogs(ffmpegPath, mediaPath) {
@@ -185,18 +216,18 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
   fs.writeFileSync(sourceSrtPath, [
     '1',
     '00:00:00,400 --> 00:00:01,400',
-    'Pulse one marker',
+    'CAPTION EXPORT ONE',
     '',
     '2',
     '00:00:01,450 --> 00:00:02,800',
-    'Pulse two and three',
+    'CAPTION EXPORT TWO',
     ''
   ].join('\n'), 'utf8');
 
   // 3.0s 540x960 30fps video + 3 deterministic 1000Hz audio pulses at 0.50s, 1.50s, 2.50s
   execFileSync(ffmpegPath, [
     '-y',
-    '-f', 'lavfi', '-i', 'testsrc2=size=540x960:rate=30:duration=3',
+    '-f', 'lavfi', '-i', 'color=c=0x101010:s=540x960:r=30:d=3',
     '-f', 'lavfi', '-i', "aevalsrc='if(between(t,0.5,0.65)+between(t,1.5,1.65)+between(t,2.5,2.65),0.8*sin(2*PI*1000*t),0)':s=48000:d=3",
     '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
     '-c:a', 'aac', '-b:a', '128k',
@@ -267,6 +298,7 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
     await new Promise(r => setTimeout(r, 300));
 
     await cdp.send('Runtime.evaluate', {
+      userGesture: true,
       expression: `(() => {
         window.__ganaCapturedBlobs = [];
         document.getElementById('btnOpenExport').click();
@@ -311,6 +343,49 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
     const aStart = Number(expA.start_time || 0);
     const avStartOffset = Math.abs(vStart - aStart);
     const expDuration = Number(expProbe.format.duration || 0);
+    assert.match(exportedDataUrl.type || '', /video\\/webm/i, 'The forced MediaRecorder fallback should produce an actual WebM file.');
+
+    // Verify frames after the browser has encoded the real export Blob. The source is
+    // deliberately near-black, so bright pixels in the active samples must come from
+    // burned-in caption glyphs, not from the source footage or the editor UI.
+    const artifactDir = path.join(root, 'test-results', 'phase4-export');
+    fs.rmSync(artifactDir, { recursive: true, force: true });
+    fs.mkdirSync(artifactDir, { recursive: true });
+    const frameSamples = [
+      { label: 'cue-one-active', timeSec: 0.8 },
+      { label: 'cue-two-active', timeSec: 2.0 },
+      { label: 'no-cue-after-end', timeSec: 2.9 }
+    ];
+    const captionFrameMetrics = [];
+    for (const sample of frameSamples) {
+      const grayFrame = extractRawGrayFrame(ffmpegPath, exportedVideoPath, sample.timeSec);
+      const brightPixels = countBrightPixels(grayFrame, 180);
+      const pngName = sample.label + '.png';
+      saveVideoFramePng(ffmpegPath, exportedVideoPath, sample.timeSec, path.join(artifactDir, pngName));
+      captionFrameMetrics.push({
+        label: sample.label,
+        timeSec: sample.timeSec,
+        brightPixelsAtLuma180: brightPixels,
+        evidencePng: pngName
+      });
+    }
+    const activeOne = captionFrameMetrics[0].brightPixelsAtLuma180;
+    const activeTwo = captionFrameMetrics[1].brightPixelsAtLuma180;
+    const inactive = captionFrameMetrics[2].brightPixelsAtLuma180;
+    assert.ok(activeOne > inactive + 200, `First active caption frame has no convincing burned-in text signal: ${JSON.stringify(captionFrameMetrics)}`);
+    assert.ok(activeTwo > inactive + 200, `Second active caption frame has no convincing burned-in text signal: ${JSON.stringify(captionFrameMetrics)}`);
+
+    fs.writeFileSync(path.join(artifactDir, 'manifest.json'), JSON.stringify({
+      exportMimeType: exportedDataUrl.type,
+      exportBytes: exportedDataUrl.size,
+      container: expProbe.format.format_name,
+      durationSec: expDuration,
+      video: { codec: expV.codec_name, width: expV.width, height: expV.height },
+      audio: { codec: expA.codec_name },
+      captionFrameMetrics,
+      brightnessThreshold: 180,
+      comparisonNote: 'Counts bright grayscale pixels in decoded frames from the actual browser-exported WebM. The source video is near-black; active SRT cues should add bright caption glyphs.'
+    }, null, 2));
 
     console.log('PHASE4_AV_METRICS:', JSON.stringify({
       source: {
@@ -326,11 +401,14 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
         videoStartTime: vStart,
         audioStartTime: aStart,
         avStartOffsetSec: Number(avStartOffset.toFixed(4)),
-        onsets: expOnsets
+        onsets: expOnsets,
+        captionFrameMetrics
       }
     }));
 
     assert.ok(expDuration >= 2.2, `Export duration too short: ${expDuration}`);
+    assert.ok(expV.width > 0 && expV.height > 0, 'Exported video dimensions are invalid.');
+    assert.ok(Math.abs((expV.width / expV.height) - (540 / 960)) < 0.02, `Exported aspect ratio changed: ${expV.width}x${expV.height}`);
     assert.ok(avStartOffset <= 0.25, `A/V start offset too large: ${avStartOffset}s`);
     assert.ok(expOnsets.length >= 2, `Expected audio pulses in exported WebM, got ${JSON.stringify(expOnsets)}`);
   } finally {
