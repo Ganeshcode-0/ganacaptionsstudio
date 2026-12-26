@@ -512,12 +512,25 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
         expression: `(() => {
           const element = document.querySelector(${JSON.stringify(selector)});
           if (!element) return null;
+          element.scrollIntoView({ block: 'center', inline: 'center' });
           const rect = element.getBoundingClientRect();
-          return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, disabled: Boolean(element.disabled) };
+          return {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+            width: rect.width,
+            height: rect.height,
+            viewportWidth: window.innerWidth,
+            viewportHeight: window.innerHeight,
+            visible: rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.right > 0 &&
+              rect.top < window.innerHeight && rect.left < window.innerWidth &&
+              !element.closest('.hidden'),
+            disabled: Boolean(element.disabled)
+          };
         })()`
       });
       const center = result?.result?.value;
       assert.ok(center && Number.isFinite(center.x) && Number.isFinite(center.y), `Could not locate ${selector} for real input`);
+      assert.ok(center.visible, `${selector} is not visible after scrollIntoView: ${JSON.stringify(center)}`);
       assert.equal(center.disabled, false, `${selector} should be enabled before clicking`);
       return center;
     };
@@ -534,6 +547,11 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
     };
     await clickWithUserGesture(await getElementCenter('#btnOpenExport'));
     await new Promise(resolve => setTimeout(resolve, 150));
+    const exportModalState = await cdp.send('Runtime.evaluate', {
+      returnByValue: true,
+      expression: `!document.getElementById('modalExport').classList.contains('hidden')`
+    });
+    assert.equal(exportModalState.result.value, true, 'Export modal did not open after a real user click');
     await clickWithUserGesture(await getElementCenter('#btnExportVideo'));
 
     let exportedDataUrl = null;
