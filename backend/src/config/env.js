@@ -13,7 +13,8 @@ const MANAGED_PROVIDER_KEY_MAP = Object.freeze({
   geminiApiKey: 'GEMINI_API_KEY',
   sarvamApiKey: 'SARVAM_API_KEY',
   cartesiaApiKey: 'CARTESIA_API_KEY',
-  gnaniApiKey: 'GNANI_API_KEY',
+  gnaniApiKey: 'GNANI_PRISMA_API_KEY',
+  gnaniLegacyApiKey: 'GNANI_API_KEY',
   groqApiKey: 'GROQ_API_KEY',
   elevenlabsApiKey: 'ELEVENLABS_API_KEY',
   deepgramApiKey: 'DEEPGRAM_API_KEY'
@@ -332,7 +333,7 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       geminiApiKey: rawEnv.GEMINI_API_KEY || '',
       sarvamApiKey: rawEnv.SARVAM_API_KEY || '',
       cartesiaApiKey: rawEnv.CARTESIA_API_KEY || '',
-      gnaniApiKey: rawEnv.GNANI_API_KEY || '',
+      gnaniApiKey: rawEnv.GNANI_PRISMA_API_KEY || rawEnv.GNANI_API_KEY || '',
       groqApiKey: rawEnv.GROQ_API_KEY || '',
       elevenlabsApiKey: rawEnv.ELEVENLABS_API_KEY || '',
       deepgramApiKey: rawEnv.DEEPGRAM_API_KEY || ''
