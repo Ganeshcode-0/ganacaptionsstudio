@@ -193,7 +193,7 @@ class GnaniProvider extends BaseTranscriptionProvider {
     const chunks = splitWavForBatch(audioBuffer);
     const config = {
       model: options.model || this.model,
-      language_code: options.languageCode || 'indic-auto',
+      language_code: options.languageCode === 'indic-auto' ? 'auto' : (options.languageCode || 'auto'),
       format: options.format || 'verbatim',
       mode: 'transcribe',
       with_diarization: false
@@ -232,11 +232,11 @@ class GnaniProvider extends BaseTranscriptionProvider {
         options
       );
       const status = String(statusData && (statusData.status || statusData.job_status) || '').toUpperCase();
-      if (status === 'COMPLETED') {
+      if (['COMPLETED', 'PARTIAL_FAILURE'].includes(status)) {
         completed = true;
         break;
       }
-      if (['FAILED', 'CANCELLED', 'CANCELED'].includes(status)) {
+      if (['FAILED', 'START_FAILED', 'CANCELLED', 'CANCELED'].includes(status)) {
         throw new ProviderError((statusData && statusData.error_message) || ('Gnani Batch job ' + status.toLowerCase() + '.'), {
           code: 'PROVIDER_JOB_FAILED', statusCode: 502, provider: 'gnani'
         });
