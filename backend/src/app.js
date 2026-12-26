@@ -343,8 +343,14 @@ function createBackendApp(deps = {}) {
         let planCode = 'free';
         if (req.headers?.authorization && authMiddleware?.authenticateRequest) {
           const authUser = await authMiddleware.authenticateRequest(req);
-          if (entitlementService?.store?.getUserPlan) {
-            planCode = (await entitlementService.store.getUserPlan(authUser.id)) || 'free';
+          if (isVerifiedOwnerAdmin(authUser)) {
+            planCode = 'owner_admin';
+          } else if (typeof entitlementService?.store?.getEffectivePlan === 'function') {
+            const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
+            planCode = effectivePlan?.planCode || 'free';
+          } else if (typeof entitlementService?.getUserEntitlements === 'function') {
+            const entitlements = await entitlementService.getUserEntitlements(authUser.id);
+            planCode = entitlements?.planCode || 'free';
           }
         }
         return sendJson(res, 200, {
@@ -425,8 +431,14 @@ function createBackendApp(deps = {}) {
         let planCode = 'free';
         if (req.headers?.authorization && authMiddleware?.authenticateRequest) {
           const authUser = await authMiddleware.authenticateRequest(req);
-          if (entitlementService?.store?.getUserPlan) {
-            planCode = (await entitlementService.store.getUserPlan(authUser.id)) || 'free';
+          if (isVerifiedOwnerAdmin(authUser)) {
+            planCode = 'owner_admin';
+          } else if (typeof entitlementService?.store?.getEffectivePlan === 'function') {
+            const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
+            planCode = effectivePlan?.planCode || 'free';
+          } else if (typeof entitlementService?.getUserEntitlements === 'function') {
+            const entitlements = await entitlementService.getUserEntitlements(authUser.id);
+            planCode = entitlements?.planCode || 'free';
           }
         }
 
