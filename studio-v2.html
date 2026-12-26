@@ -1054,7 +1054,9 @@
         });
 
         providerSelect.value = selectedProvider;
-        if (providerSelect.value !== selectedProvider) {
+        const savedChoice = transcriptionProviderOptions.find(item => item.id === selectedProvider);
+        if (providerSelect.value !== selectedProvider ||
+            (selectedProvider !== 'auto' && (!savedChoice || !savedChoice.configured || !savedChoice.planAllowed))) {
           providerSelect.value = 'auto';
           if (project) {
             project.transcriptionProvider = 'auto';
