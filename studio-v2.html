@@ -3851,26 +3851,91 @@
         // this preflight, Chrome may leave the source video paused and MediaRecorder
         // will never receive frames. Keep the preflight muted so no audio leaks.
         if (vid.src) {
-          // Seek before requesting playback so the Export click's transient
-          // user activation starts the source at frame zero.
-          try { vid.currentTime = 0; } catch (_) {}
-          vid.muted = true;
+          // Start playback directly from the Export click so browser activation
+          // is available, then wait for real decoded frames before building the
+          // audio/recorder graph. A play() promise can resolve before Chromium
+          // has presented its first frame; starting the recorder at that point
+          // can leave requestVideoFrameCallback idle forever.
           try {
+            try { vid.currentTime = 0; } catch (_) {}
+            vid.muted = true;
             const activationPlayback = vid.play();
             if (activationPlayback && typeof activationPlayback.then === 'function') {
               await activationPlayback;
             }
+
+            if (typeof vid.requestVideoFrameCallback === 'function') {
+              let decodedFrames = 0;
+              let callbackId = null;
+              let timeoutId = null;
+              await new Promise((resolve, reject) => {
+                const finish = (error) => {
+                  if (timeoutId !== null) clearTimeout(timeoutId);
+                  if (callbackId !== null && typeof vid.cancelVideoFrameCallback === 'function') {
+                    try { vid.cancelVideoFrameCallback(callbackId); } catch (_) {}
+                  }
+                  if (error) reject(error);
+                  else resolve();
+                };
+                const onFrame = () => {
+                  decodedFrames += 1;
+                  if (decodedFrames >= 3) {
+                    finish();
+                    return;
+                  }
+                  callbackId = vid.requestVideoFrameCallback(onFrame);
+                };
+                timeoutId = setTimeout(() => {
+                  finish(new Error('The source video did not produce enough decoded frames.'));
+                }, 1800);
+                callbackId = vid.requestVideoFrameCallback(onFrame);
+              });
+            } else {
+              const warmupStart = vid.currentTime;
+              const warmupDeadline = performance.now() + 1800;
+              await new Promise((resolve, reject) => {
+                const poll = () => {
+                  if (vid.currentTime - warmupStart >= 0.08) {
+                    resolve();
+                  } else if (performance.now() >= warmupDeadline) {
+                    reject(new Error('The source video did not advance during decoder warm-up.'));
+                  } else {
+                    setTimeout(poll, 20);
+                  }
+                };
+                poll();
+              });
+            }
+
+            // Warm the decoder, then rewind while paused so the recorded file
+            // still begins at source time zero. Playback is started again only
+            // after the recorder has been created and started below.
+            vid.pause();
+            await new Promise((resolve) => {
+              let settled = false;
+              const finish = () => {
+                if (settled) return;
+                settled = true;
+                vid.removeEventListener('seeked', finish);
+                resolve();
+              };
+              vid.addEventListener('seeked', finish, { once: true });
+              try {
+                vid.currentTime = 0;
+                if (!vid.seeking) finish();
+              } catch (_) {
+                finish();
+              }
+              setTimeout(finish, 1200);
+            });
           } catch (playbackError) {
+            try { vid.pause(); } catch (_) {}
             vid.muted = state.muted;
             progressWrap?.classList.add('hidden');
             document.getElementById('modalExport')?.classList.remove('hidden');
-            showToast('Browser blocked video playback. Press Play once, then retry export.');
+            showToast('Video could not prepare decoded frames. Press Play once, then retry export.');
             return;
           }
-          // Keep it playing (muted) through the remaining async setup. A second
-          // play() after AudioContext/mask awaits can be rejected by Chrome once
-          // transient user activation has expired. The normal audio route below
-          // enables the Web Audio monitor while the recorder captures its stream.
         }
         const [baseW, baseH] = getExportDims();
         const qVal = document.getElementById('exportQualitySelect')?.value || document.getElementById('qualitySelect')?.value || '1080p';
@@ -4108,7 +4173,7 @@
         }
         proj.captions.forEach(cue => window.GanaRenderSpec?.syncCueTiming?.(cue));
         if (vid.src) {
-          vid.currentTime = 0;
+          // The preflight already warmed and rewound the source to frame zero.
           vid.muted = false;
           if (vid._ganaStudioExportAudio) {
             vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
