@@ -343,7 +343,7 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
     const aStart = Number(expA.start_time || 0);
     const avStartOffset = Math.abs(vStart - aStart);
     const expDuration = Number(expProbe.format.duration || 0);
-    assert.match(exportedDataUrl.type || '', /video\\/webm/i, 'The forced MediaRecorder fallback should produce an actual WebM file.');
+    assert.match(exportedDataUrl.type || '', /video\/webm/i, 'The forced MediaRecorder fallback should produce an actual WebM file.');
 
     // Verify frames after the browser has encoded the real export Blob. The source is
     // deliberately near-black, so bright pixels in the active samples must come from
