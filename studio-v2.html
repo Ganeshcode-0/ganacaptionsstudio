@@ -16,6 +16,7 @@
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
   <script src="js/render-spec.js"></script>
+  <script src="js/canonical-template-engine.js"></script>
   <script src="js/five-templates.js"></script>
   <script src="js/caption-accuracy.js"></script>
   <script src="js/masking.js"></script>
@@ -721,10 +722,10 @@
             </div>
           </div>
 
-          <!-- Five reviewed caption systems; no custom or legacy template registries. -->
+          <!-- Sixteen canonical caption templates (v3.0.0); no legacy template registries. -->
           <div id="tabTemplates" class="hidden space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <div class="text-[11px] text-slate-400">Five caption systems. Applying a style never changes word or caption timing.</div>
+              <div class="text-[11px] text-slate-400">16 caption templates. Applying a style never changes word or caption timing.</div>
               <button id="btnApplyTemplateAll" type="button" title="Apply the selected caption style to every caption" class="px-2.5 py-1.5 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/35 text-[11px] font-bold shrink-0 hover:bg-[#FF9F1C]/25">Apply to all</button>
             </div>
             <div id="templateCardGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
@@ -1952,9 +1953,9 @@
           font-style: ${c.italic ? 'italic' : 'normal'};
           text-transform: ${c.uppercase ? 'uppercase' : 'none'};
           font-size: ${pxSize}px;
-          line-height: 1.05;
-          letter-spacing: -0.02em;
-          text-align: center;
+          line-height: ${c.lineHeight || 1.15};
+          letter-spacing: ${Number.isFinite(Number(c.letterSpacing)) ? c.letterSpacing + 'em' : '-0.02em'};
+          text-align: ${c.textAlign || 'center'};
           white-space: pre-wrap;
           max-width: 90%;
           text-shadow: ${shadows.length ? shadows.join(', ') : 'none'};
@@ -2165,7 +2166,9 @@
               const style = activeWord
                 ? (highlightStyle === 'text'
                     ? 'color:' + activeBackground + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;'
-                    : 'background:' + activeBackground + ';color:' + activeTextColor + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;')
+                    : (highlightStyle === 'underline'
+                        ? 'color:' + activeBackground + ';border-bottom:2px solid ' + activeBackground + ';padding-bottom:1px;opacity:' + (frameState?.wordOpacity ?? 1) + ';display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;'
+                        : 'background:' + activeBackground + ';color:' + activeTextColor + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;'))
                 : (emphasis ? 'text-shadow:0 0 12px ' + (renderCue.glowColor || 'rgba(249,115,22,.65)') + ';' : '');
               return '<span data-word-index="' + index + '" style="' + style + '">' + escapeHtml(wordText) + '</span>';
             }).join(' ');
@@ -2783,10 +2786,10 @@
         const selected = getSelectedCaption();
         const selectedId = window.GanaFiveTemplates?.resolveId?.(
           selected?.tplId || selected?.templateId || selected?.exactTemplateId
-        ) || 'gana_clean';
+        ) || 'sapphire_script_glow';
 
-        if (cards.length !== 5) {
-          grid.innerHTML = '<div class="col-span-full p-4 text-center rounded-xl border border-rose-400/30 bg-rose-500/5 text-xs text-rose-200">The five-template catalogue failed validation. Template selection is disabled.</div>';
+        if (cards.length !== 16) {
+          grid.innerHTML = '<div class="col-span-full p-4 text-center rounded-xl border border-rose-400/30 bg-rose-500/5 text-xs text-rose-200">The 16-template catalogue failed validation. Template selection is disabled.</div>';
           return;
         }
 
@@ -4170,7 +4173,12 @@
             showToast('WebCodecs could not start and MediaRecorder is unavailable in this browser.');
             return;
           }
-          await vid.play().catch(() => {});
+          try {
+            await vid.play();
+          } catch (_) {
+            await new Promise(r => setTimeout(r, 60));
+            await vid.play().catch(() => {});
+          }
         } else if (!await startExportRecorder()) {
           activeExportRecorder = null;
           if (exportStartButton) exportStartButton.disabled = false;
@@ -4184,6 +4192,17 @@
         let lastWebCodecsTimestamp = null;
         const scheduleNextExportFrame = () => {
           if (activeExportCancelRequested || recorder.state === 'inactive') return;
+          if (vid.src && !vid.ended && vid.paused) {
+            vid.play().catch(() => {});
+            activeExportRafId = requestAnimationFrame(() => {
+              drawLoop(vid.currentTime).catch(error => {
+                renderError = error;
+                console.error('[Gana] Video render failed:', error);
+                if (recorder.state !== 'inactive') recorder.stop();
+              });
+            });
+            return;
+          }
           if (vid.src && typeof vid.requestVideoFrameCallback === 'function') {
             activeExportVideoFrameCallbackId = vid.requestVideoFrameCallback((_now, metadata) => {
               const frameTime = Number.isFinite(Number(metadata?.mediaTime)) ? Number(metadata.mediaTime) : vid.currentTime;

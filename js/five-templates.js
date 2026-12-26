@@ -1,327 +1,133 @@
 'use strict';
 
 /**
- * Canonical five-template library for Gana Captions Studio.
+ * Authoritative 16-template library for Gana Captions Studio, backed by
+ * GanaCanonicalTemplateEngine.STARTING_TEMPLATES_16 (v3.0.0).
  *
  * Templates are presentation policies only. They may change typography,
  * placement and effects; they must never modify caption text, word timing,
  * transcript source, or caption boundaries.
  */
-(function attachGanaFiveTemplates(root) {
+(function attachGanaTemplates(root) {
+  const engine = root.GanaCanonicalTemplateEngine || (typeof require === 'function' ? require('./canonical-template-engine.js') : null);
+  if (!engine || !Array.isArray(engine.STARTING_TEMPLATES_16)) {
+    throw new Error('GanaCanonicalTemplateEngine is required before five-templates.js');
+  }
+
   const STYLE_FIELDS = Object.freeze([
     'fontFamily', 'fontSize', 'fontWeight', 'italic', 'uppercase', 'color',
     'gradient', 'gradTo', 'highlightColor', 'highlightStyle', 'strokeWidth',
     'strokeColor', 'shadowOpacity', 'shadowBlur', 'shadowDist', 'shadowColor',
     'glowIntensity', 'glowRange', 'glowColor', 'bgOpacity', 'bgColor',
     'bgRadius', 'animIn', 'animOut', 'animLoop', 'animDur', 'x', 'y',
-    'behindPerson', 'activeWordBackground', 'activeWordTextColor'
+    'behindPerson', 'activeWordBackground', 'activeWordTextColor',
+    'letterSpacing', 'lineHeight', 'textAlign'
   ]);
 
-  const TEMPLATES = Object.freeze([
-    {
-      id: 'gana_clean',
-      name: 'Gana Clean',
-      category: 'Essential',
-      order: 1,
-      description: 'High-contrast, stable captions for everyday speech and every supported script.',
-      preview: 'Clear words',
+  function toTemplateEntry(src, index) {
+    const t1 = src.tier1 || {};
+    const t2 = src.tier2 || t1;
+    const fx = src.effects || {};
+    const pos = src.position || {};
+    const mot = src.motion || {};
+    const budget = src.cueBudget || {};
+    const isPill = src.layoutMode === 'pill' || Boolean(fx.pillEnabled);
+    const fontFamily = `'${t1.font || 'Inter'}', 'Noto Sans Telugu', sans-serif`;
+    const highlightColor = t2.color || t1.color || '#FF9F1C';
+
+    return Object.freeze({
+      id: src.id,
+      name: src.name,
+      category: src.category || 'Creator',
+      order: index + 1,
+      description: src.description || '',
+      preview: (src.sampleText || src.name).replace(/\n+/g, ' '),
+      canonical: src,
       style: Object.freeze({
-        templateId: 'gana_clean',
-        fontFamily: "'Inter', 'Noto Sans Telugu', sans-serif",
-        fontSize: 34,
-        fontWeight: 800,
-        italic: false,
-        uppercase: false,
-        color: '#FFFFFF',
-        gradient: false,
-        highlightColor: '#FACC15',
-        highlightStyle: 'background',
-        activeWordBackground: '#FACC15',
-        activeWordTextColor: '#111111',
+        templateId: src.id,
+        fontFamily,
+        fontSize: Math.max(20, Math.round((t1.size || 24) * 1.35)),
+        fontWeight: t1.weight || 700,
+        italic: Boolean(t1.italic),
+        uppercase: Boolean(t1.uppercase),
+        color: t1.color || '#FFFFFF',
+        gradient: Boolean(t2.gradientEnabled),
+        gradTo: t2.grad2 || t2.grad3 || highlightColor,
+        highlightColor,
+        highlightStyle: isPill ? 'background' : 'text',
+        activeWordBackground: isPill ? (fx.pillColor || highlightColor) : highlightColor,
+        activeWordTextColor: isPill ? '#090A0E' : (t2.color || '#FFFFFF'),
         strokeWidth: 1.5,
         strokeColor: '#07090F',
-        shadowOpacity: 82,
-        shadowBlur: 10,
-        shadowDist: 3,
-        shadowColor: '#000000',
-        glowIntensity: 0,
-        bgOpacity: 0,
-        bgColor: '#07090F',
-        bgRadius: 8,
+        shadowOpacity: fx.shadowEnabled === false ? 0 : 86,
+        shadowBlur: fx.shadowBlur || 12,
+        shadowDist: fx.shadowOffsetY || 4,
+        shadowColor: fx.shadowColor || '#000000',
+        glowIntensity: (t2.glowEnabled || t1.glowEnabled) ? (t2.glowBlur || t1.glowBlur || 16) : 0,
+        glowRange: t2.glowBlur || t1.glowBlur || 14,
+        glowColor: (t2.glowEnabled ? t2.glowColor : t1.glowColor) || highlightColor,
+        bgOpacity: fx.pillEnabled ? Math.round((fx.pillOpacity ?? 0.65) * 100) : 0,
+        bgColor: fx.pillColor || '#07090F',
+        bgRadius: fx.pillRadius || 10,
+        letterSpacing: Number(t1.letterSpacing) || 0,
+        lineHeight: Math.max(0.95, 1.15 + (Number(pos.lineGapEm) || 0)),
+        textAlign: 'center',
         animIn: 'none',
         animOut: 'none',
-        animDur: 0.12,
-        x: 50,
-        y: 76,
-        behindPerson: false
+        animDur: Math.max(0.1, Number(mot.stagger) || 0.14),
+        x: Number.isFinite(Number(pos.x)) ? Number(pos.x) : 50,
+        y: Number.isFinite(Number(pos.y)) ? Number(pos.y) : 68,
+        behindPerson: src.id === 'ac_blockbuster'
       }),
       spec: Object.freeze({
-        animation: { type: 'none', entryMs: 120, exitMs: 90 },
+        animation: {
+          type: (mot.preset === 'pop' || mot.preset === 'slam') ? 'spring_pop_highlight' : 'word_fade',
+          entryMs: 120,
+          exitMs: 90
+        },
         safeZone: { left: 6, right: 6, top: 12, bottom: 16 },
-        layout: { maxLines: 2, maxWidthPct: 88, stableBlock: true },
-        words: { highlight: 'single', scale: 1, preserveOrder: true }
+        layout: {
+          maxLines: budget.maxLines || 2,
+          maxWidthPct: pos.maxWidthPct || 86,
+          stableBlock: true
+        },
+        words: {
+          highlight: isPill ? 'background' : 'single',
+          scale: (mot.preset === 'pop' || mot.preset === 'slam') ? 1.1 : 1,
+          preserveOrder: true
+        }
       })
-    },
-    {
-      id: 'gana_kinetic',
-      name: 'Gana Kinetic',
-      category: 'Dynamic',
-      order: 2,
-      description: 'A controlled word pop; the caption block never jumps around the screen.',
-      preview: 'One word pops',
-      style: Object.freeze({
-        templateId: 'gana_kinetic',
-        fontFamily: "'Montserrat', 'Noto Sans Telugu', sans-serif",
-        fontSize: 38,
-        fontWeight: 900,
-        italic: false,
-        uppercase: false,
-        color: '#FFFFFF',
-        gradient: false,
-        highlightColor: '#FF9F1C',
-        highlightStyle: 'background',
-        activeWordBackground: '#FF9F1C',
-        activeWordTextColor: '#090A0E',
-        strokeWidth: 1.25,
-        strokeColor: '#07090F',
-        shadowOpacity: 88,
-        shadowBlur: 12,
-        shadowDist: 4,
-        shadowColor: '#000000',
-        glowIntensity: 0,
-        bgOpacity: 0,
-        bgRadius: 9,
-        animIn: 'none',
-        animOut: 'none',
-        animDur: 0.12,
-        x: 50,
-        y: 70,
-        behindPerson: false
-      }),
-      spec: Object.freeze({
-        animation: { type: 'spring_pop_highlight', entryMs: 100, exitMs: 80 },
-        safeZone: { left: 6, right: 6, top: 12, bottom: 18 },
-        layout: { maxLines: 2, maxWidthPct: 88, stableBlock: true },
-        words: { highlight: 'single', scale: 1.08, preserveOrder: true }
-      })
-    },
-    {
-      id: 'gana_editorial',
-      name: 'Gana Editorial',
-      category: 'Editorial',
-      order: 3,
-      description: 'A restrained editorial hierarchy with a single accent word and stable line breaks.',
-      preview: 'Editorial focus',
-      style: Object.freeze({
-        templateId: 'gana_editorial',
-        fontFamily: "'DM Sans', 'Noto Sans Telugu', sans-serif",
-        fontSize: 34,
-        fontWeight: 600,
-        italic: false,
-        uppercase: false,
-        color: '#F7F3EA',
-        gradient: false,
-        highlightColor: '#EBCB83',
-        highlightStyle: 'text',
-        activeWordBackground: '#EBCB83',
-        activeWordTextColor: '#15110A',
-        strokeWidth: 0.5,
-        strokeColor: '#07090F',
-        shadowOpacity: 65,
-        shadowBlur: 12,
-        shadowDist: 2,
-        shadowColor: '#000000',
-        glowIntensity: 0,
-        bgOpacity: 0,
-        bgRadius: 8,
-        animIn: 'none',
-        animOut: 'none',
-        animDur: 0.16,
-        x: 50,
-        y: 66,
-        behindPerson: false
-      }),
-      spec: Object.freeze({
-        animation: { type: 'word_fade', entryMs: 140, exitMs: 100 },
-        safeZone: { left: 7, right: 7, top: 14, bottom: 18 },
-        layout: { maxLines: 2, maxWidthPct: 86, stableBlock: true },
-        words: { highlight: 'text', scale: 1, preserveOrder: true }
-      })
-    },
-    {
-      id: 'gana_podcast',
-      name: 'Gana Podcast',
-      category: 'Speaker',
-      order: 4,
-      description: 'A compact, high-contrast caption panel for interviews and talking-head videos.',
-      preview: 'Podcast speech',
-      style: Object.freeze({
-        templateId: 'gana_podcast',
-        fontFamily: "'Inter', 'Noto Sans Telugu', sans-serif",
-        fontSize: 32,
-        fontWeight: 700,
-        italic: false,
-        uppercase: false,
-        color: '#FFFFFF',
-        gradient: false,
-        highlightColor: '#5FE3EE',
-        highlightStyle: 'background',
-        activeWordBackground: '#5FE3EE',
-        activeWordTextColor: '#081317',
-        strokeWidth: 0,
-        strokeColor: '#07090F',
-        shadowOpacity: 72,
-        shadowBlur: 10,
-        shadowDist: 2,
-        shadowColor: '#000000',
-        glowIntensity: 0,
-        bgOpacity: 78,
-        bgColor: '#101820',
-        bgRadius: 12,
-        animIn: 'none',
-        animOut: 'none',
-        animDur: 0.14,
-        x: 50,
-        y: 80,
-        behindPerson: false
-      }),
-      spec: Object.freeze({
-        animation: { type: 'word_fade', entryMs: 120, exitMs: 100 },
-        safeZone: { left: 6, right: 6, top: 14, bottom: 10 },
-        layout: { maxLines: 2, maxWidthPct: 88, stableBlock: true },
-        words: { highlight: 'background', scale: 1, preserveOrder: true }
-      })
-    },
-    {
-      id: 'gana_cinematic_depth',
-      name: 'Gana Cinematic Depth',
-      category: 'Depth',
-      order: 5,
-      description: 'A restrained depth style. Behind-person text falls back to front when masking is unavailable.',
-      preview: 'Cinematic depth',
-      style: Object.freeze({
-        templateId: 'gana_cinematic_depth',
-        fontFamily: "'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif",
-        fontSize: 42,
-        fontWeight: 800,
-        italic: false,
-        uppercase: false,
-        color: '#FFFFFF',
-        gradient: false,
-        highlightColor: '#5FE3D9',
-        highlightStyle: 'text',
-        activeWordBackground: '#5FE3D9',
-        activeWordTextColor: '#081313',
-        strokeWidth: 1.5,
-        strokeColor: '#07090F',
-        shadowOpacity: 90,
-        shadowBlur: 16,
-        shadowDist: 5,
-        shadowColor: '#000000',
-        glowIntensity: 0,
-        bgOpacity: 0,
-        bgRadius: 8,
-        animIn: 'none',
-        animOut: 'none',
-        animDur: 0.16,
-        x: 50,
-        y: 58,
-        behindPerson: true
-      }),
-      spec: Object.freeze({
-        animation: { type: 'word_fade', entryMs: 140, exitMs: 100, defaultMaskLayer: 'behind' },
-        defaultMaskLayer: 'behind',
-        safeZone: { left: 6, right: 6, top: 16, bottom: 16 },
-        layout: { maxLines: 2, maxWidthPct: 88, stableBlock: true },
-        words: { highlight: 'text', scale: 1, preserveOrder: true },
-        masking: { optional: true, fallback: 'front' }
-      })
-    }
-  ]);
+    });
+  }
 
+  const TEMPLATES = Object.freeze(engine.STARTING_TEMPLATES_16.map(toTemplateEntry));
   const BY_ID = new Map(TEMPLATES.map(item => [item.id, item]));
+  const DEFAULT_ID = TEMPLATES[0].id;
 
   const LEGACY_ALIASES = Object.freeze({
-    gana_editorial_italic: 'gana_editorial',
-    gana_cinematic_kinetic: 'gana_kinetic',
-    gana_mask_rise: 'gana_cinematic_depth',
-    gana_command_bar: 'gana_clean',
-    gana_metric_counter: 'gana_podcast',
-    gana_hormozi_bold: 'gana_kinetic',
-    KINETIC_DUAL_LAYER_REFERENCE_V1: 'gana_cinematic_depth',
-    sapphire_script_glow: 'gana_editorial',
-    molten_gold_sparkle: 'gana_editorial',
-    flame_dot_creator: 'gana_kinetic',
-    clean_word_drop: 'gana_clean',
-    clip5a_orange_3d_editorial: 'gana_kinetic',
-    clip6a_periwinkle_glow_stack: 'gana_editorial',
-    clip6b_tri_layer_blue_sandwich: 'gana_cinematic_depth',
-    clip7_condensed_slam_sequence: 'gana_kinetic',
-    clip8_violet_type_script: 'gana_editorial',
-    ac_beast_vermilion_red: 'gana_kinetic',
-    ac_purple_glow: 'gana_kinetic',
-    ac_yellow_glow_bg: 'gana_clean',
-    ac_auto_cap_2_red: 'gana_kinetic',
-    ac_blockbuster: 'gana_cinematic_depth',
-    ac_rose_love: 'gana_editorial',
-    clip9_emerald_serif_editorial: 'gana_editorial',
-    real_estate: 'gana_cinematic_depth',
-    tpl_flashy: 'gana_kinetic',
-    tpl_gap_cut: 'gana_editorial',
-    tpl_bouncy_trendy: 'gana_kinetic',
-    tpl_attention: 'gana_kinetic',
-    tpl_trading_bro: 'gana_podcast',
-    tpl_portugal: 'gana_clean',
-    pro_crazy: 'gana_kinetic',
-    tpl_devin_jatho_2: 'gana_podcast',
-    tpl_new_delhi: 'gana_clean',
-    tpl_risk_taker: 'gana_kinetic',
-    tpl_devin_jatho: 'gana_podcast',
-    tpl_ishowspeed: 'gana_kinetic',
-    tpl_tech_bro: 'gana_clean',
-    tpl_shadow_text: 'gana_clean',
-    tpl_aura_glow: 'gana_editorial',
-    tpl_foodie_2: 'gana_podcast',
-    tpl_word_by_word: 'gana_kinetic',
-    tpl_ramish: 'gana_editorial',
-    tpl_fire: 'gana_kinetic',
-    pro_real_shamani: 'gana_podcast',
-    pro_business: 'gana_clean',
-    tpl_tokyo: 'gana_editorial',
-    tpl_ink_card: 'gana_clean',
-    tpl_elite: 'gana_editorial',
-    tpl_focus: 'gana_clean',
-    tpl_afterglow: 'gana_editorial',
-    pro_transparent: 'gana_clean',
-    tpl_trendy_2: 'gana_kinetic',
-    tpl_viral: 'gana_kinetic',
-    tpl_spotlight: 'gana_kinetic',
-    tpl_green_pop: 'gana_kinetic',
-    tpl_duo: 'gana_podcast',
-    tpl_glass: 'gana_clean',
-    tpl_simple: 'gana_clean',
-    tpl_podcast: 'gana_podcast',
-    pro_after_edit: 'gana_clean',
-    tpl_foodie: 'gana_podcast',
-    tpl_marker: 'gana_clean',
-    tpl_creative: 'gana_editorial',
-    tpl_frame_pop: 'gana_kinetic',
-    pro_gamer: 'gana_kinetic',
-    tpl_ripple: 'gana_kinetic',
-    tpl_gaming: 'gana_kinetic',
-    tpl_skyline: 'gana_editorial'
+    gana_clean: 'clean_word_drop',
+    gana_kinetic: 'ac_yellow_glow_bg',
+    gana_editorial: 'clip9_emerald_serif_editorial',
+    gana_podcast: 'ac_auto_cap_2_red',
+    gana_cinematic_depth: 'ac_blockbuster',
+    gana_editorial_italic: 'clip9_emerald_serif_editorial',
+    gana_cinematic_kinetic: 'ac_yellow_glow_bg',
+    gana_mask_rise: 'ac_blockbuster',
+    gana_command_bar: 'clean_word_drop',
+    gana_metric_counter: 'ac_auto_cap_2_red',
+    gana_hormozi_bold: 'ac_beast_vermilion_red',
+    KINETIC_DUAL_LAYER_REFERENCE_V1: 'clip5a_orange_3d_editorial'
   });
 
   function resolveId(id) {
     const raw = String(id || '').trim();
     if (BY_ID.has(raw)) return raw;
-    if (LEGACY_ALIASES[raw]) return LEGACY_ALIASES[raw];
-    // Unknown/custom IDs are deliberately migrated to the reliable default.
-    return 'gana_clean';
+    if (LEGACY_ALIASES[raw] && BY_ID.has(LEGACY_ALIASES[raw])) return LEGACY_ALIASES[raw];
+    return DEFAULT_ID;
   }
 
   function getById(id) {
-    return BY_ID.get(resolveId(id)) || BY_ID.get('gana_clean');
+    return BY_ID.get(resolveId(id)) || TEMPLATES[0];
   }
 
   function cloneStyle(id) {
@@ -337,7 +143,7 @@
     Object.assign(caption, cloneStyle(template.id));
     caption.tplId = template.id;
     caption.templateId = template.id;
-    caption.ganaTemplateVersion = 1;
+    caption.ganaTemplateVersion = 3;
     delete caption.exactTemplateId;
     if (preservePosition) {
       if (Number.isFinite(Number(oldX))) caption.x = Number(oldX);
@@ -350,19 +156,15 @@
     if (!caption || typeof caption !== 'object') return false;
     const oldId = caption.tplId || caption.templateId || caption.exactTemplateId || '';
     const resolved = resolveId(oldId);
-    let changed = false;
-    const template = getById(resolved);
-    // Replace legacy visual fields, but do not touch text, words, start/end,
-    // millisecond boundaries, speaker identity, or transcript provenance.
-    if (oldId !== resolved || caption.ganaTemplateVersion !== 1) {
+    if (oldId !== resolved || caption.ganaTemplateVersion !== 3) {
       Object.assign(caption, cloneStyle(resolved));
       caption.tplId = resolved;
       caption.templateId = resolved;
       delete caption.exactTemplateId;
-      caption.ganaTemplateVersion = 1;
-      changed = true;
+      caption.ganaTemplateVersion = 3;
+      return true;
     }
-    return changed;
+    return false;
   }
 
   function migrateProject(project) {
@@ -372,8 +174,8 @@
     project.captions.forEach(caption => {
       if (migrateCaption(caption)) migratedCaptions += 1;
     });
-    const versionChanged = project.ganaTemplateSystemVersion !== 1;
-    project.ganaTemplateSystemVersion = 1;
+    const versionChanged = project.ganaTemplateSystemVersion !== 3;
+    project.ganaTemplateSystemVersion = 3;
     return { changed: versionChanged || migratedCaptions > 0, migratedCaptions };
   }
 
@@ -381,29 +183,48 @@
     return TEMPLATES.slice();
   }
 
+  function escapeHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   function renderCardHtml(template) {
     const item = getById(template?.id);
-    const style = item.style;
-    const color = style.highlightColor || style.color;
-    const textColor = style.color || '#FFFFFF';
-    const bg = style.bgOpacity > 0
-      ? 'background:' + style.bgColor + ';padding:8px 11px;border-radius:' + style.bgRadius + 'px;'
+    const c = item.canonical;
+    const t1 = c.tier1 || {};
+    const t2 = c.tier2 || t1;
+    const t3 = c.tier3 || null;
+    const fx = c.effects || {};
+    const lines = String(c.sampleText || item.name).split(/\n+/).slice(0, 3);
+    const pillBg = fx.pillEnabled
+      ? 'background:' + (fx.pillColor || '#111827') + ';padding:6px 10px;border-radius:' + (fx.pillRadius || 10) + 'px;'
       : '';
-    const words = {
-      gana_clean: ['THIS IS', 'CLEAR'],
-      gana_kinetic: ['MAKE IT', 'MOVE'],
-      gana_editorial: ['A STORY', 'MATTERS'],
-      gana_podcast: ['TALK', 'CLEARLY'],
-      gana_cinematic_depth: ['BEHIND', 'THE WORD']
-    }[item.id];
-    return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;max-width:100%;text-align:center;' + bg + '">' +
-      '<span style="font-family:' + style.fontFamily + ';font-weight:' + style.fontWeight + ';font-size:clamp(9px,3vw,15px);line-height:1.05;color:' + textColor + ';text-shadow:0 2px 6px rgba(0,0,0,.8)">' + words[0] + '</span>' +
-      '<span style="font-family:' + style.fontFamily + ';font-weight:' + style.fontWeight + ';font-size:clamp(11px,3.5vw,19px);line-height:1.05;color:' + color + ';text-shadow:0 2px 8px rgba(0,0,0,.7)">' + words[1] + '</span>' +
+    const makeLine = (text, tier, isAccent) => {
+      const ff = "'" + (tier.font || 'Inter') + "', 'Noto Sans Telugu', sans-serif";
+      const fw = tier.weight || 700;
+      const fs = Math.max(9, Math.min(20, Math.round((tier.size || 20) * 0.45)));
+      const it = tier.italic ? 'font-style:italic;' : '';
+      const up = tier.uppercase ? 'text-transform:uppercase;' : '';
+      const glow = tier.glowEnabled ? ('0 0 ' + Math.min(16, tier.glowBlur || 10) + 'px ' + (tier.glowColor || '#fff') + ',') : '';
+      const colorCss = tier.gradientEnabled
+        ? 'background:linear-gradient(90deg,' + (tier.grad1 || '#FEF08A') + ',' + (tier.grad2 || '#F59E0B') + ',' + (tier.grad3 || '#EA580C') + ');-webkit-background-clip:text;background-clip:text;color:transparent;'
+        : 'color:' + (tier.color || '#FFFFFF') + ';';
+      const dot = tier.accentDot ? '<span style="color:' + (tier.accentDotColor || '#FF6B1A') + '">.</span>' : '';
+      return '<span style="font-family:' + ff + ';font-weight:' + fw + ';font-size:' + fs + 'px;line-height:1.05;' + it + up + colorCss + 'text-shadow:' + glow + '0 2px 6px rgba(0,0,0,.85);">' + escapeHtml(text) + dot + '</span>';
+    };
+    const l1 = lines[0] ? makeLine(lines[0], t1, false) : '';
+    const l2 = lines[1] ? makeLine(lines[1], t2, true) : '';
+    const l3 = lines[2] ? makeLine(lines[2], t3 || t1, false) : '';
+    return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;max-width:100%;text-align:center;' + pillBg + '">' +
+      l1 + l2 + l3 +
       '</div>';
   }
 
   const api = Object.freeze({
-    version: 1,
+    version: 3,
     templates: TEMPLATES,
     styleFields: STYLE_FIELDS,
     legacyAliases: LEGACY_ALIASES,

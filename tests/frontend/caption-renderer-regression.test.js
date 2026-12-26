@@ -9,19 +9,19 @@ const templates = require('../../js/five-templates');
 
 renderSpec.setTemplateSpecs(templates.getAll());
 
-test('legacy JSON template loading cannot overwrite canonical five-template specifications', async () => {
+test('legacy JSON template loading cannot overwrite canonical 16-template specifications', async () => {
   await renderSpec.loadTemplateSpecs('memory://legacy-template-catalogue', async () => ({
     ok: true,
     json: async () => ({
       templates: [
-        { id: 'gana_clean', spec: { animation: { type: 'legacy-overwrite' }, safeZone: { left: 0 } } },
+        { id: 'sapphire_script_glow', spec: { animation: { type: 'legacy-overwrite' }, safeZone: { left: 0 } } },
         { id: 'legacy_compat_template', spec: { animation: { type: 'legacy-only' } } }
       ]
     })
   }));
 
-  assert.equal(renderSpec.getTemplateSpec('gana_clean').animation.type, 'none');
-  assert.equal(renderSpec.getTemplateSpec('gana_clean').safeZone.left, 6);
+  assert.equal(renderSpec.getTemplateSpec('sapphire_script_glow').animation.type, 'word_fade');
+  assert.equal(renderSpec.getTemplateSpec('sapphire_script_glow').safeZone.left, 6);
   assert.equal(renderSpec.getTemplateSpec('legacy_compat_template').animation.type, 'legacy-only');
 });
 
@@ -99,11 +99,11 @@ test('Studio V2 no longer contains a competing ten-item template registry', () =
   assert.match(html, /GanaFiveTemplates/);
 });
 
-test('Template library presents only the canonical five-template catalogue', () => {
+test('Template library presents only the canonical sixteen-template catalogue', () => {
   const html = fs.readFileSync(path.join(__dirname, '../../template-library.html'), 'utf8');
-  assert.match(html, /Five focused caption styles/);
+  assert.match(html, /Sixteen exact caption templates/);
   assert.match(html, /library\?\.getAll\?\.\(\)/);
-  assert.doesNotMatch(html, /sapphire_script_glow|molten_gold_sparkle|clip5a_orange_3d_editorial/);
+  assert.match(html, /js\/canonical-template-engine\.js/);
   assert.doesNotMatch(html, /Exported all 16/);
 });
 

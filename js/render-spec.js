@@ -342,6 +342,54 @@
     return Math.round((Math.max(0, Number(frameIndex) || 0) / rate) * 1000);
   }
 
+  function segmentGraphemes(text) {
+    const input = String(text || '');
+    if (!input) return [];
+    if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+      const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+      return Array.from(segmenter.segment(input), s => s.segment);
+    }
+    return input.match(/\X|[\uD800-\uDBFF][\uDC00-\uDFFF]|[^\s]/g) || Array.from(input);
+  }
+
+  function computeResponsiveFontSize(baseFontSize, frameWidth, frameHeight) {
+    const base = Math.max(12, Number(baseFontSize) || 34);
+    const width = Math.max(120, Number(frameWidth) || 540);
+    const height = Math.max(120, Number(frameHeight) || 960);
+    const scale = Math.min(width / 540, height / 620, 1.35);
+    return Math.round(clamp(base * scale, 16, 72));
+  }
+
+  function wrapCaptionWords(words, measureFn, maxWidthPx, maxLines = 2) {
+    const list = Array.isArray(words) ? words : [];
+    const measure = typeof measureFn === 'function' ? measureFn : (s => String(s || '').length * 14);
+    const limit = Math.max(40, Number(maxWidthPx) || 320);
+    const capLines = Math.max(1, Number(maxLines) || 2);
+    if (!list.length) return [];
+
+    const spaceWidth = Math.max(2, Number(measure(' ')) || 6);
+    const lines = [];
+    let currentWords = [];
+    let currentWidth = 0;
+
+    list.forEach((wordObj, index) => {
+      const text = typeof wordObj === 'string' ? wordObj : String(wordObj?.text ?? wordObj?.word ?? '');
+      if (!text) return;
+      const wordWidth = Math.max(1, Number(measure(text)) || 0);
+      const nextWidth = currentWords.length ? currentWidth + spaceWidth + wordWidth : wordWidth;
+      if (currentWords.length && nextWidth > limit && lines.length + 1 < capLines) {
+        lines.push({ words: currentWords, width: currentWidth });
+        currentWords = [{ text, width: wordWidth, index, word: wordObj }];
+        currentWidth = wordWidth;
+      } else {
+        currentWords.push({ text, width: wordWidth, index, word: wordObj });
+        currentWidth = nextWidth;
+      }
+    });
+    if (currentWords.length) lines.push({ words: currentWords, width: currentWidth });
+    return lines;
+  }
+
   const api = {
     secondsToMs,
     toMs,
@@ -362,6 +410,9 @@
     evaluateTemplateFrame,
     evaluateProjectFrame,
     frameIndexToMs,
+    segmentGraphemes,
+    computeResponsiveFontSize,
+    wrapCaptionWords,
     loadTemplateSpecs,
     getTemplateSpec,
     setTemplateSpecs

@@ -7,17 +7,30 @@ const templates = require('../../js/five-templates');
 
 renderSpec.setTemplateSpecs(templates.getAll());
 
-test('The Studio template catalogue contains exactly five stable, unique templates', () => {
+const EXPECTED_16_IDS = [
+  'sapphire_script_glow',
+  'molten_gold_sparkle',
+  'flame_dot_creator',
+  'clean_word_drop',
+  'clip5a_orange_3d_editorial',
+  'clip6a_periwinkle_glow_stack',
+  'clip6b_tri_layer_blue_sandwich',
+  'clip7_condensed_slam_sequence',
+  'clip8_violet_type_script',
+  'ac_beast_vermilion_red',
+  'ac_purple_glow',
+  'ac_yellow_glow_bg',
+  'ac_auto_cap_2_red',
+  'ac_blockbuster',
+  'ac_rose_love',
+  'clip9_emerald_serif_editorial'
+];
+
+test('The Studio template catalogue contains the exact 16 unique starting templates', () => {
   const all = templates.getAll();
-  assert.equal(all.length, 5);
-  assert.deepEqual(all.map(item => item.id), [
-    'gana_clean',
-    'gana_kinetic',
-    'gana_editorial',
-    'gana_podcast',
-    'gana_cinematic_depth'
-  ]);
-  assert.equal(new Set(all.map(item => item.id)).size, 5);
+  assert.equal(all.length, 16);
+  assert.deepEqual(all.map(item => item.id), EXPECTED_16_IDS);
+  assert.equal(new Set(all.map(item => item.id)).size, 16);
   for (const item of all) {
     assert.equal(item.style.templateId, item.id);
     assert.ok(item.spec && typeof item.spec === 'object');
@@ -41,7 +54,7 @@ test('Applying a template changes presentation fields only and preserves transcr
     words
   };
   const before = JSON.parse(JSON.stringify(cue));
-  templates.applyToCaption(cue, 'gana_kinetic');
+  templates.applyToCaption(cue, 'ac_beast_vermilion_red');
 
   assert.equal(cue.text, before.text);
   assert.deepEqual(cue.words, before.words);
@@ -50,12 +63,12 @@ test('Applying a template changes presentation fields only and preserves transcr
   assert.equal(cue.startMs, before.startMs);
   assert.equal(cue.endMs, before.endMs);
   assert.equal(cue.timingSource, before.timingSource);
-  assert.equal(cue.tplId, 'gana_kinetic');
-  assert.equal(cue.templateId, 'gana_kinetic');
-  assert.equal(cue.ganaTemplateVersion, 1);
+  assert.equal(cue.tplId, 'ac_beast_vermilion_red');
+  assert.equal(cue.templateId, 'ac_beast_vermilion_red');
+  assert.equal(cue.ganaTemplateVersion, 3);
 });
 
-test('Legacy template IDs migrate to one of the five without changing word data', () => {
+test('Legacy template IDs migrate to one of the 16 without changing word data', () => {
   const words = [
     { text: 'Hello', startMs: 80, endMs: 420, timing_source: 'asr_word' },
     { text: 'world', startMs: 450, endMs: 900, timing_source: 'manual' }
@@ -63,7 +76,7 @@ test('Legacy template IDs migrate to one of the five without changing word data'
   const project = {
     id: 'project-1',
     captions: [
-      { id: 'a', text: 'Hello world', start: 0.08, end: 0.9, startMs: 80, endMs: 900, words, tplId: 'tpl_word_by_word' },
+      { id: 'a', text: 'Hello world', start: 0.08, end: 0.9, startMs: 80, endMs: 900, words, tplId: 'gana_kinetic' },
       { id: 'b', text: 'A second cue', start: 1, end: 2, words: [], templateId: 'clip9_emerald_serif_editorial' },
       { id: 'c', text: 'A custom cue', start: 2.2, end: 2.8, words: [], templateId: 'custom_old_saved_template' }
     ]
@@ -73,25 +86,25 @@ test('Legacy template IDs migrate to one of the five without changing word data'
   assert.equal(result.changed, true);
   assert.equal(result.migratedCaptions, 3);
   assert.deepEqual(project.captions.map(c => c.tplId), [
-    'gana_kinetic',
-    'gana_editorial',
-    'gana_clean'
+    'ac_yellow_glow_bg',
+    'clip9_emerald_serif_editorial',
+    'sapphire_script_glow'
   ]);
   assert.deepEqual(project.captions[0].words, beforeWords);
   assert.equal(project.captions[0].startMs, 80);
   assert.equal(project.captions[0].endMs, 900);
-  assert.equal(project.ganaTemplateSystemVersion, 1);
+  assert.equal(project.ganaTemplateSystemVersion, 3);
 
   const secondPass = templates.migrateProject(project);
   assert.equal(secondPass.changed, false);
   assert.equal(secondPass.migratedCaptions, 0);
 });
 
-test('Unknown and removed template IDs resolve safely to Gana Clean', () => {
-  assert.equal(templates.resolveId('removed_template_2024'), 'gana_clean');
-  assert.equal(templates.resolveId('custom_old_saved_template'), 'gana_clean');
-  assert.equal(templates.resolveId('gana_podcast'), 'gana_podcast');
-  assert.equal(templates.getById('does-not-exist').id, 'gana_clean');
+test('Unknown and removed template IDs resolve safely to default starting template', () => {
+  assert.equal(templates.resolveId('removed_template_2024'), 'sapphire_script_glow');
+  assert.equal(templates.resolveId('custom_old_saved_template'), 'sapphire_script_glow');
+  assert.equal(templates.resolveId('ac_yellow_glow_bg'), 'ac_yellow_glow_bg');
+  assert.equal(templates.getById('does-not-exist').id, 'sapphire_script_glow');
 });
 
 test('Template-card markup is generated from the same canonical five-item catalogue', () => {
@@ -142,9 +155,9 @@ test('Kinetic pop is template-specific; Clean and Editorial keep a neutral scale
     end: 1,
     words: [{ text: 'hello', startMs: 0, endMs: 500 }]
   };
-  const clean = renderSpec.evaluateTemplateFrame(cue, templates.getById('gana_clean'), 300);
-  const kinetic = renderSpec.evaluateTemplateFrame(cue, templates.getById('gana_kinetic'), 300);
-  const editorial = renderSpec.evaluateTemplateFrame(cue, templates.getById('gana_editorial'), 300);
+  const clean = renderSpec.evaluateTemplateFrame(cue, templates.getById('clean_word_drop'), 300);
+  const kinetic = renderSpec.evaluateTemplateFrame(cue, templates.getById('clip7_condensed_slam_sequence'), 300);
+  const editorial = renderSpec.evaluateTemplateFrame(cue, templates.getById('clip9_emerald_serif_editorial'), 300);
   assert.equal(clean.activeWordIndex, 0);
   assert.equal(kinetic.activeWordIndex, 0);
   assert.equal(editorial.activeWordIndex, 0);
@@ -153,12 +166,38 @@ test('Kinetic pop is template-specific; Clean and Editorial keep a neutral scale
   assert.equal(editorial.wordScale, 1);
 });
 
-test('Studio V2 only loads the five-template registry, not the retired 16+45 galleries', () => {
+test('Studio V2 only loads the canonical 16-template registry, not retired galleries', () => {
   const fs = require('node:fs');
   const html = fs.readFileSync(require('node:path').join(__dirname, '../../studio-v2.html'), 'utf8');
+  assert.match(html, /js\/canonical-template-engine\.js/);
   assert.match(html, /js\/five-templates\.js/);
   assert.doesNotMatch(html, /js\/pro-templates\.js/);
   assert.doesNotMatch(html, /js\/exact-template-engine\.js/);
   assert.doesNotMatch(html, /60\+ templates/);
   assert.doesNotMatch(html, /btnSaveCustomTemplate/);
+});
+
+test('All 16 templates have distinct visual signatures and shared layout helpers handle Telugu/mixed text', () => {
+  const signatures = new Set(templates.getAll().map(t => {
+    const s = t.style;
+    return [s.fontFamily, s.color, s.highlightColor, s.italic, s.uppercase, s.highlightStyle, s.bgOpacity > 0, s.behindPerson].join('|');
+  }));
+  assert.ok(signatures.size >= 10);
+
+  const graphemes = renderSpec.segmentGraphemes('తెలుగు');
+  assert.deepEqual(graphemes, ['తె', 'లు', 'గు']);
+
+  const wrapped = renderSpec.wrapCaptionWords(
+    [{ text: 'Nenu' }, { text: 'తెలుగు' }, { text: 'super,' }, { text: 'bro!' }],
+    s => s.length * 14,
+    180,
+    2
+  );
+  assert.equal(wrapped.length, 2);
+  assert.ok(wrapped.every(line => line.words.length >= 1));
+
+  for (const [w, h] of [[540, 960], [960, 540], [540, 540], [540, 675]]) {
+    const px = renderSpec.computeResponsiveFontSize(34, w, h);
+    assert.ok(px >= 16 && px <= 72, `Unexpected font size ${px} for ${w}x${h}`);
+  }
 });

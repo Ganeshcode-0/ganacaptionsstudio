@@ -130,14 +130,14 @@ test('does not claim unknown template IDs are renderable', () => {
   assert.equal(templates.serializeSvg({ tplId: 'not-a-template', text: 'x' }, 0, 1080, 1920), null);
 });
 
-test('standalone library loads the same canonical five-template catalogue as Studio V2', () => {
+test('standalone library loads the same canonical 16-template catalogue as Studio V2', () => {
   const libraryHtml = fs.readFileSync(path.join(repoRoot, 'template-library.html'), 'utf8');
   const fiveTemplates = require('../../js/five-templates');
   const ids = fiveTemplates.getAll().map(item => item.id);
-  assert.deepEqual(ids, ['gana_clean', 'gana_kinetic', 'gana_editorial', 'gana_podcast', 'gana_cinematic_depth']);
+  assert.deepEqual(ids, EXPECTED_TEMPLATE_IDS);
+  assert.match(libraryHtml, /src="js\/canonical-template-engine\.js"/);
   assert.match(libraryHtml, /src="js\/five-templates\.js"/);
   assert.match(libraryHtml, /library\?\.getAll\?\.\(\)/);
-  assert.doesNotMatch(libraryHtml, /sapphire_script_glow|molten_gold_sparkle|clip5a_orange_3d_editorial/);
 });
 
 test('Studio V2 uses the canonical frame evaluator for preview and canvas export', () => {

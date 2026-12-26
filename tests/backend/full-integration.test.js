@@ -201,22 +201,18 @@ test('StudioDriveSyncController: full manifest round-trip, v1 migration, autosav
   assert.equal(del.trashed, true);
 });
 
-test('Studio V2 and the standalone library use one canonical five-template catalogue', () => {
+test('Studio V2 and the standalone library use one canonical 16-template catalogue', () => {
   const catalogue = GanaFiveTemplates.getAll();
-  assert.equal(catalogue.length, 5);
-  assert.deepEqual(catalogue.map(template => template.id), [
-    'gana_clean',
-    'gana_kinetic',
-    'gana_editorial',
-    'gana_podcast',
-    'gana_cinematic_depth'
-  ]);
+  assert.equal(catalogue.length, 16);
+  assert.equal(catalogue[0].id, 'sapphire_script_glow');
+  assert.equal(catalogue[15].id, 'clip9_emerald_serif_editorial');
   const studioHtml = fs.readFileSync(path.join(REPO_ROOT, 'studio-v2.html'), 'utf8');
   const libraryHtml = fs.readFileSync(path.join(REPO_ROOT, 'template-library.html'), 'utf8');
+  assert.ok(studioHtml.includes('js/canonical-template-engine.js'));
   assert.ok(studioHtml.includes('js/five-templates.js'));
   assert.ok(studioHtml.includes('id="btnApplyTemplateAll"'));
   assert.ok(!studioHtml.includes('js/pro-templates.js'));
   assert.ok(!studioHtml.includes('EXACT_MATCH_CARDS'));
+  assert.ok(libraryHtml.includes('js/canonical-template-engine.js'));
   assert.ok(libraryHtml.includes('js/five-templates.js'));
-  assert.ok(!libraryHtml.includes('sapphire_script_glow'));
 });
