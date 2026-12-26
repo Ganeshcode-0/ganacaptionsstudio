@@ -49,11 +49,27 @@ jobs:
           ffmpeg -version
           ffprobe -version
 
+      - name: Install Chrome for template visual regression tests
+        uses: browser-actions/setup-chrome@v1
+        id: setup-chrome
+
+      - name: Set Chrome path for browser tests
+        run: echo "CHROME_PATH=${{ steps.setup-chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+
       - name: Syntax check
         run: npm run syntax-check
 
       - name: Run backend and frontend tests
         run: npm test
+
+      - name: Upload 16-template stage visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 16-template-stage-visual-evidence
+          path: test-results/template-stage-parity/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Check patch whitespace
         run: git diff --check HEAD^ HEAD

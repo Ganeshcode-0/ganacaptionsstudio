@@ -2216,17 +2216,19 @@
             if (safe.adjusted) renderCue = { ...cue, y: safe.y };
           }
           const canonicalTpl = resolveCanonicalTemplateForCue(renderCue);
-          let renderedOnStageCanvas = false;
           if (canonicalTpl && stageCtx && window.GanaCanonicalTemplateEngine?.renderCaptionFrame && renderCue?.text) {
             const desc = window.GanaCanonicalTemplateEngine.renderCaptionFrame(
               stageCtx, frameWidth, frameHeight, Number(state.currentTime) || 0, renderCue, canonicalTpl
             );
-            renderedOnStageCanvas = Boolean(desc && desc.rendered !== false);
+            // The canonical canvas is the visible caption. Do not append a hidden DOM
+            // duplicate: CSS/WAAPI animations can override opacity:0 and reveal it.
+            if (desc && desc.rendered !== false) return;
           }
 
+          // DOM is only the fallback for cues the canonical template renderer cannot draw.
           const element = document.createElement('div');
           element.dataset.templateId = String(renderCue.tplId || renderCue.templateId || '');
-          element.style.cssText = buildCaptionStyleString(renderCue, replayAnim) + (renderedOnStageCanvas ? ';opacity:0;pointer-events:none;' : '');
+          element.style.cssText = buildCaptionStyleString(renderCue, replayAnim);
           const records = Array.isArray(renderCue.words) ? renderCue.words : [];
           const speakerLabel = window.GanaRenderSpec?.getSpeakerLabel?.(renderCue);
           const speakerMarkup = speakerLabel

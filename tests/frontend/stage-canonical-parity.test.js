@@ -142,6 +142,10 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
     return;
   }
 
+  const artifactDir = path.join(root, 'test-results', 'template-stage-parity');
+  fs.rmSync(artifactDir, { recursive: true, force: true });
+  fs.mkdirSync(artifactDir, { recursive: true });
+
   const server = await startStaticServer(root);
   const port = server.address().port;
   const chrome = await launchChrome(`http://127.0.0.1:${port}/studio-v2.html`);
@@ -152,11 +156,19 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
     await cdp.send('Page.enable');
     await cdp.send('Network.enable');
     await cdp.send('Network.setBlockedURLs', {
-      urls: ['*cdn.tailwindcss.com*', '*cdn.jsdelivr.net*', '*unpkg.com*', '*fonts.googleapis.com*', '*fonts.gstatic.com*', '*accounts.google.com*', '*esm.sh*']
+      urls: ['*cdn.tailwindcss.com*', '*cdn.jsdelivr.net*', '*unpkg.com*', '*accounts.google.com*', '*esm.sh*']
     });
 
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
       source: `
+        window.__ganaCaptionDomAnimationCalls = 0;
+        const __ganaOriginalElementAnimate = Element.prototype.animate;
+        Element.prototype.animate = function(...args) {
+          if (this.closest && this.closest('#captionRenderLayer, #captionBehindLayer')) {
+            window.__ganaCaptionDomAnimationCalls += 1;
+          }
+          return __ganaOriginalElementAnimate.apply(this, args);
+        };
         localStorage.setItem('${STORAGE_KEY}', JSON.stringify([{
           id: 'stage_parity_proj',
           name: 'Stage Parity Project',
@@ -173,6 +185,12 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
               endMs: 1400,
               tplId: 'sapphire_script_glow',
               templateId: 'sapphire_script_glow',
+              animIn: 'custom',
+              customAnimationData: {
+                keyframes: [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0px)' }],
+                durationMs: 180,
+                easing: 'linear'
+              },
               words: [
                 { id: 'w1', text: 'మన', startMs: 0, endMs: 400, start: 0, end: 0.4, timing_source: 'asr_word' },
                 { id: 'w2', text: 'వీడియో', startMs: 400, endMs: 800, start: 0.4, end: 0.8, timing_source: 'asr_word' },
@@ -211,6 +229,11 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
       await new Promise(r => setTimeout(r, 150));
     }
     assert.equal(ready, true, 'Studio V2 did not load stage_parity_proj');
+    await cdp.send('Runtime.evaluate', {
+      expression: `Promise.race([document.fonts.ready.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 5000))])`,
+      awaitPromise: true,
+      returnByValue: true
+    });
 
     const result = await cdp.send('Runtime.evaluate', {
       returnByValue: true,
@@ -223,6 +246,21 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
           ruler.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: rRect.left + 40, clientY: rRect.top + 5 }));
           window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
         }
+        // Exercise the replay path with a custom DOM animation on the cue.
+        // Canonical canvas rendering must not create a second animated DOM caption.
+        const cueRow = document.querySelector('[data-cue-row="c1"]');
+        if (!cueRow) throw new Error('Missing first caption row for replay animation test');
+        const beforeReplayAnimations = window.__ganaCaptionDomAnimationCalls || 0;
+        cueRow.click();
+        const replayDomAnimationCalls = (window.__ganaCaptionDomAnimationCalls || 0) - beforeReplayAnimations;
+        const replayDomOverlayNodes =
+          (document.getElementById('captionRenderLayer')?.childElementCount || 0) +
+          (document.getElementById('captionBehindLayer')?.childElementCount || 0);
+        if (replayDomAnimationCalls !== 0 || replayDomOverlayNodes !== 0) {
+          throw new Error('Canonical canvas replay created a duplicate DOM caption/animation: calls=' +
+            replayDomAnimationCalls + ', nodes=' + replayDomOverlayNodes);
+        }
+
         const frontCanvas = document.getElementById('captionStageFrontCanvas');
         if (!frontCanvas) throw new Error('Missing #captionStageFrontCanvas');
 
@@ -231,7 +269,30 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
 
         const sel = document.getElementById('aspectSelect');
         const ratios = ['9:16', '16:9', '1:1', '4:5'];
+        const ratioDimensions = {
+          '9:16': [1080, 1920],
+          '16:9': [1920, 1080],
+          '1:1': [1080, 1080],
+          '4:5': [1080, 1350]
+        };
+        const sampleTimesSec = [0.12, 0.70, 1.30]; // entrance, middle, and late-cue samples
+        const screenshotSamples = [];
         let nonBlankChecks = 0;
+        let timedFrameChecks = 0;
+        let exportSizeFrameChecks = 0;
+
+        const seekTo = (seconds) => {
+          const ruler = document.getElementById('timelineRuler');
+          const canvas = document.getElementById('timelineCanvas');
+          const pxPerSec = Number.parseFloat(ruler?.children?.[1]?.style?.left || '') || 80;
+          const rect = canvas.getBoundingClientRect();
+          ruler.dispatchEvent(new PointerEvent('pointerdown', {
+            bubbles: true,
+            clientX: rect.left + seconds * pxPerSec,
+            clientY: ruler.getBoundingClientRect().top + 5
+          }));
+          window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+        };
 
         for (const btn of btns) {
           btn.click();
@@ -249,6 +310,67 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
               throw new Error('Stage canvas blank for ' + btn.getAttribute('data-apply-tpl') + ' at ' + r + ' cw=' + frontCanvas.width + ' ch=' + frontCanvas.height + ' vfw=' + vf.clientWidth + ' vfh=' + vf.clientHeight + ' dw=' + vf.dataset.computedWidth + ' dh=' + vf.dataset.computedHeight);
             }
             nonBlankChecks++;
+            for (const timeSec of sampleTimesSec) {
+              seekTo(timeSec);
+              const sampled = ctx.getImageData(0, 0, frontCanvas.width, frontCanvas.height).data;
+              let sampledAlphaPixels = 0;
+              for (let i = 3; i < sampled.length; i += 16) {
+                if (sampled[i] > 10) sampledAlphaPixels++;
+              }
+              if (sampledAlphaPixels < 10) {
+                throw new Error('Blank stage frame for ' + btn.getAttribute('data-apply-tpl') +
+                  ' at ' + r + ' / ' + Math.round(timeSec * 1000) + 'ms');
+              }
+              timedFrameChecks++;
+
+              // Render the same cue through the canonical export-size Canvas path.
+              const templateId = btn.getAttribute('data-apply-tpl');
+              const projectNow = JSON.parse(localStorage.getItem('${STORAGE_KEY}') || '[]')[0];
+              const cueNow = projectNow?.captions?.find(c => c.id === 'c1');
+              const canonicalConfig = window.GanaFiveTemplates.getById(templateId)?.canonical;
+              const [exportWidth, exportHeight] = ratioDimensions[r];
+              const exportCanvas = document.createElement('canvas');
+              exportCanvas.width = exportWidth;
+              exportCanvas.height = exportHeight;
+              const exportCtx = exportCanvas.getContext('2d');
+              const exportDesc = window.GanaCanonicalTemplateEngine.renderCaptionFrame(
+                exportCtx, exportWidth, exportHeight, timeSec, cueNow, canonicalConfig
+              );
+              if (!exportDesc || exportDesc.rendered === false) {
+                throw new Error('Canonical export-size render failed for ' + templateId + ' at ' + r + ' / ' + timeSec);
+              }
+              exportSizeFrameChecks++;
+
+              // Record a resampled preview/export-size difference metric; do not demand
+              // pixel identity because antialiasing differs at display and export resolutions.
+              const comparisonCanvas = document.createElement('canvas');
+              comparisonCanvas.width = frontCanvas.width;
+              comparisonCanvas.height = frontCanvas.height;
+              const comparisonCtx = comparisonCanvas.getContext('2d');
+              comparisonCtx.drawImage(exportCanvas, 0, 0, comparisonCanvas.width, comparisonCanvas.height);
+              const previewPixels = sampled;
+              const exportPixels = comparisonCtx.getImageData(0, 0, comparisonCanvas.width, comparisonCanvas.height).data;
+              let absoluteError = 0;
+              let comparedChannels = 0;
+              for (let i = 0; i < previewPixels.length; i += 16) {
+                absoluteError += Math.abs(previewPixels[i] - exportPixels[i]);
+                absoluteError += Math.abs(previewPixels[i + 1] - exportPixels[i + 1]);
+                absoluteError += Math.abs(previewPixels[i + 2] - exportPixels[i + 2]);
+                absoluteError += Math.abs(previewPixels[i + 3] - exportPixels[i + 3]);
+                comparedChannels += 4;
+              }
+
+              screenshotSamples.push({
+                templateId,
+                aspectRatio: r,
+                timeMs: Math.round(timeSec * 1000),
+                width: frontCanvas.width,
+                height: frontCanvas.height,
+                previewDataUrl: frontCanvas.toDataURL('image/png'),
+                exportDataUrl: exportCanvas.toDataURL('image/png'),
+                meanAbsoluteChannelError: comparedChannels ? absoluteError / comparedChannels : 0
+              });
+            }
           }
         }
 
@@ -270,8 +392,20 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
         const c1 = raw[0].captions[0];
         const c2 = raw[0].captions[1];
 
+        const fontDiagnostics = ['Allura', 'Inter Tight', 'Bowlby One SC', 'Cookie', 'Alex Brush', 'DM Serif Display'].map(family => ({
+          family,
+          faces: [...document.fonts].filter(face => face.family.replace(/["']/g, '') === family).map(face => face.status),
+          checkRegular: document.fonts.check('400 24px "' + family + '"')
+        }));
+
         return {
           nonBlankChecks,
+          timedFrameChecks,
+          exportSizeFrameChecks,
+          replayDomAnimationCalls,
+          replayDomOverlayNodes,
+          screenshotSamples,
+          fontDiagnostics,
           c1Tpl: c1.tplId,
           c2Tpl: c2.tplId,
           c1WordTimes: c1.words.map(w => [w.startMs, w.endMs]),
@@ -283,6 +417,40 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
     const val = result?.result?.value;
     assert.ok(val, `Stage parity eval failed: ${JSON.stringify(result)}`);
     assert.equal(val.nonBlankChecks, 64);
+    assert.equal(val.timedFrameChecks, 192);
+    assert.equal(val.exportSizeFrameChecks, 192);
+    assert.equal(val.replayDomAnimationCalls, 0);
+    assert.equal(val.replayDomOverlayNodes, 0);
+    assert.equal(val.screenshotSamples.length, 192);
+    const screenshotManifest = [];
+    for (const sample of val.screenshotSamples) {
+      const previewMatch = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(sample.previewDataUrl || '');
+      const exportMatch = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(sample.exportDataUrl || '');
+      assert.ok(previewMatch && exportMatch, 'Missing preview/export PNG for ' +
+        sample.templateId + ' at ' + sample.aspectRatio + ' / ' + sample.timeMs);
+      const stem = sample.templateId + '__' + sample.aspectRatio.replace(':', 'x') + '__t' + sample.timeMs;
+      const previewFile = stem + '__stage.png';
+      const exportFile = stem + '__export-size.png';
+      fs.writeFileSync(path.join(artifactDir, previewFile), Buffer.from(previewMatch[1], 'base64'));
+      fs.writeFileSync(path.join(artifactDir, exportFile), Buffer.from(exportMatch[1], 'base64'));
+      screenshotManifest.push({
+        templateId: sample.templateId,
+        aspectRatio: sample.aspectRatio,
+        timeMs: sample.timeMs,
+        stageFile: previewFile,
+        exportSizeFile: exportFile,
+        stageWidth: sample.width,
+        stageHeight: sample.height,
+        meanAbsoluteChannelErrorAfterResampling: sample.meanAbsoluteChannelError
+      });
+    }
+    fs.writeFileSync(path.join(artifactDir, 'manifest.json'), JSON.stringify({
+      kind: 'stage preview and canonical export-resolution render evidence; not encoded MP4 frame captures',
+      samples: screenshotManifest,
+      fontDiagnostics: val.fontDiagnostics,
+      replayDomAnimationCalls: val.replayDomAnimationCalls,
+      replayDomOverlayNodes: val.replayDomOverlayNodes
+    }, null, 2));
     assert.equal(val.c1Tpl, 'flame_dot_creator');
     assert.equal(val.c2Tpl, 'clean_word_drop');
     assert.deepEqual(val.c1WordTimes, [[0, 400], [400, 800], [800, 1100], [1100, 1400]]);
