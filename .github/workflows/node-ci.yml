@@ -59,10 +59,29 @@ jobs:
         uses: browser-actions/setup-chrome@v1
         id: setup-chrome
 
+      - name: Run Phase 3 full editor and real media export browser QA
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: node --test tests/frontend/phase3-editor-qa.test.js
+
+      - name: Run Phase 4 encoded WebM caption-frame and A/V sync audit
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: node --test tests/frontend/phase4-av-sync-qa.test.js
+
       - name: Run 16-template stage parity browser test
         env:
           CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
         run: node --test tests/frontend/stage-canonical-parity.test.js
+
+      - name: Upload Phase 4 encoded-video frame evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase4-encoded-video-evidence
+          path: test-results/phase4-export/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload 16-template stage visual evidence
         if: always()
