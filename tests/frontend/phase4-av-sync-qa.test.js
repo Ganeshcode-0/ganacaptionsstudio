@@ -219,7 +219,7 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
     'CAPTION EXPORT ONE',
     '',
     '2',
-    '00:00:01,450 --> 00:00:02,800',
+    '00:00:01,450 --> 00:00:02,400',
     'CAPTION EXPORT TWO',
     ''
   ].join('\n'), 'utf8');
@@ -354,7 +354,7 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
     const frameSamples = [
       { label: 'cue-one-active', timeSec: 0.8 },
       { label: 'cue-two-active', timeSec: 2.0 },
-      { label: 'no-cue-after-end', timeSec: 2.9 }
+      { label: 'no-cue-after-end', timeSec: 2.65 }
     ];
     const captionFrameMetrics = [];
     for (const sample of frameSamples) {
