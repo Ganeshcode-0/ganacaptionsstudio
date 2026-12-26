@@ -486,7 +486,7 @@ test('Phase 5 Real WebCodecs video-only MP4 Export and Preview/Decoded-Frame Par
       mediaRecorderConstructed: exportState.mediaRecorderConstructed,
       previewExportParity: parityMetrics,
       brightnessThreshold: 180,
-      comparisonNote: 'Video-only AVC MP4 generated through the editor's WebCodecs path and decoded with FFmpeg. Preview composites and decoded MP4 frames are compared at matching timestamps after downscaling to 540x960; audio is excluded because this CI Chrome lacks AAC WebCodecs support.'
+      comparisonNote: "Video-only AVC MP4 generated through the editor WebCodecs path and decoded with FFmpeg. Preview composites and decoded MP4 frames are compared at matching timestamps after downscaling to 540x960; audio is excluded because this CI Chrome lacks AAC WebCodecs support."
     }, null, 2));
 
     console.log('PHASE5_AV_METRICS:', JSON.stringify({
