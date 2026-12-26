@@ -6,7 +6,7 @@ const { ValidationError } = require('../errors/app-errors');
 const { MANAGED_PROVIDER_KEY_MAP, sanitizeEnvValue } = require('../config/env');
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const SUPPORTED_PROVIDERS = new Set(['gemini', 'sarvam', 'groq', 'elevenlabs', 'deepgram']);
+const SUPPORTED_PROVIDERS = new Set(['gemini', 'sarvam', 'groq', 'elevenlabs', 'deepgram', 'cartesia', 'gnani', 'indic_whisperx']);
 const SUPPORTED_LANGUAGES = new Set(['auto', 'te', 'hi', 'ta', 'ml', 'kn', 'en']);
 
 function assertPlainObject(value, label = 'body') {
