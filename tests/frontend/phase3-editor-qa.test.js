@@ -504,7 +504,33 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
     // transient user activation in headless Chrome. AudioContext.resume() and
     // HTMLMediaElement.play() are therefore rejected on some CI runners.
     await cdp.send('Runtime.evaluate', {
-      expression: 'window.__ganaCapturedBlobs = [];'
+      expression: `
+        window.__ganaCapturedBlobs = [];
+        window.__ganaPlaybackDiag = [];
+        const media = document.getElementById('stageVideo');
+        if (media && !media.__ganaDiagWrapped) {
+          media.__ganaDiagWrapped = true;
+          for (const eventName of ['play', 'playing', 'pause', 'waiting', 'stalled', 'ended', 'error', 'seeking', 'seeked']) {
+            media.addEventListener(eventName, () => window.__ganaPlaybackDiag.push({
+              kind: 'event', event: eventName, time: Number(media.currentTime.toFixed(3)),
+              paused: media.paused, readyState: media.readyState, muted: media.muted,
+              at: Number(performance.now().toFixed(1))
+            }));
+          }
+          const nativePlay = media.play.bind(media);
+          media.play = function() {
+            window.__ganaPlaybackDiag.push({ kind: 'play-call', time: Number(media.currentTime.toFixed(3)), at: Number(performance.now().toFixed(1)), stack: new Error().stack });
+            const pending = nativePlay();
+            Promise.resolve(pending).then(() => window.__ganaPlaybackDiag.push({ kind: 'play-resolved', time: Number(media.currentTime.toFixed(3)), paused: media.paused, at: Number(performance.now().toFixed(1)) })).catch(error => window.__ganaPlaybackDiag.push({ kind: 'play-rejected', name: error.name, message: error.message, at: Number(performance.now().toFixed(1)) }));
+            return pending;
+          };
+          const nativePause = media.pause.bind(media);
+          media.pause = function() {
+            window.__ganaPlaybackDiag.push({ kind: 'pause-call', time: Number(media.currentTime.toFixed(3)), at: Number(performance.now().toFixed(1)), stack: new Error().stack });
+            return nativePause();
+          };
+        }
+      `
     });
     const getElementCenter = async (selector) => {
       const result = await cdp.send('Runtime.evaluate', {
@@ -585,6 +611,7 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
             btnDisabled: document.getElementById('btnExportVideo')?.disabled,
             vid: v ? { src: !!v.src, t: v.currentTime, dur: v.duration, paused: v.paused, ended: v.ended, rs: v.readyState } : null,
             mrDiag: window.__ganaMrDiag,
+            playbackDiag: window.__ganaPlaybackDiag,
             blobs: (window.__ganaCapturedBlobs || []).length
           };
         })()`
