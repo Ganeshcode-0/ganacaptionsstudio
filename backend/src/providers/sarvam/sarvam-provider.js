@@ -56,14 +56,15 @@ class SarvamProvider extends BaseTranscriptionProvider {
     const langCode = this.mapLanguage(options.language || 'te');
     const mode = this.resolveMode(options);
     const durationSec = this.estimateDurationSec(audioBuffer, options);
+    const selectedModel = options.model || this.model;
 
     if (durationSec > SARVAM_SYNC_MAX_SEC) {
-      return this.transcribeBatch(audioBuffer, { ...options, langCode, mode, durationSec });
+      return this.transcribeBatch(audioBuffer, { ...options, langCode, mode, durationSec, model: selectedModel });
     }
 
     const { contentType, body } = buildMultipartBody(
       [
-        { name: 'model', value: this.model },
+        { name: 'model', value: selectedModel },
         { name: 'mode', value: mode },
         ...(langCode !== 'unknown' ? [{ name: 'language_code', value: langCode }] : []),
         { name: 'timestamp_granularity', value: 'word' }
@@ -84,7 +85,7 @@ class SarvamProvider extends BaseTranscriptionProvider {
       options
     );
 
-    return this._normalizeSarvamResponse(data, { langCode, mode, durationSec, isBatch: false });
+    return this._normalizeSarvamResponse(data, { langCode, mode, durationSec, isBatch: false, model: selectedModel });
   }
 
   async transcribeBatch(audioBuffer, options = {}) {
@@ -102,7 +103,7 @@ class SarvamProvider extends BaseTranscriptionProvider {
         },
         body: JSON.stringify({
           job_parameters: {
-            model: this.model,
+            model: options.model || this.model,
             mode,
             ...(langCode !== 'unknown' ? { language_code: langCode } : {}),
             with_timestamps: true
@@ -185,10 +186,10 @@ class SarvamProvider extends BaseTranscriptionProvider {
     }
 
     const transcriptPayload = finalStatus?.result || finalStatus;
-    return this._normalizeSarvamResponse(transcriptPayload, { langCode, mode, durationSec: options.durationSec, isBatch: true });
+    return this._normalizeSarvamResponse(transcriptPayload, { langCode, mode, durationSec: options.durationSec, isBatch: true, model: options.model || this.model });
   }
 
-  _normalizeSarvamResponse(data, { langCode, mode, durationSec, isBatch }) {
+  _normalizeSarvamResponse(data, { langCode, mode, durationSec, isBatch, model }) {
     if (!data || typeof data.transcript !== 'string') {
       throw new ProviderError('Sarvam response missing transcript field.', {
         code: 'PROVIDER_MALFORMED_RESPONSE',
@@ -238,7 +239,7 @@ class SarvamProvider extends BaseTranscriptionProvider {
 
     return {
       provider: 'sarvam',
-      model: this.model,
+      model: model || this.model,
       mode,
       batch: Boolean(isBatch),
       language: resolvedLang,
