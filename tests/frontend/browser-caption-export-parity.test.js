@@ -174,7 +174,7 @@ test('Real Chrome QA: Studio V2 loads 5 templates, renders across 4 aspect ratio
         const ft = window.GanaFiveTemplates;
         const rs = window.GanaRenderSpec;
         const templates = ft.getAll();
-        if (templates.length !== 5) throw new Error('Expected 5 templates, got ' + templates.length);
+        if (templates.length !== 16) throw new Error('Expected 16 templates, got ' + templates.length);
 
         const proj = {
           id: 'chrome_qa_1',
@@ -290,8 +290,8 @@ test('Real Chrome QA: Studio V2 loads 5 templates, renders across 4 aspect ratio
 
     const val = qaResult?.result?.value;
     assert.ok(val, `Chrome QA evaluation failed: ${JSON.stringify(qaResult)}`);
-    assert.equal(val.templateCount, 5);
-    assert.equal(val.matrixCount, 20);
+    assert.equal(val.templateCount, 16);
+    assert.equal(val.matrixCount, 64);
     assert.ok(val.webmSize > 500, `Expected real WebM bytes, got ${val.webmSize}`);
     assert.equal(val.decodedWidth, 540);
     assert.equal(val.decodedHeight, 960);

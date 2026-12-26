@@ -16,6 +16,7 @@
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
   <script src="js/render-spec.js"></script>
+  <script src="js/canonical-template-engine.js"></script>
   <script src="js/five-templates.js"></script>
   <script src="js/caption-accuracy.js"></script>
   <script src="js/masking.js"></script>
@@ -2630,10 +2631,10 @@
         const selected = getSelectedCaption();
         const selectedId = window.GanaFiveTemplates?.resolveId?.(
           selected?.tplId || selected?.templateId || selected?.exactTemplateId
-        ) || 'gana_clean';
+        ) || 'sapphire_script_glow';
 
-        if (cards.length !== 5) {
-          grid.innerHTML = '<div class="col-span-full p-4 text-center rounded-xl border border-rose-400/30 bg-rose-500/5 text-xs text-rose-200">The five-template catalogue failed validation. Template selection is disabled.</div>';
+        if (cards.length !== 16) {
+          grid.innerHTML = '<div class="col-span-full p-4 text-center rounded-xl border border-rose-400/30 bg-rose-500/5 text-xs text-rose-200">The 16-template catalogue failed validation. Template selection is disabled.</div>';
           return;
         }
 
@@ -3974,7 +3975,12 @@
             showToast('WebCodecs could not start and MediaRecorder is unavailable in this browser.');
             return;
           }
-          await vid.play().catch(() => {});
+          try {
+            await vid.play();
+          } catch (_) {
+            await new Promise(r => setTimeout(r, 60));
+            await vid.play().catch(() => {});
+          }
         } else if (!await startExportRecorder()) {
           activeExportRecorder = null;
           if (exportStartButton) exportStartButton.disabled = false;
@@ -3988,6 +3994,17 @@
         let lastWebCodecsTimestamp = null;
         const scheduleNextExportFrame = () => {
           if (activeExportCancelRequested || recorder.state === 'inactive') return;
+          if (vid.src && !vid.ended && vid.paused) {
+            vid.play().catch(() => {});
+            activeExportRafId = requestAnimationFrame(() => {
+              drawLoop(vid.currentTime).catch(error => {
+                renderError = error;
+                console.error('[Gana] Video render failed:', error);
+                if (recorder.state !== 'inactive') recorder.stop();
+              });
+            });
+            return;
+          }
           if (vid.src && typeof vid.requestVideoFrameCallback === 'function') {
             activeExportVideoFrameCallbackId = vid.requestVideoFrameCallback((_now, metadata) => {
               const frameTime = Number.isFinite(Number(metadata?.mediaTime)) ? Number(metadata.mediaTime) : vid.currentTime;

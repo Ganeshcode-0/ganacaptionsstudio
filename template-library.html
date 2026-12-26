@@ -21,9 +21,9 @@
 <body>
   <main>
     <div class="eyebrow">Gana Captions Studio</div>
-    <h1>Five focused caption styles.</h1>
-    <p class="intro">A curated set of five templates. Each one changes presentation while preserving your transcript and word timings.</p>
-    <section id="templateGrid" class="grid" aria-label="Five approved caption templates">
+    <h1>Sixteen exact caption templates.</h1>
+    <p class="intro">Your 16 canonical starting templates (v3.0.0 engine). Each one changes visual presentation while preserving your transcript and word timings.</p>
+    <section id="templateGrid" class="grid" aria-label="Sixteen approved caption templates">
       <p>Loading the approved template catalogue…</p>
     </section>
     <div class="footer">
@@ -32,14 +32,15 @@
     </div>
   </main>
   <script src="js/render-spec.js"></script>
+  <script src="js/canonical-template-engine.js"></script>
   <script src="js/five-templates.js"></script>
   <script>
     (() => {
       const grid = document.getElementById('templateGrid');
       const library = window.GanaFiveTemplates;
       const templates = library?.getAll?.() || [];
-      if (templates.length !== 5) {
-        grid.innerHTML = '<p class="error">The approved five-template catalogue could not be loaded. Open Studio V2 after refreshing the page.</p>';
+      if (templates.length !== 16) {
+        grid.innerHTML = '<p class="error">The approved 16-template catalogue could not be loaded. Open Studio V2 after refreshing the page.</p>';
         return;
       }
       grid.innerHTML = templates.map(item => `

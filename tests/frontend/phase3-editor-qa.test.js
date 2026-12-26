@@ -380,8 +380,8 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
         return { count: ids.length, ids, distinctSignatures: signatures.size };
       })()`
     });
-    assert.equal(templateQa.result.value.count, 5, `Expected 5 template buttons, got ${JSON.stringify(templateQa.result.value)}`);
-    assert.ok(templateQa.result.value.distinctSignatures >= 3, 'Templates did not produce distinct visual styles');
+    assert.equal(templateQa.result.value.count, 16, `Expected 16 template buttons, got ${JSON.stringify(templateQa.result.value)}`);
+    assert.ok(templateQa.result.value.distinctSignatures >= 5, 'Templates did not produce distinct visual styles');
 
     // 5. Aspect ratio switching QA
     const aspectQa = await cdp.send('Runtime.evaluate', {
@@ -488,7 +488,7 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
     let reattached = false;
     for (let i = 0; i < 40; i++) {
       const res = await cdp.send('Runtime.evaluate', {
-        expression: `(() => { const v = document.getElementById('stageVideo'); return Boolean(v && v.readyState >= 1 && v.duration > 2); })()`,
+        expression: `(() => { const v = document.getElementById('stageVideo'); return Boolean(v && v.readyState >= 2 && v.duration > 2); })()`,
         returnByValue: true
       });
       if (res?.result?.value === true) {
@@ -498,9 +498,11 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
       await new Promise(r => setTimeout(r, 150));
     }
     assert.equal(reattached, true, 'Re-attached source video did not load');
+    await new Promise(r => setTimeout(r, 250));
 
     // 8. Real video + audio export via UI button
     await cdp.send('Runtime.evaluate', {
+      userGesture: true,
       expression: `(() => {
         window.__ganaCapturedBlobs = [];
         document.getElementById('btnOpenExport').click();
