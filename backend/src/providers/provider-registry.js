@@ -10,6 +10,67 @@ const { ElevenLabsProvider } = require('./elevenlabs/elevenlabs-provider');
 const { DeepgramProvider } = require('./deepgram/deepgram-provider');
 const { CartesiaProvider } = require('./cartesia/cartesia-provider');
 const { IndicWhisperXProvider } = require('./indic-whisperx/indic-whisperx-provider');
+const { GnaniProvider } = require('./gnani/gnani-provider');
+
+const TRANSCRIPTION_MODEL_CATALOG = Object.freeze({
+  groq: {
+    label: 'Groq',
+    description: 'Whisper speech recognition with word-level timestamps.',
+    defaultModel: 'whisper-large-v3',
+    wordTimestamps: true,
+    models: [
+      { id: 'whisper-large-v3', label: 'Whisper Large V3', isDefault: true },
+      { id: 'whisper-large-v3-turbo', label: 'Whisper Large V3 Turbo' }
+    ]
+  },
+  deepgram: {
+    label: 'Deepgram',
+    description: 'Nova-3 speech recognition with word-level timing when returned.',
+    defaultModel: 'nova-3',
+    wordTimestamps: true,
+    models: [{ id: 'nova-3', label: 'Nova-3', isDefault: true }]
+  },
+  cartesia: {
+    label: 'Cartesia',
+    description: 'Ink Whisper speech recognition with word-level timing.',
+    defaultModel: 'ink-whisper',
+    wordTimestamps: true,
+    models: [{ id: 'ink-whisper', label: 'Ink Whisper', isDefault: true }]
+  },
+  sarvam: {
+    label: 'Sarvam AI',
+    description: 'Saaras v4 for Indian-language transcription with word timestamps when supplied.',
+    defaultModel: 'saaras:v4',
+    wordTimestamps: true,
+    models: [{ id: 'saaras:v4', label: 'Saaras v4', isDefault: true }]
+  },
+  gnani: {
+    label: 'Gnani AI',
+    description: 'Prisma v3.0 for Indian-language and mixed-language transcription. Word timings are estimated.',
+    defaultModel: 'prisma-v3.0',
+    wordTimestamps: false,
+    models: [{ id: 'prisma-v3.0', label: 'Prisma v3.0', isDefault: true }]
+  },
+  gemini: {
+    label: 'Google Gemini',
+    description: 'Gemini audio transcription. Returned timestamps are treated as estimated unless verified.',
+    defaultModel: 'gemini-2.5-flash',
+    wordTimestamps: false,
+    models: [
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', isDefault: true },
+      { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite' }
+    ]
+  },
+  elevenlabs: {
+    label: 'ElevenLabs',
+    description: 'Scribe speech-to-text with word tokens and timings.',
+    defaultModel: 'scribe_v1',
+    wordTimestamps: true,
+    models: [{ id: 'scribe_v1', label: 'Scribe v1', isDefault: true }]
+  }
+});
+
+const FREE_TRANSCRIPTION_PROVIDERS = Object.freeze(['groq', 'deepgram']);
 
 function createProviderRegistry(options = {}) {
   const providerKeys = options.providers || {};
@@ -24,6 +85,7 @@ function createProviderRegistry(options = {}) {
     ['indic_whisperx', new IndicWhisperXProvider({ ...shared, serviceUrl: providerKeys.indicAsrUrl || options.baseUrls?.indic_whisperx, authToken: providerKeys.indicAsrToken })],
     ['gemini', new GeminiProvider({ ...shared, apiKey: providerKeys.geminiApiKey, baseUrl: options.baseUrls?.gemini })],
     ['sarvam', new SarvamProvider({ ...shared, apiKey: providerKeys.sarvamApiKey, baseUrl: options.baseUrls?.sarvam })],
+    ['gnani', new GnaniProvider({ ...shared, apiKey: providerKeys.gnaniApiKey, baseUrl: options.baseUrls?.gnani })],
     ['cartesia', new CartesiaProvider({ ...shared, apiKey: providerKeys.cartesiaApiKey, baseUrl: options.baseUrls?.cartesia })],
     ['groq', new GroqProvider({ ...shared, apiKey: providerKeys.groqApiKey, baseUrl: options.baseUrls?.groq })],
     ['elevenlabs', new ElevenLabsProvider({ ...shared, apiKey: providerKeys.elevenlabsApiKey, baseUrl: options.baseUrls?.elevenlabs })],
@@ -52,17 +114,57 @@ function createProviderRegistry(options = {}) {
     return provider;
   }
 
-  function selectForPlan({ planCode = 'free', requestedProvider = 'auto' } = {}) {
+  function isProPlan(planCode) {
     const plan = String(planCode || 'free').toLowerCase();
-    const req = String(requestedProvider || 'auto').toLowerCase();
-    const isPro = plan === 'pro' || plan === 'creator';
+    return ['pro', 'creator', 'pro_creator', 'studio', 'owner_admin'].includes(plan);
+  }
 
-    if (!isPro) {
-      if (req !== 'auto' && req !== 'groq' && req !== 'deepgram') {
-        throw new ForbiddenError(`Provider "${req}" requires a Pro plan. Free creators can use Groq Whisper Large-v3 or Deepgram Nova-3.`);
+  function allowedProvidersForPlan(planCode) {
+    return isProPlan(planCode) ? Object.keys(TRANSCRIPTION_MODEL_CATALOG) : [...FREE_TRANSCRIPTION_PROVIDERS];
+  }
+
+  function resolveModel(providerName, requestedModel) {
+    const provider = String(providerName || '').toLowerCase();
+    const spec = TRANSCRIPTION_MODEL_CATALOG[provider];
+    if (!spec) {
+      throw new ValidationError(`No user-selectable transcription model is registered for provider "${provider}".`);
+    }
+    const model = requestedModel ? String(requestedModel).trim() : spec.defaultModel;
+    if (!spec.models.some(item => item.id === model)) {
+      throw new ValidationError(`Unsupported model "${model}" for provider "${provider}".`);
+    }
+    return model;
+  }
+
+  function listTranscriptionOptions({ planCode = 'free' } = {}) {
+    const allowed = new Set(allowedProvidersForPlan(planCode));
+    return Object.entries(TRANSCRIPTION_MODEL_CATALOG).map(([id, spec]) => ({
+      id,
+      label: spec.label,
+      description: spec.description,
+      configured: Boolean(registry.get(id)?.isConfigured()),
+      planAllowed: allowed.has(id),
+      wordTimestamps: Boolean(spec.wordTimestamps),
+      defaultModel: spec.defaultModel,
+      models: spec.models.map(model => ({ ...model }))
+    }));
+  }
+
+  function selectForPlan({ planCode = 'free', requestedProvider = 'auto' } = {}) {
+    const req = String(requestedProvider || 'auto').toLowerCase();
+    const allowed = allowedProvidersForPlan(planCode);
+
+    if (req !== 'auto') {
+      if (!allowed.includes(req)) {
+        throw new ForbiddenError(`Provider "${req}" is not available on the current plan. Free creators can use Groq or Deepgram; other providers require Pro or Creator.`);
       }
-      if (req === 'groq') return { primary: registry.get('groq'), fallback: null };
-      if (req === 'deepgram') return { primary: registry.get('deepgram'), fallback: null };
+      if (!registry.has(req)) {
+        throw new ValidationError(`Unsupported AI provider "${req}".`);
+      }
+      return { primary: registry.get(req), fallback: null };
+    }
+
+    if (!isProPlan(planCode)) {
       const groq = registry.get('groq');
       const deepgram = registry.get('deepgram');
       if (groq?.isConfigured()) return { primary: groq, fallback: deepgram?.isConfigured() ? deepgram : null };
@@ -70,7 +172,7 @@ function createProviderRegistry(options = {}) {
       return { primary: groq, fallback: deepgram };
     }
 
-    // Pro / Creator plan -> Sarvam Saaras v4 (no silent fallback to other paid providers)
+    // Keep the existing paid-plan default. Explicit user selection overrides it.
     return { primary: registry.get('sarvam'), fallback: null };
   }
 
@@ -80,8 +182,13 @@ function createProviderRegistry(options = {}) {
       requestedProvider: options.requestedProvider || 'auto'
     });
 
+    const primaryOptions = {
+      ...options,
+      model: resolveModel(primary.name, options.model)
+    };
+
     try {
-      return await primary.transcribe(audioBuffer, options);
+      return await primary.transcribe(audioBuffer, primaryOptions);
     } catch (primaryErr) {
       const recoverable = primaryErr && (
         primaryErr.retryable ||
@@ -91,7 +198,7 @@ function createProviderRegistry(options = {}) {
         primaryErr.code === 'PROVIDER_NOT_CONFIGURED'
       );
       if (fallback && fallback.isConfigured() && recoverable) {
-        return await fallback.transcribe(audioBuffer, options);
+        return await fallback.transcribe(audioBuffer, { ...options, model: resolveModel(fallback.name) });
       }
       if (primaryErr instanceof ProviderError || primaryErr instanceof ForbiddenError || primaryErr instanceof ValidationError) {
         throw primaryErr;
@@ -112,7 +219,7 @@ function createProviderRegistry(options = {}) {
     return status;
   }
 
-  return { get, selectBestForLanguage, selectForPlan, transcribeWithPlanRouting, listStatus, names: () => [...registry.keys()] };
+  return { get, selectBestForLanguage, selectForPlan, transcribeWithPlanRouting, listStatus, listTranscriptionOptions, resolveModel, names: () => [...registry.keys()] };
 }
 
 module.exports = { createProviderRegistry };
