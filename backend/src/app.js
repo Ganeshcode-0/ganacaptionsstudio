@@ -392,6 +392,7 @@ function createBackendApp(deps = {}) {
           if (envUpdates.GEMINI_API_KEY !== undefined) providerRegistry.get('gemini').apiKey = envUpdates.GEMINI_API_KEY;
           if (envUpdates.SARVAM_API_KEY !== undefined) providerRegistry.get('sarvam').apiKey = envUpdates.SARVAM_API_KEY;
           if (envUpdates.CARTESIA_API_KEY !== undefined) providerRegistry.get('cartesia').apiKey = envUpdates.CARTESIA_API_KEY;
+          if (envUpdates.GNANI_PRISMA_API_KEY !== undefined) providerRegistry.get('gnani').apiKey = envUpdates.GNANI_PRISMA_API_KEY;
           if (envUpdates.GNANI_API_KEY !== undefined) providerRegistry.get('gnani').apiKey = envUpdates.GNANI_API_KEY;
           if (envUpdates.GROQ_API_KEY !== undefined) providerRegistry.get('groq').apiKey = envUpdates.GROQ_API_KEY;
           if (envUpdates.ELEVENLABS_API_KEY !== undefined) providerRegistry.get('elevenlabs').apiKey = envUpdates.ELEVENLABS_API_KEY;
