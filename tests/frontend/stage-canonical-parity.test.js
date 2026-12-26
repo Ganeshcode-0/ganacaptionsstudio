@@ -185,6 +185,7 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
               endMs: 1400,
               tplId: 'sapphire_script_glow',
               templateId: 'sapphire_script_glow',
+              ganaTemplateVersion: 3,
               animIn: 'custom',
               customAnimationData: {
                 keyframes: [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'translateY(0px)' }],
