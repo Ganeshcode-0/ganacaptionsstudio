@@ -74,6 +74,20 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
         run: node --test tests/frontend/phase4-av-sync-qa.test.js
 
+      - name: Run Phase 5 real WebCodecs MP4 export and preview parity QA
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: node --test tests/frontend/phase5-webcodecs-mp4-qa.test.js
+
+      - name: Upload Phase 5 WebCodecs MP4 and preview parity evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase5-webcodecs-mp4-parity-evidence
+          path: test-results/phase5-export/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Run 16-template stage parity browser test
         env:
           CHROME_PATH: /usr/bin/google-chrome
