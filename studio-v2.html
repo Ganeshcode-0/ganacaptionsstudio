@@ -3826,6 +3826,27 @@
           return;
         }
         stopPlayback();
+        // Prime the media element directly from the Export button's user gesture.
+        // Later audio/canvas setup awaits can consume transient activation; without
+        // this preflight, Chrome may leave the source video paused and MediaRecorder
+        // will never receive frames. Keep the preflight muted so no audio leaks.
+        if (vid.src) {
+          const previousMutedState = vid.muted;
+          vid.muted = true;
+          try {
+            const activationPlayback = vid.play();
+            if (activationPlayback && typeof activationPlayback.then === 'function') {
+              await activationPlayback;
+            }
+          } catch (playbackError) {
+            vid.muted = previousMutedState;
+            showToast('Browser blocked video playback. Press Play once, then retry export.');
+            return;
+          }
+          vid.pause();
+          vid.currentTime = 0;
+          vid.muted = previousMutedState;
+        }
         const progressWrap = document.getElementById('exportProgressWrap');
         const bar = document.getElementById('exportBar');
         const pct = document.getElementById('exportPct');
