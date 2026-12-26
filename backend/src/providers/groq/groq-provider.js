@@ -54,6 +54,7 @@ class GroqProvider extends BaseTranscriptionProvider {
   constructor(options = {}) {
     super('groq', options);
     this.baseUrl = options.baseUrl || 'https://api.groq.com';
+    this.model = options.model || 'whisper-large-v3';
   }
 
   async testConnection(options = {}) {
@@ -117,7 +118,7 @@ class GroqProvider extends BaseTranscriptionProvider {
 
     return {
       provider: 'groq',
-      model: 'whisper-large-v3',
+      model: options.model || this.model,
       language: canonicalLang,
       timing_source: hasAnyRealWords ? 'asr_word' : 'estimated',
       chunkCount: chunks.length,
@@ -129,7 +130,7 @@ class GroqProvider extends BaseTranscriptionProvider {
     const mappedLang = this.mapLanguage(options.language || 'auto');
 
     const fields = [
-      { name: 'model', value: 'whisper-large-v3' },
+      { name: 'model', value: options.model || this.model },
       { name: 'response_format', value: 'verbose_json' },
       { name: 'timestamp_granularities[]', value: 'word' },
       { name: 'timestamp_granularities[]', value: 'segment' }
@@ -205,7 +206,7 @@ class GroqProvider extends BaseTranscriptionProvider {
 
     return {
       provider: 'groq',
-      model: 'whisper-large-v3',
+      model: options.model || this.model,
       language: mappedLang || 'auto',
       timing_source: hasRealWords ? 'asr_word' : 'estimated',
       segments

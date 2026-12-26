@@ -16,11 +16,10 @@
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
   <script src="js/render-spec.js"></script>
-  <script src="js/exact-template-engine.js"></script>
+  <script src="js/five-templates.js"></script>
   <script src="js/caption-accuracy.js"></script>
   <script src="js/masking.js"></script>
   <script src="js/webcodecs-export.js"></script>
-  <script src="js/pro-templates.js"></script>
   <script src="js/creator-assets.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -277,8 +276,8 @@
       min-height: 0;
       overflow: hidden;
     }
-    #timelineSection { height: clamp(240px, 34vh, 360px) !important; min-height: 220px; }
-    #timelineScroll { overflow-x: auto !important; overflow-y: auto !important; min-height: 0; }
+    #timelineSection { height: clamp(240px, 34vh, 360px) !important; min-height: 220px; display: flex; flex-direction: column; overflow: hidden; }
+    #timelineScroll { flex: 1 1 0%; overflow-x: auto !important; overflow-y: auto !important; min-height: 0; }
     #timelineCanvas { height: auto !important; min-height: 100%; }
     #timelineExtraTracks { min-height: 0; }
     .timeline-extra-row { height: 38px; margin-top: 4px; position: relative; border-top: 1px solid rgba(255,255,255,.045); }
@@ -637,6 +636,19 @@
                 <select id="captionWordsPerCue" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white"><option value="1">1 word</option><option value="2">2 words</option><option value="3" selected>3 words</option><option value="4">4 words</option></select>
               </label>
             </div>
+            <div class="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-[#0B0E16] border border-white/10">
+              <label class="space-y-1 text-[10px] text-slate-400" for="transcriptionProviderSelect">Transcription provider
+                <select id="transcriptionProviderSelect" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white">
+                  <option value="auto">Automatic (recommended)</option>
+                </select>
+              </label>
+              <label class="space-y-1 text-[10px] text-slate-400" for="transcriptionModelSelect">Model
+                <select id="transcriptionModelSelect" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white" disabled>
+                  <option value="">Selected automatically</option>
+                </select>
+              </label>
+              <div id="transcriptionProviderHelp" class="col-span-2 text-[10px] leading-relaxed text-slate-500">Automatic selection uses the best provider available for your plan.</div>
+            </div>
             <div id="autoCaptionProgressWrap" class="hidden p-3 rounded-xl border border-[#F97316]/30 bg-[#F97316]/5 space-y-3">
               <div class="flex items-center gap-2.5">
                 <div class="gana-caption-pulse flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F97316] text-[#07090F] text-sm font-black">G</div>
@@ -709,24 +721,12 @@
             </div>
           </div>
 
-          <!-- TAB 2: VISUAL TEMPLATE GALLERY GRID -->
+          <!-- Five reviewed caption systems; no custom or legacy template registries. -->
           <div id="tabTemplates" class="hidden space-y-2.5">
-            <div class="flex items-center gap-1.5">
-              <input id="templateSearchInput" type="search" placeholder="Search 60+ templates (e.g. Real Estate, Aura, Tokyo)..." class="flex-1 bg-[#0B0E16] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 outline-none focus:border-[#00E5B8]" />
-              <button id="btnApplyTemplateAll" type="button" title="Apply active template style to every caption" class="px-2.5 py-1.5 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/35 text-[11px] font-bold shrink-0 hover:bg-[#FF9F1C]/25">Apply All</button>
-              <button id="btnSaveCustomTemplate" type="button" class="px-2.5 py-1.5 rounded-lg bg-[#00E5B8]/15 text-[#00E5B8] border border-[#00E5B8]/30 text-[11px] font-bold shrink-0">+ Save</button>
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[11px] text-slate-400">Five caption systems. Applying a style never changes word or caption timing.</div>
+              <button id="btnApplyTemplateAll" type="button" title="Apply the selected caption style to every caption" class="px-2.5 py-1.5 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/35 text-[11px] font-bold shrink-0 hover:bg-[#FF9F1C]/25">Apply to all</button>
             </div>
-            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px] font-semibold">
-              <button type="button" data-tcat="all" class="tcat-btn px-2.5 py-1 rounded-full bg-[#FF9F1C] text-[#07090F] whitespace-nowrap">All Templates</button>
-              <button type="button" data-tcat="pro" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Pro Creator</button>
-              <button type="button" data-tcat="creators" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Creators</button>
-              <button type="button" data-tcat="glow" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Glow</button>
-              <button type="button" data-tcat="minimal" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Minimal</button>
-              <button type="button" data-tcat="editorial" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">Editorial</button>
-              <button type="button" data-tcat="exact" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">16 Exact Clip</button>
-              <button type="button" data-tcat="custom" class="tcat-btn px-2.5 py-1 rounded-full bg-white/5 text-slate-300 whitespace-nowrap">My Custom</button>
-            </div>
-
             <div id="templateCardGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
           </div>
 
@@ -880,21 +880,6 @@
   </div>
 
   <!-- ==================== MODALS ==================== -->
-  <!-- Save Custom Template Modal -->
-  <div id="modalSaveTemplate" style="z-index:9000" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-[#141824] border border-white/15 p-5 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">Save Custom Template</h3>
-        <button id="closeSaveTplModal" type="button" class="text-slate-400 hover:text-white text-lg">✕</button>
-      </div>
-      <div class="space-y-2">
-        <label class="text-xs text-slate-400">Template Name</label>
-        <input id="customTplNameInput" type="text" placeholder="e.g. Telugu Hook Bold" class="w-full rounded-xl bg-[#0B0E16] border border-white/15 px-3 py-2 text-sm text-white outline-none focus:border-[#00E5B8]" />
-      </div>
-      <button id="btnConfirmSaveTpl" type="button" class="w-full py-2.5 rounded-xl bg-[#00E5B8] text-[#07090F] font-bold text-sm hover:brightness-110 transition">Save to My Custom</button>
-    </div>
-  </div>
-
   <!-- Export Modal (SRT + JSON + Real Burned-In Video Render) -->
   <div id="modalExport" style="z-index:9000" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-[#141824] border border-white/15 p-5 space-y-4 shadow-2xl">
@@ -974,68 +959,8 @@
         { name: 'Space Grotesk', css: "'Space Grotesk', sans-serif", sample: 'Modern' }
       ];
 
-      const EXACT_MATCH_CARDS = [
-        {
-          id: 'clip5a_orange_3d_editorial',
-          name: 'Orange 3D Editorial',
-          previewHtml: `<div class="tp-3d flex flex-col items-center leading-[0.86]"><span style="font-family:'Playfair Display',serif;font-style:italic;font-size:11px;color:#FFFFFF;align-self:flex-start;">this</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:14px;color:#FF981A;">3D text</span><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:10px;color:#FFFFFF;align-self:flex-end;">effect</span></div>`,
-          style: { color: '#FF981A', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: false, fontSize: 38, y: 50, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 15, glowRange: 12, glowColor: '#FF981A', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
-        },
-        {
-          id: 'clip6a_periwinkle_glow_stack',
-          name: 'Periwinkle Glow',
-          previewHtml: `<div class="tp-blue flex flex-col items-center leading-[0.92]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:9px;color:#FFFFFF;">all done</span><span style="font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:#85A5FF;text-shadow:0 0 12px #85A5FF;">automatically</span></div>`,
-          style: { color: '#85A5FF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 36, y: 54, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#85A5FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.20 }
-        },
-        {
-          id: 'clip7_condensed_slam_sequence',
-          name: 'Condensed Slam',
-          previewHtml: `<div class="tp-slam flex flex-col items-start leading-[0.84]"><span style="font-family:'Anton',sans-serif;font-size:20px;color:#FFFFFF;letter-spacing:0.02em;">LOGO</span><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:9px;color:#FFFFFF;">design</span></div>`,
-          style: { color: '#FFFFFF', gradient: false, fontFamily: "'Anton', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 50, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 0, glowRange: 10, glowColor: '#FFFFFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'oversized_pop', animDur: 0.14 }
-        },
-        {
-          id: 'clip8_violet_type_script',
-          name: 'Violet Script',
-          previewHtml: `<div class="tp-kinetic flex flex-col items-center leading-[0.86]"><span style="font-family:'Poppins',sans-serif;font-weight:700;font-size:13px;color:#A77BFF;text-shadow:0 0 12px rgba(167,123,255,0.95);">Premium</span><span style="font-family:'Allura',cursive;font-size:17px;color:#FFFFFF;margin-top:-4px;margin-left:14px;">Captions</span></div>`,
-          style: { color: '#A77BFF', gradient: false, fontFamily: "'Poppins', sans-serif", fontWeight: 700, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 85, glowRange: 22, glowColor: '#A77BFF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'wipe', animDur: 0.22 }
-        },
-        {
-          id: 'ac_beast_vermilion_red',
-          name: 'Beast Vermilion',
-          previewHtml: `<div class="tp-flame flex flex-col items-center leading-[0.88]"><span style="font-family:'Inter Tight',sans-serif;font-weight:800;font-size:10px;color:#FFFFFF;">STOP</span><span style="font-family:'Dancing Script',cursive;font-weight:700;font-size:18px;color:#EA4E33;text-shadow:0 0 12px rgba(234,78,51,0.85);">Scrolling</span></div>`,
-          style: { color: '#EA4E33', gradient: false, fontFamily: "'Inter Tight', sans-serif", fontWeight: 800, italic: false, uppercase: false, fontSize: 40, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 65, glowRange: 18, glowColor: '#EA4E33', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.18 }
-        },
-        {
-          id: 'ac_purple_glow',
-          name: 'Purple Neon',
-          previewHtml: `<div class="tp-sapphire flex flex-col items-center leading-[0.9]"><span style="font-family:'Inter',sans-serif;font-weight:600;font-size:9px;color:#FFFFFF;">next level</span><span style="font-family:'Bowlby One SC',sans-serif;font-size:13px;color:#BB00FF;text-shadow:0 0 14px #BB00FF;">NEON</span></div>`,
-          style: { color: '#BB00FF', gradient: false, fontFamily: "'Bowlby One SC', sans-serif", fontWeight: 400, italic: false, uppercase: true, fontSize: 38, y: 52, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 90, glowRange: 24, glowColor: '#BB00FF', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.18 }
-        },
-        {
-          id: 'ac_yellow_glow_bg',
-          name: 'Yellow Dark Pill',
-          previewHtml: `<div class="tp-drop px-2.5 py-1 rounded-md bg-black/80 border border-white/15"><span style="font-family:'Cookie',cursive;font-size:18px;color:#FBFF00;text-shadow:0 0 10px rgba(251,255,0,0.65);">Golden Hook</span></div>`,
-          style: { color: '#FBFF00', gradient: false, fontFamily: "'Cookie', cursive", fontWeight: 400, italic: false, uppercase: false, fontSize: 42, y: 58, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 75, shadowBlur: 10, shadowDist: 3, shadowColor: '#000000', glowIntensity: 55, glowRange: 14, glowColor: '#FBFF00', bgOpacity: 75, bgColor: '#07090F', bgRadius: 10, animIn: 'blur_snap', animDur: 0.20 }
-        },
-        {
-          id: 'ac_auto_cap_2_red',
-          name: 'Crimson Italic',
-          previewHtml: `<div class="tp-kinetic flex items-baseline gap-1"><span style="font-family:'Inter Tight',sans-serif;font-weight:700;font-size:12px;color:#FFFFFF;">auto</span><span style="font-family:'Playfair Display',serif;font-weight:700;font-style:italic;font-size:15px;color:#FA232D;">caption</span></div>`,
-          style: { color: '#FA232D', gradient: false, fontFamily: "'Playfair Display', serif", fontWeight: 700, italic: true, uppercase: false, fontSize: 38, y: 56, behindPerson: false, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 25, glowRange: 12, glowColor: '#FA232D', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'blur_snap', animDur: 0.16 }
-        },
-        {
-          id: 'ac_blockbuster',
-          name: 'Blockbuster',
-          previewHtml: `<div class="tp-slam flex flex-col items-center leading-[0.86]"><span style="font-family:'Montserrat',sans-serif;font-weight:900;font-size:13px;color:#D72828;text-shadow:0 0 12px rgba(215,40,40,0.85);">CINEMA</span><span style="font-family:'Alex Brush',cursive;font-size:16px;color:#FFFFFF;margin-top:-3px;">Story</span></div>`,
-          style: { color: '#D72828', gradient: false, fontFamily: "'Montserrat', sans-serif", fontWeight: 900, italic: false, uppercase: true, fontSize: 44, y: 50, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 85, shadowBlur: 14, shadowDist: 5, shadowColor: '#000000', glowIntensity: 55, glowRange: 18, glowColor: '#D72828', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'slide_up', animDur: 0.22 }
-        },
-        {
-          id: 'ac_rose_love',
-          name: 'Rose Luxury',
-          previewHtml: `<div class="tp-gold flex flex-col items-center leading-[0.88]"><span style="font-family:'Great Vibes',cursive;font-size:16px;color:#FF0095;">$300K</span><span style="font-family:'DM Serif Display',serif;font-size:11px;color:#FFCD61;margin-top:-3px;">Luxury</span></div>`,
-          style: { color: '#FF0095', gradient: true, gradTo: '#FFCD61', fontFamily: "'DM Serif Display', serif", fontWeight: 400, italic: false, uppercase: false, fontSize: 44, y: 26, behindPerson: true, strokeWidth: 0, strokeColor: '#07090F', shadowOpacity: 80, shadowBlur: 12, shadowDist: 4, shadowColor: '#000000', glowIntensity: 45, glowRange: 16, glowColor: '#FF0095', bgOpacity: 0, bgColor: '#07090F', bgRadius: 8, animIn: 'pop_scale', animDur: 0.16 }
-        }
-      ];
+      // All user-facing caption templates come from GanaFiveTemplates.
+
 
       const ANIM_OPTIONS = {
         in: [
@@ -1065,6 +990,7 @@
       // Runtime-only map of projectId -> active Blob URL & File
       const sessionVideoUrls = new Map();
       const sessionVideoFiles = new Map();
+      let videoSourceReplacementInProgress = false;
 
       let state = {
         view: 'home',
@@ -1098,6 +1024,103 @@
         projects: [],
         activeProjectId: null
       };
+
+
+      let transcriptionProviderOptions = [];
+      let transcriptionOptionsLoading = null;
+
+      function updateTranscriptionModelControls() {
+        const providerSelect = document.getElementById('transcriptionProviderSelect');
+        const modelSelect = document.getElementById('transcriptionModelSelect');
+        const help = document.getElementById('transcriptionProviderHelp');
+        if (!providerSelect || !modelSelect || !help) return;
+
+        const project = getActiveProject();
+        const selectedProvider = project?.transcriptionProvider || 'auto';
+        const selectedModel = project?.transcriptionModel || '';
+        providerSelect.innerHTML = '';
+        const automatic = document.createElement('option');
+        automatic.value = 'auto';
+        automatic.textContent = 'Automatic (recommended)';
+        providerSelect.appendChild(automatic);
+
+        transcriptionProviderOptions.forEach((item) => {
+          const option = document.createElement('option');
+          option.value = item.id;
+          option.textContent = item.label + (item.configured
+            ? (item.planAllowed ? ' · Available' : ' · Pro required')
+            : ' · Not configured');
+          option.disabled = !item.configured || !item.planAllowed;
+          providerSelect.appendChild(option);
+        });
+
+        providerSelect.value = selectedProvider;
+        const savedChoice = transcriptionProviderOptions.find(item => item.id === selectedProvider);
+        if (providerSelect.value !== selectedProvider ||
+            (selectedProvider !== 'auto' && (!savedChoice || !savedChoice.configured || !savedChoice.planAllowed))) {
+          providerSelect.value = 'auto';
+          if (project) {
+            project.transcriptionProvider = 'auto';
+            project.transcriptionModel = '';
+          }
+        }
+
+        const chosen = transcriptionProviderOptions.find(item => item.id === providerSelect.value);
+        modelSelect.innerHTML = '';
+        if (providerSelect.value === 'auto' || !chosen) {
+          const automaticModel = document.createElement('option');
+          automaticModel.value = '';
+          automaticModel.textContent = 'Selected automatically';
+          modelSelect.appendChild(automaticModel);
+          modelSelect.disabled = true;
+          help.textContent = 'Automatic selection uses the best configured provider for your plan. Free defaults to Groq with Deepgram as fallback; Pro/Creator keeps Sarvam as its default.';
+          return;
+        }
+
+        (chosen.models || []).forEach((model) => {
+          const option = document.createElement('option');
+          option.value = model.id;
+          option.textContent = model.label || model.id;
+          modelSelect.appendChild(option);
+        });
+        const defaultModel = chosen.defaultModel || chosen.models?.[0]?.id || '';
+        modelSelect.value = selectedModel || defaultModel;
+        if (modelSelect.value !== selectedModel && project) project.transcriptionModel = defaultModel;
+        modelSelect.disabled = !chosen.configured || !chosen.planAllowed || !(chosen.models || []).length;
+
+        let message = chosen.description || 'Transcription provider selected.';
+        if (!chosen.planAllowed) message += ' This provider requires Pro or Creator.';
+        else if (!chosen.configured) message += ' This provider is not configured on the server yet.';
+        if (chosen.id === 'gnani') {
+          message += ' Important: Prisma v3.0 does not return word-level timestamps; Gana estimates word timings. Long Tenglish/transliteration jobs are not supported by Gnani Batch.';
+        }
+        help.textContent = message;
+      }
+
+      async function loadTranscriptionProviderOptions() {
+        if (transcriptionOptionsLoading) return transcriptionOptionsLoading;
+        transcriptionOptionsLoading = (async () => {
+          try {
+            const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
+            const headers = {};
+            const token = window.ganaAuth?.getAccessToken?.();
+            if (token) headers.Authorization = 'Bearer ' + token;
+            const response = await fetch(apiBase + '/api/transcription-options', { headers });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok || !payload.success || !Array.isArray(payload.providers)) {
+              throw new Error(payload?.error?.message || payload?.message || 'Could not load transcription provider availability.');
+            }
+            transcriptionProviderOptions = payload.providers;
+            updateTranscriptionModelControls();
+          } catch (error) {
+            const help = document.getElementById('transcriptionProviderHelp');
+            if (help) help.textContent = 'Provider availability could not be loaded. Automatic selection is still available; check the transcription service connection.';
+          } finally {
+            transcriptionOptionsLoading = null;
+          }
+        })();
+        return transcriptionOptionsLoading;
+      }
 
       async function requireCreatorPlan() {
         const token = window.ganaAuth?.getAccessToken?.();
@@ -1146,7 +1169,11 @@
       }
 
       function getActiveProject() {
-        return state.projects.find(p => p.id === state.activeProjectId) || null;
+        const project = state.projects.find(p => p.id === state.activeProjectId) || null;
+        // Also catches captions added by later imports/transcription after the
+        // project has already been migrated. This only changes presentation IDs/styles.
+        if (project) window.GanaFiveTemplates?.migrateProject?.(project);
+        return project;
       }
       function getCaptions() {
         const p = getActiveProject();
@@ -1306,13 +1333,13 @@
         setFlexVisibility('editorView', false);
         setFlexVisibility('homeView', true);
         setFlexVisibility('modalExport', false);
-        setFlexVisibility('modalSaveTemplate', false);
         renderDraftsGrid();
       }
 
       function openProject(projectId) {
         const proj = state.projects.find(p => p.id === projectId);
         if (!proj) return;
+        window.GanaFiveTemplates?.migrateProject?.(proj);
         state.activeProjectId = projectId;
         state.view = 'editor';
         state.undoStack = [];
@@ -1333,9 +1360,9 @@
         if (document.getElementById('customCanvasWidth')) document.getElementById('customCanvasWidth').value = proj.canvasWidth || proj.originalWidth || 1080;
         if (document.getElementById('customCanvasHeight')) document.getElementById('customCanvasHeight').value = proj.canvasHeight || proj.originalHeight || 1920;
         document.getElementById('captionWordsPerCue').value = String(state.wordsPerCue || 3);
+        loadTranscriptionProviderOptions();
         setFlexVisibility('homeView', false);
         setFlexVisibility('modalExport', false);
-        setFlexVisibility('modalSaveTemplate', false);
         setFlexVisibility('editorView', true);
 
         const vid = document.getElementById('stageVideo');
@@ -1406,6 +1433,8 @@
         renderFilmstrip(proj.filmstrip || [], proj.waveform || []);
         resizeFixedStage();
         renderAll();
+        // Persist the legacy-template migration without changing cue/word timing.
+        saveStorage();
       }
 
       // ==================== RENDER HOME LOCAL DRAFTS ====================
@@ -1550,6 +1579,16 @@
           showToast('Please select a valid video file (MP4, MOV, WebM)');
           return;
         }
+        if (replaceCurrent) {
+          if (activeExportRecorder && activeExportRecorder.state !== 'inactive') {
+            showToast('Wait for the current export to finish before replacing the video.');
+            return;
+          }
+          videoSourceReplacementInProgress = true;
+          const exportButton = document.getElementById('btnExportVideo');
+          if (exportButton) exportButton.disabled = true;
+        }
+        try {
         showToast('Loading video & extracting filmstrip...');
         const meta = await extractVideoMetadataAndFrames(file);
         const sizeLabel = Math.max(1, Math.round(file.size / 1048576)) + 'M';
@@ -1557,7 +1596,6 @@
         if (replaceCurrent && getActiveProject()) {
           const proj = getActiveProject();
           const oldUrl = sessionVideoUrls.get(proj.id);
-          if (oldUrl) URL.revokeObjectURL(oldUrl);
           sessionVideoUrls.set(proj.id, meta.url);
           sessionVideoFiles.set(proj.id, file);
           proj.durationSec = meta.duration;
@@ -1574,6 +1612,32 @@
           proj.updated = nowStamp();
           saveStorage();
           openProject(proj.id);
+          if (oldUrl && oldUrl !== meta.url) {
+            const stageVideo = document.getElementById('stageVideo');
+            const newSourceReady = stageVideo ? await new Promise((resolve) => {
+              let settled = false;
+              const finish = (ready) => {
+                if (settled) return;
+                settled = true;
+                stageVideo.removeEventListener('loadedmetadata', checkReady);
+                stageVideo.removeEventListener('error', onError);
+                resolve(ready);
+              };
+              const checkReady = () => {
+                if (stageVideo.currentSrc === meta.url && stageVideo.readyState >= 1) finish(true);
+              };
+              const onError = () => finish(false);
+              stageVideo.addEventListener('loadedmetadata', checkReady);
+              stageVideo.addEventListener('error', onError);
+              checkReady();
+              setTimeout(() => finish(
+                stageVideo.currentSrc === meta.url && stageVideo.readyState >= 1
+              ), 3000);
+            }) : false;
+            // Keep the prior blob alive until the replacement has actually
+            // become the stage video's active source.
+            if (newSourceReady) URL.revokeObjectURL(oldUrl);
+          }
           showToast('Video attached to project');
           return;
         }
@@ -1641,8 +1705,16 @@
           updateDriveBadge('failed', 'Cloud sync engine unavailable — video is local only.');
           showToast('Cloud sync is unavailable. This video is saved only in this browser.');
         }
+        } finally {
+          if (replaceCurrent) {
+            videoSourceReplacementInProgress = false;
+            const exportButton = document.getElementById('btnExportVideo');
+            if (exportButton && (!activeExportRecorder || activeExportRecorder.state === 'inactive')) {
+              exportButton.disabled = false;
+            }
+          }
+        }
       }
-
       // ==================== FIXED STAGE LOCK ====================
       function resizeFixedStage() {
         const box = document.getElementById('fixedStageBox');
@@ -1689,21 +1761,20 @@
 
       // ==================== SMART KINETIC CLASSIFIER & SCRIPT AUTO-SYNC ====================
       function classifySmartStyle(text, idx) {
-        const t = text.trim();
+        const t = String(text || '').trim();
         const isTelugu = /[\u0C00-\u0C7F]/.test(t);
-        let tplId = 'premium_minimal';
+        let tplId = 'gana_clean';
         if (/[$₹]\s*\d/.test(t) || /\d+[KMB%]/i.test(t)) {
-          tplId = 'ac_rose_love';
-        } else if (/^(NOT|STOP|FREE|NEW|NOW|STEP|TAKE|NEXT|NEVER|YES|NO)$/i.test(t) || (t === t.toUpperCase() && t.length >= 2 && t.length <= 14 && /[A-Z]/.test(t))) {
-          const punchPool = ['clip7_condensed_slam_sequence', 'clip6a_periwinkle_glow_stack', 'clip8_violet_type_script', 'clip5a_orange_3d_editorial'];
-          tplId = punchPool[idx % punchPool.length];
-        } else if (t.split(/\s+/).length <= 2 && idx % 3 === 1) {
-          tplId = idx % 2 === 0 ? 'ac_yellow_glow_bg' : 'clip9_emerald_serif_editorial';
+          tplId = 'gana_editorial';
+        } else if (/^(NOT|STOP|FREE|NEW|NOW|STEP|TAKE|NEXT|NEVER|YES|NO)$/i.test(t) ||
+          (t === t.toUpperCase() && t.length >= 2 && t.length <= 14 && /[A-Z]/.test(t))) {
+          tplId = 'gana_kinetic';
+        } else if (t.split(/\s+/).filter(Boolean).length <= 2 && idx % 3 === 1) {
+          tplId = 'gana_podcast';
         }
-        const card = EXACT_MATCH_CARDS.find(c => c.id === tplId) || EXACT_MATCH_CARDS[0];
-        const st = JSON.parse(JSON.stringify(card.style));
-        if (isTelugu || state.lang === 'te') st.fontFamily = "'Noto Sans Telugu', sans-serif";
-        return { tplId, style: st };
+        const style = window.GanaFiveTemplates?.cloneStyle?.(tplId) || {};
+        if (isTelugu || state.lang === 'te') style.fontFamily = "'Noto Sans Telugu', sans-serif";
+        return { tplId, style };
       }
 
       function generateCaptionsFromScript(rawScript) {
@@ -1981,6 +2052,40 @@
         lastPreviewMaskVideoTime = currentVideoTime;
       }
 
+      function applyDomCaptionSafeZone(element, cue, safeZone, frameWidth, frameHeight) {
+        if (!element || !safeZone) return;
+        const pct = value => Math.max(0, Math.min(45, Number(value) || 0));
+        const leftPct = pct(safeZone.left);
+        const rightPct = pct(safeZone.right);
+        const topPct = pct(safeZone.top);
+        const bottomPct = pct(safeZone.bottom);
+        const maxWidth = Math.max(1, frameWidth * (100 - leftPct - rightPct) / 100);
+        const maxHeight = Math.max(1, frameHeight * (100 - topPct - bottomPct) / 100);
+        element.style.boxSizing = 'border-box';
+        element.style.maxWidth = maxWidth + 'px';
+        element.style.overflowWrap = 'anywhere';
+        element.style.whiteSpace = 'pre-wrap';
+        element.style.textAlign = 'center';
+
+        let measured = element.getBoundingClientRect();
+        if (measured.height > maxHeight && measured.height > 0) {
+          const currentSize = parseFloat(getComputedStyle(element).fontSize) || 16;
+          element.style.fontSize = Math.max(8, currentSize * maxHeight / measured.height) + 'px';
+          measured = element.getBoundingClientRect();
+        }
+        const originX = (Number.isFinite(Number(cue?.x)) ? Number(cue.x) : 50) * frameWidth / 100;
+        const originY = (Number.isFinite(Number(cue?.y)) ? Number(cue.y) : 50) * frameHeight / 100;
+        const minX = frameWidth * leftPct / 100 + measured.width / 2;
+        const maxX = frameWidth - frameWidth * rightPct / 100 - measured.width / 2;
+        const minY = frameHeight * topPct / 100 + measured.height / 2;
+        const maxY = frameHeight - frameHeight * bottomPct / 100 - measured.height / 2;
+        const clamp = (value, min, max) => min <= max ? Math.max(min, Math.min(max, value)) : frameWidth / 2;
+        const centerX = clamp(originX, minX, maxX);
+        const centerY = minY <= maxY ? Math.max(minY, Math.min(maxY, originY)) : frameHeight / 2;
+        element.style.left = centerX + 'px';
+        element.style.top = centerY + 'px';
+      }
+
       function renderStageCaptions(replayAnim = false) {
         const frontLayer = document.getElementById('captionRenderLayer');
         const behindLayer = document.getElementById('captionBehindLayer');
@@ -2007,7 +2112,7 @@
               return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
                 exactLibrary?.getById?.(templateId)?.schema || null;
             })
-          : { active: getCaptions().filter(c => currentTimeMs >= Math.round(c.start * 1000) && currentTimeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })), behind: [], front: [] };
+          : { active: getCaptions().filter(c => currentTimeMs >= Math.round(c.start * 1000) && currentTimeMs < Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })), behind: [], front: [] };
 
         const wantsBehind = Boolean(state.maskOn && video?.src && plan.behind.length);
         const maskReady = wantsBehind && Boolean(window.personMaskEngine?.isReady?.(video));
@@ -2038,26 +2143,37 @@
               exactElement.dataset.currentTimeMs = String(frameState.timeMs);
             }
             targetLayer.appendChild(exactElement);
+            applyDomCaptionSafeZone(exactElement, renderCue, frameState?.safeZone, frameWidth, frameHeight);
             return;
           }
 
           const element = document.createElement('div');
           element.style.cssText = buildCaptionStyleString(renderCue, replayAnim);
           const records = Array.isArray(renderCue.words) ? renderCue.words : [];
-          if (frameState?.activeWordIndex >= 0 && records.length) {
-            element.innerHTML = records.map((word, index) => {
+          const speakerLabel = window.GanaRenderSpec?.getSpeakerLabel?.(renderCue);
+          const speakerMarkup = speakerLabel
+            ? '<span data-gana-speaker-label style="display:block;width:max-content;max-width:100%;margin:0 auto .28em;padding:.16em .58em;border-radius:999px;background:rgba(8,12,20,.82);color:#FFFFFF;font:700 .52em/1.25 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;">' + escapeHtml(speakerLabel) + '</span>'
+            : '';
+          if (records.length) {
+            element.innerHTML = speakerMarkup + records.map((word, index) => {
               const wordText = String(word.text || word.word || '');
               const activeWord = index === frameState.activeWordIndex;
               const emphasis = Boolean(word.isKeyword || word.emphasis || word.isEmphasis);
+              const highlightStyle = String(renderCue.highlightStyle || 'background').toLowerCase();
+              const activeBackground = renderCue.activeWordBackground || renderCue.highlightBackground || renderCue.highlightColor || '#F97316';
+              const activeTextColor = renderCue.activeWordTextColor || '#090A0E';
               const style = activeWord
-                ? 'background:#F97316;color:#090A0E;border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + frameState.wordScale.toFixed(3) + ');transform-origin:center bottom;'
-                : (emphasis ? 'text-shadow:0 0 12px rgba(249,115,22,.65);' : '');
+                ? (highlightStyle === 'text'
+                    ? 'color:' + activeBackground + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;'
+                    : 'background:' + activeBackground + ';color:' + activeTextColor + ';opacity:' + (frameState?.wordOpacity ?? 1) + ';border-radius:.18em;padding:0 .12em;display:inline-block;transform:scale(' + (frameState?.wordScale || 1).toFixed(3) + ');transform-origin:center bottom;')
+                : (emphasis ? 'text-shadow:0 0 12px ' + (renderCue.glowColor || 'rgba(249,115,22,.65)') + ';' : '');
               return '<span data-word-index="' + index + '" style="' + style + '">' + escapeHtml(wordText) + '</span>';
             }).join(' ');
           } else {
-            element.textContent = renderCue.text;
+            element.innerHTML = speakerMarkup + '<span data-caption-text>' + escapeHtml(renderCue.text || '') + '</span>';
           }
           targetLayer.appendChild(element);
+          applyDomCaptionSafeZone(element, renderCue, frameState?.safeZone, frameWidth, frameHeight);
 
           if (replayAnim && renderCue.customAnimationData && (renderCue.animIn === 'custom' || renderCue.animOut === 'custom')) {
             try {
@@ -2621,118 +2737,91 @@
         return out;
       }
 
-      function templatePreviewWordCount(card) {
-        const exact = window.GanaExactTemplateLibrary?.getById?.(card?.id);
-        const exactLines = exact ? [exact.l1, exact.l2, exact.l3] : [];
-        const layerSamples = Array.isArray(card?.layers) ? card.layers.map(layer => layer?.textSample) : [];
-        const explicitLines = exactLines.length ? exactLines : [card?.l1, card?.l2, card?.l3];
-        const sampleText = [...explicitLines, ...layerSamples].filter(Boolean).join(' ').trim();
-        const previewMarkup = String(card?.previewHtml || card?.preview || '');
-        const previewText = previewMarkup.replace(/<[^>]*>/g, ' ').replace(/&[a-z]+;/gi, ' ').trim();
-        const plain = sampleText || previewText || String(card?.name || '').trim();
-        const found = plain.split(/\s+/).filter(Boolean).length;
-        return Math.max(1, Math.min(4, found || 3));
+      function getAllBuiltInTemplates() {
+        return window.GanaFiveTemplates?.getAll?.() || [];
+      }
+
+      function applyTemplateToCaption(caption, card) {
+        if (!caption || !card || !window.GanaFiveTemplates) return false;
+        const before = {
+          text: caption.text,
+          words: caption.words,
+          start: caption.start,
+          end: caption.end,
+          startMs: caption.startMs,
+          endMs: caption.endMs,
+          timingSource: caption.timingSource,
+          wordTimingStatus: caption.wordTimingStatus
+        };
+        window.GanaFiveTemplates.applyToCaption(caption, card.id);
+        // A template is presentation only. Keep the exact timed transcript intact.
+        caption.text = before.text;
+        caption.words = before.words;
+        if (before.start !== undefined) caption.start = before.start;
+        if (before.end !== undefined) caption.end = before.end;
+        if (before.startMs !== undefined) caption.startMs = before.startMs;
+        if (before.endMs !== undefined) caption.endMs = before.endMs;
+        if (before.timingSource !== undefined) caption.timingSource = before.timingSource;
+        if (before.wordTimingStatus !== undefined) caption.wordTimingStatus = before.wordTimingStatus;
+        return true;
       }
 
       function applyTemplateAcrossProject(card) {
-        const proj = getActiveProject();
-        if (!proj || !card) return 0;
-        const targetWords = templatePreviewWordCount(card);
-        const exact = Boolean(window.GanaExactTemplateLibrary?.getById?.(card.id));
-        const stylePatch = exact ? null : (card.style || {});
-        const scriptMode = proj.scriptFormat || state.lang || 'en';
-        const rebuilt = [];
-        (proj.captions || []).forEach(caption => {
-          const split = splitCaptionToWordCues(caption, targetWords, stylePatch, scriptMode);
-          split.forEach(cue => {
-            if (exact) {
-              cue.tplId = card.id;
-              cue.templateId = card.id;
-              cue.templateScale = Number(cue.templateScale) || 100;
-              delete cue.templateLines;
-              delete cue.exactTemplateLines;
-            } else {
-              cue.tplId = card.id;
-              delete cue.templateId;
-            }
-            rebuilt.push(cue);
-          });
+        const project = getActiveProject();
+        if (!project || !Array.isArray(project.captions) || !card) return 0;
+        let count = 0;
+        project.captions.forEach(caption => {
+          if (applyTemplateToCaption(caption, card)) count += 1;
         });
-        if (rebuilt.length) proj.captions = rebuilt.sort((a, b) => a.start - b.start);
-        return rebuilt.length;
-      }
-
-      function getAllBuiltInTemplates() {
-        const exactList = window.GanaExactTemplateLibrary ? window.GanaExactTemplateLibrary.getAll() : EXACT_MATCH_CARDS;
-        const proList = Array.isArray(window.GANA_PRO_TEMPLATES) ? window.GANA_PRO_TEMPLATES : [];
-        return [...exactList, ...proList];
+        return count;
       }
 
       function renderTemplateCards() {
         const grid = document.getElementById('templateCardGrid');
-        const sel = getSelectedCaption();
-        const exactLibrary = window.GanaExactTemplateLibrary;
-        const exactList = exactLibrary ? exactLibrary.getAll() : EXACT_MATCH_CARDS;
-        const builtIn = getAllBuiltInTemplates();
-        const query = String(state.templateSearchQuery || '').trim().toLowerCase();
+        if (!grid) return;
+        const cards = getAllBuiltInTemplates();
+        const selected = getSelectedCaption();
+        const selectedId = window.GanaFiveTemplates?.resolveId?.(
+          selected?.tplId || selected?.templateId || selected?.exactTemplateId
+        ) || 'gana_clean';
 
-        let cards;
-        if (state.activeTplCat === 'custom') {
-          cards = state.customTemplates;
-        } else if (state.activeTplCat === 'exact') {
-          cards = exactList;
-        } else if (state.activeTplCat === 'all') {
-          cards = [...builtIn, ...state.customTemplates];
-        } else {
-          cards = builtIn.filter(c => c.category === state.activeTplCat || c.tier === state.activeTplCat);
-        }
-        if (query) {
-          cards = cards.filter(c => String(c.name || '').toLowerCase().includes(query) || String(c.category || '').toLowerCase().includes(query));
-        }
-
-        if (!cards.length) {
-          grid.innerHTML = `<div class="col-span-3 p-5 text-center rounded-xl bg-[#0B0E16] border border-dashed border-white/15 text-xs text-slate-400">${state.activeTplCat === 'custom' ? 'No custom templates yet. Style any caption and tap <strong>+ Save</strong>.' : 'No matching templates found.'}</div>`;
+        if (cards.length !== 5) {
+          grid.innerHTML = '<div class="col-span-full p-4 text-center rounded-xl border border-rose-400/30 bg-rose-500/5 text-xs text-rose-200">The five-template catalogue failed validation. Template selection is disabled.</div>';
           return;
         }
 
         grid.innerHTML = cards.map(card => {
-          const st = card.style || {};
-          const isActive = sel && (sel.tplId === card.id || sel.templateId === card.id);
-          const colorCss = st.gradient
-            ? `background-image:linear-gradient(90deg,${st.color},${st.gradTo || '#E84FE0'});-webkit-background-clip:text;background-clip:text;color:transparent;`
-            : `color:${st.color || '#FFFFFF'};`;
-          const isExactCard = Boolean(exactLibrary && exactLibrary.getById(card.id));
-          const previewHtml = isExactCard
-            ? exactLibrary.renderCardHtml(card)
-            : (card.previewHtml ? card.previewHtml : `<span class="tp-flame text-center leading-tight whitespace-pre-line break-words" style="font-family:${st.fontFamily || 'Montserrat, sans-serif'};font-weight:${st.fontWeight || 800};font-style:${st.italic ? 'italic' : 'normal'};font-size:13px;${colorCss}">${escapeHtml(card.preview || card.name)}</span>`);
-          const badgeHtml = card.badge
-            ? `<span class="absolute top-1 right-1 px-1.5 py-0.5 rounded text-[8px] font-black ${card.tier === 'pro' ? 'bg-[#00E5B8]/20 text-[#00E5B8] border border-[#00E5B8]/40' : 'bg-white/10 text-slate-200'}">${escapeHtml(card.badge)}</span>`
-            : '';
+          const active = selected && selectedId === card.id;
+          const preview = window.GanaFiveTemplates.renderCardHtml(card);
           return `
-            <button type="button" data-apply-tpl="${escapeHtml(card.id)}" class="flex flex-col items-center gap-1 group text-left">
-              <div class="w-full aspect-[3/4] rounded-xl bg-[#07080B] border-2 ${isActive ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30'} relative flex items-center justify-center p-1.5 overflow-hidden transition">
-                ${isActive ? '<span class="absolute top-1 left-1 w-4 h-4 rounded-full bg-[#FF9F1C] text-[#07090F] text-[10px] font-black flex items-center justify-center">✓</span>' : ''}
-                ${badgeHtml}
-                ${previewHtml}
+            <button type="button" data-apply-tpl="${escapeHtml(card.id)}" class="flex min-w-0 flex-col items-center gap-1 group text-left" title="${escapeHtml(card.description)}">
+              <div class="w-full aspect-[3/4] rounded-xl bg-[#07080B] border-2 ${active ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30'} relative flex items-center justify-center p-2 overflow-hidden transition">
+                ${active ? '<span class="absolute top-1 left-1 w-4 h-4 rounded-full bg-[#FF9F1C] text-[#07090F] text-[10px] font-black flex items-center justify-center">✓</span>' : ''}
+                ${preview}
               </div>
-              <span class="text-[10px] text-slate-300 font-medium truncate w-full text-center">${escapeHtml(card.name)}</span>
+              <span class="text-[10px] text-slate-200 font-semibold truncate w-full text-center">${escapeHtml(card.name)}</span>
+              <span class="text-[9px] text-slate-500 text-center leading-tight">${escapeHtml(card.description)}</span>
             </button>
           `;
         }).join('');
 
-        grid.querySelectorAll('[data-apply-tpl]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const cardId = btn.getAttribute('data-apply-tpl');
-            const all = [...builtIn, ...state.customTemplates];
-            const card = all.find(x => x.id === cardId);
-            if (!getSelectedCaption()) { showToast('Add or select a caption first'); return; }
-            if (!card) return;
-
+        grid.querySelectorAll('[data-apply-tpl]').forEach(button => {
+          button.addEventListener('click', () => {
+            const card = window.GanaFiveTemplates.getById(button.getAttribute('data-apply-tpl'));
+            const caption = getSelectedCaption();
+            if (!caption) {
+              showToast('Select a caption first');
+              return;
+            }
             pushUndo();
-            const count = applyTemplateAcrossProject(card);
-            renderAll();
+            if (!applyTemplateToCaption(caption, card)) return;
             saveStorage();
-            showToast(`Applied "${card.name}" · ${templatePreviewWordCount(card)} words per cue · ${count} cues`);
+            renderStageCaptions(false);
+            renderCueList();
+            renderTimeline();
+            syncStyleControls();
+            renderTemplateCards();
+            showToast('Applied ' + card.name + '. Word text and timestamps were preserved.');
           });
         });
       }
@@ -3204,7 +3293,7 @@
         const proj = getActiveProject();
         if (!proj) return;
         pushUndo();
-        const base = (EXACT_MATCH_CARDS.find(c => c.id === 'ac_rose_love') || EXACT_MATCH_CARDS[0]).style;
+        const base = window.GanaFiveTemplates?.cloneStyle?.('gana_editorial') || {};
         const startT = +state.currentTime.toFixed(2);
         const endT = +Math.min(state.duration, startT + 1.2).toFixed(2);
         const cue = Object.assign(JSON.parse(JSON.stringify(base)), {
@@ -3385,7 +3474,7 @@
         return lines;
       }
 
-      function drawTimedWordOverlays(ctx, caption, layout, activeIndex, activeScale, frameWidth, lineHeight) {
+      function drawTimedWordOverlays(ctx, caption, layout, activeIndex, activeScale, activeOpacity, frameWidth, lineHeight) {
         if (!layout || !Array.isArray(caption.words)) return;
         const activeBackground = caption.activeWordBackground || caption.highlightBackground || '#F97316';
         const activeColor = caption.activeWordTextColor || '#090A0E';
@@ -3407,6 +3496,7 @@
             const scale = Math.max(0.82, Math.min(1.12, Number(activeScale) || 1));
             ctx.save();
             ctx.translate(centerX, lineY);
+            ctx.globalAlpha *= Math.max(0, Math.min(1, Number(activeOpacity) || 0));
             ctx.scale(scale, scale);
             if (caption.highlightStyle !== 'text') {
               const padX = Math.max(3, frameWidth * 0.008);
@@ -3442,26 +3532,37 @@
         if (anim.blur > 0.2 && 'filter' in ctx) ctx.filter = `blur(${anim.blur.toFixed(1)}px)`;
 
         const tx = ((c.x || 50) / 100) * w + anim.dx * refScale;
-        const ty = (c.y / 100) * h + anim.dy * refScale;
-        ctx.translate(tx, ty);
-        if (anim.rot) ctx.rotate(anim.rot);
-        if (anim.scale !== 1) ctx.scale(anim.scale, anim.scale);
-
-        ctx.font = `${c.italic ? 'italic ' : ''}${c.fontWeight || 800} ${fontPx}px ${c.fontFamily || 'Montserrat, sans-serif'}`;
+        const ty = ((c.y || 50) / 100) * h + anim.dy * refScale;
+        const fontFamily = c.fontFamily || "'Inter', 'Noto Sans Telugu', sans-serif";
+        ctx.font = `${c.italic ? 'italic ' : ''}${c.fontWeight || 800} ${fontPx}px ${fontFamily}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
+        const templateId = c.tplId || c.templateId || c.exactTemplateId || 'gana_clean';
+        const templateSpec = window.GanaRenderSpec?.getTemplateSpec?.(templateId) || null;
+        const safeZone = templateSpec?.safeZone || templateSpec?.spec?.safeZone || null;
+        const safeBounds = window.GanaRenderSpec?.resolveSafeZone?.(safeZone, w, h);
+        const maxTextWidth = safeBounds?.maxWidth || w * 0.88;
         const txt = c.uppercase ? (c.text || '').toUpperCase() : (c.text || '');
-        const timedWordLayout = buildTimedWordLayout(ctx, c, w * 0.88);
+        const timedWordLayout = buildTimedWordLayout(ctx, c, maxTextWidth);
         const lines = timedWordLayout
           ? timedWordLayout.map(line => line.words.map(item => item.text).join(' '))
-          : wrapCanvasLines(ctx, txt, w * 0.88);
+          : wrapCanvasLines(ctx, txt, maxTextWidth);
         const lineH = fontPx * 1.08;
         const maxLineW = lines.reduce((m, ln) => Math.max(m, ctx.measureText(ln).width), 0);
         const totalH = lines.length * lineH;
+        const speakerLabel = window.GanaRenderSpec?.getSpeakerLabel?.(c);
+        const labelHeight = speakerLabel ? Math.max(14, fontPx * 0.9) : 0;
         const frameState = window.GanaRenderSpec?.evaluateTemplateFrame?.(
-          c, { animation: { target: 'word', type: 'spring_pop_highlight', entryMs: 120, exitMs: 90 } }, Math.round(t * 1000)
+          c, templateSpec, Math.round(t * 1000)
         ) || null;
+        const safePlacement = window.GanaRenderSpec?.clampCenterToSafeZone?.(
+          tx, ty, maxLineW, totalH + labelHeight, w, h, safeZone
+        ) || { x: tx, y: ty, scale: 1 };
+        ctx.translate(safePlacement.x, safePlacement.y);
+        if (anim.rot) ctx.rotate(anim.rot);
+        const finalScale = anim.scale * safePlacement.scale;
+        if (finalScale !== 1) ctx.scale(finalScale, finalScale);
 
         if (anim.wipeRatio < 0.999) {
           ctx.beginPath();
@@ -3485,6 +3586,44 @@
         }
 
         const startY = -((lines.length - 1) * lineH) / 2;
+        const drawBaseLines = (method) => {
+          const skipActive = timedWordLayout && frameState?.activeWordIndex >= 0 &&
+            frameState.wordOpacity < 0.999;
+          if (!skipActive) {
+            lines.forEach((line, index) => ctx[method](line, 0, startY + index * lineH));
+            return;
+          }
+          timedWordLayout.forEach((line, lineIndex) => {
+            const lineLeft = -line.width / 2;
+            const lineY = startY + lineIndex * lineH;
+            line.words.forEach(item => {
+              if (item.index === frameState.activeWordIndex) return;
+              const centerX = lineLeft + item.x + item.width / 2;
+              ctx[method](item.text, centerX, lineY);
+            });
+          });
+        };
+
+        if (speakerLabel) {
+          ctx.save();
+          const labelFont = Math.max(10, fontPx * 0.52);
+          ctx.font = `700 ${labelFont}px Inter, sans-serif`;
+          const labelWidth = ctx.measureText(speakerLabel.toUpperCase()).width;
+          const padX = labelFont * 0.72;
+          const padY = labelFont * 0.28;
+          const labelY = -totalH / 2 - labelFont * 0.85;
+          ctx.fillStyle = 'rgba(8,12,20,.82)';
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(-labelWidth / 2 - padX, labelY - labelFont / 2 - padY, labelWidth + padX * 2, labelFont + padY * 2, labelFont);
+          else ctx.rect(-labelWidth / 2 - padX, labelY - labelFont / 2 - padY, labelWidth + padX * 2, labelFont + padY * 2);
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(speakerLabel.toUpperCase(), 0, labelY);
+          ctx.restore();
+          ctx.font = `${c.italic ? 'italic ' : ''}${c.fontWeight || 800} ${fontPx}px ${fontFamily}`;
+        }
 
         if (c.glowIntensity > 0) {
           ctx.save();
@@ -3493,7 +3632,7 @@
           ctx.shadowOffsetX = 0;
           ctx.shadowOffsetY = 0;
           ctx.fillStyle = c.color || '#FFFFFF';
-          lines.forEach((ln, idx) => ctx.fillText(ln, 0, startY + idx * lineH));
+          drawBaseLines('fillText');
           ctx.restore();
         }
 
@@ -3507,7 +3646,7 @@
           ctx.lineWidth = c.strokeWidth * 2 * refScale;
           ctx.strokeStyle = c.strokeColor || '#07090F';
           ctx.lineJoin = 'round';
-          lines.forEach((ln, idx) => ctx.strokeText(ln, 0, startY + idx * lineH));
+          drawBaseLines('strokeText');
         }
 
         if (c.gradient) {
@@ -3518,11 +3657,11 @@
         } else {
           ctx.fillStyle = c.color || '#FFFFFF';
         }
-        lines.forEach((ln, idx) => ctx.fillText(ln, 0, startY + idx * lineH));
+        drawBaseLines('fillText');
         if (timedWordLayout && frameState && frameState.activeWordIndex >= 0) {
           drawTimedWordOverlays(
             ctx, c, timedWordLayout, frameState.activeWordIndex,
-            frameState.wordScale, w, lineH
+            frameState.wordScale, frameState.wordOpacity, w, lineH
           );
         }
         ctx.restore();
@@ -3711,6 +3850,10 @@
       }
 
       async function exportBurnedInVideo() {
+        if (videoSourceReplacementInProgress) {
+          showToast('Wait until the selected video is ready before exporting.');
+          return;
+        }
         if (activeExportRecorder && activeExportRecorder.state !== 'inactive') {
           showToast('An export is already running.');
           return;
@@ -3734,8 +3877,47 @@
         const progressWrap = document.getElementById('exportProgressWrap');
         const bar = document.getElementById('exportBar');
         const pct = document.getElementById('exportPct');
-        progressWrap.classList.remove('hidden');
-
+        // The export dialog is a full-screen overlay. Keeping it open fully
+        // occludes stageVideo, which can suppress presented-frame callbacks in
+        // Chromium and leave a live MediaRecorder waiting forever for canvas
+        // frames. Move progress/cancel controls into a small floating panel,
+        // then uncover the video before playback and frame capture begin.
+        if (progressWrap) {
+          if (progressWrap.parentElement?.id === 'modalExport') {
+            document.body.appendChild(progressWrap);
+          }
+          progressWrap.classList.add(
+            'fixed', 'top-4', 'right-4', 'z-[9100]', 'w-72',
+            'rounded-xl', 'border', 'border-white/15', 'bg-[#141824]/95',
+            'backdrop-blur', 'p-3', 'shadow-2xl'
+          );
+          progressWrap.classList.remove('hidden');
+        }
+        document.getElementById('modalExport')?.classList.add('hidden');
+        // Prime the media element directly from the Export button's user gesture.
+        // Later audio/canvas setup awaits can consume transient activation; without
+        // this preflight, Chrome may leave the source video paused and MediaRecorder
+        // will never receive frames. Keep the preflight muted so no audio leaks.
+        if (vid.src) {
+          // Prime playback directly from the Export click before async audio and
+          // canvas setup can consume transient user activation. Keep it muted
+          // until the export audio route is configured below.
+          try { vid.currentTime = 0; } catch (_) {}
+          vid.muted = true;
+          try {
+            const activationPlayback = vid.play();
+            if (activationPlayback && typeof activationPlayback.then === 'function') {
+              await activationPlayback;
+            }
+          } catch (playbackError) {
+            try { vid.pause(); } catch (_) {}
+            vid.muted = state.muted;
+            progressWrap?.classList.add('hidden');
+            document.getElementById('modalExport')?.classList.remove('hidden');
+            showToast('Browser blocked video playback. Press Play once, then retry export.');
+            return;
+          }
+        }
         const [baseW, baseH] = getExportDims();
         const qVal = document.getElementById('exportQualitySelect')?.value || document.getElementById('qualitySelect')?.value || '1080p';
         const qualityPreset = EXPORT_QUALITY[qVal] || EXPORT_QUALITY['1080p'];
@@ -4054,7 +4236,7 @@
             return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
               window.GanaExactTemplateLibrary?.getById?.(templateId)?.schema || null;
           }) || {
-            active: proj.captions.filter(c => timeMs >= Math.round(c.start * 1000) && timeMs <= Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })),
+            active: proj.captions.filter(c => timeMs >= Math.round(c.start * 1000) && timeMs < Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })),
             behind: [],
             front: []
           };
@@ -4135,8 +4317,22 @@
             recorder.stop();
           }
         };
+        const handleVideoEnded = () => {
+          if (activeExportCancelRequested || recorder.state === 'inactive') return;
+          if (activeExportVideoFrameCallbackId !== null && typeof vid.cancelVideoFrameCallback === 'function') {
+            try { vid.cancelVideoFrameCallback(activeExportVideoFrameCallbackId); } catch (_) {}
+            activeExportVideoFrameCallbackId = null;
+          }
+          if (activeExportRafId !== null) {
+            cancelAnimationFrame(activeExportRafId);
+            activeExportRafId = null;
+          }
+          recorder.stop();
+        };
+        if (vid.src) vid.addEventListener('ended', handleVideoEnded, { once: true });
         scheduleNextExportFrame();
         await done;
+        if (vid.src) vid.removeEventListener('ended', handleVideoEnded);
         if (activeExportVideoFrameCallbackId !== null && typeof vid.cancelVideoFrameCallback === 'function') {
           try { vid.cancelVideoFrameCallback(activeExportVideoFrameCallbackId); } catch (_) {}
           activeExportVideoFrameCallbackId = null;
@@ -4328,6 +4524,21 @@
       document.getElementById('captionWordsPerCue')?.addEventListener('change', e => {
         state.wordsPerCue = Math.max(1, Math.min(4, Number(e.target.value) || 3));
       });
+      document.getElementById('transcriptionProviderSelect')?.addEventListener('change', e => {
+        const project = getActiveProject();
+        if (!project) return;
+        project.transcriptionProvider = e.target.value || 'auto';
+        const selected = transcriptionProviderOptions.find(item => item.id === project.transcriptionProvider);
+        project.transcriptionModel = selected?.defaultModel || '';
+        updateTranscriptionModelControls();
+        saveStorage();
+      });
+      document.getElementById('transcriptionModelSelect')?.addEventListener('change', e => {
+        const project = getActiveProject();
+        if (!project) return;
+        project.transcriptionModel = e.target.value || '';
+        saveStorage();
+      });
 
       document.getElementById('aspectSelect').addEventListener('change', (e) => {
         state.aspect = e.target.value;
@@ -4484,69 +4695,19 @@
         e.target.value = '';
       });
 
-      // Templates
-      document.getElementById('templateSearchInput')?.addEventListener('input', (e) => {
-        state.templateSearchQuery = e.target.value || '';
-        renderTemplateCards();
-      });
+      // Five-template caption system.
       document.getElementById('btnApplyTemplateAll')?.addEventListener('click', () => {
         const list = getCaptions();
         if (!list.length) { showToast('No captions to style'); return; }
-        const sel = getSelectedCaption() || list[0];
-        const all = [...getAllBuiltInTemplates(), ...state.customTemplates];
-        const card = all.find(x => x.id === sel?.tplId) || all[0];
-        if (!card) return;
+        const selected = getSelectedCaption() || list[0];
+        const card = window.GanaFiveTemplates.getById(
+          selected.tplId || selected.templateId || selected.exactTemplateId || 'gana_clean'
+        );
         pushUndo();
-        list.forEach(c => Object.assign(c, JSON.parse(JSON.stringify(card.style)), { tplId: card.id }));
+        const count = applyTemplateAcrossProject(card);
         saveStorage();
-        renderStageCaptions(true);
-        renderTimeline();
-        renderTemplateCards();
-        syncStyleControls();
-        showToast(`Applied "${card.name}" to all ${list.length} captions`);
-      });
-      document.querySelectorAll('.tcat-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          state.activeTplCat = btn.getAttribute('data-tcat');
-          document.querySelectorAll('.tcat-btn').forEach(b => {
-            const active = b.getAttribute('data-tcat') === state.activeTplCat;
-            b.className = 'tcat-btn px-2.5 py-1 rounded-full whitespace-nowrap ' + (active ? 'bg-[#FF9F1C] text-[#07090F]' : 'bg-white/5 text-slate-300');
-          });
-          renderTemplateCards();
-        });
-      });
-      document.getElementById('btnSaveCustomTemplate').addEventListener('click', () => {
-        if (!getSelectedCaption()) { showToast('Select a styled caption first'); return; }
-        document.getElementById('customTplNameInput').value = '';
-        setFlexVisibility('modalSaveTemplate', true);
-      });
-      document.getElementById('closeSaveTplModal').addEventListener('click', () => setFlexVisibility('modalSaveTemplate', false));
-      document.getElementById('btnConfirmSaveTpl').addEventListener('click', () => {
-        const c = getSelectedCaption();
-        if (!c) return;
-        const name = document.getElementById('customTplNameInput').value.trim() || ('Custom ' + (state.customTemplates.length + 1));
-        state.customTemplates.unshift({
-          id: 'custom_' + Date.now(),
-          name,
-          preview: c.text.slice(0, 14) || name,
-          style: JSON.parse(JSON.stringify({
-            color: c.color, gradient: c.gradient, gradTo: c.gradTo, fontFamily: c.fontFamily,
-            fontWeight: c.fontWeight, italic: c.italic, uppercase: c.uppercase, fontSize: c.fontSize,
-            y: c.y, behindPerson: c.behindPerson, strokeWidth: c.strokeWidth, strokeColor: c.strokeColor,
-            shadowOpacity: c.shadowOpacity, shadowBlur: c.shadowBlur, shadowDist: c.shadowDist, shadowColor: c.shadowColor,
-            glowIntensity: c.glowIntensity, glowRange: c.glowRange, glowColor: c.glowColor,
-            bgOpacity: c.bgOpacity, bgColor: c.bgColor, bgRadius: c.bgRadius, animIn: c.animIn, animDur: c.animDur
-          }))
-        });
-        saveStorage();
-        setFlexVisibility('modalSaveTemplate', false);
-        state.activeTplCat = 'custom';
-        document.querySelectorAll('.tcat-btn').forEach(b => {
-          const active = b.getAttribute('data-tcat') === 'custom';
-          b.className = 'tcat-btn px-2.5 py-1 rounded-full ' + (active ? 'bg-[#FF9F1C] text-[#07090F]' : 'bg-white/5 text-slate-300');
-        });
-        renderTemplateCards();
-        showToast(`Saved "${name}"`);
+        renderAll();
+        showToast('Applied ' + card.name + ' to ' + count + ' captions. All word timings were preserved.');
       });
 
       async function resolveCaptionMediaFile(proj) {
@@ -4825,12 +4986,20 @@
           const scriptMode = state.lang === 'tenglish' ? 'tenglish' : 'original';
           const wordsPerCue = Math.max(1, Math.min(4, Number(document.getElementById('captionWordsPerCue')?.value || state.wordsPerCue || 3)));
           state.wordsPerCue = wordsPerCue;
+          const selectedProvider = document.getElementById('transcriptionProviderSelect')?.value || 'auto';
+          const selectedModel = selectedProvider === 'auto' ? '' : (document.getElementById('transcriptionModelSelect')?.value || '');
           setAutoCaptionStage(1, 'Source media is ready. Sending the transcription request…');
           const requestHeaders = { 'Content-Type': file.type || 'video/mp4' };
           const accessToken = window.ganaAuth?.getAccessToken?.();
           if (accessToken) requestHeaders.Authorization = 'Bearer ' + accessToken;
           setAutoCaptionStage(2, 'Transcription is running. Waiting for the speech service response…');
-          const resp = await fetch(`${apiBase.replace(/\/+$/, '')}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`, {
+          const transcriptionQuery = new URLSearchParams({
+            language: langParam,
+            scriptMode,
+            provider: selectedProvider
+          });
+          if (selectedModel) transcriptionQuery.set('model', selectedModel);
+          const resp = await fetch(apiBase.replace(/\/+$/, '') + '/api/transcribe?' + transcriptionQuery.toString(), {
               method: 'POST', headers: requestHeaders, body: file, signal: controller.signal
             });
           const json = await resp.json().catch(() => ({}));
@@ -4872,21 +5041,33 @@
           const estimatedWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source !== 'asr_word').length, 0);
           setAutoCaptionStage(4, 'Building caption cues and applying the selected layout…');
           pushUndo();
-          const baseTpl = EXACT_MATCH_CARDS.find(template => template.id === 'clip5a_orange_3d_editorial')?.style || EXACT_MATCH_CARDS[0].style;
-          proj.captions = cues.map((cue, index) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
-            tplId: 'clip5a_orange_3d_editorial', x: 50, y: 62, behindPerson: false,
-            animOut: 'fade_out', animLoop: 'none'
+          const baseTpl = window.GanaFiveTemplates?.cloneStyle?.('gana_clean') || {};
+          proj.captions = cues.map((cue) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
+            tplId: 'gana_clean', templateId: 'gana_clean', x: 50, y: 76, behindPerson: false,
+            animOut: 'none', animLoop: 'none'
           }));
           proj.scriptFormat = state.lang;
-          proj.transcriptionTimingSummary = { measuredWords, estimatedWords, provider: payload.provider || json.provider || 'auto' };
+          const resolvedProvider = payload.provider || json.provider || selectedProvider || 'auto';
+          const resolvedModel = payload.model || json.model || selectedModel || '';
+          proj.transcriptionProvider = selectedProvider;
+          proj.transcriptionModel = selectedModel;
+          proj.transcriptionTimingSummary = {
+            measuredWords,
+            estimatedWords,
+            provider: resolvedProvider,
+            model: resolvedModel,
+            timingSource: payload.timing_source || 'estimated',
+            timingNote: payload.timing_note || ''
+          };
           saveStorage();
           selectedWordTiming = null;
           selectCaption(proj.captions[0].id, true);
           renderAll();
           setAutoCaptionStage(5, 'Captions are ready. ' + measuredWords + ' measured words' +
             (estimatedWords ? ' · ' + estimatedWords + ' estimated words to review.' : '.'));
-          showToast('Generated ' + proj.captions.length + ' captions · ' + measuredWords +
-            ' measured word timings' + (estimatedWords ? ' · ' + estimatedWords + ' estimated' : ''));
+          showToast('Generated ' + proj.captions.length + ' captions with ' + resolvedProvider +
+            (resolvedModel ? ' · ' + resolvedModel : '') + ' · ' +
+            measuredWords + ' measured word timings' + (estimatedWords ? ' · ' + estimatedWords + ' estimated' : ''));
         } catch (error) {
           if (error?.name === 'AbortError' || activeCaptionAbortController?.signal.aborted) {
             showToast('Caption generation cancelled. Your existing captions were kept.');
@@ -5165,9 +5346,6 @@
         }
       });
       document.getElementById('btnCancelExport')?.addEventListener('click', cancelActiveExport);
-      document.getElementById('modalSaveTemplate').addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) setFlexVisibility('modalSaveTemplate', false);
-      });
       document.getElementById('btnExportVideo').addEventListener('click', exportBurnedInVideo);
 
       document.getElementById('fontSearchInput')?.addEventListener('input', (e) => {
@@ -5248,7 +5426,7 @@
       document.getElementById('btnExportJSON').addEventListener('click', () => {
         const p = getActiveProject();
         if (!p) return;
-        downloadText(`${p.name}-template.json`, JSON.stringify({ project: p.name, captions: p.captions, customTemplates: state.customTemplates }, null, 2), 'application/json');
+        downloadText(`${p.name}-template.json`, JSON.stringify({ project: p.name, captions: p.captions, templateCatalogVersion: window.GanaFiveTemplates?.version || 1 }, null, 2), 'application/json');
         showToast('Downloaded Template JSON');
       });
 
@@ -5414,18 +5592,7 @@ app.endUndoGroup();`;
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           const exportModal = document.getElementById('modalExport');
-          const saveTemplateModal = document.getElementById('modalSaveTemplate');
-          if (exportModal && !exportModal.classList.contains('hidden')) {
-            if (activeExportRecorder && activeExportRecorder.state !== 'inactive') cancelActiveExport();
-            else setFlexVisibility('modalExport', false);
-            e.preventDefault();
-            return;
-          }
-          if (saveTemplateModal && !saveTemplateModal.classList.contains('hidden')) {
-            setFlexVisibility('modalSaveTemplate', false);
-            e.preventDefault();
-            return;
-          }
+
         }
         if (state.view !== 'editor') return;
         const active = document.activeElement;
@@ -5569,8 +5736,11 @@ app.endUndoGroup();`;
       }
 
       // ==================== INIT ====================
+      // The canonical five-template specs are registered synchronously by
+      // js/five-templates.js. The legacy JSON catalogue is merged lazily only
+      // for unknown legacy IDs and must not replace canonical specifications.
       window.GanaRenderSpec?.loadTemplateSpecs?.().catch(error => {
-        console.warn('[Gana] JSON template specification catalogue unavailable; built-in template defaults remain active.', error);
+        console.warn('[Gana] Legacy template specification catalogue unavailable; canonical five-template defaults remain active.', error);
       });
       loadStorage();
       setupCanvasBboxInteractions();

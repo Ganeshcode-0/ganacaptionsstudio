@@ -138,7 +138,7 @@ class CartesiaProvider extends BaseTranscriptionProvider {
 
     return {
       provider: this.name,
-      model: this.model,
+      model: options.model || this.model,
       language: data.language || mappedLang || canonicalLang,
       timing_source: hasRealWords ? 'asr_word' : 'estimated',
       segments

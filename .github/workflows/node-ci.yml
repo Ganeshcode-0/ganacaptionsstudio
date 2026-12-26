@@ -6,10 +6,12 @@ on:
       - deploy/render-docker-repair
       - 'fix/**'
       - 'qa/**'
+      - 'feat/**'
       - feat/gdrive-primary-and-admin-center
   pull_request:
     branches:
       - deploy/render-docker-repair
+      - 'fix/**'
       - feat/gdrive-primary-and-admin-center
   workflow_dispatch:
 

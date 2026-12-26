@@ -335,6 +335,31 @@ function createBackendApp(deps = {}) {
         });
       }
 
+      // Public-safe model catalogue. API keys are never returned; plan access is checked server-side.
+      if (pathname === '/api/transcription-options' && method === 'GET') {
+        if (!providerRegistry) {
+          return sendJson(res, 503, { success: false, error: 'Provider registry unavailable.' });
+        }
+        let planCode = 'free';
+        if (req.headers?.authorization && authMiddleware?.authenticateRequest) {
+          const authUser = await authMiddleware.authenticateRequest(req);
+          if (isVerifiedOwnerAdmin(authUser)) {
+            planCode = 'owner_admin';
+          } else if (typeof entitlementService?.store?.getEffectivePlan === 'function') {
+            const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
+            planCode = effectivePlan?.planCode || 'free';
+          } else if (typeof entitlementService?.getUserEntitlements === 'function') {
+            const entitlements = await entitlementService.getUserEntitlements(authUser.id);
+            planCode = entitlements?.planCode || 'free';
+          }
+        }
+        return sendJson(res, 200, {
+          success: true,
+          planCode,
+          providers: providerRegistry.listTranscriptionOptions({ planCode })
+        });
+      }
+
       // Provider Connection Diagnostics (no secrets returned)
       if (pathname === '/api/test-connection' && method === 'GET') {
         if (!providerRegistry) {
@@ -373,6 +398,8 @@ function createBackendApp(deps = {}) {
           if (envUpdates.GEMINI_API_KEY !== undefined) providerRegistry.get('gemini').apiKey = envUpdates.GEMINI_API_KEY;
           if (envUpdates.SARVAM_API_KEY !== undefined) providerRegistry.get('sarvam').apiKey = envUpdates.SARVAM_API_KEY;
           if (envUpdates.CARTESIA_API_KEY !== undefined) providerRegistry.get('cartesia').apiKey = envUpdates.CARTESIA_API_KEY;
+          if (envUpdates.GNANI_PRISMA_API_KEY !== undefined) providerRegistry.get('gnani').apiKey = envUpdates.GNANI_PRISMA_API_KEY;
+          if (envUpdates.GNANI_API_KEY !== undefined) providerRegistry.get('gnani').apiKey = envUpdates.GNANI_API_KEY;
           if (envUpdates.GROQ_API_KEY !== undefined) providerRegistry.get('groq').apiKey = envUpdates.GROQ_API_KEY;
           if (envUpdates.ELEVENLABS_API_KEY !== undefined) providerRegistry.get('elevenlabs').apiKey = envUpdates.ELEVENLABS_API_KEY;
           if (envUpdates.DEEPGRAM_API_KEY !== undefined) providerRegistry.get('deepgram').apiKey = envUpdates.DEEPGRAM_API_KEY;
@@ -395,6 +422,7 @@ function createBackendApp(deps = {}) {
         res.once('close', abortTranscriptionOnDisconnect);
 
         const rawProviderParam = (urlObj.searchParams.get('provider') || 'auto').toLowerCase();
+        const rawModelParam = urlObj.searchParams.get('model') || undefined;
         const language = (urlObj.searchParams.get('language') || 'auto').toLowerCase();
         const mode = urlObj.searchParams.get('mode') || undefined;
         const scriptMode = urlObj.searchParams.get('scriptMode') || undefined;
@@ -403,13 +431,20 @@ function createBackendApp(deps = {}) {
         let planCode = 'free';
         if (req.headers?.authorization && authMiddleware?.authenticateRequest) {
           const authUser = await authMiddleware.authenticateRequest(req);
-          if (entitlementService?.store?.getUserPlan) {
-            planCode = (await entitlementService.store.getUserPlan(authUser.id)) || 'free';
+          if (isVerifiedOwnerAdmin(authUser)) {
+            planCode = 'owner_admin';
+          } else if (typeof entitlementService?.store?.getEffectivePlan === 'function') {
+            const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
+            planCode = effectivePlan?.planCode || 'free';
+          } else if (typeof entitlementService?.getUserEntitlements === 'function') {
+            const entitlements = await entitlementService.getUserEntitlements(authUser.id);
+            planCode = entitlements?.planCode || 'free';
           }
         }
 
         const { primary } = providerRegistry.selectForPlan({ planCode, requestedProvider: rawProviderParam });
         const providerName = primary.name;
+        providerRegistry.resolveModel(providerName, rawModelParam);
         primary.requireConfigured();
 
         const rawMedia = await readRawBody(req, { maxBytes: Math.min(maxBodyBytes, 200 * 1024 * 1024) });
@@ -451,6 +486,7 @@ function createBackendApp(deps = {}) {
           signal: transcriptionAbortController.signal,
           planCode,
           requestedProvider: rawProviderParam,
+          model: rawModelParam,
           language,
           mode,
           scriptMode,

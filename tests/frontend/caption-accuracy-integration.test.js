@@ -15,7 +15,8 @@ const exporter = fs.readFileSync(path.join(root, 'js/export.js'), 'utf8');
 
 test('Studio loads the pure accuracy module before its editor controller runs', () => {
   assert.match(html, /src="js\/caption-accuracy\.js"/);
-  assert.ok(html.indexOf('js/caption-accuracy.js') < html.indexOf('<script>\n    (function'));
+  const controllerStart = html.search(/<script>\r?\n\s*\(function/);
+  assert.ok(controllerStart > -1 && html.indexOf('js/caption-accuracy.js') < controllerStart);
   assert.ok(html.includes('const driveSyncBadge = document.getElementById'));
   assert.ok(html.includes('const homeDriveNotice = null;'));
 });
