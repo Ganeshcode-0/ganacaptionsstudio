@@ -636,6 +636,19 @@
                 <select id="captionWordsPerCue" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white"><option value="1">1 word</option><option value="2">2 words</option><option value="3" selected>3 words</option><option value="4">4 words</option></select>
               </label>
             </div>
+            <div class="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-[#0B0E16] border border-white/10">
+              <label class="space-y-1 text-[10px] text-slate-400" for="transcriptionProviderSelect">Transcription provider
+                <select id="transcriptionProviderSelect" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white">
+                  <option value="auto">Automatic (recommended)</option>
+                </select>
+              </label>
+              <label class="space-y-1 text-[10px] text-slate-400" for="transcriptionModelSelect">Model
+                <select id="transcriptionModelSelect" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white" disabled>
+                  <option value="">Selected automatically</option>
+                </select>
+              </label>
+              <div id="transcriptionProviderHelp" class="col-span-2 text-[10px] leading-relaxed text-slate-500">Automatic selection uses the best provider available for your plan.</div>
+            </div>
             <div id="autoCaptionProgressWrap" class="hidden p-3 rounded-xl border border-[#F97316]/30 bg-[#F97316]/5 space-y-3">
               <div class="flex items-center gap-2.5">
                 <div class="gana-caption-pulse flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F97316] text-[#07090F] text-sm font-black">G</div>
@@ -1011,6 +1024,101 @@
         activeProjectId: null
       };
 
+
+      let transcriptionProviderOptions = [];
+      let transcriptionOptionsLoading = null;
+
+      function updateTranscriptionModelControls() {
+        const providerSelect = document.getElementById('transcriptionProviderSelect');
+        const modelSelect = document.getElementById('transcriptionModelSelect');
+        const help = document.getElementById('transcriptionProviderHelp');
+        if (!providerSelect || !modelSelect || !help) return;
+
+        const project = getActiveProject();
+        const selectedProvider = project?.transcriptionProvider || 'auto';
+        const selectedModel = project?.transcriptionModel || '';
+        providerSelect.innerHTML = '';
+        const automatic = document.createElement('option');
+        automatic.value = 'auto';
+        automatic.textContent = 'Automatic (recommended)';
+        providerSelect.appendChild(automatic);
+
+        transcriptionProviderOptions.forEach((item) => {
+          const option = document.createElement('option');
+          option.value = item.id;
+          option.textContent = item.label + (item.configured
+            ? (item.planAllowed ? ' · Available' : ' · Pro required')
+            : ' · Not configured');
+          option.disabled = !item.configured || !item.planAllowed;
+          providerSelect.appendChild(option);
+        });
+
+        providerSelect.value = selectedProvider;
+        if (providerSelect.value !== selectedProvider) {
+          providerSelect.value = 'auto';
+          if (project) {
+            project.transcriptionProvider = 'auto';
+            project.transcriptionModel = '';
+          }
+        }
+
+        const chosen = transcriptionProviderOptions.find(item => item.id === providerSelect.value);
+        modelSelect.innerHTML = '';
+        if (providerSelect.value === 'auto' || !chosen) {
+          const automaticModel = document.createElement('option');
+          automaticModel.value = '';
+          automaticModel.textContent = 'Selected automatically';
+          modelSelect.appendChild(automaticModel);
+          modelSelect.disabled = true;
+          help.textContent = 'Automatic selection uses the best configured provider for your plan. Free defaults to Groq with Deepgram as fallback; Pro/Creator keeps Sarvam as its default.';
+          return;
+        }
+
+        (chosen.models || []).forEach((model) => {
+          const option = document.createElement('option');
+          option.value = model.id;
+          option.textContent = model.label || model.id;
+          modelSelect.appendChild(option);
+        });
+        const defaultModel = chosen.defaultModel || chosen.models?.[0]?.id || '';
+        modelSelect.value = selectedModel || defaultModel;
+        if (modelSelect.value !== selectedModel && project) project.transcriptionModel = defaultModel;
+        modelSelect.disabled = !chosen.configured || !chosen.planAllowed || !(chosen.models || []).length;
+
+        let message = chosen.description || 'Transcription provider selected.';
+        if (!chosen.planAllowed) message += ' This provider requires Pro or Creator.';
+        else if (!chosen.configured) message += ' This provider is not configured on the server yet.';
+        if (chosen.id === 'gnani') {
+          message += ' Important: Prisma v3.0 does not return word-level timestamps; Gana estimates word timings. Long Tenglish/transliteration jobs are not supported by Gnani Batch.';
+        }
+        help.textContent = message;
+      }
+
+      async function loadTranscriptionProviderOptions() {
+        if (transcriptionOptionsLoading) return transcriptionOptionsLoading;
+        transcriptionOptionsLoading = (async () => {
+          try {
+            const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
+            const headers = {};
+            const token = window.ganaAuth?.getAccessToken?.();
+            if (token) headers.Authorization = 'Bearer ' + token;
+            const response = await fetch(apiBase + '/api/transcription-options', { headers });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok || !payload.success || !Array.isArray(payload.providers)) {
+              throw new Error(payload?.error?.message || payload?.message || 'Could not load transcription provider availability.');
+            }
+            transcriptionProviderOptions = payload.providers;
+            updateTranscriptionModelControls();
+          } catch (error) {
+            const help = document.getElementById('transcriptionProviderHelp');
+            if (help) help.textContent = 'Provider availability could not be loaded. Automatic selection is still available; check the transcription service connection.';
+          } finally {
+            transcriptionOptionsLoading = null;
+          }
+        })();
+        return transcriptionOptionsLoading;
+      }
+
       async function requireCreatorPlan() {
         const token = window.ganaAuth?.getAccessToken?.();
         if (!token) throw new Error('Sign in before uploading Creator assets.');
@@ -1249,6 +1357,7 @@
         if (document.getElementById('customCanvasWidth')) document.getElementById('customCanvasWidth').value = proj.canvasWidth || proj.originalWidth || 1080;
         if (document.getElementById('customCanvasHeight')) document.getElementById('customCanvasHeight').value = proj.canvasHeight || proj.originalHeight || 1920;
         document.getElementById('captionWordsPerCue').value = String(state.wordsPerCue || 3);
+        loadTranscriptionProviderOptions();
         setFlexVisibility('homeView', false);
         setFlexVisibility('modalExport', false);
         setFlexVisibility('editorView', true);
@@ -1290,7 +1399,13 @@
             const token = window.ganaAuth?.getAccessToken?.();
             if (sourceFileId && token) {
               const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
-              const resp = await fetch(`${apiBase}/api/drive/projects/${encodeURIComponent(proj.id)}/assets/${encodeURIComponent(sourceFileId)}/stream`, {
+              const transcriptionQuery = new URLSearchParams({
+            language: langParam,
+            scriptMode,
+            provider: selectedProvider
+          });
+          if (selectedModel) transcriptionQuery.set('model', selectedModel);
+          const resp = await fetch(apiBase.replace(/\/+$/, '') + '/api/transcribe?' + transcriptionQuery.toString(), {
                 headers: { Authorization: `Bearer ${token}` }
               });
               if (resp.ok) {
@@ -4326,6 +4441,21 @@
       document.getElementById('captionWordsPerCue')?.addEventListener('change', e => {
         state.wordsPerCue = Math.max(1, Math.min(4, Number(e.target.value) || 3));
       });
+      document.getElementById('transcriptionProviderSelect')?.addEventListener('change', e => {
+        const project = getActiveProject();
+        if (!project) return;
+        project.transcriptionProvider = e.target.value || 'auto';
+        const selected = transcriptionProviderOptions.find(item => item.id === project.transcriptionProvider);
+        project.transcriptionModel = selected?.defaultModel || '';
+        updateTranscriptionModelControls();
+        saveStorage();
+      });
+      document.getElementById('transcriptionModelSelect')?.addEventListener('change', e => {
+        const project = getActiveProject();
+        if (!project) return;
+        project.transcriptionModel = e.target.value || '';
+        saveStorage();
+      });
 
       document.getElementById('aspectSelect').addEventListener('change', (e) => {
         state.aspect = e.target.value;
@@ -4773,6 +4903,8 @@
           const scriptMode = state.lang === 'tenglish' ? 'tenglish' : 'original';
           const wordsPerCue = Math.max(1, Math.min(4, Number(document.getElementById('captionWordsPerCue')?.value || state.wordsPerCue || 3)));
           state.wordsPerCue = wordsPerCue;
+          const selectedProvider = document.getElementById('transcriptionProviderSelect')?.value || 'auto';
+          const selectedModel = selectedProvider === 'auto' ? '' : (document.getElementById('transcriptionModelSelect')?.value || '');
           setAutoCaptionStage(1, 'Source media is ready. Sending the transcription request…');
           const requestHeaders = { 'Content-Type': file.type || 'video/mp4' };
           const accessToken = window.ganaAuth?.getAccessToken?.();
@@ -4826,15 +4958,27 @@
             animOut: 'none', animLoop: 'none'
           }));
           proj.scriptFormat = state.lang;
-          proj.transcriptionTimingSummary = { measuredWords, estimatedWords, provider: payload.provider || json.provider || 'auto' };
+          const resolvedProvider = payload.provider || json.provider || selectedProvider || 'auto';
+          const resolvedModel = payload.model || json.model || selectedModel || '';
+          proj.transcriptionProvider = selectedProvider;
+          proj.transcriptionModel = selectedModel;
+          proj.transcriptionTimingSummary = {
+            measuredWords,
+            estimatedWords,
+            provider: resolvedProvider,
+            model: resolvedModel,
+            timingSource: payload.timing_source || 'estimated',
+            timingNote: payload.timing_note || ''
+          };
           saveStorage();
           selectedWordTiming = null;
           selectCaption(proj.captions[0].id, true);
           renderAll();
           setAutoCaptionStage(5, 'Captions are ready. ' + measuredWords + ' measured words' +
             (estimatedWords ? ' · ' + estimatedWords + ' estimated words to review.' : '.'));
-          showToast('Generated ' + proj.captions.length + ' captions · ' + measuredWords +
-            ' measured word timings' + (estimatedWords ? ' · ' + estimatedWords + ' estimated' : ''));
+          showToast('Generated ' + proj.captions.length + ' captions with ' + resolvedProvider +
+            (resolvedModel ? ' · ' + resolvedModel : '') + ' · ' +
+            measuredWords + ' measured word timings' + (estimatedWords ? ' · ' + estimatedWords + ' estimated' : ''));
         } catch (error) {
           if (error?.name === 'AbortError' || activeCaptionAbortController?.signal.aborted) {
             showToast('Caption generation cancelled. Your existing captions were kept.');
