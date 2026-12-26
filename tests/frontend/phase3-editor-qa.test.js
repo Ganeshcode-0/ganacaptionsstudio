@@ -488,7 +488,7 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
     let reattached = false;
     for (let i = 0; i < 40; i++) {
       const res = await cdp.send('Runtime.evaluate', {
-        expression: `(() => { const v = document.getElementById('stageVideo'); return Boolean(v && v.readyState >= 2 && v.duration > 2); })()`,
+        expression: `(() => { const v = document.getElementById('stageVideo'); const b = document.getElementById('btnExportVideo'); return Boolean(v && v.readyState >= 2 && v.duration > 2 && b && !b.disabled); })()`,
         returnByValue: true
       });
       if (res?.result?.value === true) {
