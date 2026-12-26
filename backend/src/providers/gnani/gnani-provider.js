@@ -62,8 +62,11 @@ function splitWavForBatch(audioBuffer, maxFileBytes = GNANI_BATCH_MAX_FILE_BYTES
 
   const pcm = audioBuffer.subarray(44);
   const maxDataBytes = Math.floor((maxFileBytes - 44) / blockAlign) * blockAlign;
-  const overlapBytes = Math.floor((byteRate * 1.25) / blockAlign) * blockAlign;
-  const stepBytes = Math.max(blockAlign, maxDataBytes - overlapBytes);
+  if (maxDataBytes < blockAlign * 2) {
+    throw new ValidationError('Gnani Batch chunk size is too small for valid PCM WAV audio.');
+  }
+  const desiredOverlapBytes = Math.floor(Math.min(byteRate * 1.25, maxDataBytes * 0.25) / blockAlign) * blockAlign;
+  const stepBytes = Math.max(blockAlign, maxDataBytes - desiredOverlapBytes);
   const chunks = [];
 
   for (let start = 0; start < pcm.length; start += stepBytes) {
