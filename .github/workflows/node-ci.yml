@@ -59,6 +59,15 @@ jobs:
         uses: browser-actions/setup-chrome@v1
         id: setup-chrome
 
+      - name: Verify browser export test toolchain
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+        run: |
+          test -x "$CHROME_PATH"
+          "$CHROME_PATH" --version
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
       - name: Run Phase 3 full editor and real media export browser QA
         env:
           CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
