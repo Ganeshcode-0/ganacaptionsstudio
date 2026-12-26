@@ -506,10 +506,10 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
         returnByValue: true
       });
       reattachDiag = res?.result?.value || null;
-      const previousSrc = ""; 
+      const previousSrc = previousVideoSource?.result?.value || "";
       if (
         reattachDiag?.currentSrc &&
-        reattachDiag.currentSrc !== "" &&
+        reattachDiag.currentSrc !== previousSrc &&
         reattachDiag.readyState >= 2 &&
         reattachDiag.duration > 2 &&
         !reattachDiag.replacementPending
