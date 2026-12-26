@@ -511,11 +511,45 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
         if (media && !media.__ganaDiagWrapped) {
           media.__ganaDiagWrapped = true;
           window.__ganaFrameDiag = [];
+          window.__ganaMediaSourceDiag = [];
+          const mediaObserver = new MutationObserver((records) => {
+            for (const record of records) {
+              if (record.attributeName === 'src') {
+                window.__ganaMediaSourceDiag.push({
+                  kind: 'src-attribute',
+                  src: media.getAttribute('src'),
+                  currentSrc: media.currentSrc,
+                  at: Number(performance.now().toFixed(1))
+                });
+              }
+            }
+          });
+          mediaObserver.observe(media, { attributes: true, attributeFilter: ['src'] });
+          const nativeLoad = media.load.bind(media);
+          media.load = function() {
+            window.__ganaMediaSourceDiag.push({
+              kind: 'load-call', src: media.getAttribute('src'),
+              currentSrc: media.currentSrc, stack: new Error().stack,
+              at: Number(performance.now().toFixed(1))
+            });
+            return nativeLoad();
+          };
+          const nativeRevokeObjectURL = URL.revokeObjectURL.bind(URL);
+          URL.revokeObjectURL = function(url) {
+            if (url === media.src || url === media.currentSrc) {
+              window.__ganaMediaSourceDiag.push({
+                kind: 'revoke-current-media-url', url,
+                stack: new Error().stack, at: Number(performance.now().toFixed(1))
+              });
+            }
+            return nativeRevokeObjectURL(url);
+          };
           for (const eventName of ['play', 'playing', 'pause', 'waiting', 'stalled', 'ended', 'error', 'seeking', 'seeked', 'timeupdate', 'loadeddata', 'canplay', 'canplaythrough', 'suspend', 'emptied', 'abort']) {
             media.addEventListener(eventName, () => window.__ganaPlaybackDiag.push({
               kind: 'event', event: eventName, time: Number(media.currentTime.toFixed(3)),
               paused: media.paused, readyState: media.readyState, networkState: media.networkState,
-              muted: media.muted, at: Number(performance.now().toFixed(1))
+              muted: media.muted, src: media.getAttribute('src'), currentSrc: media.currentSrc,
+              at: Number(performance.now().toFixed(1))
             }));
           }
           if (typeof media.requestVideoFrameCallback === 'function') {
@@ -629,6 +663,7 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
             mrDiag: window.__ganaMrDiag,
             playbackDiag: window.__ganaPlaybackDiag,
             frameDiag: window.__ganaFrameDiag,
+            mediaSourceDiag: window.__ganaMediaSourceDiag,
             videoStyle: v ? { display:getComputedStyle(v).display, visibility:getComputedStyle(v).visibility, opacity:getComputedStyle(v).opacity, rect:(()=>{const r=v.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})(), videoWidth:v.videoWidth,videoHeight:v.videoHeight,playbackRate:v.playbackRate,networkState:v.networkState } : null,
             page: { visibility:document.visibilityState, hidden:document.hidden, focused:document.hasFocus() },
             blobs: (window.__ganaCapturedBlobs || []).length
