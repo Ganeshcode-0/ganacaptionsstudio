@@ -2152,6 +2152,113 @@
         return cfg;
       }
 
+      // Canvas 2D does not reliably request script-specific unicode-range font subsets
+      // merely because a font family appears in ctx.font. Prime the exact caption text
+      // through the CSS Font Loading API before drawing, then repaint at the same playhead.
+      const canonicalFontLoadCache = new Map();
+      const canonicalFontLoadPending = new Set();
+      let canonicalFontRefreshQueued = false;
+      const CANONICAL_INDIC_FONT_FALLBACK_STACK =
+        "'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Malayalam', system-ui, sans-serif";
+
+      function getCanonicalFontCss(tier) {
+        const family = String(tier?.font || 'Inter').replace(/["\\]/g, '').trim() || 'Inter';
+        const weight = Math.max(100, Math.min(900, Number(tier?.weight) || 700));
+        const style = tier?.italic ? 'italic' : 'normal';
+        return style + ' ' + weight + ' 24px "' + family + '", ' + CANONICAL_INDIC_FONT_FALLBACK_STACK;
+      }
+
+      function requestCanonicalFontLoad(fontCss, sampleText) {
+        const text = String(sampleText || '').trim();
+        if (!text || !document.fonts?.load) return { status: 'ready', promise: Promise.resolve(true) };
+        const key = fontCss + '\\u241f' + text;
+        const cached = canonicalFontLoadCache.get(key);
+        if (cached) return cached;
+
+        const entry = { status: 'pending', promise: null };
+        const load = new Promise(resolve => {
+          let settled = false;
+          const finish = value => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(Boolean(value));
+          };
+          const timer = setTimeout(() => finish(false), 10000);
+          document.fonts.load(fontCss, text).then(faces => {
+            finish(Array.isArray(faces) && faces.length > 0 && faces.every(face => face.status === 'loaded'));
+          }).catch(error => {
+            console.warn('[Gana] Caption font load failed; browser fallback will be used.', error);
+            finish(false);
+          });
+        }).then(loaded => {
+          entry.status = loaded ? 'ready' : 'failed';
+          return loaded;
+        });
+        entry.promise = load;
+        canonicalFontLoadCache.set(key, entry);
+        canonicalFontLoadPending.add(load);
+        load.finally(() => canonicalFontLoadPending.delete(load));
+        return entry;
+      }
+
+      function scheduleCanonicalFontRefresh() {
+        if (canonicalFontRefreshQueued) return;
+        canonicalFontRefreshQueued = true;
+        Promise.resolve().then(async () => {
+          while (canonicalFontLoadPending.size) {
+            await Promise.all([...canonicalFontLoadPending]);
+          }
+          canonicalFontRefreshQueued = false;
+          if (state.view === 'editor') renderStageCaptions(false);
+        });
+      }
+
+      function ensureCanonicalTemplateFonts(cue, templateConfig) {
+        if (!document.fonts?.load) return true;
+        const sampleText = String(cue?.text || '').trim();
+        if (!sampleText) return true;
+        let pending = false;
+        ['tier1', 'tier2', 'tier3'].forEach(key => {
+          const tier = templateConfig?.[key];
+          if (!tier) return;
+          const entry = requestCanonicalFontLoad(getCanonicalFontCss(tier), sampleText);
+          if (entry.status === 'pending') pending = true;
+        });
+        if (pending) {
+          scheduleCanonicalFontRefresh();
+          return false;
+        }
+        return true;
+      }
+
+      async function preloadCanonicalProjectFonts(project) {
+        if (!document.fonts?.load || !Array.isArray(project?.captions)) return { loaded: 0, failed: 0 };
+        const samplesByFont = new Map();
+        project.captions.forEach(cue => {
+          const config = resolveCanonicalTemplateForCue(cue);
+          if (!config) return;
+          const sampleText = String(cue.text || '').trim();
+          if (!sampleText) return;
+          ['tier1', 'tier2', 'tier3'].forEach(key => {
+            const tier = config[key];
+            if (!tier) return;
+            const css = getCanonicalFontCss(tier);
+            const entry = samplesByFont.get(css) || new Set();
+            entry.add(sampleText);
+            samplesByFont.set(css, entry);
+          });
+        });
+        const entries = [...samplesByFont.entries()].map(([css, samples]) =>
+          requestCanonicalFontLoad(css, [...samples].join(' '))
+        );
+        const results = await Promise.all(entries.map(entry => entry.promise));
+        return {
+          loaded: results.filter(Boolean).length,
+          failed: results.filter(value => !value).length
+        };
+      }
+
       function prepareStageOverlayCanvas(canvasEl, frameWidth, frameHeight) {
         if (!canvasEl) return null;
         const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
@@ -2217,6 +2324,9 @@
           }
           const canonicalTpl = resolveCanonicalTemplateForCue(renderCue);
           if (canonicalTpl && stageCtx && window.GanaCanonicalTemplateEngine?.renderCaptionFrame && renderCue?.text) {
+            // Do not paint missing-glyph boxes while Canvas font subsets are loading.
+            // The font loader schedules one repaint when the requested faces settle.
+            if (!ensureCanonicalTemplateFonts(renderCue, canonicalTpl)) return;
             const desc = window.GanaCanonicalTemplateEngine.renderCaptionFrame(
               stageCtx, frameWidth, frameHeight, Number(state.currentTime) || 0, renderCue, canonicalTpl
             );
@@ -4066,6 +4176,13 @@
         if (!proj || (!vid.src && !captionsOnly)) {
           showToast('Attach a video file first (or select Captions Only)');
           return;
+        }
+        // Export renders many frames offscreen; load the exact glyph subsets for every
+        // template/text combination in the project before capturing the first frame.
+        showToast('Preparing caption fonts for export…');
+        const fontPreparation = await preloadCanonicalProjectFonts(proj);
+        if (fontPreparation.failed > 0) {
+          console.warn('[Gana] Some caption fonts were unavailable; export will use browser fallback fonts.', fontPreparation);
         }
         const canAttemptWebCodecs = Boolean(
           window.GanaWebCodecsExport?.supportsWebCodecs?.(window)

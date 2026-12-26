@@ -239,11 +239,11 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
     const fontLoadResult = await cdp.send('Runtime.evaluate', {
       expression: `(async () => {
         const requests = new Map();
-        const add = (family, weight) => {
+        const add = (family, weight, sampleText = 'Gana Captions 123') => {
           const name = String(family || '').replace(/^['"]|['"]$/g, '').trim();
           if (!name) return;
           const numericWeight = Number(weight) || 400;
-          requests.set(name + '|' + numericWeight, { family: name, weight: numericWeight });
+          requests.set(name + '|' + numericWeight, { family: name, weight: numericWeight, sampleText });
         };
         const templates = window.GanaFiveTemplates?.getAll?.() || [];
         templates.forEach(template => {
@@ -253,11 +253,18 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
             add(tier.font, tier.weight);
           });
         });
-        ['Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Malayalam']
-          .forEach(family => [400, 500, 700, 800].forEach(weight => add(family, weight)));
+        [
+          ['Noto Sans Telugu', 'మన వీడియో'],
+          ['Noto Sans Devanagari', 'नमस्ते दुनिया'],
+          ['Noto Sans Tamil', 'வணக்கம் உலகம்'],
+          ['Noto Sans Kannada', 'ನಮಸ್ಕಾರ ಜಗತ್ತು'],
+          ['Noto Sans Malayalam', 'നമസ്കാരം ലോകം']
+        ].forEach(([family, sampleText]) =>
+          [400, 500, 700, 800].forEach(weight => add(family, weight, sampleText))
+        );
         const results = await Promise.all([...requests.values()].map(async request => {
           const timeout = new Promise(resolve => setTimeout(() => resolve({ loaded: false, timeout: true, faceCount: 0 }), 12000));
-          const load = document.fonts.load(request.weight + ' 24px "' + request.family + '"')
+          const load = document.fonts.load(request.weight + ' 24px "' + request.family + '"', request.sampleText)
             .then(faces => ({
               loaded: faces.length > 0 && faces.every(face => face.status === 'loaded'),
               timeout: false,
