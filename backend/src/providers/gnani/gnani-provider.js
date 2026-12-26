@@ -328,7 +328,7 @@ class GnaniProvider extends BaseTranscriptionProvider {
         if (!text || !Number.isFinite(localStart) || !Number.isFinite(localEnd) || localEnd <= localStart) continue;
         const start = Number((localStart + offsetSec).toFixed(3));
         const end = Number((localEnd + offsetSec).toFixed(3));
-        const normalized = text.toLocaleLowerCase().replace(/[^\\p{L}\\p{M}\\p{N}]/gu, '');
+        const normalized = text.toLocaleLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
         const duplicate = batchSegments.some(existing =>
           existing.normalized === normalized && Math.abs(existing.start - start) <= 1.5
         );
