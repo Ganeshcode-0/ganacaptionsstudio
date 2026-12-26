@@ -269,7 +269,7 @@ class GnaniProvider extends BaseTranscriptionProvider {
     }
 
     const { data: filesPage } = await this.requestJsonWithRetry(
-      this.baseUrl + '/stt/v3/batch/jobs/' + encodeURIComponent(jobId) + '/files',
+      this.baseUrl + '/stt/v3/batch/jobs/' + encodeURIComponent(jobId) + '/files?limit=100',
       { method: 'GET', headers: { 'X-API-Key-ID': this.apiKey } },
       options
     );
