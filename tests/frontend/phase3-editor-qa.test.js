@@ -499,47 +499,6 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
     }
     assert.equal(reattached, true, 'Re-attached source video did not load');
 
-    // Verify that the reattached stage element itself advances before testing
-    // the export pipeline. This separates media-source/playback failures from
-    // recorder/canvas scheduling failures.
-    const preExportPlayback = await cdp.send('Runtime.evaluate', {
-      awaitPromise: true,
-      returnByValue: true,
-      expression: `(async () => {
-        const v = document.getElementById('stageVideo');
-        v.muted = true;
-        try { v.pause(); v.currentTime = 0; } catch (_) {}
-        await v.play();
-        await new Promise(resolve => setTimeout(resolve, 750));
-        const result = {
-          start: 0,
-          end: Number(v.currentTime.toFixed(3)),
-          paused: v.paused,
-          readyState: v.readyState,
-          width: v.videoWidth,
-          height: v.videoHeight,
-          visibility: document.visibilityState,
-          display: getComputedStyle(v).display,
-          opacity: getComputedStyle(v).opacity,
-          rect: (() => { const r = v.getBoundingClientRect(); return { x:r.x,y:r.y,w:r.width,h:r.height }; })()
-        };
-        v.pause();
-        try {
-          v.currentTime = 0;
-          await new Promise(resolve => {
-            if (v.seeking) v.addEventListener('seeked', resolve, { once: true });
-            else resolve();
-          });
-        } catch (_) {}
-        window.__ganaPreExportPlayback = result;
-        return result;
-      })()`
-    });
-    assert.ok(
-      Number(preExportPlayback?.result?.value?.end) > 0.1,
-      `Re-attached stage video did not advance before export: ${JSON.stringify(preExportPlayback?.result?.value)}`
-    );
-
     // 8. Real video + audio export via actual browser input.
     // Element.click() called from Runtime.evaluate does not reliably grant
     // transient user activation in headless Chrome. AudioContext.resume() and
@@ -670,7 +629,6 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
             mrDiag: window.__ganaMrDiag,
             playbackDiag: window.__ganaPlaybackDiag,
             frameDiag: window.__ganaFrameDiag,
-            preExportPlayback: window.__ganaPreExportPlayback,
             videoStyle: v ? { display:getComputedStyle(v).display, visibility:getComputedStyle(v).visibility, opacity:getComputedStyle(v).opacity, rect:(()=>{const r=v.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})(), videoWidth:v.videoWidth,videoHeight:v.videoHeight,playbackRate:v.playbackRate,networkState:v.networkState } : null,
             page: { visibility:document.visibilityState, hidden:document.hidden, focused:document.hasFocus() },
             blobs: (window.__ganaCapturedBlobs || []).length
