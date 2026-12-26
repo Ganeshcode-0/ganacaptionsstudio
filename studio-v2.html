@@ -1399,13 +1399,7 @@
             const token = window.ganaAuth?.getAccessToken?.();
             if (sourceFileId && token) {
               const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
-              const transcriptionQuery = new URLSearchParams({
-            language: langParam,
-            scriptMode,
-            provider: selectedProvider
-          });
-          if (selectedModel) transcriptionQuery.set('model', selectedModel);
-          const resp = await fetch(apiBase.replace(/\/+$/, '') + '/api/transcribe?' + transcriptionQuery.toString(), {
+              const resp = await fetch(`${apiBase}/api/drive/projects/${encodeURIComponent(proj.id)}/assets/${encodeURIComponent(sourceFileId)}/stream`, {
                 headers: { Authorization: `Bearer ${token}` }
               });
               if (resp.ok) {
@@ -4910,7 +4904,13 @@
           const accessToken = window.ganaAuth?.getAccessToken?.();
           if (accessToken) requestHeaders.Authorization = 'Bearer ' + accessToken;
           setAutoCaptionStage(2, 'Transcription is running. Waiting for the speech service response…');
-          const resp = await fetch(`${apiBase.replace(/\/+$/, '')}/api/transcribe?language=${encodeURIComponent(langParam)}&scriptMode=${encodeURIComponent(scriptMode)}&provider=auto`, {
+          const transcriptionQuery = new URLSearchParams({
+            language: langParam,
+            scriptMode,
+            provider: selectedProvider
+          });
+          if (selectedModel) transcriptionQuery.set('model', selectedModel);
+          const resp = await fetch(apiBase.replace(/\/+$/, '') + '/api/transcribe?' + transcriptionQuery.toString(), {
               method: 'POST', headers: requestHeaders, body: file, signal: controller.signal
             });
           const json = await resp.json().catch(() => ({}));
