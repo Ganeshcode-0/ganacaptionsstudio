@@ -3831,7 +3831,9 @@
         // this preflight, Chrome may leave the source video paused and MediaRecorder
         // will never receive frames. Keep the preflight muted so no audio leaks.
         if (vid.src) {
-          const previousMutedState = vid.muted;
+          // Seek before requesting playback so the Export click's transient
+          // user activation starts the source at frame zero.
+          try { vid.currentTime = 0; } catch (_) {}
           vid.muted = true;
           try {
             const activationPlayback = vid.play();
@@ -3839,13 +3841,14 @@
               await activationPlayback;
             }
           } catch (playbackError) {
-            vid.muted = previousMutedState;
+            vid.muted = state.muted;
             showToast('Browser blocked video playback. Press Play once, then retry export.');
             return;
           }
-          vid.pause();
-          vid.currentTime = 0;
-          vid.muted = previousMutedState;
+          // Keep it playing (muted) through the remaining async setup. A second
+          // play() after AudioContext/mask awaits can be rejected by Chrome once
+          // transient user activation has expired. The normal audio route below
+          // enables the Web Audio monitor while the recorder captures its stream.
         }
         const progressWrap = document.getElementById('exportProgressWrap');
         const bar = document.getElementById('exportBar');
