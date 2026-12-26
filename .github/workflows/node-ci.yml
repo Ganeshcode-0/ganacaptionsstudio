@@ -77,6 +77,7 @@ jobs:
       - name: Run Phase 5 real WebCodecs MP4 export and preview parity QA
         env:
           CHROME_PATH: /usr/bin/google-chrome
+          GANA_RUN_WEB_CODECS_MP4: '1'
         run: node --test tests/frontend/phase5-webcodecs-mp4-qa.test.js
 
       - name: Upload Phase 5 WebCodecs MP4 and preview parity evidence
