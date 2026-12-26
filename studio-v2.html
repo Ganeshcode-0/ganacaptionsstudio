@@ -3826,6 +3826,26 @@
           return;
         }
         stopPlayback();
+        const progressWrap = document.getElementById('exportProgressWrap');
+        const bar = document.getElementById('exportBar');
+        const pct = document.getElementById('exportPct');
+        // The export dialog is a full-screen overlay. Keeping it open fully
+        // occludes stageVideo, which can suppress presented-frame callbacks in
+        // Chromium and leave a live MediaRecorder waiting forever for canvas
+        // frames. Move progress/cancel controls into a small floating panel,
+        // then uncover the video before playback and frame capture begin.
+        if (progressWrap) {
+          if (progressWrap.parentElement?.id === 'modalExport') {
+            document.body.appendChild(progressWrap);
+          }
+          progressWrap.classList.add(
+            'fixed', 'top-4', 'right-4', 'z-[9100]', 'w-72',
+            'rounded-xl', 'border', 'border-white/15', 'bg-[#141824]/95',
+            'backdrop-blur', 'p-3', 'shadow-2xl'
+          );
+          progressWrap.classList.remove('hidden');
+        }
+        document.getElementById('modalExport')?.classList.add('hidden');
         // Prime the media element directly from the Export button's user gesture.
         // Later audio/canvas setup awaits can consume transient activation; without
         // this preflight, Chrome may leave the source video paused and MediaRecorder
@@ -3842,6 +3862,8 @@
             }
           } catch (playbackError) {
             vid.muted = state.muted;
+            progressWrap?.classList.add('hidden');
+            document.getElementById('modalExport')?.classList.remove('hidden');
             showToast('Browser blocked video playback. Press Play once, then retry export.');
             return;
           }
@@ -3850,11 +3872,6 @@
           // transient user activation has expired. The normal audio route below
           // enables the Web Audio monitor while the recorder captures its stream.
         }
-        const progressWrap = document.getElementById('exportProgressWrap');
-        const bar = document.getElementById('exportBar');
-        const pct = document.getElementById('exportPct');
-        progressWrap.classList.remove('hidden');
-
         const [baseW, baseH] = getExportDims();
         const qVal = document.getElementById('exportQualitySelect')?.value || document.getElementById('qualitySelect')?.value || '1080p';
         const qualityPreset = EXPORT_QUALITY[qVal] || EXPORT_QUALITY['1080p'];
@@ -4091,30 +4108,12 @@
         }
         proj.captions.forEach(cue => window.GanaRenderSpec?.syncCueTiming?.(cue));
         if (vid.src) {
-          // Playback was started at time zero during the Export click, before
-          // asynchronous canvas/audio setup could consume the user's activation.
-          // Do not seek an already-playing media element here: restarting the
-          // decoder after createMediaElementSource()/AudioContext setup can leave
-          // Chromium stuck on its first frame, so requestVideoFrameCallback never
-          // advances and the recorder receives no canvas frames.
+          vid.currentTime = 0;
           vid.muted = false;
           if (vid._ganaStudioExportAudio) {
             vid._ganaStudioExportAudio.monitorGain.gain.setValueAtTime(
               state.muted ? 0 : 1, vid._ganaStudioExportAudio.audioContext.currentTime
             );
-          }
-          if (vid.paused) {
-            try {
-              await vid.play();
-            } catch (playbackError) {
-              activeExportRecorder = null;
-              if (exportStartButton) exportStartButton.disabled = false;
-              if (cancelButton) cancelButton.classList.add('hidden');
-              try { exportAudioTrack?.stop?.(); } catch (_) {}
-              progressWrap.classList.add('hidden');
-              showToast('Video playback stopped during export setup. Press Play and retry export.');
-              return;
-            }
           }
           if (!await startExportRecorder()) {
             activeExportRecorder = null;
@@ -4125,6 +4124,7 @@
             showToast('WebCodecs could not start and MediaRecorder is unavailable in this browser.');
             return;
           }
+          await vid.play().catch(() => {});
         } else if (!await startExportRecorder()) {
           activeExportRecorder = null;
           if (exportStartButton) exportStartButton.disabled = false;
