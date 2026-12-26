@@ -154,9 +154,15 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
   try {
     await cdp.send('Runtime.enable');
     await cdp.send('Page.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1440,
+      height: 1000,
+      deviceScaleFactor: 1,
+      mobile: false
+    });
     await cdp.send('Network.enable');
     await cdp.send('Network.setBlockedURLs', {
-      urls: ['*cdn.tailwindcss.com*', '*cdn.jsdelivr.net*', '*unpkg.com*', '*accounts.google.com*', '*esm.sh*']
+      urls: ['*cdn.jsdelivr.net*', '*unpkg.com*', '*accounts.google.com*', '*esm.sh*']
     });
 
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -230,11 +236,46 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
       await new Promise(r => setTimeout(r, 150));
     }
     assert.equal(ready, true, 'Studio V2 did not load stage_parity_proj');
-    await cdp.send('Runtime.evaluate', {
-      expression: `Promise.race([document.fonts.ready.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 5000))])`,
+    const fontLoadResult = await cdp.send('Runtime.evaluate', {
+      expression: `(async () => {
+        const requests = new Map();
+        const add = (family, weight) => {
+          const name = String(family || '').replace(/^['"]|['"]$/g, '').trim();
+          if (!name) return;
+          const numericWeight = Number(weight) || 400;
+          requests.set(name + '|' + numericWeight, { family: name, weight: numericWeight });
+        };
+        const templates = window.GanaFiveTemplates?.getAll?.() || [];
+        templates.forEach(template => {
+          const config = template.canonical || {};
+          ['tier1', 'tier2', 'tier3'].forEach(key => {
+            const tier = config[key] || {};
+            add(tier.font, tier.weight);
+          });
+        });
+        ['Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Malayalam']
+          .forEach(family => [400, 500, 700, 800].forEach(weight => add(family, weight)));
+        const results = await Promise.all([...requests.values()].map(async request => {
+          const timeout = new Promise(resolve => setTimeout(() => resolve({ loaded: false, timeout: true, faceCount: 0 }), 12000));
+          const load = document.fonts.load(request.weight + ' 24px "' + request.family + '"')
+            .then(faces => ({
+              loaded: faces.length > 0 && faces.every(face => face.status === 'loaded'),
+              timeout: false,
+              faceCount: faces.length,
+              statuses: faces.map(face => face.status)
+            }))
+            .catch(error => ({ loaded: false, timeout: false, error: String(error), faceCount: 0 }));
+          return { ...request, ...await Promise.race([load, timeout]) };
+        }));
+        window.__ganaFontDiagnostics = results;
+        return results;
+      })()`,
       awaitPromise: true,
       returnByValue: true
     });
+    const fontDiagnostics = fontLoadResult?.result?.value || [];
+    const failedFonts = fontDiagnostics.filter(font => !font.loaded);
+    assert.equal(failedFonts.length, 0, 'Required template/script fonts failed to load: ' + JSON.stringify(failedFonts));
 
     const result = await cdp.send('Runtime.evaluate', {
       returnByValue: true,
@@ -393,11 +434,7 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
         const c1 = raw[0].captions[0];
         const c2 = raw[0].captions[1];
 
-        const fontDiagnostics = ['Allura', 'Inter Tight', 'Bowlby One SC', 'Cookie', 'Alex Brush', 'DM Serif Display'].map(family => ({
-          family,
-          faces: [...document.fonts].filter(face => face.family.replace(/["']/g, '') === family).map(face => face.status),
-          checkRegular: document.fonts.check('400 24px "' + family + '"')
-        }));
+        const fontDiagnostics = window.__ganaFontDiagnostics || [];
 
         return {
           nonBlankChecks,
