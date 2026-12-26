@@ -2798,15 +2798,29 @@
           const preview = window.GanaFiveTemplates.renderCardHtml(card);
           return `
             <button type="button" data-apply-tpl="${escapeHtml(card.id)}" class="flex min-w-0 flex-col items-center gap-1 group text-left" title="${escapeHtml(card.description)}">
-              <div class="w-full aspect-[3/4] rounded-xl bg-[#07080B] border-2 ${active ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30'} relative flex items-center justify-center p-2 overflow-hidden transition">
-                ${active ? '<span class="absolute top-1 left-1 w-4 h-4 rounded-full bg-[#FF9F1C] text-[#07090F] text-[10px] font-black flex items-center justify-center">✓</span>' : ''}
-                ${preview}
+              <div class="w-full aspect-[4/3] rounded-xl bg-[#07080B] border-2 ${active ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30'} relative flex items-center justify-center overflow-hidden transition">
+                ${active ? '<span class="absolute top-1 left-1 z-10 w-4 h-4 rounded-full bg-[#FF9F1C] text-[#07090F] text-[10px] font-black flex items-center justify-center">✓</span>' : ''}
+                <canvas data-tpl-canvas="${escapeHtml(card.id)}" width="320" height="240" class="w-full h-full object-cover"></canvas>
+                <div data-tpl-fallback="${escapeHtml(card.id)}" class="hidden absolute inset-0 flex items-center justify-center p-2">${preview}</div>
               </div>
               <span class="text-[10px] text-slate-200 font-semibold truncate w-full text-center">${escapeHtml(card.name)}</span>
-              <span class="text-[9px] text-slate-500 text-center leading-tight">${escapeHtml(card.description)}</span>
+              <span class="text-[9px] text-slate-500 text-center leading-tight line-clamp-2">${escapeHtml(card.description)}</span>
             </button>
           `;
         }).join('');
+
+        const paintAllTemplateCanvases = () => {
+          grid.querySelectorAll('canvas[data-tpl-canvas]').forEach(cnv => {
+            const tplId = cnv.getAttribute('data-tpl-canvas');
+            const ok = window.GanaFiveTemplates?.renderPreviewToCanvas?.(cnv, tplId, 320, 240);
+            if (!ok) {
+              cnv.classList.add('hidden');
+              grid.querySelector(`[data-tpl-fallback="${tplId}"]`)?.classList.remove('hidden');
+            }
+          });
+        };
+        paintAllTemplateCanvases();
+        if (document.fonts?.ready) document.fonts.ready.then(paintAllTemplateCanvases).catch(() => {});
 
         grid.querySelectorAll('[data-apply-tpl]').forEach(button => {
           button.addEventListener('click', () => {
@@ -3525,6 +3539,12 @@
       }
 
       function renderCaptionCueToCanvas(ctx, c, t, w, h) {
+        const canonicalId = c?.tplId || c?.templateId;
+        const canonicalTpl = canonicalId && window.GanaFiveTemplates?.getById?.(canonicalId)?.canonical;
+        if (canonicalTpl && window.GanaCanonicalTemplateEngine?.renderCaptionFrame && c?.text) {
+          const rendered = window.GanaCanonicalTemplateEngine.renderCaptionFrame(ctx, w, h, t, c, canonicalTpl);
+          if (rendered && rendered.rendered !== false) return;
+        }
         const refScale = h / 390;
         const fontPx = Math.round((c.fontSize || 32) * refScale);
         const anim = computeCueAnimState(c, t);

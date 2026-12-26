@@ -223,6 +223,45 @@
       '</div>';
   }
 
+  function renderPreviewToCanvas(canvas, template, width = 480, height = 300) {
+    if (!canvas || typeof canvas.getContext !== 'function') return false;
+    const item = getById(template?.id || template);
+    const tpl = item?.canonical;
+    if (!tpl || typeof engine.renderCaptionFrame !== 'function') return false;
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+    const grad = ctx.createLinearGradient(0, 0, width, height);
+    grad.addColorStop(0, '#070910');
+    grad.addColorStop(1, '#121626');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+    const text = String(tpl.sampleText || item.name);
+    const tokens = text.replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
+    const stepMs = Math.max(250, Math.round(2400 / Math.max(1, tokens.length)));
+    const words = tokens.map((word, idx) => ({
+      id: 'pv_w_' + idx,
+      text: word,
+      displayText: word,
+      startMs: idx * stepMs,
+      endMs: (idx + 1) * stepMs,
+      start: (idx * stepMs) / 1000,
+      end: ((idx + 1) * stepMs) / 1000
+    }));
+    const thumbCap = {
+      id: 'preview_' + item.id,
+      text,
+      start: 0,
+      end: 3.5,
+      startMs: 0,
+      endMs: 3500,
+      words
+    };
+    engine.renderCaptionFrame(ctx, width, height, 1.4, thumbCap, tpl);
+    return true;
+  }
+
   const api = Object.freeze({
     version: 3,
     templates: TEMPLATES,
@@ -235,7 +274,8 @@
     applyToCaption,
     migrateCaption,
     migrateProject,
-    renderCardHtml
+    renderCardHtml,
+    renderPreviewToCanvas
   });
 
   root.GanaFiveTemplates = api;

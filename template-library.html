@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>Gana Captions Studio — Five Premium Caption Templates</title>
+  <title>Gana Captions Studio — Sixteen Exact Caption Templates</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Caveat:wght@600;700&family=Cinzel:wght@700;900&family=DM+Sans:wght@500;700&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter:wght@600;700;800;900&family=Montserrat:wght@700;800;900&family=Noto+Sans+Telugu:wght@400;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,700&family=Poppins:wght@700;800;900&display=swap" rel="stylesheet" />
   <style>
     :root{color-scheme:dark;--bg:#070910;--panel:#101522;--line:rgba(255,255,255,.1);--text:#f6f7fb;--muted:#a0a8ba;--accent:#a78bfa}
     *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#211342 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.5 Inter,system-ui,sans-serif}
@@ -45,11 +48,14 @@
       }
       grid.innerHTML = templates.map(item => `
         <article class="card">
-          <div class="preview">${library.renderCardHtml(item)}</div>
+          <div class="preview" style="padding:0"><canvas data-tpl-canvas="${item.id}" width="480" height="300" style="width:100%;height:100%;object-fit:cover;display:block"></canvas></div>
           <div class="name">${item.name}</div>
           <p class="description">${item.description}</p>
         </article>
       `).join('');
+      const paint = () => grid.querySelectorAll('canvas[data-tpl-canvas]').forEach(cnv => library.renderPreviewToCanvas?.(cnv, cnv.getAttribute('data-tpl-canvas'), 480, 300));
+      paint();
+      if (document.fonts?.ready) document.fonts.ready.then(paint).catch(() => {});
     })();
   </script>
   <noscript>JavaScript is required to load the approved template catalogue. Open <a href="studio-v2.html">Studio V2</a>.</noscript>
