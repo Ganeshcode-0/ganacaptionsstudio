@@ -300,6 +300,16 @@ test('Phase 5 Real WebCodecs video-only MP4 Export and Preview/Decoded-Frame Par
       source: `
         window.__ganaCapturedBlobs = [];
         window.__ganaMediaRecorderConstructed = 0;
+        // Keep this Phase 5 fixture video-only because hosted Chrome lacks AAC WebCodecs.
+        const NativeAudioContext = window.AudioContext || window.webkitAudioContext;
+        if (NativeAudioContext?.prototype?.createMediaStreamDestination) {
+          const nativeCreateDestination = NativeAudioContext.prototype.createMediaStreamDestination;
+          NativeAudioContext.prototype.createMediaStreamDestination = function(...args) {
+            const destination = nativeCreateDestination.apply(this, args);
+            destination.stream.getAudioTracks = () => [];
+            return destination;
+          };
+        }
         const NativeMediaRecorder = window.MediaRecorder;
         if (NativeMediaRecorder) {
           window.MediaRecorder = class GanaMediaRecorderSpy extends NativeMediaRecorder {
