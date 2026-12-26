@@ -417,7 +417,7 @@ test('Phase 5 Real WebCodecs MP4 Export, Decoded Frames, and Preview/Export Pari
     const expDuration = Number(expProbe.format.duration || 0);
     assert.ok(String(exportedDataUrl.type || '').includes('mp4'), 'The WebCodecs export should produce MP4.');
 
-    // Verify frames after the browser has encoded the real export Blob. The source is
+    // Verify frames after WebCodecs has encoded the real MP4 Blob. The source is
     // deliberately near-black, so bright pixels in the active samples must come from
     // burned-in caption glyphs, not from the source footage or the editor UI.
     const artifactDir = path.join(root, 'test-results', 'phase5-export');
@@ -479,7 +479,7 @@ test('Phase 5 Real WebCodecs MP4 Export, Decoded Frames, and Preview/Export Pari
       mediaRecorderConstructed: exportState.mediaRecorderConstructed,
       previewExportParity: parityMetrics,
       brightnessThreshold: 180,
-      comparisonNote: 'Counts bright grayscale pixels in decoded frames from the actual browser-exported WebM. The source video is near-black; active SRT cues should add bright caption glyphs.'
+      comparisonNote: 'WebCodecs-generated MP4 decoded with FFmpeg. Preview composites and decoded MP4 frames are compared at matching timestamps after downscaling to 540x960; IoU measures active-pixel overlap and MAE measures RGB error over active caption pixels.'
     }, null, 2));
 
     console.log('PHASE5_AV_METRICS:', JSON.stringify({
@@ -508,7 +508,7 @@ test('Phase 5 Real WebCodecs MP4 Export, Decoded Frames, and Preview/Export Pari
     assert.ok(expV.width > 0 && expV.height > 0, 'Exported video dimensions are invalid.');
     assert.ok(Math.abs((expV.width / expV.height) - (540 / 960)) < 0.02, `Exported aspect ratio changed: ${expV.width}x${expV.height}`);
     assert.ok(avStartOffset <= 0.25, `A/V start offset too large: ${avStartOffset}s`);
-    assert.ok(expOnsets.length >= 2, `Expected audio pulses in exported WebM, got ${JSON.stringify(expOnsets)}`);
+    assert.ok(expOnsets.length >= 2, `Expected audio pulses in exported MP4, got ${JSON.stringify(expOnsets)}`);
   } finally {
     await chrome.dispose();
     await new Promise(r => server.close(r));
