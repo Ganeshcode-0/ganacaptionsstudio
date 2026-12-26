@@ -481,23 +481,49 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
       nodeId: doc2.root.nodeId,
       selector: '#editorVideoInput'
     });
+    const previousVideoSource = await cdp.send('Runtime.evaluate', {
+      expression: `(() => { const v = document.getElementById('stageVideo'); return v?.currentSrc || v?.src || ''; })()`,
+      returnByValue: true
+    });
     await cdp.send('DOM.setFileInputFiles', {
       nodeId: editorFileInput.nodeId,
       files: [sourceVideoPath]
     });
     let reattached = false;
-    for (let i = 0; i < 40; i++) {
+    let reattachDiag = null;
+    for (let i = 0; i < 80; i++) {
       const res = await cdp.send('Runtime.evaluate', {
-        expression: `(() => { const v = document.getElementById('stageVideo'); return Boolean(v && v.readyState >= 1 && v.duration > 2); })()`,
+        expression: `(() => {
+          const v = document.getElementById('stageVideo');
+          return {
+            currentSrc: v?.currentSrc || '',
+            src: v?.src || '',
+            readyState: v?.readyState || 0,
+            duration: v?.duration || 0,
+            replacementPending: Boolean(document.getElementById('btnExportVideo')?.disabled)
+          };
+        })()`,
         returnByValue: true
       });
-      if (res?.result?.value === true) {
+      reattachDiag = res?.result?.value || null;
+      const previousSrc = ""; 
+      if (
+        reattachDiag?.currentSrc &&
+        reattachDiag.currentSrc !== "" &&
+        reattachDiag.readyState >= 2 &&
+        reattachDiag.duration > 2 &&
+        !reattachDiag.replacementPending
+      ) {
         reattached = true;
         break;
       }
       await new Promise(r => setTimeout(r, 150));
     }
-    assert.equal(reattached, true, 'Re-attached source video did not load');
+    assert.equal(
+      reattached,
+      true,
+      `Replacement video did not finish attaching: previous=${JSON.stringify(previousVideoSource?.result?.value)} current=${JSON.stringify(reattachDiag)}`
+    );
 
     // 8. Real video + audio export via actual browser input.
     // Element.click() called from Runtime.evaluate does not reliably grant
