@@ -499,14 +499,40 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
     }
     assert.equal(reattached, true, 'Re-attached source video did not load');
 
-    // 8. Real video + audio export via UI button
-    await cdp.send('Runtime.evaluate', {
-      expression: `(() => {
-        window.__ganaCapturedBlobs = [];
-        document.getElementById('btnOpenExport').click();
-        document.getElementById('btnExportVideo').click();
-      })()`
-    });
+    // 8. Real video + audio export via actual browser input.
+    // Element.click() called from Runtime.evaluate does not reliably grant
+    // transient user activation in headless Chrome. AudioContext.resume() and
+    // HTMLMediaElement.play() are therefore rejected on some CI runners.
+    window.__ganaCapturedBlobs = [];
+    const getElementCenter = async (selector) => {
+      const result = await cdp.send('Runtime.evaluate', {
+        returnByValue: true,
+        expression: `(() => {
+          const element = document.querySelector(${JSON.stringify(selector)});
+          if (!element) return null;
+          const rect = element.getBoundingClientRect();
+          return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, disabled: Boolean(element.disabled) };
+        })()`
+      });
+      const center = result?.result?.value;
+      assert.ok(center && Number.isFinite(center.x) && Number.isFinite(center.y), `Could not locate ${selector} for real input`);
+      assert.equal(center.disabled, false, `${selector} should be enabled before clicking`);
+      return center;
+    };
+    const clickWithUserGesture = async (center) => {
+      await cdp.send('Input.dispatchMouseEvent', {
+        type: 'mouseMoved', x: center.x, y: center.y, button: 'none'
+      });
+      await cdp.send('Input.dispatchMouseEvent', {
+        type: 'mousePressed', x: center.x, y: center.y, button: 'left', clickCount: 1
+      });
+      await cdp.send('Input.dispatchMouseEvent', {
+        type: 'mouseReleased', x: center.x, y: center.y, button: 'left', clickCount: 1
+      });
+    };
+    await clickWithUserGesture(await getElementCenter('#btnOpenExport'));
+    await new Promise(resolve => setTimeout(resolve, 150));
+    await clickWithUserGesture(await getElementCenter('#btnExportVideo'));
 
     let exportedDataUrl = null;
     for (let i = 0; i < 120; i++) {
