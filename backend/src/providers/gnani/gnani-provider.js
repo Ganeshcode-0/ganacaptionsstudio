@@ -42,7 +42,7 @@ function buildBatchMultipart(config, chunks) {
 
 function splitWavForBatch(audioBuffer, maxFileBytes = GNANI_BATCH_MAX_FILE_BYTES) {
   if (audioBuffer.length <= maxFileBytes) {
-    return [{ filename: 'audio-000.wav', buffer: audioBuffer }];
+    return [{ filename: 'audio-000.wav', buffer: audioBuffer, offsetSec: 0 }];
   }
   const isSimplePcmWav = Buffer.isBuffer(audioBuffer) &&
     audioBuffer.length > 44 &&
@@ -74,7 +74,8 @@ function splitWavForBatch(audioBuffer, maxFileBytes = GNANI_BATCH_MAX_FILE_BYTES
     header.writeUInt32LE(data.length, 40);
     chunks.push({
       filename: 'audio-' + String(chunks.length).padStart(3, '0') + '.wav',
-      buffer: Buffer.concat([header, data])
+      buffer: Buffer.concat([header, data]),
+      offsetSec: Number((start / byteRate).toFixed(3))
     });
     if (end >= pcm.length) break;
     if (chunks.length >= GNANI_BATCH_MAX_FILES) {
@@ -193,7 +194,7 @@ class GnaniProvider extends BaseTranscriptionProvider {
     const chunks = splitWavForBatch(audioBuffer);
     const config = {
       model: options.model || this.model,
-      language_code: options.languageCode === 'indic-auto' ? 'auto' : (options.languageCode || 'auto'),
+      language_code: options.languageCode || 'indic-auto',
       format: options.format || 'verbatim',
       mode: 'transcribe',
       with_diarization: false
@@ -268,7 +269,7 @@ class GnaniProvider extends BaseTranscriptionProvider {
     }
 
     const { data: filesPage } = await this.requestJsonWithRetry(
-      this.baseUrl + '/stt/v3/batch/jobs/' + encodeURIComponent(jobId) + '/files?status=COMPLETED&limit=100',
+      this.baseUrl + '/stt/v3/batch/jobs/' + encodeURIComponent(jobId) + '/files',
       { method: 'GET', headers: { 'X-API-Key-ID': this.apiKey } },
       options
     );
@@ -278,11 +279,28 @@ class GnaniProvider extends BaseTranscriptionProvider {
         code: 'PROVIDER_EMPTY_RESPONSE', statusCode: 502, provider: 'gnani'
       });
     }
+    const completedRecords = fileRecords.filter(record =>
+      !record.status || String(record.status).toUpperCase() === 'COMPLETED'
+    );
+    if (completedRecords.length !== chunks.length) {
+      const failed = fileRecords.filter(record => String(record.status || '').toUpperCase() !== 'COMPLETED');
+      const firstFailure = failed[0]?.error_message || 'one or more source chunks did not complete';
+      throw new ProviderError(
+        'Gnani Batch transcribed ' + completedRecords.length + ' of ' + chunks.length +
+        ' audio chunks. No partial transcript was applied. ' + firstFailure,
+        { code: 'PROVIDER_JOB_FAILED', statusCode: 502, provider: 'gnani' }
+      );
+    }
 
-    fileRecords.sort((a, b) => String(a.original_path || '').localeCompare(String(b.original_path || '')));
+    completedRecords.sort((a, b) => String(a.original_path || '').localeCompare(String(b.original_path || '')));
     const transcriptParts = [];
-    for (const record of fileRecords) {
-      if (!record.transcript_url) continue;
+    const batchSegments = [];
+    for (const record of completedRecords) {
+      if (!record.transcript_url) {
+        throw new ProviderError('Gnani Batch completed a file without a transcript URL.', {
+          code: 'PROVIDER_MALFORMED_RESPONSE', statusCode: 502, provider: 'gnani'
+        });
+      }
       let resultUrl;
       try { resultUrl = new URL(record.transcript_url); } catch (_) {
         throw new ProviderError('Gnani returned an invalid transcript URL.', {
@@ -295,12 +313,45 @@ class GnaniProvider extends BaseTranscriptionProvider {
         });
       }
       const { data: transcriptDoc } = await this.requestJsonWithRetry(resultUrl.toString(), { method: 'GET' }, options);
-      transcriptParts.push(
-        transcriptDoc && (transcriptDoc.full_transcript || transcriptDoc.transcript || transcriptDoc.text) || ''
-      );
+      const fullText = transcriptDoc &&
+        (transcriptDoc.full_transcript || transcriptDoc.transcript || transcriptDoc.text) || '';
+      if (fullText) transcriptParts.push(fullText);
+
+      const recordPath = String(record.original_path || record.file_name || record.filename || '');
+      const chunk = chunks.find(item => recordPath.endsWith(item.filename)) || chunks[completedRecords.indexOf(record)];
+      const offsetSec = Number(chunk?.offsetSec) || 0;
+      const rawSegments = Array.isArray(transcriptDoc?.segments) ? transcriptDoc.segments : [];
+      for (const raw of rawSegments) {
+        const text = String(raw.text || '').trim();
+        const localStart = Number(raw.start_time ?? raw.start);
+        const localEnd = Number(raw.end_time ?? raw.end);
+        if (!text || !Number.isFinite(localStart) || !Number.isFinite(localEnd) || localEnd <= localStart) continue;
+        const start = Number((localStart + offsetSec).toFixed(3));
+        const end = Number((localEnd + offsetSec).toFixed(3));
+        const normalized = text.toLocaleLowerCase().replace(/[^\\p{L}\\p{M}\\p{N}]/gu, '');
+        const duplicate = batchSegments.some(existing =>
+          existing.normalized === normalized && Math.abs(existing.start - start) <= 1.5
+        );
+        if (duplicate) continue;
+        batchSegments.push({
+          start,
+          end,
+          text,
+          speakerId: raw.speaker_id || undefined,
+          normalized
+        });
+      }
     }
-    const transcript = mergeOverlappingTranscripts(transcriptParts);
-    return this.normalizeTranscript({ transcript, detected_language_code: options.languageCode }, options, true);
+
+    batchSegments.sort((a, b) => a.start - b.start);
+    const transcript = batchSegments.length
+      ? batchSegments.map(segment => segment.text).join(' ')
+      : mergeOverlappingTranscripts(transcriptParts);
+    return this.normalizeTranscript({
+      transcript,
+      segments: batchSegments.map(({ normalized, ...segment }) => segment),
+      detected_language_code: options.languageCode
+    }, options, true);
   }
 
   normalizeTranscript(data, options = {}, isBatch = false) {
@@ -318,7 +369,6 @@ class GnaniProvider extends BaseTranscriptionProvider {
     }
 
     const durationSec = Math.max(0.5, Number(options.durationSec) || 1);
-    const words = buildEstimatedWords(transcript, 0, durationSec);
     const language = data.detected_language_code || data.language_code || options.languageCode || 'auto';
     const isTelugu = String(language).toLowerCase().startsWith('te') || this.normalizeLanguage(options.language || '') === 'te';
     const isEnglish = String(language).toLowerCase().startsWith('en') || this.normalizeLanguage(options.language || '') === 'en';
@@ -326,6 +376,35 @@ class GnaniProvider extends BaseTranscriptionProvider {
     const romanized = isRomanized
       ? transcript
       : (transliterationEngine && transliterationEngine.toRomanized ? transliterationEngine.toRomanized(transcript) : '');
+    const sourceSegments = Array.isArray(data.segments) ? data.segments : [];
+    const normalizedSegments = sourceSegments.map(raw => {
+      const text = String(raw.text || '').trim();
+      const start = Number(raw.start);
+      const end = Number(raw.end);
+      if (!text || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+      return {
+        start,
+        end,
+        text,
+        textTelugu: isTelugu ? text : '',
+        textTenglish: transliterationEngine?.toRomanized?.(text) || '',
+        textEnglish: isEnglish ? text : '',
+        speakerId: raw.speakerId || undefined,
+        timing_source: 'estimated',
+        words: buildEstimatedWords(text, start, end)
+      };
+    }).filter(Boolean);
+    const fallbackWords = buildEstimatedWords(transcript, 0, durationSec);
+    const segments = normalizedSegments.length ? normalizedSegments : [{
+      start: 0,
+      end: durationSec,
+      text: transcript,
+      textTelugu: isTelugu ? transcript : '',
+      textTenglish: romanized,
+      textEnglish: isEnglish ? transcript : '',
+      timing_source: 'estimated',
+      words: fallbackWords
+    }];
 
     return {
       provider: 'gnani',
@@ -335,17 +414,8 @@ class GnaniProvider extends BaseTranscriptionProvider {
       mode: options.format || 'verbatim',
       batch: Boolean(isBatch),
       timing_source: 'estimated',
-      timing_note: 'Gnani Prisma v3.0 does not return word-level timestamps; Gana estimated the word boundaries.',
-      segments: [{
-        start: 0,
-        end: durationSec,
-        text: transcript,
-        textTelugu: isTelugu ? transcript : '',
-        textTenglish: romanized,
-        textEnglish: isEnglish ? transcript : '',
-        timing_source: 'estimated',
-        words
-      }]
+      timing_note: 'Gnani provides segment boundaries for Batch results; Gana estimates individual word timings. REST word timings are estimated across the returned clip.',
+      segments
     };
   }
 }
