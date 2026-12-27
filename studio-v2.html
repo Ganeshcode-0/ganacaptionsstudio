@@ -3019,7 +3019,7 @@
             if (scope === 'all') {
               if (!project) return;
               pushUndo();
-              applyTemplateToProject(project, card);
+              applyTemplateAcrossProject(card);
               saveStorage();
               renderStageCaptions(false);
               renderCueList();

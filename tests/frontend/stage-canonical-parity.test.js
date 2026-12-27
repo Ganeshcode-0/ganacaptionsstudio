@@ -444,8 +444,18 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
         colorIn.value = '#123456';
         colorIn.dispatchEvent(new Event('input', { bubbles: true }));
 
-        // Test Range application: apply flame_dot_creator only to [0, 1500)
+        // Test the Entire video scope through the actual template-card click handler.
         const scopeSel = document.getElementById('tplScopeSelect');
+        scopeSel.value = 'all';
+        scopeSel.dispatchEvent(new Event('change', { bubbles: true }));
+        document.querySelector('[data-apply-tpl="clean_word_drop"]').click();
+        const afterAllScope = JSON.parse(localStorage.getItem('${STORAGE_KEY}') || '[]');
+        const allScopeIds = (afterAllScope[0]?.captions || []).map(caption => caption.tplId);
+        if (allScopeIds.length !== 2 || allScopeIds.some(id => id !== 'clean_word_drop')) {
+          throw new Error('Entire video template scope failed: ' + JSON.stringify(allScopeIds));
+        }
+
+        // Test Range application: apply flame_dot_creator only to [0, 1500)
         scopeSel.value = 'range';
         scopeSel.dispatchEvent(new Event('change', { bubbles: true }));
         document.getElementById('tplRangeStartMs').value = '0';
@@ -466,6 +476,7 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
           replayDomOverlayNodes,
           screenshotSamples,
           fontDiagnostics,
+          allScopeIds,
           c1Tpl: c1.tplId,
           c2Tpl: c2.tplId,
           c1WordTimes: c1.words.map(w => [w.startMs, w.endMs]),
@@ -482,6 +493,7 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
     assert.equal(val.replayDomAnimationCalls, 0);
     assert.equal(val.replayDomOverlayNodes, 0);
     assert.equal(val.screenshotSamples.length, 192);
+    assert.deepEqual(val.allScopeIds, ['clean_word_drop', 'clean_word_drop']);
     const screenshotManifest = [];
     for (const sample of val.screenshotSamples) {
       const previewMatch = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(sample.previewDataUrl || '');
