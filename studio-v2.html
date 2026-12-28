@@ -16,6 +16,7 @@
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
   <script src="js/render-spec.js"></script>
+  <script src="js/canonical-template-engine.js"></script>
   <script src="js/caption-accuracy.js"></script>
   <script src="js/masking.js"></script>
   <script src="js/webcodecs-export.js"></script>
@@ -716,6 +717,25 @@
               <button type="button" data-stab="shadow" class="stab-btn px-2.5 py-1 rounded-lg">Shadow</button>
               <button type="button" data-stab="glow" class="stab-btn px-2.5 py-1 rounded-lg">Glow</button>
               <button type="button" data-stab="bg" class="stab-btn px-2.5 py-1 rounded-lg">Background</button>
+              <button type="button" data-stab="templates" class="stab-btn px-2.5 py-1 rounded-lg">Templates</button>
+            </div>
+
+            <div id="stabTemplates" class="hidden space-y-3">
+              <div class="rounded-xl border border-white/10 bg-[#0B0E16] p-2.5 space-y-2">
+                <div class="text-xs font-bold text-white">Template library</div>
+                <div class="text-[10px] leading-relaxed text-slate-400">Choose a design to render through the same caption canvas used by preview and video export. Your caption text and measured word timestamps are kept.</div>
+                <input id="templateSearchInput" type="search" placeholder="Search templates…" class="w-full rounded-lg bg-[#141824] border border-white/10 px-2.5 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-[#FF9F1C]" />
+                <div class="flex items-center gap-2">
+                  <select id="templateApplyScope" class="min-w-0 flex-1 rounded-lg bg-[#141824] border border-white/10 px-2 py-2 text-xs text-white">
+                    <option value="selected">Selected caption</option>
+                    <option value="all">All captions in this project</option>
+                  </select>
+                  <button id="btnApplyGalleryTemplate" type="button" class="rounded-lg bg-[#FF9F1C] px-3 py-2 text-[11px] font-bold text-[#07090F]">Apply</button>
+                </div>
+                <button id="btnRemoveGalleryTemplate" type="button" class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-semibold text-slate-300 hover:bg-white/10">Remove template from selected scope</button>
+                <div id="templateGalleryStatus" class="text-[10px] text-slate-500" aria-live="polite">Select a design below.</div>
+              </div>
+              <div id="templateGalleryGrid" class="grid grid-cols-2 gap-2 max-h-[min(60vh,620px)] overflow-y-auto pr-0.5"></div>
             </div>
 
             <div id="stabText" class="space-y-3">
@@ -2686,13 +2706,182 @@
 
       function setStyleSubTab(sub) {
         state.activeStyleTab = sub;
-        ['text', 'font', 'stroke', 'shadow', 'glow', 'bg'].forEach(s => {
+        ['text', 'font', 'stroke', 'shadow', 'glow', 'bg', 'templates'].forEach(s => {
           document.getElementById('stab' + s.charAt(0).toUpperCase() + s.slice(1)).classList.toggle('hidden', s !== sub);
         });
         document.querySelectorAll('.stab-btn').forEach(btn => {
           const active = btn.getAttribute('data-stab') === sub;
           btn.className = 'stab-btn px-2.5 py-1 rounded-lg transition-colors ' + (active ? 'bg-[#FF9F1C] text-[#07090F]' : 'text-slate-400 hover:text-white');
+        });        if (sub === 'templates') {
+          renderTemplateGallery();
+          loadTemplatePreviews();
+        }
+      }
+
+      const templateFontLoadPromise = (() => {
+        let promise = null;
+        return () => {
+          if (promise) return promise;
+          const engine = window.GanaCanonicalTemplateEngine;
+          const fonts = [...new Set((engine?.STARTING_TEMPLATES || []).flatMap(t => [t.tier1?.font, t.tier2?.font, t.tier3?.font]).filter(Boolean))];
+          fonts.forEach(font => window.GanaFontLibrary?.loadFont?.(font));
+          promise = (async () => {
+            if (document.fonts?.load) {
+              await Promise.all(fonts.map(font => document.fonts.load(`400 24px "${font}"`).catch(() => [])));
+              await document.fonts.ready;
+            }
+          })();
+          return promise;
+        };
+      })();
+
+      const templateNormalizedCache = new Map();
+      function getNormalizedTemplateById(templateId) {
+        const engine = window.GanaCanonicalTemplateEngine;
+        const template = engine?.STARTING_TEMPLATES?.find(item => item.id === templateId);
+        if (!template) return null;
+        if (!templateNormalizedCache.has(templateId)) {
+          templateNormalizedCache.set(templateId, engine.normalizeTemplateConfig(template).config);
+        }
+        return templateNormalizedCache.get(templateId);
+      }
+
+      function renderTemplateGallery() {
+        const grid = document.getElementById('templateGalleryGrid');
+        const status = document.getElementById('templateGalleryStatus');
+        const engine = window.GanaCanonicalTemplateEngine;
+        if (!grid || !engine) {
+          if (status) status.textContent = 'Template renderer is unavailable. Reload the editor.';
+          return;
+        }
+        const query = String(document.getElementById('templateSearchInput')?.value || '').trim().toLowerCase();
+        const templates = engine.STARTING_TEMPLATES.filter(template =>
+          !query || [template.name, template.category, template.description, ...(template.tags || [])].join(' ').toLowerCase().includes(query)
+        );
+        grid.replaceChildren();
+        if (!templates.length) {
+          status.textContent = 'No matching designs.';
+          return;
+        }
+        status.textContent = 'Choose a card, then apply it to the selected caption or the whole project.';
+        templates.forEach(template => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#0B0E16] text-left transition hover:border-[#FF9F1C]/60 focus:outline-none focus:ring-2 focus:ring-[#FF9F1C]';
+          card.dataset.templateId = template.id;
+
+          const preview = document.createElement('canvas');
+          preview.width = 216;
+          preview.height = 384;
+          preview.className = 'block w-full aspect-[9/16] bg-[#111827]';
+          const ctx = preview.getContext('2d');
+          if (ctx) {
+            const gradient = ctx.createLinearGradient(0, 0, 216, 384);
+            gradient.addColorStop(0, '#20283B');
+            gradient.addColorStop(1, '#080B12');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 216, 384);
+            const cfg = getNormalizedTemplateById(template.id);
+            engine.renderCaptionFrame(ctx, 216, 384, 1.4, {
+              text: template.sampleText || template.name,
+              start: 0,
+              end: 8,
+              words: []
+            }, cfg, true);
+          }
+          const meta = document.createElement('div');
+          meta.className = 'space-y-0.5 p-2';
+          const name = document.createElement('div');
+          name.className = 'text-[10px] font-bold leading-tight text-white';
+          name.textContent = template.name;
+          const category = document.createElement('div');
+          category.className = 'text-[9px] text-slate-500';
+          category.textContent = template.category;
+          meta.append(name, category);
+          card.append(preview, meta);
+          card.setAttribute('aria-pressed', String(state.galleryTemplateId === template.id));
+          if (state.galleryTemplateId === template.id) card.classList.add('border-[#FF9F1C]', 'ring-1', 'ring-[#FF9F1C]/50');
+          card.addEventListener('click', () => {
+            state.galleryTemplateId = template.id;
+            renderTemplateGallery();
+          });
+          grid.appendChild(card);
         });
+      }
+
+      function loadTemplatePreviews() {
+        templateFontLoadPromise()
+          .then(() => {
+            if (state.activeStyleTab === 'templates') renderTemplateGallery();
+          })
+          .catch(error => console.warn('[Gana] Template font loading failed:', error));
+      }
+
+      function snapshotCaptionStyleForTemplate(cue) {
+        const keys = [
+          'fontFamily', 'fontSize', 'fontWeight', 'italic', 'uppercase', 'color', 'gradient', 'gradTo',
+          'strokeWidth', 'strokeColor', 'shadowOpacity', 'shadowBlur', 'shadowDist', 'shadowColor',
+          'glowIntensity', 'glowRange', 'glowColor', 'bgOpacity', 'bgColor', 'bgRadius',
+          'highlightStyle', 'highlightColor', 'activeWordBackground', 'activeWordTextColor',
+          'textAlign', 'x', 'y', 'behindPerson', 'animIn', 'animOut', 'animLoop', 'animDur'
+        ];
+        const output = {};
+        keys.forEach(key => {
+          if (Object.prototype.hasOwnProperty.call(cue, key)) output[key] = cue[key];
+        });
+        return output;
+      }
+
+      function cloneTemplateConfig(config) {
+        return JSON.parse(JSON.stringify(config));
+      }
+
+      function applyGalleryTemplate() {
+        const templateId = state.galleryTemplateId;
+        const source = templateId && window.GanaCanonicalTemplateEngine?.STARTING_TEMPLATES?.find(item => item.id === templateId);
+        if (!source) {
+          showToast('Choose a template first.');
+          return;
+        }
+        const project = getActiveProject();
+        if (!project) { showToast('Open a project first.'); return; }
+        const scope = document.getElementById('templateApplyScope')?.value || 'selected';
+        const targets = scope === 'all' ? (project.captions || []) : [getSelectedCaption()].filter(Boolean);
+        if (!targets.length) { showToast('Select a caption first.'); return; }
+
+        pushUndo();
+        const normalized = getNormalizedTemplateById(templateId);
+        targets.forEach(cue => {
+          if (!cue._preTemplateStyle) cue._preTemplateStyle = snapshotCaptionStyleForTemplate(cue);
+          cue.templateId = templateId;
+          cue.templateConfig = cloneTemplateConfig(normalized);
+          cue.x = normalized.position.x;
+          cue.y = normalized.position.y;
+          templateConfigCache.delete(cue.templateConfig);
+        });
+        saveStorage();
+        renderAll();
+        document.getElementById('templateGalleryStatus').textContent = `Applied ${source.name} to ${targets.length} caption${targets.length === 1 ? '' : 's'}.`;
+      }
+
+      function removeGalleryTemplate() {
+        const project = getActiveProject();
+        if (!project) { showToast('Open a project first.'); return; }
+        const scope = document.getElementById('templateApplyScope')?.value || 'selected';
+        const targets = scope === 'all' ? (project.captions || []) : [getSelectedCaption()].filter(Boolean);
+        const affected = targets.filter(cue => cue.templateConfig || cue.templateId);
+        if (!affected.length) { showToast('No template is applied in this scope.'); return; }
+        pushUndo();
+        affected.forEach(cue => {
+          const previous = cue._preTemplateStyle;
+          if (previous && typeof previous === 'object') Object.assign(cue, previous);
+          delete cue._preTemplateStyle;
+          delete cue.templateId;
+          delete cue.templateConfig;
+        });
+        saveStorage();
+        renderAll();
+        showToast('Template removed. Original caption styling restored.');
       }
 
       function renderSwatches(containerId, currentHex, onPick) {
@@ -3369,7 +3558,29 @@
         });
       }
 
+      const templateConfigCache = new WeakMap();
+      function getNormalizedTemplateConfigForCue(cue) {
+        const engine = window.GanaCanonicalTemplateEngine;
+        if (!engine || !cue || !cue.templateConfig || typeof cue.templateConfig !== 'object') return null;
+        let normalized = templateConfigCache.get(cue.templateConfig);
+        if (!normalized) {
+          normalized = engine.normalizeTemplateConfig(cue.templateConfig).config;
+          templateConfigCache.set(cue.templateConfig, normalized);
+        }
+        const position = { ...normalized.position };
+        if (cue.x !== null && cue.x !== undefined && cue.x !== '' && Number.isFinite(Number(cue.x))) position.x = Number(cue.x);
+        if (cue.y !== null && cue.y !== undefined && cue.y !== '' && Number.isFinite(Number(cue.y))) position.y = Number(cue.y);
+        return { ...normalized, position };
+      }
+
       function renderCaptionCueToCanvas(ctx, c, t, w, h) {
+        if (c && c.templateConfig && window.GanaCanonicalTemplateEngine) {
+          const templateConfig = getNormalizedTemplateConfigForCue(c);
+          if (templateConfig) {
+            window.GanaCanonicalTemplateEngine.renderCaptionFrame(ctx, w, h, t, c, templateConfig, true);
+            return;
+          }
+        }
         const refScale = h / 390;
         const fontPx = Math.round((c.fontSize || 32) * refScale);
         const anim = computeCueAnimState(c, t);
@@ -5060,6 +5271,11 @@
         renderStageCaptions(false);
         syncStyleControls();
       });
+
+      // Canonical template library controls.
+      document.getElementById('templateSearchInput')?.addEventListener('input', renderTemplateGallery);
+      document.getElementById('btnApplyGalleryTemplate')?.addEventListener('click', applyGalleryTemplate);
+      document.getElementById('btnRemoveGalleryTemplate')?.addEventListener('click', removeGalleryTemplate);
 
       // Style controls
       document.querySelectorAll('.stab-btn').forEach(b => b.addEventListener('click', () => setStyleSubTab(b.getAttribute('data-stab'))));
