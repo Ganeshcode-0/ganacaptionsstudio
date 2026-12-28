@@ -1261,7 +1261,8 @@ function normalizeTier(raw, def, label, warnings) {
     SUPPORTED_FPS,
     LIMITS,
     STARTING_TEMPLATES,
-    TEMPLATE_FAMILIES: STARTING_TEMPLATES, // alias for backward compatibility\n    TEMPLATE_MAP,
+    TEMPLATE_FAMILIES: STARTING_TEMPLATES, // alias for backward compatibility
+    TEMPLATE_MAP,
     setTemplateCatalog,
     loadTemplateCatalog,
     isTemplateCatalogLoaded: () => STARTING_TEMPLATES.length > 0,
