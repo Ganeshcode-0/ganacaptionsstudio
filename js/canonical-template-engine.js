@@ -680,7 +680,7 @@ function normalizeTier(raw, def, label, warnings) {
       camScale = 520 / Math.max(200, 520 - z);
     }
 
-    const items = parseLinesForTemplate(rawText, config, localT);
+    const items = parseLinesForTemplate(rawText, config, localT, cueDur);
 
     // Layout mode: Yellow Glow BG word-pill flow
     if (config.layoutMode === 'pill') {
