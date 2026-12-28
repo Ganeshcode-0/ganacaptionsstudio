@@ -51,6 +51,7 @@ test('Applying a template changes presentation fields only and preserves transcr
     startMs: 125,
     endMs: 780,
     timingSource: 'asr_word',
+    customAnimationData: { keyframes: [{ opacity: 0 }, { opacity: 1 }], durationMs: 500 },
     words
   };
   const before = JSON.parse(JSON.stringify(cue));
@@ -66,6 +67,8 @@ test('Applying a template changes presentation fields only and preserves transcr
   assert.equal(cue.tplId, 'ac_beast_vermilion_red');
   assert.equal(cue.templateId, 'ac_beast_vermilion_red');
   assert.equal(cue.ganaTemplateVersion, 3);
+  assert.equal(Object.hasOwn(cue, 'customAnimationData'), false,
+    'Applying a canonical template must clear stale custom animation data that bypasses its renderer');
 });
 
 test('Legacy template IDs migrate to one of the 16 without changing word data', () => {
