@@ -103,6 +103,94 @@
   const TEMPLATES = Object.freeze(engine.STARTING_TEMPLATES_16.map(toTemplateEntry));
   const BY_ID = new Map(TEMPLATES.map(item => [item.id, item]));
   const DEFAULT_ID = TEMPLATES[0].id;
+  // Apply only values that differ from the selected template's Shared-style defaults.
+  // This keeps the 16 canonical designs intact until the user actually edits a control.
+  function applySharedStyleOverrides(config, cue, templateId) {
+    if (!config || typeof config !== 'object' || !cue || typeof cue !== 'object') return config;
+    const entry = getById(templateId || config.id);
+    const defaults = entry.style || {};
+    const cfg = JSON.parse(JSON.stringify(config));
+    const tiers = ['tier1', 'tier2', 'tier3'].map(key => cfg[key]).filter(Boolean);
+    const changed = key => {
+      if (cue[key] === undefined || defaults[key] === undefined) return false;
+      const a = cue[key], b = defaults[key];
+      if (typeof a === 'number' || typeof b === 'number') {
+        return Number.isFinite(Number(a)) && Number.isFinite(Number(b))
+          ? Math.abs(Number(a) - Number(b)) > 0.001
+          : String(a) !== String(b);
+      }
+      return String(a) !== String(b);
+    };
+    const number = (key, fallback) => Number.isFinite(Number(cue[key])) ? Number(cue[key]) : fallback;
+    const color = value => /^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value) : null;
+
+    if (changed('fontFamily')) {
+      const family = String(cue.fontFamily).split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+      if (family) tiers.forEach(tier => { tier.font = family; });
+    }
+    if (changed('fontSize')) {
+      const baseline = Math.max(1, Number(defaults.fontSize) || 1);
+      const scale = Math.max(0.25, Math.min(3, number('fontSize', baseline) / baseline));
+      tiers.forEach(tier => { tier.size = Math.max(10, Math.min(96, Number(tier.size || 24) * scale)); });
+    }
+    if (changed('fontWeight')) {
+      const weight = Math.max(300, Math.min(900, number('fontWeight', 700)));
+      tiers.forEach(tier => { tier.weight = weight; });
+    }
+    if (changed('italic')) tiers.forEach(tier => { tier.italic = Boolean(cue.italic); });
+    if (changed('uppercase')) tiers.forEach(tier => { tier.uppercase = Boolean(cue.uppercase); });
+    if (changed('color')) {
+      const next = color(cue.color);
+      if (next) tiers.forEach(tier => { tier.color = next; });
+    }
+    if (changed('gradient')) tiers.forEach(tier => { tier.gradientEnabled = Boolean(cue.gradient); });
+    if (changed('gradTo')) {
+      const next = color(cue.gradTo);
+      if (next) tiers.forEach(tier => { tier.grad2 = next; });
+    }
+
+    const fx = cfg.effects || (cfg.effects = {});
+    if (changed('bgOpacity')) {
+      const opacity = Math.max(0, Math.min(100, number('bgOpacity', 0))) / 100;
+      fx.pillEnabled = opacity > 0;
+      fx.pillOpacity = opacity;
+    }
+    if (changed('bgColor')) {
+      const next = color(cue.bgColor);
+      if (next) fx.pillColor = next;
+    }
+    if (changed('bgRadius')) fx.pillRadius = Math.max(0, Math.min(40, number('bgRadius', 10)));
+
+    if (changed('shadowOpacity')) {
+      const opacity = Math.max(0, Math.min(100, number('shadowOpacity', 0))) / 100;
+      fx.shadowEnabled = opacity > 0;
+      fx.shadowOpacity = opacity;
+    }
+    if (changed('shadowBlur')) fx.shadowBlur = Math.max(0, Math.min(48, number('shadowBlur', 12)));
+    if (changed('shadowDist')) fx.shadowOffsetY = Math.max(-24, Math.min(32, number('shadowDist', 4)));
+    if (changed('shadowColor')) {
+      const next = color(cue.shadowColor);
+      if (next) fx.shadowColor = next;
+    }
+
+    if (changed('glowIntensity')) {
+      const intensity = Math.max(0, Math.min(100, number('glowIntensity', 0))) / 100;
+      tiers.forEach(tier => {
+        tier.glowEnabled = intensity > 0;
+        tier.glowOpacity = intensity;
+      });
+    }
+    if (changed('glowRange')) {
+      const blur = Math.max(0, Math.min(48, number('glowRange', 14)));
+      tiers.forEach(tier => { tier.glowBlur = blur; });
+    }
+    if (changed('glowColor')) {
+      const next = color(cue.glowColor);
+      if (next) tiers.forEach(tier => { tier.glowColor = next; });
+    }
+    return cfg;
+  }
+
 
   const LEGACY_ALIASES = Object.freeze({
     gana_clean: 'clean_word_drop',
@@ -271,6 +359,7 @@
     getById,
     resolveId,
     cloneStyle,
+    applySharedStyleOverrides,
     applyToCaption,
     migrateCaption,
     migrateProject,
