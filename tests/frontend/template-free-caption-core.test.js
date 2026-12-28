@@ -8,23 +8,15 @@ const render = require('../../js/render-spec.js');
 
 const root = path.resolve(__dirname, '../..');
 
-test('Studio V2 no longer loads or exposes the retired template system', () => {
+test('Studio V2 uses the canonical template engine while retaining the generic caption fallback', () => {
   const html = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
-  for (const retired of [
-    'canonical-template-engine.js',
-    'five-templates.js',
-    'exact-template-engine.js',
-    'GanaFiveTemplates',
-    'GanaCanonicalTemplateEngine',
-    'GanaExactTemplateLibrary',
-    'data-apply-tpl',
-    'templateCardGrid',
-    'btnApplyTemplateAll'
-  ]) {
-    assert.equal(html.includes(retired), false, 'Studio V2 still references ' + retired);
-  }
+  assert.match(html, /js\/canonical-template-engine\.js/);
+  assert.match(html, /window\.GanaCanonicalTemplateEngine\.renderCaptionFrame/);
+  assert.match(html, /id="templateGalleryGrid"/);
+  assert.match(html, /id="btnApplyGalleryTemplate"/);
   assert.match(html, /function getDefaultCaptionStyle\(text\)/);
   assert.match(html, /getDefaultCaptionStyle\(txt\)/);
+  assert.match(html, /const fontPx = Math\.round\(\(c\.fontSize \|\| 32\) \* refScale\)/);
 });
 
 test('generic caption timing still works without any template registry', () => {
