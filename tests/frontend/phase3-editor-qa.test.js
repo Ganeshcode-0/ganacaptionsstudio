@@ -149,7 +149,7 @@ async function launchChrome(targetUrl) {
   };
 }
 
-test('Phase 3 Real Editor Workflow, Caption Editing, Timeline Scroll/Layers, Persistence, and Muxed Audio+Video Export', async (t) => {
+test('Real Chrome QA: caption editing, canonical template application, persistence, and media export', async (t) => {
   const chromePath = findChromePath();
   const ffmpegPath = findTool('ffmpeg');
   const ffprobePath = findTool('ffprobe');
@@ -233,7 +233,7 @@ test('Phase 3 Real Editor Workflow, Caption Editing, Timeline Scroll/Layers, Per
     let ready = false;
     for (let i = 0; i < 40; i++) {
       const res = await cdp.send('Runtime.evaluate', {
-        expression: `Boolean(window.GanaRenderSpec && document.getElementById('homeVideoInput'))`,
+        expression: `Boolean(window.GanaRenderSpec && window.GanaCanonicalTemplateEngine && document.getElementById('homeVideoInput'))`,
         returnByValue: true
       });
       if (res?.result?.value === true) {
@@ -245,7 +245,7 @@ test('Phase 3 Real Editor Workflow, Caption Editing, Timeline Scroll/Layers, Per
     if (!ready) {
       const diag = await cdp.send('Runtime.evaluate', {
         returnByValue: true,
-        expression: `({ href: location.href, readyState: document.readyState, rs: !!window.GanaRenderSpec, hvi: !!document.getElementById('homeVideoInput') })`
+        expression: `({ href: location.href, readyState: document.readyState, rs: !!window.GanaRenderSpec, templateEngine: !!window.GanaCanonicalTemplateEngine, hvi: !!document.getElementById('homeVideoInput') })`
       });
       const excs = cdp.events.filter(e => e.method === 'Runtime.exceptionThrown').map(e => e.params?.exceptionDetails);
       assert.fail(`Studio V2 failed to initialize: ${JSON.stringify(diag?.result?.value)} exceptions=${JSON.stringify(excs)}`);
@@ -354,7 +354,99 @@ test('Phase 3 Real Editor Workflow, Caption Editing, Timeline Scroll/Layers, Per
     });
     assert.equal(editRun.result.value.editedWord, true, 'Word timing chip editor did not open');
     assert.equal(editRun.result.value.savedStartMs, 50);
+
     assert.equal(editRun.result.value.savedEndMs, 480);
+
+    // 4. Apply a JSON-backed design in real Chrome and verify its actual canvas output.
+    const templateQa = await cdp.send('Runtime.evaluate', {
+      awaitPromise: true,
+      returnByValue: true,
+      expression: `(async () => {
+        const storageKey = 'gana_studio_real_projects_v1';
+        const engine = window.GanaCanonicalTemplateEngine;
+        if (!engine || !Array.isArray(engine.STARTING_TEMPLATES)) throw new Error('Canonical engine did not load');
+        document.querySelector('.sheet-tab[data-tab="style"]').click();
+        document.querySelector('.stab-btn[data-stab="templates"]').click();
+        const grid = document.getElementById('templateGalleryGrid');
+        if (!grid) throw new Error('Template gallery container is missing');
+        const cards = [...grid.querySelectorAll('button[data-template-id]')];
+        if (cards.length !== engine.STARTING_TEMPLATES.length) throw new Error('Template gallery is incomplete');
+        const selectedCard = cards.find(card => card.dataset.templateId === 'clean_word_drop');
+        if (!selectedCard) throw new Error('Canonical regression design is absent from the gallery');
+        const thumbnail = selectedCard.querySelector('canvas');
+        if (!thumbnail || !thumbnail.width || !thumbnail.height) throw new Error('Rendered thumbnail canvas is missing');
+        const thumbData = thumbnail.getContext('2d').getImageData(0, 0, thumbnail.width, thumbnail.height).data;
+        let thumbnailPixels = 0;
+        for (let p = 0; p < thumbData.length; p += 16) {
+          if (thumbData[p] > 35 || thumbData[p + 1] > 35 || thumbData[p + 2] > 35) thumbnailPixels++;
+        }
+        selectedCard.click();
+        document.getElementById('templateApplyScope').value = 'selected';
+        const beforeRaw = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        const beforeProject = beforeRaw[0];
+        if (!beforeProject || !beforeProject.captions?.length) throw new Error('Current project captions are missing');
+        const beforeCaptions = beforeProject.captions.map(cue => ({
+          id: cue.id,
+          text: cue.text,
+          start: cue.start,
+          end: cue.end,
+          startMs: cue.startMs,
+          endMs: cue.endMs,
+          words: (cue.words || []).map(word => [word.id, word.text, word.startMs, word.endMs])
+        }));
+        document.getElementById('btnApplyGalleryTemplate').click();
+        const afterRaw = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        const afterProject = afterRaw.find(project => project.id === beforeProject.id);
+        if (!afterProject) throw new Error('Project disappeared after applying the template');
+        const appliedCue = afterProject.captions.find(cue => cue.templateId === 'clean_word_drop');
+        if (!appliedCue || appliedCue.templateConfig?.id !== 'clean_word_drop') throw new Error('Template selection/config was not persisted on the caption');
+        const changedCaptions = beforeCaptions.filter(old => {
+          const next = afterProject.captions.find(cue => cue.id === old.id);
+          if (!next) return true;
+          const nextWords = (next.words || []).map(word => [word.id, word.text, word.startMs, word.endMs]);
+          return old.text !== next.text || old.start !== next.start || old.end !== next.end ||
+            old.startMs !== next.startMs || old.endMs !== next.endMs ||
+            JSON.stringify(old.words) !== JSON.stringify(nextWords);
+        });
+        if (changedCaptions.length) throw new Error('Applying the template changed transcript text or measured timings');
+        const outputCanvas = document.createElement('canvas');
+        outputCanvas.width = 540;
+        outputCanvas.height = 960;
+        const outputCtx = outputCanvas.getContext('2d');
+        outputCtx.fillStyle = '#080B12';
+        outputCtx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+        const frame = engine.renderCaptionFrame(outputCtx, 540, 960, appliedCue.start + 0.18, appliedCue, appliedCue.templateConfig);
+        if (!frame.rendered || !frame.box) throw new Error('Canonical renderer returned no active caption frame');
+        const pixels = outputCtx.getImageData(0, 0, 540, 960).data;
+        let renderedPixels = 0;
+        for (let p = 0; p < pixels.length; p += 16) {
+          if (pixels[p] > 16 || pixels[p + 1] > 16 || pixels[p + 2] > 16) renderedPixels++;
+        }
+        if (renderedPixels < 20 || thumbnailPixels < 10) throw new Error('Canvas preview rendered blank');
+        return {
+          cards: cards.length,
+          selectedTemplate: appliedCue.templateId,
+          timingPreserved: changedCaptions.length === 0,
+          measuredWordCount: (appliedCue.words || []).length,
+          thumbnailPixels,
+          renderedPixels,
+          outputBox: frame.box
+        };
+      })()`
+    });
+    assert.ok(templateQa.result?.value, `Template browser integration failed: ${JSON.stringify(templateQa)}`);
+    assert.equal(templateQa.result.value.selectedTemplate, 'clean_word_drop');
+    assert.equal(templateQa.result.value.timingPreserved, true);
+    assert.ok(templateQa.result.value.renderedPixels > 20, 'Canonical renderer produced no visible frame pixels');
+    assert.ok(templateQa.result.value.thumbnailPixels > 10, 'Template gallery thumbnail produced no visible pixels');
+    assert.ok(templateQa.result.value.outputBox.width > 0 && templateQa.result.value.outputBox.height > 0);
+
+    // Capture real-browser evidence with the template applied.
+    const evidenceScreenshot = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    const evidenceDir = path.join(root, 'test-results', 'template-browser');
+    fs.mkdirSync(evidenceDir, { recursive: true });
+    fs.writeFileSync(path.join(evidenceDir, 'studio-template-applied.png'), Buffer.from(evidenceScreenshot.data, 'base64'));
+    fs.writeFileSync(path.join(evidenceDir, 'studio-template-applied.json'), JSON.stringify(templateQa.result.value, null, 2));
 
     // 5. Aspect ratio switching QA
     const aspectQa = await cdp.send('Runtime.evaluate', {
@@ -420,7 +512,7 @@ test('Phase 3 Real Editor Workflow, Caption Editing, Timeline Scroll/Layers, Per
     let reloaded = false;
     for (let i = 0; i < 40; i++) {
       const res = await cdp.send('Runtime.evaluate', {
-        expression: `Boolean(window.GanaRenderSpec && document.querySelector('[data-open-proj]'))`,
+        expression: `Boolean(window.GanaRenderSpec && window.GanaCanonicalTemplateEngine && document.querySelector('[data-open-proj]'))`,
         returnByValue: true
       });
       if (res?.result?.value === true) {
@@ -440,13 +532,17 @@ test('Phase 3 Real Editor Workflow, Caption Editing, Timeline Scroll/Layers, Per
         return {
           viewOpen: !document.getElementById('editorView').classList.contains('hidden'),
           wordStartMs: raw[0]?.captions?.[0]?.words?.[0]?.startMs,
-          extraTracks: raw[0]?.timelineTracks?.length || 0
+          extraTracks: raw[0]?.timelineTracks?.length || 0,
+          templateId: raw[0]?.captions?.find(c => c.templateId)?.templateId || null,
+          templateConfigId: raw[0]?.captions?.find(c => c.templateConfig)?.templateConfig?.id || null
         };
       })()`
     });
     assert.equal(reopenQa.result.value.viewOpen, true);
     assert.equal(reopenQa.result.value.wordStartMs, 50);
     assert.equal(reopenQa.result.value.extraTracks, 5);
+    assert.equal(reopenQa.result.value.templateId, 'clean_word_drop', 'Applied template did not survive project reload');
+    assert.equal(reopenQa.result.value.templateConfigId, 'clean_word_drop', 'Template config did not survive project reload');
 
     // Re-attach source video for real audio+video export after reload
     const doc2 = await cdp.send('DOM.getDocument');
