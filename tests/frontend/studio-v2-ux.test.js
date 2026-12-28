@@ -234,3 +234,15 @@ test('Admin page removes the hard-coded owner email and server protects all admi
   assert.ok(authz.includes('function requireOwnerAdmin(req)'));
   assert.ok(authz.includes('isVerifiedOwnerAdmin(user)'));
 });
+
+
+test('Studio V2 loads the authenticated API client before the auth manager', () => {
+  const configScript = studio.indexOf('<script src="js/config.js"></script>');
+  const apiClientScript = studio.indexOf('<script src="js/api-client.js"></script>');
+  const authScript = studio.indexOf('<script src="js/auth.js"></script>');
+  assert.ok(configScript >= 0, 'runtime config must load');
+  assert.ok(apiClientScript > configScript, 'API client must load after runtime config');
+  assert.ok(authScript > apiClientScript, 'auth manager must load after API client so it can attach token callbacks');
+  const apiClient = fs.readFileSync(path.join(root, 'js', 'api-client.js'), 'utf8');
+  assert.ok(apiClient.includes('globalScope.ganaApiClient = new GanaApiClient()'), 'API client script must initialize the global client used by Studio V2');
+});
