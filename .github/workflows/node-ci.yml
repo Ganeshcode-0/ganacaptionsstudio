@@ -49,6 +49,11 @@ jobs:
           ffmpeg -version
           ffprobe -version
 
+      - name: Verify canonical template catalog generation
+        run: |
+          npm run build:template-engine
+          git diff --exit-code -- js/canonical-template-engine.js
+
       - name: Syntax check
         run: npm run syntax-check
 
