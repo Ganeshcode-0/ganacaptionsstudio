@@ -9,6 +9,7 @@ class ElevenLabsProvider extends BaseTranscriptionProvider {
   constructor(options = {}) {
     super('elevenlabs', options);
     this.baseUrl = options.baseUrl || 'https://api.elevenlabs.io';
+    this.model = options.model || 'scribe_v1';
   }
 
   async testConnection(options = {}) {
@@ -33,7 +34,8 @@ class ElevenLabsProvider extends BaseTranscriptionProvider {
     this.validateAudioInput(audioBuffer);
     const langCode = this.mapLanguage(options.language || 'auto');
 
-    const fields = [{ name: 'model_id', value: 'scribe_v1' }];
+    const selectedModel = options.model || this.model;
+    const fields = [{ name: 'model_id', value: selectedModel }];
     if (langCode) {
       fields.push({ name: 'language_code', value: langCode });
     }
@@ -77,7 +79,7 @@ class ElevenLabsProvider extends BaseTranscriptionProvider {
 
     return {
       provider: 'elevenlabs',
-      model: 'scribe_v1',
+      model: selectedModel,
       timing_source: hasRealWords ? 'asr_word' : 'estimated',
       segments: [{
         start,

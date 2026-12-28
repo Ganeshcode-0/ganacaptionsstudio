@@ -436,6 +436,9 @@ function createBackendApp(deps = {}) {
         // Resolve owner identity and plan from the verified server-side auth session.
         let planCode = 'free';
         let ownerAdmin = false;
+        if ((rawProviderParam !== 'auto' || rawModelParam) && !req.headers?.authorization && authMiddleware?.authenticateRequest) {
+          await authMiddleware.authenticateRequest(req);
+        }
         if (req.headers?.authorization && authMiddleware?.authenticateRequest) {
           const authUser = await authMiddleware.authenticateRequest(req);
           ownerAdmin = isVerifiedOwnerAdmin(authUser);

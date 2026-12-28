@@ -294,20 +294,39 @@
       if (!this.session?.refreshToken) {
         throw new Error('No refresh token stored.');
       }
-      const res = await this.apiClient.request('/api/auth/refresh', {
-        method: 'POST',
-        body: { refresh_token: this.session.refreshToken }
-      });
-      const payload = res.data || res;
-      if (!payload?.access_token) throw new Error('Failed to refresh session.');
-      this._saveSession({
-        accessToken: payload.access_token,
-        refreshToken: payload.refresh_token || this.session.refreshToken,
-        providerToken: payload.provider_token || this.session.providerToken || '',
-        providerRefreshToken: payload.provider_refresh_token || this.session.providerRefreshToken || '',
-        user: payload.user || this.session.user
-      });
-      return this.getState();
+      if (this._refreshPromise) {
+        return this._refreshPromise;
+      }
+      this._refreshPromise = (async () => {
+        let payload;
+        try {
+          const res = await this.apiClient.request('/api/auth/refresh', {
+            method: 'POST',
+            body: { refresh_token: this.session.refreshToken }
+          });
+          payload = res.data || res;
+        } catch (apiErr) {
+          const { url, anonKey } = this._getSupabaseCreds();
+          if (!url || !anonKey) throw apiErr;
+          payload = await this._supabaseAuthRequest('/auth/v1/token?grant_type=refresh_token', {
+            body: { refresh_token: this.session.refreshToken }
+          });
+        }
+        if (!payload?.access_token) throw new Error('Failed to refresh session.');
+        this._saveSession({
+          accessToken: payload.access_token,
+          refreshToken: payload.refresh_token || this.session.refreshToken,
+          providerToken: payload.provider_token || this.session.providerToken || '',
+          providerRefreshToken: payload.provider_refresh_token || this.session.providerRefreshToken || '',
+          user: payload.user || this.session.user
+        });
+        return this.getState();
+      })();
+      try {
+        return await this._refreshPromise;
+      } finally {
+        this._refreshPromise = null;
+      }
     }
 
     async requestPasswordReset(email, redirectTo) {

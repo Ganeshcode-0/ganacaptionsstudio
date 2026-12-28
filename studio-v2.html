@@ -1076,7 +1076,7 @@
           option.value = item.id;
           option.textContent = item.label + (item.configured
             ? (item.planAllowed ? ' · Key set · API unverified' : ' · Pro required')
-            : ' · Missing key');
+            : ' · API key not configured');
           option.disabled = !item.configured || !item.planAllowed;
           providerSelect.appendChild(option);
         });
@@ -5152,6 +5152,12 @@
             measuredWords + ' measured word timings' + (estimatedWords ? ' · ' + estimatedWords + ' estimated' : ''));
         } catch (error) {
           if (error?.name === 'AbortError' || activeCaptionAbortController?.signal.aborted) {
+            const pctEl = document.getElementById('autoCaptionProgressPct');
+            const lblEl = document.getElementById('autoCaptionProgressLabel');
+            const barEl = document.getElementById('autoCaptionProgressBar');
+            if (pctEl) pctEl.textContent = 'CANCELLED';
+            if (lblEl) lblEl.textContent = 'Caption generation cancelled.';
+            if (barEl) barEl.classList.remove('auto-caption-indeterminate');
             showToast('Caption generation cancelled. Your existing captions were kept.');
           } else {
             const failureDetail = [
@@ -5160,6 +5166,14 @@
               error.code ? 'Code ' + error.code : '',
               error.requestId ? 'Request ID ' + error.requestId : ''
             ].filter(Boolean).join(' · ');
+            const pctEl = document.getElementById('autoCaptionProgressPct');
+            const lblEl = document.getElementById('autoCaptionProgressLabel');
+            const stepEl = document.getElementById('autoCaptionProgressStep');
+            const barEl = document.getElementById('autoCaptionProgressBar');
+            if (pctEl) pctEl.textContent = 'FAILED';
+            if (lblEl) lblEl.textContent = failureDetail;
+            if (stepEl) stepEl.textContent = 'Transcription failed';
+            if (barEl) barEl.classList.remove('auto-caption-indeterminate');
             showToast('Auto-captions failed: ' + failureDetail);
           }
         } finally {
@@ -5769,7 +5783,16 @@ app.endUndoGroup();`;
           } catch (err) {
             showToast(err?.message || 'Google sign-in callback failed.');
           }
-          auth.subscribe?.(() => updateHomeAuthUI());
+          auth.subscribe?.((st) => {
+            updateHomeAuthUI();
+            if (st?.isAuthenticated) {
+              loadTranscriptionProviderOptions();
+            } else {
+              transcriptionOwnerAdmin = false;
+              transcriptionProviderOptions = [];
+              updateTranscriptionModelControls();
+            }
+          });
         }
         updateHomeAuthUI();
         if (window.ganaIdbSync) {
