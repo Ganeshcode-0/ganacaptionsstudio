@@ -104,6 +104,21 @@ test('Studio V2 applies templates through one shared preview/export caption rend
   assert.match(html, /delete cue\.templateConfig/);
 });
 
+test('cue character budgets count Telugu grapheme clusters rather than UTF-16 code units', () => {
+  const text = 'తెలుగు';
+  const graphemes = engine.splitGraphemes(text).length;
+  const template = {
+    ...templates.find(item => item.id === 'clean_word_drop'),
+    cueBudget: { maxWords: 3, maxLines: 2, maxChars: graphemes * 2 + 1, pauseBreakMs: 1000 }
+  };
+  const cues = engine.chunkWordsForTemplate([
+    { id: 'te-a', text, startMs: 100, endMs: 300 },
+    { id: 'te-b', text, startMs: 300, endMs: 500 }
+  ], template);
+  assert.equal(cues.length, 1);
+  assert.equal(cues[0].wordCount, 2);
+});
+
 test('Studio template inspector exposes measured-word regrouping through the canonical cue-budget engine', () => {
   const html = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
   assert.match(html, /id="btnRegroupWithTemplate"/);
