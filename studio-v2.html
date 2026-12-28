@@ -2142,18 +2142,36 @@
         element.style.top = centerY + 'px';
       }
 
-      function prepareStageOverlayCanvas(canvasEl, frameWidth, frameHeight) {
+      function getStageOverlayRenderDimensions() {
+        const [baseWidth, baseHeight] = getExportDims();
+        const safeWidth = Math.max(2, Number(baseWidth) || 1080);
+        const safeHeight = Math.max(2, Number(baseHeight) || 1920);
+        // Preview glyphs are rasterized at the same 1080p-equivalent canvas
+        // dimensions used by the default export, then CSS-scales to the stage.
+        // This avoids comparing low-resolution preview glyphs to high-resolution
+        // WebCodecs frames after decode.
+        const scale = 1920 / Math.max(safeWidth, safeHeight);
+        return [
+          Math.max(2, Math.round((safeWidth * scale) / 2) * 2),
+          Math.max(2, Math.round((safeHeight * scale) / 2) * 2)
+        ];
+      }
+
+      function prepareStageOverlayCanvas(canvasEl, frameWidth, frameHeight, renderWidth, renderHeight) {
         if (!canvasEl) return null;
-        const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-        const pw = Math.max(1, Math.round(frameWidth * dpr));
-        const ph = Math.max(1, Math.round(frameHeight * dpr));
+        const pw = Math.max(2, Math.round(renderWidth || frameWidth));
+        const ph = Math.max(2, Math.round(renderHeight || frameHeight));
         if (canvasEl.width !== pw || canvasEl.height !== ph) {
           canvasEl.width = pw;
           canvasEl.height = ph;
         }
+        canvasEl.style.width = frameWidth + 'px';
+        canvasEl.style.height = frameHeight + 'px';
         const ctx = canvasEl.getContext('2d');
         if (!ctx) return null;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const scaleX = pw / Math.max(1, frameWidth);
+        const scaleY = ph / Math.max(1, frameHeight);
+        ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
         ctx.clearRect(0, 0, frameWidth, frameHeight);
         return ctx;
       }
@@ -2161,13 +2179,18 @@
       function renderStageCaptions(replayAnim = false) {
         const frontLayer = document.getElementById('captionRenderLayer');
         const behindLayer = document.getElementById('captionBehindLayer');
-        const frontStageCtx = prepareStageOverlayCanvas(document.getElementById('captionStageFrontCanvas'), Math.max(1, document.getElementById('videoFrame').clientWidth || Number(document.getElementById('videoFrame').dataset.computedWidth) || 390), Math.max(1, Number(document.getElementById('videoFrame').dataset.computedHeight) || document.getElementById('videoFrame').clientHeight || 390));
-        const behindStageCtx = prepareStageOverlayCanvas(document.getElementById('captionStageBehindCanvas'), Math.max(1, document.getElementById('videoFrame').clientWidth || Number(document.getElementById('videoFrame').dataset.computedWidth) || 390), Math.max(1, Number(document.getElementById('videoFrame').dataset.computedHeight) || document.getElementById('videoFrame').clientHeight || 390));
         const frameEl = document.getElementById('videoFrame');
         const video = document.getElementById('stageVideo');
         const project = getActiveProject();
         const frameWidth = Math.max(1, frameEl.clientWidth || Number(frameEl.dataset.computedWidth) || 390);
         const frameHeight = Math.max(1, Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 390);
+        const [overlayRenderWidth, overlayRenderHeight] = getStageOverlayRenderDimensions();
+        const frontStageCtx = prepareStageOverlayCanvas(
+          document.getElementById('captionStageFrontCanvas'), frameWidth, frameHeight, overlayRenderWidth, overlayRenderHeight
+        );
+        const behindStageCtx = prepareStageOverlayCanvas(
+          document.getElementById('captionStageBehindCanvas'), frameWidth, frameHeight, overlayRenderWidth, overlayRenderHeight
+        );
         const currentTimeMs = Math.round((Number(state.currentTime) || 0) * 1000);
         const accuracy = window.GanaRenderSpec;
 
