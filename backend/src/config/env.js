@@ -17,7 +17,8 @@ const MANAGED_PROVIDER_KEY_MAP = Object.freeze({
   gnaniLegacyApiKey: 'GNANI_API_KEY',
   groqApiKey: 'GROQ_API_KEY',
   elevenlabsApiKey: 'ELEVENLABS_API_KEY',
-  deepgramApiKey: 'DEEPGRAM_API_KEY'
+  deepgramApiKey: 'DEEPGRAM_API_KEY',
+  chariotApiKey: 'CHARIOT_API_KEY'
 });
 
 const STORAGE_MODES = Object.freeze(['local-first', 'optional-r2']);
@@ -336,7 +337,8 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       gnaniApiKey: rawEnv.GNANI_PRISMA_API_KEY || rawEnv.GNANI_API_KEY || '',
       groqApiKey: rawEnv.GROQ_API_KEY || '',
       elevenlabsApiKey: rawEnv.ELEVENLABS_API_KEY || '',
-      deepgramApiKey: rawEnv.DEEPGRAM_API_KEY || ''
+      deepgramApiKey: rawEnv.DEEPGRAM_API_KEY || '',
+      chariotApiKey: rawEnv.CHARIOT_API_KEY || ''
     },
     razorpay: {
       mode: razorpayMode,
@@ -364,7 +366,8 @@ function summarizeConfigForLog(cfg) {
       gnani: Boolean(cfg.providers.gnaniApiKey),
       groq: Boolean(cfg.providers.groqApiKey),
       elevenlabs: Boolean(cfg.providers.elevenlabsApiKey),
-      deepgram: Boolean(cfg.providers.deepgramApiKey)
+      deepgram: Boolean(cfg.providers.deepgramApiKey),
+      chariot: Boolean(cfg.providers.chariotApiKey)
     },
     supabaseConfigured: Boolean(cfg.supabase.url && (cfg.supabase.publishableKey || cfg.supabase.anonKey)),
     databaseConfigured: Boolean(cfg.databaseUrl),

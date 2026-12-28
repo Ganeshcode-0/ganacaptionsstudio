@@ -40,5 +40,7 @@ services:
         value: https://dkehutmpxhriswpfxnvv.supabase.co/auth/v1/.well-known/jwks.json
       - key: DATABASE_URL
         sync: false
+      - key: CHARIOT_API_KEY
+        sync: false
       - key: ALLOWED_FRONTEND_ORIGINS
         value: https://ganacaptionsstudio.onrender.com,https://ganacaptionsstudio.pages.dev,https://ganacaptionsstudio.ganacaptionsstudio.workers.dev

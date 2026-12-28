@@ -318,6 +318,7 @@ function createBackendApp(deps = {}) {
           groqConfigured: Boolean(providersStatus.groq?.configured),
           elevenlabsConfigured: Boolean(providersStatus.elevenlabs?.configured),
           deepgramConfigured: Boolean(providersStatus.deepgram?.configured),
+          chariotConfigured: Boolean(providersStatus.chariot?.configured),
           storage: {
             mode: effectiveStorageMode,
             localFirst: effectiveStorageMode === 'local-first',
@@ -403,6 +404,7 @@ function createBackendApp(deps = {}) {
           if (envUpdates.GROQ_API_KEY !== undefined) providerRegistry.get('groq').apiKey = envUpdates.GROQ_API_KEY;
           if (envUpdates.ELEVENLABS_API_KEY !== undefined) providerRegistry.get('elevenlabs').apiKey = envUpdates.ELEVENLABS_API_KEY;
           if (envUpdates.DEEPGRAM_API_KEY !== undefined) providerRegistry.get('deepgram').apiKey = envUpdates.DEEPGRAM_API_KEY;
+          if (envUpdates.CHARIOT_API_KEY !== undefined) providerRegistry.get('chariot').apiKey = envUpdates.CHARIOT_API_KEY;
         }
         return sendJson(res, 200, { success: true, message: 'Configuration saved to .env.local.' });
       }

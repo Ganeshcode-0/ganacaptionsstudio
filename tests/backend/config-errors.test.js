@@ -46,8 +46,8 @@ test('validateSaveConfigPayload rejects unknown keys, non-strings, and CR/LF/NUL
   assert.throws(() => validateSaveConfigPayload({ geminiApiKey: 'abc\r\n' }), ValidationError);
   assert.throws(() => validateSaveConfigPayload({ geminiApiKey: 'abc\0def' }), ValidationError);
 
-  const valid = validateSaveConfigPayload({ geminiApiKey: '  test_val  ', sarvamApiKey: undefined });
-  assert.deepEqual(valid, { GEMINI_API_KEY: 'test_val' });
+  const valid = validateSaveConfigPayload({ geminiApiKey: '  test_val  ', chariotApiKey: '  chariot_test  ', sarvamApiKey: undefined });
+  assert.deepEqual(valid, { GEMINI_API_KEY: 'test_val', CHARIOT_API_KEY: 'chariot_test' });
 });
 
 test('writeEnvFileAtomic serializes concurrent writes and rolls back targetEnv on disk error', async () => {
@@ -130,9 +130,13 @@ test('loadAndValidateEnv validates production requirements and rejects wildcard 
   assert.equal(missingDriveOwnerCfg.ownerDrive.ownerEmail, '');
   assert.equal(missingDriveOwnerCfg.ownerDrive.configured, false);
 
-  const summary = summarizeConfigForLog(loadAndValidateEnv({ GEMINI_API_KEY: 'secret_val_123' }, { mode: 'local-dev' }));
+  const providerCfg = loadAndValidateEnv({ GEMINI_API_KEY: 'secret_val_123', CHARIOT_API_KEY: 'chariot_secret_456' }, { mode: 'local-dev' });
+  assert.equal(providerCfg.providers.chariotApiKey, 'chariot_secret_456');
+  const summary = summarizeConfigForLog(providerCfg);
   assert.equal(summary.providersConfigured.gemini, true);
+  assert.equal(summary.providersConfigured.chariot, true);
   assert.ok(!JSON.stringify(summary).includes('secret_val_123'));
+  assert.ok(!JSON.stringify(summary).includes('chariot_secret_456'));
 });
 
 test('Logger and AppError redact secrets and serialize safe error payloads', () => {

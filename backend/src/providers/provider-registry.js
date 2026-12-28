@@ -11,6 +11,7 @@ const { DeepgramProvider } = require('./deepgram/deepgram-provider');
 const { CartesiaProvider } = require('./cartesia/cartesia-provider');
 const { IndicWhisperXProvider } = require('./indic-whisperx/indic-whisperx-provider');
 const { GnaniProvider } = require('./gnani/gnani-provider');
+const { ChariotProvider } = require('./chariot/chariot-provider');
 
 const TRANSCRIPTION_MODEL_CATALOG = Object.freeze({
   groq: {
@@ -30,19 +31,19 @@ const TRANSCRIPTION_MODEL_CATALOG = Object.freeze({
     wordTimestamps: true,
     models: [{ id: 'nova-3', label: 'Nova-3', isDefault: true }]
   },
+  chariot: {
+    label: 'Chariot',
+    description: 'Chariot-1-ASR Realtime for audio/video files. Returned word boundaries are estimated, not measured ASR timings.',
+    defaultModel: 'chariot-1-asr-realtime',
+    wordTimestamps: false,
+    models: [{ id: 'chariot-1-asr-realtime', label: 'Chariot-1-ASR Realtime', isDefault: true }]
+  },
   cartesia: {
     label: 'Cartesia',
     description: 'Ink Whisper speech recognition with word-level timing.',
     defaultModel: 'ink-whisper',
     wordTimestamps: true,
     models: [{ id: 'ink-whisper', label: 'Ink Whisper', isDefault: true }]
-  },
-  sarvam: {
-    label: 'Sarvam AI',
-    description: 'Saaras v4 for Indian-language transcription with word timestamps when supplied.',
-    defaultModel: 'saaras:v4',
-    wordTimestamps: true,
-    models: [{ id: 'saaras:v4', label: 'Saaras v4', isDefault: true }]
   },
   gnani: {
     label: 'Gnani AI',
@@ -83,6 +84,7 @@ function createProviderRegistry(options = {}) {
 
   const registry = new Map([
     ['indic_whisperx', new IndicWhisperXProvider({ ...shared, serviceUrl: providerKeys.indicAsrUrl || options.baseUrls?.indic_whisperx, authToken: providerKeys.indicAsrToken })],
+    ['chariot', new ChariotProvider({ ...shared, apiKey: providerKeys.chariotApiKey, baseUrl: options.baseUrls?.chariot })],
     ['gemini', new GeminiProvider({ ...shared, apiKey: providerKeys.geminiApiKey, baseUrl: options.baseUrls?.gemini })],
     ['sarvam', new SarvamProvider({ ...shared, apiKey: providerKeys.sarvamApiKey, baseUrl: options.baseUrls?.sarvam })],
     ['gnani', new GnaniProvider({ ...shared, apiKey: providerKeys.gnaniApiKey, baseUrl: options.baseUrls?.gnani })],
@@ -96,13 +98,13 @@ function createProviderRegistry(options = {}) {
     const lang = String(language || 'auto').toLowerCase();
     const isIndic = ['te', 'telugu', 'tenglish', 'hi', 'hindi', 'hinglish', 'ta', 'tamil', 'tanglish', 'ml', 'malayalam', 'manglish', 'kn', 'kannada', 'kanglish', 'bn', 'bengali', 'banglish', 'mr', 'marathi', 'gu', 'gujarati', 'pa', 'punjabi'].includes(lang);
     const priority = isIndic
-      ? ['indic_whisperx', 'sarvam', 'cartesia', 'gemini', 'groq', 'deepgram', 'elevenlabs']
-      : ['deepgram', 'cartesia', 'indic_whisperx', 'groq', 'gemini', 'sarvam', 'elevenlabs'];
+      ? ['indic_whisperx', 'chariot', 'cartesia', 'gemini', 'groq', 'deepgram', 'elevenlabs']
+      : ['deepgram', 'cartesia', 'indic_whisperx', 'groq', 'gemini', 'chariot', 'elevenlabs'];
     for (const name of priority) {
       const p = registry.get(name);
       if (p && p.isConfigured()) return p;
     }
-    return registry.get(isIndic ? 'sarvam' : 'deepgram');
+    return registry.get(isIndic ? 'groq' : 'deepgram');
   }
 
   function get(name) {
@@ -172,8 +174,14 @@ function createProviderRegistry(options = {}) {
       return { primary: groq, fallback: deepgram };
     }
 
-    // Keep the existing paid-plan default. Explicit user selection overrides it.
-    return { primary: registry.get('sarvam'), fallback: null };
+    // Chariot is preferred for paid automatic transcription; fall back to another
+    // configured provider. Sarvam is retained internally but is not selectable here.
+    const paidPriority = ['chariot', 'cartesia', 'groq', 'deepgram', 'gemini', 'gnani', 'elevenlabs'];
+    const primary = paidPriority.map(name => registry.get(name))
+      .find(provider => provider && provider.isConfigured()) || registry.get('groq');
+    const fallback = primary?.name === 'groq' && registry.get('deepgram')?.isConfigured()
+      ? registry.get('deepgram') : null;
+    return { primary, fallback };
   }
 
   async function transcribeWithPlanRouting(audioBuffer, options = {}) {

@@ -26,6 +26,7 @@ test('transcription model catalogue reports server configuration and enforces pl
       deepgramApiKey: 'deepgram-test',
       cartesiaApiKey: 'cartesia-test',
       sarvamApiKey: 'sarvam-test',
+      chariotApiKey: 'chariot-test',
       gnaniApiKey: 'gnani-test',
       geminiApiKey: 'gemini-test',
       elevenlabsApiKey: 'elevenlabs-test'
@@ -47,6 +48,15 @@ test('transcription model catalogue reports server configuration and enforces pl
   assert.equal(freeById.gnani.planAllowed, false);
   assert.equal(proById.gnani.planAllowed, true);
   assert.equal(proById.gnani.wordTimestamps, false);
+  assert.equal(proById.chariot.configured, true);
+  assert.equal(proById.chariot.planAllowed, true);
+  assert.equal(proById.chariot.wordTimestamps, false);
+  assert.equal(proById.chariot.defaultModel, 'chariot-1-asr-realtime');
+  assert.equal(proById.sarvam, undefined);
+  assert.equal(registry.resolveModel('chariot', 'chariot-1-asr-realtime'), 'chariot-1-asr-realtime');
+  assert.equal(registry.selectForPlan({ planCode: 'pro', requestedProvider: 'chariot' }).primary.name, 'chariot');
+  assert.equal(registry.selectForPlan({ planCode: 'pro', requestedProvider: 'auto' }).primary.name, 'chariot');
+  assert.throws(() => registry.selectForPlan({ planCode: 'pro', requestedProvider: 'sarvam' }), ForbiddenError);
   assert.equal(registry.resolveModel('groq', 'whisper-large-v3-turbo'), 'whisper-large-v3-turbo');
   assert.throws(() => registry.resolveModel('groq', 'arbitrary-model'), ValidationError);
   assert.throws(

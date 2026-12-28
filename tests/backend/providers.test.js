@@ -525,17 +525,13 @@ test('Plan-based routing: Free uses Groq primary -> Deepgram fallback, blocks Sa
     assert.ok(groqCalls >= 2, `Expected multiple Groq chunk calls, got ${groqCalls}`);
     assert.ok(chunkedRes.chunkCount >= 2);
 
-    // 5. Pro user uses Sarvam Saaras v4 (sync <= 30s, Batch > 30s)
-    const proSync = await reg.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), { planCode: 'pro', language: 'te', mode: 'translit', durationSec: 12 });
-    assert.equal(proSync.provider, 'sarvam');
-    assert.equal(proSync.model, 'saaras:v4');
-    assert.equal(proSync.mode, 'translit');
-    assert.equal(seenSarvamMode, 'sync');
-
-    const proBatch = await reg.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), { planCode: 'pro', language: 'te', mode: 'codemix', durationSec: 95, batchPollIntervalMs: 1 });
-    assert.equal(proBatch.provider, 'sarvam');
-    assert.equal(proBatch.batch, true);
-    assert.equal(sarvamBatchStarted, true);
+    // 5. Paid automatic routing must not silently select the hidden Sarvam provider.
+    // This fixture has no Chariot key, so the configured Groq adapter is selected.
+    const proAuto = await reg.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), { planCode: 'pro', requestedProvider: 'auto', language: 'te' });
+    assert.equal(proAuto.provider, 'groq');
+    assert.equal(proAuto.model, 'whisper-large-v3');
+    assert.throws(() => reg.selectForPlan({ planCode: 'pro', requestedProvider: 'sarvam' }), ForbiddenError);
+    assert.equal(seenSarvamMode, '');
   } finally {
     server.close();
   }
