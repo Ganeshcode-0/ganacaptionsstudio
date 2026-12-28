@@ -12,7 +12,8 @@
     "test:frontend": "node --test tests/frontend/*.test.js",
     "test:media": "node --test tests/backend/media-pipeline.test.js",
     "build:pages": "node -e \"const fs=require('fs'),path=require('path');fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});for(const f of fs.readdirSync('.')){if(f.endsWith('.html')||f==='_headers'||f==='_redirects')fs.copyFileSync(f,path.join('dist',f));}for(const d of ['assets','css','js']){if(fs.existsSync(d))fs.cpSync(d,path.join('dist',d),{recursive:true});}console.log('Built dist/ for Cloudflare Pages');\"",
-    "syntax-check": "node scripts/syntax-check.js"
+    "syntax-check": "node scripts/syntax-check.js",
+    "build:template-engine": "node scripts/build-canonical-template-engine.js"
   },
   "engines": {
     "node": ">=20.0.0"
