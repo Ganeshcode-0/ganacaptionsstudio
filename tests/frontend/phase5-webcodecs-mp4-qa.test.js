@@ -367,7 +367,7 @@ test('Phase 5 Real WebCodecs video-only MP4 Export and Preview/Decoded-Frame Par
     let ready = false;
     for (let i = 0; i < 40; i++) {
       const res = await cdp.send('Runtime.evaluate', {
-        expression: `Boolean(window.GanaFiveTemplates && window.GanaRenderSpec && document.getElementById('homeVideoInput'))`,
+        expression: `Boolean(window.GanaRenderSpec && document.getElementById('homeVideoInput'))`,
         returnByValue: true
       });
       if (res?.result?.value === true) { ready = true; break; }
