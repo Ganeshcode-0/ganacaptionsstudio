@@ -104,6 +104,15 @@ test('Studio V2 applies templates through one shared preview/export caption rend
   assert.match(html, /delete cue\.templateConfig/);
 });
 
+test('Studio template inspector exposes measured-word regrouping through the canonical cue-budget engine', () => {
+  const html = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
+  assert.match(html, /id="btnRegroupWithTemplate"/);
+  assert.match(html, /function regroupProjectUsingTemplate\(\)/);
+  assert.match(html, /engine\.chunkWordsForTemplate\(wordEntries, selected\.templateConfig\)/);
+  assert.match(html, /No captions were changed/);
+  assert.match(html, /startMs === null \|\| endMs === null \|\| startMs < 0 \|\| endMs <= startMs/);
+});
+
 test('renderer build script regenerates its marked catalog from the JSON asset', () => {
   const builder = fs.readFileSync(path.join(root, 'scripts/build-canonical-template-engine.js'), 'utf8');
   const source = fs.readFileSync(path.join(root, 'js/canonical-template-engine.js'), 'utf8');
