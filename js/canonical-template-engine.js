@@ -43,6 +43,7 @@
     offsetXEm: [-4.5, 4.5],
     offsetYEm: [-2.0, 2.0],
     glowBlur: [0, 48],
+    strokeWidth: [0, 12],
     glowOpacity: [0, 1],
     shadowOpacity: [0, 1],
     shadowBlur: [0, 48],
@@ -116,6 +117,8 @@
       offsetYEm: 0,
       glowEnabled: false,
       glowColor: '#FFFFFF',
+      strokeWidth: 0,
+      strokeColor: '#07090F',
       glowOpacity: 1,
       glowBlur: 14,
       gradientEnabled: false,
@@ -422,6 +425,8 @@
       offsetXEm: clamp(r.offsetXEm !== undefined ? r.offsetXEm : def.offsetXEm, LIMITS.offsetXEm[0], LIMITS.offsetXEm[1]),
       offsetYEm: clamp(r.offsetYEm !== undefined ? r.offsetYEm : def.offsetYEm, LIMITS.offsetYEm[0], LIMITS.offsetYEm[1]),
       glowEnabled: typeof r.glowEnabled === 'boolean' ? r.glowEnabled : def.glowEnabled,
+      strokeWidth: clamp(r.strokeWidth !== undefined ? r.strokeWidth : (def.strokeWidth ?? 0), LIMITS.strokeWidth[0], LIMITS.strokeWidth[1]),
+      strokeColor: validateColor(r.strokeColor, def.strokeColor || '#07090F', warnings, `${label}.strokeColor`),
       glowColor: validateColor(r.glowColor, def.glowColor, warnings, `${label}.glowColor`),
       glowBlur: clamp(r.glowBlur !== undefined ? r.glowBlur : def.glowBlur, LIMITS.glowBlur[0], LIMITS.glowBlur[1]),
       glowOpacity: clamp(r.glowOpacity !== undefined ? r.glowOpacity : (def.glowOpacity ?? 1), LIMITS.glowOpacity[0], LIMITS.glowOpacity[1]),
@@ -660,11 +665,12 @@
     return lines;
   }
 
-  function drawStringWithTracking(ctx, text, x, y, px, tier) {
+  function drawStringWithTracking(ctx, text, x, y, px, tier, paintMethod = 'fillText') {
+    const paint = typeof ctx[paintMethod] === 'function' ? ctx[paintMethod].bind(ctx) : ctx.fillText.bind(ctx);
     const hasIndic = containsIndic(text);
     const tracking = hasIndic ? 0 : (tier.letterSpacing || 0) * px;
     if (Math.abs(tracking) < 0.05 || hasIndic) {
-      ctx.fillText(text, x, y);
+      paint(text, x, y);
       return;
     }
     const chars = splitGraphemes(text);
@@ -673,7 +679,7 @@
     const prevAlign = ctx.textAlign;
     ctx.textAlign = 'left';
     for (let i = 0; i < chars.length; i++) {
-      ctx.fillText(chars[i], curX, y);
+      paint(chars[i], curX, y);
       curX += ctx.measureText(chars[i]).width + tracking;
     }
     ctx.textAlign = prevAlign;
@@ -803,6 +809,13 @@
       ctx.shadowBlur = fx.shadowBlur * unit * 0.45;
       ctx.shadowOffsetX = 0;
       ctx.shadowOffsetY = fx.shadowOffsetY * unit * 0.4;
+    }
+    if (tier.strokeWidth > 0 && typeof ctx.strokeText === 'function') {
+      ctx.lineJoin = 'round';
+      ctx.miterLimit = 2;
+      ctx.lineWidth = tier.strokeWidth * unit * 0.45;
+      ctx.strokeStyle = tier.strokeColor || '#07090F';
+      drawStringWithTracking(ctx, text, 0, 0, px, tier, 'strokeText');
     }
     if (tier.gradientEnabled && typeof ctx.createLinearGradient === 'function') {
       const grad = ctx.createLinearGradient(0, -px * 0.55, 0, px * 0.55);
