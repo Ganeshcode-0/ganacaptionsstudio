@@ -736,6 +736,85 @@
                 <div id="templateGalleryStatus" class="text-[10px] text-slate-500" aria-live="polite">Select a design below.</div>
               </div>
               <div id="templateGalleryGrid" class="grid grid-cols-2 gap-2 max-h-[min(60vh,620px)] overflow-y-auto pr-0.5"></div>
+              <details class="rounded-xl border border-white/10 bg-[#0B0E16] p-2.5">
+                <summary class="cursor-pointer select-none text-xs font-bold text-white">Edit selected template</summary>
+                <div id="templateEditForm" class="mt-3 space-y-3">
+                  <div id="templateEditorStatus" class="text-[10px] text-slate-500">Apply a template to a caption to edit its settings.</div>
+                  <label class="block space-y-1 text-[10px] text-slate-400">Text layer
+                    <select id="templateTierSelect" class="w-full rounded-lg bg-[#141824] border border-white/10 px-2 py-2 text-xs text-white">
+                      <option value="tier1">Tier 1</option><option value="tier2" selected>Tier 2 · Hero</option><option value="tier3">Tier 3</option>
+                    </select>
+                  </label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <label class="space-y-1 text-[10px] text-slate-400">Font family<input data-template-tier-key="font" type="text" placeholder="e.g. Poppins" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Weight<select data-template-tier-key="weight" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white"><option>300</option><option>400</option><option>500</option><option>600</option><option>700</option><option>800</option><option>900</option></select></label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Size<input data-template-tier-key="size" type="number" min="10" max="96" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Color<input data-template-tier-key="color" type="color" class="h-8 w-full rounded bg-[#141824] border border-white/10 p-1" /></label>
+                    <label class="flex items-center gap-2 text-[10px] text-slate-300"><input data-template-tier-key="italic" type="checkbox" class="accent-[#FF9F1C]" /> Italic</label>
+                    <label class="flex items-center gap-2 text-[10px] text-slate-300"><input data-template-tier-key="uppercase" type="checkbox" class="accent-[#FF9F1C]" /> Uppercase</label>
+                    <label class="flex items-center gap-2 text-[10px] text-slate-300"><input data-template-tier-key="lowercase" type="checkbox" class="accent-[#FF9F1C]" /> Lowercase</label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Letter spacing<input data-template-tier-key="letterSpacing" type="number" min="-0.08" max="0.25" step="0.01" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Offset X (em)<input data-template-tier-key="offsetXEm" type="number" min="-4.5" max="4.5" step="0.05" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Offset Y (em)<input data-template-tier-key="offsetYEm" type="number" min="-2" max="2" step="0.05" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 rounded-lg border border-white/10 p-2">
+                    <label class="flex items-center gap-2 text-[10px] text-slate-300"><input data-template-tier-key="glowEnabled" type="checkbox" class="accent-[#FF9F1C]" /> Glow</label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Glow color<input data-template-tier-key="glowColor" type="color" class="h-7 w-full rounded bg-[#141824] border border-white/10 p-1" /></label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Glow blur<input data-template-tier-key="glowBlur" type="number" min="0" max="48" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                    <label class="flex items-center gap-2 text-[10px] text-slate-300"><input data-template-tier-key="gradientEnabled" type="checkbox" class="accent-[#FF9F1C]" /> Gradient</label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Gradient 1<input data-template-tier-key="grad1" type="color" class="h-7 w-full rounded bg-[#141824] border border-white/10 p-1" /></label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Gradient 2<input data-template-tier-key="grad2" type="color" class="h-7 w-full rounded bg-[#141824] border border-white/10 p-1" /></label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Gradient 3<input data-template-tier-key="grad3" type="color" class="h-7 w-full rounded bg-[#141824] border border-white/10 p-1" /></label>
+                    <label class="flex items-center gap-2 text-[10px] text-slate-300"><input data-template-tier-key="accentDot" type="checkbox" class="accent-[#FF9F1C]" /> Accent dot</label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Accent color<input data-template-tier-key="accentDotColor" type="color" class="h-7 w-full rounded bg-[#141824] border border-white/10 p-1" /></label>
+                    <label class="flex items-center gap-2 text-[10px] text-slate-300"><input data-template-tier-key="sparkles" type="checkbox" class="accent-[#FF9F1C]" /> Sparkles</label>
+                    <label class="space-y-1 text-[10px] text-slate-400">Entry direction<select data-template-tier-key="enterDir" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white"><option value="none">None</option><option value="up">Up</option><option value="down">Down</option><option value="left">Left</option><option value="right">Right</option><option value="focus">Focus</option></select></label>
+                  </div>
+                  <details class="rounded-lg border border-white/10 p-2">
+                    <summary class="cursor-pointer text-[10px] font-semibold text-slate-300">Position and layout</summary>
+                    <div class="mt-2 grid grid-cols-2 gap-2">
+                      <label class="space-y-1 text-[10px] text-slate-400">X (%)<input data-template-path="position.x" type="number" min="5" max="95" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Y (%)<input data-template-path="position.y" type="number" min="10" max="90" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Scale<input data-template-path="position.scale" type="number" min="0.4" max="2.2" step="0.05" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Max width (%)<input data-template-path="position.maxWidthPct" type="number" min="40" max="96" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Line gap (em)<input data-template-path="position.lineGapEm" type="number" min="-0.65" max="1.2" step="0.02" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Layout<select data-template-path="layoutMode" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white"><option value="stack">Stack</option><option value="inline">Inline</option><option value="diagonal">Diagonal</option><option value="editorial3d">Editorial 3D</option><option value="pill">Pill</option><option value="slam2beat">Slam 2-beat</option></select></label>
+                    </div>
+                  </details>
+                  <details class="rounded-lg border border-white/10 p-2">
+                    <summary class="cursor-pointer text-[10px] font-semibold text-slate-300">Shadow, pill and motion</summary>
+                    <div class="mt-2 grid grid-cols-2 gap-2">
+                      <label class="flex items-center gap-2 text-[10px] text-slate-300"><input data-template-path="effects.shadowEnabled" type="checkbox" class="accent-[#FF9F1C]" /> Shadow</label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Shadow color<input data-template-path="effects.shadowColor" type="color" class="h-7 w-full rounded bg-[#141824] border border-white/10 p-1" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Shadow blur<input data-template-path="effects.shadowBlur" type="number" min="0" max="48" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Shadow Y<input data-template-path="effects.shadowOffsetY" type="number" min="-24" max="32" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="flex items-center gap-2 text-[10px] text-slate-300"><input data-template-path="effects.pillEnabled" type="checkbox" class="accent-[#FF9F1C]" /> Pill background</label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Pill color<input data-template-path="effects.pillColor" type="color" class="h-7 w-full rounded bg-[#141824] border border-white/10 p-1" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Pill opacity<input data-template-path="effects.pillOpacity" type="number" min="0" max="1" step="0.05" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Pill radius<input data-template-path="effects.pillRadius" type="number" min="0" max="40" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Pill padding X<input data-template-path="effects.pillPadX" type="number" min="0" max="40" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Pill padding Y<input data-template-path="effects.pillPadY" type="number" min="0" max="30" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Motion preset<select data-template-path="motion.preset" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white"><option value="focus">Focus</option><option value="pullback">Pullback</option><option value="pop">Pop</option><option value="drop">Drop</option><option value="typewriter">Typewriter</option><option value="slide">Slide</option><option value="slam">Slam</option><option value="fade">Fade</option><option value="none">None</option></select></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Duration (s)<input data-template-path="motion.duration" type="number" min="0.5" max="8" step="0.1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Stagger (s)<input data-template-path="motion.stagger" type="number" min="0" max="1" step="0.02" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Blur amount<input data-template-path="motion.blurAmount" type="number" min="0" max="28" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Camera Z<input data-template-path="motion.cameraZ" type="number" min="0" max="380" step="5" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                    </div>
+                  </details>
+                  <details class="rounded-lg border border-white/10 p-2">
+                    <summary class="cursor-pointer text-[10px] font-semibold text-slate-300">Caption grouping rules</summary>
+                    <div class="mt-2 grid grid-cols-2 gap-2">
+                      <label class="space-y-1 text-[10px] text-slate-400">Max words<input data-template-path="cueBudget.maxWords" type="number" min="1" max="6" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Max lines<input data-template-path="cueBudget.maxLines" type="number" min="1" max="3" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Max characters<input data-template-path="cueBudget.maxChars" type="number" min="10" max="60" step="1" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Pause break (ms)<input data-template-path="cueBudget.pauseBreakMs" type="number" min="120" max="1000" step="10" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white" /></label>
+                      <label class="space-y-1 text-[10px] text-slate-400">Timing mode<select data-template-path="timing.mode" class="w-full rounded bg-[#141824] border border-white/10 px-2 py-1.5 text-xs text-white"><option value="auto">Auto</option><option value="word">Word</option><option value="sentence_fallback">Sentence fallback</option></select></label>
+                    </div>
+                  </details>
+                  <label class="flex items-center gap-2 text-[10px] text-slate-300"><input id="templateEditAllMatching" type="checkbox" class="accent-[#FF9F1C]" /> Apply edits to all captions using this design</label>
+                  <div class="text-[9px] text-slate-500">All changes are stored with the project. Caption text and measured word timestamps are not rewritten by style edits.</div>
+                </div>
+              </details>
             </div>
 
             <div id="stabText" class="space-y-3">
@@ -2827,9 +2906,95 @@
         ];
         const output = {};
         keys.forEach(key => {
-          if (Object.prototype.hasOwnProperty.call(cue, key)) output[key] = cue[key];
+          output[key] = {
+            present: Object.prototype.hasOwnProperty.call(cue, key),
+            value: cue[key]
+          };
         });
         return output;
+      }
+
+      function restoreCaptionStyleAfterTemplate(cue) {
+        const previous = cue && cue._preTemplateStyle;
+        if (previous && typeof previous === 'object') {
+          Object.keys(previous).forEach(key => {
+            if (previous[key]?.present) cue[key] = previous[key].value;
+            else delete cue[key];
+          });
+        }
+      }
+
+      function getNestedTemplateValue(object, path) {
+        return String(path || '').split('.').reduce((value, key) => value && value[key], object);
+      }
+
+      function setNestedTemplateValue(object, path, value) {
+        const keys = String(path || '').split('.');
+        let current = object;
+        for (let index = 0; index < keys.length - 1; index++) {
+          if (!current[keys[index]] || typeof current[keys[index]] !== 'object') current[keys[index]] = {};
+          current = current[keys[index]];
+        }
+        current[keys[keys.length - 1]] = value;
+      }
+
+      function syncTemplateTierEditor() {
+        const form = document.getElementById('templateEditForm');
+        if (!form) return;
+        const cue = getSelectedCaption();
+        const config = cue && cue.templateConfig;
+        const active = Boolean(config && typeof config === 'object');
+        const status = document.getElementById('templateEditorStatus');
+        if (status) status.textContent = active
+          ? `Editing ${config.name || config.id}. Changes affect ${document.getElementById('templateEditAllMatching')?.checked ? 'all matching captions' : 'the selected caption'}.`
+          : 'Select a caption with an applied template to edit its design.';
+        form.querySelectorAll('[data-template-path], [data-template-tier-key]').forEach(control => {
+          control.disabled = !active;
+          const value = control.hasAttribute('data-template-path')
+            ? getNestedTemplateValue(config, control.dataset.templatePath)
+            : config?.[document.getElementById('templateTierSelect')?.value || 'tier2']?.[control.dataset.templateTierKey];
+          if (control.type === 'checkbox') control.checked = Boolean(value);
+          else if (value !== undefined && value !== null) control.value = String(value);
+        });
+        const tierSelect = document.getElementById('templateTierSelect');
+        const applyAll = document.getElementById('templateEditAllMatching');
+        if (tierSelect) tierSelect.disabled = !active;
+        if (applyAll) applyAll.disabled = !active;
+      }
+
+      let templateEditUndoOpen = false;
+      function updateTemplateFromEditor(control) {
+        const cue = getSelectedCaption();
+        if (!cue?.templateConfig) return;
+        const isTierControl = control.hasAttribute('data-template-tier-key');
+        const path = isTierControl ? control.dataset.templateTierKey : control.dataset.templatePath;
+        if (!path) return;
+        if (!templateEditUndoOpen) {
+          pushUndo();
+          templateEditUndoOpen = true;
+        }
+        let value;
+        if (control.type === 'checkbox') value = Boolean(control.checked);
+        else if (control.type === 'number' || control.type === 'range') value = Number(control.value);
+        else value = control.value;
+        const allMatching = Boolean(document.getElementById('templateEditAllMatching')?.checked);
+        const targets = allMatching
+          ? getCaptions().filter(item => item.templateId === cue.templateId && item.templateConfig)
+          : [cue];
+        targets.forEach(target => {
+          const targetConfig = target.templateConfig;
+          if (isTierControl) {
+            const tier = document.getElementById('templateTierSelect')?.value || 'tier2';
+            if (!targetConfig[tier]) return;
+            targetConfig[tier][path] = value;
+            if (path === 'font') window.GanaFontLibrary?.loadFont?.(value);
+          } else {
+            setNestedTemplateValue(targetConfig, path, value);
+            if (path === 'position.x' || path === 'position.y') target[path.split('.')[1]] = value;
+          }
+          templateConfigCache.delete(targetConfig);
+        });
+        renderStageCaptions(false);
       }
 
       function cloneTemplateConfig(config) {
@@ -2873,8 +3038,7 @@
         if (!affected.length) { showToast('No template is applied in this scope.'); return; }
         pushUndo();
         affected.forEach(cue => {
-          const previous = cue._preTemplateStyle;
-          if (previous && typeof previous === 'object') Object.assign(cue, previous);
+          restoreCaptionStyleAfterTemplate(cue);
           delete cue._preTemplateStyle;
           delete cue.templateId;
           delete cue.templateConfig;
@@ -2894,6 +3058,7 @@
 
       function syncStyleControls() {
         const c = getSelectedCaption();
+        syncTemplateTierEditor();
         document.getElementById('styleTextInput').value = c ? c.text : '';
         const bBtn = document.getElementById('btnStyleBehindToggle');
         if (!c) {
@@ -5274,6 +5439,29 @@
 
       // Canonical template library controls.
       document.getElementById('templateSearchInput')?.addEventListener('input', renderTemplateGallery);
+      document.getElementById('templateTierSelect')?.addEventListener('change', syncTemplateTierEditor);
+      document.getElementById('templateEditAllMatching')?.addEventListener('change', syncTemplateTierEditor);
+      const templateEditForm = document.getElementById('templateEditForm');
+      templateEditForm?.addEventListener('input', event => {
+        const control = event.target.closest('[data-template-path], [data-template-tier-key]');
+        if (!control || control.disabled) return;
+        if (control.dataset.templateTierKey === 'font') return;
+        updateTemplateFromEditor(control);
+      });
+      templateEditForm?.addEventListener('change', event => {
+        const control = event.target.closest('[data-template-path], [data-template-tier-key]');
+        if (control && !control.disabled) updateTemplateFromEditor(control);
+        const fontControl = control?.dataset?.templateTierKey === 'font';
+        if (fontControl && control.value.trim()) {
+          window.GanaFontLibrary?.loadFont?.(control.value.trim());
+          if (document.fonts?.load) document.fonts.load(`400 24px "${control.value.trim()}"`).then(() => renderStageCaptions(false)).catch(() => {});
+        }
+        if (templateEditUndoOpen) {
+          templateEditUndoOpen = false;
+          saveStorage();
+          renderAll();
+        }
+      });
       document.getElementById('btnApplyGalleryTemplate')?.addEventListener('click', applyGalleryTemplate);
       document.getElementById('btnRemoveGalleryTemplate')?.addEventListener('click', removeGalleryTemplate);
 
