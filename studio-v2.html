@@ -1888,9 +1888,9 @@
         const templates = engine.STARTING_TEMPLATES || [];
         const caption = getSelectedCaption();
         const preferred = caption?.templateId || caption?.templateConfig?.id || getActiveProject()?.selectedTemplateId;
-        selectedTemplatePickerId = engine.TEMPLATE_MAP[preferred]
-          ? preferred
-          : (engine.TEMPLATE_MAP[selectedTemplatePickerId] ? selectedTemplatePickerId : (templates[0]?.id || null));
+        if (!selectedTemplatePickerId || !engine.TEMPLATE_MAP[selectedTemplatePickerId]) {
+          selectedTemplatePickerId = engine.TEMPLATE_MAP[preferred] ? preferred : (templates[0]?.id || null);
+        }
         select.innerHTML = templates.map(template =>
           '<option value="' + escapeHtml(template.id) + '">' +
           escapeHtml(template.category + ' · ' + template.name) + '</option>'
