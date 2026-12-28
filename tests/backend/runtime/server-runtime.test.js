@@ -134,7 +134,18 @@ async function buildTestApp(extraDeps = {}) {
     }, jwtSecret);
   }
 
-  return { server, app, cfg, projectRepo, queue, jwtSecret, makeJwt, tempDir };
+  function makeOwnerJwt(userId = crypto.randomUUID()) {
+    return signHs256Jwt({
+      sub: userId,
+      email: 'ganacaptionsstudio@gmail.com',
+      email_verified: true,
+      role: 'authenticated',
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      iat: Math.floor(Date.now() / 1000)
+    }, jwtSecret);
+  }
+
+  return { server, app, cfg, projectRepo, queue, jwtSecret, makeJwt, makeOwnerJwt, tempDir };
 }
 
 async function closeServer(server) {
@@ -653,7 +664,7 @@ test('Deepgram /api/config, /api/test-connection, and /api/transcribe work end-t
     baseUrls: { deepgram: `http://127.0.0.1:${dgPort}` }
   });
 
-  const { server } = await buildTestApp({ providerRegistry: dgRegistry });
+  const { server, makeOwnerJwt } = await buildTestApp({ providerRegistry: dgRegistry });
   try {
     const cfgRes = await request(server, { path: '/api/config' });
     assert.strictEqual(cfgRes.status, 200);
@@ -670,7 +681,10 @@ test('Deepgram /api/config, /api/test-connection, and /api/transcribe work end-t
     const wavBuf = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(8), Buffer.from('WAVE'), Buffer.alloc(64)]);
     const txRes = await fetch(`http://127.0.0.1:${port}/api/transcribe?provider=deepgram&language=english`, {
       method: 'POST',
-      headers: { 'Content-Type': 'audio/wav' },
+      headers: {
+        'Content-Type': 'audio/wav',
+        Authorization: 'Bearer ' + makeOwnerJwt()
+      },
       body: wavBuf
     });
     const txJson = await txRes.json();
