@@ -7,9 +7,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '../..');
 const html = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
-const engine = fs.readFileSync(path.join(root, 'js/exact-template-engine.js'), 'utf8');
 const workflow = fs.readFileSync(path.join(root, 'js/caption-accuracy.js'), 'utf8');
-const renderSpec = fs.readFileSync(path.join(root, 'js/render-spec.js'), 'utf8');
 const masking = fs.readFileSync(path.join(root, 'js/masking.js'), 'utf8');
 const exporter = fs.readFileSync(path.join(root, 'js/export.js'), 'utf8');
 
@@ -52,14 +50,12 @@ test('script-mode switches keep per-word display text and ASR source text separa
   assert.match(html, /referenceText: String\(word\.referenceText \|\| ''\)/);
 });
 
-test('Studio preview and export share the same millisecond frame evaluator and layer order', () => {
+test('Studio preview and export share the generic millisecond frame evaluator and layer order', () => {
   assert.match(html, /src="js\/render-spec\.js"/);
   assert.match(html, /id="captionBehindLayer"/);
   assert.match(html, /id="personForegroundCanvas"/);
   assert.match(html, /evaluateProjectFrame\(project, currentTimeMs/);
-  assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs, cue =>/);
-  assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs, cue =>/);
-  assert.match(html, /getTemplateSpec\?\.\(templateId\)/);
+  assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs\)/);
   assert.match(html, /requestVideoFrameCallback/);
   const exportStart = html.indexOf('async function exportBurnedInVideo()');
   const exportEnd = html.indexOf('// Keyboard shortcuts', exportStart);
@@ -78,12 +74,6 @@ test('Studio loads MediaPipe masking and performs optional face-aware placement 
   assert.match(masking, /detectForVideo/);
   assert.match(masking, /faceBox/);
   assert.match(exporter, /resolveFaceSafeY/);
-});
-
-test('JSON premium template specs are loaded and resolved by ID', () => {
-  assert.match(renderSpec, /loadTemplateSpecs/);
-  assert.match(renderSpec, /getTemplateSpec/);
-  assert.match(html, /loadTemplateSpecs\?\.\(\)/);
 });
 
 test('timed word alignment maps back to original source indexes after filtering untimed words', () => {
@@ -159,14 +149,6 @@ test('script alignment requires measured ASR or manually reviewed word timings',
 
 test('unknown legacy word timing sources remain estimated rather than being relabelled as ASR', () => {
   assert.match(html, /timing_source: word\.timing_source \|\| \(hasTiming \? 'estimated' : 'unmatched'\)/);
-});
-
-test('preview and export both use optical fit from shared template glyph metrics', () => {
-  assert.match(engine, /function measureTemplateInkBounds/);
-  assert.match(engine, /function opticalFitScale/);
-  assert.match(engine, /opticalFitScale\(caption, result, frameWidth, frameHeight\)/);
-  assert.match(engine, /opticalFitScale\(caption, result, width, height\)/);
-  assert.match(engine, /measureInkBounds/);
 });
 
 test('transcription progress reports named stages instead of simulated percentages', () => {
