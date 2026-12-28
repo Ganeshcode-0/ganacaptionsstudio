@@ -420,9 +420,23 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
         const pixels = outputCtx.getImageData(0, 0, 540, 960).data;
         let renderedPixels = 0;
         for (let p = 0; p < pixels.length; p += 16) {
-          if (pixels[p] > 16 || pixels[p + 1] > 16 || pixels[p + 2] > 16) renderedPixels++;
+          if (pixels[p] > 24 || pixels[p + 1] > 27 || pixels[p + 2] > 30) renderedPixels++;
         }
-        if (renderedPixels < 20 || thumbnailPixels < 10) throw new Error('Canvas preview rendered blank');
+        const stageVideo = document.getElementById('stageVideo');
+        if (stageVideo && Number.isFinite(Number(appliedCue.start))) {
+          const targetTime = Math.max(0, Math.min((stageVideo.duration || 3) - 0.05, Number(appliedCue.start) + 0.18));
+          try { stageVideo.currentTime = targetTime; } catch (_) {}
+          await new Promise(resolve => setTimeout(resolve, 260));
+        }
+        const stageCanvas = document.getElementById('captionStageFrontCanvas');
+        let stageAlphaPixels = 0;
+        if (stageCanvas?.width && stageCanvas?.height) {
+          const stageData = stageCanvas.getContext('2d').getImageData(0, 0, stageCanvas.width, stageCanvas.height).data;
+          for (let p = 3; p < stageData.length; p += 4) if (stageData[p] > 10) stageAlphaPixels++;
+        }
+        if (renderedPixels < 20 || thumbnailPixels < 10 || stageAlphaPixels < 20) {
+          throw new Error('Template thumbnail, renderer frame, or actual stage preview was blank');
+        }
         return {
           cards: cards.length,
           selectedTemplate: appliedCue.templateId,
@@ -430,6 +444,9 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
           measuredWordCount: (appliedCue.words || []).length,
           thumbnailPixels,
           renderedPixels,
+          stageAlphaPixels,
+          stageCanvasWidth: stageCanvas?.width || 0,
+          stageCanvasHeight: stageCanvas?.height || 0,
           outputBox: frame.box
         };
       })()`
@@ -439,6 +456,8 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
     assert.equal(templateQa.result.value.timingPreserved, true);
     assert.ok(templateQa.result.value.renderedPixels > 20, 'Canonical renderer produced no visible frame pixels');
     assert.ok(templateQa.result.value.thumbnailPixels > 10, 'Template gallery thumbnail produced no visible pixels');
+    assert.ok(templateQa.result.value.stageAlphaPixels > 20, 'Actual Studio V2 stage preview has no template ink');
+    assert.ok(templateQa.result.value.stageCanvasWidth > 0 && templateQa.result.value.stageCanvasHeight > 0);
     assert.ok(templateQa.result.value.outputBox.width > 0 && templateQa.result.value.outputBox.height > 0);
 
     // Capture real-browser evidence with the template applied.
