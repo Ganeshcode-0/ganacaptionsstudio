@@ -8,23 +8,26 @@ const render = require('../../js/render-spec.js');
 
 const root = path.resolve(__dirname, '../..');
 
-test('Studio V2 no longer loads or exposes the retired template system', () => {
+test('Studio V2 loads the JSON-backed canonical template engine without legacy renderers', () => {
   const html = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
+  assert.match(html, /<script src="js\\/canonical-template-engine\\.js"><\\/script>/);
+  assert.match(html, /assets\\/templates\\/gana-template-catalog\\.v3\\.json/);
+  assert.match(html, /id="templatePickerSelect"/);
+  assert.match(html, /id="btnApplyTemplateSelected"/);
+  assert.match(html, /function applyTemplateToSelectedCaption\\(\\)/);
+  assert.match(html, /function applyTemplateToAllCaptions\\(\\)/);
   for (const retired of [
-    'canonical-template-engine.js',
     'five-templates.js',
     'exact-template-engine.js',
     'GanaFiveTemplates',
-    'GanaCanonicalTemplateEngine',
     'GanaExactTemplateLibrary',
     'data-apply-tpl',
-    'templateCardGrid',
-    'btnApplyTemplateAll'
+    'templateCardGrid'
   ]) {
-    assert.equal(html.includes(retired), false, 'Studio V2 still references ' + retired);
+    assert.equal(html.includes(retired), false, 'Studio V2 still references retired renderer ' + retired);
   }
-  assert.match(html, /function getDefaultCaptionStyle\(text\)/);
-  assert.match(html, /getDefaultCaptionStyle\(txt\)/);
+  assert.match(html, /function getDefaultCaptionStyle\\(text\\)/);
+  assert.match(html, /getDefaultCaptionStyle\\(txt\\)/);
 });
 
 test('generic caption timing still works without any template registry', () => {
