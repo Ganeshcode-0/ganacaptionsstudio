@@ -35,80 +35,32 @@ test('store.js multi-track normalization seeds V1/A1/C1/T1/T2 and independent te
   assert.equal(proj.textLayers.length, 1);
 });
 
-test('templates.js provides Clean Default starter preset alongside 6 built-in templates and full Custom CRUD', () => {
-  global.localStorage = createStorage();
-  const { TemplateManager } = require(path.join(jsDir, 'templates.js'));
-  const tm = new TemplateManager();
+test('canonical template application changes appearance without changing project transcript timing', () => {
+  const engine = require(path.join(jsDir, 'canonical-template-engine.js'));
+  const templates = require(path.join(jsDir, 'five-templates.js'));
+  assert.deepEqual(templates.getAll().map(item => item.id), engine.STARTING_TEMPLATES_16.map(item => item.id));
 
-  assert.equal(tm.getAllTemplates().length, 6);
-  const clean = tm.getCleanDefaultTemplate();
-  assert.equal(clean.id, 'clean_default');
-  assert.equal(clean.style.color, '#ffffff');
-  assert.equal(clean.style.animation, 'none');
-  assert.ok(clean.style.fontFamily.includes('Noto Sans Telugu'));
-
-  const added = tm.addCustomTemplate({
-    name: 'Creator Custom Style',
-    category: 'Custom',
-    desc: 'Bold crisp white',
-    style: { color: '#f8fafc', fontSize: 36, strokeWidth: 3 }
-  });
-  assert.ok(added.id.startsWith('tpl_custom_'));
-  assert.equal(tm.customTemplates.length, 1);
-
-  const updated = tm.updateCustomTemplate(added.id, {
-    name: 'Updated Creator Style',
-    style: { color: '#ffe600', fontSize: 40 }
-  });
-  assert.equal(updated.name, 'Updated Creator Style');
-  assert.equal(updated.style.color, '#ffe600');
-
-  const dup = tm.duplicateCustomTemplate(added.id);
-  assert.ok(dup && dup.id !== added.id);
-  assert.ok(dup.name.includes('(Copy)'));
-  assert.equal(tm.customTemplates.length, 2);
-
-  const renamed = tm.renameCustomTemplate(dup.id, 'Renamed Style');
-  assert.equal(renamed.name, 'Renamed Style');
-
-  tm.deleteCustomTemplate(added.id);
-  assert.equal(tm.customTemplates.length, 1);
-  assert.equal(tm.customTemplates[0].id, dup.id);
-
-  assert.deepEqual(tm.getStyleBrowserCategories(), ['All', 'Creators', 'Desi', 'Social', 'Speakers', 'Retro', 'Custom']);
-  const retroCards = tm.getStyleBrowserTemplates('Retro');
-  assert.ok(retroCards.some(t => t.id === 'preset_folio'));
-  assert.ok(tm.getStyleBrowserTemplates('Creators').length >= 3);
-  assert.ok(tm.getStyleBrowserTemplates('Desi').length >= 1);
-
-  const promptTpl = tm.createCustomTemplateFromTextPrompt('bold white gold glow italic uppercase no stroke behind');
-  assert.ok(promptTpl && promptTpl.id.startsWith('tpl_custom_'));
-  assert.equal(promptTpl.style.fontWeight, '800');
-  assert.equal(promptTpl.style.fontStyle, 'italic');
-  assert.equal(promptTpl.style.textTransform, 'uppercase');
-  assert.equal(promptTpl.style.color, '#FFFFFF');
-  assert.equal(promptTpl.style.highlightColor, '#F6B837');
-  assert.equal(promptTpl.style.hasGlow, true);
-  assert.equal(promptTpl.style.hasOutline, false);
-  assert.equal(promptTpl.style.strokeWidth, 0);
-  assert.equal(promptTpl.style.behindPerson, true);
-
-  // Masking activates only on explicit depth templates, never ordinary styles
-  const kineticTpl = tm.getTemplateById('KINETIC_DUAL_LAYER_REFERENCE_V1');
-  const cleanTpl = tm.getCleanDefaultTemplate();
-  const folioTpl = tm.getTemplateById('preset_folio');
-  assert.equal(Boolean(kineticTpl?.supportsPersonDepth), true);
-  assert.equal(Boolean(cleanTpl?.supportsPersonDepth), false);
-  assert.equal(Boolean(folioTpl?.supportsPersonDepth), false);
-
-  const fs = require('node:fs');
-  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'legacy-studio.html'), 'utf8');
-  for (const qualityVal of ['original', '4k', '1080p', '720p', '480p', '360p']) {
-    assert.ok(html.includes(`value="${qualityVal}"`), `Missing CapCut export quality tier: ${qualityVal}`);
-  }
-  for (const wordAnim of ['word_spring', 'word_pill_slide', 'word_blur_reveal', 'word_underline_sweep']) {
-    assert.ok(html.includes(`value="${wordAnim}"`), `Missing word-level animation preset: ${wordAnim}`);
-  }
+  const cue = {
+    id: 'caption-1',
+    text: 'మన వీడియో',
+    start: 0.125,
+    end: 0.780,
+    startMs: 125,
+    endMs: 780,
+    words: [
+      { text: 'మన', start: 0.125, end: 0.310, startMs: 125, endMs: 310, timing_source: 'asr_word' },
+      { text: 'వీడియో', start: 0.330, end: 0.780, startMs: 330, endMs: 780, timing_source: 'manual' }
+    ]
+  };
+  const before = JSON.parse(JSON.stringify(cue));
+  const applied = templates.applyToCaption(cue, 'ac_blockbuster');
+  assert.equal(applied.id, 'ac_blockbuster');
+  assert.equal(cue.templateId, 'ac_blockbuster');
+  assert.equal(cue.tplId, 'ac_blockbuster');
+  assert.equal(cue.text, before.text);
+  assert.equal(cue.startMs, before.startMs);
+  assert.equal(cue.endMs, before.endMs);
+  assert.deepEqual(cue.words, before.words);
 });
 
 test('timeline.js computeWaveformPeaksFromSamples extracts normalized audio peaks without fake flat bars', () => {

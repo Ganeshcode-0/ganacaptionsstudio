@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '../..');
 const html = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
-const engine = fs.readFileSync(path.join(root, 'js/exact-template-engine.js'), 'utf8');
+const engine = fs.readFileSync(path.join(root, 'js/canonical-template-engine.js'), 'utf8');
 const workflow = fs.readFileSync(path.join(root, 'js/caption-accuracy.js'), 'utf8');
 const renderSpec = fs.readFileSync(path.join(root, 'js/render-spec.js'), 'utf8');
 const masking = fs.readFileSync(path.join(root, 'js/masking.js'), 'utf8');
@@ -80,10 +80,13 @@ test('Studio loads MediaPipe masking and performs optional face-aware placement 
   assert.match(exporter, /resolveFaceSafeY/);
 });
 
-test('JSON premium template specs are loaded and resolved by ID', () => {
+test('the supplied canonical JSON catalogue is loaded and resolved by ID', () => {
   assert.match(renderSpec, /loadTemplateSpecs/);
   assert.match(renderSpec, /getTemplateSpec/);
+  assert.match(renderSpec, /assets\/templates\/gana-template-catalog\.v3\.json/);
   assert.match(html, /loadTemplateSpecs\?\.\(\)/);
+  const catalog = JSON.parse(fs.readFileSync(path.join(root, 'assets/templates/gana-template-catalog.v3.json'), 'utf8'));
+  assert.ok(Array.isArray(catalog) && catalog.length > 0);
 });
 
 test('timed word alignment maps back to original source indexes after filtering untimed words', () => {
@@ -161,12 +164,14 @@ test('unknown legacy word timing sources remain estimated rather than being rela
   assert.match(html, /timing_source: word\.timing_source \|\| \(hasTiming \? 'estimated' : 'unmatched'\)/);
 });
 
-test('preview and export both use optical fit from shared template glyph metrics', () => {
-  assert.match(engine, /function measureTemplateInkBounds/);
-  assert.match(engine, /function opticalFitScale/);
-  assert.match(engine, /opticalFitScale\(caption, result, frameWidth, frameHeight\)/);
-  assert.match(engine, /opticalFitScale\(caption, result, width, height\)/);
-  assert.match(engine, /measureInkBounds/);
+test('preview and export use the same canonical renderer with grapheme-safe glyph measurement and safe-zone fitting', () => {
+  assert.match(engine, /function measureTextSafe/);
+  assert.match(engine, /function fitRowToSafeOrFrame/);
+  assert.match(engine, /function computeSafeZoneRect/);
+  assert.match(engine, /function splitGraphemes/);
+  assert.match(html, /function renderCanonicalCaptionCue/);
+  assert.match(html, /renderCanonicalCaptionCue\(templateContext, renderCue, state\.currentTime, renderWidth, renderHeight\)/);
+  assert.match(html, /if \(renderCanonicalCaptionCue\(ctx, c, t, w, h\)\) return;/);
 });
 
 test('transcription progress reports named stages instead of simulated percentages', () => {

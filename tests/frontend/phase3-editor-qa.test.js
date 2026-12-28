@@ -366,18 +366,35 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
         const beforeTimes = JSON.stringify(beforeRaw[0].captions.map(c => (c.words || []).map(w => [w.startMs, w.endMs])));
 
         const signatures = new Set();
+        const pixelEvidence = [];
         for (const btn of btns) {
           btn.click();
-          const layer = document.getElementById('captionRenderLayer');
-          const child = layer.firstElementChild;
-          if (!child) throw new Error('Template ' + btn.getAttribute('data-apply-tpl') + ' rendered empty DOM');
-          const cs = getComputedStyle(child);
-          signatures.add([cs.fontFamily, cs.fontWeight, cs.textTransform, child.style.backgroundColor, child.dataset.templateId || ''].join('|'));
+          const canvas = document.getElementById('captionFrontTemplateCanvas');
+          if (!canvas || !canvas.width || !canvas.height) {
+            throw new Error('Template ' + btn.getAttribute('data-apply-tpl') + ' did not initialize the canonical preview canvas');
+          }
+          const ctx = canvas.getContext('2d');
+          if (!ctx) throw new Error('Template ' + btn.getAttribute('data-apply-tpl') + ' has no 2D preview context');
+          const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          let hash = 2166136261;
+          let visibleSamples = 0;
+          for (let i = 3; i < pixels.length; i += 64) {
+            const alpha = pixels[i];
+            if (alpha > 12) visibleSamples++;
+            hash = Math.imul(hash ^ pixels[i - 3], 16777619);
+            hash = Math.imul(hash ^ pixels[i - 2], 16777619);
+            hash = Math.imul(hash ^ pixels[i - 1], 16777619);
+            hash = Math.imul(hash ^ alpha, 16777619);
+          }
+          if (!visibleSamples) throw new Error('Template ' + btn.getAttribute('data-apply-tpl') + ' produced no visible caption pixels');
+          const signature = (hash >>> 0).toString(16);
+          signatures.add(signature);
+          pixelEvidence.push({ id: btn.getAttribute('data-apply-tpl'), signature, visibleSamples });
         }
         const afterRaw = JSON.parse(localStorage.getItem('${STORAGE_KEY}') || '[]');
         const afterTimes = JSON.stringify(afterRaw[0].captions.map(c => (c.words || []).map(w => [w.startMs, w.endMs])));
         if (beforeTimes !== afterTimes) throw new Error('Template switch mutated word timestamps!');
-        return { count: ids.length, ids, distinctSignatures: signatures.size };
+        return { count: ids.length, ids, distinctSignatures: signatures.size, pixelEvidence };
       })()`
     });
     assert.equal(templateQa.result.value.count, 16, `Expected 16 template buttons, got ${JSON.stringify(templateQa.result.value)}`);

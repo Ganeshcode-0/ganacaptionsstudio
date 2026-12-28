@@ -112,7 +112,7 @@ test('Auto Captions has an abortable request and honest animated stage progress'
 });
 
 test('Exact template scale handle changes templateScale, not only ordinary fontSize', () => {
-  assert.ok(studio.includes('const isExactTemplate = Boolean(window.GanaExactTemplateLibrary?.has?.(c))'));
+  assert.ok(studio.includes('const isExactTemplate = Boolean(getCanonicalTemplateConfigForCue(c))'));
   assert.ok(studio.includes('c.templateScale = Math.max(35, Math.min(200'));
   assert.ok(studio.includes("badge.textContent = c.templateScale + '%'"));
 });
@@ -143,7 +143,7 @@ test('Uploaded Creator keyframes are rendered by the export canvas renderer', ()
 });
 
 test('Exact-template selection bounds follow the templateScale value', () => {
-  assert.ok(studio.includes('const exactTemplateScale = exactLibrary?.has?.(selected)'));
+  assert.ok(studio.includes('const exactTemplateScale = getCanonicalTemplateConfigForCue(selected)'));
   assert.ok(studio.includes('scaleFactor * exactTemplateScale'));
 });
 

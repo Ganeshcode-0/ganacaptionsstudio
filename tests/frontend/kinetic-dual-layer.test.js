@@ -6,7 +6,6 @@ const path = require('node:path');
 
 const jsDir = path.resolve(__dirname, '..', '..', 'js');
 const KineticDualLayer = require(path.join(jsDir, 'kinetic-dual-layer.js'));
-const { TemplateManager } = require(path.join(jsDir, 'templates.js'));
 const { ProjectStore, normalizeProjectMultiTrack } = require(path.join(jsDir, 'store.js'));
 const { getActiveRenderLayers } = require(path.join(jsDir, 'export.js'));
 
@@ -19,17 +18,10 @@ function createStorage() {
   };
 }
 
-test('KINETIC_DUAL_LAYER_REFERENCE_V1 preset registers cleanly alongside 6 core built-ins and survives store reload', async () => {
+test('Kinetic Dual-Layer generated caption and text layers survive project store reload', async () => {
   global.localStorage = createStorage();
-  const tm = new TemplateManager();
-  assert.equal(tm.getAllTemplates().length, 6);
+  assert.equal(KineticDualLayer.KINETIC_DUAL_LAYER_PRESET_ID, 'KINETIC_DUAL_LAYER_REFERENCE_V1');
 
-  const preset = tm.getKineticDualLayerPreset();
-  assert.equal(preset.id, KineticDualLayer.KINETIC_DUAL_LAYER_PRESET_ID);
-  assert.equal(preset.name, 'Kinetic Dual-Layer — Reference Match');
-  assert.equal(tm.resolveTemplateId({ templateId: KineticDualLayer.KINETIC_DUAL_LAYER_PRESET_ID }), KineticDualLayer.KINETIC_DUAL_LAYER_PRESET_ID);
-
-  // Verify persistence in ProjectStore without dropping kineticRole, kickerText, styleLocked, or hasMotionStreak
   const store = new ProjectStore({ storage: global.localStorage });
   const words = [
     { text: 'Being', start: 0.1, end: 0.35, confidence: 0.96 },
@@ -40,6 +32,8 @@ test('KINETIC_DUAL_LAYER_REFERENCE_V1 preset registers cleanly alongside 6 core 
     { text: '$1M', start: 1.75, end: 2.3, confidence: 0.99 }
   ];
   const built = KineticDualLayer.buildKineticDualLayerTimeline(words);
+  assert.ok(built.captions.length > 0);
+  assert.ok(built.emphasisOverlays.length > 0);
   const proj = await store.createProject({
     title: 'Kinetic Persistence Test',
     captions: built.captions,
@@ -49,10 +43,11 @@ test('KINETIC_DUAL_LAYER_REFERENCE_V1 preset registers cleanly alongside 6 core 
 
   const reloadedStore = new ProjectStore({ storage: global.localStorage });
   const reloaded = normalizeProjectMultiTrack(reloadedStore.getProject(proj.id));
-  assert.equal(reloaded.activeStylePresetId, 'KINETIC_DUAL_LAYER_REFERENCE_V1');
+  assert.equal(reloaded.activeStylePresetId, KineticDualLayer.KINETIC_DUAL_LAYER_PRESET_ID);
   assert.ok(reloaded.captions.length >= 1);
   assert.ok(reloaded.textLayers.length >= 1);
   assert.ok(reloaded.textLayers.some(t => t.kineticRole === 'callout' && t.text === '$1M'));
+  assert.deepEqual(reloaded.captions[0].words, built.captions[0].words);
 });
 
 test('Test 1 & 2: Different voice-overs & lengths keep consistent 3-layer identity without duplicating words', () => {

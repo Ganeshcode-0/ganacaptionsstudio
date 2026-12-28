@@ -101,7 +101,7 @@ test('Studio V2 no longer contains a competing ten-item template registry', () =
 
 test('Template library presents only the canonical sixteen-template catalogue', () => {
   const html = fs.readFileSync(path.join(__dirname, '../../template-library.html'), 'utf8');
-  assert.match(html, /Sixteen exact caption templates/);
+  assert.match(html, /Exact Gana caption templates/);
   assert.match(html, /library\?\.getAll\?\.\(\)/);
   assert.match(html, /js\/canonical-template-engine\.js/);
   assert.doesNotMatch(html, /Exported all 16/);

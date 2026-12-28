@@ -5779,7 +5779,10 @@ app.endUndoGroup();`;
       }
 
       // ==================== INIT ====================
-      // Canonical template specs are registered synchronously by js/five-templates.js.
+      // Register the canonical adapter first, then load the supplied JSON catalogue as fallback metadata.
+      window.GanaRenderSpec?.loadTemplateSpecs?.().catch(error => {
+        console.warn('[Gana] Canonical template catalogue unavailable; synchronously registered templates remain active.', error);
+      });
       loadStorage();
       setupCanvasBboxInteractions();
       setStyleSubTab('text');

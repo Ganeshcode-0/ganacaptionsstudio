@@ -293,38 +293,38 @@ test('transcription.js validates media blobs cleanly and parses SRT + provider p
   assert.equal(dgNormCaps[0].words[1].start, 0.55);
 });
 
-test('templates.js exposes the exact 6 built-in templates accurately without inflated counts', () => {
-  const { TemplateManager } = require(path.join(jsDir, 'templates.js'));
-  const tm = new TemplateManager();
-  assert.equal(tm.getAllTemplates().length, 6);
-  assert.equal(tm.getTemplateById('gana_hormozi_bold').name, 'Hormozi Viral Box');
+test('canonical template catalogue migrates saved captions without changing transcript or timings', () => {
+  const engine = require(path.join(jsDir, 'canonical-template-engine.js'));
+  const templates = require(path.join(jsDir, 'five-templates.js'));
+  const fs = require('node:fs');
+  const catalog = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'assets/templates/gana-template-catalog.v3.json'), 'utf8'));
+  assert.deepEqual(catalog.map(item => item.id), engine.STARTING_TEMPLATES_16.map(item => item.id));
 
-  const curatedIds = [
-    'KINETIC_DUAL_LAYER_REFERENCE_V1',
-    'preset_gana_unsaid',
-    'preset_desi_bold',
-    'preset_liquid_glass',
-    'preset_deep_glow',
-    'preset_folio',
-    'sapphire_script_glow',
-    'molten_gold_sparkle',
-    'flame_dot_creator',
-    'clean_word_drop',
-    'asymmetric_3d_editorial',
-    'electric_blue_hero',
-    'condensed_impact_block',
-    'neon_violet_typescript'
-  ];
-  const browserAll = tm.getStyleBrowserTemplates('All');
-  for (const id of curatedIds) {
-    const tpl = tm.getTemplateById(id);
-    assert.equal(tpl.id, id);
-    assert.ok(browserAll.some(item => item.id === id), `Missing style browser preset ${id}`);
-  }
-  assert.equal(browserAll.length, curatedIds.length);
-  assert.equal(tm.getTemplateById('preset_liquid_glass').style.glassBlur, 14);
-  assert.equal(tm.getTemplateById('preset_deep_glow').style.glowColor, '#ff4ff0');
-  assert.equal(tm.getTemplateById('preset_folio').category, 'Retro');
+  const project = {
+    id: 'persisted-template-project',
+    captions: [{
+      id: 'cue-1',
+      text: 'Hello ప్రపంచం',
+      start: 0.08,
+      end: 0.9,
+      startMs: 80,
+      endMs: 900,
+      words: [
+        { text: 'Hello', startMs: 80, endMs: 420, timing_source: 'asr_word' },
+        { text: 'ప్రపంచం', startMs: 450, endMs: 900, timing_source: 'manual' }
+      ],
+      templateId: 'ac_blockbuster'
+    }]
+  };
+  const before = JSON.parse(JSON.stringify(project.captions[0]));
+  const result = templates.migrateProject(project);
+  assert.equal(result.changed, true);
+  assert.equal(project.captions[0].tplId, 'ac_blockbuster');
+  assert.equal(project.captions[0].text, before.text);
+  assert.equal(project.captions[0].startMs, before.startMs);
+  assert.equal(project.captions[0].endMs, before.endMs);
+  assert.deepEqual(project.captions[0].words, before.words);
+  assert.equal(project.ganaTemplateSystemVersion, 3);
 });
 
 test('export.js reports honest browser MediaRecorder export capabilities and records export history', () => {
