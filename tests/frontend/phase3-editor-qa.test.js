@@ -149,7 +149,7 @@ async function launchChrome(targetUrl) {
   };
 }
 
-test('Phase 3 Real Editor Workflow, 16-Template Canvas QA, Timeline Scroll/Layers, Persistence, and Muxed Audio+Video Export', async (t) => {
+test('Phase 3 Real Editor Workflow, Caption Editing, Timeline Scroll/Layers, Persistence, and Muxed Audio+Video Export', async (t) => {
   const chromePath = findChromePath();
   const ffmpegPath = findTool('ffmpeg');
   const ffprobePath = findTool('ffprobe');
@@ -233,7 +233,7 @@ test('Phase 3 Real Editor Workflow, 16-Template Canvas QA, Timeline Scroll/Layer
     let ready = false;
     for (let i = 0; i < 40; i++) {
       const res = await cdp.send('Runtime.evaluate', {
-        expression: `Boolean(window.GanaFiveTemplates && window.GanaRenderSpec && document.getElementById('homeVideoInput'))`,
+        expression: `Boolean(window.GanaRenderSpec && document.getElementById('homeVideoInput'))`,
         returnByValue: true
       });
       if (res?.result?.value === true) {
@@ -245,7 +245,7 @@ test('Phase 3 Real Editor Workflow, 16-Template Canvas QA, Timeline Scroll/Layer
     if (!ready) {
       const diag = await cdp.send('Runtime.evaluate', {
         returnByValue: true,
-        expression: `({ href: location.href, readyState: document.readyState, ft: !!window.GanaFiveTemplates, rs: !!window.GanaRenderSpec, hvi: !!document.getElementById('homeVideoInput') })`
+        expression: `({ href: location.href, readyState: document.readyState, rs: !!window.GanaRenderSpec, hvi: !!document.getElementById('homeVideoInput') })`
       });
       const excs = cdp.events.filter(e => e.method === 'Runtime.exceptionThrown').map(e => e.params?.exceptionDetails);
       assert.fail(`Studio V2 failed to initialize: ${JSON.stringify(diag?.result?.value)} exceptions=${JSON.stringify(excs)}`);
@@ -356,62 +356,6 @@ test('Phase 3 Real Editor Workflow, 16-Template Canvas QA, Timeline Scroll/Layer
     assert.equal(editRun.result.value.savedStartMs, 50);
     assert.equal(editRun.result.value.savedEndMs, 480);
 
-    // 4. Sixteen-template Canvas QA + verify timestamps never mutate + distinct visual identity.
-    // The canonical Canvas is the visible renderer; there should be no DOM caption child.
-    const templateQa = await cdp.send('Runtime.evaluate', {
-      awaitPromise: true,
-      returnByValue: true,
-      expression: `(async () => {
-        const btns = [...document.querySelectorAll('[data-apply-tpl]')];
-        const ids = btns.map(b => b.getAttribute('data-apply-tpl'));
-        const beforeRaw = JSON.parse(localStorage.getItem('${STORAGE_KEY}') || '[]');
-        const beforeTimes = JSON.stringify(beforeRaw[0].captions.map(c => (c.words || []).map(w => [w.startMs, w.endMs])));
-        const canvas = document.getElementById('captionStageFrontCanvas');
-        if (!canvas) throw new Error('Missing canonical front-stage Canvas');
-
-        const waitForInk = async (label) => {
-          for (let attempt = 0; attempt < 160; attempt++) {
-            const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
-            let alphaPixels = 0;
-            for (let i = 3; i < data.length; i += 16) {
-              if (data[i] > 10) alphaPixels++;
-            }
-            if (alphaPixels >= 10) return data;
-            await new Promise(resolve => setTimeout(resolve, 50));
-          }
-          throw new Error('Canonical stage Canvas remained blank after font-ready repaint: ' + label);
-        };
-
-        const signatures = new Set();
-        for (const btn of btns) {
-          const templateId = btn.getAttribute('data-apply-tpl');
-          btn.click();
-          const data = await waitForInk(templateId);
-          let hash = 2166136261;
-          let alphaPixels = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            if (data[i + 3] > 10) alphaPixels++;
-            hash = Math.imul(hash ^ data[i], 16777619);
-            hash = Math.imul(hash ^ data[i + 1], 16777619);
-            hash = Math.imul(hash ^ data[i + 2], 16777619);
-            hash = Math.imul(hash ^ data[i + 3], 16777619);
-          }
-          if (alphaPixels < 10) throw new Error('Template ' + templateId + ' rendered no visible Canvas pixels');
-          signatures.add((hash >>> 0).toString(16));
-          const legacyNodes =
-            (document.getElementById('captionRenderLayer')?.childElementCount || 0) +
-            (document.getElementById('captionBehindLayer')?.childElementCount || 0);
-          if (legacyNodes !== 0) throw new Error('Template ' + templateId + ' created a duplicate DOM caption');
-        }
-        const afterRaw = JSON.parse(localStorage.getItem('${STORAGE_KEY}') || '[]');
-        const afterTimes = JSON.stringify(afterRaw[0].captions.map(c => (c.words || []).map(w => [w.startMs, w.endMs])));
-        if (beforeTimes !== afterTimes) throw new Error('Template switch mutated word timestamps!');
-        return { count: ids.length, ids, distinctSignatures: signatures.size };
-      })()`
-    });
-    assert.equal(templateQa.result.value.count, 16, `Expected 16 template buttons, got ${JSON.stringify(templateQa.result.value)}`);
-    assert.ok(templateQa.result.value.distinctSignatures >= 5, 'Templates did not produce distinct Canvas appearances');
-
     // 5. Aspect ratio switching QA
     const aspectQa = await cdp.send('Runtime.evaluate', {
       returnByValue: true,
@@ -476,7 +420,7 @@ test('Phase 3 Real Editor Workflow, 16-Template Canvas QA, Timeline Scroll/Layer
     let reloaded = false;
     for (let i = 0; i < 40; i++) {
       const res = await cdp.send('Runtime.evaluate', {
-        expression: `Boolean(window.GanaFiveTemplates && document.querySelector('[data-open-proj]'))`,
+        expression: `Boolean(window.GanaRenderSpec && document.querySelector('[data-open-proj]'))`,
         returnByValue: true
       });
       if (res?.result?.value === true) {
