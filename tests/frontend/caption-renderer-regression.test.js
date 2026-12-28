@@ -73,9 +73,14 @@ test('Studio V2 applies safe zones, active word opacity, and speaker labels in p
   assert.match(html, /frameState\.wordOpacity/);
 });
 
-test('Studio V2 no longer loads the retired template registries', () => {
+test('Studio V2 loads the canonical JSON template engine without legacy registries', () => {
   const html = fs.readFileSync(path.join(__dirname, '../../studio-v2.html'), 'utf8');
-  assert.doesNotMatch(html, /EXACT_MATCH_CARDS|GanaFiveTemplates|GanaCanonicalTemplateEngine|GanaExactTemplateLibrary/);
+  assert.ok(html.includes('GanaCanonicalTemplateEngine'));
+  assert.ok(html.includes('js/canonical-template-engine.js'));
+  assert.ok(html.includes('gana-template-catalog.v3.json'));
+  for (const retired of ['EXACT_MATCH_CARDS', 'GanaFiveTemplates', 'GanaExactTemplateLibrary', 'five-templates.js', 'exact-template-engine.js']) {
+    assert.equal(html.includes(retired), false, 'Studio V2 still loads retired registry ' + retired);
+  }
 });
 
 test('retired legacy editor redirects to Studio V2', () => {
