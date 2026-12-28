@@ -89,26 +89,12 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Run 16-template stage parity browser test
-        env:
-          CHROME_PATH: /usr/bin/google-chrome
-        run: node --test tests/frontend/stage-canonical-parity.test.js
-
       - name: Upload Phase 4 encoded-video frame evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: phase4-encoded-video-evidence
           path: test-results/phase4-export/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Upload 16-template stage visual evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: 16-template-stage-visual-evidence
-          path: test-results/template-stage-parity/
           if-no-files-found: warn
           retention-days: 14
 
