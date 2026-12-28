@@ -5063,9 +5063,9 @@
           const selectedProvider = document.getElementById('transcriptionProviderSelect')?.value || 'auto';
           const selectedModel = selectedProvider === 'auto' ? '' : (document.getElementById('transcriptionModelSelect')?.value || '');
           setAutoCaptionStage(1, 'Source media is ready. Sending the transcription request…');
-          setAutoCaptionStage(2, selectedProvider === 'auto'
-            ? 'Calling the plan-based live transcription API. Waiting for the speech service response…'
-            : 'Calling the live ' + selectedProvider + ' API (' + (selectedModel || 'default model') + '). Waiting for the provider response…');
+          setAutoCaptionStage(2, 'Transcription is running. Calling ' +
+            (selectedProvider === 'auto' ? 'the plan-based live transcription API' : 'the live ' + selectedProvider + ' API (' + (selectedModel || 'default model') + ')') +
+            ' and waiting for the provider response…');
           const transcriptionQuery = new URLSearchParams({
             language: langParam,
             scriptMode,
