@@ -121,3 +121,19 @@ test('every supplied design renders at all supported aspect ratios with English 
     }
   }
 });
+
+
+test('Studio V2 binds template selection to the same renderer used for preview and export', () => {
+  const studio = fs.readFileSync(path.join(__dirname, '../../studio-v2.html'), 'utf8');
+  assert.match(studio, /<script src="js\/canonical-template-engine\.js"><\/script>/);
+  assert.match(studio, /templateEngine\.renderCaptionFrame\(ctx, w, h, t, c, templateConfig\)/);
+  assert.match(studio, /id="btnApplyTemplateSelected"/);
+  assert.match(studio, /id="btnApplyTemplateAll"/);
+  assert.match(studio, /function applyTemplateToSelectedCaption\(\)/);
+  assert.match(studio, /function applyTemplateToAllCaptions\(\)/);
+  assert.match(studio, /function updateSelectedTemplateConfig\(mutator\)/);
+  const renderCalls = studio.match(/renderCaptionCueToCanvas\(/g) || [];
+  assert.ok(renderCalls.length >= 3, 'preview and export must both call the shared cue renderer');
+  assert.match(studio, /project\.selectedTemplateId = config\.id/);
+  assert.match(studio, /caption\.templateConfig = JSON\.parse\(JSON\.stringify\(selectedTemplate\)\)/);
+});
