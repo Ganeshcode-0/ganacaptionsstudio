@@ -5,25 +5,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const renderSpec = require('../../js/render-spec');
-const templates = require('../../js/five-templates');
-
-renderSpec.setTemplateSpecs(templates.getAll());
-
-test('legacy JSON template loading cannot overwrite canonical 16-template specifications', async () => {
-  await renderSpec.loadTemplateSpecs('memory://legacy-template-catalogue', async () => ({
-    ok: true,
-    json: async () => ({
-      templates: [
-        { id: 'sapphire_script_glow', spec: { animation: { type: 'legacy-overwrite' }, safeZone: { left: 0 } } },
-        { id: 'legacy_compat_template', spec: { animation: { type: 'legacy-only' } } }
-      ]
-    })
-  }));
-
-  assert.equal(renderSpec.getTemplateSpec('sapphire_script_glow').animation.type, 'word_fade');
-  assert.equal(renderSpec.getTemplateSpec('sapphire_script_glow').safeZone.left, 6);
-  assert.equal(renderSpec.getTemplateSpec('legacy_compat_template').animation.type, 'legacy-only');
-});
 
 test('touching caption intervals render only the next caption at their shared boundary', () => {
   const first = { id: 'first', startMs: 0, endMs: 1000, text: 'first' };
@@ -57,23 +38,22 @@ test('safe-zone placement clamps caption bounds and scales oversized content', (
   assert.equal(placement.maxHeight, 600);
 });
 
-test('word_fade template behavior exposes deterministic active-word opacity', () => {
+test('generic caption frame exposes deterministic active-word timing', () => {
   const cue = {
     startMs: 0,
     endMs: 1000,
-    words: [{ text: 'fade', startMs: 100, endMs: 600 }]
+    words: [{ text: 'word', startMs: 100, endMs: 600 }]
   };
-  const spec = {
-    animation: { type: 'word_fade', entryMs: 120, exitMs: 90 },
-    safeZone: { left: 6, right: 6, top: 12, bottom: 16 }
-  };
-  const atStart = renderSpec.evaluateTemplateFrame(cue, spec, 100);
-  const during = renderSpec.evaluateTemplateFrame(cue, spec, 150);
-  const settled = renderSpec.evaluateTemplateFrame(cue, spec, 400);
+  const atStart = renderSpec.evaluateCaptionFrame(cue, 100);
+  const during = renderSpec.evaluateCaptionFrame(cue, 150);
+  const settled = renderSpec.evaluateCaptionFrame(cue, 400);
 
-  assert.equal(atStart.wordOpacity, 0);
-  assert.ok(during.wordOpacity > 0 && during.wordOpacity < 1);
+  assert.equal(atStart.activeWordIndex, 0);
+  assert.equal(during.activeWordIndex, 0);
+  assert.equal(during.wordProgress > 0, true);
+  assert.equal(during.wordOpacity, 1);
   assert.equal(settled.wordOpacity, 1);
+  assert.equal(settled.wordScale, 1);
 });
 
 test('Podcast speaker labels are resolved from explicit names or speaker IDs', () => {
@@ -93,18 +73,9 @@ test('Studio V2 applies safe zones, active word opacity, and speaker labels in p
   assert.match(html, /frameState\.wordOpacity/);
 });
 
-test('Studio V2 no longer contains a competing ten-item template registry', () => {
+test('Studio V2 no longer loads the retired template registries', () => {
   const html = fs.readFileSync(path.join(__dirname, '../../studio-v2.html'), 'utf8');
-  assert.doesNotMatch(html, /EXACT_MATCH_CARDS/);
-  assert.match(html, /GanaFiveTemplates/);
-});
-
-test('Template library presents only the canonical sixteen-template catalogue', () => {
-  const html = fs.readFileSync(path.join(__dirname, '../../template-library.html'), 'utf8');
-  assert.match(html, /Sixteen exact caption templates/);
-  assert.match(html, /library\?\.getAll\?\.\(\)/);
-  assert.match(html, /js\/canonical-template-engine\.js/);
-  assert.doesNotMatch(html, /Exported all 16/);
+  assert.doesNotMatch(html, /EXACT_MATCH_CARDS|GanaFiveTemplates|GanaCanonicalTemplateEngine|GanaExactTemplateLibrary/);
 });
 
 test('retired legacy editor redirects to Studio V2', () => {
