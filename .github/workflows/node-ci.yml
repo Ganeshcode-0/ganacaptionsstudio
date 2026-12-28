@@ -85,6 +85,15 @@ jobs:
           GANA_RUN_WEB_CODECS_MP4: '1'
         run: node --test tests/frontend/phase5-webcodecs-mp4-qa.test.js
 
+      - name: Upload real browser template preview evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: canonical-template-browser-evidence
+          path: test-results/template-browser/
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload Phase 5 WebCodecs MP4 and preview parity evidence
         if: always()
         uses: actions/upload-artifact@v4
