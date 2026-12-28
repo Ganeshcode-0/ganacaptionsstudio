@@ -270,7 +270,7 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
     let ready = false;
     for (let i = 0; i < 40; i++) {
       const res = await cdp.send('Runtime.evaluate', {
-        expression: `Boolean(window.GanaFiveTemplates && window.GanaRenderSpec && document.getElementById('homeVideoInput'))`,
+        expression: `Boolean(window.GanaRenderSpec && document.getElementById('homeVideoInput'))`,
         returnByValue: true
       });
       if (res?.result?.value === true) { ready = true; break; }
