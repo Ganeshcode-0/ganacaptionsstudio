@@ -3197,11 +3197,12 @@
         const previousText = getText(previous.word);
         const endsSentence = /[.?!।]$/.test(previousText);
         const exceedsWords = cur.length >= budget.maxWords;
-        const exceedsChars = (curChars + 1 + text.length) > budget.maxChars;
+        const textGraphemes = splitGraphemes(text).length;
+        const exceedsChars = (curChars + 1 + textGraphemes) > budget.maxChars;
         if (exceedsWords || exceedsChars || gap >= budget.pauseBreakMs || endsSentence) flush();
       }
       cur.push(entry);
-      curChars += (cur.length > 1 ? 1 : 0) + text.length;
+      curChars += (cur.length > 1 ? 1 : 0) + splitGraphemes(text).length;
     }
     flush();
     return cues;
