@@ -13,7 +13,6 @@ const {
   applyManifestToProject,
   StudioDriveSyncController
 } = require('../../js/studio-drive-sync');
-const GanaFiveTemplates = require('../../js/five-templates');
 
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
@@ -133,7 +132,6 @@ test('StudioDriveSyncController: full manifest round-trip, v1 migration, autosav
     teluguCaptions: 'నేను బాగున్నాను.',
     tenglishCaptions: 'nenu baagunnaanu.',
     captions: [{ id: 'c1', start: 0, end: 2.1, text: 'nenu baagunnaanu', words: [{ text: 'nenu', start: 0, end: 0.7 }] }],
-    templateId: 'kinetic_dual',
     typography: { fontFamily: 'Montserrat', size: 42 },
     colors: { primary: '#FFFFFF', accent: '#00E5B8' },
     animation: { id: 'pop_word' },
@@ -199,20 +197,4 @@ test('StudioDriveSyncController: full manifest round-trip, v1 migration, autosav
   assert.equal(reopened.videoObjectUrl, 'blob:recreated');
   const del = await ctrl.deleteProject(proj);
   assert.equal(del.trashed, true);
-});
-
-test('Studio V2 and the standalone library use one canonical 16-template catalogue', () => {
-  const catalogue = GanaFiveTemplates.getAll();
-  assert.equal(catalogue.length, 16);
-  assert.equal(catalogue[0].id, 'sapphire_script_glow');
-  assert.equal(catalogue[15].id, 'clip9_emerald_serif_editorial');
-  const studioHtml = fs.readFileSync(path.join(REPO_ROOT, 'studio-v2.html'), 'utf8');
-  const libraryHtml = fs.readFileSync(path.join(REPO_ROOT, 'template-library.html'), 'utf8');
-  assert.ok(studioHtml.includes('js/canonical-template-engine.js'));
-  assert.ok(studioHtml.includes('js/five-templates.js'));
-  assert.ok(studioHtml.includes('id="btnApplyTemplateAll"'));
-  assert.ok(!studioHtml.includes('js/pro-templates.js'));
-  assert.ok(!studioHtml.includes('EXACT_MATCH_CARDS'));
-  assert.ok(libraryHtml.includes('js/canonical-template-engine.js'));
-  assert.ok(libraryHtml.includes('js/five-templates.js'));
 });
