@@ -140,65 +140,29 @@
     return { active, activeIndex, activeProgress, activeDurationMs };
   }
 
-  function cubicOut(progress) {
-    return 1 - Math.pow(1 - clamp(progress, 0, 1), 3);
-  }
-
-  function springPopScale(progress) {
-    const p = clamp(progress, 0, 1);
-    if (p < 0.68) return 0.82 + (1.08 - 0.82) * cubicOut(p / 0.68);
-    return 1.08 - 0.08 * cubicOut((p - 0.68) / 0.32);
-  }
-
-  /**
-   * Shared pure frame evaluator used by Studio preview and burned-in export.
-   * templateSpec is optional; a missing spec yields neutral word/cue state.
-   */
-  function evaluateTemplateFrame(cue, templateSpec, timeMs, metrics) {
+  /** Generic caption timing state shared by preview and export. */
+  function evaluateCaptionFrame(cue, timeMs, metrics) {
     const timing = getCueTimingMs(cue);
     const t = Math.round(Number(timeMs) || 0);
     const cueHasTiming = Number.isFinite(timing.startMs) && Number.isFinite(timing.endMs);
     const cueActive = cueHasTiming && isInHalfOpenInterval(t, timing.startMs, timing.endMs);
     const words = resolveActiveWords(cue, t);
-    const animation = templateSpec && (templateSpec.animation || templateSpec.spec?.animation || templateSpec.animationSpec) || {};
-    const entryMs = clamp(Number(animation.entryMs) || 120, 1, 10000);
-    const exitMs = clamp(Number(animation.exitMs) || 90, 1, 10000);
+    const entryMs = 120;
+    const exitMs = 90;
     const elapsedMs = cueHasTiming ? t - timing.startMs : 0;
     const remainingMs = cueHasTiming ? timing.endMs - t : 0;
     const cueEntryProgress = clamp(elapsedMs / entryMs, 0, 1);
     const cueExitProgress = clamp(remainingMs / exitMs, 0, 1);
     const activeWord = words.activeIndex >= 0 && cue.words ? cue.words[words.activeIndex] : null;
-    const animationType = String(animation.type || '');
-    let wordScale = 1;
-    if (words.activeIndex >= 0 && (animationType === 'spring_pop_highlight' || animation.scaleMode === 'spring_pop')) {
-      wordScale = springPopScale(words.activeProgress);
-    }
-    const wordOpacity = words.activeIndex >= 0 && animationType === 'word_fade'
-      ? cubicOut(clamp(words.activeProgress / 0.22, 0, 1))
-      : 1;
-    const safeZone = templateSpec && (templateSpec.safeZone || templateSpec.spec?.safeZone) || null;
     return {
-      timeMs: t,
-      cueStartMs: timing.startMs,
-      cueEndMs: timing.endMs,
-      cueActive,
-      activeWords: words.active,
-      // Word boundaries remain queryable through the final word's inclusive
-      // endpoint; project-level cue selection is still half-open.
-      activeWordIndex: words.activeIndex,
-      activeWord,
-      wordProgress: cueActive ? words.activeProgress : 0,
-      wordScale: cueActive ? wordScale : 1,
-      wordOpacity: cueActive ? wordOpacity : 1,
-      cueEntryProgress,
-      cueExitProgress,
+      timeMs: t, cueStartMs: timing.startMs, cueEndMs: timing.endMs, cueActive,
+      activeWords: words.active, activeWordIndex: words.activeIndex, activeWord,
+      wordProgress: cueActive ? words.activeProgress : 0, wordScale: 1, wordOpacity: 1,
+      cueEntryProgress, cueExitProgress,
       isEntering: cueActive && elapsedMs >= 0 && elapsedMs < entryMs,
       isExiting: cueActive && remainingMs >= 0 && remainingMs < exitMs,
-      maskLayer: cue?.maskLayer || (cue?.behindPerson === true ? 'behind' : (cue?.behindPerson === false
-        ? 'front'
-        : (animation.defaultMaskLayer || templateSpec?.defaultMaskLayer || templateSpec?.spec?.defaultMaskLayer || 'front'))),
-      safeZone,
-      metrics: metrics || null
+      maskLayer: cue?.maskLayer || (cue?.behindPerson === true ? 'behind' : 'front'),
+      safeZone: null, metrics: metrics || null
     };
   }
 
@@ -252,14 +216,13 @@
     return null;
   }
 
-  function evaluateProjectFrame(project, timeMs, templateResolver) {
+  function evaluateProjectFrame(project, timeMs) {
     const captions = Array.isArray(project && project.captions) ? project.captions : [];
     const t = Math.round(Number(timeMs) || 0);
     const active = [];
     captions.forEach(cue => {
-      const spec = typeof templateResolver === 'function' ? templateResolver(cue) : null;
-      const frame = evaluateTemplateFrame(cue, spec, t);
-      if (frame.cueActive) active.push({ cue, frame, templateSpec: spec });
+      const frame = evaluateCaptionFrame(cue, t);
+      if (frame.cueActive) active.push({ cue, frame });
     });
     return {
       timeMs: t,
@@ -267,74 +230,6 @@
       behind: active.filter(entry => entry.frame.maskLayer === 'behind'),
       front: active.filter(entry => entry.frame.maskLayer !== 'behind')
     };
-  }
-
-  let templateSpecMap = new Map();
-  let templateSpecsLoadPromise = null;
-
-  async function loadTemplateSpecs(url = 'assets/templates/premium_templates.json', fetchImpl = root.fetch) {
-    if (templateSpecsLoadPromise) return templateSpecsLoadPromise;
-    if (typeof fetchImpl !== 'function') return [];
-    templateSpecsLoadPromise = (async () => {
-      try {
-        const response = await fetchImpl(url, { cache: 'force-cache' });
-        if (!response || !response.ok) throw new Error('Template specification catalogue could not be loaded.');
-        const document = await response.json();
-        if (!document || !Array.isArray(document.templates)) throw new Error('Template specification catalogue has an invalid schema.');
-        // Preserve in-memory canonical template specs. The JSON catalogue is a
-        // legacy compatibility source and must never replace current IDs.
-        const next = new Map(templateSpecMap);
-        document.templates.forEach(source => {
-          if (!source || typeof source.id !== 'string') return;
-          // Accept both the canonical nested spec shape and the earlier
-          // premium_templates.json shape (layout/layers/timing at root).
-          const nestedSpec = source.spec && typeof source.spec === 'object'
-            ? source.spec
-            : {
-                layout: source.layout || {},
-                layers: source.layers || {},
-                timing: source.timing || {},
-                telugu: source.telugu || {},
-                controls: source.controls || {}
-              };
-          const normalized = Object.freeze({
-            ...source,
-            spec: nestedSpec,
-            animation: source.animation || nestedSpec.animation || null,
-            safeZone: source.safeZone || nestedSpec.safeZone || null
-          });
-          if (!next.has(source.id)) next.set(source.id, normalized);
-        });
-        templateSpecMap = next;
-        return Array.from(templateSpecMap.values());
-      } catch (error) {
-        templateSpecsLoadPromise = null;
-        throw error;
-      }
-    })();
-    return templateSpecsLoadPromise;
-  }
-
-  function getTemplateSpec(id) {
-    return templateSpecMap.get(String(id || '')) || null;
-  }
-
-  function setTemplateSpecs(specs) {
-    const next = new Map();
-    (Array.isArray(specs) ? specs : []).forEach(source => {
-      if (!source || typeof source.id !== 'string') return;
-      const nestedSpec = source.spec && typeof source.spec === 'object'
-        ? source.spec
-        : { layout: source.layout || {}, layers: source.layers || {}, timing: source.timing || {}, telugu: source.telugu || {} };
-      next.set(source.id, Object.freeze({
-        ...source,
-        spec: nestedSpec,
-        animation: source.animation || nestedSpec.animation || null,
-        safeZone: source.safeZone || nestedSpec.safeZone || null
-      }));
-    });
-    templateSpecMap = next;
-    return Array.from(templateSpecMap.values());
   }
 
   function frameIndexToMs(frameIndex, fps) {
@@ -406,16 +301,12 @@
     clampCenterToSafeZone,
     getSpeakerLabel,
     resolveActiveWords,
-    springPopScale,
-    evaluateTemplateFrame,
+    evaluateCaptionFrame,
     evaluateProjectFrame,
     frameIndexToMs,
     segmentGraphemes,
     computeResponsiveFontSize,
     wrapCaptionWords,
-    loadTemplateSpecs,
-    getTemplateSpec,
-    setTemplateSpecs
   };
   root.GanaRenderSpec = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
