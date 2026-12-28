@@ -461,7 +461,7 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
         const styledRaw = JSON.parse(localStorage.getItem(storageKey) || '[]');
         const styledProject = styledRaw.find(project => project.id === beforeProject.id);
         const styledCue = styledProject?.captions?.find(cue => cue.templateId === 'clean_word_drop');
-        if (styledCue?.templateConfig?.tier2?.color !== '#50A3FF') {
+        if (styledCue?.templateConfig?.tier2?.color !== '#50a3ff') {
           throw new Error('Template tier edit was not saved to the project');
         }
         if (styledCue.templateId !== 'clean_word_drop') {
@@ -529,7 +529,7 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
     assert.equal(templateQaValue.timingPreserved, true);
     assert.equal(templateQaValue.visualSmokePassed, templateQaValue.cards, 'Every supplied design must pass the renderer smoke test');
     assert.equal(templateQaValue.galleryThumbnailSmokePassed, templateQaValue.cards, 'Every supplied design must have a visible gallery thumbnail');
-    assert.equal(templateQaValue.editedTier2Color, '#50A3FF', 'Tier edits must be persisted');
+    assert.equal(templateQaValue.editedTier2Color, '#50a3ff', 'Tier edits must be persisted');
     assert.ok(templateQaValue.renderedPixels > 20, 'Canonical renderer produced no visible frame pixels');
     assert.ok(templateQaValue.thumbnailPixels > 10, 'Template gallery thumbnail produced no visible pixels');
     assert.ok(templateQaValue.stageAlphaPixels > 20, 'Actual Studio V2 stage preview has no template ink');
@@ -639,7 +639,7 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
     assert.equal(reopenQa.result.value.extraTracks, 5);
     assert.equal(reopenQa.result.value.templateId, 'clean_word_drop', 'Applied template did not survive project reload');
     assert.equal(reopenQa.result.value.templateConfigId, 'clean_word_drop', 'Template config did not survive project reload');
-    assert.equal(reopenQa.result.value.templateTier2Color, '#50A3FF', 'Edited template style did not survive project reload');
+    assert.equal(reopenQa.result.value.templateTier2Color, '#50a3ff', 'Edited template style did not survive project reload');
 
     // Re-attach source video for real audio+video export after reload
     const doc2 = await cdp.send('DOM.getDocument');
