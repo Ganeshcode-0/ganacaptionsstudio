@@ -250,6 +250,10 @@
     const oldX = caption.x;
     const oldY = caption.y;
     Object.assign(caption, cloneStyle(template.id));
+    // A previous custom editor animation forces Studio V2 onto its generic legacy
+    // renderer. Applying a canonical template must clear that stale payload so the
+    // selected template is actually rendered by the canonical preview/export path.
+    delete caption.customAnimationData;
     caption.tplId = template.id;
     caption.templateId = template.id;
     caption.ganaTemplateVersion = 3;
