@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
-  <title>Gana Captions Studio — Sixteen Exact Caption Templates</title>
+  <title>Gana Captions Studio — Exact Caption Templates</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Caveat:wght@600;700&family=Cinzel:wght@700;900&family=DM+Sans:wght@500;700&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter:wght@600;700;800;900&family=Montserrat:wght@700;800;900&family=Noto+Sans+Telugu:wght@400;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,700&family=Poppins:wght@700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Anton&family=Bebas+Neue&family=Bowlby+One+SC&family=Caveat:wght@500;700&family=Cookie&family=DM+Serif+Display:ital@0;1&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter+Tight:wght@400;600;700;800&family=Inter:wght@400;500;600;700;800;900&family=Montserrat:wght@400;700;800;900&family=Noto+Sans+Telugu:wght@400;700;800&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Poppins:wght@600;700;800;900&display=swap" rel="stylesheet" />
   <style>
     :root{color-scheme:dark;--bg:#070910;--panel:#101522;--line:rgba(255,255,255,.1);--text:#f6f7fb;--muted:#a0a8ba;--accent:#a78bfa}
     *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#211342 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.5 Inter,system-ui,sans-serif}
@@ -24,9 +24,9 @@
 <body>
   <main>
     <div class="eyebrow">Gana Captions Studio</div>
-    <h1>Sixteen exact caption templates.</h1>
-    <p class="intro">Your 16 canonical starting templates (v3.0.0 engine). Each one changes visual presentation while preserving your transcript and word timings.</p>
-    <section id="templateGrid" class="grid" aria-label="Sixteen approved caption templates">
+    <h1>Exact Gana caption templates.</h1>
+    <p class="intro">Your canonical starting templates (v3.0.0 engine). Each one changes visual presentation while preserving your transcript and word timings.</p>
+    <section id="templateGrid" class="grid" aria-label="Approved caption templates">
       <p>Loading the approved template catalogue…</p>
     </section>
     <div class="footer">
@@ -42,8 +42,8 @@
       const grid = document.getElementById('templateGrid');
       const library = window.GanaFiveTemplates;
       const templates = library?.getAll?.() || [];
-      if (templates.length !== 16) {
-        grid.innerHTML = '<p class="error">The approved 16-template catalogue could not be loaded. Open Studio V2 after refreshing the page.</p>';
+      if (!templates.length || templates.length !== library.templates.length) {
+        grid.innerHTML = '<p class="error">The approved template catalogue could not be loaded. Open Studio V2 after refreshing the page.</p>';
         return;
       }
       grid.innerHTML = templates.map(item => `

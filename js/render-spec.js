@@ -272,7 +272,7 @@
   let templateSpecMap = new Map();
   let templateSpecsLoadPromise = null;
 
-  async function loadTemplateSpecs(url = 'assets/templates/premium_templates.json', fetchImpl = root.fetch) {
+  async function loadTemplateSpecs(url = 'assets/templates/gana-template-catalog.v3.json', fetchImpl = root.fetch) {
     if (templateSpecsLoadPromise) return templateSpecsLoadPromise;
     if (typeof fetchImpl !== 'function') return [];
     templateSpecsLoadPromise = (async () => {
@@ -280,14 +280,14 @@
         const response = await fetchImpl(url, { cache: 'force-cache' });
         if (!response || !response.ok) throw new Error('Template specification catalogue could not be loaded.');
         const document = await response.json();
-        if (!document || !Array.isArray(document.templates)) throw new Error('Template specification catalogue has an invalid schema.');
-        // Preserve in-memory canonical template specs. The JSON catalogue is a
-        // legacy compatibility source and must never replace current IDs.
+        const sourceTemplates = Array.isArray(document) ? document : document?.templates;
+        if (!Array.isArray(sourceTemplates)) throw new Error('Canonical template catalogue has an invalid schema.');
+        // Preserve the canonical adapter registry; the JSON is fallback metadata only.
         const next = new Map(templateSpecMap);
-        document.templates.forEach(source => {
+        sourceTemplates.forEach(source => {
           if (!source || typeof source.id !== 'string') return;
           // Accept both the canonical nested spec shape and the earlier
-          // premium_templates.json shape (layout/layers/timing at root).
+          // older template-spec JSON shape (layout/layers/timing at root).
           const nestedSpec = source.spec && typeof source.spec === 'object'
             ? source.spec
             : {

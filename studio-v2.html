@@ -92,6 +92,8 @@
       background: #05060A;
     }
 
+    .gana-template-stage-canvas { position:absolute; inset:0; display:block; width:100%; height:100%; pointer-events:none; }
+
     #videoFrame {
       position: relative;
       overflow: hidden;
@@ -486,9 +488,9 @@
             <div id="snapGuideH" class="snap-guide-h hidden"></div>
 
             <!-- Four-layer composition: video → behind text → person cutout → front text -->
-            <div id="captionBehindLayer" class="absolute inset-0 z-10 pointer-events-none overflow-hidden"></div>
+            <div id="captionBehindLayer" class="absolute inset-0 z-10 pointer-events-none overflow-hidden"><canvas id="captionBehindTemplateCanvas" class="gana-template-stage-canvas" aria-hidden="true"></canvas></div>
             <canvas id="personForegroundCanvas" class="absolute inset-0 z-[15] pointer-events-none hidden" aria-hidden="true"></canvas>
-            <div id="captionRenderLayer" class="absolute inset-0 z-20 pointer-events-none overflow-hidden"></div>
+            <div id="captionRenderLayer" class="absolute inset-0 z-20 pointer-events-none overflow-hidden"><canvas id="captionFrontTemplateCanvas" class="gana-template-stage-canvas" aria-hidden="true"></canvas></div>
 
             <!-- On-Canvas CapCut Selection Bounding Box -->
             <div id="canvasSelectionBox" class="canvas-bbox hidden">
@@ -2093,25 +2095,25 @@
         const frameEl = document.getElementById('videoFrame');
         const video = document.getElementById('stageVideo');
         const project = getActiveProject();
+        const [renderWidth, renderHeight] = getExportDims();
+        const behindTemplateContext = prepareCanonicalStageLayer(behindLayer, document.getElementById('captionBehindTemplateCanvas'), renderWidth, renderHeight);
+        const frontTemplateContext = prepareCanonicalStageLayer(frontLayer, document.getElementById('captionFrontTemplateCanvas'), renderWidth, renderHeight);
         const frameWidth = Math.max(1, frameEl.clientWidth || Number(frameEl.dataset.computedWidth) || 390);
         const frameHeight = Math.max(1, Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 390);
         const currentTimeMs = Math.round((Number(state.currentTime) || 0) * 1000);
         const accuracy = window.GanaRenderSpec;
 
-        frontLayer.innerHTML = '';
-        behindLayer.innerHTML = '';
         document.getElementById('maskStageLabel').textContent = state.maskOn ? 'Depth: ON' : 'Depth: OFF';
 
         if (project && accuracy) {
           // Keep legacy seconds fields and canonical millisecond fields synchronized.
           (project.captions || []).forEach(cue => accuracy.syncCueTiming(cue));
         }
-        const exactLibrary = window.GanaExactTemplateLibrary;
         const plan = project && accuracy
           ? accuracy.evaluateProjectFrame(project, currentTimeMs, cue => {
               const templateId = cue.tplId || cue.templateId || cue.exactTemplateId;
               return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
-                exactLibrary?.getById?.(templateId)?.schema || null;
+                window.GanaFiveTemplates?.getById?.(templateId)?.spec || null;
             })
           : { active: getCaptions().filter(c => currentTimeMs >= Math.round(c.start * 1000) && currentTimeMs < Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })), behind: [], front: [] };
 
@@ -2126,28 +2128,14 @@
         const behindEntries = maskReady ? plan.behind : [];
         const frontEntries = maskReady ? plan.front : plan.active;
 
-        const renderOne = (cue, frameState, targetLayer, applyFaceAvoidance) => {
+        const renderOne = (cue, frameState, targetLayer, applyFaceAvoidance, templateContext) => {
           let renderCue = cue;
           if (applyFaceAvoidance && faceForStage && window.personMaskEngine?.resolveFaceSafeY) {
-            const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForStage, frameWidth, frameHeight);
+            const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForStage, renderWidth, renderHeight);
             if (safe.adjusted) renderCue = { ...cue, y: safe.y };
           }
-          const exactElement = exactLibrary && exactLibrary.createSceneElement(renderCue, {
-            currentTime: state.currentTime,
-            frameHeight,
-            frameWidth,
-            scriptMode: project?.scriptMode || state.lang
-          });
-          if (exactElement) {
-            if (frameState) {
-              exactElement.dataset.activeWordIndex = String(frameState.activeWordIndex);
-              exactElement.dataset.currentTimeMs = String(frameState.timeMs);
-            }
-            targetLayer.appendChild(exactElement);
-            applyDomCaptionSafeZone(exactElement, renderCue, frameState?.safeZone, frameWidth, frameHeight);
-            return;
-          }
-
+          // Canonical templates share this renderer with video export.
+          if (templateContext && renderCanonicalCaptionCue(templateContext, renderCue, state.currentTime, renderWidth, renderHeight)) return;
           const element = document.createElement('div');
           element.style.cssText = buildCaptionStyleString(renderCue, replayAnim);
           const records = Array.isArray(renderCue.words) ? renderCue.words : [];
@@ -2203,9 +2191,9 @@
           }
         };
 
-        behindEntries.forEach(entry => renderOne(entry.cue, entry.frame, behindLayer, true));
+        behindEntries.forEach(entry => renderOne(entry.cue, entry.frame, behindLayer, true, behindTemplateContext));
         updatePreviewPersonForeground(video, frameEl, maskReady);
-        frontEntries.forEach(entry => renderOne(entry.cue, entry.frame, frontLayer, false));
+        frontEntries.forEach(entry => renderOne(entry.cue, entry.frame, frontLayer, false, frontTemplateContext));
 
         const selected = getSelectedCaption();
         const bbox = document.getElementById('canvasSelectionBox');
@@ -2219,7 +2207,7 @@
           ghost.style.fontWeight = selected.fontWeight || 800;
           ghost.style.fontStyle = selected.italic ? 'italic' : 'normal';
           ghost.style.textTransform = selected.uppercase ? 'uppercase' : 'none';
-          const exactTemplateScale = exactLibrary?.has?.(selected)
+          const exactTemplateScale = getCanonicalTemplateConfigForCue(selected)
             ? Math.max(35, Math.min(200, Number(selected.templateScale) || 100)) / 100
             : 1;
           ghost.style.fontSize = Math.round((selected.fontSize || 32) * scaleFactor * exactTemplateScale) + 'px';
@@ -2653,13 +2641,8 @@
 
       function unlockSelectedCaptionStyle(caption) {
         if (!caption) return;
-        if (window.GanaExactTemplateLibrary?.has?.(caption)) {
-          delete caption.tplId;
-          delete caption.templateId;
-          delete caption.exactTemplateId;
-          delete caption.exactTemplateLines;
-          delete caption.templateLines;
-          caption.templateScale = 100;
+        if (getCanonicalTemplateConfigForCue(caption)) {
+          caption.templateScale = Math.max(35, Math.min(200, Number(caption.templateScale) || 100));
         }
       }
 
@@ -3176,7 +3159,7 @@
           const c = getSelectedCaption();
           if (!c) return;
           const startX = e.clientX, startY = e.clientY;
-          const isExactTemplate = Boolean(window.GanaExactTemplateLibrary?.has?.(c));
+          const isExactTemplate = Boolean(getCanonicalTemplateConfigForCue(c));
           const origSize = c.fontSize || 32;
           const origScale = Number(c.templateScale) || 100;
           badge.classList.remove('hidden');
@@ -3538,13 +3521,43 @@
         });
       }
 
+      function getCanonicalTemplateConfigForCue(cue) {
+        const templateId = String(cue?.tplId || cue?.templateId || '');
+        if (!templateId || !window.GanaFiveTemplates?.getById) return null;
+        const entry = window.GanaFiveTemplates.getById(templateId);
+        if (!entry || entry.id !== templateId || !entry.canonical) return null;
+        const canonical = entry.canonical;
+        const position = { ...(canonical.position || {}) };
+        if (cue.x !== undefined && cue.x !== null && Number.isFinite(Number(cue.x))) position.x = Number(cue.x);
+        if (cue.y !== undefined && cue.y !== null && Number.isFinite(Number(cue.y))) position.y = Number(cue.y);
+        const scalePercent = Number(cue.templateScale);
+        if (Number.isFinite(scalePercent) && scalePercent > 0) position.scale = (Number(position.scale) || 1) * Math.max(35, Math.min(200, scalePercent)) / 100;
+        return { ...canonical, position };
+      }
+
+      function renderCanonicalCaptionCue(ctx, cue, timeSec, width, height) {
+        const templateConfig = getCanonicalTemplateConfigForCue(cue);
+        if (!templateConfig || !ctx || !window.GanaCanonicalTemplateEngine?.renderCaptionFrame) return false;
+        const result = window.GanaCanonicalTemplateEngine.renderCaptionFrame(ctx, width, height, timeSec, cue, templateConfig);
+        return Boolean(result && result.rendered === true);
+      }
+
+      function prepareCanonicalStageLayer(layer, canvas, width, height) {
+        if (!layer || !canvas) return null;
+        Array.from(layer.children).forEach(child => { if (child !== canvas) child.remove(); });
+        if (canvas.width !== width) canvas.width = width;
+        if (canvas.height !== height) canvas.height = height;
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        const ctx = canvas.getContext('2d', { alpha: true });
+        if (!ctx) return null;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        return ctx;
+      }
+
       function renderCaptionCueToCanvas(ctx, c, t, w, h) {
-        const canonicalId = c?.tplId || c?.templateId;
-        const canonicalTpl = canonicalId && window.GanaFiveTemplates?.getById?.(canonicalId)?.canonical;
-        if (canonicalTpl && window.GanaCanonicalTemplateEngine?.renderCaptionFrame && c?.text) {
-          const rendered = window.GanaCanonicalTemplateEngine.renderCaptionFrame(ctx, w, h, t, c, canonicalTpl);
-          if (rendered && rendered.rendered !== false) return;
-        }
+        if (renderCanonicalCaptionCue(ctx, c, t, w, h)) return;
         const refScale = h / 390;
         const fontPx = Math.round((c.fontSize || 32) * refScale);
         const anim = computeCueAnimState(c, t);
@@ -4273,7 +4286,7 @@
           const framePlan = window.GanaRenderSpec?.evaluateProjectFrame?.(proj, timeMs, cue => {
             const templateId = cue.tplId || cue.templateId || cue.exactTemplateId;
             return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
-              window.GanaExactTemplateLibrary?.getById?.(templateId)?.schema || null;
+              window.GanaFiveTemplates?.getById?.(templateId)?.spec || null;
           }) || {
             active: proj.captions.filter(c => timeMs >= Math.round(c.start * 1000) && timeMs < Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })),
             behind: [],
@@ -4290,16 +4303,7 @@
               const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForExport, w, h);
               if (safe.adjusted) renderCue = { ...cue, y: safe.y };
             }
-            const exactLibrary = window.GanaExactTemplateLibrary;
-            if (exactLibrary && exactLibrary.has(renderCue)) {
-              const drewExactTemplate = await exactLibrary.drawToCanvas(
-                ctx, renderCue, t, w, h,
-                { scriptMode: proj.scriptMode || state.lang }
-              );
-              if (!drewExactTemplate) throw new Error('Exact template renderer returned no frame for ' + (renderCue.tplId || renderCue.templateId));
-            } else {
-              renderCaptionCueToCanvas(ctx, renderCue, t, w, h);
-            }
+            renderCaptionCueToCanvas(ctx, renderCue, t, w, h);
           };
 
           try {
@@ -5775,12 +5779,7 @@ app.endUndoGroup();`;
       }
 
       // ==================== INIT ====================
-      // The canonical five-template specs are registered synchronously by
-      // js/five-templates.js. The legacy JSON catalogue is merged lazily only
-      // for unknown legacy IDs and must not replace canonical specifications.
-      window.GanaRenderSpec?.loadTemplateSpecs?.().catch(error => {
-        console.warn('[Gana] Legacy template specification catalogue unavailable; canonical five-template defaults remain active.', error);
-      });
+      // Canonical template specs are registered synchronously by js/five-templates.js.
       loadStorage();
       setupCanvasBboxInteractions();
       setStyleSubTab('text');
