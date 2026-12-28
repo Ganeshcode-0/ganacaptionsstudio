@@ -119,7 +119,7 @@ async function launchChromeCdp(chromePath) {
   };
 }
 
-test('Real Chrome QA: Studio V2 loads 5 templates, renders across 4 aspect ratios, preserves word timing, and exports playable WebM', async (t) => {
+test('Real Chrome QA: Studio V2 boots without template engines, preserves timed captions, and exports playable WebM across aspect ratios', async (t) => {
   const chromePath = findChromePath();
   if (!chromePath) {
     t.skip('No local Chromium/Chrome binary available');
@@ -148,15 +148,13 @@ test('Real Chrome QA: Studio V2 loads 5 templates, renders across 4 aspect ratio
       ]
     });
 
-    // Fulfill external CDN requests immediately so offline/sandboxed Chrome never hangs
-    const cdpSocketNote = await cdp.send('Page.navigate', { url: `${baseUrl}/studio-v2.html` });
-    assert.ok(cdpSocketNote.frameId);
+    const navigation = await cdp.send('Page.navigate', { url: `${baseUrl}/studio-v2.html` });
+    assert.ok(navigation.frameId);
 
-    // Poll until PR #27's authoritative modules are ready in Chrome
     let ready = false;
     for (let i = 0; i < 40; i++) {
       const res = await cdp.send('Runtime.evaluate', {
-        expression: `Boolean(window.GanaFiveTemplates && window.GanaRenderSpec && window.GanaCaptionAccuracy && document.getElementById('captionRenderLayer'))`,
+        expression: `Boolean(window.GanaRenderSpec && window.GanaCaptionAccuracy && document.getElementById('captionRenderLayer'))`,
         returnByValue: true
       });
       if (res?.result?.value === true) {
@@ -165,85 +163,77 @@ test('Real Chrome QA: Studio V2 loads 5 templates, renders across 4 aspect ratio
       }
       await new Promise(r => setTimeout(r, 150));
     }
-    assert.equal(ready, true, 'studio-v2.html did not initialize GanaFiveTemplates/GanaRenderSpec in Chrome');
+    assert.equal(ready, true, 'Studio V2 did not initialize its generic caption/render modules in Chrome');
 
     const qaResult = await cdp.send('Runtime.evaluate', {
       awaitPromise: true,
       returnByValue: true,
       expression: `(async () => {
-        const ft = window.GanaFiveTemplates;
         const rs = window.GanaRenderSpec;
-        const templates = ft.getAll();
-        if (templates.length !== 16) throw new Error('Expected 16 templates, got ' + templates.length);
-
         const proj = {
-          id: 'chrome_qa_1',
+          id: 'chrome_qa_template_free',
           name: 'Chrome QA Reel',
-          selectedTemplateId: 'gana_clean',
           captions: [{
             id: 'c1',
             startMs: 0,
             endMs: 2200,
             start: 0,
             end: 2.2,
-            speakerId: 'Host',
             text: 'Nenu తెలుగు super!',
+            fontFamily: "'Inter', 'Noto Sans Telugu', sans-serif",
+            fontSize: 34,
+            fontWeight: 800,
+            color: '#FFFFFF',
+            highlightColor: '#FACC15',
+            x: 50,
+            y: 76,
             words: [
-              { id: 'w1', text: 'Nenu', startMs: 0, endMs: 500, start: 0, end: 0.5, timingSource: 'asr_word' },
-              { id: 'w2', text: 'తెలుగు', startMs: 500, endMs: 1300, start: 0.5, end: 1.3, timingSource: 'asr_word' },
-              { id: 'w3', text: 'super!', startMs: 1300, endMs: 2200, start: 1.3, end: 2.2, timingSource: 'asr_word', emphasis: true }
+              { id: 'w1', text: 'Nenu', startMs: 0, endMs: 500, start: 0, end: 0.5, timing_source: 'asr_word' },
+              { id: 'w2', text: 'తెలుగు', startMs: 500, endMs: 1300, start: 0.5, end: 1.3, timing_source: 'asr_word' },
+              { id: 'w3', text: 'super!', startMs: 1300, endMs: 2200, start: 1.3, end: 2.2, timing_source: 'asr_word' }
             ]
           }]
         };
-
+        const expectedTimes = JSON.stringify(proj.captions[0].words.map(w => [w.text, w.startMs, w.endMs]));
         const ratios = [[540, 960], [960, 540], [540, 540], [540, 675]];
         const matrixResults = [];
 
-        for (const tpl of templates) {
-          const before = JSON.stringify(proj.captions[0].words.map(w => [w.text, w.startMs, w.endMs]));
-          ft.applyToCaption(proj.captions[0], tpl.id);
-          const after = JSON.stringify(proj.captions[0].words.map(w => [w.text, w.startMs, w.endMs]));
-          if (before !== after) throw new Error('Timing changed after applying ' + tpl.id);
-
-          for (const [w, h] of ratios) {
-            const plan = rs.evaluateProjectFrame(proj, 500, () => tpl.spec);
-            if (!plan.active || plan.active.length !== 1) {
-              throw new Error('Expected 1 active cue at t=500ms for ' + tpl.id);
-            }
-            const frameState = plan.active[0].frame;
-            if (frameState.activeWordIndex !== 1) {
-              throw new Error('Expected activeWordIndex=1 at t=500ms, got ' + frameState.activeWordIndex);
-            }
-
-            // Render to real offscreen canvas using template style + active word highlight
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#111111';
-            ctx.fillRect(0, 0, w, h);
-
-            const cue = plan.active[0].cue;
-            const fontPx = Math.max(18, Math.round((Number(cue.fontSize) || 34) * (h / 960)));
-            ctx.font = (cue.fontWeight || 800) + ' ' + fontPx + 'px ' + (cue.fontFamily || 'sans-serif');
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            const cx = Math.round(((Number(cue.x) || 50) / 100) * w);
-            const cy = Math.round(((Number(cue.y) || 76) / 100) * h);
-            ctx.fillStyle = cue.highlightColor || '#FACC15';
-            ctx.fillText(cue.text, cx, cy);
-
-            const img = ctx.getImageData(0, 0, w, h).data;
-            let nonBgPixels = 0;
-            for (let p = 0; p < img.length; p += 16) {
-              if (img[p] !== 17 || img[p + 1] !== 17 || img[p + 2] !== 17) nonBgPixels++;
-            }
-            if (nonBgPixels < 20) throw new Error('Canvas rendered blank for ' + tpl.id + ' ' + w + 'x' + h);
-            matrixResults.push({ tpl: tpl.id, w, h, nonBgPixels });
+        for (const [w, h] of ratios) {
+          const plan = rs.evaluateProjectFrame(proj, 500);
+          if (!plan.active || plan.active.length !== 1) throw new Error('Expected one active cue at 500ms');
+          if (plan.active[0].frame.activeWordIndex !== 1) {
+            throw new Error('Expected the second word to be active at 500ms');
           }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#111111';
+          ctx.fillRect(0, 0, w, h);
+
+          const cue = plan.active[0].cue;
+          const fontPx = Math.max(18, Math.round((Number(cue.fontSize) || 34) * (h / 960)));
+          ctx.font = (cue.fontWeight || 800) + ' ' + fontPx + 'px ' + (cue.fontFamily || 'sans-serif');
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const cx = Math.round(((Number(cue.x) || 50) / 100) * w);
+          const cy = Math.round(((Number(cue.y) || 76) / 100) * h);
+          ctx.fillStyle = cue.color || '#FFFFFF';
+          ctx.fillText(cue.text, cx, cy);
+
+          const img = ctx.getImageData(0, 0, w, h).data;
+          let nonBgPixels = 0;
+          for (let p = 0; p < img.length; p += 16) {
+            if (img[p] !== 17 || img[p + 1] !== 17 || img[p + 2] !== 17) nonBgPixels++;
+          }
+          if (nonBgPixels < 20) throw new Error('Generic caption canvas rendered blank at ' + w + 'x' + h);
+          matrixResults.push({ w, h, nonBgPixels });
         }
 
-        // Real MediaRecorder WebM export check
+        const afterTimes = JSON.stringify(proj.captions[0].words.map(w => [w.text, w.startMs, w.endMs]));
+        if (expectedTimes !== afterTimes) throw new Error('Caption rendering changed word text or timestamps');
+
         const expCanvas = document.createElement('canvas');
         expCanvas.width = 540;
         expCanvas.height = 960;
@@ -251,35 +241,34 @@ test('Real Chrome QA: Studio V2 loads 5 templates, renders across 4 aspect ratio
         const stream = expCanvas.captureStream(30);
         const rec = new MediaRecorder(stream, { mimeType: 'video/webm' });
         const chunks = [];
-        rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-        const stopped = new Promise(res => { rec.onstop = res; });
+        rec.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        const stopped = new Promise(resolve => { rec.onstop = resolve; });
         rec.start(50);
 
         for (let step = 0; step < 6; step++) {
           expCtx.fillStyle = '#101018';
           expCtx.fillRect(0, 0, 540, 960);
-          const plan = rs.evaluateProjectFrame(proj, step * 300, () => templates[0].spec);
+          const plan = rs.evaluateProjectFrame(proj, step * 300);
           if (plan.active.length) {
             expCtx.font = '800 34px Inter, sans-serif';
             expCtx.textAlign = 'center';
             expCtx.fillStyle = '#FFFFFF';
             expCtx.fillText(plan.active[0].cue.text, 270, 720);
           }
-          await new Promise(r => setTimeout(r, 45));
+          await new Promise(resolve => setTimeout(resolve, 45));
         }
+
         rec.stop();
         await stopped;
-
         const webmBlob = new Blob(chunks, { type: 'video/webm' });
         const vid = document.createElement('video');
         vid.src = URL.createObjectURL(webmBlob);
-        await new Promise((res, rej) => {
-          vid.onloadedmetadata = res;
-          vid.onerror = () => rej(new Error('Exported WebM failed to decode'));
+        await new Promise((resolve, reject) => {
+          vid.onloadedmetadata = resolve;
+          vid.onerror = () => reject(new Error('Exported WebM failed to decode'));
         });
 
         return {
-          templateCount: templates.length,
           matrixCount: matrixResults.length,
           webmSize: webmBlob.size,
           decodedWidth: vid.videoWidth,
@@ -290,8 +279,7 @@ test('Real Chrome QA: Studio V2 loads 5 templates, renders across 4 aspect ratio
 
     const val = qaResult?.result?.value;
     assert.ok(val, `Chrome QA evaluation failed: ${JSON.stringify(qaResult)}`);
-    assert.equal(val.templateCount, 16);
-    assert.equal(val.matrixCount, 64);
+    assert.equal(val.matrixCount, 4);
     assert.ok(val.webmSize > 500, `Expected real WebM bytes, got ${val.webmSize}`);
     assert.equal(val.decodedWidth, 540);
     assert.equal(val.decodedHeight, 960);
