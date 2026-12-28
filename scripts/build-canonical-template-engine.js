@@ -8,6 +8,7 @@ const jsonPath = path.join(root, 'assets/templates/gana-v3-canonical-templates.j
 const enginePath = path.join(root, 'js/canonical-template-engine.js');
 const begin = '// BEGIN GENERATED CATALOG FROM assets/templates/gana-v3-canonical-templates.json';
 const end = '// END GENERATED CATALOG';
+const newline = String.fromCharCode(10);
 
 const templates = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
 if (!Array.isArray(templates) || !templates.length) {
@@ -26,9 +27,9 @@ const finish = source.indexOf(end, start);
 if (start < 0 || finish < 0 || finish <= start) {
   throw new Error('Generated catalog markers are missing from the renderer.');
 }
-const catalog = begin + '\\n  const STARTING_TEMPLATES = ' +
-  JSON.stringify(templates, null, 2).replace(/\\n/g, '\\n  ') +
-  ';\\n  ' + end;
+const catalog = begin + newline + '  const STARTING_TEMPLATES = ' +
+  JSON.stringify(templates, null, 2).split(newline).join(newline + '  ') +
+  ';' + newline + '  ' + end;
 source = source.slice(0, start) + catalog + source.slice(finish + end.length);
 fs.writeFileSync(enginePath, source);
-process.stdout.write('Canonical template catalog generated from JSON.\\n');
+process.stdout.write('Canonical template catalog generated from JSON.' + newline);
