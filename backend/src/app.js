@@ -360,7 +360,7 @@ function createBackendApp(deps = {}) {
           success: true,
           planCode,
           ownerAdmin: ownerAdmin,
-          providers: providerRegistry.listTranscriptionOptions({ planCode })
+          providers: ownerAdmin ? providerRegistry.listTranscriptionOptions({ planCode }) : []
         });
       }
 
@@ -432,11 +432,13 @@ function createBackendApp(deps = {}) {
         const mode = urlObj.searchParams.get('mode') || undefined;
         const scriptMode = urlObj.searchParams.get('scriptMode') || undefined;
 
-        // Resolve plan strictly from authenticated user's server-side entitlement (never trust client plan param)
+        // Resolve owner identity and plan from the verified server-side auth session.
         let planCode = 'free';
+        let ownerAdmin = false;
         if (req.headers?.authorization && authMiddleware?.authenticateRequest) {
           const authUser = await authMiddleware.authenticateRequest(req);
-          if (isVerifiedOwnerAdmin(authUser)) {
+          ownerAdmin = isVerifiedOwnerAdmin(authUser);
+          if (ownerAdmin) {
             planCode = 'owner_admin';
           } else if (typeof entitlementService?.store?.getEffectivePlan === 'function') {
             const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
@@ -445,6 +447,10 @@ function createBackendApp(deps = {}) {
             const entitlements = await entitlementService.getUserEntitlements(authUser.id);
             planCode = entitlements?.planCode || 'free';
           }
+        }
+
+        if (!ownerAdmin && (rawProviderParam !== 'auto' || rawModelParam)) {
+          throw new ForbiddenError('Manual transcription provider/model selection is restricted to the verified owner account.');
         }
 
         const { primary } = providerRegistry.selectForPlan({ planCode, requestedProvider: rawProviderParam });

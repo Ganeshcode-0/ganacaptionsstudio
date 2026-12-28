@@ -639,7 +639,7 @@
                 <select id="captionWordsPerCue" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white"><option value="1">1 word</option><option value="2">2 words</option><option value="3" selected>3 words</option><option value="4">4 words</option></select>
               </label>
             </div>
-            <div class="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-[#0B0E16] border border-white/10">
+            <div id="transcriptionModelControls" class="hidden grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-[#0B0E16] border border-white/10">
               <label class="space-y-1 text-[10px] text-slate-400" for="transcriptionProviderSelect">Transcription provider
                 <select id="transcriptionProviderSelect" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white">
                   <option value="auto">Automatic (recommended)</option>
@@ -1037,9 +1037,31 @@
         const providerSelect = document.getElementById('transcriptionProviderSelect');
         const modelSelect = document.getElementById('transcriptionModelSelect');
         const help = document.getElementById('transcriptionProviderHelp');
+        const controls = document.getElementById('transcriptionModelControls');
         if (!providerSelect || !modelSelect || !help) return;
+        if (controls) controls.classList.toggle('hidden', !transcriptionOwnerAdmin);
 
         const project = getActiveProject();
+        if (!transcriptionOwnerAdmin) {
+          providerSelect.innerHTML = '';
+          const automaticOnly = document.createElement('option');
+          automaticOnly.value = 'auto';
+          automaticOnly.textContent = 'Automatic (recommended)';
+          providerSelect.appendChild(automaticOnly);
+          providerSelect.value = 'auto';
+          modelSelect.innerHTML = '';
+          const automaticModel = document.createElement('option');
+          automaticModel.value = '';
+          automaticModel.textContent = 'Selected automatically';
+          modelSelect.appendChild(automaticModel);
+          modelSelect.disabled = true;
+          if (project && (project.transcriptionProvider !== 'auto' || project.transcriptionModel)) {
+            project.transcriptionProvider = 'auto';
+            project.transcriptionModel = '';
+            saveStorage();
+          }
+          return;
+        }
         const selectedProvider = project?.transcriptionProvider || 'auto';
         const selectedModel = project?.transcriptionModel || '';
         providerSelect.innerHTML = '';
@@ -1121,9 +1143,8 @@
               throw new Error(payload?.error?.message || payload?.message || 'Could not load transcription provider availability.');
             }
             transcriptionOwnerAdmin = payload.ownerAdmin === true;
-            // The owner receives every registered model. Other accounts see only
-            // providers allowed by their server-resolved subscription.
-            transcriptionProviderOptions = payload.providers.filter(item => transcriptionOwnerAdmin || item.planAllowed);
+            // The backend sends the complete catalogue only to the verified owner.
+            transcriptionProviderOptions = transcriptionOwnerAdmin ? payload.providers : [];
             updateTranscriptionModelControls();
           } catch (error) {
             const help = document.getElementById('transcriptionProviderHelp');

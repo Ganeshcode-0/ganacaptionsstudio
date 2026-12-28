@@ -253,6 +253,11 @@ test('Studio V2 exposes the provider selector and only sends the chosen model on
   const backend = fs.readFileSync(path.join(__dirname, '../../backend/src/app.js'), 'utf8');
 
   assert.match(backend, /ownerAdmin:\s*ownerAdmin/);
+  assert.match(backend, /providers: ownerAdmin \? providerRegistry\.listTranscriptionOptions\(\{ planCode \}\) : \[\]/);
+  assert.match(backend, /if \(!ownerAdmin && \(rawProviderParam !== 'auto' \|\| rawModelParam\)\)/);
+  assert.match(html, /id="transcriptionModelControls" class="hidden/);
+  assert.match(html, /controls\.classList\.toggle\('hidden', !transcriptionOwnerAdmin\)/);
+  assert.match(html, /transcriptionProviderOptions = transcriptionOwnerAdmin \? payload\.providers : \[\]/);
   assert.match(html, /id="transcriptionProviderSelect"/);
   assert.match(html, /id="transcriptionModelSelect"/);
   assert.ok(html.includes("apiClient.request('/api/transcription-options'"));
