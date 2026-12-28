@@ -26,7 +26,7 @@ test('caption cues without a valid time interval never activate or sync to zero'
   const cue = { text: 'script only', start: null, end: null, startMs: null, endMs: null };
   assert.equal(render.hasCueTiming(cue), false);
   assert.equal(render.syncCueTiming(cue), null);
-  const frame = render.evaluateTemplateFrame(cue, null, 0);
+  const frame = render.evaluateCaptionFrame(cue, 0);
   assert.equal(frame.cueActive, false);
   assert.equal(frame.activeWordIndex, -1);
 });
@@ -37,10 +37,10 @@ test('closed interval lookup includes exact word start and end boundaries', () =
     { text: 'two', startMs: 1300, endMs: 1600 },
     { text: 'three', startMs: 1601, endMs: 1900 }
   ] };
-  assert.equal(render.evaluateTemplateFrame(cue, null, 1000).activeWordIndex, 0);
-  assert.equal(render.evaluateTemplateFrame(cue, null, 1300).activeWordIndex, 1);
-  assert.equal(render.evaluateTemplateFrame(cue, null, 1900).activeWordIndex, 2);
-  assert.equal(render.evaluateTemplateFrame(cue, null, 1901).activeWordIndex, -1);
+  assert.equal(render.evaluateCaptionFrame(cue, 1000).activeWordIndex, 0);
+  assert.equal(render.evaluateCaptionFrame(cue, 1300).activeWordIndex, 1);
+  assert.equal(render.evaluateCaptionFrame(cue, 1900).activeWordIndex, 2);
+  assert.equal(render.evaluateCaptionFrame(cue, 1901).activeWordIndex, -1);
 });
 
 test('later word wins when adjacent word intervals share the same millisecond', () => {
@@ -51,16 +51,16 @@ test('later word wins when adjacent word intervals share the same millisecond', 
   assert.equal(render.resolveActiveWords(cue, 400).activeIndex, 1);
 });
 
-test('word animation progress is deterministic for a given frame timestamp', () => {
+test('generic caption frame timing is deterministic and has no template animation dependency', () => {
   const cue = { startMs: 0, endMs: 1000, words: [
-    { text: 'pop', startMs: 100, endMs: 500 }
+    { text: 'word', startMs: 100, endMs: 500 }
   ] };
-  const spec = { animation: { target: 'word', type: 'spring_pop_highlight', entryMs: 120, exitMs: 90 } };
-  const a = render.evaluateTemplateFrame(cue, spec, 300);
-  const b = render.evaluateTemplateFrame(cue, spec, 300);
+  const a = render.evaluateCaptionFrame(cue, 300);
+  const b = render.evaluateCaptionFrame(cue, 300);
   assert.deepEqual(a, b);
   assert.equal(a.activeWordIndex, 0);
-  assert.ok(Math.abs(a.wordScale - 1.0751775900671687) < 1e-9);
+  assert.equal(a.wordScale, 1);
+  assert.equal(a.wordOpacity, 1);
 });
 
 test('unmatched script words without intervals never become active at time zero', () => {
