@@ -505,7 +505,7 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
         if (renderedPixels < 20 || thumbnailPixels < 10 || stageAlphaPixels < 20) {
           throw new Error('Template thumbnail, renderer frame, or actual stage preview was blank');
         }
-        return {
+        return JSON.stringify({
           cards: cards.length,
           templateIdVerified: styledCue.templateId === 'clean_word_drop',
           timingPreserved: changedCaptions.length === 0 && !styledTimingChanged,
@@ -519,20 +519,22 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
           stageCanvasWidth: stageCanvas?.width || 0,
           stageCanvasHeight: stageCanvas?.height || 0,
           outputBox: frame.box
-        };
+        });
       })()`
     });
-    assert.ok(templateQa.result?.value, `Template browser integration failed: ${JSON.stringify(templateQa)}`);
-    assert.equal(templateQa.result.value.templateIdVerified, true, 'Saved caption template ID verification failed: ' + JSON.stringify(templateQa.result.value));
-    assert.equal(templateQa.result.value.timingPreserved, true);
-    assert.equal(templateQa.result.value.visualSmokePassed, templateQa.result.value.cards, 'Every supplied design must pass the renderer smoke test');
-    assert.equal(templateQa.result.value.galleryThumbnailSmokePassed, templateQa.result.value.cards, 'Every supplied design must have a visible gallery thumbnail');
-    assert.equal(templateQa.result.value.editedTier2Color, '#50A3FF', 'Tier edits must be persisted');
-    assert.ok(templateQa.result.value.renderedPixels > 20, 'Canonical renderer produced no visible frame pixels');
-    assert.ok(templateQa.result.value.thumbnailPixels > 10, 'Template gallery thumbnail produced no visible pixels');
-    assert.ok(templateQa.result.value.stageAlphaPixels > 20, 'Actual Studio V2 stage preview has no template ink');
-    assert.ok(templateQa.result.value.stageCanvasWidth > 0 && templateQa.result.value.stageCanvasHeight > 0);
-    assert.ok(templateQa.result.value.outputBox.width > 0 && templateQa.result.value.outputBox.height > 0);
+    const templateQaPayload = templateQa.result?.value;
+    assert.equal(typeof templateQaPayload, 'string', `Template browser integration did not return JSON: ${JSON.stringify(templateQa)}`);
+    const templateQaValue = JSON.parse(templateQaPayload);
+    assert.equal(templateQaValue.templateIdVerified, true, 'Saved caption template ID verification failed: ' + templateQaPayload);
+    assert.equal(templateQaValue.timingPreserved, true);
+    assert.equal(templateQaValue.visualSmokePassed, templateQaValue.cards, 'Every supplied design must pass the renderer smoke test');
+    assert.equal(templateQaValue.galleryThumbnailSmokePassed, templateQaValue.cards, 'Every supplied design must have a visible gallery thumbnail');
+    assert.equal(templateQaValue.editedTier2Color, '#50A3FF', 'Tier edits must be persisted');
+    assert.ok(templateQaValue.renderedPixels > 20, 'Canonical renderer produced no visible frame pixels');
+    assert.ok(templateQaValue.thumbnailPixels > 10, 'Template gallery thumbnail produced no visible pixels');
+    assert.ok(templateQaValue.stageAlphaPixels > 20, 'Actual Studio V2 stage preview has no template ink');
+    assert.ok(templateQaValue.stageCanvasWidth > 0 && templateQaValue.stageCanvasHeight > 0);
+    assert.ok(templateQaValue.outputBox.width > 0 && templateQaValue.outputBox.height > 0);
 
     // Capture real-browser evidence with the template applied.
     const evidenceScreenshot = await cdp.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
