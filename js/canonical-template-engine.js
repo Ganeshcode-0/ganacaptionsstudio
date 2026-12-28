@@ -507,8 +507,8 @@
 
   function sanitizeCaptionTimestamps(caption) {
     if (!caption || typeof caption !== 'object') return { valid: false, start: 0, end: 0, reason: 'missing_caption' };
-    const start = Number(caption.start);
-    const end = Number(caption.end);
+    const start = Number.isFinite(Number(caption.start)) ? Number(caption.start) : (Number.isFinite(Number(caption.startMs)) ? Number(caption.startMs) / 1000 : NaN);
+    const end = Number.isFinite(Number(caption.end)) ? Number(caption.end) : (Number.isFinite(Number(caption.endMs)) ? Number(caption.endMs) / 1000 : NaN);
     if (!Number.isFinite(start) || !Number.isFinite(end)) return { valid: false, start: 0, end: 0, reason: 'non_finite_timestamps' };
     if (start < 0 || end <= start) return { valid: false, start: Math.max(0, start), end: Math.max(0, end), reason: 'invalid_range' };
     return { valid: true, start, end, duration: end - start };
@@ -994,49 +994,124 @@
       };
     }
 
-    // Layout mode: Auto Cap 2 Red inline editorial
+    // Layout mode: Auto Cap 2 Red inline editorial (max 2 lines, >=72% scale floor, timed pagination)
     if (config.layoutMode === 'inline') {
-      let shrink = config.position.scale;
-      let tokens = [], totalW = 0, maxH = 0;
-      const effLH = hasIndic ? 1.36 : 1.16;
+      const wordsMeta = Array.isArray(caption.words) ? caption.words : [];
+      const rawTokens = rawText.replace(/\n+/g, ' ').trim().split(/\s+/).filter(Boolean);
+      const minScale = config.position.scale * 0.72;
+      const effLH = hasIndic ? 1.36 : 1.18;
+      const cueStartSec = timing.valid ? (timing.cueStartMs !== undefined ? timing.cueStartMs / 1000 : Number(caption.start || 0)) : 0;
+      const cueDurSec = Math.max(0.25, (timing.elapsed + timing.remaining) || dur);
 
-      for (let pass = 0; pass < 14; pass++) {
-        tokens = []; totalW = 0; maxH = 0;
-        items.forEach((item, idx) => {
-          const px = item.tier.size * unit * shrink;
-          if (ctx) ctx.font = fontSpec(item.tier, px);
-          const txt = applyCase(item.text, item.tier);
-          const w = measureTextSafe(ctx, txt, px, item.tier);
-          const gap = idx > 0 ? px * 0.32 : 0;
-          tokens.push({ text: txt, w, px, gap, tier: item.tier, idx });
-          totalW += gap + w;
-          maxH = Math.max(maxH, px * effLH);
+      // Determine emphasis per token (explicit keyword flag, or 1 accent word per 3-word group)
+      const tokenItems = rawTokens.map((tok, idx) => {
+        const meta = wordsMeta[idx] || null;
+        const isEm = meta ? Boolean(meta.isKeyword || meta.emphasis || meta.isEmphasis) : (idx % 3 === 1 || (rawTokens.length === 1));
+        const tier = isEm ? config.tier2 : config.tier1;
+        return { raw: tok, idx, tier, isEm, meta };
+      });
+
+      const buildWrappedLinesAtScale = (scaleVal) => {
+        const linesOut = [];
+        let curLine = [];
+        let curW = 0;
+        let lineMaxH = 0;
+        tokenItems.forEach((ti) => {
+          const px = ti.tier.size * unit * scaleVal;
+          if (ctx) ctx.font = fontSpec(ti.tier, px);
+          const txt = applyCase(ti.raw, ti.tier);
+          const w = measureTextSafe(ctx, txt, px, ti.tier);
+          const gap = curLine.length > 0 ? px * 0.30 : 0;
+          if (curLine.length > 0 && curW + gap + w > maxBoxW) {
+            linesOut.push({ tokens: curLine, w: curW, h: lineMaxH });
+            curLine = [{ text: txt, w, px, gap: 0, tier: ti.tier, idx: ti.idx, meta: ti.meta }];
+            curW = w;
+            lineMaxH = px * effLH;
+          } else {
+            curLine.push({ text: txt, w, px, gap, tier: ti.tier, idx: ti.idx, meta: ti.meta });
+            curW += gap + w;
+            lineMaxH = Math.max(lineMaxH, px * effLH);
+          }
         });
-        if (totalW <= maxBoxW && maxH <= maxBoxH) break;
-        shrink *= 0.92;
+        if (curLine.length > 0) linesOut.push({ tokens: curLine, w: curW, h: lineMaxH });
+        return linesOut;
+      };
+
+      let shrink = config.position.scale;
+      let wrappedLines = buildWrappedLinesAtScale(shrink);
+      while (wrappedLines.length > 2 && shrink > minScale + 0.001) {
+        shrink = Math.max(minScale, shrink * 0.92);
+        wrappedLines = buildWrappedLinesAtScale(shrink);
       }
 
-      const boxW = Math.min(safeRect.width, totalW);
-      const boxH = Math.min(safeRect.height, maxH);
+      // Partition into pages of at most 2 lines each without splitting or duplicating words
+      const pages = [];
+      for (let li = 0; li < wrappedLines.length; li += 2) {
+        const pageLines = wrappedLines.slice(li, li + 2);
+        const pageTokens = pageLines.flatMap(l => l.tokens);
+        pages.push({ lines: pageLines, tokens: pageTokens });
+      }
+      if (!pages.length) pages.push({ lines: [], tokens: [] });
+
+      // Assign deterministic page timing windows from word timestamps when present, else proportional
+      const totalTokenCount = Math.max(1, tokenItems.length);
+      let cursorSec = cueStartSec;
+      const timedPages = pages.map((pg, pIdx) => {
+        const firstMeta = pg.tokens[0]?.meta;
+        const nextFirstMeta = pages[pIdx + 1]?.tokens[0]?.meta;
+        const hasFirstMs = firstMeta && Number.isFinite(Number(firstMeta.startMs));
+        const hasNextMs = nextFirstMeta && Number.isFinite(Number(nextFirstMeta.startMs));
+        let pStart = cursorSec;
+        let pEnd = cueStartSec + cueDurSec;
+        if (hasFirstMs) pStart = Number(firstMeta.startMs) / 1000;
+        if (pIdx < pages.length - 1) {
+          if (hasNextMs) {
+            pEnd = Math.max(pStart + 0.08, Number(nextFirstMeta.startMs) / 1000);
+          } else {
+            const frac = pg.tokens.length / totalTokenCount;
+            pEnd = Math.min(cueStartSec + cueDurSec, pStart + Math.max(0.15, cueDurSec * frac));
+          }
+        }
+        cursorSec = pEnd;
+        return { ...pg, startSec: pStart, endSec: pEnd };
+      });
+
+      const absTimeSec = cueStartSec + timing.elapsed;
+      let activePageIdx = timedPages.findIndex(pg => absTimeSec >= pg.startSec && absTimeSec < pg.endSec);
+      if (activePageIdx < 0) activePageIdx = absTimeSec < timedPages[0].startSec ? 0 : timedPages.length - 1;
+      const activePage = timedPages[activePageIdx];
+      const pageLocalT = Math.max(0, absTimeSec - activePage.startSec);
+
+      const maxLineW = activePage.lines.reduce((m, l) => Math.max(m, l.w), 0);
+      const totalH = activePage.lines.reduce((s, l) => s + l.h, 0);
+      const boxW = Math.min(safeRect.width, maxLineW);
+      const boxH = Math.min(safeRect.height, totalH);
       const anchorX = clamp(W * (config.position.x / 100), safeRect.left + boxW / 2, safeRect.right - boxW / 2);
       const anchorY = clamp(H * (config.position.y / 100), safeRect.top + boxH / 2, safeRect.bottom - boxH / 2);
 
-      let curX = anchorX - totalW / 2;
-      tokens.forEach(tk => {
-        curX += tk.gap;
-        const prog = config.motion.preset === 'none' ? 1 : clamp((localT - tk.idx * config.motion.stagger) / 0.38, 0, 1);
-        const e = easeOutCubic(prog);
-        const blurExtra = config.motion.preset === 'focus' ? (1 - e) * config.motion.blurAmount * unit * 0.5 : 0;
-        drawStyledRow(ctx, tk.text, curX + tk.w / 2, anchorY, tk.px, tk.w, tk.tier, config.effects, unit, e, 0.94 + 0.06 * e, blurExtra, localT);
-        curX += tk.w;
+      let curY = anchorY - totalH / 2;
+      activePage.lines.forEach((ln) => {
+        const midY = curY + ln.h / 2;
+        let curX = anchorX - ln.w / 2;
+        ln.tokens.forEach((tk, localIdx) => {
+          curX += tk.gap;
+          const prog = config.motion.preset === 'none' ? 1 : clamp((pageLocalT - localIdx * config.motion.stagger) / 0.35, 0, 1);
+          const e = easeOutCubic(prog);
+          const blurExtra = config.motion.preset === 'focus' ? (1 - e) * config.motion.blurAmount * unit * 0.5 : 0;
+          drawStyledRow(ctx, tk.text, curX + tk.w / 2, midY, tk.px, tk.w, tk.tier, config.effects, unit, e, 0.94 + 0.06 * e, blurExtra, pageLocalT);
+          curX += tk.w;
+        });
+        curY += ln.h;
       });
 
       return {
         rendered: true, templateId: config.id, schemaVersion: SCHEMA_VERSION, ratioKey: safeRect.ratioKey,
-        unit, scaleX: 1, scaleY: 1, letterSpacingApplied: hasIndic ? 0 : config.tier1.letterSpacing,
+        unit, scaleX: shrink / config.position.scale, scaleY: shrink / config.position.scale,
+        letterSpacingApplied: hasIndic ? 0 : config.tier1.letterSpacing,
         lineHeightApplied: effLH, hasIndic, timing, safeRect,
+        pageIndex: activePageIdx, pageCount: timedPages.length,
         box: { x: anchorX - boxW / 2, y: anchorY - boxH / 2, width: boxW, height: boxH },
-        lines: [tokens.map(t => t.text).join(' ')]
+        lines: activePage.lines.map(l => l.tokens.map(t => t.text).join(' '))
       };
     }
 

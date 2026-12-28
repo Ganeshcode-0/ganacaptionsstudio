@@ -24,7 +24,7 @@
   <script src="js/creator-assets.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Anton&family=Bebas+Neue&family=Bodoni+Moda:wght@700&family=Bowlby+One+SC&family=Caveat:wght@500;700&family=Cookie&family=Cormorant+Garamond:wght@700&family=DM+Sans:wght@500;700&family=DM+Serif+Display:ital@0;1&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter+Tight:wght@400;600;700;800&family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600&family=JetBrains+Mono:wght@600;700&family=League+Spartan:wght@700&family=Lora:wght@500&family=Manrope:wght@500&family=Michroma&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500;1,800&family=Noto+Sans+Devanagari:wght@400;500;700;800&family=Noto+Sans+Kannada:wght@400;500;700;800&family=Noto+Sans+Malayalam:wght@400;500;700;800&family=Noto+Sans+Tamil:wght@400;500;700;800&family=Noto+Sans+Telugu:wght@400;500;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,400;1,500;1,600;1,700&family=Poppins:ital,wght@0,600;0,700;0,800;1,700&family=Rajdhani:wght@600&family=Sora:wght@700&family=Space+Grotesk:wght@600;700&family=Syne:wght@800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Allura&family=Anton&family=Bebas+Neue&family=Bodoni+Moda:wght@700&family=Bowlby+One+SC&family=Caveat:wght@500;700&family=Cookie&family=Cormorant+Garamond:wght@700&family=DM+Sans:wght@500;700&family=DM+Serif+Display:ital@0;1&family=Dancing+Script:wght@600;700&family=Great+Vibes&family=Inter+Tight:wght@400;600;700;800&family=Inter:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500;1,600&family=JetBrains+Mono:wght@600;700&family=League+Spartan:wght@700&family=Lora:wght@500&family=Manrope:wght@500&family=Michroma&family=Montserrat:ital,wght@0,400;0,700;0,800;0,900;1,300;1,500;1,800&family=Noto+Sans+Devanagari:wght@400;500;700;800&family=Noto+Sans+Kannada:wght@400;500;700;800&family=Noto+Sans+Malayalam:wght@400;500;700;800&family=Noto+Sans+Tamil:wght@400;500;700;800&family=Noto+Sans+Telugu:wght@400;500;700;800&family=Oswald:wght@600;700&family=Playfair+Display:ital,wght@0,700;1,400;1,500;1,600;1,700&family=Poppins:ital,wght@0,600;0,700;0,800;1,700&family=Rajdhani:wght@600&family=Sora:wght@700&family=Space+Grotesk:wght@600;700&family=Syne:wght@800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <style>
     .hidden { display: none !important; }
     @keyframes ganaCaptionPulse { 0%,100% { transform:scale(1); box-shadow:0 0 0 0 rgba(249,115,22,.34); } 50% { transform:scale(1.06); box-shadow:0 0 0 8px rgba(249,115,22,0); } }
@@ -4328,13 +4328,19 @@
         const chunks = [];
         activeExportCancelRequested = false;
 
+        const detectExportFps = () => {
+          const explicit = Number(proj?.fps || vid?._detectedFps);
+          if (Number.isFinite(explicit) && explicit >= 15 && explicit <= 60) return Math.round(explicit);
+          return 30;
+        };
+        const exportFps = detectExportFps();
         if (useOffscreenCanvas && window.GanaWebCodecsExport?.createSession) {
           try {
             const candidate = await window.GanaWebCodecsExport.createSession({
               canvas,
               width: w,
               height: h,
-              fps: 30,
+              fps: exportFps,
               bitrate: qualityPreset.bitrate,
               audioTrack: exportAudioTrack
             });
@@ -4380,7 +4386,7 @@
           resolveExportDone();
         };
         const createMediaRecorderFallback = () => {
-          const stream = captureCanvas.captureStream(30);
+          const stream = captureCanvas.captureStream(exportFps);
           if (exportAudioTrack && exportAudioTrack.readyState !== 'ended') stream.addTrack(exportAudioTrack);
           const requestedMime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
             ? 'video/webm;codecs=vp9'
@@ -4471,6 +4477,7 @@
           }
         }
         proj.captions.forEach(cue => window.GanaRenderSpec?.syncCueTiming?.(cue));
+        const useDeterministicSeekStep = Boolean(webCodecsSession && !exportAudioTrack && vid.src);
         if (vid.src) {
           vid.currentTime = 0;
           vid.muted = false;
@@ -4488,11 +4495,15 @@
             showToast('WebCodecs could not start and MediaRecorder is unavailable in this browser.');
             return;
           }
-          try {
-            await vid.play();
-          } catch (_) {
-            await new Promise(r => setTimeout(r, 60));
-            await vid.play().catch(() => {});
+          if (useDeterministicSeekStep) {
+            vid.pause();
+          } else {
+            try {
+              await vid.play();
+            } catch (_) {
+              await new Promise(r => setTimeout(r, 60));
+              await vid.play().catch(() => {});
+            }
           }
         } else if (!await startExportRecorder()) {
           activeExportRecorder = null;
@@ -4537,7 +4548,7 @@
             });
           }
         };
-        const drawLoop = async presentedMediaTime => {
+        const drawLoop = async (presentedMediaTime, skipReschedule = false) => {
           if (activeExportCancelRequested || recorder.state === 'inactive') {
             if (activeExportCancelRequested && recorder.state !== 'inactive') recorder.stop();
             return;
@@ -4624,7 +4635,7 @@
           if (webCodecsSession) {
             try {
               const timing = window.GanaWebCodecsExport.normalizeFrameTimestamp(
-                t, lastWebCodecsTimestamp, 30
+                t, lastWebCodecsTimestamp, exportFps
               );
               // Awaiting addFrame applies encoder backpressure instead of
               // queueing unbounded frames in memory.
@@ -4641,6 +4652,7 @@
             captureCtx.drawImage(canvas, 0, 0, w, h);
           }
 
+          if (skipReschedule) return;
           const finished = vid.src ? (vid.ended || t >= totalDur - 0.04) : (t >= totalDur);
           if (!finished) {
             scheduleNextExportFrame();
@@ -4651,6 +4663,23 @@
             recorder.stop();
           }
         };
+        const waitForSeek = (videoEl, targetSec) => new Promise((resolve) => {
+          if (Math.abs((videoEl.currentTime || 0) - targetSec) <= 0.002 && videoEl.readyState >= 2) {
+            resolve();
+            return;
+          }
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            videoEl.removeEventListener('seeked', finish);
+            clearTimeout(timer);
+            resolve();
+          };
+          const timer = setTimeout(finish, 400);
+          videoEl.addEventListener('seeked', finish, { once: true });
+          try { videoEl.currentTime = targetSec; } catch (_) { finish(); }
+        });
         const handleVideoEnded = () => {
           if (activeExportCancelRequested || recorder.state === 'inactive') return;
           if (activeExportVideoFrameCallbackId !== null && typeof vid.cancelVideoFrameCallback === 'function') {
@@ -4663,10 +4692,22 @@
           }
           recorder.stop();
         };
-        if (vid.src) vid.addEventListener('ended', handleVideoEnded, { once: true });
-        scheduleNextExportFrame();
-        await done;
-        if (vid.src) vid.removeEventListener('ended', handleVideoEnded);
+        if (useDeterministicSeekStep) {
+          const totalFrames = Math.max(1, Math.round(totalDur * exportFps));
+          for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+            if (activeExportCancelRequested || recorder.state === 'inactive') break;
+            const targetSec = Math.min(Math.max(0, totalDur - 0.001), frameIdx / exportFps);
+            await waitForSeek(vid, targetSec);
+            await drawLoop(frameIdx / exportFps, true);
+          }
+          if (recorder.state !== 'inactive') recorder.stop();
+          await done;
+        } else {
+          if (vid.src) vid.addEventListener('ended', handleVideoEnded, { once: true });
+          scheduleNextExportFrame();
+          await done;
+          if (vid.src) vid.removeEventListener('ended', handleVideoEnded);
+        }
         if (activeExportVideoFrameCallbackId !== null && typeof vid.cancelVideoFrameCallback === 'function') {
           try { vid.cancelVideoFrameCallback(activeExportVideoFrameCallbackId); } catch (_) {}
           activeExportVideoFrameCallbackId = null;

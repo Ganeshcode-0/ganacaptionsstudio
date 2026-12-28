@@ -201,3 +201,41 @@ test('All 16 templates have distinct visual signatures and shared layout helpers
     assert.ok(px >= 16 && px <= 72, `Unexpected font size ${px} for ${w}x${h}`);
   }
 });
+
+test('Template 13 (ac_auto_cap_2_red) enforces <=2 lines, >=72% scale floor, and timed pagination for long English and Telugu captions', () => {
+  const canonical = require('../../js/canonical-template-engine.js');
+  const tpl13 = canonical.TEMPLATE_MAP.ac_auto_cap_2_red;
+  assert.ok(tpl13);
+
+  const longEnglish = 'This extraordinarily comprehensive caption sequence demonstrates automatic two line pagination without ever shrinking below seventy two percent scale';
+  const enWords = longEnglish.split(' ').map((w, i) => ({
+    id: 'ew_' + i,
+    text: w,
+    startMs: i * 250,
+    endMs: (i + 1) * 250
+  }));
+  const enCap = { id: 'cap_en', text: longEnglish, startMs: 0, endMs: enWords.length * 250, words: enWords };
+  const enP0 = canonical.renderCaptionFrame(null, 540, 960, 0.2, enCap, tpl13);
+  assert.equal(enP0.rendered, true);
+  assert.ok(enP0.lines.length <= 2, 'Expected max 2 lines per page');
+  assert.ok(enP0.scaleX >= 0.719, `Expected >=72% scale floor, got ${enP0.scaleX}`);
+  assert.ok(enP0.pageCount >= 2, `Expected multiple timed pages, got ${enP0.pageCount}`);
+  assert.equal(enP0.pageIndex, 0);
+
+  const enLast = canonical.renderCaptionFrame(null, 540, 960, (enWords.length - 1) * 0.25, enCap, tpl13);
+  assert.equal(enLast.pageIndex, enLast.pageCount - 1);
+
+  const longTelugu = 'మన వీడియో ఎడిటింగ్ స్టూడియోలో తెలుగు క్యాప్షన్లు చాలా స్పష్టంగా అందంగా సమయానికి అనుగుణంగా కనిపిస్తాయి';
+  const teWords = longTelugu.split(' ').map((w, i) => ({
+    id: 'tw_' + i,
+    text: w,
+    startMs: i * 300,
+    endMs: (i + 1) * 300
+  }));
+  const teCap = { id: 'cap_te', text: longTelugu, startMs: 0, endMs: teWords.length * 300, words: teWords };
+  const teP0 = canonical.renderCaptionFrame(null, 540, 960, 0.3, teCap, tpl13);
+  assert.equal(teP0.rendered, true);
+  assert.ok(teP0.lines.length <= 2);
+  assert.ok(teP0.scaleX >= 0.719);
+  assert.ok(teP0.pageCount >= 2);
+});

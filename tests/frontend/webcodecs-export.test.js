@@ -172,7 +172,7 @@ test('Studio V2 loads WebCodecs adapter and retains MediaRecorder fallback', () 
   assert.match(html, /src="js\/webcodecs-export\.js"/);
   assert.match(html, /new OffscreenCanvas\(w, h\)/);
   assert.match(html, /createMediaRecorderFallback/);
-  assert.match(html, /captureCanvas\.captureStream\(30\)/);
+  assert.match(html, /captureCanvas\.captureStream\((30|exportFps)\)/);
   assert.match(html, /await webCodecsSession\.addFrame\(timing\.timestamp, timing\.duration\)/);
 });
 
