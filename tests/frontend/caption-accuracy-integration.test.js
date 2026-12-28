@@ -183,7 +183,7 @@ test('transcription progress reports named stages instead of simulated percentag
 });
 
 test('transcription requests use the authenticated API client and obey the backend body limit', () => {
-  assert.match(html, /apiClient\.request\('\\/api\\/transcribe\\?'/);
+  assert.ok(html.includes("apiClient.request('/api/transcribe?'"));
   assert.match(html, /auth: true/);
   assert.match(html, /rawBody: true/);
   assert.match(html, /file\\.size > 200 \\* 1024 \\* 1024/);

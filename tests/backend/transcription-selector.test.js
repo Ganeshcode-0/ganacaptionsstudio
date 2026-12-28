@@ -255,10 +255,10 @@ test('Studio V2 exposes the provider selector and only sends the chosen model on
   assert.match(backend, /ownerAdmin:\s*ownerAdmin/);
   assert.match(html, /id="transcriptionProviderSelect"/);
   assert.match(html, /id="transcriptionModelSelect"/);
-  assert.match(html, /apiClient\.request\('\/api\/transcription-options'/);
+  assert.ok(html.includes("apiClient.request('/api/transcription-options'"));
   assert.match(html, /payload\.ownerAdmin === true/);
   assert.match(html, /auth: true/);
-  assert.match(html, /apiClient\.request\('\/api\/transcribe\?'/);
+  assert.ok(html.includes("apiClient.request('/api/transcribe?'"));
   assert.match(html, /transcriptionQuery\.set\('model', selectedModel\)/);
   assert.match(html, /provider: selectedProvider/);
   assert.match(html, /\/api\/drive\/projects\/\$\{encodeURIComponent\(proj\.id\)\}\/assets/);

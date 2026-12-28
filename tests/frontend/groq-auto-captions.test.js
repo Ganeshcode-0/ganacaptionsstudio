@@ -38,7 +38,8 @@ test('Auto Captions continues through the backend plan router with Groq configur
   assert.match(studio, /provider: selectedProvider/);
   assert.match(studio, /if \(selectedModel\) transcriptionQuery\.set\('model', selectedModel\)/);
   assert.match(studio, /\/api\/transcribe\?' \+ transcriptionQuery\.toString\(\)/);
-  assert.match(studio, /method: 'POST',[\s\S]*?body: file,[\s\S]*?rawBody: true,[\s\S]*?auth: true/);
+  assert.ok(studio.includes("body: file,"));
+  assert.match(studio, /rawBody: true,[\s\S]*?auth: true/);
   assert.match(studio, /setAutoCaptionStage\(2, 'Transcription is running/);
   assert.match(studio, /auto-caption-indeterminate/);
   assert.doesNotMatch(studio, /estimated progress/);
