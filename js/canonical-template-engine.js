@@ -43,6 +43,8 @@
     offsetXEm: [-4.5, 4.5],
     offsetYEm: [-2.0, 2.0],
     glowBlur: [0, 48],
+    glowOpacity: [0, 1],
+    shadowOpacity: [0, 1],
     shadowBlur: [0, 48],
     shadowOffsetY: [-24, 32],
     pillOpacity: [0, 1],
@@ -114,6 +116,7 @@
       offsetYEm: 0,
       glowEnabled: false,
       glowColor: '#FFFFFF',
+      glowOpacity: 1,
       glowBlur: 14,
       gradientEnabled: false,
       grad1: '#FEF08A',
@@ -421,6 +424,7 @@
       glowEnabled: typeof r.glowEnabled === 'boolean' ? r.glowEnabled : def.glowEnabled,
       glowColor: validateColor(r.glowColor, def.glowColor, warnings, `${label}.glowColor`),
       glowBlur: clamp(r.glowBlur !== undefined ? r.glowBlur : def.glowBlur, LIMITS.glowBlur[0], LIMITS.glowBlur[1]),
+      glowOpacity: clamp(r.glowOpacity !== undefined ? r.glowOpacity : (def.glowOpacity ?? 1), LIMITS.glowOpacity[0], LIMITS.glowOpacity[1]),
       gradientEnabled: typeof r.gradientEnabled === 'boolean' ? r.gradientEnabled : def.gradientEnabled,
       grad1: validateColor(r.grad1, def.grad1, warnings, `${label}.grad1`),
       grad2: validateColor(r.grad2, def.grad2, warnings, `${label}.grad2`),
@@ -472,6 +476,7 @@
       tier3: normalizeTier(raw.tier3, def.tier3, 'tier3', warnings),
       effects: {
         shadowEnabled: typeof fx.shadowEnabled === 'boolean' ? fx.shadowEnabled : def.effects.shadowEnabled,
+        shadowOpacity: clamp(fx.shadowOpacity !== undefined ? fx.shadowOpacity : (def.effects.shadowOpacity ?? 0.85), LIMITS.shadowOpacity[0], LIMITS.shadowOpacity[1]),
         shadowColor: validateColor(fx.shadowColor, def.effects.shadowColor, warnings, 'effects.shadowColor'),
         shadowBlur: clamp(fx.shadowBlur !== undefined ? fx.shadowBlur : def.effects.shadowBlur, LIMITS.shadowBlur[0], LIMITS.shadowBlur[1]),
         shadowOffsetY: clamp(fx.shadowOffsetY !== undefined ? fx.shadowOffsetY : def.effects.shadowOffsetY, LIMITS.shadowOffsetY[0], LIMITS.shadowOffsetY[1]),
@@ -788,13 +793,13 @@
     }
     if (tier.glowEnabled && tier.glowBlur > 0) {
       const gb = tier.glowBlur * unit * 0.48;
-      drawBlurredText(ctx, text, 0, 0, px, tier, gb, tier.glowColor, 0.92);
-      drawBlurredText(ctx, text, 0, 0, px, tier, gb * 0.45, tier.glowColor, 0.75);
+      drawBlurredText(ctx, text, 0, 0, px, tier, gb, tier.glowColor, 0.92 * (tier.glowOpacity ?? 1));
+      drawBlurredText(ctx, text, 0, 0, px, tier, gb * 0.45, tier.glowColor, 0.75 * (tier.glowOpacity ?? 1));
     }
 
     ctx.save();
     if (fx.shadowEnabled && fx.shadowBlur > 0) {
-      ctx.shadowColor = hexToRgba(fx.shadowColor, 0.85);
+      ctx.shadowColor = hexToRgba(fx.shadowColor, fx.shadowOpacity ?? 0.85);
       ctx.shadowBlur = fx.shadowBlur * unit * 0.45;
       ctx.shadowOffsetX = 0;
       ctx.shadowOffsetY = fx.shadowOffsetY * unit * 0.4;
