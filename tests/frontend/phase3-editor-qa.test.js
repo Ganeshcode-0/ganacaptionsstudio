@@ -464,6 +464,9 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
         if (styledCue?.templateConfig?.tier2?.color !== '#50A3FF') {
           throw new Error('Template tier edit was not saved to the project');
         }
+        if (styledCue.templateId !== 'clean_word_drop') {
+          throw new Error('Template ID was lost while saving a tier edit: ' + JSON.stringify(styledCue));
+        }
         const styledTimingChanged = beforeCaptions.some(old => {
           const next = styledProject.captions.find(cue => cue.id === old.id);
           if (!next) return true;
@@ -504,7 +507,7 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
         }
         return {
           cards: cards.length,
-          selectedTemplate: appliedCue.templateId,
+          selectedTemplate: styledCue.templateId,
           timingPreserved: changedCaptions.length === 0 && !styledTimingChanged,
           measuredWordCount: (appliedCue.words || []).length,
           visualSmokePassed: rendererVisualSmoke.length,
