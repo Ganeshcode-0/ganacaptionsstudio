@@ -9,9 +9,9 @@ const { ProviderError } = require('../../errors/app-errors');
 class CartesiaProvider extends BaseTranscriptionProvider {
   constructor(options = {}) {
     super('cartesia', options);
-    this.baseUrl = options.baseUrl || 'https://api.cartesia.ai';
+    this.baseUrl = (options.baseUrl || 'https://api.cartesia.ai').replace(/\/+$/, '');
     this.model = options.model || 'ink-whisper';
-    this.apiVersion = options.apiVersion || '2025-04-16';
+    this.apiVersion = options.apiVersion || '2026-08-14';
   }
 
   async testConnection(options = {}) {
@@ -23,7 +23,7 @@ class CartesiaProvider extends BaseTranscriptionProvider {
       {
         method: 'GET',
         headers: {
-          Authorization: `Bearer ${this.apiKey}`,
+          'X-API-Key': this.apiKey,
           'Cartesia-Version': this.apiVersion
         }
       },
@@ -33,9 +33,9 @@ class CartesiaProvider extends BaseTranscriptionProvider {
       success: true,
       configured: true,
       provider: 'cartesia',
-      status: 'connected',
+      status: 'credentials_accepted',
       sampleCount: Array.isArray(data?.data) ? data.data.length : 0,
-      message: 'Connected to Cartesia ink-whisper API!'
+      message: 'Cartesia accepted these credentials. This check does not verify STT access or run a billable transcription.'
     };
   }
 
@@ -59,11 +59,11 @@ class CartesiaProvider extends BaseTranscriptionProvider {
     );
 
     const { data } = await this.requestJsonWithRetry(
-      `${this.baseUrl}/audio/transcriptions`,
+      `${this.baseUrl}/stt`,
       {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${this.apiKey}`,
+          'X-API-Key': this.apiKey,
           'Cartesia-Version': this.apiVersion,
           'Content-Type': contentType
         },

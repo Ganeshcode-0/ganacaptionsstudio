@@ -293,11 +293,11 @@ test('DeepgramProvider authenticates with Token header, tests connection, normal
 });
 
 test('CartesiaProvider sends ink-whisper multipart STT with word timestamps, normalizes Hindi/Telugu, and selects best Indic engine', async () => {
-  let seenAuth = '';
+  let seenApiKey = '';
   let seenCartesiaVersion = '';
   let seenBody = '';
   const { server, baseUrl } = await startMockServer((req, res, rawBody) => {
-    seenAuth = req.headers.authorization || '';
+    seenApiKey = req.headers['x-api-key'] || '';
     seenCartesiaVersion = req.headers['cartesia-version'] || '';
     seenBody = rawBody ? rawBody.toString('utf8') : '';
 
@@ -305,8 +305,8 @@ test('CartesiaProvider sends ink-whisper multipart STT with word timestamps, nor
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ data: [{ id: 'v1', name: 'Sample Voice' }] }));
     }
-    if (req.url === '/audio/transcriptions') {
-      if (seenAuth === 'Bearer bad_cartesia_key') {
+    if (req.url === '/stt') {
+      if (seenApiKey === 'bad_cartesia_key') {
         res.writeHead(401, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ error: { message: 'Invalid Cartesia API key' } }));
       }
@@ -334,14 +334,14 @@ test('CartesiaProvider sends ink-whisper multipart STT with word timestamps, nor
 
     const ping = await reg.get('cartesia').testConnection();
     assert.equal(ping.success, true);
-    assert.equal(ping.status, 'connected');
+    assert.equal(ping.status, 'credentials_accepted');
 
     const res = await reg.get('cartesia').transcribe(Buffer.from('RIFF....WAVEfmt '), { language: 'hindi' });
     assert.equal(res.provider, 'cartesia');
     assert.equal(res.model, 'ink-whisper');
     assert.equal(res.timing_source, 'asr_word');
-    assert.equal(seenAuth, 'Bearer sk_cartesia_test_123');
-    assert.equal(seenCartesiaVersion, '2025-04-16');
+    assert.equal(seenApiKey, 'sk_cartesia_test_123');
+    assert.equal(seenCartesiaVersion, '2026-08-14');
     assert.ok(seenBody.includes('ink-whisper'));
     assert.ok(seenBody.includes('timestamp_granularities[]'));
     assert.equal(res.segments[0].words.length, 2);

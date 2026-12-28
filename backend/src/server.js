@@ -90,8 +90,8 @@ if (config.databaseUrl) {
 
 const providerRegistry = createProviderRegistry({
   providers: config.providers,
-  timeoutMs: config.jobTimeoutSeconds * 1000,
-  maxRetries: 2
+  timeoutMs: Math.min(config.jobTimeoutSeconds * 1000, 90_000),
+  maxRetries: 1
 });
 
 logger.info({ msg: 'Provider status', status: providerRegistry.listStatus() });

@@ -414,6 +414,7 @@ function createBackendApp(deps = {}) {
 
       // Direct Caption Studio Audio/Video Transcription Proxy (with server-side Free/Pro plan routing)
       if (pathname === '/api/transcribe' && method === 'POST') {
+        const transcriptionStartedAt = Date.now();
         if (!providerRegistry) {
           throw new ValidationError('AI provider registry is not configured.');
         }
@@ -455,8 +456,16 @@ function createBackendApp(deps = {}) {
 
         const { primary } = providerRegistry.selectForPlan({ planCode, requestedProvider: rawProviderParam });
         const providerName = primary.name;
-        providerRegistry.resolveModel(providerName, rawModelParam);
+        const resolvedModel = providerRegistry.resolveModel(providerName, rawModelParam);
         primary.requireConfigured();
+        logger.info?.({
+          msg: 'Transcription request accepted',
+          requestId: req.requestId,
+          ownerAdmin,
+          requestedProvider: rawProviderParam,
+          provider: providerName,
+          model: resolvedModel
+        });
 
         const rawMedia = await readRawBody(req, { maxBytes: Math.min(maxBodyBytes, 200 * 1024 * 1024) });
         if (!rawMedia || rawMedia.length === 0) {
@@ -493,17 +502,58 @@ function createBackendApp(deps = {}) {
         if (transcriptionAbortController.signal.aborted) {
           throw new ValidationError('Transcription was cancelled because the client disconnected.');
         }
-        const result = await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
-          signal: transcriptionAbortController.signal,
-          planCode,
-          requestedProvider: rawProviderParam,
-          model: rawModelParam,
-          language,
-          mode,
-          scriptMode,
-          durationSec,
-          mimeType
+        logger.info?.({
+          msg: 'Transcription audio prepared',
+          requestId: req.requestId,
+          provider: providerName,
+          model: resolvedModel,
+          sourceBytes: rawMedia.length,
+          audioBytes: audioBuffer.length,
+          durationSec: Number.isFinite(durationSec) ? durationSec : undefined,
+          preparationMs: Date.now() - transcriptionStartedAt
         });
+        logger.info?.({
+          msg: 'Transcription provider request started',
+          requestId: req.requestId,
+          provider: providerName,
+          model: resolvedModel,
+          audioBytes: audioBuffer.length
+        });
+        const providerStartedAt = Date.now();
+        let result;
+        try {
+          result = await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
+            signal: transcriptionAbortController.signal,
+            planCode,
+            requestedProvider: rawProviderParam,
+            model: rawModelParam,
+            language,
+            mode,
+            scriptMode,
+            durationSec,
+            mimeType
+          });
+          logger.info?.({
+            msg: 'Transcription provider request succeeded',
+            requestId: req.requestId,
+            provider: result.provider || providerName,
+            model: result.model || resolvedModel,
+            elapsedMs: Date.now() - providerStartedAt,
+            segmentCount: Array.isArray(result.segments) ? result.segments.length : 0,
+            timingSource: result.timing_source || 'estimated'
+          });
+        } catch (providerError) {
+          logger.error?.({
+            msg: 'Transcription provider request failed',
+            requestId: req.requestId,
+            provider: providerName,
+            model: resolvedModel,
+            elapsedMs: Date.now() - providerStartedAt,
+            code: providerError?.code || 'PROVIDER_FAILED',
+            statusCode: providerError?.statusCode || 502
+          });
+          throw providerError;
+        }
         return sendJson(res, 200, {
           success: true,
           planCode,
