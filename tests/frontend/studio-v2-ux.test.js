@@ -43,7 +43,7 @@ test('Timeline has vertically scrollable rows and a working add text layer contr
 });
 
 test('Language and cue density are inside Caption tools, not the editor header', () => {
-  const captionsPanel = studio.slice(studio.indexOf('id="tabCaptions"'), studio.indexOf('id="tabTemplates"'));
+  const captionsPanel = studio.slice(studio.indexOf('id="tabCaptions"'), studio.indexOf('id="tabStyle"'));
   assert.equal(studio.includes('data-lang='), false);
   assert.equal(studio.includes('.lang-btn'), false);
   assert.ok(captionsPanel.includes('id="captionScriptMode"'));
@@ -59,22 +59,19 @@ test('Auto Captions preserves real word timestamps and groups one to four words 
   assert.ok(studio.includes("timing_source === 'asr_word'"));
 });
 
-test('Opening projects preserves the selected script format and migrates template presentation only', () => {
+test('Opening projects preserves the selected script format without template migrations', () => {
   assert.ok(studio.includes('const scriptMode = proj.scriptFormat || proj.scriptMode || \'en\''));
   assert.ok(studio.includes("state.lang = ['te','tenglish','en'].includes(scriptMode) ? scriptMode : 'en'"));
-  assert.ok(studio.includes('window.GanaFiveTemplates?.migrateProject?.(proj)'));
-  assert.ok(studio.includes('function applyTemplateToCaption(caption, card)'));
-  assert.ok(studio.includes('caption.words = before.words'));
-  assert.ok(studio.includes('caption.startMs = before.startMs'));
+  assert.equal(studio.includes('GanaFiveTemplates'), false);
 });
 
-test('Applying a template changes visual styling without rebuilding transcript cues', () => {
-  assert.ok(studio.includes('function applyTemplateToCaption(caption, card)'));
-  assert.ok(studio.includes('window.GanaFiveTemplates.applyToCaption(caption, card.id)'));
-  assert.ok(studio.includes('function applyTemplateAcrossProject(card)'));
-  assert.ok(studio.includes('if (before.startMs !== undefined) caption.startMs = before.startMs'));
-  assert.ok(studio.includes('if (before.endMs !== undefined) caption.endMs = before.endMs'));
-  assert.doesNotMatch(studio, /function templatePreviewWordCount\(card\)/);
+test('New captions start with a neutral editable style instead of a built-in template', () => {
+  assert.ok(studio.includes('function getDefaultCaptionStyle(text)'));
+  assert.ok(studio.includes('getDefaultCaptionStyle(txt)'));
+  assert.ok(studio.includes('const base = getDefaultCaptionStyle'));
+  assert.ok(studio.includes('const baseStyle = getDefaultCaptionStyle'));
+  assert.equal(studio.includes('GanaFiveTemplates'), false);
+  assert.equal(studio.includes('tplId'), false);
 });
 
 test('Error handler does not attempt to write to a destroyed client response', () => {
@@ -111,10 +108,9 @@ test('Auto Captions has an abortable request and honest animated stage progress'
   assert.ok(studio.includes('activeCaptionAbortController?.abort()'));
 });
 
-test('Exact template scale handle changes templateScale, not only ordinary fontSize', () => {
-  assert.ok(studio.includes('const isExactTemplate = Boolean(window.GanaExactTemplateLibrary?.has?.(c))'));
-  assert.ok(studio.includes('c.templateScale = Math.max(35, Math.min(200'));
-  assert.ok(studio.includes("badge.textContent = c.templateScale + '%'"));
+test('On-canvas resize handle changes the selected caption font size', () => {
+  assert.ok(studio.includes('c.fontSize = Math.max(14, Math.min(76, Math.round(origSize + delta)))'));
+  assert.ok(studio.includes("badge.textContent = c.fontSize + 'px'"));
 });
 
 test('Creator font and animation tools support search/upload and server-checked paid-plan eligibility', () => {
@@ -142,9 +138,8 @@ test('Uploaded Creator keyframes are rendered by the export canvas renderer', ()
   assert.ok(studio.includes('blurMatch'));
 });
 
-test('Exact-template selection bounds follow the templateScale value', () => {
-  assert.ok(studio.includes('const exactTemplateScale = exactLibrary?.has?.(selected)'));
-  assert.ok(studio.includes('scaleFactor * exactTemplateScale'));
+test('Caption selection bounds follow the editable font size', () => {
+  assert.ok(studio.includes("ghost.style.fontSize = Math.round((selected.fontSize || 32) * scaleFactor) + 'px'"));
 });
 
 test('Animation cards preview the phrase Gana Studio instead of showing duration badges', () => {
