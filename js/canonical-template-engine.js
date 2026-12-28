@@ -1254,6 +1254,7 @@ function normalizeTier(raw, def, label, warnings) {
     DEFAULT_CUE_BUDGETS,
     getTemplateCueBudget,
     chunkWordsForTemplate,
+    formatCueTextForTemplate,
     INDIC_FALLBACK_STACK,
     SUPPORTED_ASPECT_RATIOS,
     SUPPORTED_FPS,
