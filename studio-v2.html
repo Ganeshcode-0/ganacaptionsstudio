@@ -2334,32 +2334,40 @@
         element.style.top = centerY + 'px';
       }
 
-      function prepareStageOverlayCanvas(canvasEl, frameWidth, frameHeight) {
+      function prepareStageOverlayCanvas(canvasEl, renderWidth, renderHeight) {
         if (!canvasEl) return null;
-        const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-        const pw = Math.max(1, Math.round(frameWidth * dpr));
-        const ph = Math.max(1, Math.round(frameHeight * dpr));
-        if (canvasEl.width !== pw || canvasEl.height !== ph) {
-          canvasEl.width = pw;
-          canvasEl.height = ph;
+        const pixelWidth = Math.max(1, Math.round(Number(renderWidth) || 1));
+        const pixelHeight = Math.max(1, Math.round(Number(renderHeight) || 1));
+        // Keep the preview backing store in the same pixel coordinate system as
+        // the export canvas. CSS still scales this canvas to the editor viewport.
+        if (canvasEl.width !== pixelWidth || canvasEl.height !== pixelHeight) {
+          canvasEl.width = pixelWidth;
+          canvasEl.height = pixelHeight;
         }
         const ctx = canvasEl.getContext('2d');
         if (!ctx) return null;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, frameWidth, frameHeight);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, pixelWidth, pixelHeight);
         return ctx;
       }
 
       function renderStageCaptions(replayAnim = false) {
         const frontLayer = document.getElementById('captionRenderLayer');
         const behindLayer = document.getElementById('captionBehindLayer');
-        const frontStageCtx = prepareStageOverlayCanvas(document.getElementById('captionStageFrontCanvas'), Math.max(1, document.getElementById('videoFrame').clientWidth || Number(document.getElementById('videoFrame').dataset.computedWidth) || 390), Math.max(1, Number(document.getElementById('videoFrame').dataset.computedHeight) || document.getElementById('videoFrame').clientHeight || 390));
-        const behindStageCtx = prepareStageOverlayCanvas(document.getElementById('captionStageBehindCanvas'), Math.max(1, document.getElementById('videoFrame').clientWidth || Number(document.getElementById('videoFrame').dataset.computedWidth) || 390), Math.max(1, Number(document.getElementById('videoFrame').dataset.computedHeight) || document.getElementById('videoFrame').clientHeight || 390));
         const frameEl = document.getElementById('videoFrame');
         const video = document.getElementById('stageVideo');
         const project = getActiveProject();
         const frameWidth = Math.max(1, frameEl.clientWidth || Number(frameEl.dataset.computedWidth) || 390);
         const frameHeight = Math.max(1, Number(frameEl.dataset.computedHeight) || frameEl.clientHeight || 390);
+        const [renderWidth, renderHeight] = getExportDims();
+        // Preview and export both call the same renderer at project output size.
+        // The canvas element is CSS-scaled to frameWidth/frameHeight for display.
+        const frontStageCtx = prepareStageOverlayCanvas(
+          document.getElementById('captionStageFrontCanvas'), renderWidth, renderHeight
+        );
+        const behindStageCtx = prepareStageOverlayCanvas(
+          document.getElementById('captionStageBehindCanvas'), renderWidth, renderHeight
+        );
         const currentTimeMs = Math.round((Number(state.currentTime) || 0) * 1000);
         const accuracy = window.GanaRenderSpec;
 
@@ -2382,21 +2390,21 @@
           else requestPreviewPersonMask(video);
         }
         const faceSource = maskReady ? window.personMaskEngine.detectFace(video) : null;
-        const faceForStage = faceBoxToStage(faceSource, video, frameWidth, frameHeight);
+        const faceForStage = faceBoxToStage(faceSource, video, renderWidth, renderHeight);
         const behindEntries = maskReady ? plan.behind : [];
         const frontEntries = maskReady ? plan.front : plan.active;
 
         const renderOne = (cue, frameState, targetLayer, stageCtx, applyFaceAvoidance) => {
           let renderCue = cue;
           if (applyFaceAvoidance && faceForStage && window.personMaskEngine?.resolveFaceSafeY) {
-            const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForStage, frameWidth, frameHeight);
+            const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForStage, renderWidth, renderHeight);
             if (safe.adjusted) renderCue = { ...cue, y: safe.y };
           }
           // Keep preview on the same Canvas 2D fallback used by export for
           // legacy/custom animations. A DOM-only preview would drift from export.
           if (stageCtx && renderCue?.text) {
             renderCaptionCueToCanvas(
-              stageCtx, renderCue, Number(state.currentTime) || 0, frameWidth, frameHeight
+              stageCtx, renderCue, Number(state.currentTime) || 0, renderWidth, renderHeight
             );
             return;
           }
