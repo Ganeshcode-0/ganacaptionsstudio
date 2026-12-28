@@ -2829,14 +2829,40 @@
         return () => {
           if (promise) return promise;
           const engine = window.GanaCanonicalTemplateEngine;
-          const fonts = [...new Set((engine?.STARTING_TEMPLATES || []).flatMap(t => [t.tier1?.font, t.tier2?.font, t.tier3?.font]).filter(Boolean))];
+          const templates = engine?.STARTING_TEMPLATES || [];
+          const fonts = [...new Set(templates.flatMap(template =>
+            [template.tier1?.font, template.tier2?.font, template.tier3?.font].filter(Boolean)
+          ))];
           fonts.forEach(font => window.GanaFontLibrary?.loadFont?.(font));
+          const fontLinks = Array.from(document.querySelectorAll('link[rel="stylesheet"][href*="fonts.googleapis.com"]'));
           promise = (async () => {
+            await Promise.all(fontLinks.map(link => new Promise(resolve => {
+              if (link.sheet) { resolve(); return; }
+              let settled = false;
+              const finish = () => {
+                if (settled) return;
+                settled = true;
+                link.removeEventListener('load', finish);
+                link.removeEventListener('error', finish);
+                resolve();
+              };
+              link.addEventListener('load', finish, { once: true });
+              link.addEventListener('error', finish, { once: true });
+              setTimeout(finish, 8000);
+            })));
             if (document.fonts?.load) {
-              await Promise.all(fonts.map(font => document.fonts.load(`400 24px "${font}"`).catch(() => [])));
+              const faceRequests = new Set();
+              templates.forEach(template => {
+                ['tier1', 'tier2', 'tier3'].forEach(key => {
+                  const tier = template[key];
+                  if (tier?.font) faceRequests.add(`${tier.weight || 400} 24px "${tier.font}"`);
+                });
+              });
+              await Promise.all([...faceRequests].map(request => document.fonts.load(request).catch(() => [])));
               await document.fonts.ready;
             }
           })();
+          window.__ganaTemplateFontsReady = promise;
           return promise;
         };
       })();
