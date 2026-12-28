@@ -1031,6 +1031,7 @@
 
       let transcriptionProviderOptions = [];
       let transcriptionOptionsLoading = null;
+      let transcriptionOwnerAdmin = false;
 
       function updateTranscriptionModelControls() {
         const providerSelect = document.getElementById('transcriptionProviderSelect');
@@ -1076,7 +1077,9 @@
           automaticModel.textContent = 'Selected automatically';
           modelSelect.appendChild(automaticModel);
           modelSelect.disabled = true;
-          help.textContent = 'Automatic selection uses the best configured provider for your plan. Free defaults to Groq with Deepgram as fallback; paid plans prefer Chariot when configured.';
+          help.textContent = transcriptionOwnerAdmin
+            ? 'Owner access enabled: all configured transcription providers are available to this account. Choose a provider and model to use it for Auto Captions.'
+            : 'Automatic selection uses the best configured provider for your plan. Free defaults to Groq with Deepgram as fallback; paid plans use only providers allowed by their subscription.';
           return;
         }
 
@@ -1092,6 +1095,7 @@
         modelSelect.disabled = !chosen.configured || !chosen.planAllowed || !(chosen.models || []).length;
 
         let message = chosen.description || 'Transcription provider selected.';
+        if (transcriptionOwnerAdmin) message += ' Owner account: this model will be used for your caption job.';
         if (!chosen.planAllowed) message += ' This provider requires Pro or Creator.';
         else if (!chosen.configured) message += ' This provider is not configured on the server yet.';
         if (chosen.id === 'gnani') {
@@ -1104,16 +1108,22 @@
         if (transcriptionOptionsLoading) return transcriptionOptionsLoading;
         transcriptionOptionsLoading = (async () => {
           try {
-            const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
-            const headers = {};
-            const token = window.ganaAuth?.getAccessToken?.();
-            if (token) headers.Authorization = 'Bearer ' + token;
-            const response = await fetch(apiBase + '/api/transcription-options', { headers });
-            const payload = await response.json().catch(() => ({}));
-            if (!response.ok || !payload.success || !Array.isArray(payload.providers)) {
+            const apiClient = window.ganaApiClient;
+            if (!apiClient || typeof apiClient.request !== 'function') {
+              throw new Error('Authenticated API client is not available.');
+            }
+            const payload = await apiClient.request('/api/transcription-options', {
+              method: 'GET',
+              auth: true,
+              timeoutMs: 15000
+            });
+            if (!payload.success || !Array.isArray(payload.providers)) {
               throw new Error(payload?.error?.message || payload?.message || 'Could not load transcription provider availability.');
             }
-            transcriptionProviderOptions = payload.providers;
+            transcriptionOwnerAdmin = payload.ownerAdmin === true;
+            // The owner receives every registered model. Other accounts see only
+            // providers allowed by their server-resolved subscription.
+            transcriptionProviderOptions = payload.providers.filter(item => transcriptionOwnerAdmin || item.planAllowed);
             updateTranscriptionModelControls();
           } catch (error) {
             const help = document.getElementById('transcriptionProviderHelp');
@@ -5024,7 +5034,6 @@
           if (file.size > 200 * 1024 * 1024) {
             throw new Error('This file exceeds the current 200 MB transcription request limit. Use a shorter or smaller source file.');
           }
-          const apiBase = (window.GANA_CONFIG && window.GANA_CONFIG.apiBaseUrl) || '';
           const langParam = state.lang === 'te' || state.lang === 'tenglish' ? 'te' : 'auto';
           const scriptMode = state.lang === 'tenglish' ? 'tenglish' : 'original';
           const wordsPerCue = Math.max(1, Math.min(4, Number(document.getElementById('captionWordsPerCue')?.value || state.wordsPerCue || 3)));
@@ -5032,9 +5041,6 @@
           const selectedProvider = document.getElementById('transcriptionProviderSelect')?.value || 'auto';
           const selectedModel = selectedProvider === 'auto' ? '' : (document.getElementById('transcriptionModelSelect')?.value || '');
           setAutoCaptionStage(1, 'Source media is ready. Sending the transcription request…');
-          const requestHeaders = { 'Content-Type': file.type || 'video/mp4' };
-          const accessToken = window.ganaAuth?.getAccessToken?.();
-          if (accessToken) requestHeaders.Authorization = 'Bearer ' + accessToken;
           setAutoCaptionStage(2, 'Transcription is running. Waiting for the speech service response…');
           const transcriptionQuery = new URLSearchParams({
             language: langParam,
@@ -5042,14 +5048,23 @@
             provider: selectedProvider
           });
           if (selectedModel) transcriptionQuery.set('model', selectedModel);
-          const resp = await fetch(apiBase.replace(/\/+$/, '') + '/api/transcribe?' + transcriptionQuery.toString(), {
-              method: 'POST', headers: requestHeaders, body: file, signal: controller.signal
-            });
-          const json = await resp.json().catch(() => ({}));
-          if (!resp.ok || !json.success) {
+          const apiClient = window.ganaApiClient;
+          if (!apiClient || typeof apiClient.request !== 'function') {
+            throw new Error('Authenticated API client is not available.');
+          }
+          const json = await apiClient.request('/api/transcribe?' + transcriptionQuery.toString(), {
+            method: 'POST',
+            headers: { 'Content-Type': file.type || 'video/mp4' },
+            body: file,
+            rawBody: true,
+            auth: true,
+            timeoutMs: 0,
+            signal: controller.signal
+          });
+          if (!json?.success) {
             const apiError = json?.error;
             const apiMessage = typeof apiError === 'string' ? apiError : apiError?.message;
-            throw new Error(apiMessage || json?.message || 'Transcription failed (HTTP ' + resp.status + ').');
+            throw new Error(apiMessage || json?.message || 'Transcription failed.');
           }
           if (controller.signal.aborted) throw new DOMException('Cancelled', 'AbortError');
           setAutoCaptionStage(3, 'Checking the returned word timings and transcript structure…');

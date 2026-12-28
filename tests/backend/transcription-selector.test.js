@@ -56,6 +56,10 @@ test('transcription model catalogue reports server configuration and enforces pl
   assert.equal(registry.resolveModel('chariot', 'chariot-1-asr-realtime'), 'chariot-1-asr-realtime');
   assert.equal(registry.selectForPlan({ planCode: 'pro', requestedProvider: 'chariot' }).primary.name, 'chariot');
   assert.equal(registry.selectForPlan({ planCode: 'pro', requestedProvider: 'auto' }).primary.name, 'chariot');
+  const ownerOptions = registry.listTranscriptionOptions({ planCode: 'owner_admin' });
+  assert.ok(ownerOptions.length > 0);
+  assert.ok(ownerOptions.every(item => item.planAllowed));
+  assert.deepEqual(ownerOptions.map(item => item.id).sort(), ['cartesia', 'chariot', 'deepgram', 'elevenlabs', 'gemini', 'gnani', 'groq'].sort());
   assert.throws(() => registry.selectForPlan({ planCode: 'pro', requestedProvider: 'sarvam' }), ForbiddenError);
   assert.equal(registry.resolveModel('groq', 'whisper-large-v3-turbo'), 'whisper-large-v3-turbo');
   assert.throws(() => registry.resolveModel('groq', 'arbitrary-model'), ValidationError);
@@ -246,10 +250,15 @@ test('Studio V2 exposes the provider selector and only sends the chosen model on
   const fs = require('node:fs');
   const path = require('node:path');
   const html = fs.readFileSync(path.join(__dirname, '../../studio-v2.html'), 'utf8');
+  const backend = fs.readFileSync(path.join(__dirname, '../../backend/src/app.js'), 'utf8');
 
+  assert.match(backend, /ownerAdmin:\s*ownerAdmin/);
   assert.match(html, /id="transcriptionProviderSelect"/);
   assert.match(html, /id="transcriptionModelSelect"/);
-  assert.match(html, /\/api\/transcription-options/);
+  assert.match(html, /ganaApiClient\.request\('\/api\/transcription-options'/);
+  assert.match(html, /payload\.ownerAdmin === true/);
+  assert.match(html, /auth: true/);
+  assert.match(html, /ganaApiClient\.request\('\/api\/transcribe\?'/);
   assert.match(html, /transcriptionQuery\.set\('model', selectedModel\)/);
   assert.match(html, /provider: selectedProvider/);
   assert.match(html, /\/api\/drive\/projects\/\$\{encodeURIComponent\(proj\.id\)\}\/assets/);

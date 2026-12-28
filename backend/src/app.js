@@ -342,9 +342,11 @@ function createBackendApp(deps = {}) {
           return sendJson(res, 503, { success: false, error: 'Provider registry unavailable.' });
         }
         let planCode = 'free';
+        let ownerAdmin = false;
         if (req.headers?.authorization && authMiddleware?.authenticateRequest) {
           const authUser = await authMiddleware.authenticateRequest(req);
-          if (isVerifiedOwnerAdmin(authUser)) {
+          ownerAdmin = isVerifiedOwnerAdmin(authUser);
+          if (ownerAdmin) {
             planCode = 'owner_admin';
           } else if (typeof entitlementService?.store?.getEffectivePlan === 'function') {
             const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
@@ -357,6 +359,7 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, {
           success: true,
           planCode,
+          ownerAdmin,
           providers: providerRegistry.listTranscriptionOptions({ planCode })
         });
       }
