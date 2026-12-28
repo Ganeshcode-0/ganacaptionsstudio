@@ -262,7 +262,7 @@ test('Every Shared style control maps to the canonical tier/effect consumed by t
     ['uppercase', !defaults.uppercase, cfg => [cfg.tier1.uppercase, cfg.tier2.uppercase, cfg.tier3.uppercase].every(v => v === !defaults.uppercase)],
     ['color', '#123456', cfg => [cfg.tier1.color, cfg.tier2.color, cfg.tier3.color].every(v => v === '#123456')],
     ['strokeWidth', 3, cfg => [cfg.tier1.strokeWidth, cfg.tier2.strokeWidth, cfg.tier3.strokeWidth].every(v => v === 3)],
-    ['strokeColor', '#567890', cfg => [cfg.tier1.strokeColor, cfg.tier2.strokeColor, cfg.tier3.strokeColor].every(v => v === '#567890')],
+    ['strokeColor', '#567890', cfg => [cfg.tier1, cfg.tier2, cfg.tier3].every(t => t.strokeColor === '#567890' && t.strokeWidth > 0)],
     ['letterSpacing', 0.08, cfg => [cfg.tier1.letterSpacing, cfg.tier2.letterSpacing, cfg.tier3.letterSpacing].every(v => v === 0.08)],
     ['lineHeight', 1.35, cfg => Math.abs(cfg.position.lineGapEm - 0.2) < 0.001],
     ['bgOpacity', 47, cfg => cfg.effects.pillEnabled === true && cfg.effects.pillOpacity === 0.47],
