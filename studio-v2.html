@@ -2138,14 +2138,23 @@
 
       function resolveCanonicalTemplateForCue(cue) {
         const canonicalId = cue?.tplId || cue?.templateId;
-        const base = canonicalId && window.GanaFiveTemplates?.getById?.(canonicalId)?.canonical;
+        const template = canonicalId && window.GanaFiveTemplates?.getById?.(canonicalId);
+        const base = template?.canonical;
         if (!base) return null;
+
+        // Shared controls are stored as flat cue fields for legacy/editor UI compatibility.
+        // Convert only values changed from this template's own defaults; otherwise preserve
+        // the canonical multi-tier design exactly as authored.
+        let cfg = JSON.parse(JSON.stringify(base));
+        if (typeof window.GanaFiveTemplates?.applySharedStyleOverrides === 'function') {
+          cfg = window.GanaFiveTemplates.applySharedStyleOverrides(cfg, cue, canonicalId) || cfg;
+        }
+
         const ov = cue?.tierOverrides;
-        const hasPos = Number.isFinite(Number(cue?.x)) || Number.isFinite(Number(cue?.y));
-        if (!ov && !hasPos) return base;
-        const cfg = JSON.parse(JSON.stringify(base));
         if (Number.isFinite(Number(cue?.x))) cfg.position.x = Number(cue.x);
         if (Number.isFinite(Number(cue?.y))) cfg.position.y = Number(cue.y);
+
+        // Explicit Line 1 / Line 2 / Line 3 settings take precedence over Shared controls.
         if (ov?.tier1) Object.assign(cfg.tier1, ov.tier1);
         if (ov?.tier2) Object.assign(cfg.tier2, ov.tier2);
         if (ov?.tier3) Object.assign(cfg.tier3, ov.tier3);
