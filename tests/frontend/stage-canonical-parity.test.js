@@ -453,6 +453,7 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
         const beforeSharedPixels = frontCanvas.getContext('2d').getImageData(0, 0, frontCanvas.width, frontCanvas.height).data;
         sharedSlider.value = String(changedSharedSize);
         sharedSlider.dispatchEvent(new Event('input', { bubbles: true }));
+        sharedSlider.dispatchEvent(new Event('change', { bubbles: true }));
         await waitForStageInk('Shared font-size preview after edit');
         const afterSharedPixels = frontCanvas.getContext('2d').getImageData(0, 0, frontCanvas.width, frontCanvas.height).data;
         let sharedPreviewChangedPixels = 0;
