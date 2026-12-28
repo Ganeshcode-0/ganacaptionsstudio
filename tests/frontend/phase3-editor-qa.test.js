@@ -283,8 +283,10 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
     assert.equal(editorLoaded, true, 'Editor view or source video metadata did not load after upload');
 
     // 2. Import multi-script transcript via #srtFileInput (no paid APIs)
+    // File upload can replace the document's backend DOM node IDs; reacquire the root after the editor opens.
+    const editorDoc = await cdp.send('DOM.getDocument');
     const srtInput = await cdp.send('DOM.querySelector', {
-      nodeId: doc.root.nodeId,
+      nodeId: editorDoc.root.nodeId,
       selector: '#srtFileInput'
     });
     assert.ok(srtInput.nodeId, 'Missing #srtFileInput');
