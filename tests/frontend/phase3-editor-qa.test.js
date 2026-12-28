@@ -548,7 +548,16 @@ test('Phase 3 Real Editor Workflow, Caption Editing, Timeline Scroll/Layers, Per
     // Check console errors (ignoring expected offline external CDN errors)
     const runtimeErrors = cdp.events
       .filter(e => e.method === 'Runtime.exceptionThrown')
-      .map(e => e.params?.exceptionDetails?.text || 'exception');
+      .map(e => {
+        const details = e.params?.exceptionDetails || {};
+        return {
+          text: details.text || 'exception',
+          description: details.exception?.description || '',
+          url: details.url || '',
+          lineNumber: details.lineNumber,
+          columnNumber: details.columnNumber
+        };
+      });
     assert.deepEqual(runtimeErrors, [], `Unexpected runtime exceptions: ${JSON.stringify(runtimeErrors)}`);
   } finally {
     await chrome.dispose();
