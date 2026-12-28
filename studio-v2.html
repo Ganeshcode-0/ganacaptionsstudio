@@ -2137,6 +2137,17 @@
       }
 
       function resolveCanonicalTemplateForCue(cue) {
+        // The canonical template engine owns template motion, but it does not yet
+        // implement the editor's independent in/out/loop/custom animation catalog.
+        // Route those cues through the shared legacy canvas renderer instead of
+        // silently dropping their selected animation.
+        const hasEditorAnimation =
+          (cue?.animIn && cue.animIn !== 'none') ||
+          (cue?.animOut && cue.animOut !== 'none') ||
+          (cue?.animLoop && cue.animLoop !== 'none') ||
+          Boolean(cue?.customAnimationData);
+        if (hasEditorAnimation) return null;
+
         const canonicalId = cue?.tplId || cue?.templateId;
         const template = canonicalId && window.GanaFiveTemplates?.getById?.(canonicalId);
         const base = template?.canonical;
@@ -2344,7 +2355,16 @@
             if (desc && desc.rendered !== false) return;
           }
 
-          // DOM is only the fallback for cues the canonical template renderer cannot draw.
+          // Keep preview on the same Canvas 2D fallback used by export for
+          // legacy/custom animations. A DOM-only preview would drift from export.
+          if (stageCtx && renderCue?.text) {
+            renderCaptionCueToCanvas(
+              stageCtx, renderCue, Number(state.currentTime) || 0, frameWidth, frameHeight
+            );
+            return;
+          }
+
+          // DOM remains the final fallback only when no canvas context is available.
           const element = document.createElement('div');
           element.dataset.templateId = String(renderCue.tplId || renderCue.templateId || '');
           element.style.cssText = buildCaptionStyleString(renderCue, replayAnim);
