@@ -143,6 +143,21 @@
       const next = color(cue.color);
       if (next) tiers.forEach(tier => { tier.color = next; });
     }
+    if (changed('strokeWidth')) {
+      const width = Math.max(0, Math.min(12, number('strokeWidth', 0)));
+      tiers.forEach(tier => { tier.strokeWidth = width; });
+    }
+    if (changed('strokeColor')) {
+      const next = color(cue.strokeColor);
+      if (next) tiers.forEach(tier => { tier.strokeColor = next; });
+    }
+    if (changed('letterSpacing')) {
+      const spacing = Math.max(-0.08, Math.min(0.25, number('letterSpacing', 0)));
+      tiers.forEach(tier => { tier.letterSpacing = spacing; });
+    }
+    if (changed('lineHeight')) {
+      cfg.position.lineGapEm = Math.max(-0.65, Math.min(1.2, number('lineHeight', 1.15) - 1.15));
+    }
     if (changed('gradient')) tiers.forEach(tier => { tier.gradientEnabled = Boolean(cue.gradient); });
     if (changed('gradTo')) {
       const next = color(cue.gradTo);
