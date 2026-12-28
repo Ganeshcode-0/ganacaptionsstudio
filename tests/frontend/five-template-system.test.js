@@ -239,3 +239,57 @@ test('Template 13 (ac_auto_cap_2_red) enforces <=2 lines, >=72% scale floor, and
   assert.ok(teP0.scaleX >= 0.719);
   assert.ok(teP0.pageCount >= 2);
 });
+
+
+test('Shared style overrides preserve canonical defaults until a control is actually edited', () => {
+  for (const template of templates.getAll()) {
+    const before = JSON.parse(JSON.stringify(template.canonical));
+    const resolved = templates.applySharedStyleOverrides(template.canonical, template.style, template.id);
+    assert.deepEqual(resolved, before, template.id + ' default design changed without a user edit');
+  }
+});
+
+test('Every Shared style control maps to the canonical tier/effect consumed by the renderer', () => {
+  const id = 'clip6b_tri_layer_blue_sandwich';
+  const entry = templates.getById(id);
+  const base = entry.canonical;
+  const defaults = entry.style;
+  const cases = [
+    ['fontFamily', 'Roboto, sans-serif', cfg => cfg.tier1.font === 'Roboto' && cfg.tier2.font === 'Roboto' && cfg.tier3.font === 'Roboto'],
+    ['fontSize', defaults.fontSize * 1.2, cfg => Math.abs(cfg.tier2.size / base.tier2.size - 1.2) < 0.001],
+    ['fontWeight', 600, cfg => [cfg.tier1.weight, cfg.tier2.weight, cfg.tier3.weight].every(v => v === 600)],
+    ['italic', !defaults.italic, cfg => [cfg.tier1.italic, cfg.tier2.italic, cfg.tier3.italic].every(v => v === !defaults.italic)],
+    ['uppercase', !defaults.uppercase, cfg => [cfg.tier1.uppercase, cfg.tier2.uppercase, cfg.tier3.uppercase].every(v => v === !defaults.uppercase)],
+    ['color', '#123456', cfg => [cfg.tier1.color, cfg.tier2.color, cfg.tier3.color].every(v => v === '#123456')],
+    ['bgOpacity', 47, cfg => cfg.effects.pillEnabled === true && cfg.effects.pillOpacity === 0.47],
+    ['bgColor', '#234567', cfg => cfg.effects.pillColor === '#234567'],
+    ['bgRadius', 19, cfg => cfg.effects.pillRadius === 19],
+    ['shadowOpacity', 37, cfg => cfg.effects.shadowEnabled === true && cfg.effects.shadowOpacity === 0.37],
+    ['shadowBlur', 23, cfg => cfg.effects.shadowBlur === 23],
+    ['shadowDist', 9, cfg => cfg.effects.shadowOffsetY === 9],
+    ['shadowColor', '#345678', cfg => cfg.effects.shadowColor === '#345678'],
+    ['glowIntensity', 42, cfg => [cfg.tier1, cfg.tier2, cfg.tier3].every(t => t.glowEnabled && t.glowOpacity === 0.42)],
+    ['glowColor', '#456789', cfg => [cfg.tier1.glowColor, cfg.tier2.glowColor, cfg.tier3.glowColor].every(v => v === '#456789')],
+    ['glowRange', 31, cfg => [cfg.tier1.glowBlur, cfg.tier2.glowBlur, cfg.tier3.glowBlur].every(v => v === 31)]
+  ];
+
+  for (const [field, value, verify] of cases) {
+    const cue = { ...defaults, [field]: value };
+    const result = templates.applySharedStyleOverrides(base, cue, id);
+    assert.ok(verify(result), 'Shared control did not map correctly: ' + field);
+  }
+});
+
+test('Shared controls are applied before explicit Line 1/2/3 overrides in the common preview/export resolver', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const html = fs.readFileSync(path.join(__dirname, '../../studio-v2.html'), 'utf8');
+  const start = html.indexOf('function resolveCanonicalTemplateForCue(cue)');
+  assert.ok(start >= 0, 'Canonical cue resolver is missing');
+  const end = html.indexOf('\\n      }', start);
+  const resolver = html.slice(start, end > start ? end : start + 2600);
+  assert.match(resolver, /applySharedStyleOverrides/);
+  assert.ok(resolver.indexOf('applySharedStyleOverrides') < resolver.indexOf('Object.assign(cfg.tier1, ov.tier1)'));
+  assert.ok((html.match(/resolveCanonicalTemplateForCue\(cue\)/g) || []).length >= 2,
+    'Expected preview and export rendering to use the common canonical cue resolver');
+});
