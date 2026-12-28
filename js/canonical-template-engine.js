@@ -299,25 +299,36 @@ function normalizeTier(raw, def, label, warnings) {
     const phase = entryProgress < 1 ? 'entry' : (exitProgress > 0 ? 'exit' : 'hold');
 
     const rawWords = Array.isArray(caption.words) ? caption.words : [];
-    const validWords = rawWords.filter(w =>
-      w && typeof w.text === 'string' && w.text.trim().length > 0 &&
-      Number.isFinite(Number(w.start)) && Number.isFinite(Number(w.end)) &&
-      Number(w.end) > Number(w.start)
-    );
+    const validWords = rawWords.map((word, sourceIndex) => {
+      const start = word?.startMs != null && Number.isFinite(Number(word.startMs))
+        ? Number(word.startMs) / 1000 : Number(word?.start);
+      const end = word?.endMs != null && Number.isFinite(Number(word.endMs))
+        ? Number(word.endMs) / 1000 : Number(word?.end);
+      return { word, sourceIndex, start, end };
+    }).filter(item => item.word &&
+      typeof (item.word.text || item.word.word) === 'string' &&
+      String(item.word.text || item.word.word).trim().length > 0 &&
+      Number.isFinite(item.start) && Number.isFinite(item.end) && item.end > item.start);
     const forceSentence = config && config.timing && config.timing.mode === 'sentence_fallback';
 
-    if (validWords.length > 0 && !forceSentence) {
+    if (validWords.length && !forceSentence) {
       let activeWordIndex = -1;
-      for (let i = 0; i < validWords.length; i++) {
-        if (t >= Number(validWords[i].start) && t < Number(validWords[i].end)) {
-          activeWordIndex = i;
+      for (const item of validWords) {
+        if (t >= item.start && t < item.end) {
+          activeWordIndex = item.sourceIndex;
           break;
         }
       }
-      return { active: true, phase, mode: 'word', activeWordIndex, words: validWords, elapsed, remaining, entryProgress, exitProgress };
+      return {
+        active: true, phase, mode: 'word', activeWordIndex,
+        words: validWords.map(item => item.word),
+        elapsed, remaining, entryProgress, exitProgress
+      };
     }
-
-    return { active: true, phase, mode: 'sentence_fallback', activeWordIndex: -1, words: null, elapsed, remaining, entryProgress, exitProgress };
+    return {
+      active: true, phase, mode: 'sentence_fallback', activeWordIndex: -1,
+      words: null, elapsed, remaining, entryProgress, exitProgress
+    };
   }
 
   function resolveActiveCaptionAtTime(captions, timeSec) {
