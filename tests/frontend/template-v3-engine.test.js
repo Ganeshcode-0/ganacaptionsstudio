@@ -137,3 +137,25 @@ test('Studio V2 binds template selection to the same renderer used for preview a
   assert.match(studio, /project\.selectedTemplateId = config\.id/);
   assert.ok(studio.includes('caption.templateConfig = JSON.parse(JSON.stringify(config))'));
 });
+
+
+test('template cue formatting respects the JSON line budget', () => {
+  const template = catalog[0];
+  const config = engine.normalizeTemplateConfig({
+    ...template,
+    cueBudget: { maxWords: 4, maxLines: 2, maxChars: 40, pauseBreakMs: 400 }
+  }).config;
+  const formatted = engine.formatCueTextForTemplate(['one', 'two', 'three', 'four'], config);
+  assert.equal(formatted.split('\n').length, 2);
+  assert.equal(formatted.replace(/\n/g, ' '), 'one two three four');
+});
+
+test('live auto-caption grouping uses the selected JSON template cue budget', () => {
+  const studio = fs.readFileSync(path.join(__dirname, '../../studio-v2.html'), 'utf8');
+  assert.match(studio, /function groupTranscriptSegments\(segments, wordsPerCue, scriptMode, templateConfig = null\)/);
+  assert.match(studio, /engine\.getTemplateCueBudget\(templateConfig\)/);
+  assert.match(studio, /budget\.pauseBreakMs/);
+  assert.match(studio, /budget\.maxChars/);
+  assert.match(studio, /engine\.formatCueTextForTemplate/);
+  assert.match(studio, /selectedTemplateForTranscription \|\| null/);
+});
