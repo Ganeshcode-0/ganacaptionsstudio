@@ -16,8 +16,6 @@
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
   <script src="js/render-spec.js"></script>
-  <script src="js/canonical-template-engine.js"></script>
-  <script src="js/five-templates.js"></script>
   <script src="js/caption-accuracy.js"></script>
   <script src="js/masking.js"></script>
   <script src="js/webcodecs-export.js"></script>
@@ -334,25 +332,6 @@
       flex-direction: column !important;
     }
 
-    /* Continuous Live Motion Preview Keyframes for Template Cards */
-    @keyframes tplPrevSapphire { 0%,55%{opacity:1;filter:blur(0);transform:scale(1);} 72%{opacity:0.2;filter:blur(5px);transform:scale(0.9);} 88%,100%{opacity:1;filter:blur(0);transform:scale(1);} }
-    @keyframes tplPrevGold { 0%,52%{opacity:1;filter:blur(0) drop-shadow(0 0 8px rgba(245,158,11,0.75));transform:scale(1);} 70%{opacity:0.18;filter:blur(5px);transform:scale(0.92);} 88%,100%{opacity:1;filter:blur(0) drop-shadow(0 0 8px rgba(245,158,11,0.75));transform:scale(1);} }
-    @keyframes tplPrevFlame { 0%,55%{opacity:1;transform:translateY(0) scale(1);} 70%{opacity:0.2;transform:translateY(6px) scale(0.9);} 84%{opacity:1;transform:translateY(-2px) scale(1.06);} 92%,100%{opacity:1;transform:translateY(0) scale(1);} }
-    @keyframes tplPrevDrop { 0%,58%{opacity:1;transform:translateY(0);} 72%{opacity:0.15;transform:translateY(8px);} 86%,100%{opacity:1;transform:translateY(0);} }
-    @keyframes tplPrev3D { 0%,55%{opacity:1;transform:translateY(0) scale(1);} 68%{opacity:0.15;transform:translateY(-10px) scale(0.94);} 72%{opacity:0.15;transform:translateY(10px) scale(0.94);} 88%,100%{opacity:1;transform:translateY(0) scale(1);} }
-    @keyframes tplPrevBlue { 0%,56%{opacity:1;transform:scale(1);text-shadow:0 0 12px #3D6BFF;} 70%{opacity:0.25;transform:scale(1.16);filter:blur(3px);} 85%,100%{opacity:1;transform:scale(1);filter:blur(0);text-shadow:0 0 18px #4F7DFF;} }
-    @keyframes tplPrevSlam { 0%,58%{opacity:1;transform:scale(1);} 70%{opacity:0.2;transform:scale(1.22);} 82%,100%{opacity:1;transform:scale(1);} }
-    @keyframes tplPrevViolet { 0%,55%{clip-path:inset(0 0 0 0);opacity:1;} 68%{clip-path:inset(0 100% 0 0);opacity:0.4;} 86%,100%{clip-path:inset(0 0 0 0);opacity:1;} }
-    @keyframes tplPrevKinetic { 0%,58%{opacity:1;filter:blur(0);transform:translateX(0) scale(1);} 72%{opacity:0.2;filter:blur(6px);transform:translateX(-14px) scale(0.92);} 82%{opacity:1;filter:blur(0);transform:translateX(2px) scale(1.07);} 90%,100%{opacity:1;filter:blur(0);transform:translateX(0) scale(1);} }
-    .tp-sapphire { animation: tplPrevSapphire 2.6s cubic-bezier(0.22,1,0.36,1) infinite; }
-    .tp-gold { animation: tplPrevGold 2.8s cubic-bezier(0.22,1,0.36,1) infinite; }
-    .tp-flame { animation: tplPrevFlame 2.5s cubic-bezier(0.34,1.56,0.64,1) infinite; }
-    .tp-drop { animation: tplPrevDrop 2.3s cubic-bezier(0.22,1,0.36,1) infinite; }
-    .tp-3d { animation: tplPrev3D 2.7s cubic-bezier(0.22,1,0.36,1) infinite; }
-    .tp-blue { animation: tplPrevBlue 2.4s cubic-bezier(0.22,1,0.36,1) infinite; }
-    .tp-slam { animation: tplPrevSlam 2.2s cubic-bezier(0.22,1,0.36,1) infinite; }
-    .tp-violet { animation: tplPrevViolet 2.5s steps(10,end) infinite; }
-    .tp-kinetic { animation: tplPrevKinetic 2.3s cubic-bezier(0.22,1,0.36,1) infinite; }
   </style>
 </head>
 <body>
@@ -585,9 +564,6 @@
           <button type="button" data-sheet="captions" class="mob-dock-btn flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-slate-300">
             <span class="text-sm">CC</span><span>Captions</span>
           </button>
-          <button type="button" data-sheet="templates" class="mob-dock-btn flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-slate-300">
-            <span class="text-sm">✦</span><span>Templates</span>
-          </button>
           <button type="button" data-sheet="style" class="mob-dock-btn flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-slate-300">
             <span class="text-sm">Aa</span><span>Style</span>
           </button>
@@ -608,7 +584,6 @@
         <div class="h-11 shrink-0 px-2.5 sm:px-3 border-b border-white/10 flex items-center justify-between gap-2 bg-[#141824]">
           <div class="flex items-center gap-1 overflow-x-auto min-w-0 flex-1 pr-1">
             <button type="button" data-tab="captions" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Captions</button>
-            <button type="button" data-tab="templates" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Templates</button>
             <button type="button" data-tab="style" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Style</button>
             <button type="button" data-tab="animation" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Animation</button>
           </div>
@@ -724,28 +699,6 @@
             </div>
           </div>
 
-          <!-- Sixteen canonical caption templates (v3.0.0); no legacy template registries. -->
-          <div id="tabTemplates" class="hidden space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="text-[11px] text-slate-400">16 caption templates. Applying a style never changes word or caption timing.</div>
-              <button id="btnApplyTemplateAll" type="button" title="Apply the selected caption style to every caption" class="px-2.5 py-1.5 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/35 text-[11px] font-bold shrink-0 hover:bg-[#FF9F1C]/25">Apply to all</button>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 bg-[#0B0E16] border border-white/10 rounded-xl p-2 text-[10px]">
-              <span class="text-slate-400 font-bold uppercase tracking-wider">Scope</span>
-              <select id="tplScopeSelect" class="bg-[#141824] border border-white/10 rounded-lg px-2 py-1 text-white outline-none focus:border-[#FF9F1C]">
-                <option value="selected">Selected cue</option>
-                <option value="all">Entire video</option>
-                <option value="range">Timeline range (ms)</option>
-              </select>
-              <div id="tplRangeControls" class="hidden flex items-center gap-1.5">
-                <input id="tplRangeStartMs" type="number" min="0" step="50" value="0" placeholder="Start ms" class="w-20 bg-[#141824] border border-white/10 rounded-lg px-2 py-1 text-white outline-none" />
-                <span class="text-slate-500">–</span>
-                <input id="tplRangeEndMs" type="number" min="1" step="50" value="5000" placeholder="End ms" class="w-20 bg-[#141824] border border-white/10 rounded-lg px-2 py-1 text-white outline-none" />
-              </div>
-            </div>
-            <div id="templateCardGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
-          </div>
-
           <!-- TAB 3: CAPCUT SMOOTH STYLE SHEET -->
           <div id="tabStyle" class="hidden space-y-3">
             <div class="bg-[#0B0E16] border border-white/10 rounded-xl p-2.5 space-y-1.5">
@@ -754,40 +707,6 @@
                 <button id="btnStyleBehindToggle" type="button" class="px-2 py-0.5 rounded-full text-[10px] font-bold border transition"></button>
               </div>
               <input id="styleTextInput" type="text" placeholder="Select or add a caption..." class="w-full bg-[#141824] border border-white/10 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-white outline-none focus:border-[#FF9F1C]" />
-            </div>
-
-            <div id="tierScopeBar" class="flex items-center gap-1 bg-[#0B0E16] border border-white/10 rounded-xl p-1 text-[10px] font-bold">
-              <button type="button" data-tier-scope="shared" class="flex-1 py-1 rounded-lg bg-[#FF9F1C] text-[#07090F]">Shared</button>
-              <button type="button" data-tier-scope="tier1" class="flex-1 py-1 rounded-lg text-slate-400 hover:text-white">Line 1</button>
-              <button type="button" data-tier-scope="tier2" class="flex-1 py-1 rounded-lg text-slate-400 hover:text-white">Line 2</button>
-              <button type="button" data-tier-scope="tier3" class="flex-1 py-1 rounded-lg text-slate-400 hover:text-white">Line 3</button>
-            </div>
-            <div id="tierOverridePanel" class="hidden bg-[#0B0E16] border border-[#FF9F1C]/25 rounded-xl p-2.5 space-y-2 text-[10px]">
-              <div class="flex items-center justify-between">
-                <span id="tierOverrideTitle" class="font-bold text-[#FFB454] uppercase tracking-wider">Line 1 Override</span>
-                <button id="btnResetTierOverride" type="button" class="px-2 py-0.5 rounded bg-white/10 text-slate-300 hover:bg-white/15">Reset tier</button>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <label class="space-y-1 text-slate-400">Font
-                  <input id="tierFontInput" type="text" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1 text-white outline-none" />
-                </label>
-                <label class="space-y-1 text-slate-400">Weight
-                  <select id="tierWeightSelect" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1 text-white outline-none">
-                    <option value="400">400 Regular</option><option value="600">600 SemiBold</option><option value="700">700 Bold</option><option value="800">800 ExtraBold</option><option value="900">900 Black</option>
-                  </select>
-                </label>
-              </div>
-              <div class="grid grid-cols-3 gap-2 items-end">
-                <label class="space-y-1 text-slate-400">Size <span id="tierSizeVal" class="text-white font-mono">24</span>
-                  <input id="tierSizeRange" type="range" min="10" max="96" value="24" class="cc-slider w-full" />
-                </label>
-                <label class="space-y-1 text-slate-400">Glow <span id="tierGlowVal" class="text-white font-mono">0</span>
-                  <input id="tierGlowRange" type="range" min="0" max="48" value="0" class="cc-slider w-full" />
-                </label>
-                <label class="space-y-1 text-slate-400">Color
-                  <input id="tierColorInput" type="color" value="#FFFFFF" class="w-full h-7 rounded border border-white/15 bg-transparent cursor-pointer" />
-                </label>
-              </div>
             </div>
 
             <div class="flex items-center gap-1 overflow-x-auto pb-1 border-b border-white/10 text-[11px] font-semibold">
@@ -961,7 +880,7 @@
       </div>
       <div class="grid grid-cols-2 gap-2">
         <button id="btnExportSRT" type="button" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs transition">Download .SRT</button>
-        <button id="btnExportJSON" type="button" class="py-2 rounded-xl bg-[#00E5B8]/20 border border-[#00E5B8]/40 text-[#00E5B8] font-bold text-xs hover:bg-[#00E5B8]/30 transition">Template .JSON</button>
+        <button id="btnExportJSON" type="button" class="py-2 rounded-xl bg-[#00E5B8]/20 border border-[#00E5B8]/40 text-[#00E5B8] font-bold text-xs hover:bg-[#00E5B8]/30 transition">Project .JSON</button>
       </div>
       <div class="pt-1 border-t border-white/10 space-y-1.5">
         <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pro NLE Bridge (Premiere · After Effects · Resolve)</div>
@@ -980,7 +899,6 @@
   <script>
     (function () {
       const STORAGE_KEY_PROJECTS = 'gana_studio_real_projects_v1';
-      const STORAGE_KEY_TPLS = 'gana_studio_custom_tpls_v1';
 
       const COLOR_PALETTE = [
         '#F5F5F5', '#F91B35', '#67AAED', '#FF6293', '#FDB02C',
@@ -1009,7 +927,6 @@
         { name: 'Space Grotesk', css: "'Space Grotesk', sans-serif", sample: 'Modern' }
       ];
 
-      // All user-facing caption templates come from GanaFiveTemplates.
 
 
       const ANIM_OPTIONS = {
@@ -1061,8 +978,6 @@
         activeAnimCat: 'priority',
         activeFontCat: 'top15',
         activePaletteFamily: 'Champagne & Metallic',
-        activeTplCat: 'all',
-        templateSearchQuery: '',
         fontSearchQuery: '',
         wordsPerCue: 3,
         customFonts: [],
@@ -1070,7 +985,6 @@
         selectedId: null,
         undoStack: [],
         redoStack: [],
-        customTemplates: [],
         projects: [],
         activeProjectId: null
       };
@@ -1203,14 +1117,11 @@
         try {
           const p = localStorage.getItem(STORAGE_KEY_PROJECTS);
           if (p) state.projects = JSON.parse(p);
-          const t = localStorage.getItem(STORAGE_KEY_TPLS);
-          if (t) state.customTemplates = JSON.parse(t);
         } catch (e) {}
       }
       function saveStorage() {
         try {
           localStorage.setItem(STORAGE_KEY_PROJECTS, JSON.stringify(state.projects));
-          localStorage.setItem(STORAGE_KEY_TPLS, JSON.stringify(state.customTemplates));
         } catch (e) {}
         const active = getActiveProject();
         if (active && window.ganaIdbSync) {
@@ -1220,9 +1131,6 @@
 
       function getActiveProject() {
         const project = state.projects.find(p => p.id === state.activeProjectId) || null;
-        // Also catches captions added by later imports/transcription after the
-        // project has already been migrated. This only changes presentation IDs/styles.
-        if (project) window.GanaFiveTemplates?.migrateProject?.(project);
         return project;
       }
       function getCaptions() {
@@ -1389,7 +1297,6 @@
       function openProject(projectId) {
         const proj = state.projects.find(p => p.id === projectId);
         if (!proj) return;
-        window.GanaFiveTemplates?.migrateProject?.(proj);
         state.activeProjectId = projectId;
         state.view = 'editor';
         state.undoStack = [];
@@ -1483,7 +1390,6 @@
         renderFilmstrip(proj.filmstrip || [], proj.waveform || []);
         resizeFixedStage();
         renderAll();
-        // Persist the legacy-template migration without changing cue/word timing.
         saveStorage();
       }
 
@@ -1810,21 +1716,20 @@
       }
 
       // ==================== SMART KINETIC CLASSIFIER & SCRIPT AUTO-SYNC ====================
-      function classifySmartStyle(text, idx) {
-        const t = String(text || '').trim();
-        const isTelugu = /[\u0C00-\u0C7F]/.test(t);
-        let tplId = 'gana_clean';
-        if (/[$₹]\s*\d/.test(t) || /\d+[KMB%]/i.test(t)) {
-          tplId = 'gana_editorial';
-        } else if (/^(NOT|STOP|FREE|NEW|NOW|STEP|TAKE|NEXT|NEVER|YES|NO)$/i.test(t) ||
-          (t === t.toUpperCase() && t.length >= 2 && t.length <= 14 && /[A-Z]/.test(t))) {
-          tplId = 'gana_kinetic';
-        } else if (t.split(/\s+/).filter(Boolean).length <= 2 && idx % 3 === 1) {
-          tplId = 'gana_podcast';
-        }
-        const style = window.GanaFiveTemplates?.cloneStyle?.(tplId) || {};
-        if (isTelugu || state.lang === 'te') style.fontFamily = "'Noto Sans Telugu', sans-serif";
-        return { tplId, style };
+      function getDefaultCaptionStyle(text) {
+        const isTelugu = /[\u0C00-\u0C7F]/.test(String(text || ''));
+        return {
+          fontFamily: isTelugu ? "'Noto Sans Telugu', sans-serif" : "'Inter', 'Noto Sans Telugu', sans-serif",
+          fontSize: 36, fontWeight: 800, italic: false, uppercase: false, color: '#FFFFFF',
+          gradient: false, strokeWidth: 0, strokeColor: '#07090F',
+          shadowOpacity: 70, shadowBlur: 10, shadowDist: 4, shadowColor: '#000000',
+          glowIntensity: 0, glowRange: 14, glowColor: '#F97316',
+          bgOpacity: 0, bgColor: '#07090F', bgRadius: 8,
+          highlightStyle: 'background', highlightColor: '#F97316',
+          activeWordBackground: '#F97316', activeWordTextColor: '#090A0E',
+          textAlign: 'center', x: 50, y: 76, behindPerson: false,
+          animIn: 'none', animOut: 'fade_out', animLoop: 'none', animDur: 0.16
+        };
       }
 
       function generateCaptionsFromScript(rawScript) {
@@ -1936,13 +1841,12 @@
           const [sStr, eStr] = lines[timeLineIdx].split('-->');
           const txt = lines.slice(timeLineIdx + 1).join(' ').replace(/<[^>]+>/g, '').trim();
           if (!txt) return;
-          const { tplId, style } = classifySmartStyle(txt, i);
+          const style = getDefaultCaptionStyle(txt);
           cues.push(Object.assign({
             id: 'srt_' + Date.now() + '_' + i,
             start: +toSec(sStr).toFixed(2),
             end: +Math.max(toSec(sStr) + 0.3, toSec(eStr)).toFixed(2),
             text: txt,
-            tplId,
             x: 50,
             animOut: 'fade_out',
             animLoop: 'none'
@@ -2136,149 +2040,6 @@
         element.style.top = centerY + 'px';
       }
 
-      function resolveCanonicalTemplateForCue(cue) {
-        // The canonical template engine owns template motion, but it does not yet
-        // implement the editor's independent in/out/loop/custom animation catalog.
-        // Route those cues through the shared legacy canvas renderer instead of
-        // silently dropping their selected animation.
-        const hasEditorAnimation =
-          (cue?.animIn && cue.animIn !== 'none') ||
-          (cue?.animOut && cue.animOut !== 'none') ||
-          (cue?.animLoop && cue.animLoop !== 'none') ||
-          Boolean(cue?.customAnimationData);
-        if (hasEditorAnimation) return null;
-
-        const canonicalId = cue?.tplId || cue?.templateId;
-        const template = canonicalId && window.GanaFiveTemplates?.getById?.(canonicalId);
-        const base = template?.canonical;
-        if (!base) return null;
-
-        // Shared controls are stored as flat cue fields for legacy/editor UI compatibility.
-        // Convert only values changed from this template's own defaults; otherwise preserve
-        // the canonical multi-tier design exactly as authored.
-        let cfg = JSON.parse(JSON.stringify(base));
-        if (typeof window.GanaFiveTemplates?.applySharedStyleOverrides === 'function') {
-          cfg = window.GanaFiveTemplates.applySharedStyleOverrides(cfg, cue, canonicalId) || cfg;
-        }
-
-        const ov = cue?.tierOverrides;
-        if (Number.isFinite(Number(cue?.x))) cfg.position.x = Number(cue.x);
-        if (Number.isFinite(Number(cue?.y))) cfg.position.y = Number(cue.y);
-
-        // Explicit Line 1 / Line 2 / Line 3 settings take precedence over Shared controls.
-        if (ov?.tier1) Object.assign(cfg.tier1, ov.tier1);
-        if (ov?.tier2) Object.assign(cfg.tier2, ov.tier2);
-        if (ov?.tier3) Object.assign(cfg.tier3, ov.tier3);
-        return cfg;
-      }
-
-      // Canvas 2D does not reliably request script-specific unicode-range font subsets
-      // merely because a font family appears in ctx.font. Prime the exact caption text
-      // through the CSS Font Loading API before drawing, then repaint at the same playhead.
-      const canonicalFontLoadCache = new Map();
-      const canonicalFontLoadPending = new Set();
-      let canonicalFontRefreshQueued = false;
-      const CANONICAL_INDIC_FONT_FALLBACK_STACK =
-        "'Noto Sans Telugu', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Malayalam', system-ui, sans-serif";
-
-      function getCanonicalFontCss(tier) {
-        const family = String(tier?.font || 'Inter').replace(/["\\]/g, '').trim() || 'Inter';
-        const weight = Math.max(100, Math.min(900, Number(tier?.weight) || 700));
-        const style = tier?.italic ? 'italic' : 'normal';
-        return style + ' ' + weight + ' 24px "' + family + '", ' + CANONICAL_INDIC_FONT_FALLBACK_STACK;
-      }
-
-      function requestCanonicalFontLoad(fontCss, sampleText) {
-        const text = String(sampleText || '').trim();
-        if (!text || !document.fonts?.load) return { status: 'ready', promise: Promise.resolve(true) };
-        const key = fontCss + '\\u241f' + text;
-        const cached = canonicalFontLoadCache.get(key);
-        if (cached) return cached;
-
-        const entry = { status: 'pending', promise: null };
-        const load = new Promise(resolve => {
-          let settled = false;
-          const finish = value => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            resolve(Boolean(value));
-          };
-          const timer = setTimeout(() => finish(false), 10000);
-          document.fonts.load(fontCss, text).then(faces => {
-            finish(Array.isArray(faces) && faces.length > 0 && faces.every(face => face.status === 'loaded'));
-          }).catch(error => {
-            console.warn('[Gana] Caption font load failed; browser fallback will be used.', error);
-            finish(false);
-          });
-        }).then(loaded => {
-          entry.status = loaded ? 'ready' : 'failed';
-          return loaded;
-        });
-        entry.promise = load;
-        canonicalFontLoadCache.set(key, entry);
-        canonicalFontLoadPending.add(load);
-        load.finally(() => canonicalFontLoadPending.delete(load));
-        return entry;
-      }
-
-      function scheduleCanonicalFontRefresh() {
-        if (canonicalFontRefreshQueued) return;
-        canonicalFontRefreshQueued = true;
-        Promise.resolve().then(async () => {
-          while (canonicalFontLoadPending.size) {
-            await Promise.all([...canonicalFontLoadPending]);
-          }
-          canonicalFontRefreshQueued = false;
-          if (state.view === 'editor') renderStageCaptions(false);
-        });
-      }
-
-      function ensureCanonicalTemplateFonts(cue, templateConfig) {
-        if (!document.fonts?.load) return true;
-        const sampleText = String(cue?.text || '').trim();
-        if (!sampleText) return true;
-        let pending = false;
-        ['tier1', 'tier2', 'tier3'].forEach(key => {
-          const tier = templateConfig?.[key];
-          if (!tier) return;
-          const entry = requestCanonicalFontLoad(getCanonicalFontCss(tier), sampleText);
-          if (entry.status === 'pending') pending = true;
-        });
-        if (pending) {
-          scheduleCanonicalFontRefresh();
-          return false;
-        }
-        return true;
-      }
-
-      async function preloadCanonicalProjectFonts(project) {
-        if (!document.fonts?.load || !Array.isArray(project?.captions)) return { loaded: 0, failed: 0 };
-        const samplesByFont = new Map();
-        project.captions.forEach(cue => {
-          const config = resolveCanonicalTemplateForCue(cue);
-          if (!config) return;
-          const sampleText = String(cue.text || '').trim();
-          if (!sampleText) return;
-          ['tier1', 'tier2', 'tier3'].forEach(key => {
-            const tier = config[key];
-            if (!tier) return;
-            const css = getCanonicalFontCss(tier);
-            const entry = samplesByFont.get(css) || new Set();
-            entry.add(sampleText);
-            samplesByFont.set(css, entry);
-          });
-        });
-        const entries = [...samplesByFont.entries()].map(([css, samples]) =>
-          requestCanonicalFontLoad(css, [...samples].join(' '))
-        );
-        const results = await Promise.all(entries.map(entry => entry.promise));
-        return {
-          loaded: results.filter(Boolean).length,
-          failed: results.filter(value => !value).length
-        };
-      }
-
       function prepareStageOverlayCanvas(canvasEl, frameWidth, frameHeight) {
         if (!canvasEl) return null;
         const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
@@ -2316,13 +2077,8 @@
           // Keep legacy seconds fields and canonical millisecond fields synchronized.
           (project.captions || []).forEach(cue => accuracy.syncCueTiming(cue));
         }
-        const exactLibrary = window.GanaExactTemplateLibrary;
         const plan = project && accuracy
-          ? accuracy.evaluateProjectFrame(project, currentTimeMs, cue => {
-              const templateId = cue.tplId || cue.templateId || cue.exactTemplateId;
-              return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
-                exactLibrary?.getById?.(templateId)?.schema || null;
-            })
+          ? accuracy.evaluateProjectFrame(project, currentTimeMs)
           : { active: getCaptions().filter(c => currentTimeMs >= Math.round(c.start * 1000) && currentTimeMs < Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })), behind: [], front: [] };
 
         const wantsBehind = Boolean(state.maskOn && video?.src && plan.behind.length);
@@ -2342,19 +2098,6 @@
             const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForStage, frameWidth, frameHeight);
             if (safe.adjusted) renderCue = { ...cue, y: safe.y };
           }
-          const canonicalTpl = resolveCanonicalTemplateForCue(renderCue);
-          if (canonicalTpl && stageCtx && window.GanaCanonicalTemplateEngine?.renderCaptionFrame && renderCue?.text) {
-            // Do not paint missing-glyph boxes while Canvas font subsets are loading.
-            // The font loader schedules one repaint when the requested faces settle.
-            if (!ensureCanonicalTemplateFonts(renderCue, canonicalTpl)) return;
-            const desc = window.GanaCanonicalTemplateEngine.renderCaptionFrame(
-              stageCtx, frameWidth, frameHeight, Number(state.currentTime) || 0, renderCue, canonicalTpl
-            );
-            // The canonical canvas is the visible caption. Do not append a hidden DOM
-            // duplicate: CSS/WAAPI animations can override opacity:0 and reveal it.
-            if (desc && desc.rendered !== false) return;
-          }
-
           // Keep preview on the same Canvas 2D fallback used by export for
           // legacy/custom animations. A DOM-only preview would drift from export.
           if (stageCtx && renderCue?.text) {
@@ -2366,7 +2109,6 @@
 
           // DOM remains the final fallback only when no canvas context is available.
           const element = document.createElement('div');
-          element.dataset.templateId = String(renderCue.tplId || renderCue.templateId || '');
           element.style.cssText = buildCaptionStyleString(renderCue, replayAnim);
           const records = Array.isArray(renderCue.words) ? renderCue.words : [];
           const speakerLabel = window.GanaRenderSpec?.getSpeakerLabel?.(renderCue);
@@ -2437,10 +2179,7 @@
           ghost.style.fontWeight = selected.fontWeight || 800;
           ghost.style.fontStyle = selected.italic ? 'italic' : 'normal';
           ghost.style.textTransform = selected.uppercase ? 'uppercase' : 'none';
-          const exactTemplateScale = exactLibrary?.has?.(selected)
-            ? Math.max(35, Math.min(200, Number(selected.templateScale) || 100)) / 100
-            : 1;
-          ghost.style.fontSize = Math.round((selected.fontSize || 32) * scaleFactor * exactTemplateScale) + 'px';
+          ghost.style.fontSize = Math.round((selected.fontSize || 32) * scaleFactor) + 'px';
           ghost.textContent = selected.text || 'Text';
         } else {
           bbox.classList.add('hidden');
@@ -2612,7 +2351,7 @@
       // ==================== INSPECTOR PANELS ====================
       function setInspectorTab(tab, openMobileSheet = false) {
         state.activeTab = tab;
-        ['captions', 'templates', 'style', 'animation'].forEach(t => {
+        ['captions', 'style', 'animation'].forEach(t => {
           document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
         });
         document.querySelectorAll('.sheet-tab').forEach(btn => {
@@ -2621,7 +2360,6 @@
         });
         if (openMobileSheet) document.getElementById('inspectorDock').classList.add('sheet-open');
         if (tab === 'captions') renderCueList();
-        if (tab === 'templates') renderTemplateCards();
         if (tab === 'style') syncStyleControls();
         if (tab === 'animation') renderAnimationCards();
       }
@@ -2869,18 +2607,6 @@
         renderSelectedWordTimingEditor();
       }
 
-      function unlockSelectedCaptionStyle(caption) {
-        if (!caption) return;
-        if (window.GanaExactTemplateLibrary?.has?.(caption)) {
-          delete caption.tplId;
-          delete caption.templateId;
-          delete caption.exactTemplateId;
-          delete caption.exactTemplateLines;
-          delete caption.templateLines;
-          caption.templateScale = 100;
-        }
-      }
-
       function captionWordRecords(caption) {
         const supplied = Array.isArray(caption?.words) ? caption.words : [];
         const readWordSeconds = (word, edge) => {
@@ -2958,207 +2684,6 @@
         return out;
       }
 
-      function getAllBuiltInTemplates() {
-        return window.GanaFiveTemplates?.getAll?.() || [];
-      }
-
-      function applyTemplateToCaption(caption, card) {
-        if (!caption || !card || !window.GanaFiveTemplates) return false;
-        const before = {
-          text: caption.text,
-          words: caption.words,
-          start: caption.start,
-          end: caption.end,
-          startMs: caption.startMs,
-          endMs: caption.endMs,
-          timingSource: caption.timingSource,
-          wordTimingStatus: caption.wordTimingStatus
-        };
-        window.GanaFiveTemplates.applyToCaption(caption, card.id);
-        // A template is presentation only. Keep the exact timed transcript intact.
-        caption.text = before.text;
-        caption.words = before.words;
-        if (before.start !== undefined) caption.start = before.start;
-        if (before.end !== undefined) caption.end = before.end;
-        if (before.startMs !== undefined) caption.startMs = before.startMs;
-        if (before.endMs !== undefined) caption.endMs = before.endMs;
-        if (before.timingSource !== undefined) caption.timingSource = before.timingSource;
-        if (before.wordTimingStatus !== undefined) caption.wordTimingStatus = before.wordTimingStatus;
-        return true;
-      }
-
-      function applyTemplateAcrossProject(card) {
-        const project = getActiveProject();
-        if (!project || !Array.isArray(project.captions) || !card) return 0;
-        let count = 0;
-        project.captions.forEach(caption => {
-          if (applyTemplateToCaption(caption, card)) count += 1;
-        });
-        return count;
-      }
-
-      function renderTemplateCards() {
-        const grid = document.getElementById('templateCardGrid');
-        if (!grid) return;
-        const cards = getAllBuiltInTemplates();
-        const selected = getSelectedCaption();
-        const selectedId = window.GanaFiveTemplates?.resolveId?.(
-          selected?.tplId || selected?.templateId || selected?.exactTemplateId
-        ) || 'sapphire_script_glow';
-
-        if (cards.length !== 16) {
-          grid.innerHTML = '<div class="col-span-full p-4 text-center rounded-xl border border-rose-400/30 bg-rose-500/5 text-xs text-rose-200">The 16-template catalogue failed validation. Template selection is disabled.</div>';
-          return;
-        }
-
-        grid.innerHTML = cards.map(card => {
-          const active = selected && selectedId === card.id;
-          const preview = window.GanaFiveTemplates.renderCardHtml(card);
-          return `
-            <button type="button" data-apply-tpl="${escapeHtml(card.id)}" class="flex min-w-0 flex-col items-center gap-1 group text-left" title="${escapeHtml(card.description)}">
-              <div class="w-full aspect-[4/3] rounded-xl bg-[#07080B] border-2 ${active ? 'border-[#FF9F1C]' : 'border-white/10 group-hover:border-white/30'} relative flex items-center justify-center overflow-hidden transition">
-                ${active ? '<span class="absolute top-1 left-1 z-10 w-4 h-4 rounded-full bg-[#FF9F1C] text-[#07090F] text-[10px] font-black flex items-center justify-center">✓</span>' : ''}
-                <canvas data-tpl-canvas="${escapeHtml(card.id)}" width="320" height="240" class="w-full h-full object-cover"></canvas>
-                <div data-tpl-fallback="${escapeHtml(card.id)}" class="hidden absolute inset-0 flex items-center justify-center p-2">${preview}</div>
-              </div>
-              <span class="text-[10px] text-slate-200 font-semibold truncate w-full text-center">${escapeHtml(card.name)}</span>
-              <span class="text-[9px] text-slate-500 text-center leading-tight line-clamp-2">${escapeHtml(card.description)}</span>
-            </button>
-          `;
-        }).join('');
-
-        const paintAllTemplateCanvases = () => {
-          grid.querySelectorAll('canvas[data-tpl-canvas]').forEach(cnv => {
-            const tplId = cnv.getAttribute('data-tpl-canvas');
-            const ok = window.GanaFiveTemplates?.renderPreviewToCanvas?.(cnv, tplId, 320, 240);
-            if (!ok) {
-              cnv.classList.add('hidden');
-              grid.querySelector(`[data-tpl-fallback="${tplId}"]`)?.classList.remove('hidden');
-            }
-          });
-        };
-        paintAllTemplateCanvases();
-        if (document.fonts?.ready) document.fonts.ready.then(paintAllTemplateCanvases).catch(() => {});
-
-        grid.querySelectorAll('[data-apply-tpl]').forEach(button => {
-          button.addEventListener('click', () => {
-            const card = window.GanaFiveTemplates.getById(button.getAttribute('data-apply-tpl'));
-            const scope = document.getElementById('tplScopeSelect')?.value || 'selected';
-            const project = getActiveProject();
-            if (scope === 'all') {
-              if (!project) return;
-              pushUndo();
-              applyTemplateAcrossProject(card);
-              saveStorage();
-              renderStageCaptions(false);
-              renderCueList();
-              renderTimeline();
-              syncStyleControls();
-              renderTemplateCards();
-              showToast('Applied ' + card.name + ' to entire video. Word timing preserved.');
-              return;
-            }
-            if (scope === 'range') {
-              if (!project) return;
-              const startMs = Math.max(0, Number(document.getElementById('tplRangeStartMs')?.value) || 0);
-              const endMs = Math.max(startMs + 1, Number(document.getElementById('tplRangeEndMs')?.value) || startMs + 1);
-              pushUndo();
-              let applied = 0;
-              (project.captions || []).forEach(c => {
-                const cs = Number.isFinite(Number(c.startMs)) ? Number(c.startMs) : Math.round((Number(c.start) || 0) * 1000);
-                const ce = Number.isFinite(Number(c.endMs)) ? Number(c.endMs) : Math.round((Number(c.end) || 0) * 1000);
-                if (ce > startMs && cs < endMs && applyTemplateToCaption(c, card)) applied += 1;
-              });
-              saveStorage();
-              renderStageCaptions(false);
-              renderCueList();
-              renderTimeline();
-              syncStyleControls();
-              renderTemplateCards();
-              showToast(`Applied ${card.name} to ${applied} cue(s) in range. Word timing preserved.`);
-              return;
-            }
-            const caption = getSelectedCaption();
-            if (!caption) {
-              showToast('Select a caption first');
-              return;
-            }
-            pushUndo();
-            if (!applyTemplateToCaption(caption, card)) return;
-            saveStorage();
-            renderStageCaptions(false);
-            renderCueList();
-            renderTimeline();
-            syncStyleControls();
-            renderTemplateCards();
-            showToast('Applied ' + card.name + '. Word text and timestamps were preserved.');
-          });
-        });
-      }
-
-      let activeTierScope = 'shared';
-      function syncTierInspectorUI() {
-        const panel = document.getElementById('tierOverridePanel');
-        if (!panel) return;
-        document.querySelectorAll('#tierScopeBar [data-tier-scope]').forEach(btn => {
-          const isAct = btn.getAttribute('data-tier-scope') === activeTierScope;
-          btn.className = 'flex-1 py-1 rounded-lg ' + (isAct ? 'bg-[#FF9F1C] text-[#07090F]' : 'text-slate-400 hover:text-white');
-        });
-        const c = getSelectedCaption();
-        if (activeTierScope === 'shared' || !c) {
-          panel.classList.add('hidden');
-          return;
-        }
-        panel.classList.remove('hidden');
-        const resolved = resolveCanonicalTemplateForCue(c);
-        const tier = resolved?.[activeTierScope] || resolved?.tier1 || {};
-        document.getElementById('tierOverrideTitle').textContent = activeTierScope.replace('tier', 'Line ') + ' Override';
-        document.getElementById('tierFontInput').value = tier.font || 'Inter';
-        document.getElementById('tierWeightSelect').value = String(tier.weight || 700);
-        document.getElementById('tierSizeRange').value = String(Math.round(Number(tier.size) || 24));
-        document.getElementById('tierSizeVal').textContent = String(Math.round(Number(tier.size) || 24));
-        document.getElementById('tierGlowRange').value = String(Math.round(Number(tier.glowBlur) || 0));
-        document.getElementById('tierGlowVal').textContent = String(Math.round(Number(tier.glowBlur) || 0));
-        document.getElementById('tierColorInput').value = /^#[0-9a-fA-F]{6}$/.test(String(tier.color || '')) ? tier.color : '#FFFFFF';
-      }
-
-      function updateSelectedTierOverride(patch) {
-        const c = getSelectedCaption();
-        if (!c || activeTierScope === 'shared') return;
-        pushUndo();
-        if (!c.tierOverrides || typeof c.tierOverrides !== 'object') c.tierOverrides = {};
-        c.tierOverrides[activeTierScope] = Object.assign({}, c.tierOverrides[activeTierScope] || {}, patch);
-        saveStorage();
-        renderStageCaptions(false);
-        syncTierInspectorUI();
-      }
-
-      document.getElementById('tplScopeSelect')?.addEventListener('change', (e) => {
-        document.getElementById('tplRangeControls')?.classList.toggle('hidden', e.target.value !== 'range');
-      });
-      document.querySelectorAll('#tierScopeBar [data-tier-scope]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          activeTierScope = btn.getAttribute('data-tier-scope') || 'shared';
-          syncTierInspectorUI();
-        });
-      });
-      document.getElementById('tierFontInput')?.addEventListener('change', (e) => updateSelectedTierOverride({ font: e.target.value.trim() || 'Inter' }));
-      document.getElementById('tierWeightSelect')?.addEventListener('change', (e) => updateSelectedTierOverride({ weight: Number(e.target.value) || 700 }));
-      document.getElementById('tierSizeRange')?.addEventListener('input', (e) => updateSelectedTierOverride({ size: Number(e.target.value) || 24 }));
-      document.getElementById('tierGlowRange')?.addEventListener('input', (e) => {
-        const v = Number(e.target.value) || 0;
-        updateSelectedTierOverride({ glowEnabled: v > 0, glowBlur: v });
-      });
-      document.getElementById('tierColorInput')?.addEventListener('input', (e) => updateSelectedTierOverride({ color: e.target.value }));
-      document.getElementById('btnResetTierOverride')?.addEventListener('click', () => {
-        const c = getSelectedCaption();
-        if (!c || activeTierScope === 'shared' || !c.tierOverrides) return;
-        pushUndo();
-        delete c.tierOverrides[activeTierScope];
-        saveStorage();
-        renderStageCaptions(false);
-        syncTierInspectorUI();
-      });
       function setStyleSubTab(sub) {
         state.activeStyleTab = sub;
         ['text', 'font', 'stroke', 'shadow', 'glow', 'bg'].forEach(s => {
@@ -3189,13 +2714,12 @@
         }
         bBtn.textContent = c.behindPerson ? 'Behind Head: ON' : 'Front of Torso';
         bBtn.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold border transition ' + (c.behindPerson ? 'bg-[#6E34FD]/25 border-[#6E34FD] text-purple-200' : 'bg-white/5 border-white/15 text-slate-300');
-        syncTierInspectorUI();
 
-        renderSwatches('textColorSwatches', c.color, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.color = hex; renderStageCaptions(false); syncStyleControls(); });
-        renderSwatches('strokeColorSwatches', c.strokeColor, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.strokeColor = hex; if (!c.strokeWidth) c.strokeWidth = 2; renderStageCaptions(false); syncStyleControls(); });
-        renderSwatches('shadowColorSwatches', c.shadowColor, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.shadowColor = hex; renderStageCaptions(false); syncStyleControls(); });
-        renderSwatches('glowColorSwatches', c.glowColor, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.glowColor = hex; if (!c.glowIntensity) c.glowIntensity = 45; renderStageCaptions(false); syncStyleControls(); });
-        renderSwatches('bgColorSwatches', c.bgColor, (hex) => { pushUndo(); unlockSelectedCaptionStyle(c); c.bgColor = hex; if (!c.bgOpacity) c.bgOpacity = 70; renderStageCaptions(false); syncStyleControls(); });
+        renderSwatches('textColorSwatches', c.color, (hex) => { pushUndo(); c.color = hex; renderStageCaptions(false); syncStyleControls(); });
+        renderSwatches('strokeColorSwatches', c.strokeColor, (hex) => { pushUndo(); c.strokeColor = hex; if (!c.strokeWidth) c.strokeWidth = 2; renderStageCaptions(false); syncStyleControls(); });
+        renderSwatches('shadowColorSwatches', c.shadowColor, (hex) => { pushUndo(); c.shadowColor = hex; renderStageCaptions(false); syncStyleControls(); });
+        renderSwatches('glowColorSwatches', c.glowColor, (hex) => { pushUndo(); c.glowColor = hex; if (!c.glowIntensity) c.glowIntensity = 45; renderStageCaptions(false); syncStyleControls(); });
+        renderSwatches('bgColorSwatches', c.bgColor, (hex) => { pushUndo(); c.bgColor = hex; if (!c.bgOpacity) c.bgOpacity = 70; renderStageCaptions(false); syncStyleControls(); });
 
         document.getElementById('btnToggleGradient').textContent = c.gradient ? 'ON' : 'OFF';
         document.getElementById('btnToggleGradient').className = 'px-3 py-1 rounded-full text-[11px] font-bold ' + (c.gradient ? 'bg-[#FF9F1C] text-[#07090F]' : 'bg-white/10 text-slate-300');
@@ -3258,7 +2782,7 @@
               const fontAsset = (state.customFonts || []).find(x => x.name === fname);
               if (!fontAsset && window.GanaFontLibrary) window.GanaFontLibrary.loadFont(fname);
               pushUndo();
-              unlockSelectedCaptionStyle(c);
+              
               c.fontFamily = btn.getAttribute('data-font');
               renderStageCaptions(false);
               syncStyleControls();
@@ -3357,7 +2881,7 @@
             const val = btn.getAttribute('data-pick-anim');
             const dSec = Number(btn.getAttribute('data-dur'));
             const chosen = allItems.find(x => x.id === val);
-            unlockSelectedCaptionStyle(c);
+            
             if (val.startsWith('custom:') && chosen?.customAnimation) {
               c.customAnimationId = val.slice(7);
               c.customAnimationData = JSON.parse(JSON.stringify(chosen.customAnimation));
@@ -3399,7 +2923,6 @@
         renderTimeline();
         renderCueList();
         syncStyleControls();
-        renderTemplateCards();
         renderAnimationCards();
       }
 
@@ -3494,20 +3017,11 @@
           const c = getSelectedCaption();
           if (!c) return;
           const startX = e.clientX, startY = e.clientY;
-          const isExactTemplate = Boolean(window.GanaExactTemplateLibrary?.has?.(c));
           const origSize = c.fontSize || 32;
-          const origScale = Number(c.templateScale) || 100;
           badge.classList.remove('hidden');
 
           const onMove = (ev) => {
             const delta = ((ev.clientX - startX) + (ev.clientY - startY)) * 0.28;
-            if (isExactTemplate) {
-              c.templateScale = Math.max(35, Math.min(200, Math.round(origScale + delta)));
-              badge.textContent = c.templateScale + '%';
-            } else {
-              c.fontSize = Math.max(14, Math.min(76, Math.round(origSize + delta)));
-              badge.textContent = c.fontSize + 'px';
-            }
             renderStageCaptions(false);
             syncStyleControls();
           };
@@ -3628,7 +3142,7 @@
         const proj = getActiveProject();
         if (!proj) return;
         pushUndo();
-        const base = window.GanaFiveTemplates?.cloneStyle?.('gana_editorial') || {};
+        const base = getDefaultCaptionStyle(state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'NEW TEXT');
         const startT = +state.currentTime.toFixed(2);
         const endT = +Math.min(state.duration, startT + 1.2).toFixed(2);
         const cue = Object.assign(JSON.parse(JSON.stringify(base)), {
@@ -3639,7 +3153,6 @@
           endMs: Math.round(Math.max(startT + 0.3, endT) * 1000),
           text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'NEW TEXT',
           fontFamily: state.lang === 'te' ? "'Noto Sans Telugu', sans-serif" : "'Montserrat', sans-serif",
-          tplId: 'ac_rose_love',
           trackId: trackId || undefined,
           x: 50,
           animOut: 'fade_out',
@@ -3857,11 +3370,6 @@
       }
 
       function renderCaptionCueToCanvas(ctx, c, t, w, h) {
-        const canonicalTpl = resolveCanonicalTemplateForCue(c);
-        if (canonicalTpl && window.GanaCanonicalTemplateEngine?.renderCaptionFrame && c?.text) {
-          const rendered = window.GanaCanonicalTemplateEngine.renderCaptionFrame(ctx, w, h, t, c, canonicalTpl);
-          if (rendered && rendered.rendered !== false) return;
-        }
         const refScale = h / 390;
         const fontPx = Math.round((c.fontSize || 32) * refScale);
         const anim = computeCueAnimState(c, t);
@@ -3878,10 +3386,7 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        const templateId = c.tplId || c.templateId || c.exactTemplateId || 'gana_clean';
-        const templateSpec = window.GanaRenderSpec?.getTemplateSpec?.(templateId) || null;
-        const safeZone = templateSpec?.safeZone || templateSpec?.spec?.safeZone || null;
-        const safeBounds = window.GanaRenderSpec?.resolveSafeZone?.(safeZone, w, h);
+        const safeBounds = window.GanaRenderSpec?.resolveSafeZone?.(null, w, h);
         const maxTextWidth = safeBounds?.maxWidth || w * 0.88;
         const txt = c.uppercase ? (c.text || '').toUpperCase() : (c.text || '');
         const timedWordLayout = buildTimedWordLayout(ctx, c, maxTextWidth);
@@ -3893,11 +3398,11 @@
         const totalH = lines.length * lineH;
         const speakerLabel = window.GanaRenderSpec?.getSpeakerLabel?.(c);
         const labelHeight = speakerLabel ? Math.max(14, fontPx * 0.9) : 0;
-        const frameState = window.GanaRenderSpec?.evaluateTemplateFrame?.(
-          c, templateSpec, Math.round(t * 1000)
+        const frameState = window.GanaRenderSpec?.evaluateCaptionFrame?.(
+          c, Math.round(t * 1000)
         ) || null;
         const safePlacement = window.GanaRenderSpec?.clampCenterToSafeZone?.(
-          tx, ty, maxLineW, totalH + labelHeight, w, h, safeZone
+          tx, ty, maxLineW, totalH + labelHeight, w, h, null
         ) || { x: tx, y: ty, scale: 1 };
         ctx.translate(safePlacement.x, safePlacement.y);
         if (anim.rot) ctx.rotate(anim.rot);
@@ -4206,13 +3711,6 @@
           showToast('Attach a video file first (or select Captions Only)');
           return;
         }
-        // Export renders many frames offscreen; load the exact glyph subsets for every
-        // template/text combination in the project before capturing the first frame.
-        showToast('Preparing caption fonts for export…');
-        const fontPreparation = await preloadCanonicalProjectFonts(proj);
-        if (fontPreparation.failed > 0) {
-          console.warn('[Gana] Some caption fonts were unavailable; export will use browser fallback fonts.', fontPreparation);
-        }
         const canAttemptWebCodecs = Boolean(
           window.GanaWebCodecsExport?.supportsWebCodecs?.(window)
         );
@@ -4399,7 +3897,7 @@
             return;
           }
           if (renderError) {
-            showToast('Video export stopped because an exact template could not be rendered. No inaccurate fallback video was saved.');
+            showToast('Caption frame rendering failed. Export was stopped without saving an incomplete video.');
             resolveExportDone();
             return;
           }
@@ -4605,11 +4103,7 @@
           }
 
           const timeMs = Math.round(t * 1000);
-          const framePlan = window.GanaRenderSpec?.evaluateProjectFrame?.(proj, timeMs, cue => {
-            const templateId = cue.tplId || cue.templateId || cue.exactTemplateId;
-            return window.GanaRenderSpec?.getTemplateSpec?.(templateId) ||
-              window.GanaExactTemplateLibrary?.getById?.(templateId)?.schema || null;
-          }) || {
+          const framePlan = window.GanaRenderSpec?.evaluateProjectFrame?.(proj, timeMs) || {
             active: proj.captions.filter(c => timeMs >= Math.round(c.start * 1000) && timeMs < Math.round(c.end * 1000)).map(cue => ({ cue, frame: null })),
             behind: [],
             front: []
@@ -4625,16 +4119,7 @@
               const safe = window.personMaskEngine.resolveFaceSafeY(cue, faceForExport, w, h);
               if (safe.adjusted) renderCue = { ...cue, y: safe.y };
             }
-            const exactLibrary = window.GanaExactTemplateLibrary;
-            if (exactLibrary && exactLibrary.has(renderCue)) {
-              const drewExactTemplate = await exactLibrary.drawToCanvas(
-                ctx, renderCue, t, w, h,
-                { scriptMode: proj.scriptMode || state.lang }
-              );
-              if (!drewExactTemplate) throw new Error('Exact template renderer returned no frame for ' + (renderCue.tplId || renderCue.templateId));
-            } else {
-              renderCaptionCueToCanvas(ctx, renderCue, t, w, h);
-            }
+            renderCaptionCueToCanvas(ctx, renderCue, t, w, h);
           };
 
           try {
@@ -4852,7 +4337,6 @@
         renderStageCaptions(false);
         renderTimeline();
         renderCueList();
-        renderTemplateCards();
         syncStyleControls();
         renderAnimationCards();
         updateUndoButtons();
@@ -5097,21 +4581,6 @@
         };
         reader.readAsText(file);
         e.target.value = '';
-      });
-
-      // Five-template caption system.
-      document.getElementById('btnApplyTemplateAll')?.addEventListener('click', () => {
-        const list = getCaptions();
-        if (!list.length) { showToast('No captions to style'); return; }
-        const selected = getSelectedCaption() || list[0];
-        const card = window.GanaFiveTemplates.getById(
-          selected.tplId || selected.templateId || selected.exactTemplateId || 'gana_clean'
-        );
-        pushUndo();
-        const count = applyTemplateAcrossProject(card);
-        saveStorage();
-        renderAll();
-        showToast('Applied ' + card.name + ' to ' + count + ' captions. All word timings were preserved.');
       });
 
       async function resolveCaptionMediaFile(proj) {
@@ -5443,11 +4912,11 @@
           if (!cues.length) throw new Error('No speech segments detected.');
           const measuredWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source === 'asr_word').length, 0);
           const estimatedWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source !== 'asr_word').length, 0);
-          setAutoCaptionStage(4, 'Building caption cues and applying the selected layout…');
+          setAutoCaptionStage(4, 'Building caption cues…');
           pushUndo();
-          const baseTpl = window.GanaFiveTemplates?.cloneStyle?.('gana_clean') || {};
-          proj.captions = cues.map((cue) => Object.assign(JSON.parse(JSON.stringify(baseTpl)), cue, {
-            tplId: 'gana_clean', templateId: 'gana_clean', x: 50, y: 76, behindPerson: false,
+          const baseStyle = getDefaultCaptionStyle(state.lang === 'te' ? 'తెలుగు' : 'Caption');
+          proj.captions = cues.map((cue) => Object.assign({}, baseStyle, cue, {
+            x: 50, y: 76, behindPerson: false,
             animOut: 'none', animLoop: 'none'
           }));
           proj.scriptFormat = state.lang;
@@ -5578,7 +5047,7 @@
       document.getElementById('customColorPicker')?.addEventListener('input', (e) => {
         const c = getSelectedCaption();
         if (!c) return;
-        unlockSelectedCaptionStyle(c);
+        
         c.color = e.target.value;
         renderStageCaptions(false);
         syncStyleControls();
@@ -5586,7 +5055,7 @@
       document.getElementById('customGradToPicker')?.addEventListener('input', (e) => {
         const c = getSelectedCaption();
         if (!c) return;
-        unlockSelectedCaptionStyle(c);
+        
         c.gradTo = e.target.value;
         renderStageCaptions(false);
         syncStyleControls();
@@ -5597,7 +5066,7 @@
       document.getElementById('styleTextInput').addEventListener('input', (e) => {
         const c = getSelectedCaption();
         if (!c) return;
-        unlockSelectedCaptionStyle(c);
+        
         c.text = e.target.value;
         renderStageCaptions(false);
         renderTimeline();
@@ -5615,7 +5084,7 @@
         const c = getSelectedCaption();
         if (!c) return;
         pushUndo();
-        unlockSelectedCaptionStyle(c);
+        
         c.gradient = !c.gradient;
         if (c.gradient && !c.gradTo) c.gradTo = '#E84FE0';
         renderStageCaptions(false);
@@ -5625,7 +5094,7 @@
         const c = getSelectedCaption();
         if (!c) return;
         pushUndo();
-        unlockSelectedCaptionStyle(c);
+        
         c.italic = !c.italic;
         renderStageCaptions(false);
         syncStyleControls();
@@ -5634,7 +5103,7 @@
         const c = getSelectedCaption();
         if (!c) return;
         pushUndo();
-        unlockSelectedCaptionStyle(c);
+        
         c.uppercase = !c.uppercase;
         renderStageCaptions(false);
         syncStyleControls();
@@ -5687,7 +5156,7 @@
           const c = getSelectedCaption();
           if (!c) return;
           if (['fontSize', 'strokeWidth', 'shadowOpacity', 'shadowBlur', 'shadowDist', 'glowIntensity', 'glowRange', 'bgOpacity', 'bgRadius', 'animDur'].includes(prop)) {
-            unlockSelectedCaptionStyle(c);
+            
           }
           c[prop] = Number(el.value);
           document.getElementById(labelId).textContent = (prop === 'animDur' ? c[prop].toFixed(2) : Math.round(c[prop])) + suffix;
@@ -5830,8 +5299,8 @@
       document.getElementById('btnExportJSON').addEventListener('click', () => {
         const p = getActiveProject();
         if (!p) return;
-        downloadText(`${p.name}-template.json`, JSON.stringify({ project: p.name, captions: p.captions, templateCatalogVersion: window.GanaFiveTemplates?.version || 1 }, null, 2), 'application/json');
-        showToast('Downloaded Template JSON');
+        downloadText(`${p.name}-project.json`, JSON.stringify({ project: p.name, captions: p.captions }, null, 2), 'application/json');
+        showToast('Downloaded Project JSON');
       });
 
       function getExportDims() {
@@ -6140,12 +5609,6 @@ app.endUndoGroup();`;
       }
 
       // ==================== INIT ====================
-      // The canonical five-template specs are registered synchronously by
-      // js/five-templates.js. The legacy JSON catalogue is merged lazily only
-      // for unknown legacy IDs and must not replace canonical specifications.
-      window.GanaRenderSpec?.loadTemplateSpecs?.().catch(error => {
-        console.warn('[Gana] Legacy template specification catalogue unavailable; canonical five-template defaults remain active.', error);
-      });
       loadStorage();
       setupCanvasBboxInteractions();
       setStyleSubTab('text');
