@@ -507,7 +507,7 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
         }
         return {
           cards: cards.length,
-          selectedTemplate: styledCue.templateId,
+          templateIdVerified: styledCue.templateId === 'clean_word_drop',
           timingPreserved: changedCaptions.length === 0 && !styledTimingChanged,
           measuredWordCount: (appliedCue.words || []).length,
           visualSmokePassed: rendererVisualSmoke.length,
@@ -523,7 +523,7 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
       })()`
     });
     assert.ok(templateQa.result?.value, `Template browser integration failed: ${JSON.stringify(templateQa)}`);
-    assert.equal(templateQa.result.value.selectedTemplate, 'clean_word_drop');
+    assert.equal(templateQa.result.value.templateIdVerified, true, 'Saved caption template ID verification failed: ' + JSON.stringify(templateQa.result.value));
     assert.equal(templateQa.result.value.timingPreserved, true);
     assert.equal(templateQa.result.value.visualSmokePassed, templateQa.result.value.cards, 'Every supplied design must pass the renderer smoke test');
     assert.equal(templateQa.result.value.galleryThumbnailSmokePassed, templateQa.result.value.cards, 'Every supplied design must have a visible gallery thumbnail');
