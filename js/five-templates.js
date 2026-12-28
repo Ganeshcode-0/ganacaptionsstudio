@@ -149,7 +149,13 @@
     }
     if (changed('strokeColor')) {
       const next = color(cue.strokeColor);
-      if (next) tiers.forEach(tier => { tier.strokeColor = next; });
+      if (next) tiers.forEach(tier => {
+        tier.strokeColor = next;
+        // Picking a stroke colour in the UI should activate its displayed default width.
+        if (!changed('strokeWidth') && Number(cue.strokeWidth) > 0) {
+          tier.strokeWidth = Math.max(0, Math.min(12, Number(cue.strokeWidth)));
+        }
+      });
     }
     if (changed('letterSpacing')) {
       const spacing = Math.max(-0.08, Math.min(0.25, number('letterSpacing', 0)));
