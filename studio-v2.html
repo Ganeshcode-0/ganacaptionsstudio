@@ -16,6 +16,7 @@
   <script src="js/font-library.js"></script>
   <script src="js/color-palettes.js"></script>
   <script src="js/render-spec.js"></script>
+  <script src="js/canonical-template-engine.js"></script>
   <script src="js/caption-accuracy.js"></script>
   <script src="js/masking.js"></script>
   <script src="js/webcodecs-export.js"></script>
@@ -701,6 +702,45 @@
 
           <!-- TAB 3: CAPCUT SMOOTH STYLE SHEET -->
           <div id="tabStyle" class="hidden space-y-3">
+            <div id="templatePickerPanel" class="rounded-xl border border-[#5975FF]/30 bg-[#0B0E16] p-2.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-[#A5B7FF]">Caption Templates</div>
+                  <div id="templatePickerStatus" class="mt-0.5 text-[9px] text-slate-500">Loading catalog…</div>
+                </div>
+                <span class="text-[9px] text-slate-500">Live preview</span>
+              </div>
+              <label class="block space-y-1 text-[10px] text-slate-400">Choose a design
+                <select id="templatePickerSelect" disabled class="w-full rounded-lg bg-[#141824] border border-white/10 px-2 py-2 text-xs text-white"><option value="">Loading templates…</option></select>
+              </label>
+              <div class="grid grid-cols-[104px_minmax(0,1fr)] gap-2 items-start">
+                <canvas id="templatePreviewCanvas" width="180" height="320" class="w-full rounded-lg border border-white/10 bg-black" aria-label="Selected caption template preview"></canvas>
+                <div class="min-w-0 space-y-1">
+                  <div id="templatePreviewName" class="text-xs font-bold text-white">Template preview</div>
+                  <div id="templatePreviewDescription" class="text-[10px] leading-relaxed text-slate-400">Choose a design to preview it with the selected caption.</div>
+                  <button id="btnApplyTemplateSelected" type="button" disabled class="w-full mt-1 py-1.5 rounded-lg bg-[#5975FF] text-white text-[10px] font-bold disabled:opacity-40">Apply to selected caption</button>
+                  <button id="btnApplyTemplateAll" type="button" disabled class="w-full py-1.5 rounded-lg bg-white/10 text-slate-200 text-[10px] font-semibold disabled:opacity-40">Apply to all captions</button>
+                  <button id="btnClearTemplateSelected" type="button" disabled class="w-full py-1.5 rounded-lg border border-white/10 text-slate-400 text-[10px] disabled:opacity-40">Clear selected template</button>
+                </div>
+              </div>
+              <div class="border-t border-white/10 pt-2 space-y-2">
+                <div class="text-[10px] font-bold text-slate-300">Edit applied template</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <label class="space-y-1 text-[9px] text-slate-400">Position X<input id="tplPosX" type="range" min="5" max="95" value="50" class="w-full accent-[#718BFF]" disabled /></label>
+                  <label class="space-y-1 text-[9px] text-slate-400">Position Y<input id="tplPosY" type="range" min="10" max="90" value="60" class="w-full accent-[#718BFF]" disabled /></label>
+                  <label class="space-y-1 text-[9px] text-slate-400">Scale<input id="tplScale" type="range" min="0.4" max="2.2" step="0.05" value="1" class="w-full accent-[#718BFF]" disabled /></label>
+                  <label class="space-y-1 text-[9px] text-slate-400">Shadow blur<input id="tplShadowBlur" type="range" min="0" max="48" value="12" class="w-full accent-[#718BFF]" disabled /></label>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <label class="space-y-1 text-[9px] text-slate-400">Tier 1<input id="tplTier1Size" type="range" min="10" max="96" value="24" class="w-full accent-[#718BFF]" disabled /><input id="tplTier1Color" type="color" value="#FFFFFF" class="w-full h-7 rounded border border-white/15 bg-transparent" disabled /></label>
+                  <label class="space-y-1 text-[9px] text-slate-400">Tier 2<input id="tplTier2Size" type="range" min="10" max="96" value="32" class="w-full accent-[#718BFF]" disabled /><input id="tplTier2Color" type="color" value="#FFFFFF" class="w-full h-7 rounded border border-white/15 bg-transparent" disabled /></label>
+                  <label class="space-y-1 text-[9px] text-slate-400">Tier 3<input id="tplTier3Size" type="range" min="10" max="96" value="24" class="w-full accent-[#718BFF]" disabled /><input id="tplTier3Color" type="color" value="#FFFFFF" class="w-full h-7 rounded border border-white/15 bg-transparent" disabled /></label>
+                </div>
+                <div class="text-[9px] leading-relaxed text-slate-500">These controls edit the selected caption’s saved template config. Transcript text and measured word timings remain unchanged.</div>
+              </div>
+            </div>
+
+
             <div class="bg-[#0B0E16] border border-white/10 rounded-xl p-2.5 space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Selected Text</span>
@@ -899,6 +939,19 @@
   <script>
     (function () {
       const STORAGE_KEY_PROJECTS = 'gana_studio_real_projects_v1';
+      let templateCatalogReady = null;
+      if (window.GanaCanonicalTemplateEngine?.loadTemplateCatalog) {
+        templateCatalogReady = window.GanaCanonicalTemplateEngine.loadTemplateCatalog('/assets/templates/gana-template-catalog.v3.json')
+          .then(() => {
+            renderTemplatePicker();
+            renderStageCaptions(false);
+          })
+          .catch(error => {
+            console.error('[Gana] Template catalog failed to load.', error);
+            const status = document.getElementById('templatePickerStatus');
+            if (status) status.textContent = 'Catalog failed to load';
+          });
+      }
 
       const COLOR_PALETTE = [
         '#F5F5F5', '#F91B35', '#67AAED', '#FF6293', '#FDB02C',
@@ -1718,7 +1771,7 @@
       // ==================== SMART KINETIC CLASSIFIER & SCRIPT AUTO-SYNC ====================
       function getDefaultCaptionStyle(text) {
         const isTelugu = /[\u0C00-\u0C7F]/.test(String(text || ''));
-        return {
+        const style = {
           fontFamily: isTelugu ? "'Noto Sans Telugu', sans-serif" : "'Inter', 'Noto Sans Telugu', sans-serif",
           fontSize: 36, fontWeight: 800, italic: false, uppercase: false, color: '#FFFFFF',
           gradient: false, strokeWidth: 0, strokeColor: '#07090F',
@@ -1730,7 +1783,248 @@
           textAlign: 'center', x: 50, y: 76, behindPerson: false,
           animIn: 'none', animOut: 'fade_out', animLoop: 'none', animDur: 0.16
         };
+        const project = getActiveProject();
+        const engine = window.GanaCanonicalTemplateEngine;
+        const template = project?.selectedTemplateId && engine?.TEMPLATE_MAP?.[project.selectedTemplateId];
+        if (template && engine?.isTemplateCatalogLoaded?.()) {
+          style.templateId = template.id;
+          style.templateConfig = JSON.parse(JSON.stringify(template));
+        }
+        return style;
       }
+
+      let selectedTemplatePickerId = null;
+
+      function getTemplateDefinition(id) {
+        const engine = window.GanaCanonicalTemplateEngine;
+        return id && engine?.TEMPLATE_MAP?.[id] ? engine.TEMPLATE_MAP[id] : null;
+      }
+
+      function getAppliedTemplateConfig(caption) {
+        const engine = window.GanaCanonicalTemplateEngine;
+        if (!engine || !caption) return null;
+        const raw = caption.templateConfig || (caption.templateId ? getTemplateDefinition(caption.templateId) : null);
+        if (!raw) return null;
+        try { return engine.normalizeTemplateConfig(raw).config; } catch (_) { return null; }
+      }
+
+      function drawTemplatePickerPreview() {
+        const canvas = document.getElementById('templatePreviewCanvas');
+        const name = document.getElementById('templatePreviewName');
+        const description = document.getElementById('templatePreviewDescription');
+        const engine = window.GanaCanonicalTemplateEngine;
+        const template = getTemplateDefinition(selectedTemplatePickerId);
+        if (!canvas || !name || !description) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#090D18';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (!template || !engine?.renderCaptionFrame) {
+          name.textContent = 'Template preview';
+          description.textContent = 'Template catalog is not available.';
+          return;
+        }
+        const source = getSelectedCaption();
+        const sourceStart = source
+          ? (source.startMs != null ? Number(source.startMs) / 1000 : Number(source.start) || 0)
+          : 0;
+        const previewWords = (Array.isArray(source?.words) ? source.words : []).map(word => {
+          const wordStart = word.startMs != null ? Number(word.startMs) / 1000 : Number(word.start);
+          const wordEnd = word.endMs != null ? Number(word.endMs) / 1000 : Number(word.end);
+          return {
+            ...word,
+            start: Number.isFinite(wordStart) ? Math.max(0, wordStart - sourceStart) : null,
+            end: Number.isFinite(wordEnd) ? Math.max(0, wordEnd - sourceStart) : null,
+            startMs: Number.isFinite(wordStart) ? Math.max(0, Math.round((wordStart - sourceStart) * 1000)) : null,
+            endMs: Number.isFinite(wordEnd) ? Math.max(0, Math.round((wordEnd - sourceStart) * 1000)) : null
+          };
+        });
+        const previewCue = {
+          ...(source || {}), id: 'template-picker-preview',
+          start: 0, end: 4, startMs: 0, endMs: 4000,
+          text: String(source?.text || template.sampleText || 'Preview'),
+          words: previewWords
+        };
+        try { engine.renderCaptionFrame(ctx, canvas.width, canvas.height, 1.15, previewCue, template); }
+        catch (error) { console.error('[Gana] Template preview failed.', error); }
+        name.textContent = template.name;
+        description.textContent = template.description || template.category || '';
+      }
+
+      function syncTemplatePropertyControls() {
+        const config = getAppliedTemplateConfig(getSelectedCaption());
+        const controlIds = [
+          'tplPosX', 'tplPosY', 'tplScale', 'tplShadowBlur',
+          'tplTier1Size', 'tplTier2Size', 'tplTier3Size',
+          'tplTier1Color', 'tplTier2Color', 'tplTier3Color'
+        ];
+        controlIds.forEach(id => {
+          const control = document.getElementById(id);
+          if (control) control.disabled = !config;
+        });
+        if (!config) return;
+        document.getElementById('tplPosX').value = config.position.x;
+        document.getElementById('tplPosY').value = config.position.y;
+        document.getElementById('tplScale').value = config.position.scale;
+        document.getElementById('tplShadowBlur').value = config.effects.shadowBlur;
+        ['tier1', 'tier2', 'tier3'].forEach(tier => {
+          const title = tier[0].toUpperCase() + tier.slice(1);
+          document.getElementById('tpl' + title + 'Size').value = config[tier].size;
+          document.getElementById('tpl' + title + 'Color').value = config[tier].color;
+        });
+      }
+
+      function renderTemplatePicker() {
+        const select = document.getElementById('templatePickerSelect');
+        const status = document.getElementById('templatePickerStatus');
+        const engine = window.GanaCanonicalTemplateEngine;
+        if (!select || !status) return;
+        if (!engine?.isTemplateCatalogLoaded?.()) {
+          status.textContent = 'Template catalog unavailable';
+          select.disabled = true;
+          return;
+        }
+        const templates = engine.STARTING_TEMPLATES || [];
+        const caption = getSelectedCaption();
+        const preferred = caption?.templateId || caption?.templateConfig?.id || getActiveProject()?.selectedTemplateId;
+        selectedTemplatePickerId = engine.TEMPLATE_MAP[preferred]
+          ? preferred
+          : (engine.TEMPLATE_MAP[selectedTemplatePickerId] ? selectedTemplatePickerId : (templates[0]?.id || null));
+        select.innerHTML = templates.map(template =>
+          '<option value="' + escapeHtml(template.id) + '">' +
+          escapeHtml(template.category + ' · ' + template.name) + '</option>'
+        ).join('');
+        select.value = selectedTemplatePickerId || '';
+        select.disabled = !templates.length;
+        status.textContent = templates.length + ' designs ready · saved with the project';
+        document.getElementById('btnApplyTemplateSelected').disabled = !caption;
+        document.getElementById('btnApplyTemplateAll').disabled = !getCaptions().some(c => String(c.text || '').trim());
+        document.getElementById('btnClearTemplateSelected').disabled = !getAppliedTemplateConfig(caption);
+        drawTemplatePickerPreview();
+        syncTemplatePropertyControls();
+      }
+
+      function updateSelectedTemplateConfig(mutator) {
+        const caption = getSelectedCaption();
+        const project = getActiveProject();
+        const engine = window.GanaCanonicalTemplateEngine;
+        const config = getAppliedTemplateConfig(caption);
+        if (!caption || !project || !config || !engine) {
+          showToast('Apply a template to the selected caption before editing its template properties.');
+          return;
+        }
+        pushUndo();
+        mutator(config);
+        caption.templateId = config.id;
+        caption.templateConfig = config;
+        project.updated = nowStamp();
+        saveStorage();
+        renderStageCaptions(false);
+        renderTimeline();
+        renderTemplatePicker();
+      }
+
+      function applyTemplateToSelectedCaption() {
+        const caption = getSelectedCaption();
+        const project = getActiveProject();
+        const engine = window.GanaCanonicalTemplateEngine;
+        const template = getTemplateDefinition(selectedTemplatePickerId);
+        if (!caption || !project || !template || !engine) {
+          showToast('Select a caption and a template first.');
+          return;
+        }
+        const config = engine.normalizeTemplateConfig(template).config;
+        pushUndo();
+        caption.templateId = config.id;
+        caption.templateConfig = JSON.parse(JSON.stringify(config));
+        project.selectedTemplateId = config.id;
+        project.updated = nowStamp();
+        saveStorage();
+        renderStageCaptions(false);
+        renderTimeline();
+        renderCueList();
+        renderTemplatePicker();
+        showToast('Template applied to selected caption.');
+      }
+
+      function applyTemplateToAllCaptions() {
+        const project = getActiveProject();
+        const engine = window.GanaCanonicalTemplateEngine;
+        const template = getTemplateDefinition(selectedTemplatePickerId);
+        if (!project || !template || !engine) {
+          showToast('Choose a template first.');
+          return;
+        }
+        const captions = getCaptions().filter(c => String(c.text || '').trim());
+        if (!captions.length) {
+          showToast('There are no captions to update.');
+          return;
+        }
+        const config = engine.normalizeTemplateConfig(template).config;
+        pushUndo();
+        captions.forEach(caption => {
+          caption.templateId = config.id;
+          caption.templateConfig = JSON.parse(JSON.stringify(config));
+        });
+        project.selectedTemplateId = config.id;
+        project.updated = nowStamp();
+        saveStorage();
+        renderStageCaptions(false);
+        renderTimeline();
+        renderCueList();
+        renderTemplatePicker();
+        showToast('Template applied to all captions.');
+      }
+
+      function clearTemplateFromSelectedCaption() {
+        const caption = getSelectedCaption();
+        const project = getActiveProject();
+        if (!caption || !getAppliedTemplateConfig(caption)) return;
+        pushUndo();
+        delete caption.templateId;
+        delete caption.templateConfig;
+        delete caption.templateEdited;
+        if (project) project.updated = nowStamp();
+        saveStorage();
+        renderStageCaptions(false);
+        renderTimeline();
+        renderCueList();
+        renderTemplatePicker();
+        showToast('Template cleared from selected caption.');
+      }
+
+      function bindTemplatePickerEvents() {
+        document.getElementById('templatePickerSelect')?.addEventListener('change', event => {
+          selectedTemplatePickerId = event.target.value || null;
+          drawTemplatePickerPreview();
+        });
+        document.getElementById('btnApplyTemplateSelected')?.addEventListener('click', applyTemplateToSelectedCaption);
+        document.getElementById('btnApplyTemplateAll')?.addEventListener('click', applyTemplateToAllCaptions);
+        document.getElementById('btnClearTemplateSelected')?.addEventListener('click', clearTemplateFromSelectedCaption);
+        const bindings = [
+          ['tplPosX', (config, value) => { config.position.x = value; }],
+          ['tplPosY', (config, value) => { config.position.y = value; }],
+          ['tplScale', (config, value) => { config.position.scale = value; }],
+          ['tplShadowBlur', (config, value) => { config.effects.shadowBlur = value; }],
+          ['tplTier1Size', (config, value) => { config.tier1.size = value; }],
+          ['tplTier2Size', (config, value) => { config.tier2.size = value; }],
+          ['tplTier3Size', (config, value) => { config.tier3.size = value; }],
+          ['tplTier1Color', (config, value) => { config.tier1.color = value; }],
+          ['tplTier2Color', (config, value) => { config.tier2.color = value; }],
+          ['tplTier3Color', (config, value) => { config.tier3.color = value; }]
+        ];
+        bindings.forEach(([id, update]) => {
+          const element = document.getElementById(id);
+          if (!element) return;
+          element.addEventListener('change', () => {
+            updateSelectedTemplateConfig(config =>
+              update(config, element.type === 'color' ? element.value : Number(element.value))
+            );
+          });
+        });
+      }
+
 
       function generateCaptionsFromScript(rawScript) {
         const proj = getActiveProject();
@@ -2647,6 +2941,37 @@
       function splitCaptionToWordCues(caption, wordsPerCue = state.wordsPerCue || 3, stylePatch = null, scriptMode = state.lang) {
         const records = captionWordRecords(caption);
         if (!records.length) return [];
+        const templateEngine = window.GanaCanonicalTemplateEngine;
+        const templateRaw = caption.templateConfig || (caption.templateId && templateEngine?.TEMPLATE_MAP?.[caption.templateId]);
+        if (templateRaw && templateEngine?.chunkWordsForTemplate && records.every(word =>
+          Number.isFinite(word.start) && Number.isFinite(word.end) && word.end > word.start
+        )) {
+          const templateConfig = templateEngine.normalizeTemplateConfig(templateRaw).config;
+          const templateWords = records.map(word => {
+            let displayText = word.text;
+            if (scriptMode === 'tenglish' && window.transliterationEngine &&
+                /[\u0C00-\u0C7F]/.test(displayText)) {
+              displayText = window.transliterationEngine.toTenglish(displayText);
+            }
+            return {
+              ...word, text: word.text, displayText,
+              startMs: Math.round(word.start * 1000), endMs: Math.round(word.end * 1000)
+            };
+          });
+          const generated = templateEngine.chunkWordsForTemplate(templateWords, templateConfig, { scriptField: 'displayText' });
+          return generated.map((cue, index) => {
+            const next = {
+              ...JSON.parse(JSON.stringify(caption)),
+              ...cue,
+              id: index === 0 ? caption.id : caption.id + '_tpl_' + index + '_' + Date.now().toString(36),
+              templateId: templateConfig.id,
+              templateConfig: JSON.parse(JSON.stringify(templateConfig)),
+              _origText: caption._origText || caption.text
+            };
+            if (stylePatch) Object.assign(next, JSON.parse(JSON.stringify(stylePatch)));
+            return next;
+          });
+        }
         if (records.some(word => !Number.isFinite(word.start) || !Number.isFinite(word.end) || word.end <= word.start)) {
           const unchanged = JSON.parse(JSON.stringify(caption));
           if (stylePatch) Object.assign(unchanged, JSON.parse(JSON.stringify(stylePatch)));
@@ -2704,6 +3029,7 @@
       }
 
       function syncStyleControls() {
+        renderTemplatePicker();
         const c = getSelectedCaption();
         document.getElementById('styleTextInput').value = c ? c.text : '';
         const bBtn = document.getElementById('btnStyleBehindToggle');
@@ -3370,6 +3696,12 @@
       }
 
       function renderCaptionCueToCanvas(ctx, c, t, w, h) {
+        const templateEngine = window.GanaCanonicalTemplateEngine;
+        const templateConfig = c?.templateConfig ||
+          (c?.templateId && templateEngine?.TEMPLATE_MAP?.[c.templateId]);
+        if (templateConfig && templateEngine?.renderCaptionFrame) {
+          return templateEngine.renderCaptionFrame(ctx, w, h, t, c, templateConfig);
+        }
         const refScale = h / 390;
         const fontPx = Math.round((c.fontSize || 32) * refScale);
         const anim = computeCueAnimState(c, t);
@@ -4543,6 +4875,8 @@
       document.getElementById('btnMobSplit').addEventListener('click', splitSelectedCaption);
       document.getElementById('btnAddCaptionTop').addEventListener('click', addNewCaptionAtPlayhead);
       document.getElementById('btnSplitSelectedTop').addEventListener('click', splitSelectedCaption);
+
+      bindTemplatePickerEvents();
 
       // Script / SRT sub-tab
       document.getElementById('subTabCueList').addEventListener('click', () => {
