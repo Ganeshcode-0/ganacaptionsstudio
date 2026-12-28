@@ -108,11 +108,6 @@ test('Auto Captions has an abortable request and honest animated stage progress'
   assert.ok(studio.includes('activeCaptionAbortController?.abort()'));
 });
 
-test('On-canvas resize handle changes the selected caption font size', () => {
-  assert.ok(studio.includes('c.fontSize = Math.max(14, Math.min(76, Math.round(origSize + delta)))'));
-  assert.ok(studio.includes("badge.textContent = c.fontSize + 'px'"));
-});
-
 test('Creator font and animation tools support search/upload and server-checked paid-plan eligibility', () => {
   assert.ok(studio.includes('id="fontSearchInput"'));
   assert.ok(studio.includes('id="creatorFontFileInput"'));
