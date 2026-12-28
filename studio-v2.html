@@ -5025,9 +5025,13 @@
         if (wrap) setTimeout(() => wrap.classList.add('hidden'), 1400);
       }
 
-      function groupTranscriptSegments(segments, wordsPerCue, scriptMode) {
+      function groupTranscriptSegments(segments, wordsPerCue, scriptMode, templateConfig = null) {
         const output = [];
-        const cap = Math.max(1, Math.min(4, Number(wordsPerCue) || 3));
+        const engine = window.GanaCanonicalTemplateEngine;
+        const budget = templateConfig && engine?.getTemplateCueBudget
+          ? engine.getTemplateCueBudget(templateConfig)
+          : { maxWords: Math.max(1, Math.min(4, Number(wordsPerCue) || 3)), maxChars: 32, pauseBreakMs: 320, maxLines: 3 };
+        const cap = Math.max(1, Math.min(6, Number(budget.maxWords) || Number(wordsPerCue) || 3));
         const hasWordInterval = word =>
           word.start != null && word.end != null &&
           Number.isFinite(Number(word.start)) && Number.isFinite(Number(word.end)) &&
@@ -5093,7 +5097,7 @@
             currentGroup = [];
           };
           const punctuationBreak = /[,.!?;:।॥…]$/u;
-          const maxCueCharacters = 32;
+          const maxCueCharacters = Math.max(10, Number(budget.maxChars) || 32);
 
           words.forEach(word => {
             if (!hasWordInterval(word)) {
@@ -5106,7 +5110,7 @@
             const currentTextLength = currentGroup.reduce((sum, item) => sum + Array.from(item.word).length + 1, 0);
             const shouldBreak = previous && (
               currentGroup.length >= cap ||
-              gapMs > 320 ||
+              gapMs >= Math.max(120, Number(budget.pauseBreakMs) || 320) ||
               punctuationBreak.test(previous.word) ||
               currentTextLength + Array.from(word.word).length > maxCueCharacters
             );
@@ -5135,6 +5139,9 @@
             });
             const heroWordIndex = scores.length ? scores.indexOf(Math.max(...scores)) : -1;
             const displayText = displayWords.map(word => word.displayWord).join(' ');
+            const formattedText = templateConfig && engine?.formatCueTextForTemplate
+              ? engine.formatCueTextForTemplate(displayWords.map(word => word.displayWord), templateConfig)
+              : displayText;
             const cueStart = timedGroup ? Number(part[0].start.toFixed(3)) : null;
             const cueEnd = timedGroup ? Number(Math.max(part[0].start + 0.04, part[part.length - 1].end).toFixed(3)) : null;
             output.push({
@@ -5143,7 +5150,7 @@
               end: cueEnd,
               startMs: timedGroup ? Math.round(cueStart * 1000) : null,
               endMs: timedGroup ? Math.round(cueEnd * 1000) : null,
-              text: displayText,
+              text: formattedText,
               _origText: originalText,
               heroWordIndex,
               words: displayWords.map((word, wordIndex) => ({
@@ -5242,7 +5249,14 @@
                 words: fallbackWordList
               }]
             : [];
-          const cues = groupTranscriptSegments(segments.length ? segments : fallbackWords, wordsPerCue, state.lang);
+          const selectedTemplateForTranscription = proj.selectedTemplateId &&
+            window.GanaCanonicalTemplateEngine?.TEMPLATE_MAP?.[proj.selectedTemplateId];
+          const cues = groupTranscriptSegments(
+            segments.length ? segments : fallbackWords,
+            wordsPerCue,
+            state.lang,
+            selectedTemplateForTranscription || null
+          );
           if (!cues.length) throw new Error('No speech segments detected.');
           const measuredWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source === 'asr_word').length, 0);
           const estimatedWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source !== 'asr_word').length, 0);
