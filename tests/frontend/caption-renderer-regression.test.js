@@ -73,9 +73,11 @@ test('Studio V2 applies safe zones, active word opacity, and speaker labels in p
   assert.match(html, /frameState\.wordOpacity/);
 });
 
-test('Studio V2 no longer loads the retired template registries', () => {
+test('Studio V2 routes template captions through the same renderer used by preview and export', () => {
   const html = fs.readFileSync(path.join(__dirname, '../../studio-v2.html'), 'utf8');
-  assert.doesNotMatch(html, /EXACT_MATCH_CARDS|GanaFiveTemplates|GanaCanonicalTemplateEngine|GanaExactTemplateLibrary/);
+  assert.match(html, /GanaCanonicalTemplateEngine\.renderCaptionFrame\(ctx, w, h, t, c, templateConfig, true\)/);
+  assert.match(html, /function renderCaptionCueToCanvas\(ctx, c, t, w, h\)/);
+  assert.match(html, /renderCaptionCueToCanvas\(ctx, renderCue, t, w, h\)/);
 });
 
 test('retired legacy editor redirects to Studio V2', () => {
