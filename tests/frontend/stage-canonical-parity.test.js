@@ -438,6 +438,74 @@ test('Phase 6/7: Live Stage Canvas renders all 16 canonical templates across 4 a
           }
         }
 
+
+        // Exercise Shared controls through the real editor event path, then render
+        // the same saved cue through the export canvas entry point.
+        sel.value = '9:16';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        seekTo(1.30);
+        await waitForStageInk('Shared font-size preview baseline');
+        const sharedSlider = document.getElementById('rngFontSize');
+        if (!sharedSlider) throw new Error('Missing Shared font-size control');
+        const originalSharedSize = Number(sharedSlider.value);
+        const changedSharedSize = Math.min(Number(sharedSlider.max) || 76, originalSharedSize + 9);
+        if (!(changedSharedSize > originalSharedSize)) throw new Error('Shared font-size control has no usable range');
+        const beforeSharedPixels = frontCanvas.getContext('2d').getImageData(0, 0, frontCanvas.width, frontCanvas.height).data;
+        sharedSlider.value = String(changedSharedSize);
+        sharedSlider.dispatchEvent(new Event('input', { bubbles: true }));
+        await waitForStageInk('Shared font-size preview after edit');
+        const afterSharedPixels = frontCanvas.getContext('2d').getImageData(0, 0, frontCanvas.width, frontCanvas.height).data;
+        let sharedPreviewChangedPixels = 0;
+        for (let i = 0; i < beforeSharedPixels.length; i += 16) {
+          if (Math.abs(beforeSharedPixels[i] - afterSharedPixels[i]) +
+              Math.abs(beforeSharedPixels[i + 1] - afterSharedPixels[i + 1]) +
+              Math.abs(beforeSharedPixels[i + 2] - afterSharedPixels[i + 2]) > 24) sharedPreviewChangedPixels++;
+        }
+        if (sharedPreviewChangedPixels < 10) {
+          throw new Error('Shared font-size edit did not change the actual preview canvas');
+        }
+
+        const sharedProject = JSON.parse(localStorage.getItem('${STORAGE_KEY}') || '[]')[0];
+        const sharedCue = sharedProject?.captions?.find(cue => cue.id === 'c1');
+        if (!sharedCue || Number(sharedCue.fontSize) !== changedSharedSize) {
+          throw new Error('Shared font-size edit was not persisted to the selected cue');
+        }
+        const sharedExportCanvas = document.createElement('canvas');
+        sharedExportCanvas.width = 1080;
+        sharedExportCanvas.height = 1920;
+        const sharedExportCtx = sharedExportCanvas.getContext('2d');
+        if (typeof window.__ganaRenderCaptionToCanvas !== 'function') {
+          throw new Error('Shared-style export canvas entry point is not exposed for parity QA');
+        }
+        window.__ganaRenderCaptionToCanvas(sharedExportCtx, sharedCue, 1.30, 1080, 1920);
+        const alphaBounds = (ctx, width, height) => {
+          const data = ctx.getImageData(0, 0, width, height).data;
+          let left = width, top = height, right = -1, bottom = -1, count = 0;
+          for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+              if (data[(y * width + x) * 4 + 3] > 10) {
+                left = Math.min(left, x); top = Math.min(top, y);
+                right = Math.max(right, x); bottom = Math.max(bottom, y); count++;
+              }
+            }
+          }
+          return count ? { left: left / width, top: top / height, right: right / width, bottom: bottom / height, count } : null;
+        };
+        const sharedPreviewBounds = alphaBounds(frontCanvas.getContext('2d'), frontCanvas.width, frontCanvas.height);
+        const sharedExportBounds = alphaBounds(sharedExportCtx, 1080, 1920);
+        if (!sharedPreviewBounds || !sharedExportBounds || sharedExportBounds.count < 10) {
+          throw new Error('Shared-style export render produced no visible caption pixels');
+        }
+        const sharedBoundsDelta = Math.max(
+          Math.abs(sharedPreviewBounds.left - sharedExportBounds.left),
+          Math.abs(sharedPreviewBounds.top - sharedExportBounds.top),
+          Math.abs(sharedPreviewBounds.right - sharedExportBounds.right),
+          Math.abs(sharedPreviewBounds.bottom - sharedExportBounds.bottom)
+        );
+        if (sharedBoundsDelta > 0.08) {
+          throw new Error('Shared-style preview/export bounds diverged: ' + sharedBoundsDelta);
+        }
+
         // Test 3-tier inspector override on Line 2 (tier2) without mutating Line 1
         document.querySelector('#tierScopeBar [data-tier-scope="tier2"]').click();
         const colorIn = document.getElementById('tierColorInput');
