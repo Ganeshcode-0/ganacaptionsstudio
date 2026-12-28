@@ -359,7 +359,7 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, {
           success: true,
           planCode,
-          ownerAdmin,
+          ownerAdmin: ownerAdmin,
           providers: providerRegistry.listTranscriptionOptions({ planCode })
         });
       }

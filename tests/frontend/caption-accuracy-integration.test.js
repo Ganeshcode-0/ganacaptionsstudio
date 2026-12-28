@@ -182,9 +182,11 @@ test('transcription progress reports named stages instead of simulated percentag
   assert.doesNotMatch(html, /Math\.exp\(-elapsed \/ estimatedMs\)/);
 });
 
-test('transcription requests carry the signed-in user token and obey the backend body limit', () => {
-  assert.match(html, /requestHeaders\.Authorization = 'Bearer ' \+ accessToken/);
-  assert.match(html, /file\.size > 200 \* 1024 \* 1024/);
+test('transcription requests use the authenticated API client and obey the backend body limit', () => {
+  assert.match(html, /apiClient\.request\('\\/api\\/transcribe\\?'/);
+  assert.match(html, /auth: true/);
+  assert.match(html, /rawBody: true/);
+  assert.match(html, /file\\.size > 200 \\* 1024 \\* 1024/);
 });
 
 test('script alignment uses sequence matching and exposes unmatched words instead of inventing timestamps', () => {
