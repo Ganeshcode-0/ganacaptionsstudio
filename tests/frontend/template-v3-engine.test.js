@@ -135,5 +135,5 @@ test('Studio V2 binds template selection to the same renderer used for preview a
   const renderCalls = studio.match(/renderCaptionCueToCanvas\(/g) || [];
   assert.ok(renderCalls.length >= 3, 'preview and export must both call the shared cue renderer');
   assert.match(studio, /project\.selectedTemplateId = config\.id/);
-  assert.match(studio, /caption\\.templateConfig = JSON\\.parse\\(JSON\\.stringify\\(config\\)\\)/);
+  assert.ok(studio.includes('caption.templateConfig = JSON.parse(JSON.stringify(config))'));
 });
