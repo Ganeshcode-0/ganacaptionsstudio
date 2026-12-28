@@ -157,7 +157,7 @@
 
   async function loadTemplateCatalog(url) {
     const path = String(url || 'assets/templates/gana-template-catalog.v3.json');
-    if (/^(?:https?:)?\\/\\//i.test(path)) throw new TypeError('Template catalog must use a same-origin path.');
+    if (path.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(path)) throw new TypeError('Template catalog must use a same-origin path.');
     if (typeof fetch !== 'function') throw new Error('Fetch is unavailable; use setTemplateCatalog() with parsed JSON.');
     const response = await fetch(path, { credentials: 'same-origin', cache: 'no-cache' });
     if (!response.ok) throw new Error('Template catalog request failed (' + response.status + ').');
@@ -491,10 +491,10 @@ function normalizeTier(raw, def, label, warnings) {
   }
 
   function parseLinesForTemplate(rawText, cfg, elapsedSec, cueDurationSec) {
-    const clean = String(rawText || '').replace(/\\r/g, '').trim();
+    const clean = String(rawText || '').replace(/\r/g, '').trim();
     if (!clean) return [];
     if (cfg.layoutMode === 'slam2beat') {
-      const rawRows = clean.split('\\n').map(s => s.trim()).filter(Boolean);
+      const rawRows = clean.split('\n').map(s => s.trim()).filter(Boolean);
       const beatStart = Math.max(0.08, Number(cueDurationSec) > 0 ? Number(cueDurationSec) * 0.5 : cfg.motion.duration * 0.5);
       const beat2 = Number(elapsedSec) >= beatStart;
       if (rawRows.length < 2) {
@@ -526,13 +526,13 @@ function normalizeTier(raw, def, label, warnings) {
       });
       return rows;
     }
-    const explicitLines = clean.split('\\n').map(s => s.trim()).filter(Boolean);
+    const explicitLines = clean.split('\n').map(s => s.trim()).filter(Boolean);
     if (cfg.layoutMode === 'pill') return [{ text: explicitLines.join(' '), tier: cfg.tier1, tierIdx: 0, isPill: true }];
     if (explicitLines.length >= 2) {
       const tiers = [cfg.tier1, cfg.tier2, cfg.tier3];
       return explicitLines.slice(0, 3).map((txt, index) => ({ text: txt, tier: tiers[Math.min(index, 2)], tierIdx: index }));
     }
-    const words = explicitLines[0].split(/\\s+/).filter(Boolean);
+    const words = explicitLines[0].split(/\s+/).filter(Boolean);
     if (words.length === 1) return [{ text: words[0], tier: cfg.tier2, tierIdx: 1 }];
     if (words.length === 2) return [{ text: words[0], tier: cfg.tier1, tierIdx: 0 }, { text: words[1], tier: cfg.tier2, tierIdx: 1 }];
     const middle = Math.floor(words.length / 2);
@@ -1248,7 +1248,7 @@ function normalizeTier(raw, def, label, warnings) {
     SUPPORTED_FPS,
     LIMITS,
     STARTING_TEMPLATES,
-    TEMPLATE_FAMILIES: STARTING_TEMPLATES, // alias for backward compatibility    TEMPLATE_MAP,
+    TEMPLATE_FAMILIES: STARTING_TEMPLATES, // alias for backward compatibility\n    TEMPLATE_MAP,
     setTemplateCatalog,
     loadTemplateCatalog,
     isTemplateCatalogLoaded: () => STARTING_TEMPLATES.length > 0,
