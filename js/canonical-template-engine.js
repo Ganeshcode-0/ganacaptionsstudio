@@ -1,5 +1,5 @@
 /**
- * Gana Captions Studio — Canonical v3.0.0 Template Engine (Exact 16 Starting Templates)
+ * Gana Captions Studio — Canonical v3.0.0 Template Engine
  * Single source of truth for preview, export, thumbnails, Indic/Telugu-safe typography,
  * deterministic multi-FPS timing, 4-ratio safe-zone rendering, and multi-layer compositing.
  */
