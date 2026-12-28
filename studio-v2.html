@@ -813,6 +813,8 @@
                     </div>
                   </details>
                   <label class="flex items-center gap-2 text-[10px] text-slate-300"><input id="templateEditAllMatching" type="checkbox" class="accent-[#FF9F1C]" /> Apply edits to all captions using this design</label>
+                  <button id="btnRegroupWithTemplate" type="button" class="w-full rounded-lg border border-[#FF9F1C]/40 bg-[#FF9F1C]/10 px-3 py-2 text-[11px] font-bold text-[#FFD08A] hover:bg-[#FF9F1C]/20">Regroup all timed words using these rules</button>
+                  <div class="text-[9px] text-slate-500">Rebuilds the project caption cues using this design's word, line, character and pause limits. It stops without changing anything if a word has no measured or already-recorded timing.</div>
                   <div class="text-[9px] text-slate-500">All changes are stored with the project. Caption text and measured word timestamps are not rewritten by style edits.</div>
                 </div>
               </details>
@@ -2792,7 +2794,8 @@
         document.querySelectorAll('.stab-btn').forEach(btn => {
           const active = btn.getAttribute('data-stab') === sub;
           btn.className = 'stab-btn px-2.5 py-1 rounded-lg transition-colors ' + (active ? 'bg-[#FF9F1C] text-[#07090F]' : 'text-slate-400 hover:text-white');
-        });        if (sub === 'templates') {
+        });
+        if (sub === 'templates') {
           renderTemplateGallery();
           loadTemplatePreviews();
         }
@@ -3028,6 +3031,136 @@
         saveStorage();
         renderAll();
         document.getElementById('templateGalleryStatus').textContent = `Applied ${source.name} to ${targets.length} caption${targets.length === 1 ? '' : 's'}.`;
+      }
+
+      function regroupProjectUsingTemplate() {
+        const project = getActiveProject();
+        const selected = getSelectedCaption();
+        const engine = window.GanaCanonicalTemplateEngine;
+        if (!project || !selected?.templateConfig || !engine) {
+          showToast('Select a caption with an applied design first.');
+          return;
+        }
+        const captions = Array.isArray(project.captions) ? project.captions : [];
+        if (!captions.length) { showToast('This project has no captions to regroup.'); return; }
+
+        const wordEntries = [];
+        const byWordId = new Map();
+        let untimedCount = 0;
+        let textCount = 0;
+        captions.forEach(sourceCue => {
+          const records = captionWordRecords(sourceCue);
+          records.forEach(record => {
+            if (!record.text) return;
+            textCount++;
+            const startMs = Number.isInteger(record.startMs)
+              ? record.startMs
+              : (Number.isFinite(record.start) ? Math.round(record.start * 1000) : null);
+            const endMs = Number.isInteger(record.endMs)
+              ? record.endMs
+              : (Number.isFinite(record.end) ? Math.round(record.end * 1000) : null);
+            if (startMs === null || endMs === null || startMs < 0 || endMs <= startMs) {
+              untimedCount++;
+              return;
+            }
+            const originalWord = Array.isArray(sourceCue.words) ? sourceCue.words[record.sourceIndex] : null;
+            const uniqueWordId = String(sourceCue.id || 'caption') + ':' +
+              String(originalWord?.id || ('word_' + record.sourceIndex));
+            const entry = {
+              id: uniqueWordId,
+              text: record.text,
+              displayText: record.text,
+              startMs,
+              endMs,
+              start: startMs / 1000,
+              end: endMs / 1000,
+              timing_source: record.timing_source || 'unknown',
+              asrText: record.asrText,
+              referenceText: record.referenceText,
+              confidence: originalWord?.confidence,
+              isKeyword: record.isKeyword,
+              scriptAligned: record.scriptAligned,
+              sourceCue,
+              originalWord,
+              originalWordIndex: record.sourceIndex,
+              snapshot: sourceCue._preTemplateStyle || snapshotCaptionStyleForTemplate(sourceCue)
+            };
+            wordEntries.push(entry);
+            byWordId.set(uniqueWordId, entry);
+          });
+        });
+
+        if (!textCount) { showToast('No caption words are available to regroup.'); return; }
+        if (untimedCount || wordEntries.length !== textCount) {
+          showToast('Regroup stopped: ' + untimedCount + ' word(s) have no measured or recorded timing. No captions were changed.');
+          return;
+        }
+        wordEntries.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
+        const grouped = engine.chunkWordsForTemplate(wordEntries, selected.templateConfig);
+        if (!grouped.length) { showToast('No valid timed caption groups could be built. Nothing changed.'); return; }
+
+        const selectedId = state.selectedId;
+        const usedIds = new Set();
+        const rebuilt = grouped.map((group, index) => {
+          const firstEntry = byWordId.get(group.wordIds[0]);
+          if (!firstEntry) throw new Error('Template word-group source mapping is incomplete.');
+          const sourceCue = firstEntry.sourceCue;
+          let id = sourceCue.id;
+          if (!id || usedIds.has(id)) id = 'tpl_' + selected.templateId + '_' + index + '_' + group.startMs;
+          usedIds.add(id);
+
+          const words = group.wordIds.map(wordId => {
+            const entry = byWordId.get(wordId);
+            if (!entry) throw new Error('Template word timing mapping was lost.');
+            const startMs = entry.startMs, endMs = entry.endMs;
+            return {
+              ...(entry.originalWord && typeof entry.originalWord === 'object' ? JSON.parse(JSON.stringify(entry.originalWord)) : {}),
+              id: entry.id,
+              word: entry.text,
+              text: entry.text,
+              asrText: entry.asrText || entry.text,
+              referenceText: entry.referenceText,
+              confidence: entry.confidence,
+              start: startMs / 1000,
+              end: endMs / 1000,
+              startMs,
+              endMs,
+              timing_source: entry.timing_source,
+              isKeyword: Boolean(entry.isKeyword),
+              scriptAligned: Boolean(entry.scriptAligned)
+            };
+          });
+          const next = JSON.parse(JSON.stringify(sourceCue));
+          next.id = id;
+          next.start = group.start;
+          next.end = group.end;
+          next.startMs = group.startMs;
+          next.endMs = group.endMs;
+          next.text = group.text;
+          next._origText = words.map(word => word.asrText || word.text).join(' ');
+          next.words = words;
+          next.templateId = selected.templateId;
+          next.templateConfig = JSON.parse(JSON.stringify(selected.templateConfig));
+          next._preTemplateStyle = JSON.parse(JSON.stringify(firstEntry.snapshot));
+          next.x = next.templateConfig.position.x;
+          next.y = next.templateConfig.position.y;
+          next.timingSource = words.every(word => word.timing_source === 'asr_word') ? 'asr_word' : 'estimated';
+          delete next.heroWordIndex;
+          return next;
+        });
+
+        const selectedEntry = wordEntries.find(entry => entry.sourceCue.id === selectedId);
+        const selectedGroupIndex = selectedEntry
+          ? grouped.findIndex(group => group.wordIds.includes(selectedEntry.id))
+          : 0;
+        pushUndo();
+        project.captions = rebuilt;
+        state.selectedId = rebuilt[Math.max(0, selectedGroupIndex)]?.id || rebuilt[0].id;
+        if (typeof selectedWordTiming !== 'undefined') selectedWordTiming = null;
+        templateConfigCache.clear?.();
+        saveStorage();
+        renderAll();
+        showToast('Rebuilt ' + rebuilt.length + ' caption cue(s) from ' + wordEntries.length + ' timed word(s).');
       }
 
       function removeGalleryTemplate() {
@@ -5471,6 +5604,7 @@
       });
       document.getElementById('btnApplyGalleryTemplate')?.addEventListener('click', applyGalleryTemplate);
       document.getElementById('btnRemoveGalleryTemplate')?.addEventListener('click', removeGalleryTemplate);
+      document.getElementById('btnRegroupWithTemplate')?.addEventListener('click', regroupProjectUsingTemplate);
 
       // Style controls
       document.querySelectorAll('.stab-btn').forEach(b => b.addEventListener('click', () => setStyleSubTab(b.getAttribute('data-stab'))));
