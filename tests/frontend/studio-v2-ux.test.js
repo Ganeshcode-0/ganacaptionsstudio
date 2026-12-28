@@ -51,8 +51,11 @@ test('Language and cue density are inside Caption tools, not the editor header',
 });
 
 test('Auto Captions preserves real word timestamps and groups one to four words per cue', () => {
-  assert.ok(studio.includes('function groupTranscriptSegments(segments, wordsPerCue, scriptMode)'));
-  assert.ok(studio.includes('const cap = Math.max(1, Math.min(4, Number(wordsPerCue) || 3))'));
+  assert.ok(studio.includes('function groupTranscriptSegments(segments, wordsPerCue, scriptMode, templateConfig = null)'));
+  assert.ok(studio.includes('engine?.getTemplateCueBudget'));
+  assert.ok(studio.includes('Number(budget.maxWords)'));
+  assert.ok(studio.includes('budget.maxChars'));
+  assert.ok(studio.includes('budget.pauseBreakMs'));
   assert.ok(studio.includes('const cueStart = timedGroup ? Number(part[0].start.toFixed(3)) : null;'));
   assert.ok(studio.includes('startMs: timedGroup ? Math.round(cueStart * 1000) : null'));
   assert.ok(studio.includes('part[part.length - 1].end'));
@@ -65,8 +68,9 @@ test('Opening projects preserves the selected script format without template mig
   assert.equal(studio.includes('GanaFiveTemplates'), false);
 });
 
-test('New captions start with a neutral editable style instead of a built-in template', () => {
+test('New captions inherit the project template when selected and otherwise use a neutral style', () => {
   assert.ok(studio.includes('function getDefaultCaptionStyle(text)'));
+  assert.ok(studio.includes('project?.selectedTemplateId && engine?.TEMPLATE_MAP?.[project.selectedTemplateId]'));
   assert.ok(studio.includes('getDefaultCaptionStyle(txt)'));
   assert.ok(studio.includes('const base = getDefaultCaptionStyle'));
   assert.ok(studio.includes('const baseStyle = getDefaultCaptionStyle'));
