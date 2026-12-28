@@ -369,8 +369,45 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
         document.querySelector('.stab-btn[data-stab="templates"]').click();
         const grid = document.getElementById('templateGalleryGrid');
         if (!grid) throw new Error('Template gallery container is missing');
+        if (window.__ganaTemplateFontsReady) await window.__ganaTemplateFontsReady;
+        document.querySelector('.stab-btn[data-stab="templates"]').click();
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const cards = [...grid.querySelectorAll('button[data-template-id]')];
         if (cards.length !== engine.STARTING_TEMPLATES.length) throw new Error('Template gallery is incomplete');
+        const galleryVisualSmoke = cards.map(card => {
+          const canvas = card.querySelector('canvas');
+          if (!canvas?.width || !canvas?.height) throw new Error('Missing gallery thumbnail for ' + card.dataset.templateId);
+          const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+          let inkPixels = 0;
+          for (let p = 0; p < data.length; p += 16) {
+            if (data[p] > 35 || data[p + 1] > 35 || data[p + 2] > 35) inkPixels++;
+          }
+          if (inkPixels < 10) throw new Error('Blank template gallery thumbnail: ' + card.dataset.templateId);
+          return { id: card.dataset.templateId, inkPixels };
+        });
+        const rendererVisualSmoke = engine.STARTING_TEMPLATES.map(template => {
+          const config = engine.normalizeTemplateConfig(template).config;
+          const canvas = document.createElement('canvas');
+          canvas.width = 360;
+          canvas.height = 640;
+          const ctx = canvas.getContext('2d');
+          const frame = engine.renderCaptionFrame(ctx, 360, 640, 1.2, {
+            text: template.sampleText || template.name,
+            start: 0,
+            end: 8,
+            words: []
+          }, config, true);
+          if (!frame.rendered || !frame.box) throw new Error('Renderer returned no frame for ' + template.id);
+          const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          let alphaPixels = 0;
+          for (let p = 3; p < data.length; p += 4) if (data[p] > 0) alphaPixels++;
+          if (alphaPixels < 10) throw new Error('Renderer produced a blank frame for ' + template.id);
+          return { id: template.id, alphaPixels, box: frame.box };
+        });
+        if (galleryVisualSmoke.length !== engine.STARTING_TEMPLATES.length ||
+            rendererVisualSmoke.length !== engine.STARTING_TEMPLATES.length) {
+          throw new Error('Not every supplied design passed the browser render smoke test');
+        }
         const selectedCard = cards.find(card => card.dataset.templateId === 'clean_word_drop');
         if (!selectedCard) throw new Error('Canonical regression design is absent from the gallery');
         const thumbnail = selectedCard.querySelector('canvas');
@@ -409,6 +446,34 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
             JSON.stringify(old.words) !== JSON.stringify(nextWords);
         });
         if (changedCaptions.length) throw new Error('Applying the template changed transcript text or measured timings');
+
+        // Edit the actual selected tier using the visible inspector and verify the saved project.
+        const tierSelect = document.getElementById('templateTierSelect');
+        if (!tierSelect || !document.getElementById('templateEditForm')) throw new Error('Template tier editor is missing');
+        tierSelect.value = 'tier2';
+        tierSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        const tierColor = document.querySelector('#templateEditForm [data-template-tier-key="color"]');
+        if (!tierColor || tierColor.disabled) throw new Error('Template tier color editor is not enabled');
+        tierColor.value = '#50A3FF';
+        tierColor.dispatchEvent(new Event('input', { bubbles: true }));
+        tierColor.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise(resolve => setTimeout(resolve, 100));
+        const styledRaw = JSON.parse(localStorage.getItem(storageKey) || '[]');
+        const styledProject = styledRaw.find(project => project.id === beforeProject.id);
+        const styledCue = styledProject?.captions?.find(cue => cue.templateId === 'clean_word_drop');
+        if (styledCue?.templateConfig?.tier2?.color !== '#50A3FF') {
+          throw new Error('Template tier edit was not saved to the project');
+        }
+        const styledTimingChanged = beforeCaptions.some(old => {
+          const next = styledProject.captions.find(cue => cue.id === old.id);
+          if (!next) return true;
+          const nextWords = (next.words || []).map(word => [word.id, word.text, word.startMs, word.endMs]);
+          return old.text !== next.text || old.start !== next.start || old.end !== next.end ||
+            old.startMs !== next.startMs || old.endMs !== next.endMs ||
+            JSON.stringify(old.words) !== JSON.stringify(nextWords);
+        });
+        if (styledTimingChanged) throw new Error('Changing a template style modified transcript text or word timings');
+
         const outputCanvas = document.createElement('canvas');
         outputCanvas.width = 540;
         outputCanvas.height = 960;
@@ -440,8 +505,11 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
         return {
           cards: cards.length,
           selectedTemplate: appliedCue.templateId,
-          timingPreserved: changedCaptions.length === 0,
+          timingPreserved: changedCaptions.length === 0 && !styledTimingChanged,
           measuredWordCount: (appliedCue.words || []).length,
+          visualSmokePassed: rendererVisualSmoke.length,
+          galleryThumbnailSmokePassed: galleryVisualSmoke.length,
+          editedTier2Color: styledCue.templateConfig.tier2.color,
           thumbnailPixels,
           renderedPixels,
           stageAlphaPixels,
@@ -454,6 +522,9 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
     assert.ok(templateQa.result?.value, `Template browser integration failed: ${JSON.stringify(templateQa)}`);
     assert.equal(templateQa.result.value.selectedTemplate, 'clean_word_drop');
     assert.equal(templateQa.result.value.timingPreserved, true);
+    assert.equal(templateQa.result.value.visualSmokePassed, templateQa.result.value.cards, 'Every supplied design must pass the renderer smoke test');
+    assert.equal(templateQa.result.value.galleryThumbnailSmokePassed, templateQa.result.value.cards, 'Every supplied design must have a visible gallery thumbnail');
+    assert.equal(templateQa.result.value.editedTier2Color, '#50A3FF', 'Tier edits must be persisted');
     assert.ok(templateQa.result.value.renderedPixels > 20, 'Canonical renderer produced no visible frame pixels');
     assert.ok(templateQa.result.value.thumbnailPixels > 10, 'Template gallery thumbnail produced no visible pixels');
     assert.ok(templateQa.result.value.stageAlphaPixels > 20, 'Actual Studio V2 stage preview has no template ink');
@@ -553,7 +624,8 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
           wordStartMs: raw[0]?.captions?.[0]?.words?.[0]?.startMs,
           extraTracks: raw[0]?.timelineTracks?.length || 0,
           templateId: raw[0]?.captions?.find(c => c.templateId)?.templateId || null,
-          templateConfigId: raw[0]?.captions?.find(c => c.templateConfig)?.templateConfig?.id || null
+          templateConfigId: raw[0]?.captions?.find(c => c.templateConfig)?.templateConfig?.id || null,
+          templateTier2Color: raw[0]?.captions?.find(c => c.templateConfig)?.templateConfig?.tier2?.color || null
         };
       })()`
     });
@@ -562,6 +634,7 @@ test('Real Chrome QA: caption editing, canonical template application, persisten
     assert.equal(reopenQa.result.value.extraTracks, 5);
     assert.equal(reopenQa.result.value.templateId, 'clean_word_drop', 'Applied template did not survive project reload');
     assert.equal(reopenQa.result.value.templateConfigId, 'clean_word_drop', 'Template config did not survive project reload');
+    assert.equal(reopenQa.result.value.templateTier2Color, '#50A3FF', 'Edited template style did not survive project reload');
 
     // Re-attach source video for real audio+video export after reload
     const doc2 = await cdp.send('DOM.getDocument');
