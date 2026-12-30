@@ -1451,7 +1451,7 @@
         }).join('');
 
         grid.querySelectorAll('[data-open-proj]').forEach(card => {
-          card.addEventListener('click', (e) => {
+          card.addEventListener('click', async (e) => {
             const menuBtn = e.target.closest('[data-menu-btn]');
             if (menuBtn) {
               e.stopPropagation();
@@ -1468,19 +1468,64 @@
               const id = dupBtn.getAttribute('data-duplicate-proj');
               const proj = state.projects.find(p => p.id === id);
               if (!proj) return;
+              const hasSourceMedia = Boolean(
+                proj.sourceVideoDriveId ||
+                proj.sourceFileId ||
+                proj.videoAssetId ||
+                proj.assets?.source?.fileId ||
+                proj.assets?.sourceVideo?.fileId
+              );
               const copy = {
                 ...JSON.parse(JSON.stringify(proj)),
-                id: 'proj_' + Date.now(),
+                id: 'proj_' + (window.crypto?.randomUUID?.() || Date.now()),
                 name: `${proj.name} (Copy)`,
                 updated: nowStamp(),
+                saveSequence: 0,
+                cloudSequence: 0,
                 syncStatus: 'local',
+                pendingCloudSync: false,
                 driveFolderId: null,
-                manifestFileId: null
+                manifestFileId: null,
+                sourceVideoDriveId: null,
+                sourceFileId: null,
+                sourceAssetId: null,
+                videoAssetId: null,
+                videoFileId: null,
+                mediaAssetId: null,
+                mediaFileId: null,
+                driveFileId: null,
+                assets: {},
+                mediaAssets: [],
+                media: [],
+                thumbnail: null,
+                thumbnailUrl: null,
+                thumbnailDataUrl: null,
+                previewUrl: null,
+                filmstrip: [],
+                waveform: [],
+                requiresMediaReattach: hasSourceMedia
               };
+              delete copy.videoBlob;
+              delete copy.videoFile;
+              delete copy.audioBlob;
+              delete copy.audioFile;
               state.projects.unshift(copy);
               saveStorage();
               renderDraftsGrid();
-              showToast('Project duplicated');
+              try {
+                if (window.ganaIdbSync?.saveEditLocallyAndQueue) {
+                  await window.ganaIdbSync.saveEditLocallyAndQueue(copy);
+                  showToast(hasSourceMedia
+                    ? 'Project copy saved. Reattach the original video to preview and export.'
+                    : 'Project duplicated and queued for Drive sync.');
+                } else {
+                  showToast(hasSourceMedia
+                    ? 'Project copy saved on this device. Reattach the original video.'
+                    : 'Project duplicated on this device.');
+                }
+              } catch (error) {
+                showToast('Project copy is on this device; Drive sync failed: ' + (error?.message || 'Unknown error'));
+              }
               return;
             }
             const renameBtn = e.target.closest('[data-rename-proj]');
@@ -1495,8 +1540,15 @@
               proj.updated = nowStamp();
               saveStorage();
               renderDraftsGrid();
-              if (window.ganaStudioDriveSync?.isReady?.() && proj.driveFolderId) {
-                window.ganaStudioDriveSync.renameProject(proj, proj.name).catch(() => showToast('Renamed locally; online sync failed.'));
+              if (getActiveProject()?.id !== proj.id && window.ganaIdbSync?.saveEditLocallyAndQueue) {
+                try {
+                  await window.ganaIdbSync.saveEditLocallyAndQueue(proj);
+                  showToast('Project renamed and queued for Drive sync.');
+                } catch (error) {
+                  showToast('Project renamed on this device; Drive sync failed: ' + (error?.message || 'Unknown error'));
+                }
+              } else {
+                showToast('Project renamed and saved.');
               }
               return;
             }
@@ -1506,17 +1558,46 @@
               const id = delBtn.getAttribute('data-del-proj');
               const proj = state.projects.find(p => p.id === id);
               if (!proj) return;
-              if (!window.confirm(`Delete "${proj.name}"?${proj.driveFolderId ? ' This will move the saved project folder to Trash.' : ''}`)) return;
-              if (window.ganaStudioDriveSync?.isReady?.() && proj.driveFolderId) {
-                window.ganaStudioDriveSync.deleteProject(proj).catch(() => {});
+              if (!window.confirm(`Delete "${proj.name}" from Gana and central storage? This cannot be undone.`)) return;
+              try {
+                const sync = window.ganaIdbSync;
+                if (!sync?.idb?.deleteProjectData) throw new Error('Local project storage is unavailable. No data was removed.');
+                const persisted = await sync.idb.getProject(id).catch(() => null);
+                const mediaOutbox = await sync.idb.listMediaOutbox();
+                if (mediaOutbox.some(entry => entry?.projectId === id)) {
+                  throw new Error('This project still has media uploads waiting to sync. Let the upload finish, then delete the project.');
+                }
+
+                const hasCloudReference = Boolean(
+                  proj.driveFolderId || proj.manifestFileId || proj.sourceVideoDriveId ||
+                  proj.assets?.source?.fileId || persisted?.driveFolderId || persisted?.manifestFileId ||
+                  persisted?.sourceVideoDriveId || persisted?.assets?.source?.fileId ||
+                  proj.syncStatus === 'synced' || persisted?.syncStatus === 'synced'
+                );
+                const hasPendingManifest = (await sync.idb.listOutbox()).some(entry => entry?.projectId === id);
+                const token = window.ganaAuth?.getAccessToken?.();
+                const online = navigator.onLine !== false;
+                if (online && token) {
+                  if (typeof sync.deleteProjectFromDrive !== 'function') {
+                    throw new Error('Central Drive delete is unavailable. No project data was removed.');
+                  }
+                  await sync.deleteProjectFromDrive(id);
+                } else if (hasCloudReference || hasPendingManifest) {
+                  throw new Error('This project may exist in central storage. Reconnect to the internet and sign in before deleting it. No project data was removed.');
+                } else {
+                  await sync.idb.deleteProjectData(id);
+                }
+
+                const url = sessionVideoUrls.get(id);
+                if (url) { URL.revokeObjectURL(url); sessionVideoUrls.delete(id); }
+                sessionVideoFiles.delete(id);
+                state.projects = state.projects.filter(pr => pr.id !== id);
+                saveStorage();
+                renderDraftsGrid();
+                showToast(online && token ? 'Project deleted from central storage.' : 'Local project deleted.');
+              } catch (error) {
+                showToast(error?.message || 'Project deletion failed. Your project was preserved.');
               }
-              const url = sessionVideoUrls.get(id);
-              if (url) { URL.revokeObjectURL(url); sessionVideoUrls.delete(id); }
-              sessionVideoFiles.delete(id);
-              state.projects = state.projects.filter(pr => pr.id !== id);
-              saveStorage();
-              renderDraftsGrid();
-              showToast('Project deleted');
               return;
             }
             openProject(card.getAttribute('data-open-proj'));
@@ -4614,9 +4695,7 @@
         p.updated = nowStamp();
         saveStorage();
         renderDraftsGrid();
-        if (window.ganaStudioDriveSync?.isReady?.() && p.driveFolderId) {
-          window.ganaStudioDriveSync.renameProject(p, p.name).catch(() => showToast('Renamed locally; online sync failed.'));
-        }
+        // saveStorage() queues the active project manifest through the central Drive sync client.
       });
 
       function applyScriptMode(nextMode) {
