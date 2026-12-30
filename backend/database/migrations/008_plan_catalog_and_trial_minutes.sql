@@ -116,7 +116,7 @@ ON CONFLICT (plan_code) DO UPDATE SET
   additional_usage_purchase_enabled = EXCLUDED.additional_usage_purchase_enabled,
   team_storage_upload_status = EXCLUDED.team_storage_upload_status,
   -- Never replace an existing configured Razorpay plan ID with NULL.
-  razorpay_plan_id = COALESCE(public.subscription_plans.razorpay_plan_id, EXCLUDED.razorpay_plan_id),
+  razorpay_plan_id = COALESCE(subscription_plans.razorpay_plan_id, EXCLUDED.razorpay_plan_id),
   updated_at = NOW();
 
 -- Lifetime trial ledger. No browser role can read/write this data.
@@ -363,6 +363,7 @@ BEGIN
   END IF;
 
   v_idem_key := p_job_id::TEXT || ':' || p_metric_type;
+  PERFORM pg_advisory_xact_lock(hashtext(v_idem_key));
   SELECT * INTO v_existing
   FROM public.usage_ledger
   WHERE idempotency_key = v_idem_key
