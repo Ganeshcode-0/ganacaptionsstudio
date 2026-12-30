@@ -81,7 +81,18 @@ test('Chariot authentication errors become provider authentication errors', asyn
   );
 });
 
-test('Chariot is visible as a paid model, disabled for Free, and Sarvam is absent', () => {
+test('Chariot adapter remains available internally but only ElevenLabs is listed for every plan', () => {
+  const registry = createProviderRegistry({
+    providers: { elevenlabsApiKey: 'elevenlabs-test', chariotApiKey: 'chariot-test-secret', groqApiKey: 'groq-test-secret' }
+  });
+  assert.equal(registry.get('chariot').isConfigured(), true);
+  for (const planCode of ['free', 'creator', 'pro', 'agency', 'agency_plus', 'team']) {
+    const options = registry.listTranscriptionOptions({ planCode });
+    assert.deepEqual(options.map(item => item.id), ['elevenlabs']);
+    assert.equal(options[0].planAllowed, true);
+  }
+});
+
   const registry = createProviderRegistry({
     providers: { chariotApiKey: 'chariot-test-secret', groqApiKey: 'groq-test-secret' }
   });
