@@ -424,7 +424,7 @@
     #inspectorResizeHandle {
       position: absolute;
       z-index: 80;
-      left: -4px;
+      left: 0;
       top: 0;
       bottom: 0;
       width: 8px;
@@ -458,7 +458,11 @@
     }
     body.gana-inspector-dock-left #inspectorResizeHandle {
       left: auto;
-      right: -4px;
+      right: 0;
+    }
+    body.gana-inspector-dock-left #inspectorResizeHandle::after {
+      left: auto;
+      right: 3px;
     }
     #mobileBottomDock { display: none; }
     #sheetCloseMobile { display: none; }
@@ -478,6 +482,7 @@
       body.gana-inspector-dock-left #stageAndTimeline { flex: 1; }
       #inspectorResizeHandle,
       #btnToggleInspectorDock { display: none !important; }
+      body.gana-inspector-dock-left #inspectorDock { border-right: 0; }
       #inspectorDock {
         position: fixed;
         left: 0; right: 0; bottom: 0;
@@ -5014,7 +5019,7 @@
         } catch (_) {}
       }
       function applyInspectorWidth(width) {
-        inspectorWidth = Math.max(300, Math.min(560, Math.round(Number(width) || 375));
+        inspectorWidth = Math.max(300, Math.min(560, Math.round(Number(width) || 375)));
         document.documentElement.style.setProperty('--gana-inspector-width', inspectorWidth + 'px');
         inspectorResizeHandle?.setAttribute('aria-valuenow', String(inspectorWidth));
       }
