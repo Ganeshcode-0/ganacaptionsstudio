@@ -77,8 +77,27 @@ test('PostgresAdminStore queries real SQL tables and AdminService delegates clea
   assert.equal(overview.totals.roughCutMinutesUsed, 45);
   assert.equal(overview.revenue.inrPaise, 49900);
   assert.equal(overview.revenue.usdCents, 1200);
-  assert.equal(overview.activeTranscriptionProvider, 'groq');
-  assert.equal(overview.runtimeRoutingProvider, 'groq');
+  assert.equal(overview.activeTranscriptionProvider, 'elevenlabs');
+  assert.equal(overview.runtimeRoutingProvider, 'elevenlabs');
+  assert.equal(overview.storedProviderSetting, 'groq'); // Legacy DB setting is visible for diagnosis, but never treated as runtime routing.
+
+  const policyService = new AdminService({
+    store: {
+      async listKnowledgeDocs() {
+        return [{
+          id: 'kb-provider-routing',
+          slug: 'transcription-provider-preservation',
+          title: 'Transcription Provider Policy',
+          tags: ['groq', 'providers'],
+          contentMd: 'Old metadata says Groq is active.'
+        }];
+      }
+    }
+  });
+  const policyDocs = await policyService.listKnowledgeDocs();
+  assert.match(policyDocs[0].contentMd, /ElevenLabs Scribe v1/);
+  assert.doesNotMatch(policyDocs[0].contentMd, /Active default provider is preserved as Groq/);
+  assert.deepEqual(policyDocs[0].tags, ['transcription', 'elevenlabs', 'providers']);
 
   const doc = await service.createKnowledgeDoc({ id: 'u-owner', role: 'owner_admin' }, { title: 'PG Test', contentMd: 'Persisted' });
   assert.equal(doc.id, 'kb-pg-1');

@@ -90,7 +90,7 @@
             <h3 class="text-sm font-bold text-white">Module Scope &amp; Holds</h3>
             <div class="text-xs text-slate-300 space-y-1.5">
               <div class="flex justify-between"><span>Google Drive Primary Storage</span><span class="badge bg-emerald-500/15 text-emerald-300">Active</span></div>
-              <div class="flex justify-between"><span>Active Transcription Provider</span><span id="overviewProviderBadge" class="badge bg-[#00E5B8]/15 text-[#00E5B8]">groq</span></div>
+              <div class="flex justify-between"><span>Active Transcription Provider</span><span id="overviewProviderBadge" class="badge bg-[#00E5B8]/15 text-[#00E5B8]">elevenlabs</span></div>
               <div class="flex justify-between"><span>Coupon Management</span><span class="badge bg-slate-500/20 text-slate-300">Excluded</span></div>
               <div class="flex justify-between"><span>User Problem Reports</span><span class="badge bg-amber-500/15 text-amber-300">On Hold</span></div>
             </div>
@@ -139,7 +139,7 @@
       <!-- Transcription Providers -->
       <section id="sec-providers" class="hidden space-y-3">
         <div class="card p-4 text-xs text-slate-300">
-          <strong class="text-white">Routing preserved:</strong> Active default transcription provider remains <code class="text-[#00E5B8]">groq</code>. Key values are never displayed or returned by the API.
+          <strong class="text-white">Runtime routing locked:</strong> ElevenLabs Scribe v1 (<code class="text-[#00E5B8]">scribe_v1</code>) is the only enabled transcription provider across all plans. Automatic fallback is disabled. Other adapters may be present, but they are not selectable or active. API key values are never displayed or returned.
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="providersGrid"></div>
       </section>
@@ -366,10 +366,10 @@
               <div class="card p-4 space-y-2">
                 <div class="flex items-center justify-between">
                   <div class="text-sm font-bold text-white">${esc(p.name)}</div>
-                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#00E5B8]/15 text-[#00E5B8]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Saved Default' : 'Standby'}</span>
+                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#00E5B8]/15 text-[#00E5B8]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Active' : 'Disabled'}</span>
                 </div>
                 <div class="text-xs text-slate-400">Env key present: <span class="${p.configured ? 'text-emerald-300' : 'text-amber-300'} font-semibold">${p.configured ? 'Present (untested)' : 'Not set'}</span></div>
-                <div class="text-[11px] text-slate-500">Runtime routing: <code>groq</code> preserved • Adapter ID: <code>${esc(p.id)}</code></div>
+                <div class="text-[11px] text-slate-500">Runtime routing: <code>ElevenLabs Scribe only</code> • Model: <code>${esc(p.defaultModel || 'scribe_v1')}</code> • No automatic fallback</div>
               </div>`).join('');
           } else if (name === 'knowledge') {
             const { docs } = await adminFetch('/api/admin/knowledge');
