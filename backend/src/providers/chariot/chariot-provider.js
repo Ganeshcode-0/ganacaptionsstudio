@@ -1,7 +1,9 @@
 'use strict';
 
 const { BaseTranscriptionProvider, buildMultipartBody, buildEstimatedWords } = require('../base-provider');
-const { ProviderError } = require('../../errors/app-errors');
+const { ProviderError, ValidationError } = require('../../errors/app-errors');
+
+const MAX_CHARIOT_AUDIO_BYTES = 50 * 1024 * 1024;
 
 class ChariotProvider extends BaseTranscriptionProvider {
   constructor(options = {}) {
@@ -27,6 +29,9 @@ class ChariotProvider extends BaseTranscriptionProvider {
   async transcribe(audioBuffer, options = {}) {
     this.requireConfigured();
     this.validateAudioInput(audioBuffer);
+    if (audioBuffer.length > MAX_CHARIOT_AUDIO_BYTES) {
+      throw new ValidationError(`Chariot audio upload exceeds ${MAX_CHARIOT_AUDIO_BYTES} bytes (50 MB limit).`);
+    }
     const canonicalLang = this.normalizeLanguage(options.language || 'auto');
     const mappedLang = this.mapLanguage(canonicalLang);
     const model = options.model || this.model;
@@ -121,4 +126,4 @@ class ChariotProvider extends BaseTranscriptionProvider {
   }
 }
 
-module.exports = { ChariotProvider };
+module.exports = { ChariotProvider, MAX_CHARIOT_AUDIO_BYTES };

@@ -104,9 +104,16 @@ class GeminiProvider extends BaseTranscriptionProvider {
     const segments = rawSegments.map((seg) => {
       const start = Number(seg.start) || 0;
       const end = Number(seg.end) > start ? Number(seg.end) : start + 0.5;
-      const hasRealWords = Array.isArray(seg.words) && seg.words.length > 0 && seg.words.every(w => Number.isFinite(Number(w.start)) && Number.isFinite(Number(w.end)));
-      const words = hasRealWords
-        ? seg.words.map(w => ({ word: String(w.word || ''), start: Number(w.start), end: Number(w.end), timing_source: 'asr_word' }))
+      const hasModelWords = Array.isArray(seg.words) && seg.words.length > 0 && seg.words.every(w => Number.isFinite(Number(w.start)) && Number.isFinite(Number(w.end)));
+      // Gemini is a generative LLM, not a forced-alignment ASR engine; its word boundaries are always estimated.
+      const words = hasModelWords
+        ? seg.words.map((w, idx) => ({
+            id: w.id || w.wordId || `w_${idx + 1}`,
+            word: String(w.word || w.text || ''),
+            start: Number(w.start),
+            end: Number(w.end),
+            timing_source: 'estimated'
+          }))
         : buildEstimatedWords(seg.text || seg.textTenglish || '', start, end);
 
       return {
@@ -116,7 +123,7 @@ class GeminiProvider extends BaseTranscriptionProvider {
         textTelugu: String(seg.textTelugu || ''),
         textTenglish: String(seg.textTenglish || seg.text || ''),
         textEnglish: String(seg.textEnglish || ''),
-        timing_source: hasRealWords ? 'asr_word' : 'estimated',
+        timing_source: 'estimated',
         words
       };
     });
@@ -124,7 +131,8 @@ class GeminiProvider extends BaseTranscriptionProvider {
     return {
       provider: 'gemini',
       model,
-      timing_source: segments.some(s => s.timing_source === 'asr_word') ? 'asr_word' : 'estimated',
+      timing_source: 'estimated',
+      timing_note: 'Gemini returns LLM-estimated word and segment boundaries, not measured ASR word timestamps.',
       segments
     };
   }
