@@ -131,7 +131,9 @@ class PostgresBillingStore {
       'INSERT INTO webhook_event_inbox (provider, event_id, event_type, payload_sha256, secret_slot, occurred_at, processing_status) ' +
       'VALUES (\'razorpay\', $1, $2, $3, $4, to_timestamp($5), \'received\') ' +
       'ON CONFLICT (provider, event_id) DO UPDATE SET event_type = EXCLUDED.event_type, payload_sha256 = EXCLUDED.payload_sha256, secret_slot = EXCLUDED.secret_slot, occurred_at = EXCLUDED.occurred_at, processing_status = \'received\', received_at = NOW(), processed_at = NULL ' +
-      'WHERE webhook_event_inbox.processing_status = \'failed\' RETURNING id',
+      'WHERE webhook_event_inbox.processing_status = \'failed\'
+          OR (webhook_event_inbox.processing_status = \'received\' AND webhook_event_inbox.received_at < NOW() - INTERVAL \'5 minutes\')
+       RETURNING id',
       [eventId, eventType, payloadSha256, secretSlot, occurredAt]
     );
     return r.rows.length > 0;
@@ -160,18 +162,33 @@ class PostgresBillingStore {
   async recordWebhookPayment({ payment, razorpaySubscriptionId = null, status = 'captured' }) {
     const amount = Number(payment?.amount);
     if (!payment?.id || !Number.isInteger(amount) || amount <= 0) return null;
-    const r = await this.db.query(
-      'WITH parent AS (' +
-      ' SELECT cs.user_id, cs.id AS subscription_id, NULL::uuid AS order_id FROM customer_subscriptions cs WHERE cs.razorpay_subscription_id = $1' +
-      ' UNION ALL SELECT po.user_id, NULL::uuid AS subscription_id, po.id AS order_id FROM payment_orders po WHERE po.razorpay_order_id = $2' +
-      '), chosen AS (SELECT * FROM parent LIMIT 1)' +
-      ' INSERT INTO payment_transactions (user_id, subscription_id, order_id, razorpay_payment_id, amount_paise, currency, method, status, captured_at)' +
-      ' SELECT user_id, subscription_id, order_id, $3, $4, $5, $6, $7, CASE WHEN $7 = \'captured\' THEN NOW() ELSE NULL END FROM chosen' +
-      ' ON CONFLICT (razorpay_payment_id) DO UPDATE SET status = EXCLUDED.status, method = COALESCE(EXCLUDED.method, payment_transactions.method), captured_at = COALESCE(EXCLUDED.captured_at, payment_transactions.captured_at)' +
-      ' RETURNING id, user_id, razorpay_payment_id, status',
-      [razorpaySubscriptionId, payment.order_id || null, payment.id, amount, String(payment.currency || 'INR').toUpperCase(), payment.method || null, status]
-    );
-    return r.rows[0] || null;
+    return this.db.withTransaction(async client => {
+      const parent = await client.query(
+        'SELECT cs.user_id, cs.id AS subscription_id, NULL::uuid AS order_id, sp.plan_code, sp.amount_paise, sp.currency ' +
+        'FROM customer_subscriptions cs JOIN subscription_plans sp ON sp.id = cs.plan_id WHERE cs.razorpay_subscription_id = $1 ' +
+        'UNION ALL SELECT po.user_id, NULL::uuid AS subscription_id, po.id AS order_id, sp.plan_code, po.amount_paise, po.currency ' +
+        'FROM payment_orders po JOIN subscription_plans sp ON sp.id = po.plan_id WHERE po.razorpay_order_id = $2 LIMIT 1',
+        [razorpaySubscriptionId, payment.order_id || null]
+      );
+      const linked = parent.rows[0];
+      if (!linked) return null;
+      if (linked.order_id && (amount !== Number(linked.amount_paise) || String(payment.currency || '').toUpperCase() !== String(linked.currency || '').toUpperCase())) {
+        throw new ValidationError('Webhook payment amount or currency does not match the stored order.');
+      }
+      const saved = await client.query(
+        'INSERT INTO payment_transactions (user_id, subscription_id, order_id, razorpay_payment_id, amount_paise, currency, method, status, captured_at) ' +
+        'VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CASE WHEN $8 = \'captured\' THEN NOW() ELSE NULL END) ' +
+        'ON CONFLICT (razorpay_payment_id) DO UPDATE SET status = EXCLUDED.status, method = COALESCE(EXCLUDED.method, payment_transactions.method), captured_at = COALESCE(EXCLUDED.captured_at, payment_transactions.captured_at) ' +
+        'RETURNING id, user_id, order_id, subscription_id, razorpay_payment_id, status',
+        [linked.user_id, linked.subscription_id, linked.order_id, payment.id, amount, String(payment.currency || linked.currency || 'INR').toUpperCase(), payment.method || null, status]
+      );
+      if (linked.order_id && status === 'captured') {
+        await client.query('UPDATE payment_orders SET status = \'paid\', updated_at = NOW() WHERE id = $1', [linked.order_id]);
+      } else if (linked.order_id && status === 'failed') {
+        await client.query('UPDATE payment_orders SET status = \'failed\', updated_at = NOW() WHERE id = $1 AND status IN (\'created\', \'attempted\')', [linked.order_id]);
+      }
+      return { ...saved.rows[0], planCode: linked.plan_code };
+    });
   }
 
   async recordWebhookRefund(refund) {
