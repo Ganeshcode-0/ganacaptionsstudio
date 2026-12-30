@@ -30,6 +30,36 @@ test('Studio V2 inline JavaScript parses without syntax errors', () => {
   });
 });
 
+
+test('Studio uses the advanced HSV text colour picker with HEX, RGB and export-matched opacity', () => {
+  const renderer = studio.match(/function buildCaptionStyleString\(c, replayAnim\)[\s\S]*?\n      let previewMaskLoadPromise/)?.[0] || '';
+  assert.match(studio, /<script src="js\/advanced-color-picker\.js"><\/script>/);
+  assert.match(studio, /id="ganaHueWheel"[^>]*role="slider"/);
+  assert.match(studio, /id="ganaSaturationSquare"[^>]*role="slider"/);
+  assert.match(studio, /id="ganaHueSlider"[^>]*type="range"/);
+  assert.match(studio, /id="ganaColorHex"[^>]*type="text"/);
+  assert.match(studio, /id="ganaColorRgb"/);
+  assert.match(studio, /id="ganaColorAlpha"[^>]*type="range"/);
+  assert.match(studio, /id="customColorPicker" type="color"[^>]*class="hidden"/);
+  assert.match(studio, /onStart: \(\) => pushUndo\(\)/);
+  assert.match(renderer, /hexToRgba\(c\.color \|\| '#FFFFFF', colorAlpha\)/);
+  assert.match(studio, /ctx\.globalAlpha \*= textColorAlpha/);
+  assert.match(studio, /ganaHueWheel/);
+});
+
+test('Studio inspector dock supports persisted left/right docking and keyboard or pointer resizing without changing the mobile sheet', () => {
+  assert.match(studio, /id="inspectorResizeHandle"/);
+  assert.match(studio, /id="btnToggleInspectorDock"/);
+  assert.match(studio, /gana-inspector-dock-left #editorBody/);
+  assert.match(studio, /grid-template-columns: var\(--gana-inspector-width, 375px\) minmax\(0, 1fr\)/);
+  assert.match(studio, /gana:studio:inspector-layout:v1/);
+  assert.match(studio, /inspectorResizeHandle\?\.addEventListener\('pointerdown'/);
+  assert.match(studio, /inspectorResizeHandle\?\.addEventListener\('keydown'/);
+  assert.match(studio, /ArrowLeft.*ArrowRight/);
+  assert.match(studio, /#inspectorDock\.sheet-open \{ transform: translateY\(0%\); \}/);
+  assert.match(studio, /#btnToggleInspectorDock \{ display: none !important; \}/);
+});
+
 test('F toggles Studio V2 fullscreen, Escape exits, and typing or modified shortcuts are ignored', () => {
   assert.ok(studio.includes('function setStudioFullscreen(enabled)'));
   assert.ok(studio.includes('function toggleStudioFullscreen()'));
@@ -394,4 +424,20 @@ test('Public landing uses the approved blue-and-white palette and avoids unverif
   assert.doesNotMatch(html, /20K\+ users/);
   assert.doesNotMatch(html, /4\.5/);
   assert.doesNotMatch(html, /★★★★★/);
+});
+
+
+test('Studio V2 inspector can dock left or right, resize accessibly, persist layout and preserve stage width', () => {
+  assert.match(studio, /--gana-inspector-width/);
+  assert.match(studio, /body\.gana-inspector-dock-left #stageAndTimeline/);
+  assert.match(studio, /body\.gana-inspector-dock-left #inspectorDock/);
+  assert.match(studio, /id="inspectorResizeHandle" role="separator" aria-orientation="vertical" tabindex="0"/);
+  assert.match(studio, /aria-valuemin="300" aria-valuemax="560"/);
+  assert.match(studio, /localStorage\.setItem\(inspectorLayoutKey/);
+  assert.match(studio, /savedLayout\.side === 'left'/);
+  assert.match(studio, /viewportWidth - 320/);
+  assert.match(studio, /window\.addEventListener\('resize', \(\) => applyInspectorWidth\(requestedInspectorWidth\)\)/);
+  assert.match(studio, /pointermove/);
+  assert.match(studio, /event\.key === 'ArrowRight'/);
+  assert.match(studio, /#inspectorResizeHandle,\s*#btnToggleInspectorDock \{ display: none !important; \}/);
 });
