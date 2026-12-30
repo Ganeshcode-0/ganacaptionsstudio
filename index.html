@@ -153,7 +153,7 @@
 
   <!-- Floating Pill Navbar (White + Orange Glow) -->
   <header class="fixed top-4 left-0 right-0 z-50 px-4 flex justify-center pointer-events-none">
-    <nav class="pill-nav pointer-events-auto rounded-full px-3 sm:px-5 py-2 flex items-center gap-3 sm:gap-7 max-w-4xl w-full justify-between">
+    <nav aria-label="Primary navigation" class="pill-nav pointer-events-auto rounded-full px-3 sm:px-5 py-2 flex items-center gap-2 sm:gap-7 max-w-4xl w-full justify-between">
       <a href="#top" class="flex items-center gap-2.5 shrink-0">
         <img src="assets/gana-logo.png" alt="Gana Captions Studio" class="w-8 h-8 rounded-xl object-cover shadow-sm" />
         <span class="font-bold text-sm sm:text-base tracking-tight text-zinc-900">Gana Captions</span>
@@ -162,6 +162,7 @@
         <a href="#templatesRing" class="hover:text-[#F97316] transition-colors">Templates</a>
         <a href="#roughCut" class="hover:text-[#F97316] transition-colors">AI Rough Cut</a>
         <a href="#nleIntegrations" class="hover:text-[#F97316] transition-colors">NLE &amp; MCP</a>
+        <a href="privacy.html" class="hover:text-[#F97316] transition-colors">Privacy</a>
       </div>
       <button id="btnStartCreating" type="button"
         class="btn-orange-glow px-4 py-2 rounded-full font-semibold text-xs sm:text-sm flex items-center gap-1.5 shrink-0">
@@ -171,7 +172,14 @@
     </nav>
   </header>
 
-  <main id="top" class="pt-24 sm:pt-28">
+  <main id="top" class="pt-24 sm:pt-32">
+    <!-- Mobile Quick Navigation Strip -->
+    <nav aria-label="Section navigation" class="md:hidden max-w-5xl mx-auto px-4 pb-3 flex items-center justify-center gap-2 flex-wrap text-xs font-semibold text-zinc-600">
+      <a href="#templatesRing" class="px-3 py-1.5 rounded-full bg-[#FFF7ED] border border-[#F97316]/20 hover:text-[#F97316] transition-colors">Templates</a>
+      <a href="#roughCut" class="px-3 py-1.5 rounded-full bg-[#FFF7ED] border border-[#F97316]/20 hover:text-[#F97316] transition-colors">AI Rough Cut</a>
+      <a href="#nleIntegrations" class="px-3 py-1.5 rounded-full bg-[#FFF7ED] border border-[#F97316]/20 hover:text-[#F97316] transition-colors">NLE &amp; MCP</a>
+      <a href="privacy.html" class="px-3 py-1.5 rounded-full bg-[#FFF7ED] border border-[#F97316]/20 hover:text-[#F97316] transition-colors">Privacy</a>
+    </nav>
     <!-- Hero + Social Proof -->
     <section class="max-w-5xl mx-auto px-4 text-center pt-6 pb-4">
       <div class="inline-flex flex-wrap items-center justify-center gap-3 px-4 py-1.5 rounded-full bg-[#FFF7ED] border border-[#F97316]/25 text-xs font-medium text-zinc-600 mb-6 shadow-sm">
@@ -348,7 +356,15 @@
   </main>
 
   <footer class="border-t border-orange-100 py-8 px-4 text-center text-xs text-zinc-500 bg-[#FFF7ED]/50">
-    Gana Captions Studio • Google Sign-In Required • <a href="privacy.html" class="hover:text-[#F97316] underline">Privacy</a>
+    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <span>Gana Captions Studio • Google Sign-In Required</span>
+      <nav aria-label="Footer navigation" class="flex flex-wrap items-center justify-center gap-4 font-medium">
+        <a href="#templatesRing" class="hover:text-[#F97316] transition-colors">Templates</a>
+        <a href="#roughCut" class="hover:text-[#F97316] transition-colors">AI Rough Cut</a>
+        <a href="#nleIntegrations" class="hover:text-[#F97316] transition-colors">NLE &amp; MCP</a>
+        <a href="privacy.html" class="hover:text-[#F97316] underline">Privacy</a>
+      </nav>
+    </div>
   </footer>
 
   <script>
