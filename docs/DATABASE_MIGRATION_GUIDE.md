@@ -5,12 +5,12 @@
 - **Supabase project ref:** `dkehutmpxhriswpfxnvv`
 - **Project URL:** `https://dkehutmpxhriswpfxnvv.supabase.co`
 - **Region:** `ap-south-1` (Mumbai)
-- **Status checked 2026-12-30:** `ACTIVE_HEALTHY`
+- **Status checked 2026-12-31:** `ACTIVE_HEALTHY`
 - **Database:** PostgreSQL 17.12.0.002
 
 Do not use retired project ref `bjclzgplwieezifzvhkl`.
 
-## Live database verification (read-only, 2026-12-30)
+## Live database verification (read-only, 2026-12-31)
 
 The live migration history returned these records:
 
@@ -26,10 +26,27 @@ The live migration history returned these records:
 | 20261223122508 | 007_restrict_public_schema_grants |
 | 20261223122839 | 008_restore_scoped_profile_read_and_lock_future_grants |
 | 20261223123018 | 009_optimize_admin_rls_initplans |
+| 20261230135443 | 008_plan_catalog_and_trial_minutes |
+| 20261230140524 | 010_harden_security_definer_search_paths |
+| 20261230191410 | 011_persistent_billing_webhook_ordering |
 
 Application tables including `profiles`, `projects`, `media_assets`, `captions`, `ai_jobs`, `monthly_usage_counters`, `platform_settings`, `admin_knowledge_docs` and `admin_integrations` were present. The listing reported RLS enabled for all listed public application tables. `platform_settings` matches the columns used by the encrypted owner Drive token vault: `key`, `value_json`, `description`, `updated_by`, `updated_at`.
 
-No database migration was applied during this task.
+The live `subscription_plans` query returned these configured plan rows (INR amounts are stored in paise):
+
+| Plan | Amount | Storage | Per-file limit | Retention | Notes |
+|---|---:|---:|---:|---:|---|
+| Free | ₹0 | 200 MB | Not set | 7 days | Active |
+| Creator | ₹249 | 10 GB | Not set | 98 days | Active |
+| Agency | ₹499 | 15 GB | 2 GB | 98 days | Active |
+| Agency Plus | ₹549 | 15 GB | 2 GB | 98 days | Active |
+| Team | ₹1,499 | Not set | Not set | 98 days | Four members and 240 shared minutes; storage status is `BLOCKED_NEEDS_OWNER_CONFIRMATION` |
+
+The ₹199 Creator and zero-priced legacy Agency rows remain inactive. All paid-plan `razorpay_plan_id` values are NULL; checkout must remain gated. The Team storage and per-file values must not be guessed or filled without owner approval.
+
+Repository file `007_confirmed_plan_tiers.sql` is not an independently applied migration in the remote history. The later `008_plan_catalog_and_trial_minutes` migration is recorded and the live schema/plan rows already contain the expanded catalogue. Do not replay migration 007 simply to make its filename appear in the remote history.
+
+This verification was read-only; no database migration was applied during this audit.
 
 ## Source migration drift warning
 
