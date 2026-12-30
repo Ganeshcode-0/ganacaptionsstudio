@@ -161,6 +161,10 @@ test('privacy.html exists, fixes index.html footer link, and preserves Gana bran
   assert.ok(indexHtml.includes('href="privacy.html"'), 'index.html must link to privacy.html');
   assert.ok(privacyHtml.includes('<title>Privacy Policy — Gana Captions Studio</title>'));
   assert.ok(privacyHtml.includes('#FFFFFF') && privacyHtml.includes('#EFF6FF') && privacyHtml.includes('#2563EB') && privacyHtml.includes('#0F172A'));
+  assert.ok(indexHtml.includes('--brand-orange: #F97316'), 'landing page must include the official orange accent');
+  assert.ok(indexHtml.includes('linear-gradient(135deg, #F97316 0%, #EA580C 100%)'), 'the orange CTA must actually render orange');
+  assert.ok(privacyHtml.includes('--brand-orange: #F97316'), 'privacy page must share the official Gana palette');
+  assert.ok(privacyHtml.includes('White, Blue &amp; Orange Privacy Center'));
   assert.ok(privacyHtml.includes('href="index.html"'), 'privacy.html must link back to index.html');
   assert.ok(privacyHtml.includes('href="/studio-v2"'), 'privacy.html must link to /studio-v2');
   assert.ok(fs.existsSync(path.join(rootDir, 'assets', 'gana-logo.png')), 'favicon/logo asset must exist');
