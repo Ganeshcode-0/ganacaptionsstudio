@@ -33,6 +33,47 @@ class PostgresEntitlementStore {
     return this.planCatalog.getPlan(code) || this.planCatalog.getPlan('free');
   }
 
+  async getTrialUsage(userId) {
+    const res = await this.db.query(
+      `SELECT minutes_used, minutes_reserved
+       FROM public.transcription_trial_usage
+       WHERE user_id = $1`,
+      [userId]
+    );
+    const row = res.rows?.[0] || {};
+    const usedMinutes = Number(row.minutes_used || 0);
+    const reservedMinutes = Number(row.minutes_reserved || 0);
+    return {
+      usedMinutes,
+      reservedMinutes,
+      remainingMinutes: Math.max(0, 2 - usedMinutes - reservedMinutes)
+    };
+  }
+
+  async reserveTrialMinutes({ userId, jobId, units }) {
+    const res = await this.db.query(
+      `SELECT public.reserve_transcription_trial_minutes($1, $2, $3, 2) AS result`,
+      [userId, jobId, units]
+    );
+    return res.rows?.[0]?.result || { reservedMinutes: 0 };
+  }
+
+  async commitTrialMinutes({ jobId }) {
+    const res = await this.db.query(
+      `SELECT public.commit_transcription_trial_minutes($1) AS result`,
+      [jobId]
+    );
+    return res.rows?.[0]?.result || { committed: false };
+  }
+
+  async releaseTrialMinutes({ jobId }) {
+    const res = await this.db.query(
+      `SELECT public.release_transcription_trial_minutes($1) AS result`,
+      [jobId]
+    );
+    return res.rows?.[0]?.result || { released: false };
+  }
+
   async getCounter(userId, period = currentBillingPeriodStart()) {
     const res = await this.db.query(
       `SELECT user_id, period_start, ai_minutes_used, rough_cut_minutes_used, exports_count, storage_bytes_used
