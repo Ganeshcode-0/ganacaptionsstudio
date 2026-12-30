@@ -220,6 +220,24 @@ test('/api/admin/* strictly returns 403 for non-admin and supports full CRUD + a
     for (const id of ['groq', 'deepgram', 'sarvam']) {
       assert.equal(integrations.json.integrations.find(i => i.serviceKey === id)?.status, 'disabled');
     }
+
+    const driveIntegration = integrations.json.integrations.find(i => i.serviceKey === 'google_drive');
+    assert.equal(driveIntegration?.displayName, 'Central Owner Google Drive');
+    assert.ok(driveIntegration?.envVarNames.includes('GOOGLE_DRIVE_OWNER_EMAIL'));
+    assert.ok(driveIntegration?.envVarNames.includes('GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY'));
+    assert.ok(!driveIntegration?.envVarNames.includes('GOOGLE_CLIENT_ID'));
+    assert.match(driveIntegration?.purpose || '', /customer projects/);
+
+    const knowledge = await reqJson(`${ctx.baseUrl}/api/admin/knowledge`, {
+      headers: { Authorization: 'Bearer tok-owner' }
+    });
+    assert.equal(knowledge.status, 200);
+    const storageDoc = knowledge.json.docs.find(doc => doc.slug === 'three-layer-storage-architecture');
+    assert.match(storageDoc?.contentMd || '', /Central Owner Google Drive/);
+    assert.match(storageDoc?.contentMd || '', /Browser IndexedDB/);
+    assert.match(storageDoc?.contentMd || '', /GOOGLE_DRIVE_OWNER_EMAIL/);
+    assert.doesNotMatch(storageDoc?.contentMd || '', /User Google Drive \(drive\.file\)/);
+
     assert.equal(ov.json.overview.moduleStatus.coupons, 'excluded');
     assert.equal(ov.json.overview.moduleStatus.userProblemReports, 'on_hold');
 
