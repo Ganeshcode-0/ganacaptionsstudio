@@ -408,7 +408,8 @@ class RoughCutStudioService {
         const extracted = await this.mediaTools.extractAudio(resolved.mediaInput, { storage: resolved.storage });
         resolvedTranscript = await this.transcriptPipeline.transcribeBuffer(extracted.audioBuffer, {
           mediaAssetId: assetId || project.sourceMediaId,
-          provider: options.provider || 'whisper-cpp',
+          provider: 'elevenlabs',
+          model: 'scribe_v1',
           language: options.language || 'auto',
           durationSec: project.sourceDurationSec
         });
