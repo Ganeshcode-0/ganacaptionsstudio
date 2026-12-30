@@ -1041,3 +1041,121 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+
+test('Drive quota recovery reconciles an already-completed customer file when its reservation is missing', async () => {
+  let state = {
+    appUsedBytes: 40,
+    customerUsedBytes: { custA: 40 },
+    reservations: {},
+    committedReservations: {},
+    deletionLedger: {},
+    uploadSessions: {}
+  };
+  const stateStore = {
+    async load() { return state; },
+    async mutate(mutator) {
+      const next = await mutator({ ...state });
+      if (next && typeof next === 'object') state = next;
+      return state;
+    }
+  };
+  const completedFile = {
+    id: 'drive-file-1',
+    size: '123',
+    trashed: false,
+    appProperties: { customerId: 'custA', projectId: 'p2', assetRole: 'source' }
+  };
+  const driveService = {
+    async _driveJson(url) {
+      if (url.includes('/files/drive-file-1?')) return completedFile;
+      if (url.includes('/files?q=')) return { files: [completedFile] };
+      throw new Error('Unexpected Drive API request: ' + url);
+    }
+  };
+  const retention = new DriveRetentionService({ driveService, stateStore });
+
+  const recovered = await retention.recoverCompletedUploadReservation({
+    reservationId: 'up_lost_reservation',
+    customerId: 'custA',
+    projectId: 'p2',
+    fileId: 'drive-file-1',
+    actualBytes: '123'
+  });
+  assert.equal(recovered.committed, true);
+  assert.equal(recovered.reconciled, true);
+  assert.equal(recovered.quota.appUsedBytes, 123);
+  assert.equal(recovered.quota.appReservedBytes, 0);
+
+  const retry = await retention.commitReservation('up_lost_reservation', 123);
+  assert.equal(retry.committed, true);
+  assert.equal(retry.alreadyCommitted, true);
+  assert.equal(retention.getQuotaSummary().appUsedBytes, 123, 'recovered file must never be counted twice');
+  assert.equal(state.committedReservations.up_lost_reservation.fileId, 'drive-file-1');
+});
+
+test('Drive quota recovery refuses files with missing or mismatched customer/project ownership tags', async () => {
+  let state = {
+    appUsedBytes: 0,
+    customerUsedBytes: {},
+    reservations: {},
+    committedReservations: {},
+    deletionLedger: {},
+    uploadSessions: {}
+  };
+  const stateStore = {
+    async load() { return state; },
+    async mutate(mutator) {
+      const next = await mutator({ ...state });
+      if (next && typeof next === 'object') state = next;
+      return state;
+    }
+  };
+  const retention = new DriveRetentionService({
+    stateStore,
+    driveService: {
+      async _driveJson(url) {
+        if (url.includes('/files/private-file?')) {
+          return {
+            id: 'private-file',
+            size: '900',
+            trashed: false,
+            appProperties: { customerId: 'custB', projectId: 'other-project', assetRole: 'source' }
+          };
+        }
+        return { files: [] };
+      }
+    }
+  });
+  const result = await retention.recoverCompletedUploadReservation({
+    reservationId: 'lost-private-reservation',
+    customerId: 'custA',
+    projectId: 'p2',
+    fileId: 'private-file',
+    actualBytes: 900
+  });
+  assert.equal(result.committed, false);
+  assert.equal(result.reason, 'drive_file_ownership_not_verified');
+  assert.equal(state.committedReservations.lost_private_reservation, undefined);
+  assert.equal(retention.getQuotaSummary().appUsedBytes, 0);
+});
+
+test('Saving with a stale sequence and a missing project manifest returns a null-safe sync conflict', async () => {
+  const cds = new CentralDriveService({
+    ownerOAuth: { getValidAccessToken: async () => 'owner-token' },
+    fetchImpl: async () => { throw new Error('Drive write must not occur for a stale sequence'); }
+  });
+  cds.ensureProjectFolders = async () => ({ projectFolderId: 'folder-empty' });
+  cds._readManifestInFolder = async () => null;
+
+  const result = await cds.saveOwnedProjectManifest(
+    'custA',
+    'project-without-manifest',
+    { name: 'Recovered project' },
+    { expectedSequence: 3 }
+  );
+  assert.equal(result.conflict, true);
+  assert.equal(result.serverSequence, 0);
+  assert.equal(result.serverManifest, null);
+  assert.equal(result.manifestFileId, null);
+});

@@ -250,6 +250,73 @@ class DriveRetentionService {
       return result;
     });
   }
+
+  /**
+   * Recover quota accounting when a previously completed Drive upload has no
+   * surviving reservation (for example, an older in-flight session). The file
+   * must still exist and carry the exact customer/project tags before the
+   * application-wide Drive inventory is reconciled and an idempotent receipt
+   * is stored.
+   */
+  async recoverCompletedUploadReservation({ reservationId, customerId, projectId, fileId, actualBytes = null }) {
+    if (!reservationId || !customerId || !projectId || !fileId) {
+      return { committed: false, reason: 'missing_identity' };
+    }
+
+    const firstAttempt = await this.commitReservation(reservationId, actualBytes);
+    if (firstAttempt.committed) return firstAttempt;
+
+    if (!this.driveService || typeof this.driveService._driveJson !== 'function') {
+      return { committed: false, reason: 'drive_inventory_unavailable' };
+    }
+
+    const file = await this.driveService._driveJson(
+      `${DRIVE_API}/files/${encodeURIComponent(fileId)}?fields=id,size,appProperties,trashed`
+    );
+    const properties = file?.appProperties || {};
+    if (!file?.id || file.id !== fileId || file.trashed ||
+        properties.customerId !== customerId ||
+        properties.projectId !== projectId ||
+        !properties.assetRole || properties.assetRole === 'manifest') {
+      return { committed: false, reason: 'drive_file_ownership_not_verified' };
+    }
+
+    const verifiedBytes = Number(file.size ?? actualBytes);
+    if (!Number.isFinite(verifiedBytes) || verifiedBytes < 0 ||
+        (actualBytes !== undefined && actualBytes !== null &&
+         Number.isFinite(Number(actualBytes)) && verifiedBytes !== Number(actualBytes))) {
+      return { committed: false, reason: 'drive_file_size_mismatch' };
+    }
+
+    // Rebuild the aggregate from the source of truth, not from a guessed delta.
+    // This also counts the verified file exactly once and includes concurrent
+    // completed uploads that may have occurred while the reservation was lost.
+    await this.reconcileWithDriveInventory();
+
+    let result = { committed: false };
+    await this._mutateAtomic(async () => {
+      if (this.committedReservations[reservationId]) {
+        result = { committed: true, alreadyCommitted: true, quota: this.getQuotaSummary() };
+        return;
+      }
+      // If a retried initiation recreated the reservation while inventory was
+      // being read, remove it because Drive inventory already includes the file.
+      delete this.reservations[reservationId];
+      this.committedReservations[reservationId] = {
+        customerId,
+        bytes: verifiedBytes,
+        fileId,
+        recoveredFromDriveInventory: true,
+        committedAt: new Date().toISOString()
+      };
+      const entries = Object.entries(this.committedReservations)
+        .sort((a, b) => String(b[1]?.committedAt || '').localeCompare(String(a[1]?.committedAt || '')));
+      this.committedReservations = Object.fromEntries(entries.slice(0, 10000));
+      result = { committed: true, reconciled: true, quota: this.getQuotaSummary() };
+    });
+    return result;
+  }
+
   async releaseReservation(reservationId) {
     return this._withLock(async () => {
       let result = { released: false };

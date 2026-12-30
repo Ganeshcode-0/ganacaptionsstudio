@@ -484,8 +484,8 @@ class CentralDriveService {
         return {
           conflict: true,
           serverSequence: currentSeq,
-          serverManifest: existing.manifest,
-          manifestFileId: existing.fileId
+          serverManifest: existing?.manifest || null,
+          manifestFileId: existing?.fileId || null
         };
       }
 
