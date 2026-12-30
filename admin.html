@@ -78,7 +78,7 @@
       <div class="mt-auto pt-3 border-t border-white/10 text-[11px] text-slate-500 space-y-1">
         <div>Coupons: <span class="text-slate-400">Excluded</span></div>
         <div>Problem Reports: <span class="text-amber-300/80">On Hold</span></div>
-        <a href="/studio-v2" class="block text-[#00E5B8] hover:underline pt-1">Open Studio →</a>
+        <a href="/studio-v2" class="block text-[#2563EB] hover:underline pt-1">Open Studio →</a>
       </div>
     </aside>
 
@@ -103,7 +103,7 @@
             <h3 class="text-sm font-bold text-white">Module Scope &amp; Holds</h3>
             <div class="text-xs text-slate-300 space-y-1.5">
               <div class="flex justify-between"><span>Google Drive Primary Storage</span><span class="badge bg-emerald-500/15 text-emerald-300">Active</span></div>
-              <div class="flex justify-between"><span>Active Transcription Provider</span><span id="overviewProviderBadge" class="badge bg-[#00E5B8]/15 text-[#00E5B8]">elevenlabs</span></div>
+              <div class="flex justify-between"><span>Active Transcription Provider</span><span id="overviewProviderBadge" class="badge bg-[#2563EB]/15 text-[#2563EB]">elevenlabs</span></div>
               <div class="flex justify-between"><span>Coupon Management</span><span class="badge bg-slate-500/20 text-slate-300">Excluded</span></div>
               <div class="flex justify-between"><span>User Problem Reports</span><span class="badge bg-amber-500/15 text-amber-300">On Hold</span></div>
             </div>
@@ -152,7 +152,7 @@
       <!-- Transcription Providers -->
       <section id="sec-providers" class="hidden space-y-3">
         <div class="card p-4 text-xs text-slate-300">
-          <strong class="text-white">Runtime routing locked:</strong> ElevenLabs Scribe v1 (<code class="text-[#00E5B8]">scribe_v1</code>) is the only enabled transcription provider across all plans. Automatic fallback is disabled. Other adapters may be present, but they are not selectable or active. API key values are never displayed or returned.
+          <strong class="text-white">Runtime routing locked:</strong> ElevenLabs Scribe v1 (<code class="text-[#2563EB]">scribe_v1</code>) is the only enabled transcription provider across all plans. Automatic fallback is disabled. Other adapters may be present, but they are not selectable or active. API key values are never displayed or returned.
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="providersGrid"></div>
       </section>
@@ -200,7 +200,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-bold text-white">Central Owner Google Drive (5 TB Shared Pool)</h3>
-              <p class="text-xs text-slate-400">Storage account: <code id="driveOwnerAccount" class="text-[#00E5B8]">Checking configured account…</code> • Scope: <code>drive.file</code>. Initiate with Admin login; authorize the separate 5 TB Google account.</p>
+              <p class="text-xs text-slate-400">Storage account: <code id="driveOwnerAccount" class="text-[#2563EB]">Checking configured account…</code> • Scope: <code>drive.file</code>. Initiate with Admin login; authorize the separate 5 TB Google account.</p>
             </div>
             <div class="flex items-center gap-2">
               <button id="btnDriveConnect" type="button" class="btn btn-primary">Connect Drive</button>
@@ -379,7 +379,7 @@
               <div class="card p-4 space-y-2">
                 <div class="flex items-center justify-between">
                   <div class="text-sm font-bold text-white">${esc(p.name)}</div>
-                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#00E5B8]/15 text-[#00E5B8]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Active' : 'Disabled'}</span>
+                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#2563EB]/15 text-[#2563EB]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Active' : 'Disabled'}</span>
                 </div>
                 <div class="text-xs text-slate-400">Env key present: <span class="${p.configured ? 'text-emerald-300' : 'text-amber-300'} font-semibold">${p.configured ? 'Present (untested)' : 'Not set'}</span></div>
                 <div class="text-[11px] text-slate-500">Runtime routing: <code>ElevenLabs Scribe only</code> • Model: <code>${esc(p.defaultModel || 'scribe_v1')}</code> • No automatic fallback</div>
@@ -464,7 +464,7 @@
           } else if (name === 'audit') {
             const { logs } = await adminFetch('/api/admin/audit-logs?limit=100');
             document.getElementById('auditTableBody').innerHTML = logs.length
-              ? logs.map(l => `<tr><td class="py-2 text-slate-400">${esc((l.createdAt || '').replace('T', ' ').slice(0, 19))}</td><td>${esc(l.actorEmail || l.actorUserId || '-')}</td><td class="font-mono text-[#00E5B8]">${esc(l.action)}</td><td>${esc(l.targetType)}:${esc(l.targetId)}</td></tr>`).join('')
+              ? logs.map(l => `<tr><td class="py-2 text-slate-400">${esc((l.createdAt || '').replace('T', ' ').slice(0, 19))}</td><td>${esc(l.actorEmail || l.actorUserId || '-')}</td><td class="font-mono text-[#2563EB]">${esc(l.action)}</td><td>${esc(l.targetType)}:${esc(l.targetId)}</td></tr>`).join('')
               : `<tr><td colspan="4" class="py-4 text-center text-slate-500">No admin mutations recorded yet.</td></tr>`;
           }
           setBanner('Synced');
