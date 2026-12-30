@@ -4782,10 +4782,14 @@
         }
         document.getElementById('btnToggleMute').textContent = state.muted ? '🔇' : '🔊';
       });
-      document.getElementById('btnFullscreen').addEventListener('click', () => {
-        document.body.classList.toggle('stage-fullscreen');
+      function setStudioFullscreen(enabled) {
+        document.body.classList.toggle('stage-fullscreen', Boolean(enabled));
         setTimeout(() => { resizeFixedStage(); renderStageCaptions(false); }, 60);
-      });
+      }
+      function toggleStudioFullscreen() {
+        setStudioFullscreen(!document.body.classList.contains('stage-fullscreen'));
+      }
+      document.getElementById('btnFullscreen').addEventListener('click', toggleStudioFullscreen);
       document.getElementById('btnPlayPause').addEventListener('click', () => state.playing ? stopPlayback() : startPlayback());
 
       function undoCaptionEdit() {
@@ -5825,8 +5829,7 @@
         if (e.key === 'Escape') {
           document.querySelectorAll('[data-menu-dropdown]').forEach(d => d.classList.add('hidden'));
           if (document.body.classList.contains('stage-fullscreen')) {
-            document.body.classList.remove('stage-fullscreen');
-            setTimeout(() => { resizeFixedStage(); renderStageCaptions(false); }, 60);
+            setStudioFullscreen(false);
             return;
           }
           const exportModal = document.getElementById('modalExport');
@@ -5870,6 +5873,11 @@
           return;
         }
         if (editingText) return;
+        if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
+          e.preventDefault();
+          toggleStudioFullscreen();
+          return;
+        }
         if (e.code === 'Space') { e.preventDefault(); state.playing ? stopPlayback() : startPlayback(); }
       });
 
