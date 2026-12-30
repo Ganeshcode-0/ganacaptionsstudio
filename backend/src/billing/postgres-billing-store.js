@@ -131,9 +131,8 @@ class PostgresBillingStore {
       'INSERT INTO webhook_event_inbox (provider, event_id, event_type, payload_sha256, secret_slot, occurred_at, processing_status) ' +
       'VALUES (\'razorpay\', $1, $2, $3, $4, to_timestamp($5), \'received\') ' +
       'ON CONFLICT (provider, event_id) DO UPDATE SET event_type = EXCLUDED.event_type, payload_sha256 = EXCLUDED.payload_sha256, secret_slot = EXCLUDED.secret_slot, occurred_at = EXCLUDED.occurred_at, processing_status = \'received\', received_at = NOW(), processed_at = NULL ' +
-      'WHERE webhook_event_inbox.processing_status = \'failed\'
-          OR (webhook_event_inbox.processing_status = \'received\' AND webhook_event_inbox.received_at < NOW() - INTERVAL \'5 minutes\')
-       RETURNING id',
+      'WHERE webhook_event_inbox.processing_status = \'failed\' ' +
+      'OR (webhook_event_inbox.processing_status = \'received\' AND webhook_event_inbox.received_at < NOW() - INTERVAL \'5 minutes\') RETURNING id',
       [eventId, eventType, payloadSha256, secretSlot, occurredAt]
     );
     return r.rows.length > 0;
