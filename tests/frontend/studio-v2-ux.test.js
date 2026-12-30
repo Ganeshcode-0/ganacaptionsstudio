@@ -39,8 +39,8 @@ test('Studio WebCodecs AudioBuffer decoding is limited to known bounded local Bl
   assert.match(decodeSection, /sourceBlobSize > 0/);
   assert.match(decodeSection, /sourceBlobSize <= MAX_WEBCODECS_AUDIO_DECODE_BYTES/);
   assert.match(decodeSection, /sourceDurEst <= MAX_WEBCODECS_AUDIO_DECODE_SEC/);
-  assert.match(decodeSection, /rawBytes = await proj\\.videoBlob\\.arrayBuffer\\(\\)/);
-  assert.doesNotMatch(decodeSection, /fetch\\(vid\\.src\\)/, 'unknown-size remote media must not be fetched fully into memory before checking the cap');
+  assert.ok(decodeSection.includes('rawBytes = await proj.videoBlob.arrayBuffer()'));
+  assert.ok(!decodeSection.includes('fetch(vid.src)'), 'unknown-size remote media must not be fetched fully into memory before checking the cap');
   assert.match(decodeSection, /using streaming audio fallback/);
 });
 
