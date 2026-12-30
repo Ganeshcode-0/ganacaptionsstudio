@@ -524,7 +524,10 @@ function createBackendApp(deps = {}) {
           audioBytes: audioBuffer.length
         });
         const providerStartedAt = Date.now();
-        const billingJobId = req.requestId || crypto.randomUUID();
+        const requestIdForBilling = String(req.requestId || '');
+        const billingJobId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestIdForBilling)
+          ? requestIdForBilling
+          : crypto.randomUUID();
         const billedMinutes = Math.max(1, Math.ceil((Number(durationSec) || 60) / 60));
         let trialReservation = { reservedMinutes: 0, alreadyConsumed: false };
         if (entitlementService && !ownerAdmin) {
