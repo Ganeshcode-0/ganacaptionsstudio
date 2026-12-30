@@ -863,6 +863,7 @@
               <button type="button" data-amode="loop" class="amode-btn flex-1 py-1.5 rounded-lg transition-colors">Loop</button>
             </div>
 
+            <input id="animationSearch" type="search" autocomplete="off" aria-label="Search animations" placeholder="Search animations…" class="w-full rounded-lg bg-[#0B0E16] border border-white/10 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-[#FF9F1C] outline-none" />
             <div id="animCatBar" class="flex items-center gap-1 overflow-x-auto pb-1 text-[10px] font-semibold"></div>
             <div class="text-[10px] text-slate-500">Choose a preset and adjust its timing. Saved personal presets remain available here.</div>
             <div id="animCardGrid" class="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-0.5"></div>
@@ -2839,9 +2840,10 @@
           btn.className = 'amode-btn flex-1 py-1.5 rounded-lg transition-colors ' + (active ? 'bg-white text-[#07090F]' : 'text-slate-400 hover:text-white');
         });
         const catBar = document.getElementById('animCatBar');
+        const searchQuery = String(document.getElementById('animationSearch')?.value || '').trim().toLowerCase();
         let items = ANIM_OPTIONS[mode] || [];
         if ((mode === 'in' || mode === 'out') && window.GanaAnimationEngine) {
-          catBar.classList.remove('hidden');
+          catBar.classList.toggle('hidden', Boolean(searchQuery));
           catBar.innerHTML = window.GanaAnimationEngine.categories.map(cat => {
             const active = state.activeAnimCat === cat.id;
             return `<button type="button" data-acat="${cat.id}" class="px-2 py-1 rounded-full whitespace-nowrap shrink-0 transition ${active ? 'bg-[#FF9F1C] text-[#07090F]' : 'bg-[#0B0E16] text-slate-400 hover:text-white'}">${escapeHtml(cat.label)}</button>`;
@@ -2849,7 +2851,7 @@
           catBar.querySelectorAll('[data-acat]').forEach(btn => {
             btn.addEventListener('click', () => { state.activeAnimCat = btn.getAttribute('data-acat'); renderAnimationCards(); });
           });
-          const engineAnims = window.GanaAnimationEngine.getByCategory(state.activeAnimCat).map(a => ({
+          const engineAnims = window.GanaAnimationEngine.getByCategory(searchQuery ? 'all' : state.activeAnimCat).map(a => ({
             id: a.id,
             name: a.name,
             badge: '',
@@ -2874,7 +2876,10 @@
           ? (state.customAnimations || []).map(a => ({ id: `custom:${a.id}`, name: a.name, durSec: a.durationMs / 1000, customAnimation: a }))
           : [];
         const allItems = [...items, ...customItems];
-        grid.innerHTML = allItems.map(item => {
+        const visibleItems = searchQuery
+          ? allItems.filter(item => String(item.name || '').toLowerCase().includes(searchQuery))
+          : allItems;
+        grid.innerHTML = visibleItems.length ? visibleItems.map(item => {
           const active = item.id.startsWith('custom:')
             ? c?.customAnimationId === item.id.slice(7)
             : currentVal === item.id;
@@ -2886,10 +2891,10 @@
               <span class="text-[10px] font-medium text-center leading-tight">${escapeHtml(item.name)}</span>
             </button>
           `;
-        }).join('');
+        }).join('') : '<div class="col-span-3 py-5 text-center text-[11px] text-slate-500">No animations match that search.</div>';
         grid.querySelectorAll('[data-pick-anim]').forEach(btn => {
           const id = btn.getAttribute('data-pick-anim');
-          const item = allItems.find(x => x.id === id);
+          const item = visibleItems.find(x => x.id === id);
           const preview = btn.querySelector('.animation-preview-text');
           if (preview && item) {
             const frames = item.customAnimation?.keyframes || item.previewFrames || [
@@ -2912,7 +2917,7 @@
             pushUndo();
             const val = btn.getAttribute('data-pick-anim');
             const dSec = Number(btn.getAttribute('data-dur'));
-            const chosen = allItems.find(x => x.id === val);
+            const chosen = visibleItems.find(x => x.id === val);
             unlockSelectedCaptionStyle(c);
             if (val.startsWith('custom:') && chosen?.customAnimation) {
               c.customAnimationId = val.slice(7);
@@ -5364,6 +5369,7 @@
       bindRange('rngAnimDur', 'animDur', 'lblAnimDur', 's', true);
 
       document.querySelectorAll('.amode-btn').forEach(b => b.addEventListener('click', () => { state.activeAnimMode = b.getAttribute('data-amode'); renderAnimationCards(); }));
+      document.getElementById('animationSearch')?.addEventListener('input', renderAnimationCards);
 
       // Export Modal
       document.getElementById('btnOpenExport').addEventListener('click', () => {
