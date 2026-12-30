@@ -172,8 +172,17 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
   const chromePath = findChromePath();
   const ffmpegPath = findTool('ffmpeg');
   const ffprobePath = findTool('ffprobe');
-  if (!chromePath || !ffmpegPath || !ffprobePath) {
-    t.skip(`Missing required tools: chrome=${!!chromePath}, ffmpeg=${!!ffmpegPath}, ffprobe=${!!ffprobePath}`);
+  const missingTools = [
+    !chromePath && 'Chrome/Chromium',
+    !ffmpegPath && 'FFmpeg',
+    !ffprobePath && 'FFprobe'
+  ].filter(Boolean);
+  if (missingTools.length) {
+    const reason = `Missing required tools: ${missingTools.join(', ')}`;
+    if (process.env.GANA_REQUIRE_BROWSER_E2E === '1') {
+      assert.fail(`Required browser E2E prerequisites missing: ${reason}`);
+    }
+    t.skip(reason);
     return;
   }
 

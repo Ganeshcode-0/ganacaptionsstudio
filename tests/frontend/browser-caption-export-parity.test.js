@@ -119,9 +119,12 @@ async function launchChromeCdp(chromePath) {
   };
 }
 
-test('Real Chrome QA: Studio V2 loads 5 templates, renders across 4 aspect ratios, preserves word timing, and exports playable WebM', async (t) => {
+test('Real Chrome QA: Studio V2 loads the full canonical template catalogue, renders across 4 aspect ratios, preserves word timing, and exports playable WebM', async (t) => {
   const chromePath = findChromePath();
   if (!chromePath) {
+    if (process.env.GANA_REQUIRE_BROWSER_E2E === '1') {
+      assert.fail('Required browser E2E prerequisite missing: Chrome/Chromium');
+    }
     t.skip('No local Chromium/Chrome binary available');
     return;
   }
@@ -173,8 +176,8 @@ test('Real Chrome QA: Studio V2 loads 5 templates, renders across 4 aspect ratio
       expression: `(async () => {
         const ft = window.GanaFiveTemplates;
         const rs = window.GanaRenderSpec;
-        const templates = ft.getAll();
-        if (templates.length !== 16) throw new Error('Expected 16 templates, got ' + templates.length);
+        const templates = ft.getCustomerFacing();
+        if (!templates.length) throw new Error('The customer-facing template catalogue is empty');
 
         const proj = {
           id: 'chrome_qa_1',
@@ -290,8 +293,8 @@ test('Real Chrome QA: Studio V2 loads 5 templates, renders across 4 aspect ratio
 
     const val = qaResult?.result?.value;
     assert.ok(val, `Chrome QA evaluation failed: ${JSON.stringify(qaResult)}`);
-    assert.equal(val.templateCount, 16);
-    assert.equal(val.matrixCount, 64);
+    assert.ok(val.templateCount > 0, 'No customer-facing templates were loaded');
+    assert.equal(val.matrixCount, val.templateCount * 4, 'Every template must render at all four aspect ratios');
     assert.ok(val.webmSize > 500, `Expected real WebM bytes, got ${val.webmSize}`);
     assert.equal(val.decodedWidth, 540);
     assert.equal(val.decodedHeight, 960);

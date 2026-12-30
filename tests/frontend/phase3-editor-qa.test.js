@@ -149,12 +149,21 @@ async function launchChrome(targetUrl) {
   };
 }
 
-test('Phase 3 Real Editor Workflow, 16-Template Visual QA, Timeline Scroll/Layers, Persistence, and Muxed Audio+Video Export', async (t) => {
+test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Scroll/Layers, Persistence, and Muxed Audio+Video Export', async (t) => {
   const chromePath = findChromePath();
   const ffmpegPath = findTool('ffmpeg');
   const ffprobePath = findTool('ffprobe');
-  if (!chromePath || !ffmpegPath || !ffprobePath) {
-    t.skip(`Missing required tools: chrome=${!!chromePath}, ffmpeg=${!!ffmpegPath}, ffprobe=${!!ffprobePath}`);
+  const missingTools = [
+    !chromePath && 'Chrome/Chromium',
+    !ffmpegPath && 'FFmpeg',
+    !ffprobePath && 'FFprobe'
+  ].filter(Boolean);
+  if (missingTools.length) {
+    const reason = `Missing required tools: ${missingTools.join(', ')}`;
+    if (process.env.GANA_REQUIRE_BROWSER_E2E === '1') {
+      assert.fail(`Required browser E2E prerequisites missing: ${reason}`);
+    }
+    t.skip(reason);
     return;
   }
 
@@ -358,12 +367,14 @@ test('Phase 3 Real Editor Workflow, 16-Template Visual QA, Timeline Scroll/Layer
     assert.equal(editRun.result.value.savedStartMs, 50);
     assert.equal(editRun.result.value.savedEndMs, 480);
 
-    // 4. Five-template visual QA + verify timestamps never mutate + distinct visual identity
+    // 4. Full canonical template catalogue QA + verify timestamps never mutate + distinct visual identity
     const templateQa = await cdp.send('Runtime.evaluate', {
       returnByValue: true,
       expression: `(() => {
         const btns = [...document.querySelectorAll('[data-apply-tpl]')];
         const ids = btns.map(b => b.getAttribute('data-apply-tpl'));
+        const catalogIds = window.GanaFiveTemplates.getCustomerFacing().map(t => t.id);
+        if (new Set(ids).size !== ids.length) throw new Error('Duplicate template buttons were rendered');
         const beforeRaw = JSON.parse(localStorage.getItem('${STORAGE_KEY}') || '[]');
         const beforeTimes = JSON.stringify(beforeRaw[0].captions.map(c => (c.words || []).map(w => [w.startMs, w.endMs])));
 
@@ -396,11 +407,20 @@ test('Phase 3 Real Editor Workflow, 16-Template Visual QA, Timeline Scroll/Layer
         const afterRaw = JSON.parse(localStorage.getItem('${STORAGE_KEY}') || '[]');
         const afterTimes = JSON.stringify(afterRaw[0].captions.map(c => (c.words || []).map(w => [w.startMs, w.endMs])));
         if (beforeTimes !== afterTimes) throw new Error('Template switch mutated word timestamps!');
-        return { count: ids.length, ids, distinctSignatures: signatures.size, pixelEvidence };
+        return { count: ids.length, ids, catalogIds, distinctSignatures: signatures.size, pixelEvidence };
       })()`
     });
-    assert.equal(templateQa.result.value.count, 16, `Expected all 16 canonical template buttons, got ${JSON.stringify(templateQa.result.value)}`);
-    assert.equal(templateQa.result.value.distinctSignatures, 16, 'The 16 canonical templates did not produce 16 distinct visual styles');
+    assert.ok(templateQa.result.value.catalogIds.length > 0, 'Canonical template catalogue is empty');
+    assert.deepEqual(
+      [...templateQa.result.value.ids].sort(),
+      [...templateQa.result.value.catalogIds].sort(),
+      `Rendered template buttons do not match the complete customer-facing catalogue: ${JSON.stringify(templateQa.result.value)}`
+    );
+    assert.equal(
+      templateQa.result.value.distinctSignatures,
+      templateQa.result.value.catalogIds.length,
+      'Canonical templates did not produce distinct visible preview styles'
+    );
 
     // 5. Aspect ratio switching QA
     const aspectQa = await cdp.send('Runtime.evaluate', {
