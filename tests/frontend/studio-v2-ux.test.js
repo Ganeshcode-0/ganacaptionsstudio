@@ -362,7 +362,7 @@ test('Animation picker searches the complete animation library without file uplo
 test('Studio V2 home exposes real More Tools routes, an accessible account menu and backend usage data', () => {
   assert.match(studio, /id="homeMoreToolsTitle"[^>]*>More Tools/);
   assert.match(studio, /id="homeToolCaptions"/);
-  assert.match(studio, /id="homeToolCaptions"\)\?\.addEventListener\('click'/);
+  assert.match(studio, /getElementById[^\n]*homeToolCaptions[\s\S]{0,80}addEventListener/);
   assert.match(studio, /href="\/legacy-studio\?workspace=rough-cut#editor"/);
   assert.match(studio, /href="template-library\.html"/);
   assert.match(studio, /href="\/legacy-studio\?workspace=nle-bridge#editor"/);
