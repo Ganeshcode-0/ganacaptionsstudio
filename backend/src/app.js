@@ -818,6 +818,7 @@ function createBackendApp(deps = {}) {
           projectId: body.projectId,
           jobType: 'transcription',
           provider: body.provider,
+          isOwnerAdmin: isVerifiedOwnerAdmin(user),
           payload: body,
           idempotencyKey: key
         }));
