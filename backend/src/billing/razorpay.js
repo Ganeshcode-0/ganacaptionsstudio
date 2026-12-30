@@ -104,6 +104,14 @@ class RazorpayGatewayClient {
     return this.request(`/payments/${encodeURIComponent(paymentId)}`, { method: 'GET' });
   }
 
+  async fetchOrder(orderId) {
+    return this.request(`/orders/${encodeURIComponent(orderId)}`, { method: 'GET' });
+  }
+
+  async fetchOrderPayments(orderId) {
+    return this.request(`/orders/${encodeURIComponent(orderId)}/payments`, { method: 'GET' });
+  }
+
   async fetchSubscription(subscriptionId) {
     return this.request(`/subscriptions/${encodeURIComponent(subscriptionId)}`, { method: 'GET' });
   }
@@ -205,7 +213,10 @@ class BillingService {
         userId: actorUserId,
         razorpaySubscriptionId: dbSub.razorpaySubscriptionId,
         razorpayPaymentId: payload.razorpayPaymentId,
-        status: nextState
+        status: nextState,
+        amountPaise: gatewayPayment.amount,
+        currency: gatewayPayment.currency,
+        method: gatewayPayment.method || null
       });
       if (typeof this.entitlementService?.store?.setUserPlan === 'function') {
         await this.entitlementService.store.setUserPlan(actorUserId, dbSub.planCode, nextState);
@@ -233,7 +244,10 @@ class BillingService {
     const paid = await this.billingRepo.markOrderPaid({
       userId: actorUserId,
       razorpayOrderId: dbOrder.razorpayOrderId,
-      razorpayPaymentId: payload.razorpayPaymentId
+      razorpayPaymentId: payload.razorpayPaymentId,
+      amountPaise: gatewayPayment.amount,
+      currency: gatewayPayment.currency,
+      method: gatewayPayment.method || null
     });
     if (typeof this.entitlementService?.store?.setUserPlan === 'function') {
       await this.entitlementService.store.setUserPlan(actorUserId, dbOrder.planCode, 'active');
