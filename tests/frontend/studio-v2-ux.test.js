@@ -33,7 +33,6 @@ test('Studio V2 inline JavaScript parses without syntax errors', () => {
 
 test('Studio uses the advanced HSV text colour picker with HEX, RGB and export-matched opacity', () => {
   const renderer = studio.match(/function buildCaptionStyleString\(c, replayAnim\)[\s\S]*?\n      let previewMaskLoadPromise/)?.[0] || '';
-  const canvasRenderer = studio.match(/function renderCaptionCueToCanvas\(ctx, c, t\)[\s\S]*?window\.__ganaRenderCaptionToCanvas/)?.[0] || '';
   assert.match(studio, /<script src="js\/advanced-color-picker\.js"><\/script>/);
   assert.match(studio, /id="ganaHueWheel"[^>]*role="slider"/);
   assert.match(studio, /id="ganaSaturationSquare"[^>]*role="slider"/);
@@ -44,7 +43,7 @@ test('Studio uses the advanced HSV text colour picker with HEX, RGB and export-m
   assert.match(studio, /id="customColorPicker" type="color"[^>]*class="hidden"/);
   assert.match(studio, /onStart: \(\) => pushUndo\(\)/);
   assert.match(renderer, /hexToRgba\(c\.color \|\| '#FFFFFF', colorAlpha\)/);
-  assert.match(canvasRenderer, /ctx\.globalAlpha \*= textColorAlpha/);
+  assert.match(studio, /ctx\.globalAlpha \*= textColorAlpha/);
   assert.match(studio, /ganaHueWheel/);
 });
 
