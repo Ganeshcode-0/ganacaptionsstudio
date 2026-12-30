@@ -199,18 +199,25 @@ let gateway = null;
 let billingService = null;
 
 if (config.razorpay.keyId && config.razorpay.keySecret) {
-  logger.info({ msg: 'Razorpay gateway configured', mode: config.razorpay.mode });
-  gateway = new RazorpayGatewayClient({
-    keyId: config.razorpay.keyId,
-    keySecret: config.razorpay.keySecret,
-    mode: config.razorpay.mode
-  });
-  billingService = new BillingService({
-    gateway,
-    store: billingStore,
-    entitlementService,
-    planCatalog
-  });
+  try {
+    gateway = new RazorpayGatewayClient({
+      keyId: config.razorpay.keyId,
+      keySecret: config.razorpay.keySecret,
+      mode: config.razorpay.mode
+    });
+    gateway.assertModeAndKeys();
+    logger.info({ msg: 'Razorpay gateway configured', mode: config.razorpay.mode });
+    billingService = new BillingService({
+      gateway,
+      billingRepo: billingStore,
+      entitlementService,
+      planCatalog
+    });
+  } catch (err) {
+    gateway = null;
+    billingService = null;
+    logger.warn({ msg: 'Razorpay configuration invalid — billing endpoints disabled safely', err: err.message });
+  }
 } else {
   logger.warn({ msg: 'Razorpay not configured — billing endpoints return WAITING_FOR_CREDENTIALS' });
 }

@@ -172,7 +172,7 @@ test('Studio V2 loads WebCodecs adapter and retains MediaRecorder fallback', () 
   assert.match(html, /src="js\/webcodecs-export\.js"/);
   assert.match(html, /new OffscreenCanvas\(w, h\)/);
   assert.match(html, /createMediaRecorderFallback/);
-  assert.match(html, /captureCanvas\.captureStream\(30\)/);
+  assert.match(html, /captureCanvas\.captureStream\((?:30|exportFps)\)/);
   assert.match(html, /await webCodecsSession\.addFrame\(timing\.timestamp, timing\.duration\)/);
 });
 
@@ -186,4 +186,257 @@ test('Studio V2 starts the muxer after optional depth initialization and before 
   assert.ok(startCall > depthSetup);
   assert.ok(playback > startCall);
   assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs/);
+});
+
+test('WebCodecs session refuses silent WebM fallback for MP4 unless allowWebmFallback is explicitly enabled', async () => {
+  class FakeBufferTarget { constructor() { this.buffer = null; } }
+  class FakeOutput {
+    constructor({ format, target }) { this.format = format; this.target = target; this.state = 'created'; }
+    addVideoTrack() {}
+    async start() { this.state = 'started'; }
+    async finalize() { this.state = 'finalized'; this.target.buffer = new Uint8Array([10, 20, 30, 40]); }
+    async cancel() { this.state = 'canceled'; }
+  }
+  class FakeCanvasSource { async add() {} close() {} }
+  class FakeQuality {}
+  class FakeMp4OutputFormat {
+    constructor() { this.mimeType = 'video/mp4'; this.fileExtension = '.mp4'; }
+    getSupportedVideoCodecs() { return ['avc']; }
+    getSupportedAudioCodecs() { return ['aac']; }
+  }
+  class FakeWebMOutputFormat {
+    constructor() { this.mimeType = 'video/webm'; this.fileExtension = '.webm'; }
+    getSupportedVideoCodecs() { return ['vp9', 'vp8']; }
+    getSupportedAudioCodecs() { return ['opus']; }
+  }
+  const library = {
+    Output: FakeOutput, BufferTarget: FakeBufferTarget, CanvasSource: FakeCanvasSource,
+    Quality: FakeQuality, Mp4OutputFormat: FakeMp4OutputFormat, WebMOutputFormat: FakeWebMOutputFormat,
+    async getFirstEncodableVideoCodec(codecs) { return codecs.includes('vp9') ? 'vp9' : null; },
+    async getFirstEncodableAudioCodec(codecs) { return codecs[0] || null; }
+  };
+  const runtime = { VideoEncoder: function VideoEncoder() {}, OffscreenCanvas: function OffscreenCanvas() {} };
+
+  const mp4Only = await webCodecs.createSession({ canvas: {}, width: 1280, height: 720, fps: 24, preferredFormat: 'mp4' }, {
+    runtime,
+    importer: async () => library
+  });
+  assert.equal(mp4Only.supported, false);
+  assert.equal(mp4Only.reason, 'MP4 (H.264/AAC) WebCodecs encoding is not supported in this browser.');
+
+  const session = await webCodecs.createSession({ canvas: {}, width: 1280, height: 720, fps: 24, allowWebmFallback: true }, {
+    runtime,
+    importer: async () => library
+  });
+  assert.equal(session.supported, true);
+  assert.equal(session.format, 'webm');
+  assert.equal(session.container, 'webm');
+  assert.equal(session.mimeType, 'video/webm');
+  assert.equal(session.fileExtension, 'webm');
+  await session.start();
+  await session.addFrame(0, 1 / 24);
+  const blob = await session.finalize();
+  assert.equal(blob.type, 'video/webm');
+  assert.equal(blob.size, 4);
+});
+
+test('resolveExportResolution preserves aspect ratio, enforces even dimensions, never upscales, and warns on mixed clips', () => {
+  // 360p source requesting 4K must cap to source and never upscale
+  const capped360 = webCodecs.resolveExportResolution({
+    sourceWidth: 640,
+    sourceHeight: 360,
+    aspectRatio: 'original',
+    requestedTier: '4k'
+  });
+  assert.equal(capped360.width, 640);
+  assert.equal(capped360.height, 360);
+  assert.equal(capped360.wasCappedToSource, true);
+  assert.ok(capped360.warnings.some(w => /exceeds source/i.test(w)));
+
+  // 720p vertical source with odd width still produces even dimensions
+  const oddSource = webCodecs.resolveExportResolution({
+    sourceWidth: 721,
+    sourceHeight: 1281,
+    aspectRatio: 'original',
+    requestedTier: '1080p'
+  });
+  assert.equal(oddSource.width % 2, 0);
+  assert.equal(oddSource.height % 2, 0);
+  assert.equal(oddSource.wasCappedToSource, true);
+  assert.ok(oddSource.width <= 722 && oddSource.height <= 1282);
+
+  // Resolution options disable tiers above 720p for 720p input
+  const options720 = webCodecs.getResolutionOptions({ sourceWidth: 1280, sourceHeight: 720 });
+  assert.equal(options720.find(o => o.id === '720p').disabled, false);
+  assert.equal(options720.find(o => o.id === '1080p').disabled, true);
+  assert.equal(options720.find(o => o.id === '4k').disabled, true);
+
+  // Mixed-resolution clips trigger a clear warning
+  const mixed = webCodecs.resolveExportResolution({
+    sourceWidth: 1920,
+    sourceHeight: 1080,
+    aspectRatio: '16:9',
+    requestedTier: '1080p',
+    clips: [
+      { width: 1920, height: 1080 },
+      { width: 1280, height: 720 }
+    ]
+  });
+  assert.equal(mixed.hasMixedResolutions, true);
+  assert.match(mixed.mixedResolutionWarning, /1920×1080.*1280×720/);
+});
+
+test('resolveExportFps defaults to source rate and supports 24/25/30/50/60 fps', () => {
+  assert.deepEqual(webCodecs.SUPPORTED_EXPORT_FPS, [24, 25, 30, 50, 60]);
+  assert.equal(webCodecs.resolveExportFps({ sourceFps: 23.976 }).fps, 24);
+  assert.equal(webCodecs.resolveExportFps({ sourceFps: 25 }).fps, 25);
+  assert.equal(webCodecs.resolveExportFps({ sourceFps: 29.97 }).fps, 30);
+  assert.equal(webCodecs.resolveExportFps({ sourceFps: 50 }).fps, 50);
+  assert.equal(webCodecs.resolveExportFps({ sourceFps: 59.94 }).fps, 60);
+  assert.equal(webCodecs.resolveExportFps({ sourceFps: 24, requestedFps: 50 }).fps, 50);
+
+  const fpsOptions = webCodecs.getFpsOptions(25);
+  assert.deepEqual(fpsOptions.map(o => o.value), [24, 25, 30, 50, 60]);
+  assert.equal(fpsOptions.find(o => o.value === 25).isSourceDefault, true);
+});
+
+test('quality profiles and VBR file-size estimator include audio and container overhead', () => {
+  const profiles = webCodecs.getQualityProfiles();
+  assert.deepEqual(profiles.map(p => p.id), ['recommended', 'higher', 'maximum']);
+
+  const rec = webCodecs.estimateExportFileSize({
+    width: 1920, height: 1080, fps: 30, durationSec: 60, qualityProfile: 'recommended', container: 'mp4'
+  });
+  const high = webCodecs.estimateExportFileSize({
+    width: 1920, height: 1080, fps: 30, durationSec: 60, qualityProfile: 'higher', container: 'mp4'
+  });
+  const max = webCodecs.estimateExportFileSize({
+    width: 1920, height: 1080, fps: 30, durationSec: 60, qualityProfile: 'maximum', container: 'mp4'
+  });
+  assert.ok(rec.audioBitrate > 0);
+  assert.equal(rec.containerOverheadRatio, 1.015);
+  assert.ok(rec.estimatedBytes < high.estimatedBytes);
+  assert.ok(high.estimatedBytes < max.estimatedBytes);
+  assert.match(rec.formattedSize, /MB$/);
+});
+
+test('customer-facing export panel contract uses MP4 normally, never exposes WebM as a normal option, and excludes internal/NLE clutter', () => {
+  const mp4Format = webCodecs.resolveExportFormatContract({ webCodecsSupported: true });
+  assert.equal(mp4Format.format, 'mp4');
+  assert.equal(mp4Format.extension, 'mp4');
+  assert.equal(mp4Format.mimeType, 'video/mp4');
+  assert.equal(mp4Format.mp4Supported, true);
+  assert.equal(mp4Format.canExportVideo, true);
+  assert.equal(mp4Format.unsupportedReason, null);
+  assert.equal(mp4Format.buttonLabel, 'Export Video (.MP4)');
+
+  const unsupportedMp4 = webCodecs.resolveExportFormatContract({
+    webCodecsSupported: false,
+    recorder: { isTypeSupported: (mime) => mime.startsWith('video/webm') }
+  });
+  assert.equal(unsupportedMp4.format, 'mp4');
+  assert.equal(unsupportedMp4.extension, 'mp4');
+  assert.equal(unsupportedMp4.mimeType, 'video/mp4');
+  assert.equal(unsupportedMp4.mp4Supported, false);
+  assert.equal(unsupportedMp4.canExportVideo, false);
+  assert.equal(unsupportedMp4.buttonLabel, 'Export Video (.MP4)');
+  assert.match(unsupportedMp4.unsupportedReason, /MP4 video export is not supported/i);
+  assert.doesNotMatch(unsupportedMp4.unsupportedReason, /webm/i);
+
+  const panel = webCodecs.getExportPanelContract({
+    webCodecsSupported: true,
+    sourceWidth: 1280,
+    sourceHeight: 720,
+    sourceFps: 24,
+    durationSec: 45,
+    qualityProfile: 'recommended'
+  });
+  assert.equal(panel.primaryFormat.id, 'mp4');
+  assert.equal(panel.resolution.width, 1280);
+  assert.equal(panel.resolution.height, 720);
+  assert.equal(panel.fps.fps, 24);
+  for (const forbidden of ['srt', 'ass', 'premiere_xml', 'ae_jsx', 'web_render', 'webm', 'mediabunny', 'webcodecs', 'mediarecorder']) {
+    assert.ok(panel.excludedFromStandardPanel.includes(forbidden));
+  }
+  const serializedLabels = JSON.stringify({
+    primaryFormat: panel.primaryFormat,
+    activeFormat: panel.activeFormat,
+    resolutionOptions: panel.resolutionOptions,
+    fpsOptions: panel.fpsOptions,
+    qualityProfiles: panel.qualityProfiles,
+    summary: panel.sizeEstimate.summary
+  });
+  assert.doesNotMatch(serializedLabels, /\b(SRT|ASS|Premiere|Web Render|WebM|Mediabunny|WebCodecs|MediaRecorder)\b/i);
+});
+
+test('js/export.js re-exports the Studio V2 export contract helpers', () => {
+  const exportModule = require('../../js/export');
+  assert.equal(typeof exportModule.resolveExportResolution, 'function');
+  assert.equal(typeof exportModule.resolveExportFps, 'function');
+  assert.equal(typeof exportModule.estimateExportFileSize, 'function');
+  assert.equal(typeof exportModule.getExportPanelContract, 'function');
+});
+
+test('WebCodecs session uses AudioBufferSource when audioBuffer is provided and Studio V2 uses deterministic FPS stepping', async () => {
+  const events = [];
+  const library = {
+    Output: class {
+      constructor({ format, target }) { this.format = format; this.target = target; }
+      addVideoTrack() { events.push('video-track'); }
+      addAudioTrack() { events.push('audio-track'); }
+      async start() { events.push('start'); }
+      async finalize() { events.push('finalize'); this.target.buffer = new Uint8Array([1, 2, 3]); }
+      async cancel() {}
+    },
+    BufferTarget: class { constructor() { this.buffer = null; } },
+    CanvasSource: class {
+      async add() {}
+      close() { events.push('video-close'); }
+    },
+    AudioBufferSource: class {
+      async add(buf) { events.push('audio-buffer-add:' + buf.duration); }
+      close() { events.push('audio-close'); }
+    },
+    Quality: class {},
+    Mp4OutputFormat: class {
+      constructor() { this.mimeType = 'video/mp4'; this.fileExtension = '.mp4'; }
+      getSupportedVideoCodecs() { return ['avc']; }
+      getSupportedAudioCodecs() { return ['aac']; }
+    },
+    WebMOutputFormat: class {
+      getSupportedVideoCodecs() { return ['vp9']; }
+      getSupportedAudioCodecs() { return ['opus']; }
+    },
+    getFirstEncodableVideoCodec: async () => 'avc',
+    getFirstEncodableAudioCodec: async () => 'aac'
+  };
+  const session = await webCodecs.createSession({
+    canvas: {},
+    width: 1280,
+    height: 720,
+    fps: 30,
+    audioBuffer: { duration: 3 }
+  }, {
+    runtime: { VideoEncoder: function VideoEncoder() {}, OffscreenCanvas: function OffscreenCanvas() {} },
+    importer: async () => library
+  });
+  assert.equal(session.supported, true);
+  assert.equal(session.audioMode, 'buffer');
+  await session.start();
+  await session.addFrame(0, 1 / 30);
+  const blob = await session.finalize();
+  assert.equal(blob.size, 3);
+  assert.deepEqual(events, ['video-track', 'audio-track', 'start', 'audio-buffer-add:3', 'video-close', 'audio-close', 'finalize']);
+
+  const root = path.resolve(__dirname, '../..');
+  const html = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
+  assert.match(html, /normalizeFrameTimestamp\(\s*t,\s*lastWebCodecsTimestamp,\s*exportFps/);
+  assert.match(html, /seekToFrameTime\(frameTime\)/);
+  assert.match(html, /Video seek timed out at/);
+  assert.match(html, /MAX_WEBCODECS_AUDIO_DECODE_BYTES/);
+  assert.match(html, /MAX_WEBCODECS_AUDIO_DECODE_SEC/);
+
+  const templates = require('../../js/five-templates');
+  assert.equal(templates.getCustomerFacing().length, 16);
+  assert.equal(templates.getAll().length, 16);
 });

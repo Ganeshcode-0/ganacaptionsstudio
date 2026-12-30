@@ -1,3 +1,5 @@
+> **Current owner decision override (2026-12-30):** Customer/admin login `ganacaptionsstudio@gmail.com` is separate from the central Google Drive storage owner. `GOOGLE_DRIVE_OWNER_EMAIL` must identify the separate Drive owner account; do not infer or hard-code it as the admin email. Customer transcription is ElevenLabs Scribe (`scribe_v1`) only on every plan, with no silent provider fallback. The full 16-template catalogue remains available (no five-template limit). Supabase stores auth/PostgreSQL metadata, not primary media bytes. These current decisions take precedence wherever the older text below differs.
+
 # Antigravity Implementation Task — Gana Captions Studio Owner Google Drive Storage
 
 ## Mission
@@ -13,16 +15,16 @@ Do not modify the production branch, main, or master. Do not change Render's pro
 
 ## Non-negotiable product decisions
 
-1. The storage account is the Gana Captions Studio owner's Google account: ganacaptionsstudio@gmail.com. The owner has stated this account has 5 TB available. Treat this as a shared application-wide quota, not 5 TB per customer. Add quota monitoring and low-space warnings; do not describe it as unlimited.
+1. The storage account is a separate owner-operated Google account configured by GOOGLE_DRIVE_OWNER_EMAIL. Verify its current quota through the Drive API; never assume it is the app admin login or describe it as unlimited. Treat this as a shared application-wide quota, not 5 TB per customer. Add quota monitoring and low-space warnings; do not describe it as unlimited.
 2. Customers must NOT connect their own Google Drive accounts. One owner-authorized Drive connection stores all customers' data.
 3. Do NOT use Supabase Storage for videos, audio, exports, thumbnails, or other project assets.
 4. Do NOT use Supabase PostgreSQL as the canonical store for project manifests, captions, timings, fonts, timeline state, or media references. Store the complete project manifest and media in the owner's Google Drive. Existing Supabase Auth may remain only as the customer identity/sign-in provider if required by the current app; it is not the project storage layer.
 5. Do NOT use Cloudflare R2 as the default or fallback media archive. R2 is not part of this requested architecture. Do not silently fall back to Supabase or R2 if Drive is unavailable.
 6. Keep customer identity separate from owner Drive authorization. Customer Google sign-in identifies the customer. It must not grant each customer access to their personal Drive and must not carry the owner's Drive token.
-7. The owner Drive OAuth flow is server-side and owner-only. Only the verified owner email ganacaptionsstudio@gmail.com may connect, reconnect, inspect, or disconnect the central Drive account.
+7. The owner Drive OAuth flow is server-side and owner-only. The Drive OAuth identity must match the separately configured, verified GOOGLE_DRIVE_OWNER_EMAIL. App admin access remains a separate authorization check for ganacaptionsstudio@gmail.com.
 8. Never expose the owner's access token, refresh token, OAuth client secret, or encryption key to browser JavaScript, localStorage, URL parameters, API responses, logs, or Git.
 9. Do not display Google Drive as connected until an actual owner OAuth exchange succeeds and the refresh token is saved in durable protected storage.
-10. Do not break existing caption editing, rough cut, export, transcription routing, or other unrelated functionality. Keep Groq as the active transcription default. Do not activate paid AI providers.
+10. Do not break existing caption editing, rough cut, export, transcription routing, or other unrelated functionality. Use ElevenLabs Scribe (scribe_v1) as the only active customer transcription engine on every plan. Do not expose alternate customer providers or silently fall back.
 
 ## Repository facts to inspect before changing code
 
@@ -56,7 +58,7 @@ Use these environment variables:
 - GOOGLE_DRIVE_CLIENT_ID
 - GOOGLE_DRIVE_CLIENT_SECRET
 - GOOGLE_DRIVE_REDIRECT_URI=https://ganacaptionsstudio.onrender.com/auth/google/callback
-- GOOGLE_DRIVE_OWNER_EMAIL=ganacaptionsstudio@gmail.com
+- GOOGLE_DRIVE_OWNER_EMAIL=<separate central Drive owner email>
 - GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY
 - GOOGLE_DRIVE_TOKEN_STORE_PATH (only when backed by durable persistent storage)
 - optional GOOGLE_DRIVE_WEBHOOK_TOKEN / equivalent secure webhook secret
@@ -71,7 +73,7 @@ Implement these routes, or document a better consistent route design while keepi
 - POST /api/admin/google-drive/reconnect — owner-authenticated; forces consent and safely replaces/retains tokens.
 - POST /api/admin/google-drive/disconnect — owner-authenticated; revoke when appropriate and remove the stored token securely.
 
-Request offline access and consent so a refresh token is issued. Preserve an existing refresh token if Google omits a new one during reauthorization. Verify Google identity server-side and require exact email ganacaptionsstudio@gmail.com plus email_verified=true before accepting the owner connection. Validate issuer and OAuth client audience. Bind state to the initiating owner session and prevent replay/CSRF.
+Request offline access and consent so a refresh token is issued. Preserve an existing refresh token if Google omits a new one during reauthorization. Verify Google identity server-side and require exact email matching GOOGLE_DRIVE_OWNER_EMAIL plus email_verified=true before accepting the owner connection. Validate issuer and OAuth client audience. Bind state to the initiating owner session and prevent replay/CSRF.
 
 Request the minimal scopes needed for this design:
 - openid
@@ -216,7 +218,7 @@ Add an owner-only Google Drive section to admin.html:
 - pending/conflicted sync counts
 - safe diagnostic messages, never tokens
 
-Only the verified owner may access these controls. Existing owner identity is ganacaptionsstudio@gmail.com. Verify email_verified server-side on every admin API request; do not trust a frontend email check.
+Only the verified owner may access these controls. The app admin identity is ganacaptionsstudio@gmail.com; Drive OAuth must match the separately configured GOOGLE_DRIVE_OWNER_EMAIL. Verify email_verified server-side on every admin API request; do not trust a frontend email check.
 
 ## H. Frontend behavior
 
@@ -284,7 +286,7 @@ At the end, report:
    - Authorized JavaScript origin: https://ganacaptionsstudio.pages.dev
    - Authorized redirect URI: https://ganacaptionsstudio.onrender.com/auth/google/callback
    - Drive scope: https://www.googleapis.com/auth/drive.file
-   - owner authorization only for ganacaptionsstudio@gmail.com
+   - app owner-admin authorization, plus a Google identity check against GOOGLE_DRIVE_OWNER_EMAIL
 6. whether durable token storage is possible on the current Render Free plan; if not, state the exact blocker and safe options without creating paid resources
 7. whether a guaranteed scheduler is configured for retention cleanup; if not, state the required owner action
 8. remaining limitations and any unimplemented behavior

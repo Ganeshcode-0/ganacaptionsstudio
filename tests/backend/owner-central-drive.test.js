@@ -12,9 +12,69 @@ const { CentralDriveService } = require('../../backend/src/drive/central-drive-s
 const { DriveStateStore } = require('../../backend/src/drive/drive-state-store');
 const { DriveChangesSync } = require('../../backend/src/drive/drive-changes-sync');
 const { DriveRetentionService } = require('../../backend/src/drive/retention-cleanup');
+const { createPlanCatalog } = require('../../backend/src/billing/plans');
 const { requireVerifiedOwnerOnly } = require('../../backend/src/middleware/authorization');
 const { createBackendApp } = require('../../backend/src/app');
 const { CentralDriveSyncClient, LocalProjectIdb } = require('../../js/idb-project-store');
+
+
+test('Drive retention uses 7 days for Free and 98 days for every approved paid plan code and alias', () => {
+  const retention = new DriveRetentionService({ driveService: {} });
+  const uploadedAt = new Date('2026-01-10T10:00:00.000Z');
+  const freeExpiry = new Date(retention.computeExpiresAt({ planCode: 'free', uploadedAt }));
+  const expectedFree = new Date(uploadedAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+  assert.equal(freeExpiry.toISOString(), expectedFree.toISOString());
+
+  const paidCodes = ['creator', 'starter', 'creator_249', 'pro', 'pro_creator', 'agency', 'pro_plus', 'agency_plus', 'studio', 'team'];
+  const expectedPaid = new Date(uploadedAt.getTime() + 98 * 24 * 60 * 60 * 1000);
+  for (const planCode of paidCodes) {
+    const expiry = retention.computeExpiresAt({ planCode, uploadedAt });
+    assert.equal(expiry, expectedPaid.toISOString(), planCode + ' must receive the paid 98-day retention policy');
+  }
+});
+
+test('Drive upload reservations enforce each plan storage and per-file limits using the server plan catalogue', async () => {
+  const GB = 1024 * 1024 * 1024;
+  const retention = new DriveRetentionService({
+    driveService: {},
+    planCatalog: createPlanCatalog(),
+    appStorageCapBytes: 32 * GB
+  });
+
+  await retention.reserveUploadStorage({
+    reservationId: 'creator-nine-gb',
+    customerId: 'creator-1',
+    planCode: 'starter',
+    bytes: 9 * GB
+  });
+  await assert.rejects(
+    () => retention.reserveUploadStorage({
+      reservationId: 'creator-over-quota',
+      customerId: 'creator-1',
+      planCode: 'starter',
+      bytes: 2 * GB
+    }),
+    /plan storage quota/i
+  );
+
+  await assert.rejects(
+    () => retention.reserveUploadStorage({
+      reservationId: 'agency-over-file',
+      customerId: 'agency-1',
+      planCode: 'agency',
+      bytes: 2 * GB + 1
+    }),
+    /per-file limit/i
+  );
+
+  const team = await retention.reserveUploadStorage({
+    reservationId: 'team-eleven-gb',
+    customerId: 'team-1',
+    planCode: 'team',
+    bytes: 11 * GB
+  });
+  assert.equal(team.reserved, true, 'Team per-customer storage remains unbounded until owner approval');
+});
 
 test('OwnerTokenVault encrypts with AES-256-GCM, persists across reloads, and reports durability honestly', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gana-vault-'));
@@ -704,7 +764,8 @@ test('Second audit fixes: mig 005 signature, SHA-256 vs MD5, IDB v1->v2 migratio
   assert.equal(coldExp.startsWith('2026-01-31'), true);
   const freshDefault = new DriveRetentionService({ driveService: {} })
     .computeExpiresAt({ planCode: 'pro', uploadedAt: new Date('2026-01-10T10:00:00.000Z') });
-  assert.equal(freshDefault.startsWith('2026-01-31'), true, 'new installations must default Pro retention to calendar month-end');
+  assert.equal(freshDefault, new Date(new Date('2026-01-10T10:00:00.000Z').getTime() + 98 * 24 * 60 * 60 * 1000).toISOString(),
+    'new installations must default paid retention to 98 days');
 
   // 4. Quota recovery & idempotent deletion ledger + Drive inventory reconciliation
   await retCold.reserveUploadStorage({ reservationId: 'r-free', customerId: 'u-free', planCode: 'free', bytes: 150 * 1024 * 1024 });

@@ -149,7 +149,7 @@ async function launchChrome(targetUrl) {
   };
 }
 
-test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers, Persistence, and Muxed Audio+Video Export', async (t) => {
+test('Phase 3 Real Editor Workflow, 16-Template Visual QA, Timeline Scroll/Layers, Persistence, and Muxed Audio+Video Export', async (t) => {
   const chromePath = findChromePath();
   const ffmpegPath = findTool('ffmpeg');
   const ffprobePath = findTool('ffprobe');
@@ -399,8 +399,8 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
         return { count: ids.length, ids, distinctSignatures: signatures.size, pixelEvidence };
       })()`
     });
-    assert.equal(templateQa.result.value.count, 16, `Expected 16 template buttons, got ${JSON.stringify(templateQa.result.value)}`);
-    assert.ok(templateQa.result.value.distinctSignatures >= 5, 'Templates did not produce distinct visual styles');
+    assert.equal(templateQa.result.value.count, 16, `Expected all 16 canonical template buttons, got ${JSON.stringify(templateQa.result.value)}`);
+    assert.equal(templateQa.result.value.distinctSignatures, 16, 'The 16 canonical templates did not produce 16 distinct visual styles');
 
     // 5. Aspect ratio switching QA
     const aspectQa = await cdp.send('Runtime.evaluate', {

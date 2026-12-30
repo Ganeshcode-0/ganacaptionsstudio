@@ -348,13 +348,13 @@ test('CartesiaProvider sends ink-whisper multipart STT with word timestamps, nor
     assert.equal(res.segments[0].words[0].word, 'नमस्ते');
     assert.equal(res.segments[0].words[0].timing_source, 'asr_word');
 
-    // Language auto-routing prefers Indic engines when configured
+    // Adapter tests above remain provider-specific; customer routing is fixed to ElevenLabs.
     const indicReg = createProviderRegistry({
-      providers: { cartesiaApiKey: 'ck', deepgramApiKey: 'dk' },
+      providers: { elevenlabsApiKey: 'el', cartesiaApiKey: 'ck', deepgramApiKey: 'dk' },
       maxRetries: 0
     });
-    assert.equal(indicReg.selectBestForLanguage('telugu').name, 'cartesia');
-    assert.equal(indicReg.selectBestForLanguage('english').name, 'deepgram');
+    assert.equal(indicReg.selectBestForLanguage('telugu').name, 'elevenlabs');
+    assert.equal(indicReg.selectBestForLanguage('english').name, 'elevenlabs');
 
     const badReg = createProviderRegistry({
       providers: { cartesiaApiKey: 'bad_cartesia_key' },
@@ -410,9 +410,9 @@ test('IndicWhisperXProvider connects cleanly to sidecar, aligns word timestamps 
       maxRetries: 0
     });
 
-    assert.equal(reg.selectBestForLanguage('telugu').name, 'indic_whisperx');
-    assert.equal(reg.selectBestForLanguage('bengali').name, 'indic_whisperx');
-    assert.equal(reg.selectBestForLanguage('english').name, 'deepgram');
+    assert.equal(reg.selectBestForLanguage('telugu').name, 'elevenlabs');
+    assert.equal(reg.selectBestForLanguage('bengali').name, 'elevenlabs');
+    assert.equal(reg.selectBestForLanguage('english').name, 'elevenlabs');
 
     const health = await reg.get('indic_whisperx').testConnection();
     assert.equal(health.success, true);
@@ -429,110 +429,44 @@ test('IndicWhisperXProvider connects cleanly to sidecar, aligns word timestamps 
   }
 });
 
-test('Plan-based routing: Free uses Groq primary -> Deepgram fallback, blocks Sarvam; Pro uses Sarvam Saaras v4 + Batch >30s', async () => {
-  const { ForbiddenError } = require('../../backend/src/errors/app-errors');
-  let groqCalls = 0;
-  let groqFail = false;
-  let sarvamBatchStarted = false;
-  let seenSarvamMode = '';
-
-  const { server, baseUrl } = await startMockServer((req, res) => {
-    if (req.url.includes('/openai/v1/audio/transcriptions')) {
-      groqCalls++;
-      if (groqFail) {
-        res.writeHead(429, { 'Content-Type': 'application/json' });
-        return res.end(JSON.stringify({ error: { message: 'rate limited' } }));
-      }
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({
-        text: 'Chunk one two',
-        duration: 2.0,
-        words: [
-          { word: 'Chunk', start: 0.1, end: 0.5 },
-          { word: 'one', start: 0.6, end: 1.0 },
-          { word: 'two', start: 1.1, end: 1.5 }
-        ],
-        segments: [{ start: 0.1, end: 1.5, text: 'Chunk one two' }]
-      }));
+test('All Gana plans select ElevenLabs only and provider failures never trigger a secondary ASR engine', async () => {
+  const { ForbiddenError, ProviderError } = require('../../backend/src/errors/app-errors');
+  let outboundCalls = 0;
+  const registry = createProviderRegistry({
+    providers: {
+      elevenlabsApiKey: 'elevenlabs-test',
+      groqApiKey: 'groq-test',
+      deepgramApiKey: 'deepgram-test',
+      sarvamApiKey: 'sarvam-test',
+      chariotApiKey: 'chariot-test',
+      cartesiaApiKey: 'cartesia-test'
+    },
+    maxRetries: 0,
+    fetchImpl: async () => {
+      outboundCalls += 1;
+      return {
+        ok: false,
+        status: 503,
+        text: async () => JSON.stringify({ detail: 'ElevenLabs temporarily unavailable' })
+      };
     }
-    if (req.url.includes('/v1/listen')) {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({
-        results: {
-          channels: [{ detected_language: 'te', alternatives: [{ transcript: 'Deepgram backup', words: [{ word: 'Deepgram', start: 0.1, end: 0.5 }, { word: 'backup', start: 0.6, end: 1.0 }] }] }]
-        }
-      }));
-    }
-    if (req.url === '/speech-to-text/job/v1') {
-      sarvamBatchStarted = true;
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ job_id: 'sarvam_job_1' }));
-    }
-    if (req.url === '/speech-to-text/job/v1/upload-files') {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ upload_urls: {} }));
-    }
-    if (req.url.endsWith('/start')) {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ ok: true }));
-    }
-    if (req.url.endsWith('/status')) {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({
-        job_state: 'Completed',
-        result: { transcript: 'Batch telugu ok', language_code: 'te-IN', words: [{ text: 'Batch', start: 0.2, end: 0.6 }] }
-      }));
-    }
-    if (req.url === '/speech-to-text') {
-      seenSarvamMode = 'sync';
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({
-        transcript: 'mana video',
-        language_code: 'te-IN',
-        words: [{ text: 'mana', start: 0.1, end: 0.4 }, { text: 'video', start: 0.5, end: 0.9 }]
-      }));
-    }
-    res.writeHead(404);
-    res.end('{}');
   });
 
-  try {
-    const reg = createProviderRegistry({
-      providers: { groqApiKey: 'gk', deepgramApiKey: 'dk', sarvamApiKey: 'sk' },
-      baseUrls: { groq: baseUrl, deepgram: baseUrl, sarvam: baseUrl },
-      maxRetries: 0
-    });
-
-    // 1. Free user cannot request Sarvam
-    assert.throws(() => reg.selectForPlan({ planCode: 'free', requestedProvider: 'sarvam' }), ForbiddenError);
-
-    // 2. Free user auto uses Groq primary
-    const freeAuto = await reg.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), { planCode: 'free', requestedProvider: 'auto', language: 'te' });
-    assert.equal(freeAuto.provider, 'groq');
-    assert.equal(freeAuto.model, 'whisper-large-v3');
-
-    // 3. Groq rate-limit (429) triggers Deepgram fallback for Free user
-    groqFail = true;
-    const fallbackRes = await reg.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), { planCode: 'free', requestedProvider: 'auto', language: 'te' });
-    assert.equal(fallbackRes.provider, 'deepgram');
-    assert.equal(fallbackRes.model, 'nova-3');
-
-    // 4. Groq chunking (> maxChunkBytes) splits, offsets timestamps, and deduplicates overlap
-    groqFail = false;
-    groqCalls = 0;
-    const bigWav = Buffer.concat([Buffer.from('RIFF0000WAVEfmt '), Buffer.alloc(160000, 1)]);
-    const chunkedRes = await reg.get('groq').transcribe(bigWav, { language: 'en', maxChunkBytes: 70000, overlapSec: 0.5 });
-    assert.ok(groqCalls >= 2, `Expected multiple Groq chunk calls, got ${groqCalls}`);
-    assert.ok(chunkedRes.chunkCount >= 2);
-
-    // 5. Paid automatic routing must not silently select the hidden Sarvam provider.
-    // This fixture has no Chariot key, so the configured Groq adapter is selected.
-    const proAuto = await reg.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), { planCode: 'pro', requestedProvider: 'auto', language: 'te' });
-    assert.equal(proAuto.provider, 'groq');
-    assert.equal(proAuto.model, 'whisper-large-v3');
-    assert.throws(() => reg.selectForPlan({ planCode: 'pro', requestedProvider: 'sarvam' }), ForbiddenError);
-    assert.equal(seenSarvamMode, '');
-  } finally {
-    server.close();
+  for (const planCode of ['free', 'creator', 'pro_creator', 'agency', 'agency_plus', 'team', 'owner_admin']) {
+    assert.equal(registry.selectForPlan({ planCode, requestedProvider: 'auto' }).primary.name, 'elevenlabs');
+    assert.deepEqual(registry.listTranscriptionOptions({ planCode }).map(item => item.id), ['elevenlabs']);
   }
+  for (const requestedProvider of ['groq', 'deepgram', 'sarvam', 'chariot', 'cartesia']) {
+    assert.throws(() => registry.selectForPlan({ planCode: 'owner_admin', requestedProvider }), ForbiddenError);
+  }
+  assert.equal(registry.selectBestForLanguage('te').name, 'elevenlabs');
+  await assert.rejects(
+    registry.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), {
+      planCode: 'free',
+      requestedProvider: 'auto',
+      language: 'te'
+    }),
+    error => error instanceof ProviderError
+  );
+  assert.equal(outboundCalls, 1, 'only one ElevenLabs network request is made; no secondary provider is attempted');
 });

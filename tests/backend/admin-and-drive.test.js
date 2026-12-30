@@ -103,7 +103,7 @@ test('Entitlements: owner unlimited bypass, failed jobs do not deduct, retry ded
   const svc = new EntitlementService();
   svc.store.setUserPlan('u-free', 'free', 'active');
 
-  const ownerEnt = svc.getUserEntitlements('u-owner', undefined, { isOwnerAdmin: true });
+  const ownerEnt = await svc.getUserEntitlements('u-owner', undefined, { isOwnerAdmin: true });
   assert.equal(ownerEnt.planCode, 'owner_admin');
   assert.equal(ownerEnt.unlimited, true);
 

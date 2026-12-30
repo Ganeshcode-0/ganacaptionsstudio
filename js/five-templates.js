@@ -179,8 +179,16 @@
     return { changed: versionChanged || migratedCaptions > 0, migratedCaptions };
   }
 
+  // Keep the compatibility export name, but expose the entire canonical catalogue.
+  // There is no customer-facing five-template cap.
+  const CUSTOMER_APPROVED_IDS = Object.freeze(TEMPLATES.map(item => item.id));
+
   function getAll() {
     return TEMPLATES.slice();
+  }
+
+  function getCustomerFacing() {
+    return getAll();
   }
 
   function escapeHtml(s) {
@@ -267,7 +275,9 @@
     templates: TEMPLATES,
     styleFields: STYLE_FIELDS,
     legacyAliases: LEGACY_ALIASES,
+    CUSTOMER_APPROVED_IDS,
     getAll,
+    getCustomerFacing,
     getById,
     resolveId,
     cloneStyle,

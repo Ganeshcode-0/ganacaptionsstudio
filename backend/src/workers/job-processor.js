@@ -4,6 +4,7 @@
  */
 
 const { ValidationError } = require('../errors/app-errors');
+const { verifyExportMetadata, verifyExportArtifact } = require('../media/export-artifact-verifier');
 
 function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementService, projectRepo } = {}) {
   return {
@@ -29,7 +30,13 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
 
     async transcription(job, ctx) {
       if (!providerRegistry) throw new ValidationError('ProviderRegistry is required.');
-      const provider = providerRegistry.get(job.provider || job.payload.provider || 'gemini');
+      const requestedProvider = String(job.provider || job.payload.provider || 'elevenlabs').toLowerCase();
+      if (requestedProvider !== 'elevenlabs') {
+        throw new ValidationError('Queued transcription job rejected: only ElevenLabs is enabled.');
+      }
+      const provider = providerRegistry.get('elevenlabs');
+      const model = providerRegistry.resolveModel('elevenlabs', job.payload.model || 'scribe_v1');
+      provider.requireConfigured();
       const language = job.payload.language || 'auto';
       const billedMinutes = Math.max(1, Math.ceil((Number(job.payload.durationSec) || 60) / 60));
 
@@ -56,6 +63,7 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
 
       const transcript = await provider.transcribe(audioBuffer, {
         language,
+        model,
         durationSec: job.payload.durationSec,
         signal: ctx.signal
       });
@@ -94,6 +102,35 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
         storage,
         onProgress: pct => ctx.reportProgress(pct)
       });
+      const artifactInput = output && (output.videoBuffer || output.filePath || output.outputPath);
+      if (artifactInput || (output && output.metadata)) {
+        const expected = job.payload?.expectedExport || {
+          container: job.payload?.container || job.payload?.format || 'mp4',
+          width: job.payload?.width,
+          height: job.payload?.height,
+          fps: job.payload?.fps,
+          requireVideo: job.payload?.requireVideo !== false,
+          requireAudio: job.payload?.requireAudio,
+          evenDimensions: job.payload?.evenDimensions !== false,
+          sourceVideo: job.payload?.sourceVideo,
+          allowUpscale: job.payload?.allowUpscale
+        };
+        const verification = output.metadata && !artifactInput
+          ? verifyExportMetadata(output.metadata, expected)
+          : await verifyExportArtifact(artifactInput, expected, {
+            probeMedia: typeof mediaTools.probeMedia === 'function'
+              ? mediaTools.probeMedia
+              : (typeof mediaTools.probe === 'function' ? mediaTools.probe : undefined),
+            probeOptions: { signal: ctx.signal }
+          });
+        if (!verification.ok) {
+          throw new ValidationError(
+            `Export artifact verification failed: ${verification.issues.map(i => i.code).join(', ')}`,
+            { code: 'EXPORT_VERIFICATION_FAILED', issues: verification.issues }
+          );
+        }
+        output.verification = verification;
+      }
       await ctx.reportProgress(100);
       return output;
     }

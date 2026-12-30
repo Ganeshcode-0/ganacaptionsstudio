@@ -69,6 +69,9 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     if (url.endsWith('/.well-known/jwks.json')) {
       return new Response(JSON.stringify({ keys: [publicJwk] }), { status: 200 });
     }
+    if (url.includes('/v1/speech-to-text')) {
+      return new Response(JSON.stringify({text:'hello world',words:[{text:'hello',type:'word',start:0,end:0.45},{text:'world',type:'word',start:0.45,end:1.0}]}),{status:200});
+    }
     if (url.includes(':generateContent')) {
       return new Response(JSON.stringify({
         candidates: [{ content: { parts: [{ text: JSON.stringify([{ start: 0, end: 1.0, text: 'hello world' }]) }] } }]
@@ -77,8 +80,11 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     if (url.endsWith('/subscriptions')) {
       return new Response(JSON.stringify({ id: 'sub_app_1' }), { status: 200 });
     }
+    if (url.endsWith('/orders')) {
+      return new Response(JSON.stringify({ id: 'order_app_1' }), { status: 200 });
+    }
     if (url.includes('/payments/')) {
-      return new Response(JSON.stringify({ id: 'pay_app_1', status: 'captured', amount: 79900, currency: 'INR' }), { status: 200 });
+      return new Response(JSON.stringify({ id: 'pay_app_1', status: 'captured', amount: 54900, currency: 'INR' }), { status: 200 });
     }
     if (init?.method === 'POST' && url.includes('/auth/v1/signup')) {
       return new Response(JSON.stringify({ user: { id: 'u-1' }, access_token: 'tok-u1' }), { status: 200 });
@@ -96,7 +102,7 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
   });
   const projectRepo = new InMemoryProjectRepository();
   const queue = new InMemoryJobQueue();
-  const providerRegistry = createProviderRegistry({ providers: { geminiApiKey: 'g1' }, fetchImpl: mockFetch });
+  const providerRegistry = createProviderRegistry({ providers: { geminiApiKey: 'g1', elevenlabsApiKey: 'el-test-key' }, fetchImpl: mockFetch });
   const entStore = new InMemoryEntitlementStore({ planOverrides: { creator: { amountPaise: 79900, razorpayPlanId: 'p_c', isActive: true } } });
   const entitlementService = new EntitlementService(entStore);
   const planCatalog = createPlanCatalog({ creator: { amountPaise: 79900, razorpayPlanId: 'p_c', isActive: true } });
@@ -185,7 +191,7 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     const txRes = await fetch(`${baseUrl}/api/transcription`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${tokenUser1}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectId: project.id, provider: 'gemini', language: 'te' })
+      body: JSON.stringify({ projectId: project.id, provider: 'elevenlabs', language: 'te' })
     });
     assert.equal(txRes.status, 202);
     const txData = await txRes.json();
@@ -199,7 +205,52 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     })).json();
     assert.equal(jobPoll.job.status, 'completed');
 
-    // 5. Admin-only reconciliation RBAC check
+    // 5. Billing checkout + verify + paid-user entitlements via HTTP API
+    const freeUsage = await (await fetch(`${baseUrl}/api/billing/usage`, {
+      headers: { Authorization: `Bearer ${tokenUser1}` }
+    })).json();
+    assert.equal(freeUsage.entitlements.planCode, 'free');
+    assert.equal(freeUsage.entitlements.limits.freeTrialMinutes, 2);
+
+    const checkoutRes = await fetch(`${baseUrl}/api/billing/checkout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenUser1}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ planCode: 'pro_plus', mode: 'order', currency: 'INR' })
+    });
+    assert.equal(checkoutRes.status, 201);
+    const checkoutData = await checkoutRes.json();
+    assert.equal(checkoutData.checkout.razorpayOrderId, 'order_app_1');
+    assert.equal(checkoutData.checkout.amountPaise, 54900);
+
+    const orderSig = crypto.createHmac('sha256', 'rzp_test_sec').update('order_app_1|pay_app_1').digest('hex');
+    const verifyRes = await fetch(`${baseUrl}/api/billing/verify`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenUser1}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ razorpay_order_id: 'order_app_1', razorpay_payment_id: 'pay_app_1', razorpay_signature: orderSig })
+    });
+    assert.equal(verifyRes.status, 200);
+
+    entStore.setUserPlan('11111111-1111-4111-8111-111111111111', 'pro_plus', 'active');
+    const paidUsage = await (await fetch(`${baseUrl}/api/billing/usage`, {
+      headers: { Authorization: `Bearer ${tokenUser1}` }
+    })).json();
+    assert.equal(paidUsage.entitlements.planCode, 'pro_plus');
+    assert.equal(paidUsage.entitlements.limits.aiMinutesLimit, 60);
+    assert.equal(paidUsage.entitlements.features.premiereProIntegration, true);
+    assert.equal(paidUsage.entitlements.features.claudeMcpEnabled, true);
+    assert.equal(paidUsage.entitlements.features.chatgptMcpEnabled, true);
+
+    // Paid user can create >3 projects (free cap is 3)
+    for (let i = 0; i < 3; i++) {
+      const pRes = await fetch(`${baseUrl}/api/projects`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenUser1}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: `Paid Project ${i + 2}`, language: 'en' })
+      });
+      assert.equal(pRes.status, 201);
+    }
+
+    // 6. Admin-only reconciliation RBAC check
     const userReconcile = await fetch(`${baseUrl}/api/admin/billing/reconcile`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${tokenUser1}` }

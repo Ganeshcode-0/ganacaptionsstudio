@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 
 const { createPlanCatalog } = require('../../backend/src/billing/plans');
 const { InMemoryEntitlementStore, EntitlementService } = require('../../backend/src/billing/entitlement-service');
+const { PostgresEntitlementStore } = require('../../backend/src/billing/postgres-entitlement-store');
 const {
   verifySubscriptionCheckoutSignature,
   verifyOrderCheckoutSignature,
@@ -21,12 +22,12 @@ test('EntitlementService enforces approved 5 min Free limit and deduplicates ret
   const store = new InMemoryEntitlementStore();
   const svc = new EntitlementService(store);
 
-  assert.equal(svc.getUserEntitlements('u1').remaining.aiMinutes, 5);
+  assert.equal((await svc.getUserEntitlements('u1')).remaining.aiMinutes, 5);
   await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-1', metricType: 'ai_minutes', units: 3 });
   // Replay/retry for same job-1 must NOT charge twice
   const retry = await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-1', metricType: 'ai_minutes', units: 3 });
   assert.equal(retry.deduplicated, true);
-  assert.equal(svc.getUserEntitlements('u1').usage.aiMinutesUsed, 3);
+  assert.equal((await svc.getUserEntitlements('u1')).usage.aiMinutesUsed, 3);
 
   await assert.rejects(
     svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-2', metricType: 'ai_minutes', units: 3 }),
@@ -184,4 +185,164 @@ test('Webhook verifier checks raw Buffer HMAC, secret rotation grace window, dup
   await assert.rejects(runPaymentReconciliation({ actor: { id: 'u1', role: 'user' }, billingStore: store, gateway: {} }), ForbiddenError);
   const rec = await runPaymentReconciliation({ actor: { id: 'adm', role: 'admin' }, billingStore: store, gateway: {} });
   assert.equal(rec.reconciledCount, 0);
+});
+
+test('Confirmed INR plan rules preserve ₹199 creator, add ₹249/₹549, update ₹499/₹1499, and mark Team storage/upload blocked', async () => {
+  const catalog = createPlanCatalog();
+  const free = catalog.getPlan('free');
+  const creator = catalog.getPlan('creator');
+  const starter = catalog.getPlan('starter');
+  const pro = catalog.getPlan('pro_creator');
+  const proPlus = catalog.getPlan('pro_plus');
+  const studio = catalog.getPlan('studio');
+
+  for (const p of [free, creator, starter, pro, proPlus, studio]) {
+    assert.equal(p.isActive, true);
+    assert.equal(p.freeTrialMinutes, 2);
+    assert.equal(p.firstTwoMinutesFree, true);
+  }
+
+  // FREE: 200 MB storage, 7-day retention, first 2 min free
+  assert.equal(free.maxStorageBytes, 200 * 1024 * 1024);
+  assert.equal(free.retentionDays, 7);
+
+  // Preserved ₹199 compatibility
+  assert.equal(creator.amountPaise, 19900);
+  assert.equal(creator.legacyGrandfathered, true);
+
+  // ₹249 (CREATOR): 30 min transcription, limited templates, 10 GB storage
+  assert.equal(starter.amountPaise, 24900);
+  assert.equal(starter.displayName, 'Creator');
+  assert.equal(catalog.getPlan('creator_249').planCode, 'starter');
+  assert.equal(starter.aiMinutesLimit, 30);
+  assert.equal(starter.templatesTier, 'limited');
+  assert.equal(starter.maxStorageBytes, 10 * 1024 * 1024 * 1024);
+
+  // ₹499 (AGENCY): 60 min transcription, Rough Cut, word masking, 15 GB storage, 2 GB per-file upload
+  assert.equal(pro.amountPaise, 49900);
+  assert.equal(pro.displayName, 'Agency');
+  assert.equal(catalog.getPlan('agency').planCode, 'pro_creator');
+  assert.equal(pro.aiMinutesLimit, 60);
+  assert.equal(pro.roughCutEnabled, true);
+  assert.equal(pro.wordMaskingEnabled, true);
+  assert.equal(pro.maxStorageBytes, 15 * 1024 * 1024 * 1024);
+  assert.equal(pro.maxFileUploadBytes, 2 * 1024 * 1024 * 1024);
+  assert.equal(pro.premiereProIntegration, false);
+
+  // ₹549 (AGENCY PLUS): ₹499 features + Premiere Pro, Claude MCP & ChatGPT MCP
+  assert.equal(proPlus.amountPaise, 54900);
+  assert.equal(proPlus.displayName, 'Agency Plus');
+  assert.equal(catalog.getPlan('agency_plus').planCode, 'pro_plus');
+  assert.equal(proPlus.aiMinutesLimit, 60);
+  assert.equal(proPlus.roughCutEnabled, true);
+  assert.equal(proPlus.wordMaskingEnabled, true);
+  assert.equal(proPlus.maxStorageBytes, 15 * 1024 * 1024 * 1024);
+  assert.equal(proPlus.maxFileUploadBytes, 2 * 1024 * 1024 * 1024);
+  assert.equal(proPlus.premiereProIntegration, true);
+  assert.equal(proPlus.claudeMcpEnabled, true);
+  assert.equal(proPlus.chatgptMcpEnabled, true);
+
+  // ₹1,499 (TEAM): 240 min shared per workspace, 4 workspace members, additional usage purchases; storage/upload blocked for owner confirmation
+  assert.equal(studio.amountPaise, 149900);
+  assert.equal(studio.displayName, 'Team');
+  assert.equal(studio.aiMinutesLimit, 240);
+  assert.equal(studio.sharedMinutesPerWorkspace, 240);
+  assert.equal(studio.workspaceMembersLimit, 4);
+  assert.equal(studio.additionalUsagePurchaseEnabled, true);
+  assert.equal(studio.maxStorageBytes, null);
+  assert.equal(studio.maxFileUploadBytes, null);
+  assert.equal(studio.teamStorageUploadStatus, 'BLOCKED_NEEDS_OWNER_CONFIRMATION');
+  assert.equal(catalog.getPlan('team').planCode, 'studio');
+});
+
+test('BillingService supports { store } and { billingRepo } and fails safely on missing Razorpay config or planId', async () => {
+  const catalog = createPlanCatalog();
+  const store = new InMemoryBillingStore();
+  const gateway = new RazorpayGatewayClient({
+    mode: 'test',
+    keyId: 'rzp_test_id',
+    keySecret: 'rzp_test_sec',
+    fetchImpl: async () => new Response(JSON.stringify({ id: 'order_safe_1' }), { status: 200 })
+  });
+
+  // Constructor with { store } (matching server.js pattern)
+  const billingWithStore = new BillingService({ gateway, store, planCatalog: catalog });
+  const order = await billingWithStore.createCheckout('user-safe-1', { planCode: 'starter', mode: 'order' });
+  assert.equal(order.razorpayOrderId, 'order_safe_1');
+  assert.equal(order.amountPaise, 24900);
+
+  // Missing razorpayPlanId on subscription mode fails safely with ValidationError
+  await assert.rejects(
+    () => billingWithStore.createCheckout('user-safe-1', { planCode: 'starter', mode: 'subscription' }),
+    (err) => err.code === 'VALIDATION_ERROR' && err.message.includes('missing Razorpay plan ID')
+  );
+
+  // Missing gateway credentials fail safely without crashing
+  const unconfiguredGateway = new RazorpayGatewayClient({ mode: 'test', keyId: '', keySecret: '' });
+  const unconfiguredBilling = new BillingService({ gateway: unconfiguredGateway, billingRepo: store, planCatalog: catalog });
+  await assert.rejects(
+    () => unconfiguredBilling.createCheckout('user-safe-1', { planCode: 'starter', mode: 'order' }),
+    (err) => err.code === 'VALIDATION_ERROR'
+  );
+  await assert.rejects(
+    () => unconfiguredBilling.verifyCheckoutPayment('user-safe-1', { razorpayOrderId: 'order_safe_1', razorpayPaymentId: 'p1', razorpaySignature: 'sig' }),
+    (err) => err.code === 'VALIDATION_ERROR'
+  );
+});
+
+test('EntitlementService works asynchronously with PostgresEntitlementStore and delegates assertAndConsumeQuota to consumeQuotaAtomic', async () => {
+  let exceeded = false;
+  const rpcCalls = [];
+  const mockDb = {
+    async query(sql, params) {
+      if (sql.includes('FROM customer_subscriptions')) {
+        return { rows: [{ plan_code: 'pro_plus', status: 'active' }] };
+      }
+      if (sql.includes('FROM monthly_usage_counters')) {
+        return { rows: [{ ai_minutes_used: 12, rough_cut_minutes_used: 4, exports_count: 3, storage_bytes_used: 1024 }] };
+      }
+      if (sql.includes('public.consume_usage_quota')) {
+        rpcCalls.push(params);
+        if (exceeded) {
+          return { rows: [{ result: { exceeded: true, used: 60, limit: 60, requested: 5 } }] };
+        }
+        return { rows: [{ result: { deduplicated: false, deducted: true, newUsed: 17 } }] };
+      }
+      return { rows: [] };
+    }
+  };
+
+  const pgStore = new PostgresEntitlementStore(mockDb);
+  const svc = new EntitlementService(pgStore);
+
+  const ent = await svc.getUserEntitlements('u-pg-1');
+  assert.equal(ent.planCode, 'pro_plus');
+  assert.equal(ent.limits.aiMinutesLimit, 60);
+  assert.equal(ent.limits.freeTrialMinutes, 2);
+  assert.equal(ent.features.premiereProIntegration, true);
+  assert.equal(ent.features.claudeMcpEnabled, true);
+  assert.equal(ent.features.chatgptMcpEnabled, true);
+  assert.equal(ent.usage.aiMinutesUsed, 12);
+  assert.equal(ent.remaining.aiMinutes, 48);
+
+  // Project creation limit check awaits Postgres plan
+  await svc.assertCanCreateProject('u-pg-1', 99);
+  await assert.rejects(() => svc.assertCanCreateProject('u-pg-1', 100), QuotaExceededError);
+
+  // assertAndConsumeQuota delegates to consumeQuotaAtomic without crashing on missing ledgerByKey
+  const consumed = await svc.assertAndConsumeQuota({
+    userId: 'u-pg-1',
+    jobId: 'job-pg-1',
+    metricType: 'ai_minutes',
+    units: 5
+  });
+  assert.equal(consumed.deducted, true);
+  assert.equal(rpcCalls.length, 1);
+  assert.equal(rpcCalls[0][5], 60); // limit passed to SQL RPC
+
+  exceeded = true;
+  await assert.rejects(
+    () => svc.assertAndConsumeQuota({ userId: 'u-pg-1', jobId: 'job-pg-2', metricType: 'ai_minutes', units: 5 }),
+    QuotaExceededError
+  );
 });

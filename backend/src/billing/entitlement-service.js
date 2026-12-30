@@ -53,8 +53,8 @@ class EntitlementService {
     this.store = store || new InMemoryEntitlementStore();
   }
 
-  getUserEntitlements(userId, period = currentBillingPeriodStart(), options = {}) {
-    const usage = this.store.getCounter(userId, period);
+  async getUserEntitlements(userId, period = currentBillingPeriodStart(), options = {}) {
+    const usage = await this.store.getCounter(userId, period);
     if (options.isOwnerAdmin === true) {
       return {
         planCode: 'owner_admin',
@@ -62,12 +62,26 @@ class EntitlementService {
         limits: {
           aiMinutesLimit: null,
           roughCutMinutesLimit: null,
+          freeTrialMinutes: 2,
+          firstTwoMinutesFree: true,
           maxProjects: null,
           maxBrandKits: null,
           maxStorageBytes: null,
+          maxFileUploadBytes: null,
           maxExportsPerMonth: null,
           retentionDays: null,
+          workspaceMembersLimit: null,
+          sharedMinutesPerWorkspace: null,
           exportTier: 'unlimited'
+        },
+        features: {
+          templatesTier: 'full',
+          roughCutEnabled: true,
+          wordMaskingEnabled: true,
+          behindPersonMasking: true,
+          premiereProIntegration: true,
+          claudeMcpEnabled: true,
+          chatgptMcpEnabled: true
         },
         usage: { ...usage },
         remaining: {
@@ -80,34 +94,49 @@ class EntitlementService {
       };
     }
 
-    const plan = this.store.getEffectivePlan(userId);
+    const plan = await this.store.getEffectivePlan(userId);
     return {
       planCode: plan.planCode,
       unlimited: false,
       limits: {
         aiMinutesLimit: plan.aiMinutesLimit,
+        freeTrialMinutes: plan.freeTrialMinutes ?? 2,
+        firstTwoMinutesFree: plan.firstTwoMinutesFree !== false,
         maxProjects: plan.maxProjects,
         maxBrandKits: plan.maxBrandKits,
         maxStorageBytes: plan.maxStorageBytes,
+        maxFileUploadBytes: plan.maxFileUploadBytes ?? null,
         maxExportsPerMonth: plan.maxExportsPerMonth,
         retentionDays: plan.retentionDays,
+        workspaceMembersLimit: plan.workspaceMembersLimit ?? 1,
+        sharedMinutesPerWorkspace: plan.sharedMinutesPerWorkspace ?? null,
+        ...(plan.teamStorageUploadStatus ? { teamStorageUploadStatus: plan.teamStorageUploadStatus } : {}),
         exportTier: plan.exportTier
+      },
+      features: {
+        templatesTier: plan.templatesTier || 'limited',
+        roughCutEnabled: Boolean(plan.roughCutEnabled),
+        wordMaskingEnabled: Boolean(plan.wordMaskingEnabled || plan.behindPersonMasking),
+        behindPersonMasking: Boolean(plan.behindPersonMasking),
+        premiereProIntegration: Boolean(plan.premiereProIntegration),
+        claudeMcpEnabled: Boolean(plan.claudeMcpEnabled),
+        chatgptMcpEnabled: Boolean(plan.chatgptMcpEnabled)
       },
       usage: { ...usage },
       remaining: {
-        aiMinutes: Math.max(0, plan.aiMinutesLimit - usage.aiMinutesUsed),
-        exports: Math.max(0, plan.maxExportsPerMonth - usage.exportsCount),
-        storageBytes: Math.max(0, plan.maxStorageBytes - usage.storageBytesUsed)
+        aiMinutes: plan.aiMinutesLimit == null ? null : Math.max(0, plan.aiMinutesLimit - usage.aiMinutesUsed),
+        exports: plan.maxExportsPerMonth == null ? null : Math.max(0, plan.maxExportsPerMonth - usage.exportsCount),
+        storageBytes: plan.maxStorageBytes == null ? null : Math.max(0, plan.maxStorageBytes - usage.storageBytesUsed)
       }
     };
   }
 
-  assertCanCreateProject(userId, currentProjectCount, options = {}) {
+  async assertCanCreateProject(userId, currentProjectCount, options = {}) {
     if (options.isOwnerAdmin === true) {
       return;
     }
-    const plan = this.store.getEffectivePlan(userId);
-    if (currentProjectCount >= plan.maxProjects) {
+    const plan = await this.store.getEffectivePlan(userId);
+    if (plan.maxProjects != null && currentProjectCount >= plan.maxProjects) {
       throw new QuotaExceededError(`Project limit reached (${plan.maxProjects}) for plan "${plan.planCode}".`, {
         planCode: plan.planCode,
         limit: plan.maxProjects
@@ -127,7 +156,11 @@ class EntitlementService {
     units,
     period = currentBillingPeriodStart(),
     isOwnerAdmin = false,
-    jobSucceeded = true
+    jobSucceeded = true,
+    provider = null,
+    model = null,
+    videoDurationSec = null,
+    processingDurationSec = null
   }) {
     if (!userId || !jobId || !Number.isInteger(units) || units <= 0) {
       throw new ValidationError('userId, jobId, and positive integer units are required.');
@@ -143,16 +176,32 @@ class EntitlementService {
         entry: { userId, jobId, metricType, deltaUnits: 0, billingPeriodStart: period, idempotencyKey: `${jobId}:${metricType}:owner` }
       };
     }
+
+    if (typeof this.store.consumeQuotaAtomic === 'function') {
+      return this.store.consumeQuotaAtomic({
+        userId,
+        jobId,
+        metricType,
+        units,
+        period,
+        isOwnerAdmin,
+        provider,
+        model,
+        videoDurationSec,
+        processingDurationSec
+      });
+    }
+
     const idempotencyKey = `${jobId}:${metricType}`;
     if (this.store.ledgerByKey.has(idempotencyKey)) {
       return { deduplicated: true, deducted: false, entry: this.store.ledgerByKey.get(idempotencyKey) };
     }
 
-    const plan = this.store.getEffectivePlan(userId);
-    const counter = this.store.getCounter(userId, period);
+    const plan = await this.store.getEffectivePlan(userId);
+    const counter = await this.store.getCounter(userId, period);
 
     if (metricType === 'ai_minutes') {
-      if (counter.aiMinutesUsed + units > plan.aiMinutesLimit) {
+      if (plan.aiMinutesLimit != null && counter.aiMinutesUsed + units > plan.aiMinutesLimit) {
         throw new QuotaExceededError('Monthly AI minutes quota exceeded.', {
           limit: plan.aiMinutesLimit,
           used: counter.aiMinutesUsed,
@@ -163,7 +212,7 @@ class EntitlementService {
     } else if (metricType === 'rough_cut_minutes') {
       counter.roughCutMinutesUsed = (counter.roughCutMinutesUsed || 0) + units;
     } else if (metricType === 'exports') {
-      if (counter.exportsCount + units > plan.maxExportsPerMonth) {
+      if (plan.maxExportsPerMonth != null && counter.exportsCount + units > plan.maxExportsPerMonth) {
         throw new QuotaExceededError('Monthly export limit exceeded.', {
           limit: plan.maxExportsPerMonth,
           used: counter.exportsCount,
@@ -172,7 +221,7 @@ class EntitlementService {
       }
       counter.exportsCount += units;
     } else if (metricType === 'storage_bytes') {
-      if (counter.storageBytesUsed + units > plan.maxStorageBytes) {
+      if (plan.maxStorageBytes != null && counter.storageBytesUsed + units > plan.maxStorageBytes) {
         throw new QuotaExceededError('Storage quota exceeded.', {
           limit: plan.maxStorageBytes,
           used: counter.storageBytesUsed,

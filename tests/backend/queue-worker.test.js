@@ -29,7 +29,7 @@ test('BackgroundWorker handles priority claim, idempotent enqueue, crash lease r
     userId: 'u1',
     projectId: 'p1',
     jobType: 'transcription',
-    provider: 'gemini',
+    provider: 'elevenlabs',
     priority: 20,
     idempotencyKey: 'job-key-1',
     payload: { audioBuffer: Buffer.from('wav'), durationSec: 120 }
@@ -54,13 +54,25 @@ test('BackgroundWorker handles priority claim, idempotent enqueue, crash lease r
 
   // Worker 2 recovers and runs handler with mocked provider + entitlement debit
   const mockRegistry = {
-    get: () => ({
-      transcribe: async () => ({
-        provider: 'gemini',
-        timing_source: 'asr_word',
-        segments: [{ start: 0, end: 1, text: 'hi', words: [] }]
-      })
-    })
+    get: name => {
+      assert.equal(name, 'elevenlabs');
+      return {
+        requireConfigured() {},
+        transcribe: async (_audio, options) => {
+          assert.equal(options.model, 'scribe_v1');
+          return {
+            provider: 'elevenlabs',
+            model: 'scribe_v1',
+            timing_source: 'asr_word',
+            segments: [{ start: 0, end: 1, text: 'hi', words: [] }]
+          };
+        }
+      };
+    },
+    resolveModel: (name, model) => {
+      assert.equal(name, 'elevenlabs');
+      return model || 'scribe_v1';
+    }
   };
   const handlers = createJobHandlers({ providerRegistry: mockRegistry, entitlementService });
   const worker2 = new BackgroundWorker({ workerId: 'worker-2', queue, handlers, heartbeatIntervalMs: 50 });
@@ -73,8 +85,29 @@ test('BackgroundWorker handles priority claim, idempotent enqueue, crash lease r
   assert.equal(done.progressPct, 100);
   // Quota consumed once (120s -> 2 minutes) even if retried with same job.id
   await entitlementService.assertAndConsumeQuota({ userId: 'u1', jobId: first.job.id, metricType: 'ai_minutes', units: 2 });
-  assert.equal(entitlementService.getUserEntitlements('u1').usage.aiMinutesUsed, 2);
+  assert.equal((await entitlementService.getUserEntitlements('u1')).usage.aiMinutesUsed, 2);
 
   // Cross-user cancellation blocked
   assert.throws(() => queue.cancelOwnedJob('u2', first.job.id), ForbiddenError);
+});
+
+
+test('Background transcription worker rejects queued jobs that request a non-ElevenLabs ASR provider', async () => {
+  let providerLookups = 0;
+  const handlers = createJobHandlers({
+    providerRegistry: {
+      get() { providerLookups += 1; throw new Error('No provider should be selected'); },
+      resolveModel() { throw new Error('No model should be resolved'); }
+    }
+  });
+  await assert.rejects(
+    handlers.transcription({
+      provider: 'groq',
+      payload: { provider: 'groq', audioBuffer: Buffer.from('audio') },
+      userId: 'u1',
+      id: 'legacy-job'
+    }, { reportProgress: async () => {} }),
+    /only ElevenLabs is enabled/i
+  );
+  assert.equal(providerLookups, 0);
 });

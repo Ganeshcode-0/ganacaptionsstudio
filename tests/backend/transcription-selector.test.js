@@ -19,58 +19,41 @@ function jsonResponse(payload, status = 200) {
   };
 }
 
-test('transcription model catalogue reports server configuration and enforces plan access', () => {
+test('Every Gana plan uses ElevenLabs Scribe and cannot select or fall back to another ASR provider', async () => {
   const registry = createProviderRegistry({
     providers: {
-      groqApiKey: 'groq-test',
-      deepgramApiKey: 'deepgram-test',
-      cartesiaApiKey: 'cartesia-test',
-      sarvamApiKey: 'sarvam-test',
-      chariotApiKey: 'chariot-test',
-      gnaniApiKey: 'gnani-test',
-      geminiApiKey: 'gemini-test',
-      elevenlabsApiKey: 'elevenlabs-test'
-    }
+      groqApiKey:'groq-test',deepgramApiKey:'deepgram-test',cartesiaApiKey:'cartesia-test',
+      sarvamApiKey:'sarvam-test',chariotApiKey:'chariot-test',gnaniApiKey:'gnani-test',
+      geminiApiKey:'gemini-test',elevenlabsApiKey:'elevenlabs-test'
+    },
+    maxRetries:0,
+    fetchImpl:async()=>jsonResponse({error:'Scribe unavailable'},503)
   });
-
-  const free = registry.listTranscriptionOptions({ planCode: 'free' });
-  const pro = registry.listTranscriptionOptions({ planCode: 'pro_creator' });
-  const freeById = Object.fromEntries(free.map(item => [item.id, item]));
-  const proById = Object.fromEntries(pro.map(item => [item.id, item]));
-
-  assert.equal(freeById.groq.configured, true);
-  assert.equal(freeById.groq.planAllowed, true);
-  assert.equal(freeById.deepgram.configured, true);
-  assert.equal(freeById.deepgram.planAllowed, true);
-  assert.equal(freeById.cartesia.configured, true);
-  assert.equal(freeById.cartesia.planAllowed, false);
-  assert.equal(freeById.gnani.configured, true);
-  assert.equal(freeById.gnani.planAllowed, false);
-  assert.equal(proById.gnani.planAllowed, true);
-  assert.equal(proById.gnani.wordTimestamps, false);
-  assert.equal(proById.chariot.configured, true);
-  assert.equal(proById.chariot.planAllowed, true);
-  assert.equal(proById.chariot.wordTimestamps, false);
-  assert.equal(proById.chariot.defaultModel, 'chariot-1-asr-realtime');
-  assert.equal(proById.sarvam, undefined);
-  assert.equal(registry.resolveModel('chariot', 'chariot-1-asr-realtime'), 'chariot-1-asr-realtime');
-  assert.equal(registry.selectForPlan({ planCode: 'pro', requestedProvider: 'chariot' }).primary.name, 'chariot');
-  assert.equal(registry.selectForPlan({ planCode: 'pro', requestedProvider: 'auto' }).primary.name, 'chariot');
-  const ownerOptions = registry.listTranscriptionOptions({ planCode: 'owner_admin' });
-  assert.ok(ownerOptions.length > 0);
-  assert.ok(ownerOptions.every(item => item.planAllowed));
-  assert.deepEqual(ownerOptions.map(item => item.id).sort(), ['cartesia', 'chariot', 'deepgram', 'elevenlabs', 'gemini', 'gnani', 'groq'].sort());
-  assert.throws(() => registry.selectForPlan({ planCode: 'pro', requestedProvider: 'sarvam' }), ForbiddenError);
-  assert.equal(registry.resolveModel('groq', 'whisper-large-v3-turbo'), 'whisper-large-v3-turbo');
-  assert.throws(() => registry.resolveModel('groq', 'arbitrary-model'), ValidationError);
-  assert.throws(
-    () => registry.selectForPlan({ planCode: 'free', requestedProvider: 'gnani' }),
-    ForbiddenError
-  );
-  assert.equal(
-    registry.selectForPlan({ planCode: 'creator', requestedProvider: 'gnani' }).primary.name,
-    'gnani'
-  );
+  for (const planCode of ['free','creator','pro_creator','agency','agency_plus','team','owner_admin']) {
+    const options=registry.listTranscriptionOptions({planCode});
+    assert.equal(options.length,1);
+    assert.equal(options[0].id,'elevenlabs');
+    assert.equal(options[0].configured,true);
+    assert.equal(options[0].planAllowed,true);
+    assert.equal(options[0].defaultModel,'scribe_v1');
+    assert.equal(registry.selectForPlan({planCode,requestedProvider:'auto'}).primary.name,'elevenlabs');
+    assert.equal(registry.selectForPlan({planCode,requestedProvider:'elevenlabs'}).primary.name,'elevenlabs');
+  }
+  assert.equal(registry.selectBestForLanguage('te').name,'elevenlabs');
+  assert.equal(registry.selectBestForLanguage('en').name,'elevenlabs');
+  assert.equal(registry.get('groq').isConfigured(),true);
+  assert.throws(()=>registry.selectForPlan({planCode:'free',requestedProvider:'groq'}),ForbiddenError);
+  assert.throws(()=>registry.selectForPlan({planCode:'owner_admin',requestedProvider:'chariot'}),ForbiddenError);
+  assert.throws(()=>registry.resolveModel('groq','whisper-large-v3'),ForbiddenError);
+  assert.throws(()=>registry.resolveModel('elevenlabs','other-model'),ValidationError);
+  assert.equal(registry.resolveModel('elevenlabs'),'scribe_v1');
+  let calls=0;
+  const isolated=createProviderRegistry({
+    providers:{elevenlabsApiKey:'el-test',groqApiKey:'g-test',deepgramApiKey:'d-test'},
+    maxRetries:0,fetchImpl:async()=>{calls++;return jsonResponse({error:'unavailable'},503);}
+  });
+  await assert.rejects(isolated.transcribeWithPlanRouting(Buffer.from('audio'),{planCode:'agency',requestedProvider:'auto'}),e=>e instanceof require('../../backend/src/errors/app-errors').ProviderError);
+  assert.equal(calls,1,'a failed ElevenLabs call must not trigger another ASR provider');
 });
 
 test('Gnani REST sends the selected Prisma model and reports estimated word boundaries', async () => {
@@ -246,29 +229,19 @@ test('Gnani overlap merge avoids duplicated chunk-boundary phrases', () => {
   );
 });
 
-test('Studio V2 exposes the provider selector and only sends the chosen model on transcription', async () => {
-  const fs = require('node:fs');
-  const path = require('node:path');
-  const html = fs.readFileSync(path.join(__dirname, '../../studio-v2.html'), 'utf8');
-  const backend = fs.readFileSync(path.join(__dirname, '../../backend/src/app.js'), 'utf8');
-
-  assert.match(backend, /ownerAdmin:\s*ownerAdmin/);
-  assert.match(backend, /providers: ownerAdmin \? providerRegistry\.listTranscriptionOptions\(\{ planCode \}\) : \[\]/);
-  assert.match(backend, /if \(!ownerAdmin && \(rawProviderParam !== 'auto' \|\| rawModelParam\)\)/);
-  assert.match(html, /id="transcriptionModelControls" class="hidden/);
-  assert.match(html, /controls\.classList\.toggle\('hidden', !transcriptionOwnerAdmin\)/);
-  assert.match(html, /transcriptionProviderOptions = transcriptionOwnerAdmin \? payload\.providers : \[\]/);
-  assert.match(html, /id="transcriptionProviderSelect"/);
-  assert.match(html, /id="transcriptionModelSelect"/);
-  assert.ok(html.includes("apiClient.request('/api/transcription-options'"));
-  assert.match(html, /payload\.ownerAdmin === true/);
-  assert.match(html, /auth: true/);
-  assert.ok(html.includes("apiClient.request('/api/transcribe?'"));
-  assert.match(html, /transcriptionQuery\.set\('model', selectedModel\)/);
-  assert.match(html, /provider: selectedProvider/);
-  assert.match(html, /\/api\/drive\/projects\/\$\{encodeURIComponent\(proj\.id\)\}\/assets/);
-  assert.doesNotMatch(
-    html.match(/async function autoGenerateCaptionsFromVideo\(\)[\s\S]*?document\.getElementById\('btnAutoCaptionsTop'\)/)?.[0] || '',
-    /provider=auto/
-  );
+test('Studio V2 fixes Auto Captions to ElevenLabs Scribe and exposes no provider/model selector', () => {
+  const fs=require('node:fs'),path=require('node:path');
+  const html=fs.readFileSync(path.join(__dirname,'../../studio-v2.html'),'utf8');
+  const backend=fs.readFileSync(path.join(__dirname,'../../backend/src/app.js'),'utf8');
+  const request=html.match(/async function autoGenerateCaptionsFromVideo\(\)[\s\S]*?document\.getElementById\('btnAutoCaptionsTop'\)/)?.[0]||'';
+  assert.match(backend,/providerRegistry\.selectForPlan\(\{ planCode, requestedProvider: rawProviderParam \}\)/);
+  assert.match(backend,/providerRegistry\.transcribeWithPlanRouting\(audioBuffer/);
+  assert.doesNotMatch(html,/transcriptionProviderSelect|transcriptionModelSelect|transcriptionModelControls|loadTranscriptionProviderOptions/);
+  assert.match(html,/Speech recognition[\s\S]*ElevenLabs Scribe/);
+  assert.match(request,/Calling ElevenLabs Scribe/);
+  assert.match(request,/new URLSearchParams\(\{\s*language: langParam,\s*scriptMode\s*\}\)/);
+  assert.doesNotMatch(request,/selectedProvider|selectedModel|transcriptionQuery\.set\('model'/);
+  assert.match(request,/proj\.transcriptionProvider = 'elevenlabs'/);
+  assert.match(request,/proj\.transcriptionModel = 'scribe_v1'/);
+  assert.match(request,/resolvedProvider !== 'elevenlabs' \|\| resolvedModel !== 'scribe_v1'/);
 });

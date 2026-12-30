@@ -475,7 +475,7 @@ test('transcription job enqueue returns 202 with job id', async () => {
     const jobRes = await request(server, {
       method: 'POST', path: '/api/transcription',
       headers: { Authorization: `Bearer ${makeJwt(uid)}` },
-      body: { projectId, provider: 'groq', language: 'te', assetId: crypto.randomUUID() }
+      body: { projectId, provider: 'elevenlabs', language: 'te', assetId: crypto.randomUUID() }
     });
     assert.strictEqual(jobRes.status, 202);
     assert.ok(jobRes.body.job?.id);
@@ -520,7 +520,7 @@ test('job status polling returns job details', async () => {
     const queued = await request(server, {
       method: 'POST', path: '/api/transcription',
       headers: { Authorization: `Bearer ${makeJwt(uid)}` },
-      body: { projectId, provider: 'groq', language: 'en', assetId: crypto.randomUUID() }
+      body: { projectId, provider: 'elevenlabs', language: 'en', assetId: crypto.randomUUID() }
     });
     const jobId = queued.body.job.id;
 
@@ -547,7 +547,7 @@ test('job cancel returns success', async () => {
     const queued = await request(server, {
       method: 'POST', path: '/api/transcription',
       headers: { Authorization: `Bearer ${makeJwt(uid)}` },
-      body: { projectId: proj.body.project.id, provider: 'groq', language: 'en', assetId: crypto.randomUUID() }
+      body: { projectId: proj.body.project.id, provider: 'elevenlabs', language: 'en', assetId: crypto.randomUUID() }
     });
     const jobId = queued.body.job.id;
 
@@ -630,7 +630,7 @@ test('graceful shutdown: beginShutdown causes 503 on new requests', async () => 
   }
 });
 
-test('Deepgram /api/config, /api/test-connection, and /api/transcribe work end-to-end without leaking keys', async () => {
+test('Deepgram diagnostics remain available but direct transcription rejects alternate providers without leaking keys', async () => {
   const mockDgServer = http.createServer((req, res) => {
     if (req.url === '/v1/projects') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -688,11 +688,9 @@ test('Deepgram /api/config, /api/test-connection, and /api/transcribe work end-t
       body: wavBuf
     });
     const txJson = await txRes.json();
-    assert.strictEqual(txRes.status, 200);
-    assert.strictEqual(txJson.success, true);
-    assert.strictEqual(txJson.provider, 'deepgram');
-    assert.strictEqual(txJson.timing_source, 'asr_word');
-    assert.strictEqual(txJson.data.segments[0].text, 'Deepgram live');
+    assert.strictEqual(txRes.status, 403);
+    assert.strictEqual(txJson.success, false);
+    assert.equal(txJson.error?.code, 'FORBIDDEN');
   } finally {
     await closeServer(server);
     await new Promise((resolve) => mockDgServer.close(resolve));

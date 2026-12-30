@@ -651,6 +651,30 @@ class TransliterationEngine {
   }
 
   /**
+   * Romanizes an array of native word records immutably.
+   * Preserves each native word ID, start/end timestamps, and timing provenance,
+   * storing Romanized text (textTenglish & romanized) on the single native record
+   * even when 1-to-many transliteration produces multiple space-separated tokens.
+   */
+  romanizeWords(words, options = {}) {
+    if (!Array.isArray(words)) return [];
+    const idPrefix = options.idPrefix || 'w';
+    return words.map((w, idx) => {
+      if (!w || typeof w !== 'object') return w;
+      const nativeText = String(w.text ?? w.word ?? '').trim();
+      const existingRoman = String(w.textTenglish || w.romanized || '').trim();
+      const roman = existingRoman || this.toRomanized(nativeText);
+      const preservedId = w.id || w.wordId || `${idPrefix}_${idx + 1}`;
+      return {
+        ...w,
+        id: preservedId,
+        romanized: roman,
+        textTenglish: roman
+      };
+    });
+  }
+
+  /**
    * Returns text matching the current script mode: 'original', 'telugu', 'english', or 'tenglish'
    */
   getCaptionText(caption, scriptMode = 'original') {
@@ -740,7 +764,7 @@ class TransliterationEngine {
         const subText = subWords.map(w => w.text || w.word || '').join(' ').trim();
         const subTeng = tengList.length === origWords.length
           ? tengList.slice(startIdx, endIdx).join(' ')
-          : subWords.map(w => w.textTenglish || this.toTenglish(w.text || '')).join(' ').trim();
+          : subWords.map(w => w.textTenglish || w.romanized || this.toTenglish(w.text || w.word || '')).join(' ').trim();
 
         const engStart = Math.floor((c / numChunks) * engList.length);
         const engEnd = c === numChunks - 1 ? engList.length : Math.floor(((c + 1) / numChunks) * engList.length);

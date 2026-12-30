@@ -1,87 +1,51 @@
 # Gana Captions Studio — Database Migration & Schema Guide
 
-This guide details the PostgreSQL schema, Row Level Security (RLS) policies, and migration instructions for Supabase PostgreSQL 17.
+## Current live project
 
-## 1. Supabase Project Information
+- **Supabase project ref:** `dkehutmpxhriswpfxnvv`
+- **Project URL:** `https://dkehutmpxhriswpfxnvv.supabase.co`
+- **Region:** `ap-south-1` (Mumbai)
+- **Status checked 2026-12-30:** `ACTIVE_HEALTHY`
+- **Database:** PostgreSQL 17.12.0.002
 
-- **Project Name**: Gana Captions Studio Backend
-- **Project Ref**: `bjclzgplwieezifzvhkl`
-- **Region**: Mumbai, India (`ap-south-1`)
-- **PostgreSQL Version**: 17
-- **Connection URI Format**:
-  ```
-  postgresql://postgres.bjclzgplwieezifzvhkl:[PASSWORD]@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require
-  ```
+Do not use retired project ref `bjclzgplwieezifzvhkl`.
 
-> [!IMPORTANT]
-> **LIVE PROJECT STATUS: UNTOUCHED**
-> Migrations have been thoroughly verified locally and in automated test suites against DDL syntax, constraints, and RLS policies.
-> **No migrations have been applied to the live Supabase project (`bjclzgplwieezifzvhkl`).**
-> The live database remains in its initial clean state awaiting explicit owner approval before deployment.
+## Live database verification (read-only, 2026-12-30)
 
----
+The live migration history returned these records:
 
-## 2. Migration Files Structure
+| Migration version | Name |
+|---|---|
+| 20261212072751 | 001_initial_schema |
+| 20261212072805 | 002_rls_policies |
+| 20261212072806 | 003_auth_profile_trigger |
+| 20261212072808 | 004_default_seeds |
+| 20261223102306 | 004_drive_storage_and_admin_center |
+| 20261223102319 | 005_atomic_usage_and_admin_rpcs |
+| 20261223122357 | 006_lock_profile_role_and_promote_verified_owner |
+| 20261223122508 | 007_restrict_public_schema_grants |
+| 20261223122839 | 008_restore_scoped_profile_read_and_lock_future_grants |
+| 20261223123018 | 009_optimize_admin_rls_initplans |
 
-All SQL migrations and their rollbacks are located in `backend/database/migrations/`:
+Application tables including `profiles`, `projects`, `media_assets`, `captions`, `ai_jobs`, `monthly_usage_counters`, `platform_settings`, `admin_knowledge_docs` and `admin_integrations` were present. The listing reported RLS enabled for all listed public application tables. `platform_settings` matches the columns used by the encrypted owner Drive token vault: `key`, `value_json`, `description`, `updated_by`, `updated_at`.
 
-| Up Migration | Down Rollback | Purpose |
-| :--- | :--- | :--- |
-| `001_initial_schema.sql` | `001_initial_schema.down.sql` | Creates all 19 core relational tables, indexes, check constraints, and foreign keys |
-| `002_rls_policies.sql` | `002_rls_policies.down.sql` | Enables RLS across all tables and applies granular user ownership and service_role policies |
-| `003_supabase_auth_and_storage.sql` | `003_supabase_auth_and_storage.down.sql` | Creates auto-profile triggers (`auth.users -> profiles`) and storage buckets/policies |
-| `seeds/001_default_plans_and_templates.sql` | — | Seeds default plans (`free`, `creator`, `pro`) and 6 built-in caption templates |
+No database migration was applied during this task.
 
----
+## Source migration drift warning
 
-## 3. Relational Tables Overview (19 Tables)
+The repository's `backend/database/migrations/` directory contains SQL files numbered 001–007, including `006_plan_catalog_and_currencies.sql` and `007_confirmed_plan_tiers.sql`. The remote history contains different names for later 006–009 versions. Reconcile the exact local SQL and remote history before applying anything. Do not assume filenames alone prove a migration was applied; do not blindly run `supabase db push`, replay DDL, reset the database or downgrade remote history.
 
-1. **`profiles`**: User metadata mirrored from Supabase Auth (`id`, `email`, `role`, `tier`).
-2. **`templates`**: Canonical caption styling templates.
-3. **`brand_kits`**: Custom user branding presets (colors, logos, font families).
-4. **`projects`**: Top-level video editing project records.
-5. **`media_assets`**: Tracks source videos, extracted audio WAVs, and render outputs.
-6. **`captions`**: Versioned subtitle cues and word timing JSON blobs.
-7. **`project_versions`**: Historical snapshots for undo/redo and project rollback.
-8. **`ai_jobs`**: PostgreSQL-backed job queue for async transcription and translation.
-9. **`export_jobs`**: Job queue for server-side video rendering.
-10. **`notifications`**: In-app notifications for completed jobs or quota alerts.
-11. **`subscription_plans`**: Plan definitions and limits.
-12. **`customer_subscriptions`**: Active customer subscription records.
-13. **`payment_orders`**: Pre-payment order records.
-14. **`payment_transactions`**: Verified payment transaction records.
-15. **`refund_records`**: Refund tracking.
-16. **`webhook_event_inbox`**: Idempotent inbox preventing duplicate webhook events.
-17. **`usage_ledger`**: Immutable audit ledger of AI minutes and exports consumed.
-18. **`monthly_usage_counters`**: Fast aggregation counters for billing periods.
-19. **`audit_logs`**: Administrative and security event audit logs.
+## Database role in the product
 
----
+Supabase is used for customer authentication and PostgreSQL application metadata, entitlements, usage ledgers, audit logs and encrypted platform settings. It is **not** the primary storage location for source videos, audio, proxies, fonts or exports. Those media bytes belong in the separately owner-authorized central Google Drive; IndexedDB remains the browser offline cache/outbox. Never silently fall back to Supabase Storage or R2.
 
-## 4. How to Apply Migrations (When Ready for Deployment)
+## Safe verification workflow
 
-### Option A: Supabase Dashboard SQL Editor
-1. Log in to [Supabase Dashboard](https://supabase.com/dashboard/project/bjclzgplwieezifzvhkl).
-2. Navigate to the **SQL Editor** in the left sidebar.
-3. Copy and run the contents of `001_initial_schema.sql`.
-4. Copy and run the contents of `002_rls_policies.sql`.
-5. Copy and run the contents of `003_supabase_auth_and_storage.sql`.
-6. Copy and run `backend/database/seeds/001_default_plans_and_templates.sql`.
+1. Link the local Supabase CLI to ref `dkehutmpxhriswpfxnvv` only in a trusted local environment with credentials stored outside Git.
+2. Compare remote migration history with the local SQL files and explain any version/name drift.
+3. Review each unapplied migration, rollback, dependency, RLS policy, grants, trigger and data impact.
+4. Test candidate migrations against a disposable database first.
+5. Use an approved deployment window and owner authorization for any live schema change.
+6. After a migration, verify exact table/column state and run Supabase security/performance/health issue checks.
 
-### Option B: Supabase CLI (Local Development)
-```bash
-# Link local CLI to Supabase project
-supabase link --project-ref bjclzgplwieezifzvhkl
-
-# Apply migrations
-supabase db push
-```
-
----
-
-## 5. Rollback Procedures
-
-If you ever need to reset or rollback the schema, execute the corresponding `.down.sql` files in exact reverse order:
-1. `003_supabase_auth_and_storage.down.sql`
-2. `002_rls_policies.down.sql`
-3. `001_initial_schema.down.sql`
+Connection strings and secret keys must come from the current Supabase Dashboard and remain in Render's encrypted environment variables. Never put database passwords or `service_role` keys in this document, Git, frontend code or chat.

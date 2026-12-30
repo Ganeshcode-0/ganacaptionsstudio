@@ -6,6 +6,7 @@
 
 const { BaseTranscriptionProvider, buildMultipartBody, buildEstimatedWords } = require('../base-provider');
 const { ProviderError } = require('../../errors/app-errors');
+const { transliterationEngine } = require('../../utils/transliteration');
 
 const SARVAM_MODES = Object.freeze(['transcribe', 'translit', 'codemix', 'translate', 'verbatim']);
 const SARVAM_SYNC_MAX_SEC = 30;
@@ -67,7 +68,7 @@ class SarvamProvider extends BaseTranscriptionProvider {
         { name: 'model', value: selectedModel },
         { name: 'mode', value: mode },
         ...(langCode !== 'unknown' ? [{ name: 'language_code', value: langCode }] : []),
-        { name: 'timestamp_granularity', value: 'word' }
+        { name: 'with_timestamps', value: 'true' }
       ],
       [{ name: 'file', filename: 'audio.wav', contentType: 'audio/wav', buffer: audioBuffer }]
     );
@@ -202,7 +203,8 @@ class SarvamProvider extends BaseTranscriptionProvider {
     const apiWords = Array.isArray(data.words) && data.words.length > 0
       ? data.words
           .filter(w => w && typeof (w.text || w.word) === 'string' && Number.isFinite(Number(w.start)) && Number.isFinite(Number(w.end)))
-          .map(w => ({
+          .map((w, idx) => ({
+            id: w.id || w.wordId || `w_${idx + 1}`,
             word: String(w.text || w.word).trim(),
             start: Number(w.start),
             end: Number(w.end),
@@ -211,7 +213,7 @@ class SarvamProvider extends BaseTranscriptionProvider {
       : null;
 
     const timestamps = data.timestamps;
-    const legacyWords = !apiWords && Boolean(
+    const legacyParallelWords = !apiWords && Boolean(
       timestamps &&
       Array.isArray(timestamps.words) &&
       Array.isArray(timestamps.start_time_seconds) &&
@@ -221,6 +223,7 @@ class SarvamProvider extends BaseTranscriptionProvider {
       timestamps.words.length === timestamps.end_time_seconds.length
     )
       ? timestamps.words.map((word, idx) => ({
+          id: `w_${idx + 1}`,
           word: String(word),
           start: Number(timestamps.start_time_seconds[idx]),
           end: Number(timestamps.end_time_seconds[idx]),
@@ -228,14 +231,40 @@ class SarvamProvider extends BaseTranscriptionProvider {
         }))
       : null;
 
+    const legacyObjectWords = !apiWords && !legacyParallelWords && Array.isArray(timestamps) && timestamps.length > 0
+      ? timestamps
+          .filter(w => w && typeof (w.text || w.word) === 'string' && Number.isFinite(Number(w.start_time_seconds ?? w.start)) && Number.isFinite(Number(w.end_time_seconds ?? w.end)))
+          .map((w, idx) => ({
+            id: w.id || w.wordId || `w_${idx + 1}`,
+            word: String(w.text || w.word).trim(),
+            start: Number(w.start_time_seconds ?? w.start),
+            end: Number(w.end_time_seconds ?? w.end),
+            timing_source: 'asr_word'
+          }))
+      : null;
+
+    const legacyWords = legacyParallelWords || legacyObjectWords;
     const hasWordTimings = Boolean((apiWords && apiWords.length > 0) || (legacyWords && legacyWords.length > 0));
-    const words = hasWordTimings
+    const rawWords = hasWordTimings
       ? (apiWords || legacyWords)
       : buildEstimatedWords(data.transcript, 0, Number(durationSec) || undefined);
+
+    const words = rawWords.map((w, idx) => {
+      const roman = mode === 'translit' ? w.word : transliterationEngine.toRomanized(w.word);
+      return {
+        ...w,
+        id: w.id || `w_${idx + 1}`,
+        romanized: roman,
+        textTenglish: roman
+      };
+    });
 
     const start = words.length > 0 ? words[0].start : 0;
     const end = words.length > 0 ? words[words.length - 1].end : Math.max(0.5, Number(durationSec) || 1);
     const resolvedLang = data.language_code || langCode;
+    const segTextTenglish = mode === 'translit'
+      ? data.transcript
+      : (mode === 'translate' ? '' : transliterationEngine.toRomanized(data.transcript));
 
     return {
       provider: 'sarvam',
@@ -250,7 +279,7 @@ class SarvamProvider extends BaseTranscriptionProvider {
         end,
         text: data.transcript,
         textTelugu: String(resolvedLang).startsWith('te') && mode !== 'translit' && mode !== 'translate' ? data.transcript : '',
-        textTenglish: mode === 'translit' ? data.transcript : '',
+        textTenglish: segTextTenglish,
         textEnglish: mode === 'translate' ? data.transcript : '',
         timing_source: hasWordTimings ? 'asr_word' : 'estimated',
         words

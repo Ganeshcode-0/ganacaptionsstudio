@@ -38,6 +38,16 @@ test('The Studio template catalogue contains the exact 16 unique starting templa
   }
 });
 
+
+test('The complete 16-template catalogue is available to every customer, without a five-template cap', () => {
+  const all = templates.getAll();
+  const customerFacing = templates.getCustomerFacing();
+  assert.equal(all.length, 16);
+  assert.equal(customerFacing.length, 16);
+  assert.deepEqual(customerFacing.map(item => item.id), EXPECTED_16_IDS);
+  assert.deepEqual(templates.CUSTOMER_APPROVED_IDS, EXPECTED_16_IDS);
+});
+
 test('Applying a template changes presentation fields only and preserves transcript and every timing value', () => {
   const words = [
     { text: 'మన', start: 0.125, end: 0.310, startMs: 125, endMs: 310, timing_source: 'asr_word' },
@@ -107,7 +117,7 @@ test('Unknown and removed template IDs resolve safely to default starting templa
   assert.equal(templates.getById('does-not-exist').id, 'sapphire_script_glow');
 });
 
-test('Template-card markup is generated from the same canonical five-item catalogue', () => {
+test('Template-card markup is generated from the complete canonical 16-template catalogue', () => {
   for (const item of templates.getAll()) {
     const markup = templates.renderCardHtml(item);
     assert.ok(markup.includes('display:flex'));
@@ -171,6 +181,10 @@ test('Studio V2 only loads the canonical 16-template registry, not retired galle
   const html = fs.readFileSync(require('node:path').join(__dirname, '../../studio-v2.html'), 'utf8');
   assert.match(html, /js\/canonical-template-engine\.js/);
   assert.match(html, /js\/five-templates\.js/);
+  assert.match(html, /templateSearchInput/);
+  assert.match(html, /allCards\.length !== 16/);
+  assert.doesNotMatch(html, /getAllBuiltInTemplates\(\)\.slice\(0, 5\)/);
+  assert.doesNotMatch(html, /5 approved caption templates/);
   assert.doesNotMatch(html, /js\/pro-templates\.js/);
   assert.doesNotMatch(html, /js\/exact-template-engine\.js/);
   assert.doesNotMatch(html, /60\+ templates/);

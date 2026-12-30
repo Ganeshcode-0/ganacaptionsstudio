@@ -105,6 +105,7 @@ function createBackendApp(deps = {}) {
     driveService: centralDriveService,
     adminService,
     stateStore: driveStateStore,
+    planCatalog,
     schedulerConfigured: process.env.RETENTION_SCHEDULER_CONFIGURED === 'true'
   });
   const roughCutService = deps.roughCutService || new RoughCutStudioService({
@@ -683,7 +684,7 @@ function createBackendApp(deps = {}) {
       }
       if (pathname === '/api/projects' && method === 'POST') {
         const existing = await projectRepo.listByUser(user.id, { limit: 100, offset: 0 });
-        entitlementService.assertCanCreateProject(user.id, existing.length);
+        await entitlementService.assertCanCreateProject(user.id, existing.length);
         const body = validateProjectCreate(await readJsonBody(req, { maxBytes: 64 * 1024 }));
         const project = await projectRepo.createProject(user.id, body);
         return sendJson(res, 201, { success: true, project });
@@ -1082,7 +1083,7 @@ function createBackendApp(deps = {}) {
       if (pathname === '/api/billing/usage' && method === 'GET') {
         return sendJson(res, 200, {
           success: true,
-          entitlements: entitlementService.getUserEntitlements(user.id, undefined, {
+          entitlements: await entitlementService.getUserEntitlements(user.id, undefined, {
             isOwnerAdmin: isVerifiedOwnerAdmin(user)
           })
         });
@@ -1148,7 +1149,7 @@ function createBackendApp(deps = {}) {
         const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
         const planCode = isVerifiedOwnerAdmin(user)
           ? 'owner_admin'
-          : (entitlementService?.getUserEntitlements?.(user.id)?.planCode || 'free');
+          : ((await entitlementService?.getUserEntitlements?.(user.id))?.planCode || 'free');
         const sizeBytes = Number(body.sizeBytes || 0);
         // 1. Verify project/asset ownership & validate metadata BEFORE reserving quota
         await centralDriveService.verifyUploadOwnershipAndValidate({

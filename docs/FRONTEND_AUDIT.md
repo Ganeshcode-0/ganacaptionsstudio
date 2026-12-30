@@ -1,3 +1,5 @@
+> **Historical audit notice:** This document records an older `origin/master` baseline. It is not the current branch's feature inventory or approved product specification. Current decisions: all 16 canonical templates are customer-accessible; ElevenLabs Scribe is the only customer ASR; central Drive is primary media storage; customer/admin login and Drive owner identities are separate. Use `FOUNDER_DECISION_LOG.md`, `PRODUCT_BACKLOG.md` and current tests for release truth.
+
 # GANA CAPTIONS STUDIO — FRONTEND TECHNICAL & UX AUDIT
 
 **Inspected Baseline**: Branch `feat/frontend-cloud-ready` created from `origin/master` (`d821f39f53d60625dee50afbf60d029fcc4e9f9b`) and cross-referenced against isolated backend prep docs (`prep/backend-framework` @ `e75fdad`).
