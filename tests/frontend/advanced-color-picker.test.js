@@ -111,11 +111,13 @@ test('Mounted colour picker handles pointer, keyboard, HEX and opacity input and
 
   assert.equal(instance.getValue().hex, '#FF0000');
   elements.ganaHueWheel.dispatch('pointerdown', { clientX: 100, clientY: 50 });
-  elements.ganaHueWheel.dispatch('pointermove', { clientX: 50, clientY: 0 });
+  elements.ganaHueWheel.dispatch('pointermove', { clientX: 50, clientY: 100 });
   elements.ganaHueWheel.dispatch('pointerup');
   assert.notEqual(instance.getValue().hex, '#FF0000');
   assert.equal(calls.start, 1);
   assert.equal(calls.commit.length, 1);
+  elements.ganaHueWheel.dispatch('keydown', { key: 'ArrowRight' });
+  assert.equal(calls.start, 2);
 
   elements.ganaSaturationSquare.dispatch('pointerdown', { clientX: 170, clientY: 25 });
   elements.ganaSaturationSquare.dispatch('pointerup');
