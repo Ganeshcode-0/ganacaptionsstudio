@@ -31,6 +31,17 @@ test('Studio V2 inline JavaScript parses without syntax errors', () => {
 });
 
 
+test('Studio WebCodecs AudioBuffer decoding is limited to known bounded local Blobs', () => {
+  const decodeSection = studio.match(/const sourceBlobSize = proj\\.videoBlob[\\s\\S]*?if \\(vid\\.src\\) \\{\\s*try \\{\\s*const AudioContextClass/)?.[0] || '';
+  assert.ok(decodeSection, 'AudioBuffer source-decode contract must be present');
+  assert.match(decodeSection, /sourceBlobSize > 0/);
+  assert.match(decodeSection, /sourceBlobSize <= MAX_WEBCODECS_AUDIO_DECODE_BYTES/);
+  assert.match(decodeSection, /sourceDurEst <= MAX_WEBCODECS_AUDIO_DECODE_SEC/);
+  assert.match(decodeSection, /rawBytes = await proj\\.videoBlob\\.arrayBuffer\\(\\)/);
+  assert.doesNotMatch(decodeSection, /fetch\\(vid\\.src\\)/, 'unknown-size remote media must not be fetched fully into memory before checking the cap');
+  assert.match(decodeSection, /using streaming audio fallback/);
+});
+
 test('Studio uses the advanced HSV text colour picker with HEX, RGB and export-matched opacity', () => {
   const renderer = studio.match(/function buildCaptionStyleString\(c, replayAnim\)[\s\S]*?\n      let previewMaskLoadPromise/)?.[0] || '';
   assert.match(studio, /<script src="js\/advanced-color-picker\.js"><\/script>/);
