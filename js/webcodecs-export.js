@@ -464,7 +464,9 @@
         if (!videoCodec) continue;
 
         let audioCodec = null;
-        if (opts.audioTrack) {
+        const useAudioBuffer = Boolean(opts.audioBuffer && typeof lib.AudioBufferSource === 'function');
+        const hasAudioInput = Boolean(useAudioBuffer || opts.audioTrack);
+        if (hasAudioInput) {
           const supportedAudio = preferredCodecs(
             candidate.format.getSupportedAudioCodecs(),
             candidate.audioCodecs
@@ -486,7 +488,15 @@
 
         let audioSource = null;
         let audioError = null;
-        if (opts.audioTrack) {
+        let audioBufferPending = false;
+        if (useAudioBuffer) {
+          audioSource = new lib.AudioBufferSource({
+            codec: audioCodec,
+            quality: new lib.Quality({ bitrate: audioBitrate })
+          });
+          output.addAudioTrack(audioSource);
+          audioBufferPending = true;
+        } else if (opts.audioTrack) {
           if (typeof lib.MediaStreamAudioTrackSource !== 'function') {
             throw new Error('This Mediabunny build cannot encode the original audio track.');
           }
@@ -515,11 +525,16 @@
           fileExtension: resolvedExtension,
           videoCodec,
           audioCodec,
+          audioMode: useAudioBuffer ? 'buffer' : (opts.audioTrack ? 'track' : 'none'),
           get state() { return state; },
           async start() {
             if (state !== 'ready') throw new Error('WebCodecs export cannot be started from state ' + state + '.');
             await output.start();
             state = 'recording';
+            if (audioBufferPending && audioSource && typeof audioSource.add === 'function') {
+              await audioSource.add(opts.audioBuffer);
+              audioBufferPending = false;
+            }
             return true;
           },
           async addFrame(timestampSeconds, durationSeconds) {
@@ -536,6 +551,10 @@
             if (state !== 'recording') throw new Error('WebCodecs export cannot be finalized from state ' + state + '.');
             state = 'finalizing';
             try {
+              if (audioBufferPending && audioSource && typeof audioSource.add === 'function') {
+                await audioSource.add(opts.audioBuffer);
+                audioBufferPending = false;
+              }
               videoSource.close();
               if (opts.audioTrack && opts.audioTrack.readyState !== 'ended') opts.audioTrack.stop();
               if (audioSource && typeof audioSource.close === 'function') audioSource.close();

@@ -96,9 +96,9 @@
 
     <article class="glass-card rounded-3xl p-6 sm:p-10 space-y-8 text-sm sm:text-base text-zinc-700 leading-relaxed">
       <section class="space-y-2">
-        <h2 class="text-lg sm:text-xl font-bold text-zinc-900">1. Local-First Browser Storage</h2>
+        <h2 class="text-lg sm:text-xl font-bold text-zinc-900">1. Local-First &amp; Cloud-Synced Storage</h2>
         <p>
-          Project drafts, caption cues, styling preferences, and imported media blobs are stored locally in your browser using IndexedDB and localStorage so you can edit smoothly and offline-first. You can rename, duplicate, or permanently delete any local draft from the project dashboard at any time.
+          Project drafts, caption cues, styling preferences, and imported media blobs are stored locally in your browser using IndexedDB and localStorage so you can edit smoothly and offline-first. When you sign in, project manifests and media assets are synced to Gana Captions Studio&apos;s managed central cloud storage, and project metadata, permissions, and usage entitlements are stored in our secure cloud database. You can rename, duplicate, or delete drafts from the project dashboard at any time.
         </p>
       </section>
 
@@ -112,7 +112,7 @@
       <section class="space-y-2">
         <h2 class="text-lg sm:text-xl font-bold text-zinc-900">3. Audio, Video &amp; AI Rough Cut Processing</h2>
         <p>
-          When you request automatic captioning, transliteration, or AI Rough Cut analysis, the audio or media segment you submit is processed solely to generate word-level timestamps, transcripts, and cut suggestions for your project. We do not sell your personal information or creator footage to third parties.
+          When you request automatic captioning, transliteration, or AI Rough Cut analysis, the audio or transcript segment you submit is processed by Gana&apos;s backend and configured third-party AI speech/language providers solely to generate transcripts, word-level timestamps, and cut suggestions for your project. We do not sell your personal information or creator footage to third parties.
         </p>
       </section>
 
@@ -124,9 +124,9 @@
       </section>
 
       <section class="space-y-2">
-        <h2 class="text-lg sm:text-xl font-bold text-zinc-900">5. Security &amp; Data Deletion</h2>
+        <h2 class="text-lg sm:text-xl font-bold text-zinc-900">5. Security, Retention &amp; Data Deletion</h2>
         <p>
-          All API communication uses encrypted HTTPS transport and strict session authorization checks. Signing out clears active session credentials from your browser, and deleting a project removes its local IndexedDB media and metadata.
+          All API communication uses encrypted HTTPS transport, server-side OAuth tokens are encrypted at rest, and strict session authorization checks isolate each user&apos;s projects. Signing out clears active session credentials from your browser, deleting a project removes its local IndexedDB media and metadata (and queued cloud deletion when signed in), and temporary media stored on Free accounts is subject to automated 7-day retention cleanup.
         </p>
       </section>
 

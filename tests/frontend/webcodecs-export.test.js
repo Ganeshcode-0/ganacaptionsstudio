@@ -376,3 +376,60 @@ test('js/export.js re-exports the Studio V2 export contract helpers', () => {
   assert.equal(typeof exportModule.estimateExportFileSize, 'function');
   assert.equal(typeof exportModule.getExportPanelContract, 'function');
 });
+
+test('WebCodecs session uses AudioBufferSource when audioBuffer is provided and Studio V2 uses deterministic FPS stepping', async () => {
+  const events = [];
+  const library = {
+    Output: class {
+      constructor({ format, target }) { this.format = format; this.target = target; }
+      addVideoTrack() { events.push('video-track'); }
+      addAudioTrack() { events.push('audio-track'); }
+      async start() { events.push('start'); }
+      async finalize() { events.push('finalize'); this.target.buffer = new Uint8Array([1, 2, 3]); }
+      async cancel() {}
+    },
+    BufferTarget: class { constructor() { this.buffer = null; } },
+    CanvasSource: class {
+      async add() {}
+      close() { events.push('video-close'); }
+    },
+    AudioBufferSource: class {
+      async add(buf) { events.push('audio-buffer-add:' + buf.duration); }
+      close() { events.push('audio-close'); }
+    },
+    Quality: class {},
+    Mp4OutputFormat: class {
+      constructor() { this.mimeType = 'video/mp4'; this.fileExtension = '.mp4'; }
+      getSupportedVideoCodecs() { return ['avc']; }
+      getSupportedAudioCodecs() { return ['aac']; }
+    },
+    WebMOutputFormat: class {
+      getSupportedVideoCodecs() { return ['vp9']; }
+      getSupportedAudioCodecs() { return ['opus']; }
+    },
+    getFirstEncodableVideoCodec: async () => 'avc',
+    getFirstEncodableAudioCodec: async () => 'aac'
+  };
+  const session = await webCodecs.createSession({
+    canvas: {},
+    width: 1280,
+    height: 720,
+    fps: 30,
+    audioBuffer: { duration: 3 }
+  }, {
+    runtime: { VideoEncoder: function VideoEncoder() {}, OffscreenCanvas: function OffscreenCanvas() {} },
+    importer: async () => library
+  });
+  assert.equal(session.supported, true);
+  assert.equal(session.audioMode, 'buffer');
+  await session.start();
+  await session.addFrame(0, 1 / 30);
+  const blob = await session.finalize();
+  assert.equal(blob.size, 3);
+  assert.deepEqual(events, ['video-track', 'audio-track', 'start', 'audio-buffer-add:3', 'video-close', 'audio-close', 'finalize']);
+
+  const root = path.resolve(__dirname, '../..');
+  const html = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
+  assert.match(html, /normalizeFrameTimestamp\(\s*t,\s*lastWebCodecsTimestamp,\s*exportFps/);
+  assert.match(html, /seekToFrameTime\(frameTime\)/);
+});
