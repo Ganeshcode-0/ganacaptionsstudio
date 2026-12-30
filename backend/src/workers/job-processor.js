@@ -39,36 +39,72 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
       provider.requireConfigured();
       const language = job.payload.language || 'auto';
       const billedMinutes = Math.max(1, Math.ceil((Number(job.payload.durationSec) || 60) / 60));
+      const ownerAdmin = job.isOwnerAdmin === true;
 
-      if (entitlementService) {
-        await entitlementService.assertAndConsumeQuota({
+      let trialReservation = { reservedMinutes: 0, alreadyConsumed: false };
+      if (entitlementService && !ownerAdmin) {
+        trialReservation = await entitlementService.reserveTrialMinutes({
           userId: job.userId,
           jobId: job.id,
-          metricType: 'ai_minutes',
           units: billedMinutes
         });
       }
+      const trialMinutes = Math.min(billedMinutes, Number(trialReservation.reservedMinutes || 0));
+      const shouldCommitTrial = trialMinutes > 0 && !trialReservation.alreadyConsumed;
+      const monthlyMinutes = Math.max(0, billedMinutes - trialMinutes);
+      let monthlyQuotaConsumed = false;
 
-      await ctx.reportProgress(15);
-      let audioBuffer;
-      if (Buffer.isBuffer(job.payload.audioBuffer)) {
-        audioBuffer = job.payload.audioBuffer;
-      } else {
-        if (!storage) {
-          throw new ValidationError('Server archive storage is disabled in local-first mode. Media must be processed locally or via optional R2 storage.');
+      try {
+        if (entitlementService && monthlyMinutes > 0) {
+          await entitlementService.assertAndConsumeQuota({
+            userId: job.userId,
+            jobId: job.id,
+            metricType: 'ai_minutes',
+            units: monthlyMinutes,
+            isOwnerAdmin: ownerAdmin
+          });
+          monthlyQuotaConsumed = !ownerAdmin;
         }
-        audioBuffer = await storage.getObject(job.payload.audioObjectKey);
+      } catch (error) {
+        if (shouldCommitTrial) {
+          await entitlementService.releaseTrialMinutes({ jobId: job.id }).catch(() => {});
+        }
+        throw error;
       }
-      await ctx.reportProgress(50);
 
-      const transcript = await provider.transcribe(audioBuffer, {
-        language,
-        model,
-        durationSec: job.payload.durationSec,
-        signal: ctx.signal
-      });
+      let transcript;
+      try {
+        await ctx.reportProgress(15);
+        let audioBuffer;
+        if (Buffer.isBuffer(job.payload.audioBuffer)) {
+          audioBuffer = job.payload.audioBuffer;
+        } else {
+          if (!storage) {
+            throw new ValidationError('Server archive storage is disabled in local-first mode. Media must be processed locally or via optional R2 storage.');
+          }
+          audioBuffer = await storage.getObject(job.payload.audioObjectKey);
+        }
+        await ctx.reportProgress(50);
+        transcript = await provider.transcribe(audioBuffer, {
+          language,
+          model,
+          durationSec: job.payload.durationSec,
+          signal: ctx.signal
+        });
+      } catch (error) {
+        if (shouldCommitTrial) {
+          await entitlementService.releaseTrialMinutes({ jobId: job.id }).catch(() => {});
+        }
+        if (monthlyQuotaConsumed) {
+          await entitlementService.refundQuota({ jobId: job.id, metricType: 'ai_minutes' }).catch(() => {});
+        }
+        throw error;
+      }
+
+      if (shouldCommitTrial) {
+        await entitlementService.commitTrialMinutes({ jobId: job.id });
+      }
       await ctx.reportProgress(90);
-
       if (projectRepo && job.projectId && typeof projectRepo.saveTranscript === 'function') {
         await projectRepo.saveTranscript(job.userId, job.projectId, transcript.segments);
       }
