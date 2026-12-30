@@ -11,14 +11,15 @@
   <script src="js/api-client.js"></script>
   <script src="js/auth.js"></script>
   <style>
+    :root { --gana-white: #FFFFFF; --gana-blue: #2563EB; --gana-orange: #F97316; --gana-ink: #0F172A; }
     body { background: #07090F; color: #E2E8F0; font-family: Inter, system-ui, -apple-system, sans-serif; }
     .card { background: #0E121C; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; }
-    .nav-btn.active { background: rgba(0, 229, 184, 0.14); color: #00E5B8; border-color: rgba(0, 229, 184, 0.35); }
+    .nav-btn.active { background: rgba(37, 99, 235, 0.18); color: #93C5FD; border-color: rgba(37, 99, 235, 0.40); }
     .input { background: #07090F; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 8px 12px; color: #F8FAFC; width: 100%; font-size: 13px; }
-    .input:focus { outline: none; border-color: #00E5B8; }
+    .input:focus { outline: none; border-color: #F97316; }
     .btn { border-radius: 10px; padding: 8px 14px; font-size: 12px; font-weight: 600; transition: all .15s; cursor: pointer; }
-    .btn-primary { background: #00E5B8; color: #07090F; }
-    .btn-primary:hover { background: #2cf3cb; }
+    .btn-primary { background: #F97316; color: #FFFFFF; }
+    .btn-primary:hover { background: #FB923C; }
     .btn-ghost { background: rgba(255,255,255,0.05); color: #CBD5E1; border: 1px solid rgba(255,255,255,0.12); }
     .btn-ghost:hover { background: rgba(255,255,255,0.1); }
     .btn-danger { background: rgba(244,63,94,0.15); color: #FDA4AF; border: 1px solid rgba(244,63,94,0.3); }
@@ -29,7 +30,7 @@
   <!-- Auth Gate -->
   <div id="authGate" class="min-h-screen flex items-center justify-center p-6">
     <div class="card max-w-md w-full p-7 text-center space-y-4">
-      <div class="w-12 h-12 rounded-2xl bg-[#00E5B8]/15 border border-[#00E5B8]/35 text-[#00E5B8] flex items-center justify-center mx-auto font-black text-lg">G</div>
+      <div class="w-12 h-12 rounded-2xl bg-[#F97316]/15 border border-[#F97316]/35 text-[#F97316] flex items-center justify-center mx-auto font-black text-lg">G</div>
       <div>
         <h1 class="text-xl font-bold text-white">Admin Control Center</h1>
         <p class="text-xs text-slate-400 mt-1">Restricted control center. A verified administrator session is required, and each management request is checked by the server.</p>
@@ -46,7 +47,7 @@
       <div class="flex items-center justify-between px-2 pb-3 border-b border-white/10">
         <div>
           <div class="text-sm font-bold text-white">Gana Admin</div>
-          <div id="adminEmailLabel" class="text-[11px] text-[#00E5B8] truncate max-w-[170px]"></div>
+          <div id="adminEmailLabel" class="text-[11px] text-[#F97316] truncate max-w-[170px]"></div>
         </div>
         <button id="btnAdminSignOut" type="button" class="btn btn-ghost px-2 py-1 text-[11px]">Out</button>
       </div>
@@ -65,7 +66,7 @@
       <div class="mt-auto pt-3 border-t border-white/10 text-[11px] text-slate-500 space-y-1">
         <div>Coupons: <span class="text-slate-400">Excluded</span></div>
         <div>Problem Reports: <span class="text-amber-300/80">On Hold</span></div>
-        <a href="/studio-v2" class="block text-[#00E5B8] hover:underline pt-1">Open Studio →</a>
+        <a href="/studio-v2" class="block text-[#F97316] hover:underline pt-1">Open Studio →</a>
       </div>
     </aside>
 
@@ -90,7 +91,7 @@
             <h3 class="text-sm font-bold text-white">Module Scope &amp; Holds</h3>
             <div class="text-xs text-slate-300 space-y-1.5">
               <div class="flex justify-between"><span>Google Drive Primary Storage</span><span class="badge bg-emerald-500/15 text-emerald-300">Active</span></div>
-              <div class="flex justify-between"><span>Active Transcription Provider</span><span id="overviewProviderBadge" class="badge bg-[#00E5B8]/15 text-[#00E5B8]">elevenlabs</span></div>
+              <div class="flex justify-between"><span>Active Transcription Provider</span><span id="overviewProviderBadge" class="badge bg-[#F97316]/15 text-[#F97316]">elevenlabs</span></div>
               <div class="flex justify-between"><span>Coupon Management</span><span class="badge bg-slate-500/20 text-slate-300">Excluded</span></div>
               <div class="flex justify-between"><span>User Problem Reports</span><span class="badge bg-amber-500/15 text-amber-300">On Hold</span></div>
             </div>
@@ -139,7 +140,7 @@
       <!-- Transcription Providers -->
       <section id="sec-providers" class="hidden space-y-3">
         <div class="card p-4 text-xs text-slate-300">
-          <strong class="text-white">Runtime routing locked:</strong> ElevenLabs Scribe v1 (<code class="text-[#00E5B8]">scribe_v1</code>) is the only enabled transcription provider across all plans. Automatic fallback is disabled. Other adapters may be present, but they are not selectable or active. API key values are never displayed or returned.
+          <strong class="text-white">Runtime routing locked:</strong> ElevenLabs Scribe v1 (<code class="text-[#F97316]">scribe_v1</code>) is the only enabled transcription provider across all plans. Automatic fallback is disabled. Other adapters may be present, but they are not selectable or active. API key values are never displayed or returned.
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="providersGrid"></div>
       </section>
@@ -187,7 +188,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-bold text-white">Central Owner Google Drive (5 TB Shared Pool)</h3>
-              <p class="text-xs text-slate-400">Storage account: <code id="driveOwnerAccount" class="text-[#00E5B8]">Checking configured account…</code> • Scope: <code>drive.file</code>. Initiate with Admin login; authorize the separate 5 TB Google account.</p>
+              <p class="text-xs text-slate-400">Storage account: <code id="driveOwnerAccount" class="text-[#F97316]">Checking configured account…</code> • Scope: <code>drive.file</code>. Initiate with Admin login; authorize the separate 5 TB Google account.</p>
             </div>
             <div class="flex items-center gap-2">
               <button id="btnDriveConnect" type="button" class="btn btn-primary">Connect Drive</button>
@@ -366,7 +367,7 @@
               <div class="card p-4 space-y-2">
                 <div class="flex items-center justify-between">
                   <div class="text-sm font-bold text-white">${esc(p.name)}</div>
-                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#00E5B8]/15 text-[#00E5B8]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Active' : 'Disabled'}</span>
+                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#F97316]/15 text-[#F97316]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Active' : 'Disabled'}</span>
                 </div>
                 <div class="text-xs text-slate-400">Env key present: <span class="${p.configured ? 'text-emerald-300' : 'text-amber-300'} font-semibold">${p.configured ? 'Present (untested)' : 'Not set'}</span></div>
                 <div class="text-[11px] text-slate-500">Runtime routing: <code>ElevenLabs Scribe only</code> • Model: <code>${esc(p.defaultModel || 'scribe_v1')}</code> • No automatic fallback</div>
@@ -451,7 +452,7 @@
           } else if (name === 'audit') {
             const { logs } = await adminFetch('/api/admin/audit-logs?limit=100');
             document.getElementById('auditTableBody').innerHTML = logs.length
-              ? logs.map(l => `<tr><td class="py-2 text-slate-400">${esc((l.createdAt || '').replace('T', ' ').slice(0, 19))}</td><td>${esc(l.actorEmail || l.actorUserId || '-')}</td><td class="font-mono text-[#00E5B8]">${esc(l.action)}</td><td>${esc(l.targetType)}:${esc(l.targetId)}</td></tr>`).join('')
+              ? logs.map(l => `<tr><td class="py-2 text-slate-400">${esc((l.createdAt || '').replace('T', ' ').slice(0, 19))}</td><td>${esc(l.actorEmail || l.actorUserId || '-')}</td><td class="font-mono text-[#F97316]">${esc(l.action)}</td><td>${esc(l.targetType)}:${esc(l.targetId)}</td></tr>`).join('')
               : `<tr><td colspan="4" class="py-4 text-center text-slate-500">No admin mutations recorded yet.</td></tr>`;
           }
           setBanner('Synced');
