@@ -102,7 +102,14 @@
     let alpha = 1;
     let destroyed = false;
     let lastCommit = '';
+    let editActive = false;
     let activePointerCleanup = null;
+
+    function beginEdit() {
+      if (editActive) return;
+      editActive = true;
+      if (typeof options.onStart === 'function') options.onStart();
+    }
 
     function color() {
       return hsvToHex(hsv.h, hsv.s, hsv.v);
@@ -113,9 +120,10 @@
       const hex = color();
       const signature = hex + ':' + alpha.toFixed(3);
       if (typeof options.onInput === 'function') options.onInput(hex, alpha);
-      if (commit && signature !== lastCommit) {
+      if (commit) {
+        if (signature !== lastCommit && typeof options.onCommit === 'function') options.onCommit(hex, alpha);
         lastCommit = signature;
-        if (typeof options.onCommit === 'function') options.onCommit(hex, alpha);
+        editActive = false;
       }
     }
 
@@ -135,11 +143,20 @@
       if (alphaValue) alphaValue.textContent = Math.round(alpha * 100) + '%';
       if (alphaSlider) alphaSlider.value = String(Math.round(alpha * 100));
       if (wheelValue) wheelValue.textContent = Math.round(hsv.h) + '°';
+      wheel.setAttribute('aria-valuenow', String(Math.round(hsv.h)));
+      square.setAttribute('aria-valuetext', 'Saturation ' + Math.round(hsv.s * 100) + ' percent, brightness ' + Math.round(hsv.v * 100) + ' percent');
+      alphaSlider.style.background = 'linear-gradient(to right, transparent, ' + hex + ')';
       if (shouldEmit) emit(commit);
     }
 
     function setHue(value, shouldEmit = true, commit = false) {
       hsv.h = ((Number(value) % 360) + 360) % 360;
+      render(shouldEmit, commit);
+    }
+
+    function setSquareValues(saturation, brightness, shouldEmit = true, commit = false) {
+      hsv.s = clamp(saturation, 0, 1);
+      hsv.v = clamp(brightness, 0, 1);
       render(shouldEmit, commit);
     }
 
@@ -166,6 +183,7 @@
       target.addEventListener('pointerdown', event => {
         if (event.button !== undefined && event.button !== 0) return;
         event.preventDefault();
+        beginEdit();
         try { target.setPointerCapture(event.pointerId); } catch (_) {}
         update(event, true, false);
         const move = moveEvent => update(moveEvent, true, false);
@@ -184,27 +202,37 @@
       });
       target.addEventListener('keydown', event => {
         const step = event.shiftKey ? 10 : 1;
-        if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
-          event.preventDefault();
-          update({ clientX: target.getBoundingClientRect().left + target.getBoundingClientRect().width / 2 + step,
-            clientY: target.getBoundingClientRect().top + target.getBoundingClientRect().height / 2 }, true, true);
-        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
-          event.preventDefault();
-          update({ clientX: target.getBoundingClientRect().left + target.getBoundingClientRect().width / 2 - step,
-            clientY: target.getBoundingClientRect().top + target.getBoundingClientRect().height / 2 - step }, true, true);
+        const sign = (event.key === 'ArrowRight' || event.key === 'ArrowUp') ? 1
+          : (event.key === 'ArrowLeft' || event.key === 'ArrowDown') ? -1 : 0;
+        if (!sign) return;
+        event.preventDefault();
+        beginEdit();
+        if (target === wheel) {
+          setHue(hsv.h + sign * step, true, true);
+        } else if (target === square) {
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            setSquareValues(hsv.s + sign * step / 100, hsv.v, true, true);
+          } else {
+            setSquareValues(hsv.s, hsv.v + sign * step / 100, true, true);
+          }
         }
       });
     }
 
     bindPointer(wheel, setHueFromPoint);
     bindPointer(square, setSquareFromPoint);
+    hueSlider.addEventListener('pointerdown', beginEdit);
+    hueSlider.addEventListener('keydown', beginEdit);
     hueSlider.addEventListener('input', () => setHue(hueSlider.value, true, false));
     hueSlider.addEventListener('change', () => emit(true));
+    alphaSlider.addEventListener('pointerdown', beginEdit);
+    alphaSlider.addEventListener('keydown', beginEdit);
     alphaSlider.addEventListener('input', () => {
       alpha = clamp(Number(alphaSlider.value) / 100, 0, 1);
       render(true, false);
     });
     alphaSlider.addEventListener('change', () => emit(true));
+    hexInput.addEventListener('focus', beginEdit);
     hexInput.addEventListener('change', () => {
       const normalized = normalizeHex(hexInput.value);
       if (!normalized) {
@@ -221,6 +249,7 @@
     function setValue(value, alphaValueInput = 1) {
       hsv = hexToHsv(value) || { h: 0, s: 0, v: 1 };
       alpha = clamp(Number(alphaValueInput), 0, 1);
+      editActive = false;
       lastCommit = color() + ':' + alpha.toFixed(3);
       render(false, false);
     }
