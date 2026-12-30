@@ -125,9 +125,9 @@ const DEFAULT_KNOWLEDGE_DOCS = Object.freeze([
     category: 'architecture',
     tags: ['storage', 'google-drive', 'supabase'],
     contentMd:
-      '1. Central Owner Google Drive: Primary cloud media storage for customer source videos, project manifests, captions, audio, templates, and exports. Customer requests are scoped to the authenticated user and owned project; central owner credentials are never exposed to customers.\\n' +
-      '2. Supabase Auth + PostgreSQL: Account identity, access control, subscriptions, usage ledger, Drive file references, billing state, audit logs, and Admin Control Center metadata. Supabase does not store video or other media bytes.\\n' +
-      '3. Browser IndexedDB: Local editing cache and offline outbox for responsive editing and recovery. It synchronizes with central Drive when connected and is not the primary cloud media store.\\n' +
+      '1. Central Owner Google Drive: Primary cloud media storage for customer source videos, project manifests, captions, audio, templates, and exports. Customer requests are scoped to the authenticated user and owned project; central owner credentials are never exposed to customers.\n' +
+      '2. Supabase Auth + PostgreSQL: Account identity, access control, subscriptions, usage ledger, Drive file references, billing state, audit logs, and Admin Control Center metadata. Supabase does not store video or other media bytes.\n' +
+      '3. Browser IndexedDB: Local editing cache and offline outbox for responsive editing and recovery. It synchronizes with central Drive when connected and is not the primary cloud media store.\n' +
       '4. Separate identities: OWNER_ADMIN_EMAIL identifies the verified application administrator; GOOGLE_DRIVE_OWNER_EMAIL identifies the distinct central storage-owner account.'
   },
   {
