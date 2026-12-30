@@ -141,7 +141,7 @@
       supabasePublishableKey,
       maxUploadBytes,
       allowedUploadExtensions: ['.mp4', '.webm', '.mov', '.wav', '.mp3'],
-      supportedProviders: ['gemini', 'deepgram', 'sarvam', 'groq', 'elevenlabs'],
+      supportedProviders: ['elevenlabs'],
       requestTimeoutMs: 30_000,
       diagnostics: Object.freeze({
         env,

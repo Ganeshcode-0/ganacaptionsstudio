@@ -13,6 +13,7 @@
 
 - Customer ASR is ElevenLabs Scribe `scribe_v1` for every plan. Do not use alternative provider routing or fallback.
 - All 16 canonical caption templates remain customer-accessible. Do not reintroduce a five-template cap or break saved project IDs.
+- Gana brand palette: white and blue are primary, orange is the distinctive accent, and dark ink/black is used sparingly. Keep media preview areas neutral where needed for accurate video monitoring.
 - App admin/login account is `ganacaptionsstudio@gmail.com`; central Drive owner is a separate identity configured by `GOOGLE_DRIVE_OWNER_EMAIL`.
 - Central owner Drive stores primary media. Supabase stores authentication and PostgreSQL metadata, not media bytes.
 - Free media: 200 MB and 7-day retention. Paid media retention: 98 days. Team per-customer/per-file limits remain unapproved.

@@ -39,3 +39,72 @@
 .gana-orange-highlight {
   color: var(--gana-orange);
 }
+
+/* Shared Gana editor chrome: white surfaces, blue structure, orange emphasis.
+   The actual video monitor remains dark so footage and caption contrast are accurate. */
+#editorView,
+#editorView #editorBody,
+#editorView #stageAndTimeline {
+  background: #F8FAFC !important;
+  color: #0F172A !important;
+}
+#editorView > header {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border-bottom: 1px solid rgba(37, 99, 235, 0.18) !important;
+}
+#editorView > header #editorProjectTitle,
+#editorView > header .text-white,
+#editorView > header .text-slate-200 {
+  color: #0F172A !important;
+}
+#editorView [class*="bg-[#07090F]"],
+#editorView [class*="bg-[#0B0E16]"],
+#editorView [class*="bg-[#0E121B]"],
+#editorView [class*="bg-[#11141D]"],
+#editorView [class*="bg-[#141824]"],
+#editorView [class*="bg-[#151926]"] {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border-color: rgba(37, 99, 235, 0.16) !important;
+}
+#editorView [class*="bg-[#07090F]"] .text-white,
+#editorView [class*="bg-[#07090F]"] .text-slate-200,
+#editorView [class*="bg-[#07090F]"] .text-slate-300,
+#editorView [class*="bg-[#07090F]"] .text-slate-400,
+#editorView [class*="bg-[#0B0E16]"] .text-white,
+#editorView [class*="bg-[#0B0E16]"] .text-slate-200,
+#editorView [class*="bg-[#0B0E16]"] .text-slate-300,
+#editorView [class*="bg-[#0B0E16]"] .text-slate-400,
+#editorView [class*="bg-[#0E121B]"] .text-white,
+#editorView [class*="bg-[#0E121B]"] .text-slate-200,
+#editorView [class*="bg-[#0E121B]"] .text-slate-300,
+#editorView [class*="bg-[#0E121B]"] .text-slate-400,
+#editorView [class*="bg-[#11141D]"] .text-white,
+#editorView [class*="bg-[#11141D]"] .text-slate-200,
+#editorView [class*="bg-[#11141D]"] .text-slate-300,
+#editorView [class*="bg-[#11141D]"] .text-slate-400,
+#editorView [class*="bg-[#141824]"] .text-white,
+#editorView [class*="bg-[#141824]"] .text-slate-200,
+#editorView [class*="bg-[#141824]"] .text-slate-300,
+#editorView [class*="bg-[#141824]"] .text-slate-400,
+#editorView [class*="bg-[#151926]"] .text-white,
+#editorView [class*="bg-[#151926]"] .text-slate-200,
+#editorView [class*="bg-[#151926]"] .text-slate-300,
+#editorView [class*="bg-[#151926]"] .text-slate-400 {
+  color: #334155 !important;
+}
+#editorView [class*="border-white/10"],
+#editorView [class*="border-white/15"],
+#editorView [class*="border-white/20"] {
+  border-color: rgba(37, 99, 235, 0.16) !important;
+}
+#editorView input::placeholder,
+#editorView textarea::placeholder {
+  color: #64748B !important;
+}
+#editorView ::-webkit-scrollbar-thumb {
+  background: rgba(37, 99, 235, 0.28);
+  border-radius: 99px;
+}
+

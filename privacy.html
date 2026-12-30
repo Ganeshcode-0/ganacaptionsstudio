@@ -114,7 +114,7 @@
       <section class="space-y-2">
         <h2 class="text-lg sm:text-xl font-bold text-slate-900">3. Audio, Video &amp; AI Rough Cut Processing</h2>
         <p>
-          When you request automatic captioning, transliteration, or AI Rough Cut analysis, the audio or transcript segment you submit is processed by Gana&apos;s backend and configured third-party AI speech/language providers solely to generate transcripts, word-level timestamps, and cut suggestions for your project. We do not sell your personal information or creator footage to third parties.
+          When you request automatic captioning, the audio you submit is processed by Gana&apos;s backend and ElevenLabs Scribe to generate transcripts and word-level timestamps. Transcript text may also be processed by Gana&apos;s configured language services for transliteration or AI Rough Cut suggestions. We do not sell your personal information or creator footage to third parties.
         </p>
       </section>
 
@@ -128,7 +128,7 @@
       <section class="space-y-2">
         <h2 class="text-lg sm:text-xl font-bold text-slate-900">5. Security, Retention &amp; Data Deletion</h2>
         <p>
-          API communication uses HTTPS transport, server-side storage authorization tokens are encrypted at rest with AES-256-GCM, and authenticated user-scoped checks isolate each account&apos;s projects. Signing out clears active session credentials from your browser, deleting a project removes its local IndexedDB media and metadata (and queues cloud deletion when signed in), and uploaded media on Free accounts is subject to automated 7-day retention cleanup.
+          API communication uses HTTPS transport, server-side storage authorization tokens are encrypted at rest with AES-256-GCM, and authenticated user-scoped checks isolate each account&apos;s projects. Signing out clears active session credentials from your browser, deleting a project removes its local IndexedDB media and metadata (and queues cloud deletion when signed in), Free-plan media is subject to automated 7-day retention cleanup, and paid-plan media is retained for up to 98 days in accordance with the active plan.
         </p>
       </section>
 
@@ -141,7 +141,7 @@
 
   <footer class="border-t border-blue-100 py-8 px-4 text-center text-xs text-slate-500 bg-[#EFF6FF]/60">
     <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-      <span>Gana Captions Studio • White &amp; Blue Privacy Center</span>
+      <span>Gana Captions Studio • White, Blue &amp; Orange Privacy Center</span>
       <div class="flex items-center gap-4 font-medium">
         <a href="index.html" class="hover:text-[#2563EB] transition-colors">Home</a>
         <a href="/studio-v2" class="hover:text-[#2563EB] transition-colors">Studio</a>
