@@ -94,18 +94,10 @@ function createProviderRegistry(options = {}) {
     ['deepgram', new DeepgramProvider({ ...shared, apiKey: providerKeys.deepgramApiKey, baseUrl: options.baseUrls?.deepgram })]
   ]);
 
-  function selectBestForLanguage(language = 'auto') {
-    const lang = String(language || 'auto').toLowerCase();
-    const isIndic = ['te', 'telugu', 'tenglish', 'hi', 'hindi', 'hinglish', 'ta', 'tamil', 'tanglish', 'ml', 'malayalam', 'manglish', 'kn', 'kannada', 'kanglish', 'bn', 'bengali', 'banglish', 'mr', 'marathi', 'gu', 'gujarati', 'pa', 'punjabi'].includes(lang);
-    const priority = isIndic
-      ? ['indic_whisperx', 'chariot', 'cartesia', 'gemini', 'groq', 'deepgram', 'elevenlabs']
-      : ['deepgram', 'cartesia', 'indic_whisperx', 'groq', 'gemini', 'chariot', 'elevenlabs'];
-    for (const name of priority) {
-      const p = registry.get(name);
-      if (p && p.isConfigured()) return p;
-    }
-    return registry.get(isIndic ? 'groq' : 'deepgram');
+  function selectBestForLanguage() {
+    return registry.get('elevenlabs');
   }
+
 
   function get(name) {
     const key = String(name || '').toLowerCase();
@@ -116,108 +108,64 @@ function createProviderRegistry(options = {}) {
     return provider;
   }
 
-  function isProPlan(planCode) {
-    const plan = String(planCode || 'free').toLowerCase();
-    return ['pro', 'creator', 'pro_creator', 'studio', 'owner_admin'].includes(plan);
+  function allowedProvidersForPlan() {
+    return ['elevenlabs'];
   }
 
-  function allowedProvidersForPlan(planCode) {
-    return isProPlan(planCode) ? Object.keys(TRANSCRIPTION_MODEL_CATALOG) : [...FREE_TRANSCRIPTION_PROVIDERS];
-  }
 
   function resolveModel(providerName, requestedModel) {
     const provider = String(providerName || '').toLowerCase();
-    const spec = TRANSCRIPTION_MODEL_CATALOG[provider];
-    if (!spec) {
-      throw new ValidationError(`No user-selectable transcription model is registered for provider "${provider}".`);
+    if (provider !== 'elevenlabs') {
+      throw new ForbiddenError('Only ElevenLabs is enabled for Gana transcription.');
     }
-    const model = requestedModel ? String(requestedModel).trim() : spec.defaultModel;
-    if (!spec.models.some(item => item.id === model)) {
-      throw new ValidationError(`Unsupported model "${model}" for provider "${provider}".`);
+    const model = requestedModel ? String(requestedModel).trim() : 'scribe_v1';
+    if (model !== 'scribe_v1') {
+      throw new ValidationError('Unsupported ElevenLabs transcription model: ' + model);
     }
     return model;
   }
 
-  function listTranscriptionOptions({ planCode = 'free' } = {}) {
-    const allowed = new Set(allowedProvidersForPlan(planCode));
-    return Object.entries(TRANSCRIPTION_MODEL_CATALOG).map(([id, spec]) => ({
-      id,
+  function listTranscriptionOptions() {
+    const spec = TRANSCRIPTION_MODEL_CATALOG.elevenlabs;
+    const provider = registry.get('elevenlabs');
+    return [{
+      id: 'elevenlabs',
       label: spec.label,
       description: spec.description,
-      configured: Boolean(registry.get(id)?.isConfigured()),
-      planAllowed: allowed.has(id),
-      wordTimestamps: Boolean(spec.wordTimestamps),
-      defaultModel: spec.defaultModel,
+      configured: Boolean(provider?.isConfigured()),
+      planAllowed: true,
+      wordTimestamps: true,
+      defaultModel: 'scribe_v1',
       models: spec.models.map(model => ({ ...model }))
-    }));
+    }];
   }
 
-  function selectForPlan({ planCode = 'free', requestedProvider = 'auto' } = {}) {
-    const req = String(requestedProvider || 'auto').toLowerCase();
-    const allowed = allowedProvidersForPlan(planCode);
-
-    if (req !== 'auto') {
-      if (!allowed.includes(req)) {
-        throw new ForbiddenError(`Provider "${req}" is not available on the current plan. Free creators can use Groq or Deepgram; other providers require Pro or Creator.`);
-      }
-      if (!registry.has(req)) {
-        throw new ValidationError(`Unsupported AI provider "${req}".`);
-      }
-      return { primary: registry.get(req), fallback: null };
+  function selectForPlan({ requestedProvider = 'auto' } = {}) {
+    const requested = String(requestedProvider || 'auto').toLowerCase();
+    if (!['auto', 'elevenlabs'].includes(requested)) {
+      throw new ForbiddenError('Only ElevenLabs Scribe is enabled for transcription on every Gana plan.');
     }
-
-    if (!isProPlan(planCode)) {
-      const groq = registry.get('groq');
-      const deepgram = registry.get('deepgram');
-      if (groq?.isConfigured()) return { primary: groq, fallback: deepgram?.isConfigured() ? deepgram : null };
-      if (deepgram?.isConfigured()) return { primary: deepgram, fallback: null };
-      return { primary: groq, fallback: deepgram };
-    }
-
-    // Chariot is preferred for paid automatic transcription; fall back to another
-    // configured provider. Sarvam is retained internally but is not selectable here.
-    const paidPriority = ['chariot', 'cartesia', 'groq', 'deepgram', 'gemini', 'gnani', 'elevenlabs'];
-    const primary = paidPriority.map(name => registry.get(name))
-      .find(provider => provider && provider.isConfigured()) || registry.get('groq');
-    const fallback = primary?.name === 'groq' && registry.get('deepgram')?.isConfigured()
-      ? registry.get('deepgram') : null;
-    return { primary, fallback };
+    return { primary: registry.get('elevenlabs'), fallback: null };
   }
 
   async function transcribeWithPlanRouting(audioBuffer, options = {}) {
-    const { primary, fallback } = selectForPlan({
-      planCode: options.planCode || 'free',
-      requestedProvider: options.requestedProvider || 'auto'
-    });
-
-    const primaryOptions = {
-      ...options,
-      model: resolveModel(primary.name, options.model)
-    };
-
+    const { primary } = selectForPlan({ requestedProvider: options.requestedProvider || 'auto' });
+    const model = resolveModel('elevenlabs', options.model);
     try {
-      return await primary.transcribe(audioBuffer, primaryOptions);
-    } catch (primaryErr) {
-      const recoverable = primaryErr && (
-        primaryErr.retryable ||
-        primaryErr.statusCode === 429 ||
-        primaryErr.statusCode === 402 ||
-        primaryErr.statusCode >= 500 ||
-        primaryErr.code === 'PROVIDER_NOT_CONFIGURED'
-      );
-      if (fallback && fallback.isConfigured() && recoverable) {
-        return await fallback.transcribe(audioBuffer, { ...options, model: resolveModel(fallback.name) });
+      primary.requireConfigured();
+      return await primary.transcribe(audioBuffer, { ...options, model });
+    } catch (error) {
+      if (error instanceof ProviderError || error instanceof ForbiddenError || error instanceof ValidationError) {
+        throw error;
       }
-      if (primaryErr instanceof ProviderError || primaryErr instanceof ForbiddenError || primaryErr instanceof ValidationError) {
-        throw primaryErr;
-      }
-      throw new ProviderError(primaryErr?.message || 'Transcription failed.', {
+      throw new ProviderError(error?.message || 'ElevenLabs transcription failed.', {
         code: 'PROVIDER_FAILED',
         statusCode: 502,
-        provider: primary.name
+        provider: 'elevenlabs'
       });
     }
   }
+
 
   function listStatus() {
     const status = {};
