@@ -728,10 +728,11 @@
           <!-- Sixteen canonical caption templates (v3.0.0); no legacy template registries. -->
           <div id="tabTemplates" class="hidden space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <div class="text-[11px] text-slate-400">5 approved caption templates. Applying a style never changes word or caption timing.</div>
+              <div class="text-[11px] text-slate-400">All 16 caption templates. Applying a style never changes word or caption timing.</div>
               <button id="btnApplyTemplateAll" type="button" title="Apply the selected caption style to every caption" class="px-2.5 py-1.5 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/35 text-[11px] font-bold shrink-0 hover:bg-[#FF9F1C]/25">Apply to all</button>
             </div>
-            <div id="templateCardGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+            <input id="templateSearchInput" type="search" autocomplete="off" aria-label="Search caption templates" placeholder="Search all 16 templates…" class="w-full rounded-lg bg-[#0B0E16] border border-white/10 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-[#FF9F1C] outline-none" />
+            <div id="templateCardGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-80 overflow-y-auto pr-1"></div>
           </div>
 
           <!-- TAB 3: CAPCUT SMOOTH STYLE SHEET -->
@@ -2657,14 +2658,22 @@
       function renderTemplateCards() {
         const grid = document.getElementById('templateCardGrid');
         if (!grid) return;
-        const cards = window.GanaFiveTemplates?.getCustomerFacing?.() || getAllBuiltInTemplates().slice(0, 5);
+        const allCards = window.GanaFiveTemplates?.getCustomerFacing?.() || getAllBuiltInTemplates();
+        const query = String(document.getElementById('templateSearchInput')?.value || '').trim().toLowerCase();
+        const cards = query
+          ? allCards.filter(card => [card.name, card.category, card.description].some(value => String(value || '').toLowerCase().includes(query)))
+          : allCards;
         const selected = getSelectedCaption();
         const selectedId = window.GanaFiveTemplates?.resolveId?.(
           selected?.tplId || selected?.templateId || selected?.exactTemplateId
         ) || 'clean_word_drop';
 
-        if (cards.length !== 5) {
-          grid.innerHTML = '<div class="col-span-full p-4 text-center rounded-xl border border-rose-400/30 bg-rose-500/5 text-xs text-rose-200">The 5-template catalogue failed validation. Template selection is disabled.</div>';
+        if (!allCards.length || allCards.length !== 16) {
+          grid.innerHTML = '<div class="col-span-full p-4 text-center rounded-xl border border-rose-400/30 bg-rose-500/5 text-xs text-rose-200">The canonical 16-template catalogue failed validation. Template selection is disabled.</div>';
+          return;
+        }
+        if (!cards.length) {
+          grid.innerHTML = '<div class="col-span-full p-5 text-center text-xs text-slate-500">No templates match that search.</div>';
           return;
         }
 
@@ -4737,8 +4746,9 @@
         e.target.value = '';
       });
 
-      // Five-template caption system.
-      document.getElementById('btnApplyTemplateAll')?.addEventListener('click', () => {
+      // Canonical 16-template caption system.
+      document.getElementById('templateSearchInput')?.addEventListener('input', renderTemplateCards);
+       document.getElementById('btnApplyTemplateAll')?.addEventListener('click', () => {
         const list = getCaptions();
         if (!list.length) { showToast('No captions to style'); return; }
         const selected = getSelectedCaption() || list[0];
