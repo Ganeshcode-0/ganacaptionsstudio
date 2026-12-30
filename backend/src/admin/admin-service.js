@@ -67,13 +67,20 @@ const DEFAULT_INTEGRATIONS = Object.freeze([
   {
     id: 'int-gdrive',
     serviceKey: 'google_drive',
-    displayName: 'Google Drive BYOS (drive.file)',
+    displayName: 'Central Owner Google Drive',
     category: 'storage',
-    purpose: 'User-owned primary storage for videos, manifests, captions, templates, and exports',
-    envVarNames: ['GOOGLE_CLIENT_ID'],
+    purpose: 'Primary cloud media storage for customer projects, with customer-scoped access through the Gana API',
+    envVarNames: [
+      'GOOGLE_DRIVE_CLIENT_ID',
+      'GOOGLE_DRIVE_CLIENT_SECRET',
+      'GOOGLE_DRIVE_OWNER_EMAIL',
+      'GOOGLE_DRIVE_TOKEN_ENCRYPTION_KEY',
+      'GOOGLE_DRIVE_REDIRECT_URI',
+      'GOOGLE_DRIVE_WEBHOOK_TOKEN'
+    ],
     docsUrl: 'https://developers.google.com/drive/api/guides/about-sdk',
     status: 'active',
-    notes: 'Resumable uploads and structured project folders'
+    notes: 'Central storage-owner identity is separate from OWNER_ADMIN_EMAIL; customer media access is isolated by authenticated user and project'
   },
   {
     id: 'int-cf-pages',
@@ -118,9 +125,10 @@ const DEFAULT_KNOWLEDGE_DOCS = Object.freeze([
     category: 'architecture',
     tags: ['storage', 'google-drive', 'supabase'],
     contentMd:
-      '1. User Google Drive (drive.file): Primary storage for source videos, project.json manifests, captions, audio, templates, and exports.\n' +
-      '2. Supabase PostgreSQL: Identity, Drive file ID references, subscriptions, usage ledger, audit logs, and Admin Control Center tables.\n' +
-      '3. Browser Memory: Temporary recreated Object URLs only — never relied on for persistence.'
+      '1. Central Owner Google Drive: Primary cloud media storage for customer source videos, project manifests, captions, audio, templates, and exports. Customer requests are scoped to the authenticated user and owned project; central owner credentials are never exposed to customers.\\n' +
+      '2. Supabase Auth + PostgreSQL: Account identity, access control, subscriptions, usage ledger, Drive file references, billing state, audit logs, and Admin Control Center metadata. Supabase does not store video or other media bytes.\\n' +
+      '3. Browser IndexedDB: Local editing cache and offline outbox for responsive editing and recovery. It synchronizes with central Drive when connected and is not the primary cloud media store.\\n' +
+      '4. Separate identities: OWNER_ADMIN_EMAIL identifies the verified application administrator; GOOGLE_DRIVE_OWNER_EMAIL identifies the distinct central storage-owner account.'
   },
   {
     id: 'kb-provider-routing',
@@ -473,6 +481,14 @@ class AdminService {
           contentMd: policy.contentMd
         };
       }
+      if (doc?.id === 'kb-storage-arch' || doc?.slug === 'three-layer-storage-architecture') {
+        const policy = DEFAULT_KNOWLEDGE_DOCS.find(item => item.id === 'kb-storage-arch');
+        return {
+          ...doc,
+          tags: [...policy.tags],
+          contentMd: policy.contentMd
+        };
+      }
       return doc;
     });
     const stored = this.store?.listKnowledgeDocs
@@ -535,6 +551,24 @@ class AdminService {
   listIntegrations() {
     const normalize = items => {
       const integrations = Array.isArray(items) ? items.map(item => ({ ...item })) : [];
+      const centralDrivePolicy = DEFAULT_INTEGRATIONS.find(item => item.serviceKey === 'google_drive');
+      const centralDrive = integrations.find(item => item.serviceKey === 'google_drive');
+      if (centralDrive) {
+        Object.assign(centralDrive, {
+          displayName: centralDrivePolicy.displayName,
+          category: centralDrivePolicy.category,
+          purpose: centralDrivePolicy.purpose,
+          envVarNames: [...centralDrivePolicy.envVarNames],
+          docsUrl: centralDrivePolicy.docsUrl,
+          notes: centralDrivePolicy.notes
+        });
+      } else {
+        integrations.push({
+          ...centralDrivePolicy,
+          envVarNames: [...centralDrivePolicy.envVarNames]
+        });
+      }
+
       const runtimeProvider = integrations.find(item => item.serviceKey === 'elevenlabs');
       if (!runtimeProvider) {
         integrations.push({
