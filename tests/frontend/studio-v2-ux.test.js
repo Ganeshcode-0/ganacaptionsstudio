@@ -343,3 +343,17 @@ test('Task 8-9: Clean MP4/WebM export modal, source-aware dims, FPS/profiles, Ro
   assert.ok(studio.includes('function setStudioLoadingOverlay(visible'));
   assert.ok(studio.includes("this.src='assets/gana-logo.png'"));
 });
+
+
+test('Animation picker searches the complete animation library without file uploads', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const studio = fs.readFileSync(path.join(__dirname, '../../studio-v2.html'), 'utf8');
+  const renderer = studio.match(/function renderAnimationCards\(\)[\s\S]*?\/\/ ==================== SELECTION & PLAYBACK/ )?.[0] || '';
+  assert.match(studio, /id="animationSearch" type="search"/);
+  assert.match(studio, /addEventListener\('input', renderAnimationCards\)/);
+  assert.match(renderer, /getByCategory\(searchQuery \? 'all' : state\.activeAnimCat\)/);
+  assert.match(renderer, /visibleItems = searchQuery[\s\S]*\.filter\(item => String\(item\.name/);
+  assert.match(renderer, /No animations match that search/);
+  assert.doesNotMatch(studio, /creatorAnimationFileInput|btnUploadCreatorAnimation|saveUploadedAnimation/);
+});
