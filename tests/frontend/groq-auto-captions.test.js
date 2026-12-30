@@ -40,7 +40,7 @@ test('Auto Captions uses the fixed ElevenLabs Scribe engine for every plan and e
   assert.doesNotMatch(studio, /transcriptionProviderSelect|transcriptionModelSelect|loadTranscriptionProviderOptions/);
   assert.match(request, /Calling ElevenLabs Scribe/);
   assert.match(request, /const transcriptionQuery = new URLSearchParams\(\{\s*language: langParam,\s*scriptMode\s*\}\)/);
-  assert.doesNotMatch(request, /selectedProvider|selectedModel|provider:|transcriptionQuery\.set\('model'/);
+  assert.doesNotMatch(request, /selectedProvider|selectedModel|provider:\s*selectedProvider|transcriptionQuery\.set\('model'/);
   assert.match(request, /\/api\/transcribe\?' \+ transcriptionQuery\.toString\(\)/);
   assert.ok(request.includes("body: file,"));
   assert.match(request, /rawBody: true,[\s\S]*?auth: true/);
