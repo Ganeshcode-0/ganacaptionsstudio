@@ -11,12 +11,16 @@
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     :root {
-      --bg: #FFFFFF;
+      --brand-white: #FFFFFF;
+      --brand-blue: #2563EB;
+      --brand-orange: #F97316;
+      --brand-ink: #0F172A;
+      --bg: var(--brand-white);
       --surface: #EFF6FF;
-      --fg: #0F172A;
+      --fg: var(--brand-ink);
       --muted: #475569;
       --border: rgba(37, 99, 235, 0.18);
-      --primary: #2563EB;
+      --primary: var(--brand-blue);
       --primary-hover: #1D4ED8;
     }
     html, body {
@@ -65,7 +69,7 @@
   <header class="fixed top-4 left-0 right-0 z-50 px-4 flex justify-center pointer-events-none">
     <nav aria-label="Primary navigation" class="pill-nav pointer-events-auto rounded-full px-3 sm:px-5 py-2 flex items-center gap-3 sm:gap-7 max-w-4xl w-full justify-between">
       <a href="index.html" class="flex items-center gap-2.5 shrink-0">
-        <img src="assets/gana-logo.png" alt="Gana Captions Studio" class="w-8 h-8 rounded-xl object-cover shadow-sm" />
+        <img src="assets/gana-logo.png" alt="Gana Captions Studio" class="w-8 h-8 rounded-xl object-cover shadow-sm ring-1 ring-orange-300" />
         <span class="font-bold text-sm sm:text-base tracking-tight text-slate-900">Gana Captions</span>
       </a>
       <div class="hidden sm:flex items-center gap-5 text-xs font-semibold text-slate-600">
@@ -139,7 +143,7 @@
 
   <footer class="border-t border-blue-100 py-8 px-4 text-center text-xs text-slate-500 bg-[#EFF6FF]/60">
     <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-      <span>Gana Captions Studio • White &amp; Blue Privacy Center</span>
+      <span>Gana Captions Studio • White, Blue &amp; Orange Privacy Center</span>
       <div class="flex items-center gap-4 font-medium">
         <a href="index.html" class="hover:text-[#2563EB] transition-colors">Home</a>
         <a href="/studio-v2" class="hover:text-[#2563EB] transition-colors">Studio</a>
