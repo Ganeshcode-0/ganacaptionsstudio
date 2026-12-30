@@ -21,7 +21,7 @@ const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const { spawn } = require('child_process');
-const { AppError, ValidationError } = require('../errors/app-errors');
+const { AppError, ValidationError, ForbiddenError } = require('../errors/app-errors');
 
 const PAUSE_SENTENCE_SPLIT_SEC = 0.85;
 const MAX_SENTENCE_WORDS = 35;
@@ -216,14 +216,20 @@ class TranscriptPipeline {
   }
 
   /**
-   * Lists honest availability for all supported transcription backends.
+   * Customer-facing capabilities show only the active ASR service.
+   * Alternative adapters are not selectable for customer transcription.
    */
   getCapabilities() {
-    const localWhisper = checkLocalWhisperAvailability(this.env);
-    const cloudProviders = this.providerRegistry ? this.providerRegistry.listStatus() : {};
+    const provider = this.providerRegistry?.get?.('elevenlabs') || null;
+    const configured = Boolean(provider?.isConfigured?.());
     return {
-      'whisper-cpp': localWhisper,
-      ...cloudProviders
+      elevenlabs: {
+        provider: 'elevenlabs',
+        model: 'scribe_v1',
+        configured,
+        available: configured,
+        wordTimestamps: true
+      }
     };
   }
 
@@ -236,7 +242,11 @@ class TranscriptPipeline {
       throw new ValidationError('Non-empty audio Buffer is required for transcription.');
     }
 
-    const providerName = String(options.provider || 'whisper-cpp').toLowerCase();
+    const requestedProvider = String(options.provider || 'elevenlabs').toLowerCase();
+    if (requestedProvider !== 'elevenlabs') {
+      throw new ForbiddenError('Rough Cut transcription is restricted to ElevenLabs Scribe.');
+    }
+    const providerName = 'elevenlabs';
     const language = String(options.language || 'auto').toLowerCase();
     const sourceSha256 = options.sourceSha256 || crypto.createHash('sha256').update(audioBuffer).digest('hex');
 
@@ -248,51 +258,32 @@ class TranscriptPipeline {
     });
     if (cached) return { ...cached, cacheHit: true };
 
-    if (providerName === 'whisper-cpp') {
-      const avail = checkLocalWhisperAvailability(this.env);
-      if (!avail.available) {
-        throw new AppError(`Local whisper.cpp transcription unavailable: ${avail.reason}`, {
-          code: 'TRANSCRIPTION_UNAVAILABLE',
-          statusCode: 501,
-          expose: true
-        });
-      }
-
-      const rawWhisper = await this._runLocalWhisper(audioBuffer, avail, {
-        language,
-        signal: options.signal,
-        timeoutMs: options.timeoutMs || 180_000
-      });
-      const normalized = normalizeTranscript(rawWhisper, {
-        mediaAssetId: options.mediaAssetId,
-        sourceSha256,
-        provider: 'whisper-cpp',
-        modelKey: path.basename(avail.modelPath),
-        language: rawWhisper.language || language
-      });
-      return this.setCached(normalized);
-    }
-
-    // Cloud provider via injected registry (only runs if owner configured API key)
+    // Rough Cut uses the same server-authoritative Scribe path as Auto Captions.
     if (!this.providerRegistry) {
-      throw new AppError(`Transcription provider "${providerName}" is unavailable (no provider registry).`, {
+      throw new AppError('ElevenLabs Scribe is unavailable (provider registry missing).', {
         code: 'TRANSCRIPTION_UNAVAILABLE',
         statusCode: 501,
         expose: true
       });
     }
-    const provider = this.providerRegistry.get(providerName);
-    if (!provider.isConfigured()) {
-      throw new AppError(`Provider "${providerName}" is not configured with an API key.`, {
+    const provider = this.providerRegistry.get('elevenlabs');
+    if (!provider?.isConfigured?.()) {
+      throw new AppError('ElevenLabs Scribe is not configured.', {
         code: 'TRANSCRIPTION_UNAVAILABLE',
         statusCode: 501,
         expose: true
       });
+    }
+    const model = this.providerRegistry.resolveModel
+      ? this.providerRegistry.resolveModel('elevenlabs', options.model || 'scribe_v1')
+      : (options.model || 'scribe_v1');
+    if (model !== 'scribe_v1') {
+      throw new ValidationError('Rough Cut only supports ElevenLabs Scribe.');
     }
 
     const rawCloud = await provider.transcribe(audioBuffer, {
       language,
-      model: options.model || 'scribe_v1',
+      model,
       durationSec: options.durationSec,
       signal: options.signal
     });
