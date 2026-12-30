@@ -327,6 +327,7 @@
       #sheetCloseMobile { display: inline-flex; }
     }
 
+    body.stage-fullscreen #editorView > header,
     body.stage-fullscreen #timelineSection,
     body.stage-fullscreen #inspectorDock,
     body.stage-fullscreen #mobileBottomDock {
@@ -335,6 +336,11 @@
     body.stage-fullscreen #editorBody {
       display: flex !important;
       flex-direction: column !important;
+      height: 100vh !important;
+    }
+    body.stage-fullscreen #stageAndTimeline {
+      flex: 1 1 0% !important;
+      min-height: 0 !important;
     }
 
     /* Continuous Live Motion Preview Keyframes for Template Cards */
@@ -895,7 +901,11 @@
         <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Project</span><span id="expProjName" class="font-bold text-white truncate max-w-[180px]">—</span></div>
         <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Captions</span><span id="expCueCount" class="font-bold text-[#FF9F1C]">0 cues</span></div>
         <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Canvas</span><span id="expQualityLabel" class="font-bold text-[#00E5B8]">1080p 30fps</span></div>
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportQualitySelect">Export quality</label><select id="exportQualitySelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="360p">360p</option><option value="480p">480p</option><option value="720p">720p</option><option value="1080p" selected>1080p</option><option value="4k">4K</option></select></div>
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportQualitySelect">Export quality</label><select id="exportQualitySelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="original">Original</option><option value="360p">360p</option><option value="480p">480p</option><option value="720p">720p</option><option value="1080p" selected>1080p</option><option value="4k">4K</option></select></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportFpsSelect">FPS</label><select id="exportFpsSelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="24">24 fps</option><option value="25">25 fps</option><option value="30" selected>30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select></div>
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportBitrateProfileSelect">Profile</label><select id="exportBitrateProfileSelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="recommended" selected>Recommended</option><option value="higher">Higher</option><option value="maximum">Maximum</option></select></div>
+        </div>
         <div id="exportSizeEstimate" class="p-2.5 rounded-xl bg-[#00E5B8]/5 border border-[#00E5B8]/20 text-[11px] text-slate-300">Estimated output size: Calculating…</div>
         <div class="flex items-center justify-between p-2 rounded-xl bg-[#0B0E16] border border-white/10">
           <span>Render Mode</span>
@@ -907,24 +917,20 @@
         </div>
         <div id="exportQualityReport" class="rounded-xl p-2.5 text-[11px] space-y-1.5 bg-[#0B0E16] border border-white/10"></div>
       </div>
-      <button id="btnExportVideo" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#FF9F1C] to-[#FF3B5C] text-[#07090F] font-bold text-xs hover:brightness-110 transition">Render &amp; Download Video (.WebM)</button>
+      <button id="btnExportVideo" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#FF9F1C] to-[#FF3B5C] text-[#07090F] font-bold text-xs hover:brightness-110 transition">Render &amp; Download Video</button>
       <div id="exportProgressWrap" class="hidden space-y-2">
         <div class="flex justify-between text-[11px] text-slate-300"><span id="exportProgressLabel">Rendering video…</span><span id="exportPct" class="font-mono">0%</span></div>
         <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden"><div id="exportBar" class="h-full bg-[#00E5B8] transition-all" style="width:0%"></div></div>
         <button id="btnCancelExport" type="button" class="w-full py-1.5 rounded-lg bg-rose-500/15 border border-rose-400/25 text-rose-200 text-xs font-bold">Cancel export</button>
       </div>
-      <div class="grid grid-cols-2 gap-2">
-        <button id="btnExportSRT" type="button" class="py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white font-semibold text-xs transition">Download .SRT</button>
-        <button id="btnExportJSON" type="button" class="py-2 rounded-xl bg-[#00E5B8]/20 border border-[#00E5B8]/40 text-[#00E5B8] font-bold text-xs hover:bg-[#00E5B8]/30 transition">Template .JSON</button>
-      </div>
-      <div class="pt-1 border-t border-white/10 space-y-1.5">
-        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pro NLE Bridge (Premiere · After Effects · Resolve)</div>
-        <div class="grid grid-cols-3 gap-1.5">
-          <button id="btnExportPremiereXml" type="button" class="py-1.5 rounded-lg bg-[#1C2133] hover:bg-[#252C44] border border-white/10 text-[11px] font-semibold text-slate-200 transition">Premiere .XML</button>
-          <button id="btnExportAeJsx" type="button" class="py-1.5 rounded-lg bg-[#1C2133] hover:bg-[#252C44] border border-white/10 text-[11px] font-semibold text-slate-200 transition">AE .JSX</button>
-          <button id="btnExportAss" type="button" class="py-1.5 rounded-lg bg-[#1C2133] hover:bg-[#252C44] border border-white/10 text-[11px] font-semibold text-slate-200 transition">Styled .ASS</button>
-        </div>
-      </div>
+    </div>
+  </div>
+
+  <!-- Studio Loading Overlay (Agent 5 contract) -->
+  <div id="studioLoadingOverlay" role="status" aria-live="polite" style="z-index:9400" class="hidden fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="rounded-2xl bg-[#FFFFFF] ring-2 ring-[#F97316] px-6 py-5 flex flex-col items-center gap-3 shadow-2xl max-w-xs w-full text-center">
+      <img src="assets/gana-loading.gif" onerror="this.onerror=null;this.src='assets/gana-logo.png';" alt="Loading Gana Studio" class="w-16 h-16 object-contain" />
+      <div id="studioLoadingMessage" class="text-sm font-semibold text-[#18181B]">Loading Studio...</div>
     </div>
   </div>
 
@@ -1569,21 +1575,6 @@
               }
               return;
             }
-            const archiveBtn = e.target.closest('[data-archive-proj]');
-            if (archiveBtn) {
-              e.stopPropagation();
-              const id = archiveBtn.getAttribute('data-archive-proj');
-              const proj = state.projects.find(p => p.id === id);
-              if (!proj) return;
-              proj.archived = true;
-              saveStorage();
-              renderDraftsGrid();
-              if (window.ganaStudioDriveSync?.isReady?.() && proj.driveFolderId) {
-                window.ganaStudioDriveSync.archiveProject(proj).catch(() => showToast('Archived locally; online sync failed.'));
-              }
-              showToast('Project archived');
-              return;
-            }
             const delBtn = e.target.closest('[data-del-proj]');
             if (delBtn) {
               e.stopPropagation();
@@ -1727,7 +1718,8 @@
             return window.ganaIdbSync.saveEditLocallyAndQueue(newProj).then(() => window.ganaIdbSync.flushProject(id));
           }).then(() => {
             saveStorage();
-            showToast('Project and video saved online');
+            const isLocalOnly = newProj.assets?.source?.status === 'local_pending_upload';
+            showToast(isLocalOnly ? 'Saved on this device (sign in to sync online)' : 'Project and video saved online');
           }).catch((err) => {
             const detail = String(err?.message || 'Unknown cloud upload error').slice(0, 180);
             newProj.syncStatus = 'pending';
@@ -2211,7 +2203,7 @@
             const durMs = Math.max(120, Math.round((renderCue.animDur || (animObj.props.durationMs / 1000) || 0.35) * 1000));
             const steps = [0, 0.25, 0.5, 0.75, 1];
             const keyframes = steps.map(progress => {
-              const frame = window.GanaAnimationEngine.evaluateFrame(renderCue.animIn, progress, animObj.props);
+              const frame = window.GanaAnimationEngine.evaluateFrame(renderCue.animIn, progress, 0);
               return {
                 opacity: frame.opacity,
                 transform: 'translate(-50%, -50%) translate3d(' + frame.tx + 'px, ' + frame.ty + 'px, 0) scale(' + frame.scale + ') rotate(' + frame.rotateDeg + 'deg)',
@@ -2539,7 +2531,7 @@
             '<button type="button" id="btnEmptyOpenScript" class="px-3 py-1.5 rounded-lg bg-white/10 text-white font-semibold text-xs">Script / SRT</button>' +
             '</div></div>';
           document.getElementById('btnEmptyAutoCaptions').addEventListener('click', autoGenerateCaptionsFromVideo);
-          document.getElementById('btnEmptyAddCue').addEventListener('click', addNewCaptionAtPlayhead);
+          document.getElementById('btnEmptyAddCue').addEventListener('click', () => addNewCaptionAtPlayhead());
           document.getElementById('btnEmptyOpenScript').addEventListener('click', () => document.getElementById('subTabScriptSync').click());
           renderSelectedWordTimingEditor();
           return;
@@ -2676,6 +2668,7 @@
         if (getCanonicalTemplateConfigForCue(caption)) {
           caption.templateScale = Math.max(35, Math.min(200, Number(caption.templateScale) || 100));
         }
+        caption.canonicalStyleOverridden = true;
       }
 
       function captionWordRecords(caption) {
@@ -2772,6 +2765,7 @@
           wordTimingStatus: caption.wordTimingStatus
         };
         window.GanaFiveTemplates.applyToCaption(caption, card.id);
+        delete caption.canonicalStyleOverridden;
         // A template is presentation only. Keep the exact timed transcript intact.
         caption.text = before.text;
         caption.words = before.words;
@@ -2996,7 +2990,7 @@
             badge: '',
             durSec: +(Math.max(0.12, (a.props?.durationMs || 360) / 1000)).toFixed(2),
             previewFrames: [0, 0.25, 0.5, 0.75, 1].map(p => {
-              const frame = window.GanaAnimationEngine.evaluateFrame(a.id, p, a.props);
+              const frame = window.GanaAnimationEngine.evaluateFrame(a.id, p, 0);
               return {
                 opacity: frame.opacity,
                 transform: `translate3d(${frame.tx}px,${frame.ty}px,0) scale(${frame.scale}) rotate(${frame.rotateDeg}deg)`,
@@ -3224,12 +3218,15 @@
       }
 
       function deleteSelectedCaption() {
+        const proj = getActiveProject();
         const list = getCaptions();
         const idx = list.findIndex(x => x.id === state.selectedId);
         if (idx >= 0) {
           pushUndo();
           list.splice(idx, 1);
-          selectCaption(list[Math.max(0, idx - 1)]?.id || null, true);
+          state.selectedId = list[Math.min(idx, list.length - 1)]?.id || null;
+          if (proj) saveStorage();
+          renderAll();
           showToast('Caption deleted');
         }
       }
@@ -3325,6 +3322,7 @@
         const proj = getActiveProject();
         if (!proj) return;
         pushUndo();
+        const resolvedTrackId = typeof trackId === 'string' && trackId.trim() ? trackId.trim() : undefined;
         const base = window.GanaFiveTemplates?.cloneStyle?.('gana_editorial') || {};
         const startT = +state.currentTime.toFixed(2);
         const endT = +Math.min(state.duration, startT + 1.2).toFixed(2);
@@ -3337,7 +3335,7 @@
           text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'NEW TEXT',
           fontFamily: state.lang === 'te' ? "'Noto Sans Telugu', sans-serif" : "'Montserrat', sans-serif",
           tplId: 'ac_rose_love',
-          trackId: trackId || undefined,
+          trackId: resolvedTrackId,
           x: 50,
           animOut: 'fade_out',
           animLoop: 'none'
@@ -3427,7 +3425,7 @@
         } else if (p < 1) {
           if (c.animIn && c.animIn !== 'none' && window.GanaAnimationEngine && window.GanaAnimationEngine.animations.some(a => a.id === c.animIn)) {
             const animObj = window.GanaAnimationEngine.getById(c.animIn);
-            const f = window.GanaAnimationEngine.evaluateFrame(c.animIn, p, animObj.props);
+            const f = window.GanaAnimationEngine.evaluateFrame(c.animIn, p, 0);
             alpha = f.opacity;
             dx = f.tx;
             dy = f.ty;
@@ -3554,6 +3552,8 @@
       }
 
       function getCanonicalTemplateConfigForCue(cue) {
+        if (!cue || cue.canonicalStyleOverridden === true) return null;
+        if (cue.customAnimationData || (cue.animIn && cue.animIn !== 'none') || (cue.animLoop && cue.animLoop !== 'none')) return null;
         const templateId = String(cue?.tplId || cue?.templateId || '');
         if (!templateId || !window.GanaFiveTemplates?.getById) return null;
         const entry = window.GanaFiveTemplates.getById(templateId);
@@ -3938,7 +3938,7 @@
           window.GanaWebCodecsExport?.supportsWebCodecs?.(window)
         );
         if (typeof MediaRecorder === 'undefined' && !canAttemptWebCodecs) {
-          showToast('This browser has no supported video encoder. Use .SRT export instead.');
+          showToast('MP4 export is not supported in this browser. Please use a browser with WebCodecs H.264 or MP4 MediaRecorder support.');
           return;
         }
         stopPlayback();
@@ -3986,12 +3986,11 @@
             return;
           }
         }
-        const [baseW, baseH] = getExportDims();
         const qVal = document.getElementById('exportQualitySelect')?.value || document.getElementById('qualitySelect')?.value || '1080p';
-        const qualityPreset = EXPORT_QUALITY[qVal] || EXPORT_QUALITY['1080p'];
-        const qScale = qualityPreset.longEdge / Math.max(baseW, baseH);
-        const w = Math.max(2, Math.round((baseW * qScale) / 2) * 2);
-        const h = Math.max(2, Math.round((baseH * qScale) / 2) * 2);
+        const profileVal = document.getElementById('exportBitrateProfileSelect')?.value || 'recommended';
+        const exportFps = getExportFps();
+        const exportBitrate = getExportBitrate(qVal, profileVal);
+        const { width: w, height: h } = resolveSourceAwareExportDimensions(qVal);
         // The same renderer targets OffscreenCanvas for WebCodecs. A regular
         // HTML canvas mirrors each completed frame only when MediaRecorder is
         // needed as the browser-compatibility fallback.
@@ -4071,8 +4070,8 @@
           }
         }
         let webCodecsSession = null;
-        let exportMimeType = 'video/webm';
-        let exportFileExtension = 'webm';
+        let exportMimeType = 'video/mp4';
+        let exportFileExtension = 'mp4';
         let renderError = null;
         let recorder = null;
         const chunks = [];
@@ -4084,8 +4083,10 @@
               canvas,
               width: w,
               height: h,
-              fps: 30,
-              bitrate: qualityPreset.bitrate,
+              fps: exportFps,
+              bitrate: exportBitrate,
+              preferredFormat: 'mp4',
+              qualityProfile: profileVal,
               audioTrack: exportAudioTrack
             });
             if (candidate?.supported) {
@@ -4129,18 +4130,25 @@
           setTimeout(() => URL.revokeObjectURL(url), 1500);
           resolveExportDone();
         };
+        const getSupportedMp4RecorderMime = () => {
+          if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return null;
+          if (MediaRecorder.isTypeSupported('video/mp4;codecs=avc1')) return 'video/mp4;codecs=avc1';
+          if (MediaRecorder.isTypeSupported('video/mp4')) return 'video/mp4';
+          return null;
+        };
         const createMediaRecorderFallback = () => {
-          const stream = captureCanvas.captureStream(30);
+          const requestedMime = getSupportedMp4RecorderMime();
+          if (!requestedMime) {
+            throw new Error('MP4 export requires a browser with WebCodecs H.264 or MP4 MediaRecorder support.');
+          }
+          const stream = captureCanvas.captureStream(exportFps);
           if (exportAudioTrack && exportAudioTrack.readyState !== 'ended') stream.addTrack(exportAudioTrack);
-          const requestedMime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-            ? 'video/webm;codecs=vp9'
-            : 'video/webm';
           const fallback = new MediaRecorder(stream, {
             mimeType: requestedMime,
-            videoBitsPerSecond: qualityPreset.bitrate
+            videoBitsPerSecond: exportBitrate
           });
           exportMimeType = fallback.mimeType || requestedMime;
-          exportFileExtension = exportMimeType.includes('mp4') ? 'mp4' : 'webm';
+          exportFileExtension = 'mp4';
           fallback.ondataavailable = handleRecorderData;
           fallback.onstop = handleRecorderStop;
           return fallback;
@@ -4172,10 +4180,10 @@
             }
           };
         } else {
-          if (typeof MediaRecorder === 'undefined') {
+          if (!getSupportedMp4RecorderMime()) {
             try { exportAudioTrack?.stop?.(); } catch (_) {}
             progressWrap.classList.add('hidden');
-            showToast('WebCodecs could not start and MediaRecorder is unavailable in this browser.');
+            showToast('MP4 export requires a browser with WebCodecs H.264 or MP4 MediaRecorder support (such as Chrome or Edge).');
             return;
           }
           recorder = createMediaRecorderFallback();
@@ -4557,7 +4565,20 @@
       document.getElementById('btnBackHome').addEventListener('click', showHomeView);
       document.getElementById('editorProjectTitle').addEventListener('change', (e) => {
         const p = getActiveProject();
-        if (p) { p.name = e.target.value.trim() || p.name; saveStorage(); }
+        if (!p) return;
+        const nextName = e.target.value.trim();
+        if (!nextName) {
+          e.target.value = p.name;
+          return;
+        }
+        if (nextName === p.name) return;
+        p.name = nextName;
+        p.updated = nowStamp();
+        saveStorage();
+        renderDraftsGrid();
+        if (window.ganaStudioDriveSync?.isReady?.() && p.driveFolderId) {
+          window.ganaStudioDriveSync.renameProject(p, p.name).catch(() => showToast('Renamed locally; online sync failed.'));
+        }
       });
 
       function applyScriptMode(nextMode) {
@@ -4682,18 +4703,6 @@
         saveStorage();
         renderAll();
       }
-      function deleteSelectedCaption() {
-        const proj = getActiveProject();
-        if (!proj || !state.selectedId) return;
-        const index = proj.captions.findIndex(c => c.id === state.selectedId);
-        if (index < 0) return;
-        pushUndo();
-        proj.captions.splice(index, 1);
-        state.selectedId = proj.captions[Math.min(index, proj.captions.length - 1)]?.id || null;
-        saveStorage();
-        renderAll();
-        showToast('Selected text layer deleted');
-      }
       document.getElementById('btnUndo').addEventListener('click', undoCaptionEdit);
       document.getElementById('btnRedo').addEventListener('click', redoCaptionEdit);
 
@@ -4728,7 +4737,7 @@
       });
       document.getElementById('btnAddTimelineLayer')?.addEventListener('click', createTimelineTextLayer);
       document.getElementById('btnMobSplit').addEventListener('click', splitSelectedCaption);
-      document.getElementById('btnAddCaptionTop').addEventListener('click', addNewCaptionAtPlayhead);
+      document.getElementById('btnAddCaptionTop').addEventListener('click', () => addNewCaptionAtPlayhead());
       document.getElementById('btnSplitSelectedTop').addEventListener('click', splitSelectedCaption);
 
       // Script / SRT sub-tab
@@ -5295,7 +5304,6 @@
       document.getElementById('styleTextInput').addEventListener('input', (e) => {
         const c = getSelectedCaption();
         if (!c) return;
-        unlockSelectedCaptionStyle(c);
         c.text = e.target.value;
         renderStageCaptions(false);
         renderTimeline();
@@ -5416,9 +5424,17 @@
         const qSel = document.getElementById('qualitySelect');
         const exportQuality = document.getElementById('exportQualitySelect');
         if (qSel && exportQuality) exportQuality.value = EXPORT_QUALITY[qSel.value] ? qSel.value : '1080p';
-        const qText = exportQuality ? (EXPORT_QUALITY[exportQuality.value]?.label || '1080p') + ' · 30fps' : '1080p 30fps';
-        const qEl = document.getElementById('expQualityLabel');
-        if (qEl) qEl.textContent = qText;
+        const fpsSelect = document.getElementById('exportFpsSelect');
+        if (fpsSelect && window.GanaWebCodecsExport?.resolveExportFps) {
+          const sourceFps = Number(p?.sourceFps || p?.fps) || undefined;
+          const resolvedFps = window.GanaWebCodecsExport.resolveExportFps({ sourceFps });
+          if (resolvedFps && Number.isFinite(Number(resolvedFps.fps))) {
+            fpsSelect.value = String(resolvedFps.fps);
+          }
+        }
+        syncSourceAwareQualityOptions();
+        updateExportButtonLabel();
+        updateExportQualitySummaryLabel();
         updateExportSizeEstimate();
         runExportQualityCheck();
         setFlexVisibility('modalExport', true);
@@ -5428,13 +5444,21 @@
         const quality = document.getElementById('exportQualitySelect').value;
         const topSelect = document.getElementById('qualitySelect');
         if (topSelect) topSelect.value = quality;
-        const label = document.getElementById('expQualityLabel');
-        if (label) label.textContent = (EXPORT_QUALITY[quality]?.label || '1080p') + ' · 30fps';
+        updateExportQualitySummaryLabel();
+        updateExportSizeEstimate();
+      });
+      document.getElementById('exportFpsSelect')?.addEventListener('change', () => {
+        updateExportQualitySummaryLabel();
+        updateExportSizeEstimate();
+      });
+      document.getElementById('exportBitrateProfileSelect')?.addEventListener('change', () => {
+        updateExportQualitySummaryLabel();
         updateExportSizeEstimate();
       });
       document.getElementById('qualitySelect')?.addEventListener('change', e => {
         const modalSelect = document.getElementById('exportQualitySelect');
         if (modalSelect) modalSelect.value = EXPORT_QUALITY[e.target.value] ? e.target.value : '1080p';
+        updateExportQualitySummaryLabel();
         updateExportSizeEstimate();
       });
       document.getElementById('closeExportModal').addEventListener('click', () => {
@@ -5508,30 +5532,6 @@
       function timedExportNotice(label, skipped) {
         showToast(label + (skipped ? ' · omitted ' + skipped + ' cue(s) without timing' : ''));
       }
-      document.getElementById('btnExportSRT').addEventListener('click', () => {
-        const p = getActiveProject();
-        if (!p || !p.captions.length) { showToast('No captions to export'); return; }
-        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
-        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
-        const toSrtTime = (s) => {
-          const hrs = String(Math.floor(s / 3600)).padStart(2, '0');
-          const mins = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
-          const secs = String(Math.floor(s % 60)).padStart(2, '0');
-          const ms = String(Math.round((s % 1) * 1000)).padStart(3, '0');
-          return `${hrs}:${mins}:${secs},${ms}`;
-        };
-        const srt = timedCaptions.map((c, i) => `${i + 1}\n${toSrtTime(c.start)} --> ${toSrtTime(c.end)}\n${c.text}\n`).join('\n');
-        downloadText(`${p.name}.srt`, srt, 'text/plain');
-        p.exported = true; saveStorage();
-        timedExportNotice('Downloaded .SRT', skipped);
-      });
-      document.getElementById('btnExportJSON').addEventListener('click', () => {
-        const p = getActiveProject();
-        if (!p) return;
-        downloadText(`${p.name}-template.json`, JSON.stringify({ project: p.name, captions: p.captions, templateCatalogVersion: window.GanaFiveTemplates?.version || 1 }, null, 2), 'application/json');
-        showToast('Downloaded Template JSON');
-      });
-
       function getExportDims() {
         const proj = getActiveProject();
         const map = { '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080], '16:9': [1920, 1080] };
@@ -5548,153 +5548,214 @@
         '4k': { longEdge: 3840, bitrate: 18000000, label: '4K' }
       };
 
+      const EXPORT_BITRATE_PROFILES = {
+        recommended: { label: 'Recommended', multiplier: 1.0 },
+        higher: { label: 'Higher', multiplier: 1.45 },
+        maximum: { label: 'Maximum', multiplier: 2.0 }
+      };
+
+      function getSourceExportLimits() {
+        const proj = getActiveProject();
+        const vid = document.getElementById('stageVideo');
+        const srcW = Number(vid?.videoWidth) || Number(proj?.originalWidth) || 0;
+        const srcH = Number(vid?.videoHeight) || Number(proj?.originalHeight) || 0;
+        const srcLongEdge = srcW > 0 && srcH > 0 ? Math.max(srcW, srcH) : 0;
+        return { srcW, srcH, srcLongEdge };
+      }
+
+      function resolveSourceAwareExportDimensions(qualityKey) {
+        const proj = getActiveProject();
+        const [baseW, baseH] = getExportDims();
+        const preset = EXPORT_QUALITY[qualityKey] || EXPORT_QUALITY['1080p'];
+        const { srcW, srcH, srcLongEdge } = getSourceExportLimits();
+        if (window.GanaWebCodecsExport?.resolveExportResolution) {
+          const resolved = window.GanaWebCodecsExport.resolveExportResolution({
+            sourceWidth: srcW || baseW,
+            sourceHeight: srcH || baseH,
+            aspectRatio: state.aspect,
+            customWidth: baseW,
+            customHeight: baseH,
+            requestedTier: qualityKey,
+            clips: Array.isArray(proj?.clips) ? proj.clips : undefined
+          });
+          if (resolved && resolved.width && resolved.height) {
+            return {
+              width: resolved.width,
+              height: resolved.height,
+              cappedToSource: Boolean(resolved.cappedToSource || resolved.upscalePrevented),
+              hasMixedResolutions: Boolean(resolved.hasMixedResolutions),
+              mixedResolutionWarning: resolved.mixedResolutionWarning || '',
+              sourceLongEdge: srcLongEdge
+            };
+          }
+        }
+        const maxLongEdge = qualityKey === 'original'
+          ? (srcLongEdge > 0 ? srcLongEdge : Math.max(baseW, baseH))
+          : (srcLongEdge > 0 ? Math.min(preset.longEdge, srcLongEdge) : preset.longEdge);
+        const scale = maxLongEdge / Math.max(baseW, baseH);
+        const width = Math.max(2, Math.round((baseW * scale) / 2) * 2);
+        const height = Math.max(2, Math.round((baseH * scale) / 2) * 2);
+        return {
+          width,
+          height,
+          cappedToSource: qualityKey !== 'original' && srcLongEdge > 0 && preset.longEdge > srcLongEdge,
+          hasMixedResolutions: false,
+          mixedResolutionWarning: '',
+          sourceLongEdge: srcLongEdge
+        };
+      }
+
+      function getExportFps() {
+        const proj = getActiveProject();
+        const sourceFps = Number(proj?.sourceFps || proj?.fps) || undefined;
+        const fpsVal = Number(document.getElementById('exportFpsSelect')?.value || 30);
+        if (window.GanaWebCodecsExport?.resolveExportFps) {
+          const resolved = window.GanaWebCodecsExport.resolveExportFps({ sourceFps, requestedFps: fpsVal });
+          if (resolved && Number.isFinite(Number(resolved.fps))) return Number(resolved.fps);
+        }
+        return [24, 25, 30, 50, 60].includes(fpsVal) ? fpsVal : 30;
+      }
+
+      function getExportBitrate(qualityKey, profileKey) {
+        const preset = EXPORT_QUALITY[qualityKey] || EXPORT_QUALITY['1080p'];
+        const profile = EXPORT_BITRATE_PROFILES[profileKey] || EXPORT_BITRATE_PROFILES.recommended;
+        return Math.round(preset.bitrate * profile.multiplier);
+      }
+
+      function getResolvedExportFormatContract() {
+        if (window.GanaWebCodecsExport?.resolveExportFormatContract) {
+          return window.GanaWebCodecsExport.resolveExportFormatContract({
+            preferredFormat: 'mp4',
+            webCodecsSupported: Boolean(window.GanaWebCodecsExport?.supportsWebCodecs?.()),
+            recorder: typeof MediaRecorder !== 'undefined' ? MediaRecorder : null
+          });
+        }
+        const webCodecsMp4 = Boolean(window.GanaWebCodecsExport?.supportsWebCodecs?.());
+        const recorderMp4 = typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function' && (
+          MediaRecorder.isTypeSupported('video/mp4;codecs=avc1') || MediaRecorder.isTypeSupported('video/mp4')
+        );
+        const supported = webCodecsMp4 || recorderMp4;
+        return {
+          supported,
+          format: 'mp4',
+          container: 'mp4',
+          extension: 'mp4',
+          buttonLabel: supported ? 'Export Video (.MP4)' : 'MP4 Export Unavailable in This Browser',
+          unsupportedReason: supported ? '' : 'MP4 export requires a browser with WebCodecs H.264 or MP4 MediaRecorder support (such as Chrome or Edge).'
+        };
+      }
+
+      function updateExportButtonLabel() {
+        const btn = document.getElementById('btnExportVideo');
+        if (!btn) return;
+        const contract = getResolvedExportFormatContract();
+        const isUnsupported = contract?.mp4Supported === false || contract?.canExportVideo === false || contract?.supported === false;
+        btn.disabled = isUnsupported;
+        btn.classList.toggle('opacity-50', isUnsupported);
+        btn.classList.toggle('cursor-not-allowed', isUnsupported);
+        btn.textContent = isUnsupported
+          ? (contract?.unsupportedReason ? 'MP4 Export Unavailable in This Browser' : (contract?.buttonLabel || 'MP4 Export Unavailable in This Browser'))
+          : (contract?.buttonLabel || 'Export Video (.MP4)');
+      }
+
+      function updateExportQualitySummaryLabel() {
+        const label = document.getElementById('expQualityLabel');
+        const quality = document.getElementById('exportQualitySelect')?.value || '1080p';
+        const fps = getExportFps();
+        if (label) label.textContent = `${EXPORT_QUALITY[quality]?.label || '1080p'} · ${fps}fps`;
+      }
+
+      function syncSourceAwareQualityOptions() {
+        const select = document.getElementById('exportQualitySelect');
+        if (!select) return;
+        const { srcW, srcH, srcLongEdge } = getSourceExportLimits();
+        const contractOptions = window.GanaWebCodecsExport?.getResolutionOptions?.({
+          sourceWidth: srcW,
+          sourceHeight: srcH
+        });
+        let bestSupported = '360p';
+        Array.from(select.options).forEach(opt => {
+          const preset = EXPORT_QUALITY[opt.value];
+          if (!preset) return;
+          const match = Array.isArray(contractOptions) ? contractOptions.find(item => item.id === opt.value || item.tier === opt.value) : null;
+          const exceedsSource = match ? Boolean(match.disabled) : (srcLongEdge > 0 && preset.longEdge > srcLongEdge);
+          opt.disabled = exceedsSource;
+          opt.textContent = exceedsSource ? `${preset.label} (Above source)` : preset.label;
+          if (!exceedsSource) bestSupported = opt.value;
+        });
+        if (select.selectedOptions[0]?.disabled) {
+          select.value = bestSupported;
+          const topSelect = document.getElementById('qualitySelect');
+          if (topSelect) topSelect.value = bestSupported;
+        }
+      }
+
       function updateExportSizeEstimate() {
         const estimate = document.getElementById('exportSizeEstimate');
         const select = document.getElementById('exportQualitySelect');
         if (!estimate || !select) return;
-        const quality = EXPORT_QUALITY[select.value] || EXPORT_QUALITY['1080p'];
+        const profileKey = document.getElementById('exportBitrateProfileSelect')?.value || 'recommended';
         const project = getActiveProject();
         const duration = Math.max(0, Number(project?.durationSec || state.duration) || 0);
-        const bytes = duration * quality.bitrate / 8;
-        const sizeMb = bytes / (1024 * 1024);
-        const [baseW, baseH] = getExportDims();
-        const scale = quality.longEdge / Math.max(baseW, baseH);
-        const width = Math.max(2, Math.round((baseW * scale) / 2) * 2);
-        const height = Math.max(2, Math.round((baseH * scale) / 2) * 2);
-        estimate.textContent = `Estimated ${width} × ${height} · about ${sizeMb < 1024 ? sizeMb.toFixed(1) + ' MB' : (sizeMb / 1024).toFixed(2) + ' GB'} for ${Math.round(duration)} sec. Actual size varies with footage and encoding.`;
+        const fps = getExportFps();
+        const { width, height, cappedToSource, mixedResolutionWarning } = resolveSourceAwareExportDimensions(select.value);
+        const contract = getResolvedExportFormatContract();
+        let sizeMb = null;
+        if (window.GanaWebCodecsExport?.estimateExportFileSize) {
+          const est = window.GanaWebCodecsExport.estimateExportFileSize({
+            width,
+            height,
+            fps,
+            durationSec: duration,
+            qualityProfile: profileKey,
+            includeAudio: true,
+            container: contract?.container || 'mp4'
+          });
+          if (est && Number.isFinite(Number(est.totalBytes || est.bytes))) {
+            sizeMb = Number(est.totalBytes || est.bytes) / (1024 * 1024);
+          }
+        }
+        if (sizeMb === null) {
+          const videoBitrate = getExportBitrate(select.value, profileKey);
+          const audioBitrate = 128000;
+          const overhead = (contract?.container === 'mp4') ? 1.015 : 1.02;
+          const bytes = duration * ((videoBitrate + audioBitrate) / 8) * overhead;
+          sizeMb = bytes / (1024 * 1024);
+        }
+        const capNote = cappedToSource ? ' · capped to source' : '';
+        const mixNote = mixedResolutionWarning ? ` · ${mixedResolutionWarning}` : '';
+        estimate.textContent = `Estimated ${width} × ${height} @ ${fps}fps${capNote}${mixNote} · about ${sizeMb < 1024 ? sizeMb.toFixed(1) + ' MB' : (sizeMb / 1024).toFixed(2) + ' GB'} for ${Math.round(duration)} sec.`;
       }
-      document.getElementById('btnExportPremiereXml').addEventListener('click', () => {
-        const p = getActiveProject();
-        if (!p || !p.captions.length) { showToast('No captions to export'); return; }
-        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
-        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
-        const [w, h] = getExportDims();
-        const fps = 30;
-        const durFrames = Math.max(fps, Math.round(state.duration * fps));
-        const escXml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        const items = timedCaptions.map((c, idx) => {
-          const sf = Math.round(c.start * fps);
-          const ef = Math.max(sf + 1, Math.round(c.end * fps));
-          const fontName = (c.fontFamily || 'Montserrat').replace(/['"]/g, '').split(',')[0].trim();
-          return `        <generatoritem id="gana-cap-${idx + 1}">
-          <name>${escXml(c.text.slice(0, 32))}</name>
-          <duration>${ef - sf}</duration>
-          <start>${sf}</start>
-          <end>${ef}</end>
-          <in>0</in>
-          <out>${ef - sf}</out>
-          <effect>
-            <name>Text</name>
-            <effectid>Text</effectid>
-            <effecttype>generator</effecttype>
-            <parameter><name>str</name><value>${escXml(c.uppercase ? c.text.toUpperCase() : c.text)}</value></parameter>
-            <parameter><name>fontname</name><value>${escXml(fontName)}</value></parameter>
-            <parameter><name>fontsize</name><value>${Math.round((c.fontSize || 34) * (h / 390))}</value></parameter>
-          </effect>
-        </generatoritem>`;
-        }).join('\n');
-        const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE xmeml>
-<xmeml version="4">
-  <sequence>
-    <name>${escXml(p.name)} - Gana Captions</name>
-    <duration>${durFrames}</duration>
-    <rate><timebase>${fps}</timebase><ntsc>FALSE</ntsc></rate>
-    <media><video>
-      <format><samplecharacteristics><width>${w}</width><height>${h}</height></samplecharacteristics></format>
-      <track>
-${items}
-      </track>
-    </video></media>
-  </sequence>
-</xmeml>`;
-        downloadText(`${p.name}-premiere.xml`, xml, 'application/xml');
-        timedExportNotice('Downloaded Premiere / Resolve .XML', skipped);
+
+      function setStudioLoadingOverlay(visible, message = 'Loading Studio...') {
+        const msgEl = document.getElementById('studioLoadingMessage');
+        if (msgEl) msgEl.textContent = message || 'Loading Studio...';
+        setFlexVisibility('studioLoadingOverlay', Boolean(visible));
+      }
+
+      // Outside-click dismissal for project card menus
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('[data-menu-btn]') && !e.target.closest('[data-menu-dropdown]')) {
+          document.querySelectorAll('[data-menu-dropdown]').forEach(d => d.classList.add('hidden'));
+        }
       });
 
-      document.getElementById('btnExportAeJsx').addEventListener('click', () => {
-        const p = getActiveProject();
-        if (!p || !p.captions.length) { showToast('No captions to export'); return; }
-        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
-        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
-        const [w, h] = getExportDims();
-        const fps = 30;
-        const hexToRgb01 = (hex) => {
-          const clean = (hex || '#FFFFFF').replace('#', '');
-          const n = parseInt(clean.length === 3 ? clean.split('').map(x => x + x).join('') : clean, 16) || 0xFFFFFF;
-          return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map(v => +v.toFixed(3));
-        };
-        const lines = timedCaptions.map((c) => {
-          const txt = JSON.stringify(c.uppercase ? c.text.toUpperCase() : c.text);
-          const fontName = JSON.stringify((c.fontFamily || 'Montserrat').replace(/['"]/g, '').split(',')[0].trim());
-          const size = Math.round((c.fontSize || 34) * (h / 390));
-          const col = JSON.stringify(hexToRgb01(c.color));
-          const px = Math.round(((c.x || 50) / 100) * w);
-          const py = Math.round((c.y / 100) * h);
-          return `  (function() {
-    var l = comp.layers.addText(${txt});
-    var prop = l.property("Source Text");
-    var td = prop.value;
-    td.font = ${fontName};
-    td.fontSize = ${size};
-    td.fillColor = ${col};
-    td.justification = ParagraphJustification.CENTER_JUSTIFY;
-    prop.setValue(td);
-    l.inPoint = ${c.start};
-    l.outPoint = ${c.end};
-    l.property("Position").setValue([${px}, ${py}]);
-    var op = l.property("Opacity");
-    op.setValueAtTime(${c.start}, 0);
-    op.setValueAtTime(${+(c.start + Math.min(0.16, (c.end - c.start) / 2)).toFixed(2)}, 100);
-    var sc = l.property("Scale");
-    sc.setValueAtTime(${c.start}, [86, 86]);
-    sc.setValueAtTime(${+(c.start + Math.min(0.16, (c.end - c.start) / 2)).toFixed(2)}, [100, 100]);
-  })();`;
-        }).join('\n');
-        const jsx = `// Gana Captions Studio - Styled After Effects Script
-app.beginUndoGroup("Import Gana Captions");
-var comp = app.project.items.addComp(${JSON.stringify(p.name + ' Captions')}, ${w}, ${h}, 1.0, ${Math.max(1, state.duration)}, ${fps});
-${lines}
-app.endUndoGroup();`;
-        downloadText(`${p.name}-after-effects.jsx`, jsx, 'text/javascript');
-        timedExportNotice('Downloaded Styled After Effects .JSX', skipped);
-      });
-
-      document.getElementById('btnExportAss').addEventListener('click', () => {
-        const p = getActiveProject();
-        if (!p || !p.captions.length) { showToast('No captions to export'); return; }
-        const { timed: timedCaptions, skipped } = getExportableTimedCaptions(p);
-        if (!timedCaptions.length) { showToast('No timed captions to export. Assign cue timing first.'); return; }
-        const [w, h] = getExportDims();
-        const toAssTime = (s) => {
-          const hrs = Math.floor(s / 3600);
-          const mins = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
-          const secs = String(Math.floor(s % 60)).padStart(2, '0');
-          const cs = String(Math.round((s % 1) * 100)).padStart(2, '0');
-          return `${hrs}:${mins}:${secs}.${cs}`;
-        };
-        const toAssColor = (hex) => {
-          const clean = (hex || '#FFFFFF').replace('#', '').padStart(6, 'F');
-          return `&H00${clean.slice(4, 6)}${clean.slice(2, 4)}${clean.slice(0, 2)}`.toUpperCase();
-        };
-        const dialogues = timedCaptions.map(c => {
-          const px = Math.round(((c.x || 50) / 100) * w);
-          const py = Math.round((c.y / 100) * h);
-          const fs = Math.round((c.fontSize || 34) * (h / 390));
-          const col = toAssColor(c.color);
-          const txt = (c.uppercase ? c.text.toUpperCase() : c.text).replace(/\n/g, '\\N');
-          return `Dialogue: 0,${toAssTime(c.start)},${toAssTime(c.end)},GanaDefault,,0,0,0,,{\\an5\\pos(${px},${py})\\fs${fs}\\c${col}&}${txt}`;
-        }).join('\n');
-        const ass = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${w}\nPlayResY: ${h}\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: GanaDefault,Montserrat,72,&H00FFFFFF,&H00000000,&H80000000,-1,0,1,3,2,5,20,20,20,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${dialogues}\n`;
-        downloadText(`${p.name}-styled.ass`, ass, 'text/plain');
-        timedExportNotice('Downloaded Styled .ASS', skipped);
-      });
-
-      // Keyboard shortcuts (Space play/pause)
+      // Keyboard shortcuts (Space play/pause, Escape fullscreen & menus)
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+          document.querySelectorAll('[data-menu-dropdown]').forEach(d => d.classList.add('hidden'));
+          if (document.body.classList.contains('stage-fullscreen')) {
+            document.body.classList.remove('stage-fullscreen');
+            setTimeout(() => { resizeFixedStage(); renderStageCaptions(false); }, 60);
+            return;
+          }
           const exportModal = document.getElementById('modalExport');
-
+          if (exportModal && !exportModal.classList.contains('hidden')) {
+            if (!(activeExportRecorder && activeExportRecorder.state !== 'inactive')) {
+              setFlexVisibility('modalExport', false);
+            }
+            return;
+          }
         }
         if (state.view !== 'editor') return;
         const active = document.activeElement;
