@@ -83,9 +83,9 @@ test('BackgroundWorker handles priority claim, idempotent enqueue, crash lease r
   const done = queue.getOwnedJob('u1', first.job.id);
   assert.equal(done.status, 'completed');
   assert.equal(done.progressPct, 100);
-  // Quota consumed once (120s -> 2 minutes) even if retried with same job.id
-  await entitlementService.assertAndConsumeQuota({ userId: 'u1', jobId: first.job.id, metricType: 'ai_minutes', units: 2 });
-  assert.equal((await entitlementService.getUserEntitlements('u1')).usage.aiMinutesUsed, 2);
+  // The first two minutes are lifetime trial credits, not monthly allowance.
+  assert.equal((await entitlementService.getUserEntitlements('u1')).usage.aiMinutesUsed, 0);
+  assert.equal((await entitlementService.getTrialUsage('u1')).usedMinutes, 2);
 
   // Cross-user cancellation blocked
   assert.throws(() => queue.cancelOwnedJob('u2', first.job.id), ForbiddenError);
@@ -110,4 +110,44 @@ test('Background transcription worker rejects queued jobs that request a non-Ele
     /only ElevenLabs is enabled/i
   );
   assert.equal(providerLookups, 0);
+});
+
+
+test('Transcription worker consumes trial before monthly minutes and rolls both back after provider failure', async () => {
+  const store = new InMemoryEntitlementStore();
+  store.setUserPlan('paid-user', 'pro_creator');
+  const entitlementService = new EntitlementService(store);
+  let shouldFail = true;
+  const registry = {
+    get: () => ({
+      requireConfigured() {},
+      transcribe: async (_audio, options) => {
+        assert.equal(options.model, 'scribe_v1');
+        if (shouldFail) throw new Error('temporary provider failure');
+        return { provider: 'elevenlabs', model: 'scribe_v1', segments: [] };
+      }
+    }),
+    resolveModel: () => 'scribe_v1'
+  };
+  const handlers = createJobHandlers({ providerRegistry: registry, entitlementService });
+  const job = {
+    id: 'trial-monthly-job',
+    userId: 'paid-user',
+    provider: 'elevenlabs',
+    payload: { audioBuffer: Buffer.from('audio'), durationSec: 180 }
+  };
+  const ctx = { reportProgress: async () => {} };
+
+  await assert.rejects(handlers.transcription(job, ctx), /temporary provider failure/);
+  assert.deepEqual(await entitlementService.getTrialUsage('paid-user'), {
+    usedMinutes: 0, reservedMinutes: 0, remainingMinutes: 2
+  });
+  assert.equal((await entitlementService.getUserEntitlements('paid-user')).usage.aiMinutesUsed, 0);
+
+  shouldFail = false;
+  await handlers.transcription(job, ctx);
+  assert.deepEqual(await entitlementService.getTrialUsage('paid-user'), {
+    usedMinutes: 2, reservedMinutes: 0, remainingMinutes: 0
+  });
+  assert.equal((await entitlementService.getUserEntitlements('paid-user')).usage.aiMinutesUsed, 1);
 });
