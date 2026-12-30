@@ -75,6 +75,7 @@ test('production host resolves configured production endpoints with zero server 
     metaSupabaseKey: 'sb_publishable_GBn6-CQRi-cB0GVMXQQsrA_XViftrMb'
   });
   assert.equal(prod.env, 'production');
+  assert.deepEqual(prod.supportedProviders, ['elevenlabs'], 'customer config must match the approved ElevenLabs-only routing policy');
   assert.equal(prod.apiBaseUrl, 'https://ganacaptionsstudio.onrender.com');
   assert.equal(prod.supabaseUrl, 'https://dkehutmpxhriswpfxnvv.supabase.co');
   assert.equal(isProductionEndpointUrl(prod.apiBaseUrl, 'api'), true);
