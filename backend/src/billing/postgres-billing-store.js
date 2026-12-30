@@ -192,19 +192,57 @@ class PostgresBillingStore {
 
   async recordWebhookRefund(refund) {
     const amount = Number(refund?.amount);
-    if (!refund?.id || !refund.payment_id || !Number.isInteger(amount) || amount <= 0) return null;
+    if (!refund?.id || !refund.payment_id || !Number.isSafeInteger(amount) || amount <= 0) return null;
     return this.db.withTransaction(async client => {
-      const p = await client.query('SELECT id, user_id FROM payment_transactions WHERE razorpay_payment_id = $1 FOR UPDATE', [refund.payment_id]);
+      // Lock the payment so concurrent refund events cannot both calculate their
+      // cumulative total from the same stale snapshot.
+      const p = await client.query(
+        'SELECT id, user_id, amount_paise, status FROM payment_transactions WHERE razorpay_payment_id = $1 FOR UPDATE',
+        [refund.payment_id]
+      );
       if (!p.rows.length) return null;
       const tx = p.rows[0];
+      const paymentAmountPaise = BigInt(String(tx.amount_paise));
       const r = await client.query(
         'INSERT INTO refund_records (transaction_id, user_id, razorpay_refund_id, amount_paise, status, reason) ' +
-        'VALUES ($1, $2, $3, $4, \'processed\', $5) ON CONFLICT (razorpay_refund_id) DO UPDATE SET status = \'processed\' ' +
+        'VALUES ($1, $2, $3, $4, \'processed\', $5) ' +
+        'ON CONFLICT (razorpay_refund_id) DO UPDATE SET status = \'processed\' ' +
+        'WHERE refund_records.transaction_id = EXCLUDED.transaction_id ' +
+        'AND refund_records.amount_paise = EXCLUDED.amount_paise ' +
         'RETURNING id, user_id, razorpay_refund_id, amount_paise, status',
         [tx.id, tx.user_id, refund.id, amount, String(refund.notes?.reason || '')]
       );
-      await client.query('UPDATE payment_transactions SET status = \'refunded\' WHERE id = $1', [tx.id]);
-      return r.rows[0] || null;
+      if (!r.rows.length) {
+        throw new ValidationError('Razorpay refund ID is already linked to a different payment or amount.');
+      }
+
+      // Razorpay can issue multiple partial refunds for one payment. Only mark
+      // the payment fully refunded once the sum of processed refunds reaches
+      // the original captured amount. SUM is returned as text to preserve
+      // integer precision across PostgreSQL numeric aggregation.
+      const totals = await client.query(
+        'SELECT COALESCE(SUM(amount_paise), 0)::text AS refunded_amount_paise ' +
+        'FROM refund_records WHERE transaction_id = $1 AND status = \'processed\'',
+        [tx.id]
+      );
+      const refundedAmountPaise = BigInt(String(totals.rows[0]?.refunded_amount_paise || '0'));
+      if (refundedAmountPaise > paymentAmountPaise) {
+        throw new ValidationError('Processed refunds exceed the original payment amount.');
+      }
+
+      const fullyRefunded = refundedAmountPaise === paymentAmountPaise;
+      if (fullyRefunded) {
+        await client.query(
+          'UPDATE payment_transactions SET status = \'refunded\' WHERE id = $1',
+          [tx.id]
+        );
+      }
+
+      return {
+        ...r.rows[0],
+        refundedAmountPaise: Number(refundedAmountPaise),
+        fullyRefunded
+      };
     });
   }
 

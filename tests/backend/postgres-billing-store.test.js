@@ -161,3 +161,179 @@ test('Admin reconciliation works with PostgreSQL billing repository and only mar
     amountPaise: 24900, currency: 'INR', method: 'card'
   }]);
 });
+
+
+test('PostgreSQL refund webhook preserves partial-refund state and marks fully refunded only at the original payment total', async () => {
+  let dbState = {
+    payment: { id: 'tx-1', user_id: 'user-1', amount_paise: 1000, status: 'captured' },
+    refunds: new Map()
+  };
+
+  const db = {
+    async query() { throw new Error('All refund writes must use the transaction client.'); },
+    async withTransaction(fn) {
+      const draft = {
+        payment: { ...dbState.payment },
+        refunds: new Map(Array.from(dbState.refunds, ([id, value]) => [id, { ...value }]))
+      };
+      const client = {
+        async query(sql, params) {
+          if (sql.includes('SELECT id, user_id, amount_paise, status FROM payment_transactions')) {
+            return { rows: draft.payment.razorpay_payment_id === params[0] || params[0] === 'pay-1'
+              ? [{ ...draft.payment }]
+              : [] };
+          }
+          if (sql.includes('INSERT INTO refund_records')) {
+            const [transactionId, userId, refundId, amountPaise, reason] = params;
+            const existing = draft.refunds.get(refundId);
+            if (existing && (existing.transaction_id !== transactionId || existing.amount_paise !== amountPaise)) {
+              return { rows: [] };
+            }
+            const record = existing || {
+              id: `refund-row-${refundId}`,
+              transaction_id: transactionId,
+              user_id: userId,
+              razorpay_refund_id: refundId,
+              amount_paise: amountPaise,
+              status: 'processed',
+              reason
+            };
+            record.status = 'processed';
+            draft.refunds.set(refundId, record);
+            return { rows: [{
+              id: record.id,
+              user_id: record.user_id,
+              razorpay_refund_id: record.razorpay_refund_id,
+              amount_paise: record.amount_paise,
+              status: record.status
+            }] };
+          }
+          if (sql.includes('SELECT COALESCE(SUM(amount_paise), 0)::text')) {
+            const total = Array.from(draft.refunds.values())
+              .filter(item => item.transaction_id === params[0] && item.status === 'processed')
+              .reduce((sum, item) => sum + BigInt(item.amount_paise), 0n);
+            return { rows: [{ refunded_amount_paise: total.toString() }] };
+          }
+          if (sql.includes("UPDATE payment_transactions SET status = 'refunded'")) {
+            draft.payment.status = 'refunded';
+            return { rows: [] };
+          }
+          throw new Error('Unexpected SQL in refund test: ' + sql);
+        }
+      };
+      const result = await fn(client);
+      dbState = draft;
+      return result;
+    }
+  };
+
+  const store = new PostgresBillingStore(db);
+  const first = await store.recordWebhookRefund({
+    id: 'rfnd-1', payment_id: 'pay-1', amount: 300, notes: { reason: 'partial one' }
+  });
+  assert.equal(first.fullyRefunded, false);
+  assert.equal(first.refundedAmountPaise, 300);
+  assert.equal(dbState.payment.status, 'captured', 'a partial refund must not mark the whole payment refunded');
+  assert.equal(dbState.refunds.size, 1);
+
+  const duplicate = await store.recordWebhookRefund({
+    id: 'rfnd-1', payment_id: 'pay-1', amount: 300, notes: { reason: 'retry' }
+  });
+  assert.equal(duplicate.fullyRefunded, false);
+  assert.equal(duplicate.refundedAmountPaise, 300);
+  assert.equal(dbState.refunds.size, 1, 'duplicate delivery must not double-count a refund');
+
+  const final = await store.recordWebhookRefund({
+    id: 'rfnd-2', payment_id: 'pay-1', amount: 700
+  });
+  assert.equal(final.fullyRefunded, true);
+  assert.equal(final.refundedAmountPaise, 1000);
+  assert.equal(dbState.payment.status, 'refunded');
+  assert.equal(dbState.refunds.size, 2);
+});
+
+test('PostgreSQL refund webhook rejects refund ID reuse and cumulative over-refunding', async () => {
+  let dbState = {
+    payment: { id: 'tx-1', user_id: 'user-1', amount_paise: 1000, status: 'captured' },
+    refunds: new Map([['rfnd-existing', {
+      id: 'refund-row-existing',
+      transaction_id: 'tx-1',
+      user_id: 'user-1',
+      razorpay_refund_id: 'rfnd-existing',
+      amount_paise: 400,
+      status: 'processed',
+      reason: ''
+    }]])
+  };
+
+  const db = {
+    async query() { throw new Error('All refund writes must use the transaction client.'); },
+    async withTransaction(fn) {
+      const draft = {
+        payment: { ...dbState.payment },
+        refunds: new Map(Array.from(dbState.refunds, ([id, value]) => [id, { ...value }]))
+      };
+      const client = {
+        async query(sql, params) {
+          if (sql.includes('SELECT id, user_id, amount_paise, status FROM payment_transactions')) {
+            return { rows: params[0] === 'pay-1' ? [{ ...draft.payment }] : [] };
+          }
+          if (sql.includes('INSERT INTO refund_records')) {
+            const [transactionId, userId, refundId, amountPaise, reason] = params;
+            const existing = draft.refunds.get(refundId);
+            if (existing && (existing.transaction_id !== transactionId || existing.amount_paise !== amountPaise)) {
+              return { rows: [] };
+            }
+            const record = existing || {
+              id: `refund-row-${refundId}`,
+              transaction_id: transactionId,
+              user_id: userId,
+              razorpay_refund_id: refundId,
+              amount_paise: amountPaise,
+              status: 'processed',
+              reason
+            };
+            record.status = 'processed';
+            draft.refunds.set(refundId, record);
+            return { rows: [{
+              id: record.id,
+              user_id: record.user_id,
+              razorpay_refund_id: record.razorpay_refund_id,
+              amount_paise: record.amount_paise,
+              status: record.status
+            }] };
+          }
+          if (sql.includes('SELECT COALESCE(SUM(amount_paise), 0)::text')) {
+            const total = Array.from(draft.refunds.values())
+              .filter(item => item.transaction_id === params[0] && item.status === 'processed')
+              .reduce((sum, item) => sum + BigInt(item.amount_paise), 0n);
+            return { rows: [{ refunded_amount_paise: total.toString() }] };
+          }
+          if (sql.includes("UPDATE payment_transactions SET status = 'refunded'")) {
+            draft.payment.status = 'refunded';
+            return { rows: [] };
+          }
+          throw new Error('Unexpected SQL in refund test: ' + sql);
+        }
+      };
+      const result = await fn(client);
+      dbState = draft;
+      return result;
+    }
+  };
+
+  const store = new PostgresBillingStore(db);
+  await assert.rejects(
+    () => store.recordWebhookRefund({ id: 'rfnd-existing', payment_id: 'pay-1', amount: 500 }),
+    /already linked to a different payment or amount/
+  );
+  assert.equal(dbState.refunds.get('rfnd-existing').amount_paise, 400);
+  assert.equal(dbState.payment.status, 'captured');
+
+  await assert.rejects(
+    () => store.recordWebhookRefund({ id: 'rfnd-over', payment_id: 'pay-1', amount: 700 }),
+    /exceed the original payment amount/
+  );
+  assert.equal(dbState.refunds.size, 1, 'over-refund transaction must roll back its refund row');
+  assert.equal(dbState.payment.status, 'captured');
+});
