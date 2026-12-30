@@ -3102,7 +3102,7 @@
         const captionColorAlpha = Number.isFinite(Number(c.colorOpacity)) ? Math.max(0, Math.min(1, Number(c.colorOpacity))) : 1;
         if (cPicker) cPicker.value = captionColor;
         const colorPreview = document.getElementById('advancedColorPreview');
-        if (colorPreview) colorPreview.style.backgroundColor = captionColor;
+        if (colorPreview) colorPreview.style.backgroundColor = hexToRgba(captionColor, captionColorAlpha);
         if (window.GanaAdvancedColorPicker) {
           if (!window.__ganaTextColorPicker) {
             const panel = document.getElementById('advancedColorPicker');
@@ -3127,7 +3127,7 @@
                 selected.color = hex;
                 selected.colorOpacity = alpha;
                 if (cPicker) cPicker.value = hex;
-                if (colorPreview) colorPreview.style.backgroundColor = hex;
+                if (colorPreview) colorPreview.style.backgroundColor = hexToRgba(hex, alpha);
                 renderStageCaptions(false);
               },
               onStart: () => pushUndo(),
