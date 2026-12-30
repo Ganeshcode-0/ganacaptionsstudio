@@ -2,10 +2,20 @@
  * Gana Caption Studio - Production Video Renderer & Exporter
  * Renders user's actual video frame-by-frame on HTML5 Canvas,
  * burns styled captions and optional watermark, synchronizes real original audio,
- * and encodes video via MediaRecorder into a real downloadable file.
+ * and encodes video into a real downloadable file.
  */
 
 const EXPORT_HISTORY_KEY = 'gana_export_history_v1';
+
+function getExportContractApi() {
+  if (typeof window !== 'undefined' && window.GanaWebCodecsExport) {
+    return window.GanaWebCodecsExport;
+  }
+  if (typeof require === 'function') {
+    try { return require('./webcodecs-export'); } catch (_) {}
+  }
+  return null;
+}
 
 function getSupportedExportFormats(Recorder = typeof MediaRecorder !== 'undefined' ? MediaRecorder : null) {
   const candidates = [
@@ -114,18 +124,32 @@ class VideoExporter {
   refreshFormatUI() {
     const notice = document.getElementById('exportCapabilityNotice');
     const supported = getSupportedExportFormats();
+    const contractApi = getExportContractApi();
+    const formatContract = contractApi && typeof contractApi.resolveExportFormatContract === 'function'
+      ? contractApi.resolveExportFormatContract({ preferredFormat: 'mp4' })
+      : null;
+
+    const hasMp4 = formatContract
+      ? formatContract.mp4Supported
+      : supported.some(s => s.container === 'mp4');
+
     if (this.formatSelect) {
       const mp4Opt = this.formatSelect.querySelector('option[value="mp4"]');
-      const hasMp4 = supported.some(s => s.container === 'mp4');
       if (mp4Opt) {
         mp4Opt.disabled = !hasMp4;
-        mp4Opt.textContent = hasMp4 ? 'MP4 (Supported by Browser)' : 'MP4 (Unavailable in this Browser — Use WebM)';
+        mp4Opt.textContent = hasMp4 ? 'MP4 (.mp4)' : 'MP4 (Unsupported in this browser)';
+      }
+      const webmOpt = this.formatSelect.querySelector('option[value="webm"]');
+      if (webmOpt) {
+        webmOpt.hidden = true;
+        webmOpt.disabled = true;
       }
     }
     this.refreshResolutionOptions();
     if (notice) {
-      const labels = supported.map(s => s.label).join(', ') || 'None detected';
-      notice.textContent = `Real-time Canvas + MediaRecorder exporter. Supported formats: ${labels}.`;
+      notice.textContent = hasMp4
+        ? 'Export format: MP4 (.mp4).'
+        : (formatContract?.unsupportedReason || 'MP4 video export is not supported in this browser. Please use a recent Chrome, Edge, or Safari browser.');
     }
   }
 
@@ -133,31 +157,49 @@ class VideoExporter {
     if (!this.resolutionSelect) return;
     const video = document.getElementById('mainVideoPlayer');
     const hasRealVideo = Boolean(video && video.src && video.videoWidth > 0 && video.videoHeight > 0);
+    const contractApi = getExportContractApi();
+
+    if (contractApi && typeof contractApi.getResolutionOptions === 'function') {
+      const options = contractApi.getResolutionOptions({
+        sourceWidth: hasRealVideo ? video.videoWidth : null,
+        sourceHeight: hasRealVideo ? video.videoHeight : null
+      });
+      const byId = new Map(options.map(o => [o.id, o]));
+      Array.from(this.resolutionSelect.options).forEach((opt) => {
+        const entry = byId.get(opt.value);
+        if (!entry) return;
+        opt.disabled = entry.disabled;
+        opt.textContent = entry.label;
+      });
+      const sourceShortSide = hasRealVideo ? Math.min(video.videoWidth, video.videoHeight) : null;
+      if (this.resolutionSelect.selectedOptions?.[0]?.disabled) {
+        this.resolutionSelect.value = sourceShortSide && sourceShortSide >= 720 ? '720p' : 'original';
+      }
+      return;
+    }
+
     const sourceShortSide = hasRealVideo ? Math.min(video.videoWidth, video.videoHeight) : null;
     const tierShorts = { '4k': 2160, '1080p': 1080, '720p': 720, '480p': 480, '360p': 360 };
-
     const origOpt = this.resolutionSelect.querySelector('option[value="original"]');
     if (origOpt) {
       origOpt.textContent = hasRealVideo
         ? `Original (${video.videoWidth}×${video.videoHeight})`
         : 'Original Quality';
     }
-
     Array.from(this.resolutionSelect.options).forEach((opt) => {
       const targetShort = tierShorts[opt.value];
       if (!targetShort) return;
       const baseLabels = {
-        '4k': '4K (2160p Ultra HD)',
+        '4k': '4K Ultra HD',
         '1080p': '1080p Full HD',
         '720p': '720p HD',
-        '480p': '480p SD',
-        '360p': '360p Compact'
+        '480p': '480p',
+        '360p': '360p'
       };
       const aboveSource = Boolean(sourceShortSide && targetShort > sourceShortSide + 24);
       opt.disabled = aboveSource;
       opt.textContent = aboveSource ? `${baseLabels[opt.value]} (Exceeds Source)` : baseLabels[opt.value];
     });
-
     if (this.resolutionSelect.selectedOptions?.[0]?.disabled) {
       this.resolutionSelect.value = sourceShortSide && sourceShortSide >= 720 ? '720p' : 'original';
     }
@@ -246,64 +288,42 @@ class VideoExporter {
       this.exportUrl = null;
     }
 
-    // Determine dimensions based on project aspect ratio + CapCut-style quality selector
+    // Determine dimensions & FPS using the shared source-aware export contract
     const resPreset = this.resolutionSelect ? this.resolutionSelect.value : '720p';
-    const ensureEven = (n) => Math.max(240, Math.round(n / 2) * 2);
-    const tierShortSide = { '360p': 360, '480p': 480, '720p': 720, '1080p': 1080, '4k': 2160 };
-    const ratioMap = { '9:16': [9, 16], '4:5': [4, 5], '1:1': [1, 1], '16:9': [16, 9] };
+    const contractApi = getExportContractApi();
+    const resolvedDims = contractApi && typeof contractApi.resolveExportResolution === 'function'
+      ? contractApi.resolveExportResolution({
+          sourceWidth: hasRealVideo ? video.videoWidth : null,
+          sourceHeight: hasRealVideo ? video.videoHeight : null,
+          aspectRatio: project.aspectRatio || '9:16',
+          customWidth: project.customWidth,
+          customHeight: project.customHeight,
+          requestedTier: resPreset,
+          clips: project.clips
+        })
+      : { width: 720, height: 1280 };
 
-    let targetShort = tierShortSide[resPreset];
-    if (resPreset === 'original') {
-      if (hasRealVideo && video.videoWidth > 0 && video.videoHeight > 0) {
-        targetShort = Math.min(video.videoWidth, video.videoHeight);
-      } else if (project.aspectRatio === 'custom') {
-        targetShort = Math.min(Number(project.customWidth) || 1080, Number(project.customHeight) || 1350);
-      } else {
-        targetShort = 1080;
-      }
-    } else if (!targetShort) {
-      targetShort = 720;
-    }
+    const width = resolvedDims.width;
+    const height = resolvedDims.height;
+    const fps = contractApi && typeof contractApi.resolveExportFps === 'function'
+      ? contractApi.resolveExportFps({
+          sourceFps: project.sourceFps || project.fps,
+          requestedFps: this.fpsSelect?.value
+        }).fps
+      : ([24, 25, 30, 50, 60].includes(Number(this.fpsSelect?.value)) ? Number(this.fpsSelect.value) : 30);
 
-    // Cap to source native resolution unless custom explicitly specified
-    if (hasRealVideo && video.videoWidth > 0 && video.videoHeight > 0 && project.aspectRatio !== 'custom') {
-      const srcShort = Math.min(video.videoWidth, video.videoHeight);
-      targetShort = Math.min(targetShort, Math.max(240, srcShort));
-    }
-
-    let width = 720;
-    let height = 1280;
-    if (project.aspectRatio === 'custom') {
-      const cw = Math.max(240, Number(project.customWidth) || 1080);
-      const ch = Math.max(240, Number(project.customHeight) || 1350);
-      const baseShort = Math.min(cw, ch);
-      const scale = resPreset === 'original' ? 1 : Math.min(1.5, targetShort / baseShort);
-      width = ensureEven(Math.min(3840, cw * scale));
-      height = ensureEven(Math.min(3840, ch * scale));
-    } else if (project.aspectRatio === 'original' && hasRealVideo && video.videoWidth > 0 && video.videoHeight > 0) {
-      const vw = video.videoWidth;
-      const vh = video.videoHeight;
-      const scale = resPreset === 'original' ? 1 : (targetShort / Math.min(vw, vh));
-      width = ensureEven(Math.min(3840, vw * scale));
-      height = ensureEven(Math.min(3840, vh * scale));
-    } else {
-      const [rw, rh] = ratioMap[project.aspectRatio] || [9, 16];
-      if (rw >= rh) {
-        height = ensureEven(targetShort);
-        width = ensureEven((targetShort * rw) / rh);
-      } else {
-        width = ensureEven(targetShort);
-        height = ensureEven((targetShort * rh) / rw);
-      }
-    }
-
-    const bitrateByShortSide = targetShort >= 2160 ? 18_000_000
-      : targetShort >= 1080 ? 8_000_000
-      : targetShort >= 720 ? 4_500_000
-      : targetShort >= 480 ? 2_200_000
-      : 1_200_000;
-
-    const fps = Number(this.fpsSelect?.value || 30) === 60 ? 60 : 30;
+    const qualityProfile = options.qualityProfile || this.qualityProfileSelect?.value || 'recommended';
+    const sizeEstimate = contractApi && typeof contractApi.estimateExportFileSize === 'function'
+      ? contractApi.estimateExportFileSize({
+          width,
+          height,
+          fps,
+          durationSec: project.duration || 12,
+          qualityProfile,
+          includeAudio: hasRealVideo
+        })
+      : null;
+    const bitrateByShortSide = sizeEstimate ? sizeEstimate.videoBitrate : 4_500_000;
     if (this.startConfirmBtn) this.startConfirmBtn.style.display = 'none';
     if (this.startTest5sBtn) this.startTest5sBtn.style.display = 'none';
 
@@ -345,15 +365,18 @@ class VideoExporter {
 
     const outputStream = new MediaStream(combinedTracks);
 
-    const requestedFmt = this.formatSelect ? this.formatSelect.value : 'auto';
     const supported = getSupportedExportFormats();
-    let selectedMime = 'video/webm';
-    if (requestedFmt === 'mp4') {
-      const mp4 = supported.find(s => s.container === 'mp4');
-      selectedMime = mp4 ? mp4.mime : (supported[0]?.mime || 'video/webm');
-    } else if (supported.length > 0) {
-      selectedMime = supported[0].mime;
+    const mp4Support = supported.find(s => s.container === 'mp4');
+    if (!mp4Support) {
+      const msg = 'MP4 video export is not supported in this browser. Please use a recent Chrome, Edge, or Safari browser.';
+      if (this.statusText) this.statusText.textContent = msg;
+      if (typeof window.showToast === 'function') window.showToast(msg, 'error');
+      this.isExporting = false;
+      if (this.startConfirmBtn) this.startConfirmBtn.style.display = 'inline-flex';
+      if (this.startTest5sBtn) this.startTest5sBtn.style.display = 'inline-flex';
+      return;
     }
+    const selectedMime = mp4Support.mime;
 
     try {
       this.mediaRecorder = new MediaRecorder(outputStream, {
@@ -1792,5 +1815,22 @@ if (typeof window !== 'undefined') {
   window.getActiveRenderLayers = getActiveRenderLayers;
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { VideoExporter, getSupportedExportFormats, getExportHistory, recordExportHistory, getActiveRenderLayers, EXPORT_HISTORY_KEY };
+  const contractApi = getExportContractApi() || {};
+  module.exports = {
+    VideoExporter,
+    getSupportedExportFormats,
+    getExportHistory,
+    recordExportHistory,
+    getActiveRenderLayers,
+    EXPORT_HISTORY_KEY,
+    SUPPORTED_EXPORT_FPS: contractApi.SUPPORTED_EXPORT_FPS,
+    QUALITY_PROFILES: contractApi.QUALITY_PROFILES,
+    resolveExportResolution: contractApi.resolveExportResolution,
+    getResolutionOptions: contractApi.getResolutionOptions,
+    resolveExportFps: contractApi.resolveExportFps,
+    getFpsOptions: contractApi.getFpsOptions,
+    estimateExportFileSize: contractApi.estimateExportFileSize,
+    resolveExportFormatContract: contractApi.resolveExportFormatContract,
+    getExportPanelContract: contractApi.getExportPanelContract
+  };
 }

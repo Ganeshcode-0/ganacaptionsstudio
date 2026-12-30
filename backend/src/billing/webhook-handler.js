@@ -151,8 +151,8 @@ async function handleRazorpayWebhook({
       if (allowsUpdate) {
         rec.status = nextState;
         rec.lastEventAt = eventTs;
-        if (entitlementStore) {
-          entitlementStore.setUserPlan(rec.userId, rec.planCode, nextState);
+        if (typeof entitlementStore?.setUserPlan === 'function') {
+          await entitlementStore.setUserPlan(rec.userId, rec.planCode, nextState);
         }
       }
     }

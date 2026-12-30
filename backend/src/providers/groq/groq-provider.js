@@ -4,7 +4,7 @@
 
 const { BaseTranscriptionProvider, buildMultipartBody, buildEstimatedWords } = require('../base-provider');
 const { ProviderError } = require('../../errors/app-errors');
-const { transliterationEngine } = require('../../../../js/transliteration');
+const { transliterationEngine } = require('../../utils/transliteration');
 
 const DEFAULT_GROQ_MAX_BYTES = 24 * 1024 * 1024; // Safely under Groq's 25 MB limit
 
@@ -188,7 +188,9 @@ class GroqProvider extends BaseTranscriptionProvider {
       const segWords = hasRealWords
         ? apiWords.filter(w => w.start >= sStart - 0.05 && w.end <= sEnd + 0.05)
         : [];
-      const resolvedWords = segWords.length > 0 ? segWords : buildEstimatedWords(seg.text || '', sStart, sEnd);
+      const resolvedWords = transliterationEngine.romanizeWords(
+        segWords.length > 0 ? segWords : buildEstimatedWords(seg.text || '', sStart, sEnd)
+      );
       const source = segWords.length > 0 ? 'asr_word' : 'estimated';
       const segText = String(seg.text || '').trim();
       const roman = transliterationEngine ? transliterationEngine.toRomanized(segText) : '';

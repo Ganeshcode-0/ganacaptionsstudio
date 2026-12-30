@@ -2,6 +2,7 @@
  * Gana Captions Studio — User Project Dashboard Controller
  * Manages Create, Search, Filter (All / Local Drafts / Cloud Synced),
  * Rename, Duplicate, Delete with confirmation, Empty/Loading/Error states,
+ * accessible project-card dropdowns (outside-click & Escape dismissal),
  * and hybrid IndexedDB + Cloud project list rendering.
  */
 
@@ -26,6 +27,10 @@
       this.activeFilter = 'all';
       this.isLoading = false;
       this.syncError = null;
+      this._docMenuCloserBound = false;
+      this._activeMenuButton = null;
+      this._onDocClick = null;
+      this._onDocKeydown = null;
     }
 
     initEvents() {
@@ -34,11 +39,24 @@
         this.searchQuery = e.target.value || '';
         this.render();
       });
+      searchInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && searchInput.value) {
+          e.preventDefault();
+          searchInput.value = '';
+          this.searchQuery = '';
+          this.render();
+        }
+      });
 
       document.querySelectorAll('[data-dashboard-filter]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', btn.classList.contains('active') ? 'true' : 'false');
         btn.addEventListener('click', () => {
           this.activeFilter = btn.dataset.dashboardFilter || 'all';
-          document.querySelectorAll('[data-dashboard-filter]').forEach(b => b.classList.toggle('active', b === btn));
+          document.querySelectorAll('[data-dashboard-filter]').forEach((b) => {
+            const isActive = b === btn;
+            b.classList.toggle('active', isActive);
+            b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+          });
           this.render();
         });
       });
@@ -58,6 +76,54 @@
       });
 
       document.getElementById('dashboardRetrySyncBtn')?.addEventListener('click', () => this.refreshFromCloud());
+    }
+
+    closeAllMenus({ restoreFocus = false } = {}) {
+      if (typeof document === 'undefined') return;
+      document.querySelectorAll('.project-card-menu').forEach((m) => {
+        m.style.display = 'none';
+      });
+      document.querySelectorAll('.proj-kebab-btn').forEach((btn) => {
+        btn.setAttribute('aria-expanded', 'false');
+      });
+      if (restoreFocus && this._activeMenuButton && typeof this._activeMenuButton.focus === 'function') {
+        this._activeMenuButton.focus();
+      }
+      this._activeMenuButton = null;
+    }
+
+    bindGlobalMenuDismissal() {
+      if (this._docMenuCloserBound || typeof document === 'undefined') return;
+      this._docMenuCloserBound = true;
+
+      this._onDocClick = (e) => {
+        const target = e?.target;
+        if (target && typeof target.closest === 'function' && target.closest('.project-kebab-wrap')) {
+          return;
+        }
+        this.closeAllMenus();
+      };
+
+      this._onDocKeydown = (e) => {
+        if (e.key === 'Escape' && this._activeMenuButton) {
+          e.preventDefault();
+          this.closeAllMenus({ restoreFocus: true });
+        }
+      };
+
+      document.addEventListener('click', this._onDocClick);
+      document.addEventListener('keydown', this._onDocKeydown);
+    }
+
+    destroy() {
+      if (typeof document !== 'undefined') {
+        if (this._onDocClick) document.removeEventListener('click', this._onDocClick);
+        if (this._onDocKeydown) document.removeEventListener('keydown', this._onDocKeydown);
+      }
+      this._docMenuCloserBound = false;
+      this._activeMenuButton = null;
+      this._onDocClick = null;
+      this._onDocKeydown = null;
     }
 
     async refreshFromCloud() {
@@ -88,11 +154,13 @@
       const statusBanner = document.getElementById('dashboardSyncBanner');
       if (!grid || !this.store) return;
 
+      this._activeMenuButton = null;
+
       if (statusBanner) {
         if (this.isLoading) {
           statusBanner.style.display = 'flex';
           statusBanner.className = 'dashboard-banner dashboard-banner-info';
-          statusBanner.innerHTML = '<span>Syncing cloud workspace...</span>';
+          statusBanner.innerHTML = '<div style="display:flex;align-items:center;gap:10px;"><img src="assets/gana-loading.gif" alt="Loading" style="width:28px;height:28px;border-radius:8px;background:#FFFFFF;object-fit:contain;flex-shrink:0;" /><span>Syncing cloud workspace...</span></div>';
         } else if (this.syncError) {
           statusBanner.style.display = 'flex';
           statusBanner.className = 'dashboard-banner dashboard-banner-warn';
@@ -120,7 +188,7 @@
             <div class="empty-icon">🎬</div>
             <h3>${allProjects.length === 0 ? 'No Projects Yet' : 'No Matching Projects'}</h3>
             <p>${allProjects.length === 0 ? 'Upload a video or start a local draft to begin captioning.' : 'Try clearing your search or switching project filters.'}</p>
-            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:12px;">
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px;">
               <button class="btn btn-primary" id="emptyNewProjectBtn">+ Upload Video</button>
               <button class="btn btn-secondary" id="emptyBlankDraftBtn">Create Blank Draft</button>
             </div>
@@ -165,27 +233,29 @@
         card.className = 'project-card';
         card.dataset.projectId = p.id;
         card.innerHTML = `
-          <div class="project-thumbnail" data-project-id="${p.id}" title="Click to open in Studio">
+          <div class="project-thumbnail" data-project-id="${p.id}" role="button" tabindex="0" aria-label="Open ${this.escapeHtml(p.title)} in Studio" title="Click to open in Studio">
             ${thumbHtml}
             <span class="project-sync-pill ${statusClass}">${this.escapeHtml(statusLabel)}</span>
             <span class="project-ratio-pill">${this.escapeHtml(p.aspectRatio || '9:16')}</span>
             <span class="project-duration-pill">${this.escapeHtml(durationLabel)}</span>
           </div>
           <div class="project-details compact">
-            <div class="project-name-row">
+            <div class="project-name-row" style="gap:10px; align-items:flex-start;">
               <div style="min-width:0; flex:1;">
-                <h3 class="project-title" title="${this.escapeHtml(p.title)}">${this.escapeHtml(p.title)}</h3>
-                <div class="project-meta" style="margin-bottom:0; margin-top:3px;">
-                  <span>${updatedDate}</span> • <span>${capCount} cue${capCount === 1 ? '' : 's'}</span>
+                <h3 class="project-title" role="button" tabindex="0" title="${this.escapeHtml(p.title)}">${this.escapeHtml(p.title)}</h3>
+                <div class="project-meta" style="margin-bottom:0; margin-top:4px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span>${updatedDate}</span>
+                  <span aria-hidden="true">•</span>
+                  <span>${capCount} cue${capCount === 1 ? '' : 's'}</span>
                 </div>
               </div>
               <div class="project-kebab-wrap">
-                <button type="button" class="btn btn-ghost btn-sm proj-kebab-btn" aria-label="Project options" title="Project actions">⋮</button>
-                <div class="project-card-menu" style="display:none;">
-                  <button class="menu-item-btn open-proj-btn" type="button">▶ Open Studio</button>
-                  <button class="menu-item-btn rename-proj-btn" type="button">✏️ Rename</button>
-                  <button class="menu-item-btn dup-proj-btn" type="button">⧉ Duplicate</button>
-                  <button class="menu-item-btn danger delete-proj-btn" type="button">🗑 Delete</button>
+                <button type="button" class="btn btn-ghost btn-sm proj-kebab-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Project options for ${this.escapeHtml(p.title)}" title="Project actions">⋮</button>
+                <div class="project-card-menu" role="menu" style="display:none;">
+                  <button class="menu-item-btn open-proj-btn" role="menuitem" type="button">▶ Open Studio</button>
+                  <button class="menu-item-btn rename-proj-btn" role="menuitem" type="button">✏️ Rename</button>
+                  <button class="menu-item-btn dup-proj-btn" role="menuitem" type="button">⧉ Duplicate</button>
+                  <button class="menu-item-btn danger delete-proj-btn" role="menuitem" type="button">🗑 Delete</button>
                 </div>
               </div>
             </div>
@@ -193,6 +263,7 @@
         `;
 
         const openProject = async () => {
+          this.closeAllMenus();
           await this.store.setCurrentProject(p);
           await window.editorController?.loadProject(this.store.currentProject);
           window.switchView?.('editor');
@@ -203,6 +274,15 @@
             e.stopPropagation();
             openProject();
           });
+          if (!el.classList.contains('open-proj-btn')) {
+            el.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                openProject();
+              }
+            });
+          }
         });
 
         const kebabBtn = card.querySelector('.proj-kebab-btn');
@@ -210,16 +290,20 @@
         kebabBtn?.addEventListener('click', (e) => {
           e.stopPropagation();
           const willOpen = menuEl.style.display === 'none';
-          grid.querySelectorAll('.project-card-menu').forEach(m => { m.style.display = 'none'; });
-          menuEl.style.display = willOpen ? 'flex' : 'none';
+          this.closeAllMenus();
+          if (willOpen) {
+            menuEl.style.display = 'flex';
+            kebabBtn.setAttribute('aria-expanded', 'true');
+            this._activeMenuButton = kebabBtn;
+          }
         });
 
-        card.querySelector('.rename-proj-btn')?.addEventListener('click', (e) => {
+        card.querySelector('.rename-proj-btn')?.addEventListener('click', async (e) => {
           e.stopPropagation();
-          menuEl.style.display = 'none';
+          this.closeAllMenus();
           const nextName = prompt('Rename project:', p.title || 'Untitled Project');
-          if (nextName && nextName.trim()) {
-            this.store.renameProject(p.id, nextName.trim());
+          if (nextName && nextName.trim() && nextName.trim() !== p.title) {
+            await this.store.renameProject(p.id, nextName.trim());
             this.render();
             window.showToast?.(`Renamed to "${nextName.trim()}"`);
           }
@@ -227,7 +311,7 @@
 
         card.querySelector('.dup-proj-btn')?.addEventListener('click', async (e) => {
           e.stopPropagation();
-          menuEl.style.display = 'none';
+          this.closeAllMenus();
           const copy = await this.store.duplicateProject(p.id);
           this.render();
           window.showToast?.(`Duplicated "${copy?.title || p.title}"`);
@@ -235,7 +319,7 @@
 
         card.querySelector('.delete-proj-btn')?.addEventListener('click', async (e) => {
           e.stopPropagation();
-          menuEl.style.display = 'none';
+          this.closeAllMenus();
           if (confirm(`Delete project "${p.title}" permanently? This removes local media from IndexedDB.`)) {
             await this.store.deleteProject(p.id);
             this.render();
@@ -246,12 +330,7 @@
         grid.appendChild(card);
       });
 
-      if (!this._docMenuCloserBound && typeof document !== 'undefined') {
-        this._docMenuCloserBound = true;
-        document.addEventListener('click', () => {
-          document.querySelectorAll('.project-card-menu').forEach(m => { m.style.display = 'none'; });
-        });
-      }
+      this.bindGlobalMenuDismissal();
     }
 
     escapeHtml(str) {

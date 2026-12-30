@@ -130,13 +130,10 @@ test('partial provider word timestamps are preserved while only missing words re
   assert.match(html, /start: hasWordInterval\(word\) \? Number\(word\.start\.toFixed\(3\)\) : null/);
 });
 
-test('subtitle and NLE exports omit cues with no valid interval', () => {
+test('standard export panel excludes SRT/ASS/Premiere/AE clutter while preserving timed-cue filtering helper', () => {
   assert.match(html, /function getExportableTimedCaptions\(project\)/);
-  assert.match(html, /const \{ timed: timedCaptions, skipped \} = getExportableTimedCaptions\(p\)/);
-  assert.match(html, /const srt = timedCaptions\.map/);
-  assert.match(html, /const items = timedCaptions\.map/);
-  assert.match(html, /const lines = timedCaptions\.map/);
-  assert.match(html, /const dialogues = timedCaptions\.map/);
+  const modalHtml = html.slice(html.indexOf('id="modalExport"'), html.indexOf('id="studioLoadingOverlay"'));
+  assert.doesNotMatch(modalHtml, /btnExportSRT|btnExportAss|btnExportPremiereXml|btnExportAeJsx|Premiere Pro|After Effects|Web Render|\.WebM/i);
 });
 
 test('unmatched script words are visible without fabricated per-word intervals', () => {

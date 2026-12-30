@@ -4,7 +4,9 @@
  */
 
 const { BaseTranscriptionProvider, buildMultipartBody, buildEstimatedWords } = require('../base-provider');
-const { ProviderError } = require('../../errors/app-errors');
+const { ProviderError, ValidationError } = require('../../errors/app-errors');
+
+const MAX_CARTESIA_AUDIO_BYTES = 25 * 1024 * 1024;
 
 class CartesiaProvider extends BaseTranscriptionProvider {
   constructor(options = {}) {
@@ -42,6 +44,9 @@ class CartesiaProvider extends BaseTranscriptionProvider {
   async transcribe(audioBuffer, options = {}) {
     this.requireConfigured();
     this.validateAudioInput(audioBuffer);
+    if (audioBuffer.length > MAX_CARTESIA_AUDIO_BYTES) {
+      throw new ValidationError(`Cartesia audio upload exceeds ${MAX_CARTESIA_AUDIO_BYTES} bytes (25 MB limit).`);
+    }
     const canonicalLang = this.normalizeLanguage(options.language || 'auto');
     const mappedLang = this.mapLanguage(canonicalLang);
 
@@ -146,4 +151,4 @@ class CartesiaProvider extends BaseTranscriptionProvider {
   }
 }
 
-module.exports = { CartesiaProvider };
+module.exports = { CartesiaProvider, MAX_CARTESIA_AUDIO_BYTES };

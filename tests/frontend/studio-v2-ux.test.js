@@ -158,7 +158,7 @@ test('Export includes five quality presets, approximate size, and cancellation w
     assert.ok(studio.includes(`value="${quality}"`), `missing ${quality} export option`);
   }
   assert.ok(studio.includes('function updateExportSizeEstimate()'));
-  assert.ok(studio.includes('videoBitsPerSecond: qualityPreset.bitrate'));
+  assert.ok(studio.includes('videoBitsPerSecond: exportBitrate'));
   assert.ok(studio.includes('function cancelActiveExport()'));
   assert.ok(studio.includes('id="btnCancelExport"'));
   assert.ok(studio.includes('if (activeExportCancelRequested)'));
@@ -245,4 +245,73 @@ test('Studio V2 loads the authenticated API client before the auth manager', () 
   assert.ok(authScript > apiClientScript, 'auth manager must load after API client so it can attach token callbacks');
   const apiClient = fs.readFileSync(path.join(root, 'js', 'api-client.js'), 'utf8');
   assert.ok(apiClient.includes('globalScope.ganaApiClient = new GanaApiClient()'), 'API client script must initialize the global client used by Studio V2');
+});
+
+test('Task 1-2: Add caption buttons do not pass MouseEvent as trackId and deleteSelectedCaption has no duplicate', () => {
+  assert.ok(studio.includes("addEventListener('click', () => addNewCaptionAtPlayhead())"));
+  assert.equal(studio.includes("addEventListener('click', addNewCaptionAtPlayhead)"), false);
+  assert.ok(studio.includes("typeof trackId === 'string' && trackId.trim() ? trackId.trim() : undefined"));
+  const deleteDefs = studio.match(/function deleteSelectedCaption\s*\(/g) || [];
+  assert.equal(deleteDefs.length, 1, 'Expected exactly one deleteSelectedCaption() definition');
+});
+
+test('Task 3-5: Fullscreen hides header & exits on Escape, project menu dismisses cleanly, and title rename syncs', () => {
+  assert.ok(studio.includes('body.stage-fullscreen #editorView > header,'));
+  assert.ok(studio.includes("document.body.classList.contains('stage-fullscreen')"));
+  assert.ok(studio.includes("document.body.classList.remove('stage-fullscreen')"));
+  assert.equal(studio.includes('data-archive-proj'), false);
+  assert.ok(studio.includes("!e.target.closest('[data-menu-btn]') && !e.target.closest('[data-menu-dropdown]')"));
+  const titleIdx = studio.indexOf("document.getElementById('editorProjectTitle').addEventListener('change'");
+  const titleBlock = studio.slice(titleIdx, titleIdx + 750);
+  assert.ok(titleBlock.includes('window.ganaStudioDriveSync.renameProject(p, p.name)'));
+});
+
+test('Task 6: GanaAnimationEngine.evaluateFrame receives numeric itemIndex and never produces NaN', () => {
+  assert.equal(studio.includes('evaluateFrame(renderCue.animIn, progress, animObj.props)'), false);
+  assert.equal(studio.includes('evaluateFrame(a.id, p, a.props)'), false);
+  assert.equal(studio.includes('evaluateFrame(c.animIn, p, animObj.props)'), false);
+  const animEngine = require('../../js/animation-engine.js');
+  for (const anim of animEngine.animations) {
+    const frame = animEngine.evaluateFrame(anim.id, 0.5, 0);
+    assert.ok(Number.isFinite(frame.opacity), `${anim.id} opacity must be finite`);
+    assert.ok(Number.isFinite(frame.tx) && Number.isFinite(frame.ty), `${anim.id} translate must be finite`);
+    assert.ok(Number.isFinite(frame.scale), `${anim.id} scale must be finite`);
+  }
+});
+
+test('Task 7: Canonical template style, font, color, and animation overrides unlock cleanly', () => {
+  assert.ok(studio.includes('caption.canonicalStyleOverridden = true;'));
+  assert.ok(studio.includes('delete caption.canonicalStyleOverridden;'));
+  assert.ok(studio.includes('if (!cue || cue.canonicalStyleOverridden === true) return null;'));
+  assert.ok(studio.includes("if (cue.customAnimationData || (cue.animIn && cue.animIn !== 'none') || (cue.animLoop && cue.animLoop !== 'none')) return null;"));
+  const styleTextIdx = studio.indexOf("document.getElementById('styleTextInput').addEventListener('input'");
+  const styleTextBlock = studio.slice(styleTextIdx, styleTextIdx + 260);
+  assert.equal(styleTextBlock.includes('unlockSelectedCaptionStyle'), false);
+});
+
+test('Task 8-9: Clean MP4/WebM export modal, source-aware dims, FPS/profiles, Rough Cut, and loading overlay', () => {
+  const modalHtml = studio.slice(studio.indexOf('id="modalExport"'), studio.indexOf('id="studioLoadingOverlay"'));
+  assert.equal(modalHtml.includes('(.WebM)'), false);
+  assert.equal(modalHtml.includes('btnExportSRT'), false);
+  assert.equal(modalHtml.includes('btnExportAss'), false);
+  assert.equal(modalHtml.includes('btnExportPremiereXml'), false);
+  assert.equal(modalHtml.includes('btnExportAeJsx'), false);
+  assert.ok(modalHtml.includes('id="exportFpsSelect"'));
+  for (const fps of ['24', '25', '30', '50', '60']) {
+    assert.ok(modalHtml.includes(`value="${fps}"`), `Missing FPS option ${fps}`);
+  }
+  assert.ok(modalHtml.includes('id="exportBitrateProfileSelect"'));
+  for (const profile of ['recommended', 'higher', 'maximum']) {
+    assert.ok(modalHtml.includes(`value="${profile}"`), `Missing quality profile ${profile}`);
+  }
+  assert.ok(studio.includes('function resolveSourceAwareExportDimensions(qualityKey)'));
+  assert.ok(studio.includes('function updateExportButtonLabel()'));
+  assert.equal(studio.includes("buttonLabel: `Export Video (.${container.toUpperCase()})`"), false);
+  assert.ok(studio.includes('Export Video (.MP4)'));
+  assert.ok(studio.includes('MP4 Export Unavailable in This Browser'));
+  assert.ok(studio.includes('/legacy-studio?workspace=rough-cut#editor'));
+  assert.ok(studio.includes('id="studioLoadingOverlay"'));
+  assert.ok(studio.includes('assets/gana-loading.gif'));
+  assert.ok(studio.includes('function setStudioLoadingOverlay(visible'));
+  assert.ok(studio.includes("this.src='assets/gana-logo.png'"));
 });

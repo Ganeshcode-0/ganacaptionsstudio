@@ -155,25 +155,83 @@ class TranscriptionService {
     return data.translations || [];
   }
 
+  _getWin() {
+    return typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+  }
+
+  _toTenglish(text) {
+    const raw = String(text || '').trim();
+    if (!raw) return '';
+    const win = this._getWin();
+    const engine = win?.transliterationEngine;
+    if (engine) {
+      if (typeof engine.toRomanized === 'function') return engine.toRomanized(raw);
+      if (typeof engine.toTenglish === 'function') return engine.toTenglish(raw);
+    }
+    return raw;
+  }
+
+  _normalizeWordList(rawWords, { segIdx = 0, defaultTimingSource = 'asr_word' } = {}) {
+    if (!Array.isArray(rawWords)) return [];
+    const normalized = [];
+    for (let wIdx = 0; wIdx < rawWords.length; wIdx++) {
+      const w = rawWords[wIdx];
+      if (!w || typeof w !== 'object') continue;
+      const wText = String(w.punctuated_word || w.word || w.text || '').trim();
+      const rawStart = w.start_time_seconds !== undefined ? w.start_time_seconds : w.start;
+      const rawEnd = w.end_time_seconds !== undefined ? w.end_time_seconds : w.end;
+      const startNum = Number(rawStart);
+      const endNum = Number(rawEnd);
+      if (!wText || !Number.isFinite(startNum) || !Number.isFinite(endNum)) continue;
+
+      const wTeng = String(w.textTenglish || w.romanized || this._toTenglish(wText)).trim();
+      const entry = {
+        id: w.id || w.wordId || `w_${segIdx}_${wIdx}`,
+        text: wText,
+        textTenglish: wTeng,
+        romanized: wTeng,
+        start: Number(startNum.toFixed(3)),
+        end: Number(endNum.toFixed(3)),
+        timingSource: w.timingSource || w.timing_source || defaultTimingSource
+      };
+      if (w.textEnglish) entry.textEnglish = w.textEnglish;
+      if (w.textTelugu) entry.textTelugu = w.textTelugu;
+      if (w.speakerId) entry.speakerId = w.speakerId;
+      if (Number.isFinite(Number(w.confidence))) entry.confidence = Number(w.confidence);
+      normalized.push(entry);
+    }
+    return normalized;
+  }
+
   /**
-   * Normalizes Gemini 3.5 Flash JSON response
+   * Normalizes Gemini / segmented JSON response
    */
   normalizeGemini(data, language) {
     if (!data || !data.segments || data.segments.length === 0) {
       throw new Error('No speech detected in audio by Gemini.');
     }
 
-    const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+    const win = this._getWin();
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
     return data.segments.map((seg, idx) => {
       const rawText = (seg.text || '').trim();
-      const rawTenglish = (seg.textTenglish || (win?.transliterationEngine ? win.transliterationEngine.toTenglish(rawText) : rawText)).trim();
+      const words = this._normalizeWordList(seg.words, {
+        segIdx: idx,
+        defaultTimingSource: seg.timing_source || seg.timingSource || data.timing_source || 'estimated'
+      });
+      const fallbackTenglish = words.length > 0
+        ? words.map(w => w.textTenglish).join(' ').trim()
+        : this._toTenglish(rawText);
+      const rawTenglish = String(seg.textTenglish || fallbackTenglish).trim();
       const rawEnglish = (seg.textEnglish || '').trim();
 
       const segStart = Number(Number(seg.start || 0).toFixed(2));
       const segEnd = Number(Number(seg.end || (segStart + 2.2)).toFixed(2));
+      const segTimingSource = seg.timing_source || seg.timingSource || data.timing_source || (
+        words.length > 0 && words.every(w => w.timingSource === 'asr_word') ? 'asr_word' : 'estimated'
+      );
 
       return {
         id: 'cap_' + Date.now() + '_' + idx,
@@ -182,18 +240,8 @@ class TranscriptionService {
         text: rawText,
         textTenglish: rawTenglish,
         textEnglish: rawEnglish,
-        words: (seg.words || []).map(w => {
-          const wText = w.text || w.word || '';
-          const wTeng = w.textTenglish || (win?.transliterationEngine ? win.transliterationEngine.toTenglish(wText) : wText);
-          const wEng = w.textEnglish || '';
-          return {
-            text: wText,
-            textTenglish: wTeng,
-            textEnglish: wEng,
-            start: Number(Number(w.start !== undefined ? w.start : segStart).toFixed(2)),
-            end: Number(Number(w.end !== undefined ? w.end : segEnd).toFixed(2))
-          };
-        }),
+        timingSource: segTimingSource,
+        words,
         x: 50,
         y: 80,
         ...defaultStyle
@@ -212,30 +260,38 @@ class TranscriptionService {
       throw new Error('No speech detected in audio by Sarvam AI.');
     }
 
-    const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+    const win = this._getWin();
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
-    // Extract word-level timestamps from various Sarvam return shapes
+    // Extract word-level timestamps from various Sarvam return shapes (saaras:v4 words, timestamps array, or parallel arrays)
     let rawWords = [];
-    if (Array.isArray(data.timestamps)) {
+    if (Array.isArray(data.words) && data.words.length > 0) {
+      rawWords = data.words;
+    } else if (Array.isArray(data.timestamps)) {
       rawWords = data.timestamps;
+    } else if (
+      data.timestamps &&
+      Array.isArray(data.timestamps.words) &&
+      Array.isArray(data.timestamps.start_time_seconds) &&
+      Array.isArray(data.timestamps.end_time_seconds)
+    ) {
+      rawWords = data.timestamps.words.map((word, idx) => ({
+        word: String(word),
+        start: data.timestamps.start_time_seconds[idx],
+        end: data.timestamps.end_time_seconds[idx],
+        timing_source: 'asr_word'
+      }));
     } else if (data.timestamps && Array.isArray(data.timestamps.words)) {
       rawWords = data.timestamps.words;
-    } else if (Array.isArray(data.words)) {
-      rawWords = data.words;
     }
 
-    if (rawWords && rawWords.length > 0) {
-      // Normalize words into clean items
-      const cleanWords = rawWords.map(w => {
-        const text = (w.word || w.text || '').trim();
-        const start = Number(Number(w.start_time_seconds !== undefined ? w.start_time_seconds : (w.start || 0)).toFixed(2));
-        const end = Number(Number(w.end_time_seconds !== undefined ? w.end_time_seconds : (w.end || (start + 0.35))).toFixed(2));
-        const tenglish = win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text;
-        return { text, textTenglish: tenglish, start, end };
-      }).filter(w => w.text.length > 0);
+    const cleanWords = this._normalizeWordList(rawWords, {
+      segIdx: 0,
+      defaultTimingSource: data.timing_source || 'asr_word'
+    });
 
+    if (cleanWords.length > 0) {
       // Group into punchy subtitle segments (3 to 5 words each or max 2.2s duration)
       const segments = [];
       let currentChunk = [];
@@ -257,17 +313,12 @@ class TranscriptionService {
 
           segments.push({
             id: 'cap_' + Date.now() + '_' + segments.length,
-            start: segStart,
+            start: Number(segStart.toFixed(2)),
             end: Number(Math.max(segEnd, segStart + 0.8).toFixed(2)),
             text: segText,
             textTenglish: segTenglish,
-            words: currentChunk.map(w => ({
-              text: w.text,
-              textTenglish: w.textTenglish,
-              start: w.start,
-              end: w.end,
-              timingSource: 'asr_word'
-            })),
+            timingSource: currentChunk.every(w => w.timingSource === 'asr_word') ? 'asr_word' : 'estimated',
+            words: currentChunk,
             x: 50,
             y: 80,
             ...defaultStyle
@@ -279,7 +330,7 @@ class TranscriptionService {
       if (segments.length > 0) return segments;
     }
 
-    // Phrase split fallback if no word-level timestamps returned
+    // Phrase split fallback if no word-level timestamps returned (never fabricate word timings)
     const phrases = transcript.split(/([.!?]+|\n+)/).filter(p => p.trim().length > 0);
     const result = [];
     let t = 0.5;
@@ -289,13 +340,14 @@ class TranscriptionService {
       const text = phrase.trim();
       const wordCount = text.split(/\s+/).length;
       const dur = Math.max(1.5, Math.min(4.0, wordCount * 0.38));
-      
+
       result.push({
         id: 'cap_' + Date.now() + '_' + result.length,
         start: Number(t.toFixed(2)),
         end: Number((t + dur).toFixed(2)),
         text,
-        textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text,
+        textTenglish: this._toTenglish(text),
+        timingSource: 'estimated',
         words: [],
         x: 50,
         y: 80,
@@ -313,7 +365,7 @@ class TranscriptionService {
   normalizeGroq(data, language) {
     if (!data) throw new Error('Empty response from Groq Whisper');
 
-    const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+    const win = this._getWin();
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
@@ -326,7 +378,8 @@ class TranscriptionService {
           start: 0,
           end: 3.5,
           text,
-          textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text,
+          textTenglish: this._toTenglish(text),
+          timingSource: 'estimated',
           words: [],
           x: 50,
           y: 80,
@@ -338,18 +391,21 @@ class TranscriptionService {
 
     return segments.map((seg, idx) => {
       const text = (seg.text || '').trim();
+      const words = this._normalizeWordList(seg.words, {
+        segIdx: idx,
+        defaultTimingSource: seg.timing_source || seg.timingSource || 'asr_word'
+      });
+      const fallbackTenglish = words.length > 0
+        ? words.map(w => w.textTenglish).join(' ').trim()
+        : this._toTenglish(text);
       return {
         id: 'cap_' + Date.now() + '_' + idx,
         start: Number(Number(seg.start || 0).toFixed(2)),
-        end: Number(Number(seg.end || (seg.start + 2.5)).toFixed(2)),
+        end: Number(Number(seg.end || ((Number(seg.start) || 0) + 2.5)).toFixed(2)),
         text,
-        textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text,
-        words: (seg.words || []).map(w => ({
-          text: w.word,
-          start: Number(Number(w.start).toFixed(3)),
-          end: Number(Number(w.end).toFixed(3)),
-          timingSource: w.timing_source || 'asr_word'
-        })),
+        textTenglish: String(seg.textTenglish || fallbackTenglish).trim(),
+        timingSource: words.length > 0 && words.every(w => w.timingSource === 'asr_word') ? 'asr_word' : (seg.timing_source || 'estimated'),
+        words,
         x: 50,
         y: 80,
         ...defaultStyle
@@ -363,8 +419,12 @@ class TranscriptionService {
   normalizeElevenLabs(data, language) {
     if (!data) throw new Error('Empty response from ElevenLabs Scribe');
 
-    const words = (data.words || []).filter(w => w.type === 'word' || !w.type);
-    const win = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
+    const rawWordItems = (data.words || []).filter(w => w && (w.type === 'word' || !w.type));
+    const words = this._normalizeWordList(rawWordItems, {
+      segIdx: 0,
+      defaultTimingSource: 'asr_word'
+    });
+    const win = this._getWin();
     const defaultTemplate = win?.templateManager ? (win.templateManager.getCleanDefaultTemplate?.() || win.templateManager.getTemplateById('clean_default')) : null;
     const defaultStyle = defaultTemplate ? defaultTemplate.style : {};
 
@@ -376,7 +436,8 @@ class TranscriptionService {
           start: 0,
           end: 3.5,
           text,
-          textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(text) : text,
+          textTenglish: this._toTenglish(text),
+          timingSource: 'estimated',
           words: [],
           x: 50,
           y: 80,
@@ -392,12 +453,7 @@ class TranscriptionService {
 
     for (let i = 0; i < words.length; i++) {
       const w = words[i];
-      currentWords.push({
-        text: w.text,
-        start: Number(w.start.toFixed(2)),
-        end: Number(w.end.toFixed(2)),
-        timingSource: 'asr_word'
-      });
+      currentWords.push(w);
 
       const currentDuration = w.end - segmentStart;
       const isPunctuation = /[.!?]$/.test(w.text.trim());
@@ -406,6 +462,7 @@ class TranscriptionService {
 
       if (isPunctuation || isMaxWords || isMaxDuration || i === words.length - 1) {
         const segText = currentWords.map(item => item.text).join(' ');
+        const segTenglish = currentWords.map(item => item.textTenglish).join(' ');
         const segEnd = currentWords[currentWords.length - 1].end;
 
         segments.push({
@@ -413,7 +470,8 @@ class TranscriptionService {
           start: Number(segmentStart.toFixed(2)),
           end: Number(segEnd.toFixed(2)),
           text: segText,
-          textTenglish: win?.transliterationEngine ? win.transliterationEngine.toTenglish(segText) : segText,
+          textTenglish: segTenglish || this._toTenglish(segText),
+          timingSource: currentWords.every(item => item.timingSource === 'asr_word') ? 'asr_word' : 'estimated',
           words: currentWords,
           x: 50,
           y: 80,

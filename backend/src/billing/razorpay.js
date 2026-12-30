@@ -124,25 +124,40 @@ class RazorpayGatewayClient {
 }
 
 class BillingService {
-  constructor({ gateway, billingRepo, planCatalog }) {
+  constructor({ gateway, billingRepo, store, entitlementService, planCatalog } = {}) {
     this.gateway = gateway;
-    this.billingRepo = billingRepo;
+    this.billingRepo = billingRepo || store;
+    this.entitlementService = entitlementService || null;
     this.planCatalog = planCatalog;
   }
 
+  assertGatewayReady() {
+    if (!this.gateway || typeof this.gateway.assertModeAndKeys !== 'function') {
+      throw new ValidationError('Payment gateway is not configured.');
+    }
+    this.gateway.assertModeAndKeys();
+  }
+
   async createCheckout(actorUserId, { planCode, mode }) {
-    const plan = this.planCatalog.getPlan(planCode);
-    if (!plan || !plan.isActive || plan.amountPaise <= 0) {
+    this.assertGatewayReady();
+    if (!this.billingRepo) {
+      throw new ValidationError('Billing repository is not configured.');
+    }
+    const plan = this.planCatalog?.getPlan?.(planCode);
+    if (!plan || plan.isActive !== true || !Number.isInteger(plan.amountPaise) || plan.amountPaise <= 0) {
       throw new ValidationError(`Plan "${planCode}" is not currently purchasable.`);
     }
     if (mode === 'subscription') {
+      if (!plan.razorpayPlanId) {
+        throw new ValidationError(`Subscription checkout for plan "${plan.planCode}" is not configured (missing Razorpay plan ID).`);
+      }
       const sub = await this.gateway.createSubscription({
         razorpayPlanId: plan.razorpayPlanId,
-        notes: { userId: actorUserId, planCode }
+        notes: { userId: actorUserId, planCode: plan.planCode }
       });
       return this.billingRepo.savePendingSubscription({
         userId: actorUserId,
-        planCode,
+        planCode: plan.planCode,
         razorpaySubscriptionId: sub.id,
         status: 'created'
       });
@@ -152,11 +167,11 @@ class BillingService {
       amountPaise: plan.amountPaise,
       currency: plan.currency,
       receipt,
-      notes: { userId: actorUserId, planCode }
+      notes: { userId: actorUserId, planCode: plan.planCode }
     });
     return this.billingRepo.savePendingOrder({
       userId: actorUserId,
-      planCode,
+      planCode: plan.planCode,
       razorpayOrderId: order.id,
       amountPaise: plan.amountPaise,
       currency: plan.currency,
@@ -165,6 +180,10 @@ class BillingService {
   }
 
   async verifyCheckoutPayment(actorUserId, payload) {
+    this.assertGatewayReady();
+    if (!this.billingRepo) {
+      throw new ValidationError('Billing repository is not configured.');
+    }
     if (payload.razorpaySubscriptionId) {
       const dbSub = await this.billingRepo.findOwnedSubscription(actorUserId, payload.razorpaySubscriptionId);
       if (!dbSub) throw new NotFoundError('Subscription checkout record not found.');

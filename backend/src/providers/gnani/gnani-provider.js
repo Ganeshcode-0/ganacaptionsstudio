@@ -10,7 +10,7 @@
 const crypto = require('crypto');
 const { BaseTranscriptionProvider, buildMultipartBody, buildEstimatedWords } = require('../base-provider');
 const { ProviderError, ValidationError } = require('../../errors/app-errors');
-const { transliterationEngine } = require('../../../../js/transliteration');
+const { transliterationEngine } = require('../../utils/transliteration');
 
 const GNANI_REST_MAX_SECONDS = 30;
 const GNANI_BATCH_MAX_FILE_BYTES = 9 * 1024 * 1024;

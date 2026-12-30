@@ -1,10 +1,13 @@
 /**
  * Server-authoritative subscription plan catalog for Gana Captions Studio.
  * Approved INR pricing:
- *   - Free:        ₹0/mo   (₹0/yr)      — 5 transcription minutes/month
- *   - Creator:     ₹199/mo (₹1,990/yr)
- *   - Pro Creator: ₹499/mo (₹4,990/yr)  — includes behind-the-person masking
- *   - Studio:      ₹1,499/mo (₹14,990/yr) — includes behind-the-person masking
+ *   - Free:        ₹0/mo   (₹0/yr)      — 5 transcription min/mo, first 2 min free for every account
+ *   - Creator:     ₹199/mo (₹1,990/yr)  — preserved grandfathered ₹199 tier (no silent migration)
+ *   - Starter:     ₹249/mo              — 30 min transcription, limited templates, 10 GB storage
+ *   - Pro Creator: ₹499/mo (₹4,990/yr)  — 60 min transcription, Rough Cut, word masking, 15 GB storage, 2 GB per-file upload
+ *   - Pro Plus:    ₹549/mo              — ₹499 features + Premiere Pro, Claude MCP & ChatGPT MCP entitlements
+ *   - Studio/Team: ₹1,499/mo (₹14,990/yr) — 240 min shared per workspace, 4 workspace members
+ *                                           (Team storage/upload limits blocked pending owner confirmation)
  *
  * USD pricing is explicitly NOT invented or auto-converted from INR.
  * USD checkout stays disabled (usdCheckoutEnabled: false) until approved USD
@@ -16,6 +19,7 @@ const PLAN_CATALOG = Object.freeze({
     planCode: 'free',
     displayName: 'Free',
     commercialPricingStatus: 'APPROVED_INR',
+    isActive: true,
     amountPaise: 0,
     annualAmountPaise: 0,
     currency: 'INR',
@@ -24,12 +28,23 @@ const PLAN_CATALOG = Object.freeze({
     usdCheckoutEnabled: false,
     razorpayPlanId: null,
     aiMinutesLimit: 5,
+    freeTrialMinutes: 2,
+    firstTwoMinutesFree: true,
     maxProjects: 3,
     retentionDays: 7,
     maxBrandKits: 1,
     maxStorageBytes: 512 * 1024 * 1024,
+    maxFileUploadBytes: null,
     maxExportsPerMonth: 5,
+    templatesTier: 'limited',
+    roughCutEnabled: false,
+    wordMaskingEnabled: false,
     behindPersonMasking: false,
+    premiereProIntegration: false,
+    claudeMcpEnabled: false,
+    chatgptMcpEnabled: false,
+    workspaceMembersLimit: 1,
+    sharedMinutesPerWorkspace: null,
     exportTier: 'limited',
     processingPriority: 10
   }),
@@ -37,6 +52,8 @@ const PLAN_CATALOG = Object.freeze({
     planCode: 'creator',
     displayName: 'Creator',
     commercialPricingStatus: 'APPROVED_INR',
+    isActive: true,
+    legacyGrandfathered: true,
     amountPaise: 19900,
     annualAmountPaise: 199000,
     currency: 'INR',
@@ -44,13 +61,57 @@ const PLAN_CATALOG = Object.freeze({
     annualAmountUsdCents: null,
     usdCheckoutEnabled: false,
     razorpayPlanId: null,
-    aiMinutesLimit: 300, // Configurable via planOverrides / DB
+    aiMinutesLimit: 300, // Configurable via planOverrides / DB; preserved for existing ₹199 customers
+    freeTrialMinutes: 2,
+    firstTwoMinutesFree: true,
     maxProjects: 25,
     retentionDays: 30,
     maxBrandKits: 5,
     maxStorageBytes: 10 * 1024 * 1024 * 1024,
+    maxFileUploadBytes: null,
     maxExportsPerMonth: 150,
+    templatesTier: 'limited',
+    roughCutEnabled: false,
+    wordMaskingEnabled: false,
     behindPersonMasking: false,
+    premiereProIntegration: false,
+    claudeMcpEnabled: false,
+    chatgptMcpEnabled: false,
+    workspaceMembersLimit: 1,
+    sharedMinutesPerWorkspace: null,
+    exportTier: 'full_hd',
+    processingPriority: 20
+  }),
+  starter: Object.freeze({
+    planCode: 'starter',
+    displayName: 'Starter',
+    commercialPricingStatus: 'APPROVED_INR',
+    isActive: true,
+    amountPaise: 24900,
+    annualAmountPaise: null,
+    currency: 'INR',
+    amountUsdCents: null,
+    annualAmountUsdCents: null,
+    usdCheckoutEnabled: false,
+    razorpayPlanId: null,
+    aiMinutesLimit: 30,
+    freeTrialMinutes: 2,
+    firstTwoMinutesFree: true,
+    maxProjects: 25,
+    retentionDays: 30,
+    maxBrandKits: 5,
+    maxStorageBytes: 10 * 1024 * 1024 * 1024,
+    maxFileUploadBytes: null,
+    maxExportsPerMonth: 150,
+    templatesTier: 'limited',
+    roughCutEnabled: false,
+    wordMaskingEnabled: false,
+    behindPersonMasking: false,
+    premiereProIntegration: false,
+    claudeMcpEnabled: false,
+    chatgptMcpEnabled: false,
+    workspaceMembersLimit: 1,
+    sharedMinutesPerWorkspace: null,
     exportTier: 'full_hd',
     processingPriority: 20
   }),
@@ -58,6 +119,7 @@ const PLAN_CATALOG = Object.freeze({
     planCode: 'pro_creator',
     displayName: 'Pro Creator',
     commercialPricingStatus: 'APPROVED_INR',
+    isActive: true,
     amountPaise: 49900,
     annualAmountPaise: 499000,
     currency: 'INR',
@@ -65,20 +127,65 @@ const PLAN_CATALOG = Object.freeze({
     annualAmountUsdCents: null,
     usdCheckoutEnabled: false,
     razorpayPlanId: null,
-    aiMinutesLimit: 1000, // Configurable via planOverrides / DB
+    aiMinutesLimit: 60,
+    freeTrialMinutes: 2,
+    firstTwoMinutesFree: true,
     maxProjects: 100,
     retentionDays: 30,
     maxBrandKits: 20,
-    maxStorageBytes: 50 * 1024 * 1024 * 1024,
+    maxStorageBytes: 15 * 1024 * 1024 * 1024,
+    maxFileUploadBytes: 2 * 1024 * 1024 * 1024,
     maxExportsPerMonth: 500,
+    templatesTier: 'full',
+    roughCutEnabled: true,
+    wordMaskingEnabled: true,
     behindPersonMasking: true,
+    premiereProIntegration: false,
+    claudeMcpEnabled: false,
+    chatgptMcpEnabled: false,
+    workspaceMembersLimit: 1,
+    sharedMinutesPerWorkspace: null,
     exportTier: 'premium',
     processingPriority: 30
+  }),
+  pro_plus: Object.freeze({
+    planCode: 'pro_plus',
+    displayName: 'Pro Plus',
+    commercialPricingStatus: 'APPROVED_INR',
+    isActive: true,
+    amountPaise: 54900,
+    annualAmountPaise: null,
+    currency: 'INR',
+    amountUsdCents: null,
+    annualAmountUsdCents: null,
+    usdCheckoutEnabled: false,
+    razorpayPlanId: null,
+    aiMinutesLimit: 60,
+    freeTrialMinutes: 2,
+    firstTwoMinutesFree: true,
+    maxProjects: 100,
+    retentionDays: 30,
+    maxBrandKits: 20,
+    maxStorageBytes: 15 * 1024 * 1024 * 1024,
+    maxFileUploadBytes: 2 * 1024 * 1024 * 1024,
+    maxExportsPerMonth: 500,
+    templatesTier: 'full',
+    roughCutEnabled: true,
+    wordMaskingEnabled: true,
+    behindPersonMasking: true,
+    premiereProIntegration: true,
+    claudeMcpEnabled: true,
+    chatgptMcpEnabled: true,
+    workspaceMembersLimit: 1,
+    sharedMinutesPerWorkspace: null,
+    exportTier: 'premium',
+    processingPriority: 35
   }),
   studio: Object.freeze({
     planCode: 'studio',
     displayName: 'Studio',
     commercialPricingStatus: 'APPROVED_INR',
+    isActive: true,
     amountPaise: 149900,
     annualAmountPaise: 1499000,
     currency: 'INR',
@@ -86,21 +193,34 @@ const PLAN_CATALOG = Object.freeze({
     annualAmountUsdCents: null,
     usdCheckoutEnabled: false,
     razorpayPlanId: null,
-    aiMinutesLimit: null, // Owner-configurable; do not invent unapproved quota
+    aiMinutesLimit: 240,
+    freeTrialMinutes: 2,
+    firstTwoMinutesFree: true,
     maxProjects: 250,
     retentionDays: 90,
     maxBrandKits: 50,
-    maxStorageBytes: 100 * 1024 * 1024 * 1024,
+    maxStorageBytes: null, // BLOCKED: Team storage quota needs owner confirmation
+    maxFileUploadBytes: null, // BLOCKED: Team per-file upload limit needs owner confirmation
+    teamStorageUploadStatus: 'BLOCKED_NEEDS_OWNER_CONFIRMATION',
     maxExportsPerMonth: 1500,
+    templatesTier: 'full',
+    roughCutEnabled: true,
+    wordMaskingEnabled: true,
     behindPersonMasking: true,
+    premiereProIntegration: true,
+    claudeMcpEnabled: true,
+    chatgptMcpEnabled: true,
+    workspaceMembersLimit: 4,
+    sharedMinutesPerWorkspace: 240,
     exportTier: 'premium',
     processingPriority: 40
   })
 });
 
-// Backward-compatible alias for legacy 'pro' plan code
+// Backward-compatible aliases
 const PLAN_ALIASES = Object.freeze({
-  pro: 'pro_creator'
+  pro: 'pro_creator',
+  team: 'studio'
 });
 
 function createPlanCatalog(overrides = {}) {

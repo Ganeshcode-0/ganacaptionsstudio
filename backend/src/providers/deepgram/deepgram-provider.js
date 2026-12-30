@@ -5,7 +5,7 @@
 
 const { BaseTranscriptionProvider, buildEstimatedWords } = require('../base-provider');
 const { ProviderError } = require('../../errors/app-errors');
-const { transliterationEngine } = require('../../../../js/transliteration');
+const { transliterationEngine } = require('../../utils/transliteration');
 
 class DeepgramProvider extends BaseTranscriptionProvider {
   constructor(options = {}) {

@@ -15,6 +15,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { ValidationError, AppError } = require('../errors/app-errors');
+const { verifyExportMetadata } = require('./export-artifact-verifier');
 
 // ─── Default Limits & Allowed Formats ──────────────────────────────────────────
 
@@ -758,6 +759,24 @@ async function renderRoughCut(input, keepRanges = [], options = {}) {
       keepRanges.reduce((sum, r) => sum + (r.endSec - r.startSec), 0) * 1000
     ) / 1000;
 
+    const verification = verifyExportMetadata(outProbe, {
+      container: 'mp4',
+      requireVideo: hasVideo,
+      requireAudio: hasAudio,
+      evenDimensions: hasVideo,
+      durationSec: expectedDurationSec,
+      durationToleranceSec: Math.max(0.5, expectedDurationSec * 0.05),
+      minSizeBytes: 1,
+      sourceVideo: probe?.video || undefined,
+      allowUpscale: Boolean(options.allowUpscale)
+    });
+    if (!verification.ok) {
+      throw new ValidationError(
+        `Rough-cut export failed verification: ${verification.issues.map(i => i.code).join(', ')}`,
+        { code: 'EXPORT_VERIFICATION_FAILED', issues: verification.issues }
+      );
+    }
+
     return {
       videoBuffer,
       sizeBytes: videoBuffer.length,
@@ -767,7 +786,8 @@ async function renderRoughCut(input, keepRanges = [], options = {}) {
       expectedDurationSec,
       hasVideo: outProbe.hasVideo,
       hasAudio: outProbe.hasAudio,
-      keepRanges
+      keepRanges,
+      verification
     };
   } finally {
     if (staged && staged.isTemp) {
@@ -1004,6 +1024,24 @@ async function renderMultiTrackRoughCut(plan, assetInputs = {}, options = {}) {
       signal: options.signal
     });
 
+    const verification = verifyExportMetadata(outProbe, {
+      container: 'mp4',
+      requireVideo: Boolean(currentCanvasPad),
+      requireAudio: Boolean(outAudioPad),
+      evenDimensions: Boolean(currentCanvasPad),
+      width: currentCanvasPad ? outW : undefined,
+      height: currentCanvasPad ? outH : undefined,
+      durationSec: totalDur,
+      durationToleranceSec: Math.max(0.5, totalDur * 0.05),
+      minSizeBytes: 1
+    });
+    if (!verification.ok) {
+      throw new ValidationError(
+        `Multi-track export failed verification: ${verification.issues.map(i => i.code).join(', ')}`,
+        { code: 'EXPORT_VERIFICATION_FAILED', issues: verification.issues }
+      );
+    }
+
     return {
       videoBuffer,
       sizeBytes: videoBuffer.length,
@@ -1015,7 +1053,8 @@ async function renderMultiTrackRoughCut(plan, assetInputs = {}, options = {}) {
       height: outProbe.height || outH,
       hasVideo: outProbe.hasVideo,
       hasAudio: outProbe.hasAudio,
-      compositingPlan: plan
+      compositingPlan: plan,
+      verification
     };
   } finally {
     for (const entry of stagedAssets.values()) {
