@@ -67,13 +67,35 @@ test('Drive upload reservations enforce each plan storage and per-file limits us
     /per-file limit/i
   );
 
-  const team = await retention.reserveUploadStorage({
-    reservationId: 'team-eleven-gb',
-    customerId: 'team-1',
-    planCode: 'team',
-    bytes: 11 * GB
+  await assert.rejects(
+    () => retention.reserveUploadStorage({
+      reservationId: 'team-eleven-gb',
+      customerId: 'team-1',
+      planCode: 'team',
+      bytes: 11 * GB
+    }),
+    /Team storage and per-file upload limits are not configured/i,
+    'Team uploads must fail closed while the plan remains unapproved'
+  );
+
+  const approvedTeamRetention = new DriveRetentionService({
+    driveService: {},
+    planCatalog: {
+      getPlan(code) {
+        return code === 'team'
+          ? { planCode: 'studio', maxStorageBytes: 20 * GB, maxFileUploadBytes: 4 * GB, teamStorageUploadStatus: 'APPROVED' }
+          : null;
+      }
+    },
+    appStorageCapBytes: 32 * GB
   });
-  assert.equal(team.reserved, true, 'Team per-customer storage remains unbounded until owner approval');
+  const approvedTeamUpload = await approvedTeamRetention.reserveUploadStorage({
+    reservationId: 'team-approved-upload',
+    customerId: 'team-approved',
+    planCode: 'team',
+    bytes: 3 * GB
+  });
+  assert.equal(approvedTeamUpload.reserved, true, 'Team uploads become available when approved storage and per-file caps are configured');
 });
 
 test('OwnerTokenVault encrypts with AES-256-GCM, persists across reloads, and reports durability honestly', async () => {
