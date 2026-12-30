@@ -348,13 +348,13 @@ test('CartesiaProvider sends ink-whisper multipart STT with word timestamps, nor
     assert.equal(res.segments[0].words[0].word, 'नमस्ते');
     assert.equal(res.segments[0].words[0].timing_source, 'asr_word');
 
-    // Language auto-routing prefers Indic engines when configured
+    // Adapter tests above remain provider-specific; customer routing is fixed to ElevenLabs.
     const indicReg = createProviderRegistry({
-      providers: { cartesiaApiKey: 'ck', deepgramApiKey: 'dk' },
+      providers: { elevenlabsApiKey: 'el', cartesiaApiKey: 'ck', deepgramApiKey: 'dk' },
       maxRetries: 0
     });
-    assert.equal(indicReg.selectBestForLanguage('telugu').name, 'cartesia');
-    assert.equal(indicReg.selectBestForLanguage('english').name, 'deepgram');
+    assert.equal(indicReg.selectBestForLanguage('telugu').name, 'elevenlabs');
+    assert.equal(indicReg.selectBestForLanguage('english').name, 'elevenlabs');
 
     const badReg = createProviderRegistry({
       providers: { cartesiaApiKey: 'bad_cartesia_key' },
@@ -410,9 +410,9 @@ test('IndicWhisperXProvider connects cleanly to sidecar, aligns word timestamps 
       maxRetries: 0
     });
 
-    assert.equal(reg.selectBestForLanguage('telugu').name, 'indic_whisperx');
-    assert.equal(reg.selectBestForLanguage('bengali').name, 'indic_whisperx');
-    assert.equal(reg.selectBestForLanguage('english').name, 'deepgram');
+    assert.equal(reg.selectBestForLanguage('telugu').name, 'elevenlabs');
+    assert.equal(reg.selectBestForLanguage('bengali').name, 'elevenlabs');
+    assert.equal(reg.selectBestForLanguage('english').name, 'elevenlabs');
 
     const health = await reg.get('indic_whisperx').testConnection();
     assert.equal(health.success, true);
@@ -429,7 +429,44 @@ test('IndicWhisperXProvider connects cleanly to sidecar, aligns word timestamps 
   }
 });
 
-test('Plan-based routing: Free uses Groq primary -> Deepgram fallback, blocks Sarvam; Pro uses Sarvam Saaras v4 + Batch >30s', async () => {
+test('All Gana plans select ElevenLabs only and provider failures never trigger a secondary ASR engine', async () => {
+  const { ForbiddenError, ProviderError } = require('../../backend/src/errors/app-errors');
+  let outboundCalls = 0;
+  const registry = createProviderRegistry({
+    providers: {
+      elevenlabsApiKey: 'elevenlabs-test',
+      groqApiKey: 'groq-test',
+      deepgramApiKey: 'deepgram-test',
+      sarvamApiKey: 'sarvam-test',
+      chariotApiKey: 'chariot-test',
+      cartesiaApiKey: 'cartesia-test'
+    },
+    maxRetries: 0,
+    fetchImpl: async () => {
+      outboundCalls += 1;
+      return {
+        ok: false,
+        status: 503,
+        text: async () => JSON.stringify({ detail: 'ElevenLabs temporarily unavailable' })
+      };
+    }
+  });
+
+  for (const planCode of ['free', 'creator', 'pro_creator', 'agency', 'agency_plus', 'team', 'owner_admin']) {
+    assert.equal(registry.selectForPlan({ planCode, requestedProvider: 'auto' }).primary.name, 'elevenlabs');
+    assert.deepEqual(registry.listTranscriptionOptions({ planCode }).map(item => item.id), ['elevenlabs']);
+  }
+  for (const requestedProvider of ['groq', 'deepgram', 'sarvam', 'chariot', 'cartesia']) {
+    assert.throws(() => registry.selectForPlan({ planCode: 'owner_admin', requestedProvider }), ForbiddenError);
+  }
+  assert.equal(registry.selectBestForLanguage('te').name, 'elevenlabs');
+  await assert.rejects(
+    registry.transcribeWithPlanRouting(Buffer.from('RIFF....WAVEfmt '), { planCode: 'free', requestedProvider: 'auto', language: 'te' }),
+    error => error instanceof ProviderError
+  );
+  assert.equal(outboundCalls, 1, 'only one ElevenLabs network request is made; no secondary provider is attempted');
+});
+
   const { ForbiddenError } = require('../../backend/src/errors/app-errors');
   let groqCalls = 0;
   let groqFail = false;
