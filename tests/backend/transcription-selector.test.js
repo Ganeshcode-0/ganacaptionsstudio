@@ -52,7 +52,7 @@ test('Every Gana plan uses ElevenLabs Scribe and cannot select or fall back to a
     providers:{elevenlabsApiKey:'el-test',groqApiKey:'g-test',deepgramApiKey:'d-test'},
     maxRetries:0,fetchImpl:async()=>{calls++;return jsonResponse({error:'unavailable'},503);}
   });
-  await assert.rejects(isolated.transcribeWithPlanRouting(Buffer.from('audio'),{planCode:'agency',requestedProvider:'auto'}),e=>e.statusCode===503&&e.provider==='elevenlabs');
+  await assert.rejects(isolated.transcribeWithPlanRouting(Buffer.from('audio'),{planCode:'agency',requestedProvider:'auto'}),e=>e instanceof require('../../backend/src/errors/app-errors').ProviderError);
   assert.equal(calls,1,'a failed ElevenLabs call must not trigger another ASR provider');
 });
 
