@@ -35,7 +35,7 @@ const {
   validateVerifyPaymentPayload,
   validatePagination
 } = require('./schemas/api-schemas');
-const { ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
+const { AuthenticationError, ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
 const { writeEnvFileAtomic } = require('./config/env');
 const { extractAudio } = require('./media/ffmpeg-pipeline');
 const { handleRazorpayWebhook, runPaymentReconciliation } = require('./billing/webhook-handler');
@@ -439,7 +439,7 @@ function createBackendApp(deps = {}) {
         let ownerAdmin = false;
         let authenticatedUserId = null;
         if (!req.headers?.authorization || !authMiddleware?.authenticateRequest) {
-          throw new ForbiddenError('Google sign-in is required before transcription.');
+          throw new AuthenticationError('Google sign-in is required before transcription.');
         }
         const authUser = await authMiddleware.authenticateRequest(req);
         authenticatedUserId = authUser.id;
