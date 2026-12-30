@@ -390,7 +390,7 @@
     /* Automatic Responsive Layout (Zero Manual Toggle) */
     #editorBody {
       display: grid;
-      grid-template-columns: 1fr 375px;
+      grid-template-columns: minmax(0, 1fr) var(--gana-inspector-width, 375px);
       grid-template-rows: 1fr auto;
       height: calc(100vh - 52px);
       overflow: hidden;
@@ -411,6 +411,7 @@
     .timeline-extra-track { position: absolute; inset: 0; }
     .timeline-extra-track .tl-clip { top: 4px !important; }
     #inspectorDock {
+      position: relative;
       border-left: 1px solid var(--border-subtle);
       background: var(--bg-surface);
       display: flex;
@@ -419,6 +420,45 @@
       overflow: hidden;
       grid-row: 1 / span 2;
       grid-column: 2;
+    }
+    #inspectorResizeHandle {
+      position: absolute;
+      z-index: 80;
+      left: -4px;
+      top: 0;
+      bottom: 0;
+      width: 8px;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      cursor: col-resize;
+      touch-action: none;
+    }
+    #inspectorResizeHandle::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 3px;
+      width: 2px;
+      background: transparent;
+      transition: background .15s ease;
+    }
+    #inspectorResizeHandle:hover::after,
+    #inspectorResizeHandle:focus-visible::after,
+    #inspectorResizeHandle.is-resizing::after { background: #60A5FA; }
+    body.gana-inspector-dock-left #editorBody {
+      grid-template-columns: var(--gana-inspector-width, 375px) minmax(0, 1fr);
+    }
+    body.gana-inspector-dock-left #stageAndTimeline { grid-column: 2; }
+    body.gana-inspector-dock-left #inspectorDock {
+      grid-column: 1;
+      border-left: 0;
+      border-right: 1px solid var(--border-subtle);
+    }
+    body.gana-inspector-dock-left #inspectorResizeHandle {
+      left: auto;
+      right: -4px;
     }
     #mobileBottomDock { display: none; }
     #sheetCloseMobile { display: none; }
@@ -431,6 +471,13 @@
         position: relative;
       }
       #stageAndTimeline { flex: 1; }
+      body.gana-inspector-dock-left #editorBody {
+        display: flex;
+        flex-direction: column;
+      }
+      body.gana-inspector-dock-left #stageAndTimeline { flex: 1; }
+      #inspectorResizeHandle,
+      #btnToggleInspectorDock { display: none !important; }
       #inspectorDock {
         position: fixed;
         left: 0; right: 0; bottom: 0;
@@ -792,6 +839,7 @@
 
       <!-- ==================== RIGHT DOCK / MOBILE SLIDE-UP SHEET ==================== -->
       <aside id="inspectorDock" class="sheet-spring">
+        <button id="inspectorResizeHandle" type="button" aria-label="Resize inspector panel" aria-valuemin="300" aria-valuemax="560" aria-valuenow="375" title="Drag to resize the editor panel"></button>
         <div class="h-11 shrink-0 px-2.5 sm:px-3 border-b border-white/10 flex items-center justify-between gap-2 bg-[#141824]">
           <div class="flex items-center gap-1 overflow-x-auto min-w-0 flex-1 pr-1">
             <button type="button" data-tab="captions" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Captions</button>
@@ -799,6 +847,7 @@
             <button type="button" data-tab="style" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Style</button>
             <button type="button" data-tab="animation" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Animation</button>
           </div>
+          <button id="btnToggleInspectorDock" type="button" class="hidden sm:inline-flex px-2 py-1 rounded-md bg-white/5 border border-white/10 text-[10px] text-slate-300 hover:text-white hover:border-[#60A5FA]" title="Dock inspector on the left" aria-label="Dock inspector on the left">Dock left</button>
           <button id="sheetCloseMobile" type="button" class="w-7 h-7 rounded-full bg-white/10 items-center justify-center text-white text-xs font-bold shrink-0">✓</button>
         </div>
 
@@ -4949,6 +4998,77 @@
       document.querySelectorAll('.sheet-tab').forEach(btn => btn.addEventListener('click', () => setInspectorTab(btn.getAttribute('data-tab'), false)));
       document.querySelectorAll('.mob-dock-btn').forEach(btn => btn.addEventListener('click', () => setInspectorTab(btn.getAttribute('data-sheet'), true)));
       document.getElementById('sheetCloseMobile').addEventListener('click', () => document.getElementById('inspectorDock').classList.remove('sheet-open'));
+
+      // Desktop inspector dock: persist side and width without affecting the mobile sheet.
+      const inspectorLayoutKey = 'gana:studio:inspector-layout:v1';
+      const inspectorDock = document.getElementById('inspectorDock');
+      const inspectorResizeHandle = document.getElementById('inspectorResizeHandle');
+      const inspectorDockToggle = document.getElementById('btnToggleInspectorDock');
+      let inspectorWidth = 375;
+      function persistInspectorLayout() {
+        try {
+          localStorage.setItem(inspectorLayoutKey, JSON.stringify({
+            width: inspectorWidth,
+            side: document.body.classList.contains('gana-inspector-dock-left') ? 'left' : 'right'
+          }));
+        } catch (_) {}
+      }
+      function applyInspectorWidth(width) {
+        inspectorWidth = Math.max(300, Math.min(560, Math.round(Number(width) || 375));
+        document.documentElement.style.setProperty('--gana-inspector-width', inspectorWidth + 'px');
+        inspectorResizeHandle?.setAttribute('aria-valuenow', String(inspectorWidth));
+      }
+      function updateInspectorDockToggle() {
+        const dockLeft = document.body.classList.contains('gana-inspector-dock-left');
+        if (!inspectorDockToggle) return;
+        inspectorDockToggle.textContent = dockLeft ? 'Dock right' : 'Dock left';
+        inspectorDockToggle.title = dockLeft ? 'Dock inspector on the right' : 'Dock inspector on the left';
+        inspectorDockToggle.setAttribute('aria-label', inspectorDockToggle.title);
+      }
+      try {
+        const savedLayout = JSON.parse(localStorage.getItem(inspectorLayoutKey) || '{}');
+        if (savedLayout.side === 'left') document.body.classList.add('gana-inspector-dock-left');
+        applyInspectorWidth(savedLayout.width || 375);
+      } catch (_) {
+        applyInspectorWidth(375);
+      }
+      updateInspectorDockToggle();
+      inspectorDockToggle?.addEventListener('click', () => {
+        document.body.classList.toggle('gana-inspector-dock-left');
+        updateInspectorDockToggle();
+        persistInspectorLayout();
+      });
+      inspectorResizeHandle?.addEventListener('pointerdown', event => {
+        if (event.button !== undefined && event.button !== 0) return;
+        event.preventDefault();
+        const startX = event.clientX;
+        const startWidth = inspectorWidth;
+        const dockLeft = document.body.classList.contains('gana-inspector-dock-left');
+        inspectorResizeHandle.classList.add('is-resizing');
+        try { inspectorResizeHandle.setPointerCapture(event.pointerId); } catch (_) {}
+        const move = moveEvent => {
+          const delta = moveEvent.clientX - startX;
+          applyInspectorWidth(startWidth + (dockLeft ? delta : -delta));
+        };
+        const finish = () => {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', finish);
+          window.removeEventListener('pointercancel', finish);
+          inspectorResizeHandle.classList.remove('is-resizing');
+          persistInspectorLayout();
+        };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', finish, { once: true });
+        window.addEventListener('pointercancel', finish, { once: true });
+      });
+      inspectorResizeHandle?.addEventListener('keydown', event => {
+        if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        const dockLeft = document.body.classList.contains('gana-inspector-dock-left');
+        const direction = event.key === 'ArrowRight' ? 1 : -1;
+        applyInspectorWidth(inspectorWidth + direction * (dockLeft ? 1 : -1) * (event.shiftKey ? 20 : 8));
+        persistInspectorLayout();
+      });
       document.getElementById('btnMobAddText').addEventListener('click', () => {
         addNewCaptionAtPlayhead();
         setInspectorTab('style', true);
