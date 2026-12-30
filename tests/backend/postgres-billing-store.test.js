@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 
 const { PostgresBillingStore } = require('../../backend/src/billing/postgres-billing-store');
-const { handleRazorpayWebhook } = require('../../backend/src/billing/webhook-handler');
+const { handleRazorpayWebhook, runPaymentReconciliation } = require('../../backend/src/billing/webhook-handler');
 
 test('PostgresBillingStore persists checkout records and captured transactions using database transactions', async () => {
   const calls = [];
@@ -133,4 +133,31 @@ test('Persistent webhook handler advances state, records payment, acknowledges e
 
   const duplicate = await handleRazorpayWebhook(input);
   assert.equal(duplicate.status, 'ignored_duplicate');
+});
+
+
+test('Admin reconciliation works with PostgreSQL billing repository and only marks a verified captured payment', async () => {
+  const calls = [];
+  const billingStore = {
+    async listPendingOrders() {
+      return [{ userId: 'user-1', razorpayOrderId: 'order_2', amountPaise: 24900, currency: 'INR', status: 'created' }];
+    },
+    async markOrderPaid(input) { calls.push(input); }
+  };
+  const gateway = {
+    async fetchOrder(id) { assert.equal(id, 'order_2'); return { status: 'paid' }; },
+    async fetchOrderPayments(id) {
+      assert.equal(id, 'order_2');
+      return { items: [
+        { id: 'pay_wrong', status: 'captured', amount: 100, currency: 'INR' },
+        { id: 'pay_right', status: 'captured', amount: 24900, currency: 'INR', method: 'card' }
+      ] };
+    }
+  };
+  const result = await runPaymentReconciliation({ actor: { role: 'admin' }, billingStore, gateway });
+  assert.equal(result.reconciledCount, 1);
+  assert.deepEqual(calls, [{
+    userId: 'user-1', razorpayOrderId: 'order_2', razorpayPaymentId: 'pay_right',
+    amountPaise: 24900, currency: 'INR', method: 'card'
+  }]);
 });

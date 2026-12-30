@@ -248,6 +248,33 @@ async function runPaymentReconciliation({ actor, billingStore, gateway }) {
     throw new ForbiddenError('Payment reconciliation is restricted to authorized administrators and internal workers.');
   }
   const reconciled = [];
+
+  if (typeof billingStore?.listPendingOrders === 'function') {
+    const pendingOrders = await billingStore.listPendingOrders({ limit: 100 });
+    for (const order of pendingOrders) {
+      if (!gateway?.fetchOrder || !gateway?.fetchOrderPayments) continue;
+      const latestOrder = await gateway.fetchOrder(order.razorpayOrderId);
+      if (latestOrder?.status !== 'paid') continue;
+      const paymentList = await gateway.fetchOrderPayments(order.razorpayOrderId);
+      const payment = (paymentList?.items || []).find(item =>
+        item.status === 'captured' &&
+        Number(item.amount) === Number(order.amountPaise) &&
+        String(item.currency || '').toUpperCase() === String(order.currency || '').toUpperCase()
+      );
+      if (!payment) continue;
+      await billingStore.markOrderPaid({
+        userId: order.userId,
+        razorpayOrderId: order.razorpayOrderId,
+        razorpayPaymentId: payment.id,
+        amountPaise: Number(payment.amount),
+        currency: payment.currency,
+        method: payment.method || null
+      });
+      reconciled.push({ kind: 'order', id: order.razorpayOrderId, paymentId: payment.id, status: 'paid' });
+    }
+    return { reconciledCount: reconciled.length, reconciled };
+  }
+
   for (const order of billingStore.orders.values()) {
     if (order.status === 'created') {
       const latest = gateway.fetchOrder ? await gateway.fetchOrder(order.razorpayOrderId) : null;

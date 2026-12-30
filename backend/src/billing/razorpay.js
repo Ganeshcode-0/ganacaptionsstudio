@@ -104,6 +104,14 @@ class RazorpayGatewayClient {
     return this.request(`/payments/${encodeURIComponent(paymentId)}`, { method: 'GET' });
   }
 
+  async fetchOrder(orderId) {
+    return this.request(`/orders/${encodeURIComponent(orderId)}`, { method: 'GET' });
+  }
+
+  async fetchOrderPayments(orderId) {
+    return this.request(`/orders/${encodeURIComponent(orderId)}/payments`, { method: 'GET' });
+  }
+
   async fetchSubscription(subscriptionId) {
     return this.request(`/subscriptions/${encodeURIComponent(subscriptionId)}`, { method: 'GET' });
   }
