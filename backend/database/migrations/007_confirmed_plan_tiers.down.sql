@@ -3,6 +3,7 @@
 DELETE FROM subscription_plans WHERE plan_code IN ('starter', 'pro_plus');
 
 ALTER TABLE subscription_plans
+  DROP COLUMN IF EXISTS additional_usage_purchase_enabled,
   DROP COLUMN IF EXISTS shared_minutes_per_workspace,
   DROP COLUMN IF EXISTS workspace_members_limit,
   DROP COLUMN IF EXISTS chatgpt_mcp_enabled,

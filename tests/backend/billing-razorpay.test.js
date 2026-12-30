@@ -202,18 +202,26 @@ test('Confirmed INR plan rules preserve ₹199 creator, add ₹249/₹549, updat
     assert.equal(p.firstTwoMinutesFree, true);
   }
 
+  // FREE: 200 MB storage, 7-day retention, first 2 min free
+  assert.equal(free.maxStorageBytes, 200 * 1024 * 1024);
+  assert.equal(free.retentionDays, 7);
+
   // Preserved ₹199 compatibility
   assert.equal(creator.amountPaise, 19900);
   assert.equal(creator.legacyGrandfathered, true);
 
-  // ₹249: 30 min transcription, limited templates, 10 GB storage
+  // ₹249 (CREATOR): 30 min transcription, limited templates, 10 GB storage
   assert.equal(starter.amountPaise, 24900);
+  assert.equal(starter.displayName, 'Creator');
+  assert.equal(catalog.getPlan('creator_249').planCode, 'starter');
   assert.equal(starter.aiMinutesLimit, 30);
   assert.equal(starter.templatesTier, 'limited');
   assert.equal(starter.maxStorageBytes, 10 * 1024 * 1024 * 1024);
 
-  // ₹499: 60 min transcription, Rough Cut, word masking, 15 GB storage, 2 GB per-file upload
+  // ₹499 (AGENCY): 60 min transcription, Rough Cut, word masking, 15 GB storage, 2 GB per-file upload
   assert.equal(pro.amountPaise, 49900);
+  assert.equal(pro.displayName, 'Agency');
+  assert.equal(catalog.getPlan('agency').planCode, 'pro_creator');
   assert.equal(pro.aiMinutesLimit, 60);
   assert.equal(pro.roughCutEnabled, true);
   assert.equal(pro.wordMaskingEnabled, true);
@@ -221,8 +229,10 @@ test('Confirmed INR plan rules preserve ₹199 creator, add ₹249/₹549, updat
   assert.equal(pro.maxFileUploadBytes, 2 * 1024 * 1024 * 1024);
   assert.equal(pro.premiereProIntegration, false);
 
-  // ₹549: ₹499 features + Premiere Pro, Claude MCP & ChatGPT MCP
+  // ₹549 (AGENCY PLUS): ₹499 features + Premiere Pro, Claude MCP & ChatGPT MCP
   assert.equal(proPlus.amountPaise, 54900);
+  assert.equal(proPlus.displayName, 'Agency Plus');
+  assert.equal(catalog.getPlan('agency_plus').planCode, 'pro_plus');
   assert.equal(proPlus.aiMinutesLimit, 60);
   assert.equal(proPlus.roughCutEnabled, true);
   assert.equal(proPlus.wordMaskingEnabled, true);
@@ -232,11 +242,13 @@ test('Confirmed INR plan rules preserve ₹199 creator, add ₹249/₹549, updat
   assert.equal(proPlus.claudeMcpEnabled, true);
   assert.equal(proPlus.chatgptMcpEnabled, true);
 
-  // ₹1,499: 240 min shared per workspace, 4 workspace members; storage/upload blocked for owner confirmation
+  // ₹1,499 (TEAM): 240 min shared per workspace, 4 workspace members, additional usage purchases; storage/upload blocked for owner confirmation
   assert.equal(studio.amountPaise, 149900);
+  assert.equal(studio.displayName, 'Team');
   assert.equal(studio.aiMinutesLimit, 240);
   assert.equal(studio.sharedMinutesPerWorkspace, 240);
   assert.equal(studio.workspaceMembersLimit, 4);
+  assert.equal(studio.additionalUsagePurchaseEnabled, true);
   assert.equal(studio.maxStorageBytes, null);
   assert.equal(studio.maxFileUploadBytes, null);
   assert.equal(studio.teamStorageUploadStatus, 'BLOCKED_NEEDS_OWNER_CONFIRMATION');

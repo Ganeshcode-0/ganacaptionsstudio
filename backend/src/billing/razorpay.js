@@ -201,12 +201,16 @@ class BillingService {
       }
       // Checkout auth moves subscription only to authenticated/active according to actual payment capture
       const nextState = gatewayPayment.status === 'captured' ? 'active' : 'authenticated';
-      return this.billingRepo.markCheckoutVerified({
+      const verified = await this.billingRepo.markCheckoutVerified({
         userId: actorUserId,
         razorpaySubscriptionId: dbSub.razorpaySubscriptionId,
         razorpayPaymentId: payload.razorpayPaymentId,
         status: nextState
       });
+      if (typeof this.entitlementService?.store?.setUserPlan === 'function') {
+        await this.entitlementService.store.setUserPlan(actorUserId, dbSub.planCode, nextState);
+      }
+      return verified;
     }
 
     const dbOrder = await this.billingRepo.findOwnedOrder(actorUserId, payload.razorpayOrderId);
@@ -226,11 +230,15 @@ class BillingService {
     if (gatewayPayment.status !== 'captured') {
       throw new ForbiddenError(`Order payment status "${gatewayPayment.status}" is not captured.`);
     }
-    return this.billingRepo.markOrderPaid({
+    const paid = await this.billingRepo.markOrderPaid({
       userId: actorUserId,
       razorpayOrderId: dbOrder.razorpayOrderId,
       razorpayPaymentId: payload.razorpayPaymentId
     });
+    if (typeof this.entitlementService?.store?.setUserPlan === 'function') {
+      await this.entitlementService.store.setUserPlan(actorUserId, dbOrder.planCode, 'active');
+    }
+    return paid;
   }
 }
 

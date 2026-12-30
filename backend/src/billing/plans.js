@@ -33,7 +33,7 @@ const PLAN_CATALOG = Object.freeze({
     maxProjects: 3,
     retentionDays: 7,
     maxBrandKits: 1,
-    maxStorageBytes: 512 * 1024 * 1024,
+    maxStorageBytes: 200 * 1024 * 1024,
     maxFileUploadBytes: null,
     maxExportsPerMonth: 5,
     templatesTier: 'limited',
@@ -84,7 +84,7 @@ const PLAN_CATALOG = Object.freeze({
   }),
   starter: Object.freeze({
     planCode: 'starter',
-    displayName: 'Starter',
+    displayName: 'Creator',
     commercialPricingStatus: 'APPROVED_INR',
     isActive: true,
     amountPaise: 24900,
@@ -117,7 +117,7 @@ const PLAN_CATALOG = Object.freeze({
   }),
   pro_creator: Object.freeze({
     planCode: 'pro_creator',
-    displayName: 'Pro Creator',
+    displayName: 'Agency',
     commercialPricingStatus: 'APPROVED_INR',
     isActive: true,
     amountPaise: 49900,
@@ -150,7 +150,7 @@ const PLAN_CATALOG = Object.freeze({
   }),
   pro_plus: Object.freeze({
     planCode: 'pro_plus',
-    displayName: 'Pro Plus',
+    displayName: 'Agency Plus',
     commercialPricingStatus: 'APPROVED_INR',
     isActive: true,
     amountPaise: 54900,
@@ -183,7 +183,7 @@ const PLAN_CATALOG = Object.freeze({
   }),
   studio: Object.freeze({
     planCode: 'studio',
-    displayName: 'Studio',
+    displayName: 'Team',
     commercialPricingStatus: 'APPROVED_INR',
     isActive: true,
     amountPaise: 149900,
@@ -212,6 +212,7 @@ const PLAN_CATALOG = Object.freeze({
     chatgptMcpEnabled: true,
     workspaceMembersLimit: 4,
     sharedMinutesPerWorkspace: 240,
+    additionalUsagePurchaseEnabled: true,
     exportTier: 'premium',
     processingPriority: 40
   })
@@ -219,7 +220,10 @@ const PLAN_CATALOG = Object.freeze({
 
 // Backward-compatible aliases
 const PLAN_ALIASES = Object.freeze({
+  creator_249: 'starter',
   pro: 'pro_creator',
+  agency: 'pro_creator',
+  agency_plus: 'pro_plus',
   team: 'studio'
 });
 
