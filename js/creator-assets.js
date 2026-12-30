@@ -1,7 +1,8 @@
 /**
- * Creator-only local font and animation asset library for Studio V2.
- * Assets stay in this browser profile; font/animation definitions are also
- * copied into the selected caption when applied so edits remain portable.
+ * Creator-only local font and saved-animation preset library for Studio V2.
+ * Users may import validated font files. Animation presets are stored as
+ * structured keyframe data, not imported from arbitrary customer files.
+ * Assets stay in this browser profile and applied definitions travel with cues.
  */
 (function initGanaCreatorAssets(globalScope) {
   const DB_NAME = 'GanaCreatorAssets';
@@ -113,13 +114,8 @@
     return await loadFontAsset(record);
   }
 
-  async function saveUploadedAnimation(file) {
-    if (!file || file.size > 64 * 1024 || file.size < 2 || !/\.json$/i.test(file.name)) {
-      throw new Error('Choose an animation JSON file under 64 KB.');
-    }
-    let parsed;
-    try { parsed = JSON.parse(await file.text()); } catch (_) { throw new Error('The animation file is not valid JSON.'); }
-    const animation = validateAnimation(parsed);
+  async function saveAnimationPreset(input) {
+    const animation = validateAnimation(input);
     const id = 'anim_' + (globalScope.crypto?.randomUUID?.() || Date.now());
     await putAsset({ id, kind: 'animation', name: animation.name, animation });
     animations.set(id, animation);
@@ -148,7 +144,7 @@
   }
 
   globalScope.GanaCreatorAssets = {
-    listAssets, deleteAsset, loadFontAsset, saveUploadedFont, saveUploadedAnimation,
+    listAssets, deleteAsset, loadFontAsset, saveUploadedFont, saveAnimationPreset,
     restoreAssets, getAnimation, registerAnimation, validateAnimation
   };
 })(typeof window !== 'undefined' ? window : globalThis);
