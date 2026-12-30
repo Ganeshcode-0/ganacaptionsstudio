@@ -16,12 +16,16 @@
   <script src="js/auth.js"></script>
   <style>
     :root {
-      --bg: #FFFFFF;
+      --brand-white: #FFFFFF;
+      --brand-blue: #2563EB;
+      --brand-orange: #F97316;
+      --brand-ink: #0F172A;
+      --bg: var(--brand-white);
       --surface: #EFF6FF;
-      --fg: #18181B;
+      --fg: var(--brand-ink);
       --muted: #52525B;
       --border: rgba(37, 99, 235, 0.18);
-      --primary: #2563EB;
+      --primary: var(--brand-blue);
       --primary-hover: #1D4ED8;
     }
     html, body {
@@ -60,29 +64,29 @@
       box-shadow: 0 24px 55px rgba(37, 99, 235, 0.14), 0 8px 20px rgba(0, 0, 0, 0.05);
     }
     .btn-orange-glow {
-      background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
-      color: #EFF6FF;
-      box-shadow: 0 12px 28px rgba(37, 99, 235, 0.32);
+      background: linear-gradient(135deg, #F97316 0%, #EA580C 100%);
+      color: #FFFFFF;
+      box-shadow: 0 12px 28px rgba(249, 115, 22, 0.25);
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
     }
     .btn-orange-glow:hover {
       transform: translate3d(0, -2px, 0) scale(1.015);
-      box-shadow: 0 18px 38px rgba(37, 99, 235, 0.44);
+      box-shadow: 0 18px 38px rgba(249, 115, 22, 0.34);
       filter: brightness(1.04);
     }
     .btn-orange-glow:active {
       transform: scale(0.98);
     }
     .btn-soft-orange {
-      background: #EFF6FF;
-      color: #18181B;
-      border: 1px solid rgba(37, 99, 235, 0.28);
+      background: #FFF7ED;
+      color: #9A3412;
+      border: 1px solid rgba(249, 115, 22, 0.28);
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, box-shadow 0.28s ease;
     }
     .btn-soft-orange:hover {
-      background: #DBEAFE;
+      background: #FFEDD5;
       transform: translate3d(0, -2px, 0);
-      box-shadow: 0 10px 24px rgba(37, 99, 235, 0.16);
+      box-shadow: 0 10px 24px rgba(249, 115, 22, 0.16);
     }
     .reveal {
       opacity: 0;
@@ -151,7 +155,7 @@
 </head>
 <body class="hero-radial text-[var(--fg)] antialiased selection:bg-[#2563EB]/20">
 
-  <!-- Floating Pill Navbar (White + Orange Glow) -->
+  <!-- Floating Pill Navbar (White, Blue and Orange Gana palette) -->
   <header class="fixed top-4 left-0 right-0 z-50 px-4 flex justify-center pointer-events-none">
     <nav aria-label="Primary navigation" class="pill-nav pointer-events-auto rounded-full px-3 sm:px-5 py-2 flex items-center gap-2 sm:gap-7 max-w-4xl w-full justify-between">
       <a href="#top" class="flex items-center gap-2.5 shrink-0">
