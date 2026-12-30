@@ -105,6 +105,7 @@ function createBackendApp(deps = {}) {
     driveService: centralDriveService,
     adminService,
     stateStore: driveStateStore,
+    planCatalog,
     schedulerConfigured: process.env.RETENTION_SCHEDULER_CONFIGURED === 'true'
   });
   const roughCutService = deps.roughCutService || new RoughCutStudioService({
