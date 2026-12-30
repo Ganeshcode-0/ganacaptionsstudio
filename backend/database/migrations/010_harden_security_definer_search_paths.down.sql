@@ -49,7 +49,7 @@ BEGIN
     WHERE user_id = v_entry.user_id AND period_start = v_entry.billing_period_start;
   ELSIF p_metric_type = 'storage_bytes' THEN
     UPDATE public.monthly_usage_counters
-    SET storage_bytes_used = GREATEST(0, storage_bytes_used - v_entry.delta_units::INTEGER), updated_at = NOW()
+    SET storage_bytes_used = GREATEST(0, storage_bytes_used - v_entry.delta_units), updated_at = NOW()
     WHERE user_id = v_entry.user_id AND period_start = v_entry.billing_period_start;
   END IF;
 
