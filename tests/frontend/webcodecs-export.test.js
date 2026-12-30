@@ -188,7 +188,7 @@ test('Studio V2 starts the muxer after optional depth initialization and before 
   assert.match(html, /evaluateProjectFrame\?\.\(proj, timeMs/);
 });
 
-test('WebCodecs session falls back to WebM with matching MIME type and extension when AVC is unavailable', async () => {
+test('WebCodecs session refuses silent WebM fallback for MP4 unless allowWebmFallback is explicitly enabled', async () => {
   class FakeBufferTarget { constructor() { this.buffer = null; } }
   class FakeOutput {
     constructor({ format, target }) { this.format = format; this.target = target; this.state = 'created'; }
@@ -215,8 +215,17 @@ test('WebCodecs session falls back to WebM with matching MIME type and extension
     async getFirstEncodableVideoCodec(codecs) { return codecs.includes('vp9') ? 'vp9' : null; },
     async getFirstEncodableAudioCodec(codecs) { return codecs[0] || null; }
   };
-  const session = await webCodecs.createSession({ canvas: {}, width: 1280, height: 720, fps: 24 }, {
-    runtime: { VideoEncoder: function VideoEncoder() {}, OffscreenCanvas: function OffscreenCanvas() {} },
+  const runtime = { VideoEncoder: function VideoEncoder() {}, OffscreenCanvas: function OffscreenCanvas() {} };
+
+  const mp4Only = await webCodecs.createSession({ canvas: {}, width: 1280, height: 720, fps: 24, preferredFormat: 'mp4' }, {
+    runtime,
+    importer: async () => library
+  });
+  assert.equal(mp4Only.supported, false);
+  assert.equal(mp4Only.reason, 'MP4 (H.264/AAC) WebCodecs encoding is not supported in this browser.');
+
+  const session = await webCodecs.createSession({ canvas: {}, width: 1280, height: 720, fps: 24, allowWebmFallback: true }, {
+    runtime,
     importer: async () => library
   });
   assert.equal(session.supported, true);
