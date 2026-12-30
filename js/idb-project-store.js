@@ -530,6 +530,7 @@
 
       this.deletingProjects.add(id);
       let deleted = false;
+      let cloudDeleted = false;
       const timer = this.debounceTimers.get(id);
       if (timer) clearTimeout(timer);
       this.debounceTimers.delete(id);
@@ -559,6 +560,7 @@
         const result = await this._apiJson(`/api/drive/projects/${encodeURIComponent(id)}`, {
           method: 'DELETE'
         });
+        cloudDeleted = true;
 
         await this.idb.deleteProjectData(id);
         this.latestSeq.delete(id);
@@ -568,7 +570,7 @@
         return result;
       } finally {
         this.deletingProjects.delete(id);
-        if (!deleted && this.isOnlineFn() && this.getToken()) {
+        if (!deleted && !cloudDeleted && this.isOnlineFn() && this.getToken()) {
           const pending = await this.idb.listOutbox().catch(() => []);
           if (pending.some(entry => entry?.projectId === id)) this._scheduleBatchSync(id);
         }
