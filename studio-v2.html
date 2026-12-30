@@ -3076,7 +3076,7 @@
                 if (colorPreview) colorPreview.style.backgroundColor = hex;
                 renderStageCaptions(false);
               },
-              onCommit: () => pushUndo()
+              onStart: () => pushUndo()
             });
           }
           window.__ganaTextColorPicker?.setValue(captionColor, captionColorAlpha);
@@ -3820,7 +3820,7 @@
         }
 
         const textColorAlpha = Number.isFinite(Number(c.colorOpacity)) ? Math.max(0, Math.min(1, Number(c.colorOpacity))) : 1;
-        ctx.globalAlpha = textColorAlpha;
+        ctx.globalAlpha *= textColorAlpha;
         if (c.glowIntensity > 0) {
           ctx.save();
           ctx.shadowColor = hexToRgba(c.glowColor || c.color || '#FF9F1C', Math.min(1, (c.glowIntensity / 100) * 0.95));
