@@ -336,6 +336,11 @@
     body.stage-fullscreen #editorBody {
       display: flex !important;
       flex-direction: column !important;
+      height: 100vh !important;
+    }
+    body.stage-fullscreen #stageAndTimeline {
+      flex: 1 1 0% !important;
+      min-height: 0 !important;
     }
 
     /* Continuous Live Motion Preview Keyframes for Template Cards */
@@ -896,7 +901,7 @@
         <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Project</span><span id="expProjName" class="font-bold text-white truncate max-w-[180px]">—</span></div>
         <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Captions</span><span id="expCueCount" class="font-bold text-[#FF9F1C]">0 cues</span></div>
         <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Canvas</span><span id="expQualityLabel" class="font-bold text-[#00E5B8]">1080p 30fps</span></div>
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportQualitySelect">Export quality</label><select id="exportQualitySelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="360p">360p</option><option value="480p">480p</option><option value="720p">720p</option><option value="1080p" selected>1080p</option><option value="4k">4K</option></select></div>
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportQualitySelect">Export quality</label><select id="exportQualitySelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="original">Original</option><option value="360p">360p</option><option value="480p">480p</option><option value="720p">720p</option><option value="1080p" selected>1080p</option><option value="4k">4K</option></select></div>
         <div class="grid grid-cols-2 gap-2">
           <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportFpsSelect">FPS</label><select id="exportFpsSelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="24">24 fps</option><option value="25">25 fps</option><option value="30" selected>30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select></div>
           <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportBitrateProfileSelect">Profile</label><select id="exportBitrateProfileSelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="recommended" selected>Recommended</option><option value="higher">Higher</option><option value="maximum">Maximum</option></select></div>
@@ -1713,7 +1718,7 @@
             return window.ganaIdbSync.saveEditLocallyAndQueue(newProj).then(() => window.ganaIdbSync.flushProject(id));
           }).then((syncRes) => {
             saveStorage();
-            const isLocalOnly = newProj.assets?.source?.status === 'local_pending_upload' || syncRes?.localOnly;
+            const isLocalOnly = newProj.assets?.source?.status === 'local_pending_upload';
             showToast(isLocalOnly ? 'Saved on this device (sign in to sync online)' : 'Project and video saved online');
           }).catch((err) => {
             const detail = String(err?.message || 'Unknown cloud upload error').slice(0, 180);
@@ -5419,6 +5424,14 @@
         const qSel = document.getElementById('qualitySelect');
         const exportQuality = document.getElementById('exportQualitySelect');
         if (qSel && exportQuality) exportQuality.value = EXPORT_QUALITY[qSel.value] ? qSel.value : '1080p';
+        const fpsSelect = document.getElementById('exportFpsSelect');
+        if (fpsSelect && window.GanaWebCodecsExport?.resolveExportFps) {
+          const sourceFps = Number(p?.sourceFps || p?.fps) || undefined;
+          const resolvedFps = window.GanaWebCodecsExport.resolveExportFps({ sourceFps });
+          if (resolvedFps && Number.isFinite(Number(resolvedFps.fps))) {
+            fpsSelect.value = String(resolvedFps.fps);
+          }
+        }
         syncSourceAwareQualityOptions();
         updateExportButtonLabel();
         updateExportQualitySummaryLabel();
@@ -5551,6 +5564,7 @@
       }
 
       function resolveSourceAwareExportDimensions(qualityKey) {
+        const proj = getActiveProject();
         const [baseW, baseH] = getExportDims();
         const preset = EXPORT_QUALITY[qualityKey] || EXPORT_QUALITY['1080p'];
         const { srcW, srcH, srcLongEdge } = getSourceExportLimits();
@@ -5561,7 +5575,8 @@
             aspectRatio: state.aspect,
             customWidth: baseW,
             customHeight: baseH,
-            requestedTier: qualityKey
+            requestedTier: qualityKey,
+            clips: Array.isArray(proj?.clips) ? proj.clips : undefined
           });
           if (resolved && resolved.width && resolved.height) {
             return {
@@ -5574,14 +5589,16 @@
             };
           }
         }
-        const maxLongEdge = srcLongEdge > 0 ? Math.min(preset.longEdge, srcLongEdge) : preset.longEdge;
+        const maxLongEdge = qualityKey === 'original'
+          ? (srcLongEdge > 0 ? srcLongEdge : Math.max(baseW, baseH))
+          : (srcLongEdge > 0 ? Math.min(preset.longEdge, srcLongEdge) : preset.longEdge);
         const scale = maxLongEdge / Math.max(baseW, baseH);
         const width = Math.max(2, Math.round((baseW * scale) / 2) * 2);
         const height = Math.max(2, Math.round((baseH * scale) / 2) * 2);
         return {
           width,
           height,
-          cappedToSource: srcLongEdge > 0 && preset.longEdge > srcLongEdge,
+          cappedToSource: qualityKey !== 'original' && srcLongEdge > 0 && preset.longEdge > srcLongEdge,
           hasMixedResolutions: false,
           mixedResolutionWarning: '',
           sourceLongEdge: srcLongEdge
@@ -5589,9 +5606,11 @@
       }
 
       function getExportFps() {
+        const proj = getActiveProject();
+        const sourceFps = Number(proj?.sourceFps || proj?.fps) || undefined;
         const fpsVal = Number(document.getElementById('exportFpsSelect')?.value || 30);
         if (window.GanaWebCodecsExport?.resolveExportFps) {
-          const resolved = window.GanaWebCodecsExport.resolveExportFps({ requestedFps: fpsVal });
+          const resolved = window.GanaWebCodecsExport.resolveExportFps({ sourceFps, requestedFps: fpsVal });
           if (resolved && Number.isFinite(Number(resolved.fps))) return Number(resolved.fps);
         }
         return [24, 25, 30, 50, 60].includes(fpsVal) ? fpsVal : 30;
