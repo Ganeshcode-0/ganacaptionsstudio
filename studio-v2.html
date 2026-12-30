@@ -4213,11 +4213,17 @@
         const MAX_WEBCODECS_AUDIO_DECODE_SEC = 600;
         const sourceDurEst = (vid.src && isFinite(vid.duration) && vid.duration > 0) ? vid.duration : state.duration;
         const sourceBlobSize = proj.videoBlob instanceof Blob ? proj.videoBlob.size : 0;
+        const hasBoundedSourceBlob = Boolean(
+          proj.videoBlob instanceof Blob &&
+          Number.isFinite(sourceBlobSize) &&
+          sourceBlobSize > 0 &&
+          sourceBlobSize <= MAX_WEBCODECS_AUDIO_DECODE_BYTES
+        );
         const canSafelyDecodeAudioBuffer = Boolean(
           vid.src &&
           useOffscreenCanvas &&
           sourceDurEst <= MAX_WEBCODECS_AUDIO_DECODE_SEC &&
-          (sourceBlobSize === 0 || sourceBlobSize <= MAX_WEBCODECS_AUDIO_DECODE_BYTES)
+          hasBoundedSourceBlob
         );
         if (canSafelyDecodeAudioBuffer) {
           try {
@@ -4225,11 +4231,10 @@
             if (AudioContextClass) {
               const decodeCtx = vid._ganaStudioExportAudio?.audioContext || new AudioContextClass();
               let rawBytes = null;
-              if (proj.videoBlob instanceof Blob) {
+              // Only materialize a full decode input from a known bounded local Blob.
+              // Unknown-size/remote media must use the streaming audio-track fallback.
+              if (hasBoundedSourceBlob) {
                 rawBytes = await proj.videoBlob.arrayBuffer();
-              } else if (typeof fetch === 'function') {
-                const resp = await fetch(vid.src);
-                if (resp.ok) rawBytes = await resp.arrayBuffer();
               }
               if (rawBytes && rawBytes.byteLength > 0 && rawBytes.byteLength <= MAX_WEBCODECS_AUDIO_DECODE_BYTES) {
                 const copyForDecode = rawBytes.slice(0);
@@ -4242,7 +4247,7 @@
             exportAudioBuffer = null;
           }
         } else if (vid.src && useOffscreenCanvas) {
-          console.info('[Gana] Skipping full-file AudioBuffer decode for large/long media; using streaming audio fallback.');
+          console.info('[Gana] Skipping full-file AudioBuffer decode for large, long, or unknown-size media; using streaming audio fallback.');
         }
         if (vid.src) {
           try {
