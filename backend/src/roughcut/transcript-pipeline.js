@@ -292,6 +292,7 @@ class TranscriptPipeline {
 
     const rawCloud = await provider.transcribe(audioBuffer, {
       language,
+      model: options.model || 'scribe_v1',
       durationSec: options.durationSec,
       signal: options.signal
     });
