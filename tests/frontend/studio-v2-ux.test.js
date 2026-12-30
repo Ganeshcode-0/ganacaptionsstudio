@@ -117,19 +117,28 @@ test('Exact template scale handle changes templateScale, not only ordinary fontS
   assert.ok(studio.includes("badge.textContent = c.templateScale + '%'"));
 });
 
-test('Creator font and animation tools support search/upload and server-checked paid-plan eligibility', () => {
+test('Creator font uploads stay gated while animation uses presets without a customer file-upload control', () => {
   assert.ok(studio.includes('id="fontSearchInput"'));
+  assert.ok(studio.includes('id="btnUploadCreatorFont"'));
   assert.ok(studio.includes('id="creatorFontFileInput"'));
-  assert.ok(studio.includes('id="creatorAnimationFileInput"'));
   assert.ok(studio.includes('async function requireCreatorPlan()'));
   assert.ok(studio.includes('/api/billing/usage'));
   assert.ok(studio.includes("'pro_creator'"));
   assert.ok(studio.includes("'studio'"));
   assert.ok(studio.includes('Uploaded fonts stay in this browser profile.'));
-  assert.ok(studio.includes('Uploaded animation presets stay in this browser profile.'));
   assert.ok(studio.includes('window.GanaCreatorAssets.saveUploadedFont'));
-  assert.ok(studio.includes('window.GanaCreatorAssets.saveUploadedAnimation'));
+
+  assert.ok(studio.includes('id="animCatBar"'));
+  assert.ok(studio.includes('id="animCardGrid"'));
+  assert.ok(studio.includes('state.customAnimations = restored.animations || []'));
+  assert.ok(studio.includes('function renderAnimationCards()'));
+  assert.ok(studio.includes('Saved personal presets remain available here.'));
+  assert.doesNotMatch(studio, /creatorAnimationFileInput|btnUploadCreatorAnimation|saveUploadedAnimation|Uploaded animation presets/);
+
   assert.ok(creatorAssets.includes('function validateAnimation(input)'));
+  assert.ok(creatorAssets.includes('async function saveAnimationPreset(input)'));
+  assert.ok(creatorAssets.includes('function registerAnimation(animation)'));
+  assert.doesNotMatch(creatorAssets, /saveUploadedAnimation/);
   assert.ok(creatorAssets.includes('/\\.(ttf|otf|woff2?)$/i'));
 });
 
