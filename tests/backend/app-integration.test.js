@@ -210,7 +210,8 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
       headers: { Authorization: `Bearer ${tokenUser1}` }
     })).json();
     assert.equal(freeUsage.entitlements.planCode, 'free');
-    assert.equal(freeUsage.entitlements.limits.freeTrialMinutes, 2);
+    assert.equal(freeUsage.entitlements.limits.freeTrialMinutes, 1);
+    assert.equal(freeUsage.entitlements.limits.freeTrialMinutesUsed, 1);
 
     const checkoutRes = await fetch(`${baseUrl}/api/billing/checkout`, {
       method: 'POST',
