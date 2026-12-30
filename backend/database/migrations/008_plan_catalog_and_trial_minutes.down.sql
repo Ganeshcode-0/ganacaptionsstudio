@@ -23,18 +23,25 @@ DROP TABLE IF EXISTS public.transcription_trial_ledger;
 DROP TABLE IF EXISTS public.transcription_trial_usage;
 
 DELETE FROM public.subscription_plans WHERE plan_code IN ('starter', 'pro_creator', 'pro_plus', 'studio');
-UPDATE public.subscription_plans
-SET display_name = CASE plan_code WHEN 'free' THEN 'Free' WHEN 'creator' THEN 'Creator' WHEN 'pro' THEN 'Pro' ELSE display_name END,
-    amount_paise = CASE plan_code WHEN 'free' THEN 0 ELSE 0 END,
-    ai_minutes_limit = CASE plan_code WHEN 'free' THEN 30 WHEN 'creator' THEN 300 WHEN 'pro' THEN 1000 ELSE ai_minutes_limit END,
-    max_projects = CASE plan_code WHEN 'free' THEN 3 WHEN 'creator' THEN 25 WHEN 'pro' THEN 100 ELSE max_projects END,
-    retention_days = CASE plan_code WHEN 'free' THEN 7 ELSE 30 END,
-    max_brand_kits = CASE plan_code WHEN 'free' THEN 1 WHEN 'creator' THEN 5 WHEN 'pro' THEN 20 ELSE max_brand_kits END,
-    export_tier = CASE plan_code WHEN 'free' THEN 'limited' WHEN 'creator' THEN 'full_hd' ELSE 'premium' END,
-    processing_priority = CASE plan_code WHEN 'free' THEN 10 WHEN 'creator' THEN 20 ELSE 30 END,
-    is_active = CASE plan_code WHEN 'free' THEN TRUE ELSE FALSE END,
-    updated_at = NOW()
-WHERE plan_code IN ('free', 'creator', 'pro');
+UPDATE public.subscription_plans AS current_plan
+SET plan_code = backup.plan_code,
+    display_name = backup.display_name,
+    razorpay_plan_id = backup.razorpay_plan_id,
+    amount_paise = backup.amount_paise,
+    currency = backup.currency,
+    ai_minutes_limit = backup.ai_minutes_limit,
+    max_projects = backup.max_projects,
+    retention_days = backup.retention_days,
+    max_brand_kits = backup.max_brand_kits,
+    export_tier = backup.export_tier,
+    processing_priority = backup.processing_priority,
+    is_active = backup.is_active,
+    created_at = backup.created_at,
+    updated_at = backup.updated_at
+FROM public.subscription_plans_migration_008_backup AS backup
+WHERE current_plan.id = backup.id;
+
+DROP TABLE public.subscription_plans_migration_008_backup;
 
 CREATE OR REPLACE FUNCTION public.consume_usage_quota(
   p_user_id UUID,
