@@ -395,3 +395,22 @@ test('Public landing uses the approved blue-and-white palette and avoids unverif
   assert.doesNotMatch(html, /4\.5/);
   assert.doesNotMatch(html, /★★★★★/);
 });
+
+
+test('Studio V2 project lifecycle uses central Drive delete and never the inactive customer BYOS helper', () => {
+  const cardHandler = studio.match(/card\.addEventListener\('click', async \(e\) => \{[\s\S]*?const dupBtn[\s\S]*?return;[\s\S]*?\}\);/)?.[0] || '';
+  assert.match(cardHandler, /await sync\.deleteProjectFromDrive\(id\)/);
+  assert.match(cardHandler, /await sync\.idb\.deleteProjectData\(id\)/);
+  assert.match(cardHandler, /pending media uploads waiting to sync/);
+  assert.doesNotMatch(cardHandler, /ganaStudioDriveSync|ganaDriveBYOS/);
+  assert.match(cardHandler, /await window\.ganaIdbSync\.saveEditLocallyAndQueue\(copy\)/);
+  assert.match(cardHandler, /assets: \{\}/);
+  assert.match(cardHandler, /sourceVideoDriveId: null/);
+  assert.match(cardHandler, /requiresMediaReattach: hasSourceMedia/);
+});
+
+test('Non-active project renames are queued to the central Drive manifest', () => {
+  const cardHandler = studio.match(/card\.addEventListener\('click', async \(e\) => \{[\s\S]*?const dupBtn[\s\S]*?return;[\s\S]*?\}\);/)?.[0] || '';
+  assert.match(cardHandler, /await window\.ganaIdbSync\.saveEditLocallyAndQueue\(proj\)/);
+  assert.doesNotMatch(cardHandler, /ganaStudioDriveSync\.renameProject/);
+});
