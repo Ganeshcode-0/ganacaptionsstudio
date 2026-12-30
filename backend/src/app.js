@@ -443,16 +443,15 @@ function createBackendApp(deps = {}) {
         }
         const authUser = await authMiddleware.authenticateRequest(req);
         authenticatedUserId = authUser.id;
-          ownerAdmin = isVerifiedOwnerAdmin(authUser);
-          if (ownerAdmin) {
-            planCode = 'owner_admin';
-          } else if (typeof entitlementService?.store?.getEffectivePlan === 'function') {
-            const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
-            planCode = effectivePlan?.planCode || 'free';
-          } else if (typeof entitlementService?.getUserEntitlements === 'function') {
-            const entitlements = await entitlementService.getUserEntitlements(authUser.id);
-            planCode = entitlements?.planCode || 'free';
-          }
+        ownerAdmin = isVerifiedOwnerAdmin(authUser);
+        if (ownerAdmin) {
+          planCode = 'owner_admin';
+        } else if (typeof entitlementService?.store?.getEffectivePlan === 'function') {
+          const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
+          planCode = effectivePlan?.planCode || 'free';
+        } else if (typeof entitlementService?.getUserEntitlements === 'function') {
+          const entitlements = await entitlementService.getUserEntitlements(authUser.id);
+          planCode = entitlements?.planCode || 'free';
         }
 
         if (!ownerAdmin && (rawProviderParam !== 'auto' || rawModelParam)) {
