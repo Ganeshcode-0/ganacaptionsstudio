@@ -1,6 +1,6 @@
 # Gana Captions Studio — Current Owner Configuration & Release Checklist
 
-**Last checked:** 2026-12-30. This replaces older notes that referenced the retired Supabase project, per-customer BYOS Drive, or alternative transcription providers.
+**Last checked:** 2026-12-31. This replaces older notes that referenced the retired Supabase project, per-customer BYOS Drive, or alternative transcription providers.
 
 ## Current system layout
 
@@ -46,13 +46,14 @@ Set secrets only in protected environment-variable interfaces. Do not add values
 - Keep Razorpay in test/deferred mode until the owner supplies approved live plan IDs, keys and webhook secret and authorizes launch.
 - The current plan catalogue has no live Razorpay plan IDs. Do not set live mode, initiate a real charge or display a false successful purchase.
 
-## Verified database state on 2026-12-30
+## Verified database state on 2026-12-31
 
 The current Supabase project `dkehutmpxhriswpfxnvv` was inspected read-only:
 - Project status: `ACTIVE_HEALTHY`, PostgreSQL 17.
-- Remote migration history includes the initial schema, RLS, profile trigger, seeds, Drive/admin schema, atomic usage/admin RPCs, owner-role/RLS hardening and optimization migrations through `009_optimize_admin_rls_initplans`.
+- Remote migration history includes the initial schema, RLS, profile trigger, seeds, Drive/admin schema, atomic usage/admin RPCs, owner-role/RLS hardening and optimization migrations, plus `20261230135443` (`008_plan_catalog_and_trial_minutes`), `20261230140524` (`010_harden_security_definer_search_paths`) and `20261230191410` (`011_persistent_billing_webhook_ordering`).
 - `public.platform_settings` exists with `key`, `value_json`, `description`, `updated_by`, `updated_at`; RLS is enabled.
 - The table listing reported RLS enabled for all listed public application tables.
+- The live migration history also records the plan catalogue/trial-minute migration and migrations 010/011 for privileged-function hardening and persistent billing webhook ordering.
 - No migration was applied or changed during this task.
 
 **Security follow-up:** Supabase's issue checker reports leaked-password protection disabled. Enable it in Supabase Auth security settings after reviewing the current authentication configuration and user impact.
