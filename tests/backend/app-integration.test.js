@@ -69,6 +69,9 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     if (url.endsWith('/.well-known/jwks.json')) {
       return new Response(JSON.stringify({ keys: [publicJwk] }), { status: 200 });
     }
+    if (url.includes('/v1/speech-to-text')) {
+      return new Response(JSON.stringify({text:'hello world',words:[{text:'hello',type:'word',start:0,end:0.45},{text:'world',type:'word',start:0.45,end:1.0}]}),{status:200});
+    }
     if (url.includes(':generateContent')) {
       return new Response(JSON.stringify({
         candidates: [{ content: { parts: [{ text: JSON.stringify([{ start: 0, end: 1.0, text: 'hello world' }]) }] } }]
@@ -99,7 +102,7 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
   });
   const projectRepo = new InMemoryProjectRepository();
   const queue = new InMemoryJobQueue();
-  const providerRegistry = createProviderRegistry({ providers: { geminiApiKey: 'g1' }, fetchImpl: mockFetch });
+  const providerRegistry = createProviderRegistry({ providers: { geminiApiKey: 'g1', elevenlabsApiKey: 'el-test-key' }, fetchImpl: mockFetch });
   const entStore = new InMemoryEntitlementStore({ planOverrides: { creator: { amountPaise: 79900, razorpayPlanId: 'p_c', isActive: true } } });
   const entitlementService = new EntitlementService(entStore);
   const planCatalog = createPlanCatalog({ creator: { amountPaise: 79900, razorpayPlanId: 'p_c', isActive: true } });
@@ -188,7 +191,7 @@ test('Full connected Backend App enforces CORS, ES256 JWKS Auth, Project Ownersh
     const txRes = await fetch(`${baseUrl}/api/transcription`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${tokenUser1}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectId: project.id, provider: 'gemini', language: 'te' })
+      body: JSON.stringify({ projectId: project.id, provider: 'elevenlabs', language: 'te' })
     });
     assert.equal(txRes.status, 202);
     const txData = await txRes.json();
