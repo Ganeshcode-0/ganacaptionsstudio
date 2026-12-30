@@ -357,3 +357,41 @@ test('Animation picker searches the complete animation library without file uplo
   assert.match(renderer, /No animations match that search/);
   assert.doesNotMatch(studio, /creatorAnimationFileInput|btnUploadCreatorAnimation|saveUploadedAnimation/);
 });
+
+
+test('Studio V2 home exposes real More Tools routes, an accessible account menu and backend usage data', () => {
+  assert.match(studio, /id="homeMoreToolsTitle"[^>]*>More Tools/);
+  assert.match(studio, /id="homeToolCaptions"/);
+  assert.match(studio, /id="homeToolCaptions"\)\?\.addEventListener\('click'/);
+  assert.match(studio, /href="\/legacy-studio\?workspace=rough-cut#editor"/);
+  assert.match(studio, /href="template-library\.html"/);
+  assert.match(studio, /href="\/legacy-studio\?workspace=nle-bridge#editor"/);
+  assert.match(studio, /id="btnHomeAccountMenu"[^>]*aria-haspopup="menu"/);
+  assert.match(studio, /id="homeAccountMenu" role="menu"/);
+  assert.match(studio, /data-home-menu-action="sign-out"/);
+  assert.match(studio, /async function showHomeUsageModal\(\)/);
+  assert.match(studio, /\/api\/billing\/usage/);
+  assert.match(studio, /Fetched live from your signed-in Gana account/);
+  assert.doesNotMatch(studio, /title="Back to Local Drafts"/);
+});
+
+test('Studio V2 project cards show real cloud states but no Local badge', () => {
+  const renderer = studio.match(/function renderDraftsGrid\(\)[\s\S]*?\/\/ ==================== REAL VIDEO UPLOAD HANDLER/ )?.[0] || '';
+  assert.match(renderer, /p\.syncStatus === 'synced'/);
+  assert.match(renderer, /p\.syncStatus === 'failed'/);
+  assert.match(renderer, /: '';[\s\S]*?\$\{syncBadge\}/);
+  assert.doesNotMatch(renderer, />Local</);
+});
+
+test('Public landing uses the approved blue-and-white palette and avoids unverified ratings or user counts', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const html = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8');
+  assert.match(html, /#2563EB/);
+  assert.match(html, /Premium Captions &amp; AI Rough Cut/);
+  assert.match(html, /Word-level caption editing/);
+  assert.match(html, /16 caption templates/);
+  assert.doesNotMatch(html, /20K\+ users/);
+  assert.doesNotMatch(html, /4\.5/);
+  assert.doesNotMatch(html, /★★★★★/);
+});
