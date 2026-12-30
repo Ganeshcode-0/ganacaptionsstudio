@@ -425,3 +425,19 @@ test('Public landing uses the approved blue-and-white palette and avoids unverif
   assert.doesNotMatch(html, /4\.5/);
   assert.doesNotMatch(html, /★★★★★/);
 });
+
+
+test('Studio V2 inspector can dock left or right, resize accessibly, persist layout and preserve stage width', () => {
+  assert.match(studio, /--gana-inspector-width/);
+  assert.match(studio, /body\.gana-inspector-dock-left #stageAndTimeline/);
+  assert.match(studio, /body\.gana-inspector-dock-left #inspectorDock/);
+  assert.match(studio, /id="inspectorResizeHandle" role="separator" aria-orientation="vertical" tabindex="0"/);
+  assert.match(studio, /aria-valuemin="300" aria-valuemax="560"/);
+  assert.match(studio, /localStorage\.setItem\(inspectorLayoutKey/);
+  assert.match(studio, /savedLayout\.side === 'left'/);
+  assert.match(studio, /viewportWidth - 320/);
+  assert.match(studio, /window\.addEventListener\('resize', \(\) => applyInspectorWidth\(requestedInspectorWidth\)\)/);
+  assert.match(studio, /pointermove/);
+  assert.match(studio, /event\.key === 'ArrowRight'/);
+  assert.match(studio, /#inspectorResizeHandle,\s*#btnToggleInspectorDock \{ display: none !important; \}/);
+});
