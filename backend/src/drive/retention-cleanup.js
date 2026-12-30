@@ -181,6 +181,18 @@ class DriveRetentionService {
           ? plan.maxStorageBytes
           : (isFree ? this.freeStorageLimitBytes : null);
         const fileLimitBytes = plan?.maxFileUploadBytes ?? null;
+        const isTeamPlan = normalizedPlanCode === 'studio' || normalizedPlanCode === 'team';
+        const teamLimitsNeedApproval = isTeamPlan && (
+          plan?.teamStorageUploadStatus === 'BLOCKED_NEEDS_OWNER_CONFIRMATION' ||
+          customerLimitBytes == null ||
+          fileLimitBytes == null
+        );
+        if (teamLimitsNeedApproval) {
+          throw new QuotaExceededError('Team storage and per-file upload limits are not configured. Uploads are disabled until the owner approves them.', {
+            planCode: normalizedPlanCode,
+            teamStorageUploadStatus: plan?.teamStorageUploadStatus || 'BLOCKED_NEEDS_OWNER_CONFIRMATION'
+          });
+        }
         if (fileLimitBytes != null && reqBytes > Number(fileLimitBytes)) {
           throw new QuotaExceededError('This upload exceeds the per-file limit for your current plan.', {
             planCode: normalizedPlanCode,
