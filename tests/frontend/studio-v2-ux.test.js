@@ -65,7 +65,7 @@ test('F toggles Studio V2 fullscreen, Escape exits, and typing or modified short
   assert.ok(studio.includes('function toggleStudioFullscreen()'));
   assert.ok(studio.includes("document.getElementById('btnFullscreen').addEventListener('click', toggleStudioFullscreen)"));
   assert.ok(studio.includes("if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f')"));
-  assert.ok(studio.includes('e.preventDefault();\n          toggleStudioFullscreen();'));
+  assert.match(studio, /e\.preventDefault\(\);\r?\n\s*toggleStudioFullscreen\(\);/);
   assert.ok(studio.includes('if (editingText) return;'));
   assert.ok(studio.includes('setStudioFullscreen(false);'));
 });
