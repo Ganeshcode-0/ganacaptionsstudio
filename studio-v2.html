@@ -844,7 +844,7 @@
 
       <!-- ==================== RIGHT DOCK / MOBILE SLIDE-UP SHEET ==================== -->
       <aside id="inspectorDock" class="sheet-spring">
-        <button id="inspectorResizeHandle" type="button" aria-label="Resize inspector panel" aria-valuemin="300" aria-valuemax="560" aria-valuenow="375" title="Drag to resize the editor panel"></button>
+        <div id="inspectorResizeHandle" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize inspector panel" aria-valuemin="300" aria-valuemax="560" aria-valuenow="375" title="Drag to resize the editor panel"></div>
         <div class="h-11 shrink-0 px-2.5 sm:px-3 border-b border-white/10 flex items-center justify-between gap-2 bg-[#141824]">
           <div class="flex items-center gap-1 overflow-x-auto min-w-0 flex-1 pr-1">
             <button type="button" data-tab="captions" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Captions</button>
@@ -5013,13 +5013,17 @@
       function persistInspectorLayout() {
         try {
           localStorage.setItem(inspectorLayoutKey, JSON.stringify({
-            width: inspectorWidth,
+            width: requestedInspectorWidth,
             side: document.body.classList.contains('gana-inspector-dock-left') ? 'left' : 'right'
           }));
         } catch (_) {}
       }
+      let requestedInspectorWidth = 375;
       function applyInspectorWidth(width) {
-        inspectorWidth = Math.max(300, Math.min(560, Math.round(Number(width) || 375)));
+        requestedInspectorWidth = Math.max(300, Math.min(560, Math.round(Number(width) || 375)));
+        const viewportWidth = Number(window.innerWidth) || 1024;
+        const viewportMaxWidth = Math.max(300, Math.min(560, viewportWidth - 320));
+        inspectorWidth = Math.min(requestedInspectorWidth, viewportMaxWidth);
         document.documentElement.style.setProperty('--gana-inspector-width', inspectorWidth + 'px');
         inspectorResizeHandle?.setAttribute('aria-valuenow', String(inspectorWidth));
       }
@@ -5074,6 +5078,7 @@
         applyInspectorWidth(inspectorWidth + direction * (dockLeft ? 1 : -1) * (event.shiftKey ? 20 : 8));
         persistInspectorLayout();
       });
+      window.addEventListener('resize', () => applyInspectorWidth(requestedInspectorWidth));
       document.getElementById('btnMobAddText').addEventListener('click', () => {
         addNewCaptionAtPlayhead();
         setInspectorTab('style', true);
