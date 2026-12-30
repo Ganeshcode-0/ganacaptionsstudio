@@ -5,11 +5,12 @@ Gana Captions Studio's **AI Rough Cut Studio (`#workspaceRoughCut`)** upgrades r
 
 ---
 
-## 1. Local-First Cost & Honesty Model
-- **Zero forced paid AI API calls**: Transcription and analysis default cleanly to client-side Web Audio PCM + browser transcript parsing (`js/workflows-ui.js`), or server-side `whisper.cpp` when `WHISPER_CPP_BIN` and `WHISPER_CPP_MODEL` are configured.
-- **No fabricated transcripts**: Calling server transcription without `whisper.cpp` or configured provider keys returns an explicit `HTTP 501 TRANSCRIPTION_UNAVAILABLE` error.
-- **Content-addressed transcript caching**: `TranscriptPipeline` (`backend/src/roughcut/transcript-pipeline.js`) keys transcripts by `${mediaAssetId}:${sourceSha256}:${provider}:${language}`. Any media modification invalidates the cache.
-- **BYOS & Ephemeral Processing**: Temporary audio/video staging files in `os.tmpdir()/gana-captions` are cleaned up in `finally` blocks across extraction, scene detection, `whisper.cpp`, and MP4 rendering (`renderRoughCut`).
+## 1. Active Transcription & Processing Rules
+- **One customer ASR engine:** All customer Caption Studio and Rough Cut cloud transcription uses ElevenLabs Scribe (`scribe_v1`) on every plan. Do not use plan-based provider routing, local Whisper, customer model selectors, or silent fallback to another engine.
+- **Server enforcement:** Direct API requests, queued jobs and the Rough Cut `TranscriptPipeline` reject requested providers other than ElevenLabs. Customer-facing capability responses expose only the active Scribe service.
+- **No fabricated transcripts:** Missing ElevenLabs configuration or a provider error returns an explicit failure. The product must not invent transcripts or quietly substitute another model.
+- **Content-addressed transcript caching:** `TranscriptPipeline` (`backend/src/roughcut/transcript-pipeline.js`) keys transcripts by `${mediaAssetId}:${sourceSha256}:${provider}:${language}`. Any media modification invalidates the cache.
+- **Ephemeral processing:** Temporary audio/video staging files in `os.tmpdir()/gana-captions` are cleaned up in `finally` blocks across extraction, scene detection and MP4 rendering (`renderRoughCut`). The standalone whisper.cpp JSON parser remains a legacy utility and is not an active customer ASR route.
 
 ---
 
