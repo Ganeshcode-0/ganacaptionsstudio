@@ -464,8 +464,23 @@ class AdminService {
 
   // Knowledge Base CRUD
   listKnowledgeDocs() {
-    if (this.store?.listKnowledgeDocs) return this.store.listKnowledgeDocs();
-    return Array.from(this.knowledgeDocs.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const normalize = docs => (Array.isArray(docs) ? docs : []).map(doc => {
+      if (doc?.id === 'kb-provider-routing' || doc?.slug === 'transcription-provider-preservation') {
+        const policy = DEFAULT_KNOWLEDGE_DOCS.find(item => item.id === 'kb-provider-routing');
+        return {
+          ...doc,
+          tags: [...policy.tags],
+          contentMd: policy.contentMd
+        };
+      }
+      return doc;
+    });
+    const stored = this.store?.listKnowledgeDocs
+      ? this.store.listKnowledgeDocs()
+      : Array.from(this.knowledgeDocs.values()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return stored && typeof stored.then === 'function'
+      ? stored.then(normalize)
+      : normalize(stored);
   }
 
   createKnowledgeDoc(actor, input = {}) {
