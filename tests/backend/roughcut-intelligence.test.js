@@ -370,71 +370,81 @@ test('RoughCutStudioService: handles bulk review, undo/redo, OTIO export, and ca
 
 // ─── TEST 12: Provider-Independent TranscriptPipeline (Honest 501 + Cache) ───
 
-test('TranscriptPipeline: returns explicit 501 TRANSCRIPTION_UNAVAILABLE without keys/binary, caches by SHA-256, and parses whisper.cpp JSON', async () => {
-  const emptyRegistry = createProviderRegistry({ env: {} });
-  const pipeline = new TranscriptPipeline({
-    providerRegistry: emptyRegistry,
-    env: {}
-  });
+test('TranscriptPipeline: requires ElevenLabs Scribe, rejects alternate providers, caches by SHA-256, and preserves whisper.cpp parser utilities', async () => {
+  const emptyRegistry = createProviderRegistry({ providers: {} });
+  const pipeline = new TranscriptPipeline({ providerRegistry: emptyRegistry, env: {} });
 
   const caps = pipeline.getCapabilities();
-  assert.strictEqual(caps['whisper-cpp'].available, false);
+  assert.deepEqual(Object.keys(caps), ['elevenlabs']);
+  assert.equal(caps.elevenlabs.model, 'scribe_v1');
+  assert.equal(caps.elevenlabs.available, false);
+  assert.equal(caps['whisper-cpp'], undefined);
+  assert.equal(caps.groq, undefined);
 
   await assert.rejects(
     () => pipeline.transcribeBuffer(Buffer.from('fake-wav'), { provider: 'whisper-cpp' }),
-    (err) => err.code === 'TRANSCRIPTION_UNAVAILABLE' && err.statusCode === 501
+    err => err.code === 'FORBIDDEN' && err.statusCode === 403
   );
-
   await assert.rejects(
     () => pipeline.transcribeBuffer(Buffer.from('fake-wav'), { provider: 'gemini' }),
-    (err) => err.code === 'TRANSCRIPTION_UNAVAILABLE' && err.statusCode === 501
+    err => err.code === 'FORBIDDEN' && err.statusCode === 403
+  );
+  await assert.rejects(
+    () => pipeline.transcribeBuffer(Buffer.from('fake-wav')),
+    err => err.code === 'TRANSCRIPTION_UNAVAILABLE' && err.statusCode === 501
   );
 
-  // whisper.cpp parser normalizes token ms -> sec cleanly
+  // The pure parser remains available for reading legacy diagnostic output;
+  // it is not an active customer-facing transcription route.
   const parsed = parseWhisperCppJson({
     result: { language: 'en' },
-    transcription: [
-      {
-        tokens: [
-          { text: '[_BEG_]', offsets: { from: 0, to: 0 } },
-          { text: 'Hello', offsets: { from: 100, to: 450 }, p: 0.98 },
-          { text: 'world', offsets: { from: 500, to: 900 }, p: 0.95 }
-        ]
-      }
-    ]
+    transcription: [{
+      tokens: [
+        { text: '[_BEG_]', offsets: { from: 0, to: 0 } },
+        { text: 'Hello', offsets: { from: 100, to: 450 }, p: 0.98 },
+        { text: 'world', offsets: { from: 500, to: 900 }, p: 0.95 }
+      ]
+    }]
   });
-  assert.strictEqual(parsed.words.length, 2);
-  assert.strictEqual(parsed.words[0].startSec, 0.1);
-  assert.strictEqual(parsed.words[1].endSec, 0.9);
+  assert.equal(parsed.words.length, 2);
+  assert.equal(parsed.words[0].startSec, 0.1);
+  assert.equal(parsed.words[1].endSec, 0.9);
 
-  // Content-hash cache hit + invalidation on changed buffer via mocked provider
   let calls = 0;
   const mockRegistry = {
-    listStatus: () => ({ mockcloud: { configured: true } }),
-    get: () => ({
-      isConfigured: () => true,
-      async transcribe() {
-        calls += 1;
-        return {
-          language: 'en',
-          words: [{ text: `take_${calls}`, startSec: 0, endSec: 0.5, timingSource: 'asr_word' }]
-        };
-      }
-    })
+    get(name) {
+      assert.equal(name, 'elevenlabs');
+      return {
+        isConfigured: () => true,
+        async transcribe(_audio, options) {
+          assert.equal(options.model, 'scribe_v1');
+          calls += 1;
+          return {
+            provider: 'elevenlabs',
+            model: 'scribe_v1',
+            language: 'en',
+            words: [{ text: `take_${calls}`, startSec: 0, endSec: 0.5, timingSource: 'asr_word' }]
+          };
+        }
+      };
+    },
+    resolveModel(name, model) {
+      assert.equal(name, 'elevenlabs');
+      return model || 'scribe_v1';
+    }
   };
   const cachedPipe = new TranscriptPipeline({ providerRegistry: mockRegistry, env: {} });
   const bufA = Buffer.from('audio-content-v1');
-  const first = await cachedPipe.transcribeBuffer(bufA, { mediaAssetId: 'asset-1', provider: 'mockcloud', language: 'en' });
-  const second = await cachedPipe.transcribeBuffer(bufA, { mediaAssetId: 'asset-1', provider: 'mockcloud', language: 'en' });
-  assert.strictEqual(calls, 1, 'Identical audio SHA-256 must hit cache');
-  assert.strictEqual(first.transcriptId, second.transcriptId);
+  const first = await cachedPipe.transcribeBuffer(bufA, { mediaAssetId: 'asset-1', language: 'en' });
+  const second = await cachedPipe.transcribeBuffer(bufA, { mediaAssetId: 'asset-1', language: 'en' });
+  assert.equal(calls, 1, 'Identical audio SHA-256 must hit cache');
+  assert.equal(first.provider, 'elevenlabs');
+  assert.equal(first.model, 'scribe_v1');
+  assert.equal(first.transcriptId, second.transcriptId);
 
-  const bufB = Buffer.from('audio-content-v2-modified');
-  await cachedPipe.transcribeBuffer(bufB, { mediaAssetId: 'asset-1', provider: 'mockcloud', language: 'en' });
-  assert.strictEqual(calls, 2, 'Modified media bytes must invalidate transcript cache');
+  await cachedPipe.transcribeBuffer(Buffer.from('audio-content-v2'), { mediaAssetId: 'asset-1', language: 'en' });
+  assert.equal(calls, 2, 'A changed audio SHA-256 must invalidate the cached transcript');
 });
-
-// ─── TEST 13: Real End-to-End FFmpeg Scene Detect + MP4 Render Over HTTP ─────
 
 test('End-to-End FFmpeg MP4 Render: detects scene changes, renders trimmed playable MP4 via HTTP API, validates via ffprobe, cleans temp files & handles AbortSignal', async () => {
   // Isolate scratch directory for parallel test worker safety against os.tmpdir()/gana-captions
