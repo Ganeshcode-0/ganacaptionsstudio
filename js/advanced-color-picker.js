@@ -139,7 +139,7 @@
       hueSlider.style.setProperty('--gana-hue', 'hsl(' + hsv.h + ', 100%, 50%)');
       hexInput.value = hex;
       if (rgbReadout) rgbReadout.textContent = 'RGB ' + rgb.r + ', ' + rgb.g + ', ' + rgb.b;
-      if (preview) preview.style.backgroundColor = hex;
+      if (preview) preview.style.backgroundColor = 'rgba(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ', ' + alpha + ')';
       if (alphaValue) alphaValue.textContent = Math.round(alpha * 100) + '%';
       if (alphaSlider) alphaSlider.value = String(Math.round(alpha * 100));
       if (wheelValue) wheelValue.textContent = Math.round(hsv.h) + '°';
