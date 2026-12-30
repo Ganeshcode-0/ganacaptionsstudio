@@ -26,8 +26,8 @@ const RESERVATION_TTL_MS = 2 * 60 * 60 * 1000;
 const DEFAULT_RETENTION_POLICY = Object.freeze({
   enabled: true,
   freeRetentionDays: 7,
-  proRetentionMode: 'calendar_month_end', // Pro media expires at the end of its upload calendar month
-  proRetentionDays: 98, // Used only when the owner explicitly selects 'days'.
+  proRetentionMode: 'days', // Approved paid-plan retention is 98 days.
+  proRetentionDays: 98,
   applyToExistingAssets: false,
   deleteAudioWithSource: false,
   coveredRoles: ['source', 'proxy', 'render_temp', 'export']
@@ -38,6 +38,7 @@ class DriveRetentionService {
     this.driveService = options.driveService;
     this.adminService = options.adminService || null;
     this.stateStore = options.stateStore || null;
+    this.planCatalog = options.planCatalog || null;
     this.policy = { ...DEFAULT_RETENTION_POLICY, ...(options.policy || {}) };
     this.lastRunAt = null;
     this.nextRunAt = null;
@@ -173,12 +174,28 @@ class DriveRetentionService {
           });
         }
 
-        const isFree = String(planCode || 'free').toLowerCase() === 'free';
-        if (isFree) {
+        const normalizedPlanCode = String(planCode || 'free').toLowerCase();
+        const plan = this.planCatalog?.getPlan?.(normalizedPlanCode) || null;
+        const isFree = normalizedPlanCode === 'free' || plan?.planCode === 'free';
+        const customerLimitBytes = plan
+          ? plan.maxStorageBytes
+          : (isFree ? this.freeStorageLimitBytes : null);
+        const fileLimitBytes = plan?.maxFileUploadBytes ?? null;
+        if (fileLimitBytes != null && reqBytes > Number(fileLimitBytes)) {
+          throw new QuotaExceededError('This upload exceeds the per-file limit for your current plan.', {
+            planCode: normalizedPlanCode,
+            fileLimitBytes: Number(fileLimitBytes),
+            requestedBytes: reqBytes
+          });
+        }
+        if (customerLimitBytes != null) {
           const custUsed = Number(this.customerUsedBytes[customerId] || 0) + this._totalReservedBytes(customerId);
-          if (custUsed + reqBytes > this.freeStorageLimitBytes) {
-            throw new QuotaExceededError('Free account 200 MB storage allowance exceeded.', {
-              limitBytes: this.freeStorageLimitBytes,
+          if (custUsed + reqBytes > Number(customerLimitBytes)) {
+            throw new QuotaExceededError(isFree
+              ? 'Free account 200 MB storage allowance exceeded.'
+              : 'Your plan storage quota has been reached.', {
+              planCode: normalizedPlanCode,
+              limitBytes: Number(customerLimitBytes),
               usedBytes: custUsed,
               requestedBytes: reqBytes
             });
@@ -360,12 +377,18 @@ class DriveRetentionService {
   }
 
   computeExpiresAt({ planCode = 'free', uploadedAt = new Date() } = {}) {
-    const isPro = ['pro', 'pro_creator', 'studio', 'owner_admin'].includes(String(planCode).toLowerCase());
+    const normalizedPlanCode = String(planCode || 'free').toLowerCase();
+    const isPaid = new Set([
+      'creator', 'starter', 'creator_249',
+      'pro', 'pro_creator', 'agency',
+      'pro_plus', 'agency_plus',
+      'studio', 'team', 'owner_admin'
+    ]).has(normalizedPlanCode);
     const base = new Date(uploadedAt);
-    if (isPro && this.policy.proRetentionMode === 'calendar_month_end') {
+    if (isPaid && this.policy.proRetentionMode === 'calendar_month_end') {
       return new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0, 23, 59, 59, 999)).toISOString();
     }
-    const days = isPro ? this.policy.proRetentionDays : this.policy.freeRetentionDays;
+    const days = isPaid ? this.policy.proRetentionDays : this.policy.freeRetentionDays;
     return new Date(base.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
   }
 
