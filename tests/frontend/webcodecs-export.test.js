@@ -436,7 +436,7 @@ test('WebCodecs session uses AudioBufferSource when audioBuffer is provided and 
   assert.match(html, /MAX_WEBCODECS_AUDIO_DECODE_BYTES/);
   assert.match(html, /MAX_WEBCODECS_AUDIO_DECODE_SEC/);
 
-  const fiveTemplates = require('../../js/five-templates');
-  assert.equal(fiveTemplates.getCustomerFacing().length, 5);
-  assert.equal(fiveTemplates.getAll().length, 16);
+  const templates = require('../../js/five-templates');
+  assert.equal(templates.getCustomerFacing().length, 16);
+  assert.equal(templates.getAll().length, 16);
 });
