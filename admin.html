@@ -46,7 +46,7 @@
       </div>
       <div id="gateMessage" class="text-xs text-[#EA580C] font-medium hidden"></div>
       <button id="btnAdminGoogleSignIn" type="button" class="btn btn-primary w-full py-2.5 text-sm">Sign in with Google</button>
-      <a href="/studio-v2" class="block text-xs text-slate-500 hover:text-[#2563EB]">← Back to Studio</a>
+      <a href="/studio-v2" class="block text-xs text-slate-600 hover:text-[#2563EB]">← Back to Studio</a>
     </div>
   </div>
 
@@ -75,18 +75,18 @@
         <button data-section="payments" class="nav-btn btn btn-ghost text-left justify-start whitespace-nowrap">Payments</button>
         <button data-section="audit" class="nav-btn btn btn-ghost text-left justify-start whitespace-nowrap">Audit Logs</button>
       </nav>
-      <div class="mt-auto pt-3 border-t border-white/10 text-[11px] text-slate-500 space-y-1">
-        <div>Coupons: <span class="text-slate-400">Excluded</span></div>
-        <div>Problem Reports: <span class="text-amber-300/80">On Hold</span></div>
+      <div class="mt-auto pt-3 border-t border-blue-100 text-[11px] text-slate-600 space-y-1">
+        <div>Coupons: <span class="text-slate-600">Excluded</span></div>
+        <div>Problem Reports: <span class="text-amber-700/80">On Hold</span></div>
         <a href="/studio-v2" class="block text-[#2563EB] hover:underline pt-1">Open Studio →</a>
       </div>
     </aside>
 
     <main class="flex-1 p-5 md:p-7 overflow-y-auto space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="sectionTitle" class="text-lg font-bold text-white">Overview</h2>
+        <h2 id="sectionTitle" class="text-lg font-bold text-slate-900">Overview</h2>
         <div class="flex items-center gap-2">
-          <span id="statusBanner" class="text-xs text-slate-400"></span>
+          <span id="statusBanner" class="text-xs text-slate-600"></span>
           <button id="btnRefreshSection" type="button" class="btn btn-ghost">Refresh</button>
         </div>
       </div>
@@ -96,16 +96,16 @@
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="overviewCards"></div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <div class="card p-4 space-y-2">
-            <h3 class="text-sm font-bold text-white">Plan Distribution</h3>
-            <div id="planCountsBox" class="text-xs text-slate-300 space-y-1"></div>
+            <h3 class="text-sm font-bold text-slate-900">Plan Distribution</h3>
+            <div id="planCountsBox" class="text-xs text-slate-700 space-y-1"></div>
           </div>
           <div class="card p-4 space-y-2">
-            <h3 class="text-sm font-bold text-white">Module Scope &amp; Holds</h3>
-            <div class="text-xs text-slate-300 space-y-1.5">
-              <div class="flex justify-between"><span>Google Drive Primary Storage</span><span class="badge bg-emerald-500/15 text-emerald-300">Active</span></div>
+            <h3 class="text-sm font-bold text-slate-900">Module Scope &amp; Holds</h3>
+            <div class="text-xs text-slate-700 space-y-1.5">
+              <div class="flex justify-between"><span>Google Drive Primary Storage</span><span class="badge bg-emerald-500/15 text-emerald-700">Active</span></div>
               <div class="flex justify-between"><span>Active Transcription Provider</span><span id="overviewProviderBadge" class="badge bg-[#2563EB]/15 text-[#2563EB]">elevenlabs</span></div>
-              <div class="flex justify-between"><span>Coupon Management</span><span class="badge bg-slate-500/20 text-slate-300">Excluded</span></div>
-              <div class="flex justify-between"><span>User Problem Reports</span><span class="badge bg-amber-500/15 text-amber-300">On Hold</span></div>
+              <div class="flex justify-between"><span>Coupon Management</span><span class="badge bg-slate-500/20 text-slate-700">Excluded</span></div>
+              <div class="flex justify-between"><span>User Problem Reports</span><span class="badge bg-amber-500/15 text-amber-700">On Hold</span></div>
             </div>
           </div>
         </div>
@@ -115,7 +115,7 @@
       <section id="sec-users" class="hidden space-y-3">
         <div class="card p-4 overflow-x-auto">
           <table class="w-full text-xs text-left">
-            <thead class="text-slate-400 border-b border-white/10">
+            <thead class="text-slate-600 border-b border-blue-100">
               <tr><th class="py-2">User ID</th><th>Plan</th><th>Status</th><th>AI Min</th><th>Rough Cut Min</th><th>Exports</th></tr>
             </thead>
             <tbody id="usersTableBody" class="divide-y divide-white/5"></tbody>
@@ -127,7 +127,7 @@
       <section id="sec-subscriptions" class="hidden space-y-3">
         <div class="card p-4 overflow-x-auto">
           <table class="w-full text-xs text-left">
-            <thead class="text-slate-400 border-b border-white/10">
+            <thead class="text-slate-600 border-b border-blue-100">
               <tr><th class="py-2">Subscription ID</th><th>User</th><th>Plan</th><th>Status</th></tr>
             </thead>
             <tbody id="subsTableBody" class="divide-y divide-white/5"></tbody>
@@ -139,9 +139,9 @@
       <section id="sec-usage" class="hidden space-y-3">
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="usageSummaryCards"></div>
         <div class="card p-4 overflow-x-auto">
-          <h3 class="text-sm font-bold text-white mb-2">Recent Idempotent Usage Ledger</h3>
+          <h3 class="text-sm font-bold text-slate-900 mb-2">Recent Idempotent Usage Ledger</h3>
           <table class="w-full text-xs text-left">
-            <thead class="text-slate-400 border-b border-white/10">
+            <thead class="text-slate-600 border-b border-blue-100">
               <tr><th class="py-2">Idempotency Key</th><th>User</th><th>Metric</th><th>Units</th><th>Period</th></tr>
             </thead>
             <tbody id="usageLedgerBody" class="divide-y divide-white/5"></tbody>
@@ -151,8 +151,8 @@
 
       <!-- Transcription Providers -->
       <section id="sec-providers" class="hidden space-y-3">
-        <div class="card p-4 text-xs text-slate-300">
-          <strong class="text-white">Runtime routing locked:</strong> ElevenLabs Scribe v1 (<code class="text-[#2563EB]">scribe_v1</code>) is the only enabled transcription provider across all plans. Automatic fallback is disabled. Other adapters may be present, but they are not selectable or active. API key values are never displayed or returned.
+        <div class="card p-4 text-xs text-slate-700">
+          <strong class="text-slate-900">Runtime routing locked:</strong> ElevenLabs Scribe v1 (<code class="text-[#2563EB]">scribe_v1</code>) is the only enabled transcription provider across all plans. Automatic fallback is disabled. Other adapters may be present, but they are not selectable or active. API key values are never displayed or returned.
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3" id="providersGrid"></div>
       </section>
@@ -160,7 +160,7 @@
       <!-- Knowledge Base CRUD -->
       <section id="sec-knowledge" class="hidden space-y-4">
         <form id="kbForm" class="card p-4 space-y-2.5">
-          <h3 class="text-sm font-bold text-white">Add Architecture / Dev Note</h3>
+          <h3 class="text-sm font-bold text-slate-900">Add Architecture / Dev Note</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
             <input id="kbTitle" class="input" placeholder="Title" required />
             <input id="kbCategory" class="input" placeholder="Category (e.g. architecture, storage, ai)" value="architecture" />
@@ -174,7 +174,7 @@
       <!-- Integrations CRUD -->
       <section id="sec-integrations" class="hidden space-y-4">
         <form id="intForm" class="card p-4 space-y-2.5">
-          <h3 class="text-sm font-bold text-white">Add Integration (Env Var Names Only — Never Secret Values)</h3>
+          <h3 class="text-sm font-bold text-slate-900">Add Integration (Env Var Names Only — Never Secret Values)</h3>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
             <input id="intServiceKey" class="input" placeholder="service_key" required />
             <input id="intDisplayName" class="input" placeholder="Display Name" required />
@@ -199,8 +199,8 @@
         <div class="card p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-sm font-bold text-white">Central Owner Google Drive (5 TB Shared Pool)</h3>
-              <p class="text-xs text-slate-400">Storage account: <code id="driveOwnerAccount" class="text-[#2563EB]">Checking configured account…</code> • Scope: <code>drive.file</code>. Initiate with Admin login; authorize the separate 5 TB Google account.</p>
+              <h3 class="text-sm font-bold text-slate-900">Central Owner Google Drive (5 TB Shared Pool)</h3>
+              <p class="text-xs text-slate-600">Storage account: <code id="driveOwnerAccount" class="text-[#2563EB]">Checking configured account…</code> • Scope: <code>drive.file</code>. Initiate with Admin login; authorize the separate 5 TB Google account.</p>
             </div>
             <div class="flex items-center gap-2">
               <button id="btnDriveConnect" type="button" class="btn btn-primary">Connect Drive</button>
@@ -209,7 +209,7 @@
             </div>
           </div>
           <div id="driveStatusCards" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
-          <div id="driveChangesBox" class="text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+          <div id="driveChangesBox" class="text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-blue-100">
             <span id="driveChangesSummary">Changes feed: not checked</span>
             <div class="flex items-center gap-2">
               <button id="btnDriveWatch" type="button" class="btn btn-ghost">Register Watch</button>
@@ -220,16 +220,16 @@
 
         <form id="retentionForm" class="card p-4 space-y-3">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">Automatic Video Retention Policy</h3>
-            <span id="retentionSchedulerNote" class="text-[11px] text-amber-300"></span>
+            <h3 class="text-sm font-bold text-slate-900">Automatic Video Retention Policy</h3>
+            <span id="retentionSchedulerNote" class="text-[11px] text-amber-700"></span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <label class="space-y-1">
-              <span class="text-slate-400">Free Creator (days)</span>
+              <span class="text-slate-600">Free Creator (days)</span>
               <input id="retFreeDays" type="number" min="1" max="3650" class="input" value="7" />
             </label>
             <label class="space-y-1">
-              <span class="text-slate-400">Pro Creator (days, 14 wks = 98)</span>
+              <span class="text-slate-600">Pro Creator (days, 14 wks = 98)</span>
               <input id="retProDays" type="number" min="1" max="3650" class="input" value="98" />
             </label>
             <div class="flex flex-col justify-end gap-1.5">
@@ -245,9 +245,9 @@
         </form>
 
         <div class="card p-4 overflow-x-auto">
-          <h3 class="text-sm font-bold text-white mb-2">Cleanup History</h3>
+          <h3 class="text-sm font-bold text-slate-900 mb-2">Cleanup History</h3>
           <table class="w-full text-xs text-left">
-            <thead class="text-slate-400 border-b border-white/10">
+            <thead class="text-slate-600 border-b border-blue-100">
               <tr><th class="py-2">Run Time</th><th>Scanned</th><th>Deleted</th><th>Failures</th></tr>
             </thead>
             <tbody id="retentionHistoryBody" class="divide-y divide-white/5"></tbody>
@@ -260,7 +260,7 @@
         <div class="grid grid-cols-2 gap-3" id="revenueCards"></div>
         <div class="card p-4 overflow-x-auto">
           <table class="w-full text-xs text-left">
-            <thead class="text-slate-400 border-b border-white/10">
+            <thead class="text-slate-600 border-b border-blue-100">
               <tr><th class="py-2">Payment ID</th><th>User</th><th>Amount</th><th>Status</th></tr>
             </thead>
             <tbody id="paymentsTableBody" class="divide-y divide-white/5"></tbody>
@@ -272,7 +272,7 @@
       <section id="sec-audit" class="hidden space-y-3">
         <div class="card p-4 overflow-x-auto">
           <table class="w-full text-xs text-left">
-            <thead class="text-slate-400 border-b border-white/10">
+            <thead class="text-slate-600 border-b border-blue-100">
               <tr><th class="py-2">Time</th><th>Actor</th><th>Action</th><th>Target</th></tr>
             </thead>
             <tbody id="auditTableBody" class="divide-y divide-white/5"></tbody>
@@ -317,7 +317,7 @@
       function setBanner(msg, isError = false) {
         const el = document.getElementById('statusBanner');
         el.textContent = msg || '';
-        el.className = `text-xs ${isError ? 'text-rose-300' : 'text-slate-400'}`;
+        el.className = `text-xs ${isError ? 'text-rose-300' : 'text-slate-600'}`;
       }
 
       function switchSection(name) {
@@ -348,19 +348,19 @@
               ['Total Projects', t.totalProjects ?? 0],
               ['Active Subs', t.activeSubscriptions ?? 0],
               ['AI Minutes Used', t.aiMinutesUsed ?? 0]
-            ].map(([label, val]) => `<div class="card p-4"><div class="text-[11px] text-slate-400">${esc(label)}</div><div class="text-2xl font-bold text-white mt-1">${esc(val)}</div></div>`).join('');
+            ].map(([label, val]) => `<div class="card p-4"><div class="text-[11px] text-slate-600">${esc(label)}</div><div class="text-2xl font-bold text-slate-900 mt-1">${esc(val)}</div></div>`).join('');
             document.getElementById('planCountsBox').innerHTML = Object.entries(overview.planCounts || {})
-              .map(([k, v]) => `<div class="flex justify-between"><span class="capitalize">${esc(k)}</span><span class="font-semibold text-white">${esc(v)}</span></div>`).join('');
+              .map(([k, v]) => `<div class="flex justify-between"><span class="capitalize">${esc(k)}</span><span class="font-semibold text-slate-900">${esc(v)}</span></div>`).join('');
           } else if (name === 'users') {
             const { users } = await adminFetch('/api/admin/users');
             document.getElementById('usersTableBody').innerHTML = users.length
               ? users.map(u => `<tr><td class="py-2 font-mono">${esc(u.userId)}</td><td>${esc(u.planCode)}</td><td>${esc(u.subscriptionStatus)}</td><td>${esc(u.usage?.aiMinutesUsed ?? 0)}</td><td>${esc(u.usage?.roughCutMinutesUsed ?? 0)}</td><td>${esc(u.usage?.exportsCount ?? 0)}</td></tr>`).join('')
-              : `<tr><td colspan="6" class="py-4 text-center text-slate-500">No tracked users yet.</td></tr>`;
+              : `<tr><td colspan="6" class="py-4 text-center text-slate-600">No tracked users yet.</td></tr>`;
           } else if (name === 'subscriptions') {
             const { subscriptions } = await adminFetch('/api/admin/subscriptions');
             document.getElementById('subsTableBody').innerHTML = subscriptions.length
               ? subscriptions.map(s => `<tr><td class="py-2 font-mono">${esc(s.id || s.razorpaySubscriptionId || '-')}</td><td>${esc(s.userId || s.user_id || '-')}</td><td>${esc(s.planCode || '-')}</td><td>${esc(s.status || '-')}</td></tr>`).join('')
-              : `<tr><td colspan="4" class="py-4 text-center text-slate-500">No subscriptions recorded yet.</td></tr>`;
+              : `<tr><td colspan="4" class="py-4 text-center text-slate-600">No subscriptions recorded yet.</td></tr>`;
           } else if (name === 'usage') {
             const { usage } = await adminFetch('/api/admin/usage');
             const t = usage.totals || {};
@@ -369,20 +369,20 @@
               ['Rough Cut Min', t.roughCutMinutesUsed ?? 0],
               ['Exports', t.exportsCount ?? 0],
               ['Ledger Entries', t.ledgerEntriesCount ?? 0]
-            ].map(([l, v]) => `<div class="card p-4"><div class="text-[11px] text-slate-400">${esc(l)}</div><div class="text-xl font-bold text-white mt-1">${esc(v)}</div></div>`).join('');
+            ].map(([l, v]) => `<div class="card p-4"><div class="text-[11px] text-slate-600">${esc(l)}</div><div class="text-xl font-bold text-slate-900 mt-1">${esc(v)}</div></div>`).join('');
             document.getElementById('usageLedgerBody').innerHTML = (usage.recentLedger || []).length
               ? usage.recentLedger.map(e => `<tr><td class="py-2 font-mono">${esc(e.idempotencyKey)}</td><td>${esc(e.userId)}</td><td>${esc(e.metricType)}</td><td>${esc(e.deltaUnits)}</td><td>${esc(e.billingPeriodStart)}</td></tr>`).join('')
-              : `<tr><td colspan="5" class="py-4 text-center text-slate-500">No usage ledger entries yet.</td></tr>`;
+              : `<tr><td colspan="5" class="py-4 text-center text-slate-600">No usage ledger entries yet.</td></tr>`;
           } else if (name === 'providers') {
             const { providers } = await adminFetch('/api/admin/providers');
             document.getElementById('providersGrid').innerHTML = (providers.providers || []).map(p => `
               <div class="card p-4 space-y-2">
                 <div class="flex items-center justify-between">
-                  <div class="text-sm font-bold text-white">${esc(p.name)}</div>
-                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#2563EB]/15 text-[#2563EB]' : 'bg-white/10 text-slate-300'}">${p.id === providers.activeProvider ? 'Active' : 'Disabled'}</span>
+                  <div class="text-sm font-bold text-slate-900">${esc(p.name)}</div>
+                  <span class="badge ${p.id === providers.activeProvider ? 'bg-[#2563EB]/15 text-[#2563EB]' : 'bg-blue-50 text-slate-700'}">${p.id === providers.activeProvider ? 'Active' : 'Disabled'}</span>
                 </div>
-                <div class="text-xs text-slate-400">Env key present: <span class="${p.configured ? 'text-emerald-300' : 'text-amber-300'} font-semibold">${p.configured ? 'Present (untested)' : 'Not set'}</span></div>
-                <div class="text-[11px] text-slate-500">Runtime routing: <code>ElevenLabs Scribe only</code> • Model: <code>${esc(p.defaultModel || 'scribe_v1')}</code> • No automatic fallback</div>
+                <div class="text-xs text-slate-600">Env key present: <span class="${p.configured ? 'text-emerald-700' : 'text-amber-700'} font-semibold">${p.configured ? 'Present (untested)' : 'Not set'}</span></div>
+                <div class="text-[11px] text-slate-600">Runtime routing: <code>ElevenLabs Scribe only</code> • Model: <code>${esc(p.defaultModel || 'scribe_v1')}</code> • No automatic fallback</div>
               </div>`).join('');
           } else if (name === 'knowledge') {
             const { docs } = await adminFetch('/api/admin/knowledge');
@@ -390,12 +390,12 @@
               <div class="card p-4 space-y-2">
                 <div class="flex items-center justify-between gap-2">
                   <div>
-                    <div class="text-sm font-bold text-white">${esc(d.title)}</div>
-                    <div class="text-[11px] text-slate-400">${esc(d.category)} • Updated ${esc((d.updatedAt || '').slice(0, 10))}</div>
+                    <div class="text-sm font-bold text-slate-900">${esc(d.title)}</div>
+                    <div class="text-[11px] text-slate-600">${esc(d.category)} • Updated ${esc((d.updatedAt || '').slice(0, 10))}</div>
                   </div>
                   <button data-del-kb="${esc(d.id)}" class="btn btn-danger text-[11px] px-2 py-1">Delete</button>
                 </div>
-                <pre class="text-xs text-slate-300 whitespace-pre-wrap font-sans">${esc(d.contentMd)}</pre>
+                <pre class="text-xs text-slate-700 whitespace-pre-wrap font-sans">${esc(d.contentMd)}</pre>
               </div>`).join('');
             document.querySelectorAll('[data-del-kb]').forEach(btn => {
               btn.addEventListener('click', async () => {
@@ -408,11 +408,11 @@
             document.getElementById('intList').innerHTML = integrations.map(i => `
               <div class="card p-4 space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
-                  <div class="text-sm font-bold text-white">${esc(i.displayName)}</div>
-                  <span class="badge bg-white/10 text-slate-200">${esc(i.status)}</span>
+                  <div class="text-sm font-bold text-slate-900">${esc(i.displayName)}</div>
+                  <span class="badge bg-blue-50 text-slate-200">${esc(i.status)}</span>
                 </div>
-                <div class="text-xs text-slate-400">${esc(i.purpose)}</div>
-                <div class="text-[11px] text-slate-500">Env vars: ${(i.envVarNames || []).length ? i.envVarNames.map(v => `<code>${esc(v)}</code>`).join(', ') : 'none'}</div>
+                <div class="text-xs text-slate-600">${esc(i.purpose)}</div>
+                <div class="text-[11px] text-slate-600">Env vars: ${(i.envVarNames || []).length ? i.envVarNames.map(v => `<code>${esc(v)}</code>`).join(', ') : 'none'}</div>
                 <div class="pt-1 flex justify-end">
                   <button data-del-int="${esc(i.id)}" class="btn btn-danger text-[11px] px-2 py-1">Remove</button>
                 </div>
@@ -439,7 +439,7 @@
               ['OAuth Connection', googleDrive.connected ? 'Connected' : (googleDrive.configured ? 'Not Connected' : 'Credentials Missing'), googleDrive.ownerEmail || ''],
               ['Token Vault', dur.durablePersistenceAvailable ? 'Durable Disk' : 'Ephemeral Warning', dur.mode || ''],
               ['Shared Drive Quota', quota.limitBytes ? `${quota.percentUsed}% used` : 'Unavailable', quota.lowSpaceWarning ? 'Low space warning!' : (quota.sharedAccountNote || '')]
-            ].map(([label, val, sub]) => `<div class="p-3 rounded-xl bg-[#07090F] border border-white/10"><div class="text-slate-400">${esc(label)}</div><div class="text-sm font-bold text-white mt-0.5">${esc(val)}</div><div class="text-[11px] text-slate-500 mt-0.5">${esc(sub)}</div></div>`).join('');
+            ].map(([label, val, sub]) => `<div class="p-3 rounded-xl bg-white border border-blue-100"><div class="text-slate-600">${esc(label)}</div><div class="text-sm font-bold text-slate-900 mt-0.5">${esc(val)}</div><div class="text-[11px] text-slate-600 mt-0.5">${esc(sub)}</div></div>`).join('');
             const ch = googleDrive.changesSync || {};
             document.getElementById('driveChangesSummary').textContent = `Page token: ${ch.pageToken || 'none'} • Last check: ${ch.lastCheckedAt || 'never'} • Webhook: ${ch.webhookConfigured ? 'configured' : 'polling fallback'}`;
             document.getElementById('retFreeDays').value = ret.freeRetentionDays ?? 7;
@@ -449,23 +449,23 @@
             document.getElementById('retentionSchedulerNote').textContent = ret.schedulerNote || '';
             document.getElementById('retentionHistoryBody').innerHTML = (history || []).length
               ? history.map(h => `<tr><td class="py-2">${esc(h.runAt)}</td><td>${esc(h.scannedCount)}</td><td>${esc(h.deletedCount)}</td><td>${esc((h.failures || []).length)}</td></tr>`).join('')
-              : `<tr><td colspan="4" class="py-4 text-center text-slate-500">No cleanup runs recorded yet.</td></tr>`;
+              : `<tr><td colspan="4" class="py-4 text-center text-slate-600">No cleanup runs recorded yet.</td></tr>`;
           } else if (name === 'payments') {
             const data = await adminFetch('/api/admin/payments');
             const rev = data.revenue || {};
             document.getElementById('revenueCards').innerHTML = [
               ['INR Captured', `₹${((rev.inrPaise || 0) / 100).toFixed(2)}`],
               ['USD Captured', `$${((rev.usdCents || 0) / 100).toFixed(2)}`]
-            ].map(([l, v]) => `<div class="card p-4"><div class="text-[11px] text-slate-400">${esc(l)}</div><div class="text-xl font-bold text-white mt-1">${esc(v)}</div></div>`).join('');
+            ].map(([l, v]) => `<div class="card p-4"><div class="text-[11px] text-slate-600">${esc(l)}</div><div class="text-xl font-bold text-slate-900 mt-1">${esc(v)}</div></div>`).join('');
             const rows = data.payments || [];
             document.getElementById('paymentsTableBody').innerHTML = rows.length
               ? rows.map(p => `<tr><td class="py-2 font-mono">${esc(p.id || p.razorpayPaymentId || '-')}</td><td>${esc(p.userId || p.user_id || '-')}</td><td>${esc(p.currency || 'INR')} ${esc((Number(p.amountPaise || p.amount_paise || 0) / 100).toFixed(2))}</td><td>${esc(p.status || '-')}</td></tr>`).join('')
-              : `<tr><td colspan="4" class="py-4 text-center text-slate-500">No payment records yet.</td></tr>`;
+              : `<tr><td colspan="4" class="py-4 text-center text-slate-600">No payment records yet.</td></tr>`;
           } else if (name === 'audit') {
             const { logs } = await adminFetch('/api/admin/audit-logs?limit=100');
             document.getElementById('auditTableBody').innerHTML = logs.length
-              ? logs.map(l => `<tr><td class="py-2 text-slate-400">${esc((l.createdAt || '').replace('T', ' ').slice(0, 19))}</td><td>${esc(l.actorEmail || l.actorUserId || '-')}</td><td class="font-mono text-[#2563EB]">${esc(l.action)}</td><td>${esc(l.targetType)}:${esc(l.targetId)}</td></tr>`).join('')
-              : `<tr><td colspan="4" class="py-4 text-center text-slate-500">No admin mutations recorded yet.</td></tr>`;
+              ? logs.map(l => `<tr><td class="py-2 text-slate-600">${esc((l.createdAt || '').replace('T', ' ').slice(0, 19))}</td><td>${esc(l.actorEmail || l.actorUserId || '-')}</td><td class="font-mono text-[#2563EB]">${esc(l.action)}</td><td>${esc(l.targetType)}:${esc(l.targetId)}</td></tr>`).join('')
+              : `<tr><td colspan="4" class="py-4 text-center text-slate-600">No admin mutations recorded yet.</td></tr>`;
           }
           setBanner('Synced');
         } catch (err) {
