@@ -34,14 +34,17 @@ test('Auto Captions renders the backend message instead of coercing the error ob
   assert.match(studio, /error\.requestId \? 'Request ID '/);
 });
 
-test('Auto Captions continues through the backend plan router with Groq configured as its primary free provider', () => {
-  assert.match(studio, /const transcriptionQuery = new URLSearchParams\(/);
-  assert.match(studio, /provider: selectedProvider/);
-  assert.match(studio, /if \(selectedModel\) transcriptionQuery\.set\('model', selectedModel\)/);
-  assert.match(studio, /\/api\/transcribe\?' \+ transcriptionQuery\.toString\(\)/);
-  assert.ok(studio.includes("body: file,"));
-  assert.match(studio, /rawBody: true,[\s\S]*?auth: true/);
-  assert.match(studio, /setAutoCaptionStage\(2, 'Transcription is running/);
-  assert.match(studio, /auto-caption-indeterminate/);
-  assert.doesNotMatch(studio, /estimated progress/);
+test('Auto Captions uses the fixed ElevenLabs Scribe engine for every plan and exposes no provider switch', () => {
+  const request = studio.match(/async function autoGenerateCaptionsFromVideo\(\)[\s\S]*?document\.getElementById\('btnAutoCaptionsTop'\)/)?.[0] || '';
+  assert.match(studio, /Speech recognition[\s\S]*ElevenLabs Scribe/);
+  assert.doesNotMatch(studio, /transcriptionProviderSelect|transcriptionModelSelect|loadTranscriptionProviderOptions/);
+  assert.match(request, /Calling ElevenLabs Scribe/);
+  assert.match(request, /const transcriptionQuery = new URLSearchParams\(\{\s*language: langParam,\s*scriptMode\s*\}\)/);
+  assert.doesNotMatch(request, /selectedProvider|selectedModel|provider:|transcriptionQuery\.set\('model'/);
+  assert.match(request, /\/api\/transcribe\?' \+ transcriptionQuery\.toString\(\)/);
+  assert.ok(request.includes("body: file,"));
+  assert.match(request, /rawBody: true,[\s\S]*?auth: true/);
+  assert.match(request, /setAutoCaptionStage\(2, 'Transcription is running/);
+  assert.match(request, /auto-caption-indeterminate/);
+  assert.doesNotMatch(request, /estimated progress/);
 });
