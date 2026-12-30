@@ -1,0 +1,41 @@
+/* Gana Captions Studio — Official Brand Design Tokens
+ * White: primary background & clean surfaces
+ * Blue (#2563EB): main brand color, primary CTAs, navigation, selected states
+ * Orange (#F97316): distinctive secondary accent for highlights & emphasis
+ * Ink (#0F172A): crisp dark typography & limited contrast details
+ */
+:root {
+  --gana-white: #FFFFFF;
+  --gana-surface: #F8FAFC;
+  --gana-surface-blue: #EFF6FF;
+  --gana-surface-orange: #FFF7ED;
+  --gana-blue: #2563EB;
+  --gana-blue-hover: #1D4ED8;
+  --gana-blue-soft: rgba(37, 99, 235, 0.12);
+  --gana-orange: #F97316;
+  --gana-orange-hover: #EA580C;
+  --gana-orange-soft: rgba(249, 115, 22, 0.14);
+  --gana-ink: #0F172A;
+  --gana-muted: #475569;
+  --gana-border: rgba(37, 99, 235, 0.18);
+  --gana-border-subtle: rgba(15, 23, 42, 0.10);
+  --gana-stage-canvas: #0F172A;
+}
+
+.gana-accent-pill {
+  background: var(--gana-surface-blue);
+  color: var(--gana-blue-hover);
+  border: 1px solid var(--gana-border);
+}
+
+.gana-accent-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--gana-orange);
+}
+
+.gana-orange-highlight {
+  color: var(--gana-orange);
+}

@@ -1,52 +1,65 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="robots" content="noindex,nofollow,noarchive" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="gana-api-base-url" content="https://ganacaptionsstudio.onrender.com" />
   <title>Gana Captions Studio — Admin Control Center</title>
+  <link rel="icon" type="image/png" href="assets/gana-logo.png" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="css/gana-brand.css" />
   <script src="js/config.js"></script>
   <script src="js/api-client.js"></script>
   <script src="js/auth.js"></script>
   <style>
-    body { background: #07090F; color: #E2E8F0; font-family: Inter, system-ui, -apple-system, sans-serif; }
-    .card { background: #0E121C; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; }
-    .nav-btn.active { background: rgba(0, 229, 184, 0.14); color: #00E5B8; border-color: rgba(0, 229, 184, 0.35); }
-    .input { background: #07090F; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 8px 12px; color: #F8FAFC; width: 100%; font-size: 13px; }
-    .input:focus { outline: none; border-color: #00E5B8; }
+    body { background: #F8FAFC; color: #0F172A; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    .card { background: #FFFFFF; border: 1px solid rgba(37, 99, 235, 0.16); border-radius: 14px; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.04); }
+    .nav-btn.active { background: #EFF6FF; color: #2563EB; border-color: rgba(37, 99, 235, 0.35); font-weight: 700; }
+    .input { background: #FFFFFF; border: 1px solid rgba(15, 23, 42, 0.16); border-radius: 10px; padding: 8px 12px; color: #0F172A; width: 100%; font-size: 13px; }
+    .input:focus { outline: none; border-color: #2563EB; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
     .btn { border-radius: 10px; padding: 8px 14px; font-size: 12px; font-weight: 600; transition: all .15s; cursor: pointer; }
-    .btn-primary { background: #00E5B8; color: #07090F; }
-    .btn-primary:hover { background: #2cf3cb; }
-    .btn-ghost { background: rgba(255,255,255,0.05); color: #CBD5E1; border: 1px solid rgba(255,255,255,0.12); }
-    .btn-ghost:hover { background: rgba(255,255,255,0.1); }
-    .btn-danger { background: rgba(244,63,94,0.15); color: #FDA4AF; border: 1px solid rgba(244,63,94,0.3); }
+    .btn-primary { background: #2563EB; color: #FFFFFF; }
+    .btn-primary:hover { background: #1D4ED8; }
+    .btn-ghost { background: #FFFFFF; color: #0F172A; border: 1px solid rgba(15, 23, 42, 0.14); }
+    .btn-ghost:hover { background: #EFF6FF; border-color: rgba(37, 99, 235, 0.3); color: #1D4ED8; }
+    .btn-danger { background: #FFF1F2; color: #BE123C; border: 1px solid rgba(225, 29, 72, 0.25); }
     .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+    #adminShell aside { background: #FFFFFF; border-color: rgba(37, 99, 235, 0.16); }
+    #adminShell h1, #adminShell h2, #adminShell h3, #authGate h1 { color: #0F172A; }
+    #adminEmailLabel { color: #2563EB; }
   </style>
 </head>
 <body class="min-h-screen">
   <!-- Auth Gate -->
-  <div id="authGate" class="min-h-screen flex items-center justify-center p-6">
+  <div id="authGate" class="min-h-screen flex items-center justify-center p-6 bg-gradient-to-b from-[#EFF6FF] via-white to-[#FFF7ED]/50">
     <div class="card max-w-md w-full p-7 text-center space-y-4">
-      <div class="w-12 h-12 rounded-2xl bg-[#00E5B8]/15 border border-[#00E5B8]/35 text-[#00E5B8] flex items-center justify-center mx-auto font-black text-lg">G</div>
-      <div>
-        <h1 class="text-xl font-bold text-white">Admin Control Center</h1>
-        <p class="text-xs text-slate-400 mt-1">Restricted control center. A verified administrator session is required, and each management request is checked by the server.</p>
+      <div class="w-12 h-12 rounded-2xl bg-[#EFF6FF] border border-[#2563EB]/25 flex items-center justify-center mx-auto shadow-sm">
+        <img src="assets/gana-logo.png" alt="Gana" class="w-8 h-8 rounded-lg object-cover" />
       </div>
-      <div id="gateMessage" class="text-xs text-amber-300 hidden"></div>
+      <div>
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFF7ED] border border-[#F97316]/25 text-[10px] font-bold text-[#EA580C] mb-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#F97316]"></span> Gana Admin
+        </div>
+        <h1 class="text-xl font-bold text-slate-900">Admin Control Center</h1>
+        <p class="text-xs text-slate-600 mt-1">Restricted control center. A verified administrator session is required, and each management request is checked by the server.</p>
+      </div>
+      <div id="gateMessage" class="text-xs text-[#EA580C] font-medium hidden"></div>
       <button id="btnAdminGoogleSignIn" type="button" class="btn btn-primary w-full py-2.5 text-sm">Sign in with Google</button>
-      <a href="/studio-v2" class="block text-xs text-slate-400 hover:text-slate-200">← Back to Studio</a>
+      <a href="/studio-v2" class="block text-xs text-slate-500 hover:text-[#2563EB]">← Back to Studio</a>
     </div>
   </div>
 
   <!-- Admin Shell -->
   <div id="adminShell" class="hidden min-h-screen flex flex-col md:flex-row">
-    <aside class="w-full md:w-64 bg-[#0B0E16] border-b md:border-b-0 md:border-r border-white/10 p-4 flex flex-col gap-2">
-      <div class="flex items-center justify-between px-2 pb-3 border-b border-white/10">
+    <aside class="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-blue-100 p-4 flex flex-col gap-2">
+      <div class="flex items-center justify-between px-2 pb-3 border-b border-blue-100">
         <div>
-          <div class="text-sm font-bold text-white">Gana Admin</div>
-          <div id="adminEmailLabel" class="text-[11px] text-[#00E5B8] truncate max-w-[170px]"></div>
+          <div class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <span>Gana Admin</span>
+            <span class="w-2 h-2 rounded-full bg-[#F97316]" aria-hidden="true"></span>
+          </div>
+          <div id="adminEmailLabel" class="text-[11px] text-[#2563EB] truncate max-w-[170px]"></div>
         </div>
         <button id="btnAdminSignOut" type="button" class="btn btn-ghost px-2 py-1 text-[11px]">Out</button>
       </div>

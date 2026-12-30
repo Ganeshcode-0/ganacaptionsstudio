@@ -8,6 +8,7 @@
   <meta name="gana-supabase-publishable-key" content="sb_publishable_GBn6-CQRi-cB0GVMXQQsrA_XViftrMb" />
   <title>Gana Captions Studio</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="css/gana-brand.css" />
   <script src="js/config.js"></script>
   <script src="js/api-client.js"></script>
   <script src="js/auth.js"></script>
@@ -33,15 +34,15 @@
     @keyframes ganaCaptionIndeterminate { 0% { transform:translateX(-120%); } 100% { transform:translateX(340%); } }
     .gana-caption-pulse { animation:ganaCaptionPulse 1.35s ease-in-out infinite; }
     .auto-caption-indeterminate { animation:ganaCaptionIndeterminate 1.5s ease-in-out infinite; }
-    :root { --brand-cream: #FFF7ED; --brand-orange: #F97316; }
+    :root { --brand-cream: #FFF7ED; --brand-orange: #F97316; --brand-blue: #2563EB; --brand-blue-hover: #1D4ED8; }
     :root {
-      --bg-obsidian: #07090F;
-      --bg-surface: #11141D;
-      --bg-elevated: #181C28;
-      --accent-amber: #FF9F1C;
-      --accent-coral: #FF3B5C;
-      --accent-mint: #00E5B8;
-      --border-subtle: rgba(255, 255, 255, 0.08);
+      --bg-obsidian: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-elevated: #EFF6FF;
+      --accent-amber: #F97316;
+      --accent-coral: #E11D48;
+      --accent-mint: #2563EB;
+      --border-subtle: rgba(37, 99, 235, 0.14);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     /* Keep hidden views/modals hidden even when a flex layout utility is also present. */
@@ -50,8 +51,8 @@
       margin: 0;
       padding: 0;
       height: 100%;
-      background: var(--bg-obsidian);
-      color: #F3F5F9;
+      background: #FFFFFF;
+      color: #0F172A;
       font-family: 'Inter', 'Noto Sans Telugu', sans-serif;
       overflow: hidden;
       user-select: none;
@@ -541,7 +542,7 @@
 <body>
 
   <!-- ==================== VIEW 1: HOME / PROJECTS ==================== -->
-  <div id="homeView" class="h-full w-full flex flex-col bg-gradient-to-b from-[#FFF7ED] via-white to-[#FFF7ED] text-zinc-900 overflow-y-auto scroll-smooth">
+  <div id="homeView" class="h-full w-full flex flex-col bg-gradient-to-b from-[#EFF6FF] via-white to-[#FFF7ED]/40 text-slate-900 overflow-y-auto scroll-smooth">
     <header class="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
       <a href="/" title="Back to Landing Page" class="flex items-center gap-2.5 group">
         <img src="assets/gana-logo.png" alt="Gana Studio" class="w-8 h-8 rounded-xl object-cover shadow-lg shadow-[#F97316]/25 group-hover:scale-105 transition-transform" />
