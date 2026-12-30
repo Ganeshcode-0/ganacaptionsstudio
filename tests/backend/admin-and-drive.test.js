@@ -177,7 +177,49 @@ test('/api/admin/* strictly returns 403 for non-admin and supports full CRUD + a
       headers: { Authorization: 'Bearer tok-owner' }
     });
     assert.equal(ov.status, 200);
-    assert.equal(ov.json.overview.activeTranscriptionProvider, 'groq');
+    assert.equal(ov.json.overview.activeTranscriptionProvider, 'elevenlabs');
+    assert.equal(ov.json.overview.runtimeRoutingProvider, 'elevenlabs');
+
+    const providerStatus = await reqJson(`${ctx.baseUrl}/api/admin/providers`, {
+      headers: { Authorization: 'Bearer tok-owner' }
+    });
+    assert.equal(providerStatus.status, 200);
+    assert.equal(providerStatus.json.providers.activeProvider, 'elevenlabs');
+    assert.equal(providerStatus.json.providers.activeModel, 'scribe_v1');
+    assert.equal(providerStatus.json.providers.fallbackEnabled, false);
+    assert.deepEqual(providerStatus.json.providers.providers.map(p => p.id), ['elevenlabs']);
+
+    const rejectedGroq = await reqJson(`${ctx.baseUrl}/api/admin/providers`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer tok-owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ activeProvider: 'groq' })
+    });
+    assert.equal(rejectedGroq.status, 400);
+
+    const rejectedFallback = await reqJson(`${ctx.baseUrl}/api/admin/providers`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer tok-owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fallbackEnabled: true })
+    });
+    assert.equal(rejectedFallback.status, 400);
+
+    const fixedPolicy = await reqJson(`${ctx.baseUrl}/api/admin/providers`, {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer tok-owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ activeProvider: 'elevenlabs', fallbackEnabled: false })
+    });
+    assert.equal(fixedPolicy.status, 200);
+    assert.equal(fixedPolicy.json.providers.activeProvider, 'elevenlabs');
+    assert.equal(fixedPolicy.json.providers.fallbackEnabled, false);
+
+    const integrations = await reqJson(`${ctx.baseUrl}/api/admin/integrations`, {
+      headers: { Authorization: 'Bearer tok-owner' }
+    });
+    assert.equal(integrations.status, 200);
+    assert.equal(integrations.json.integrations.find(i => i.serviceKey === 'elevenlabs')?.status, 'active');
+    for (const id of ['groq', 'deepgram', 'sarvam']) {
+      assert.equal(integrations.json.integrations.find(i => i.serviceKey === id)?.status, 'disabled');
+    }
     assert.equal(ov.json.overview.moduleStatus.coupons, 'excluded');
     assert.equal(ov.json.overview.moduleStatus.userProblemReports, 'on_hold');
 

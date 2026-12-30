@@ -120,8 +120,9 @@ class PostgresAdminStore {
     return {
       source: 'postgres',
       ownerAdminEmail: this.ownerAdminEmail,
-      activeTranscriptionProvider: typeof savedProvider === 'string' ? savedProvider : 'groq',
-      runtimeRoutingProvider: 'groq',
+      activeTranscriptionProvider: 'elevenlabs',
+      runtimeRoutingProvider: 'elevenlabs',
+      storedProviderSetting: typeof savedProvider === 'string' ? savedProvider : null,
       totals: {
         registeredUsers: usersRes.rows[0]?.total || 0,
         newRegistrations30d: newUsersRes.rows[0]?.total || 0,
@@ -313,18 +314,24 @@ class PostgresAdminStore {
       updatedAt = r.updated_at || updatedAt;
     }
     return {
-      activeProvider: typeof map.active_transcription_provider === 'string' ? map.active_transcription_provider : 'groq',
-      fallbackEnabled: Boolean(map.transcription_fallback_enabled),
+      activeProvider: 'elevenlabs',
+      activeModel: 'scribe_v1',
+      fallbackEnabled: false,
+      routingLocked: true,
+      routingPolicy: 'elevenlabs_only',
+      storedProviderSetting: typeof map.active_transcription_provider === 'string' ? map.active_transcription_provider : null,
       updatedAt
     };
   }
 
   async updateProviderSetting(actor, patch = {}) {
-    const allowed = ['groq', 'deepgram', 'sarvam'];
+    if (patch.activeProvider !== undefined && patch.activeProvider !== 'elevenlabs') {
+      throw new ValidationError('Only ElevenLabs Scribe (scribe_v1) is enabled for transcription on every plan.');
+    }
+    if (patch.fallbackEnabled === true) {
+      throw new ValidationError('Automatic transcription-provider fallback is disabled by the current runtime policy.');
+    }
     if (patch.activeProvider !== undefined) {
-      if (!allowed.includes(patch.activeProvider)) {
-        throw new ValidationError(`Invalid provider "${patch.activeProvider}".`);
-      }
       await this.db.query(
         `INSERT INTO platform_settings (key, value_json, updated_by, updated_at)
          VALUES ('active_transcription_provider', $1::jsonb, $2, NOW())
@@ -337,7 +344,7 @@ class PostgresAdminStore {
         `INSERT INTO platform_settings (key, value_json, updated_by, updated_at)
          VALUES ('transcription_fallback_enabled', $1::jsonb, $2, NOW())
          ON CONFLICT (key) DO UPDATE SET value_json = EXCLUDED.value_json, updated_by = EXCLUDED.updated_by, updated_at = NOW()`,
-        [JSON.stringify(Boolean(patch.fallbackEnabled)), actor?.id || null]
+        [JSON.stringify(false), actor?.id || null]
       );
     }
     await this.recordAudit({

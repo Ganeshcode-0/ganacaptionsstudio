@@ -1,7 +1,7 @@
 /**
  * Admin Control Center service layer (server-side only, zero secret values).
  * Backs /api/admin/* endpoints for platform overview, user/subscription/payment views,
- * usage ledger, transcription provider config (preserving 'groq' active),
+ * usage ledger, authoritative ElevenLabs-only transcription policy,
  * editable architecture knowledge base, editable integrations directory, and audit logs.
  */
 
@@ -10,6 +10,17 @@ const { NotFoundError, ValidationError } = require('../errors/app-errors');
 
 const DEFAULT_INTEGRATIONS = Object.freeze([
   {
+    id: 'int-elevenlabs',
+    serviceKey: 'elevenlabs',
+    displayName: 'ElevenLabs Scribe v1',
+    category: 'transcription',
+    purpose: 'Only transcription provider currently enabled across all plans; word-level timestamps.',
+    envVarNames: ['ELEVENLABS_API_KEY'],
+    docsUrl: 'https://elevenlabs.io/docs',
+    status: 'active',
+    notes: 'Authoritative runtime provider; automatic fallback is disabled'
+  },
+  {
     id: 'int-groq',
     serviceKey: 'groq',
     displayName: 'Groq Whisper Large-v3',
@@ -17,8 +28,8 @@ const DEFAULT_INTEGRATIONS = Object.freeze([
     purpose: 'Primary active speech-to-text provider with 24 MB WAV overlap chunking',
     envVarNames: ['GROQ_API_KEY'],
     docsUrl: 'https://console.groq.com/docs',
-    status: 'active',
-    notes: 'Preserved as active default provider'
+    status: 'disabled',
+    notes: 'Adapter/key may exist, but this provider is not enabled by the current ElevenLabs-only runtime policy'
   },
   {
     id: 'int-deepgram',
@@ -28,8 +39,8 @@ const DEFAULT_INTEGRATIONS = Object.freeze([
     purpose: 'Configured alternative multilingual speech-to-text provider',
     envVarNames: ['DEEPGRAM_API_KEY'],
     docsUrl: 'https://developers.deepgram.com/docs',
-    status: 'configured',
-    notes: 'Adapter present; routing preserved'
+    status: 'disabled',
+    notes: 'Adapter may exist, but this provider is not enabled by the current ElevenLabs-only runtime policy'
   },
   {
     id: 'int-sarvam',
@@ -39,8 +50,8 @@ const DEFAULT_INTEGRATIONS = Object.freeze([
     purpose: 'Configured Indic speech-to-text & transliteration provider',
     envVarNames: ['SARVAM_API_KEY'],
     docsUrl: 'https://docs.sarvam.ai/api/getting-started/welcome',
-    status: 'configured',
-    notes: 'Adapter present; routing preserved'
+    status: 'disabled',
+    notes: 'Adapter may exist, but this provider is not enabled by the current ElevenLabs-only runtime policy'
   },
   {
     id: 'int-supabase',
@@ -116,11 +127,11 @@ const DEFAULT_KNOWLEDGE_DOCS = Object.freeze([
     slug: 'transcription-provider-preservation',
     title: 'Transcription Provider Policy',
     category: 'ai',
-    tags: ['transcription', 'groq', 'providers'],
+    tags: ['transcription', 'elevenlabs', 'providers'],
     contentMd:
-      'Active default provider is preserved as Groq Whisper Large-v3 (groq). ' +
-      'Deepgram Nova-3 and Sarvam Saaras v4 adapters are configured in code without altering live routing. ' +
-      'Do not run paid benchmarks or swap routing without explicit owner approval.'
+      'The only transcription provider enabled by the production runtime is ElevenLabs Scribe v1 (scribe_v1) for every plan. ' +
+      'Automatic provider fallback is disabled. Groq, Deepgram, Sarvam, Cartesia, Gnani, Chariot, and Gemini adapters or keys must not be described as active or selectable unless the runtime routing policy is deliberately changed and verified. ' +
+      'Do not run paid benchmarks or change provider routing without explicit owner approval.'
   },
   {
     id: 'kb-holds',
@@ -147,7 +158,7 @@ class AdminService {
       .toLowerCase();
 
     this.settings = {
-      activeTranscriptionProvider: 'groq',
+      activeTranscriptionProvider: 'elevenlabs',
       transcriptionFallbackEnabled: false,
       gdrivePrimaryStorageEnabled: true,
       updatedAt: new Date().toISOString()
@@ -279,7 +290,15 @@ class AdminService {
 
   getOverview() {
     if (this.store?.getOverview) {
-      return this.store.getOverview();
+      const result = this.store.getOverview();
+      const enforceRuntimeProvider = overview => overview && ({
+        ...overview,
+        activeTranscriptionProvider: 'elevenlabs',
+        runtimeRoutingProvider: 'elevenlabs'
+      });
+      return result && typeof result.then === 'function'
+        ? result.then(enforceRuntimeProvider)
+        : enforceRuntimeProvider(result);
     }
     const usage = this._collectUsageStats();
     const billing = this._collectBillingStats();
@@ -289,7 +308,8 @@ class AdminService {
 
     return {
       ownerAdminEmail: this.ownerAdminEmail,
-      activeTranscriptionProvider: this.settings.activeTranscriptionProvider,
+      activeTranscriptionProvider: 'elevenlabs',
+      runtimeRoutingProvider: 'elevenlabs',
       gdrivePrimaryStorageEnabled: this.settings.gdrivePrimaryStorageEnabled,
       totals: {
         trackedUsers: usage.byUser.length,
@@ -388,47 +408,56 @@ class AdminService {
   }
 
   getProvidersStatus() {
-    const envFlags = {
-      groq: Boolean(process.env.GROQ_API_KEY),
-      deepgram: Boolean(process.env.DEEPGRAM_API_KEY),
-      sarvam: Boolean(process.env.SARVAM_API_KEY)
-    };
-    const registryIds = typeof this.providerRegistry?.list === 'function'
-      ? this.providerRegistry.list().map(p => p.id || p.name || String(p))
-      : ['groq', 'deepgram', 'sarvam'];
+    const runtimeOptions = typeof this.providerRegistry?.listTranscriptionOptions === 'function'
+      ? this.providerRegistry.listTranscriptionOptions()
+      : [];
+    const elevenLabsOption = runtimeOptions.find(option => option.id === 'elevenlabs');
+    const registryNames = typeof this.providerRegistry?.names === 'function'
+      ? this.providerRegistry.names()
+      : [];
 
     return {
-      activeProvider: this.settings.activeTranscriptionProvider,
-      fallbackEnabled: this.settings.transcriptionFallbackEnabled,
-      routingPreserved: this.settings.activeTranscriptionProvider === 'groq',
+      activeProvider: 'elevenlabs',
+      activeModel: 'scribe_v1',
+      fallbackEnabled: false,
+      routingPreserved: true,
+      routingLocked: true,
+      routingPolicy: 'elevenlabs_only',
       updatedAt: this.settings.updatedAt,
-      providers: [
-        { id: 'groq', name: 'Groq Whisper Large-v3', configured: envFlags.groq, registered: registryIds.includes('groq'), role: 'active_default' },
-        { id: 'deepgram', name: 'Deepgram Nova-3', configured: envFlags.deepgram, registered: registryIds.includes('deepgram'), role: 'standby' },
-        { id: 'sarvam', name: 'Sarvam Saaras v4', configured: envFlags.sarvam, registered: registryIds.includes('sarvam'), role: 'standby' }
-      ]
+      providers: [{
+        id: 'elevenlabs',
+        name: 'ElevenLabs Scribe',
+        configured: elevenLabsOption
+          ? Boolean(elevenLabsOption.configured)
+          : Boolean(process.env.ELEVENLABS_API_KEY),
+        registered: registryNames.includes('elevenlabs'),
+        planAllowed: true,
+        wordTimestamps: true,
+        defaultModel: 'scribe_v1',
+        models: elevenLabsOption?.models || [{ id: 'scribe_v1', label: 'Scribe v1', isDefault: true }],
+        role: 'active_default'
+      }]
     };
   }
 
   updateProviderSettings(actor, patch = {}) {
-    const allowed = ['groq', 'deepgram', 'sarvam'];
+    if (patch.activeProvider !== undefined && patch.activeProvider !== 'elevenlabs') {
+      throw new ValidationError('Only ElevenLabs Scribe (scribe_v1) is enabled for transcription on every plan.');
+    }
+    if (patch.fallbackEnabled === true) {
+      throw new ValidationError('Automatic transcription-provider fallback is disabled by the current runtime policy.');
+    }
+
     const before = { ...this.settings };
-    if (patch.activeProvider !== undefined) {
-      if (!allowed.includes(patch.activeProvider)) {
-        throw new ValidationError(`Invalid provider "${patch.activeProvider}". Allowed: ${allowed.join(', ')}.`);
-      }
-      this.settings.activeTranscriptionProvider = patch.activeProvider;
-    }
-    if (patch.fallbackEnabled !== undefined) {
-      this.settings.transcriptionFallbackEnabled = Boolean(patch.fallbackEnabled);
-    }
+    this.settings.activeTranscriptionProvider = 'elevenlabs';
+    this.settings.transcriptionFallbackEnabled = false;
     this.settings.updatedAt = new Date().toISOString();
     this.recordAudit({
       actor,
-      action: 'provider_settings.updated',
+      action: 'provider_settings.policy_verified',
       targetType: 'platform_settings',
       targetId: 'active_transcription_provider',
-      metadata: { before, after: { ...this.settings } }
+      metadata: { before, after: { activeProvider: 'elevenlabs', fallbackEnabled: false } }
     });
     return this.getProvidersStatus();
   }
@@ -489,8 +518,42 @@ class AdminService {
 
   // Integrations CRUD (env var NAMES only — never secret values)
   listIntegrations() {
-    if (this.store?.listIntegrations) return this.store.listIntegrations();
-    return Array.from(this.integrations.values());
+    const normalize = items => {
+      const integrations = Array.isArray(items) ? items.map(item => ({ ...item })) : [];
+      const runtimeProvider = integrations.find(item => item.serviceKey === 'elevenlabs');
+      if (!runtimeProvider) {
+        integrations.push({
+          id: 'runtime-elevenlabs',
+          serviceKey: 'elevenlabs',
+          displayName: 'ElevenLabs Scribe v1',
+          category: 'transcription',
+          purpose: 'Only transcription provider currently enabled across all plans; word-level timestamps.',
+          envVarNames: ['ELEVENLABS_API_KEY'],
+          docsUrl: 'https://elevenlabs.io/docs',
+          status: 'active',
+          notes: 'Authoritative runtime provider; automatic fallback is disabled'
+        });
+      }
+      for (const item of integrations) {
+        if (['groq', 'deepgram', 'sarvam', 'cartesia', 'gnani', 'chariot', 'gemini'].includes(item.serviceKey)
+          && item.category === 'transcription') {
+          item.status = 'disabled';
+          item.notes = 'Not enabled for transcription by the current ElevenLabs-only runtime policy';
+        }
+      }
+      return integrations.sort((a, b) => {
+        if (a.serviceKey === 'elevenlabs') return -1;
+        if (b.serviceKey === 'elevenlabs') return 1;
+        return String(a.displayName || '').localeCompare(String(b.displayName || ''));
+      });
+    };
+
+    const stored = this.store?.listIntegrations
+      ? this.store.listIntegrations()
+      : Array.from(this.integrations.values());
+    return stored && typeof stored.then === 'function'
+      ? stored.then(normalize)
+      : normalize(stored);
   }
 
   createIntegration(actor, input = {}) {
