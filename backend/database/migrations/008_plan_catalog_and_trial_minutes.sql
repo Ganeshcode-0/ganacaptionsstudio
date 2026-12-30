@@ -2,6 +2,13 @@
 -- Additive and reversible. Existing subscription foreign keys and Razorpay IDs are preserved.
 -- No Razorpay plan IDs are fabricated; checkout remains guarded until real IDs are configured.
 
+-- Preserve the exact pre-migration plan rows for a data-safe rollback.
+CREATE TABLE public.subscription_plans_migration_008_backup AS
+SELECT * FROM public.subscription_plans;
+ALTER TABLE public.subscription_plans_migration_008_backup ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.subscription_plans_migration_008_backup FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.subscription_plans_migration_008_backup TO service_role;
+
 ALTER TABLE public.subscription_plans
   ADD COLUMN IF NOT EXISTS annual_amount_paise INTEGER,
   ADD COLUMN IF NOT EXISTS amount_usd_cents INTEGER,
