@@ -3076,7 +3076,8 @@
                 if (colorPreview) colorPreview.style.backgroundColor = hex;
                 renderStageCaptions(false);
               },
-              onStart: () => pushUndo()
+              onStart: () => pushUndo(),
+              onCommit: () => saveStorage()
             });
           }
           window.__ganaTextColorPicker?.setValue(captionColor, captionColorAlpha);
