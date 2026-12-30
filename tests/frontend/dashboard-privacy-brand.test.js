@@ -6,6 +6,9 @@ const path = require('node:path');
 const rootDir = path.resolve(__dirname, '..', '..');
 const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
 const privacyHtml = fs.readFileSync(path.join(rootDir, 'privacy.html'), 'utf8');
+const adminHtml = fs.readFileSync(path.join(rootDir, 'admin.html'), 'utf8');
+const studioHtml = fs.readFileSync(path.join(rootDir, 'studio-v2.html'), 'utf8');
+const brandCss = fs.readFileSync(path.join(rootDir, 'css', 'gana-brand.css'), 'utf8');
 const { DashboardController } = require(path.join(rootDir, 'js', 'dashboard.js'));
 
 function createFakeElement(tag = 'div') {
@@ -163,6 +166,10 @@ test('privacy.html exists, fixes index.html footer link, and preserves Gana bran
   assert.ok(privacyHtml.includes('#FFFFFF') && privacyHtml.includes('#EFF6FF') && privacyHtml.includes('#2563EB') && privacyHtml.includes('#0F172A'));
   assert.ok(privacyHtml.includes('paid-plan media is retained for up to 98 days'), 'privacy policy must disclose paid-plan retention');
   assert.ok(privacyHtml.includes('White, Blue &amp; Orange Privacy Center'), 'privacy footer must use the official Gana palette wording');
+  assert.ok(privacyHtml.includes('ElevenLabs Scribe'), 'privacy page must identify the active customer speech provider');
+  assert.doesNotMatch(adminHtml, /text-white|#00E5B8/, 'light Admin UI must use readable ink and Gana blue, not white-on-white or mint accents');
+  assert.doesNotMatch(studioHtml, /#00E5B8|#00C2A8|#FF9F1C|#FFB454/, 'Studio must not contain legacy mint/amber brand accents');
+  assert.ok(brandCss.includes('#editorView > header') && brandCss.includes('#videoFrame'), 'shared brand CSS must provide light editor chrome with video monitor separated');
   assert.doesNotMatch(indexHtml, /#00E5B8/, 'landing page must not use legacy mint accent');
   assert.ok(privacyHtml.includes('href="index.html"'), 'privacy.html must link back to index.html');
   assert.ok(privacyHtml.includes('href="/studio-v2"'), 'privacy.html must link to /studio-v2');
