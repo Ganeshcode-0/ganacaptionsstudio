@@ -19,7 +19,7 @@ const roughCutEngine = read('js/roughcut-studio-engine.js');
 
 test('Studio V2 exposes an AI Rough Cut entry from both home and editor headers', () => {
   const route = 'href="/legacy-studio?workspace=rough-cut#editor"';
-  assert.equal(studio.split(route).length - 1, 2);
+  assert.equal(studio.split(route).length - 1, 3);
   assert.ok(landing.includes(route));
 });
 
