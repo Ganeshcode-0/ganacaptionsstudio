@@ -366,7 +366,7 @@
 </head>
 <body>
 
-  <!-- ==================== VIEW 1: HOME / LOCAL DRAFTS (White + Orange Brand) ==================== -->
+  <!-- ==================== VIEW 1: HOME / PROJECTS ==================== -->
   <div id="homeView" class="h-full w-full flex flex-col bg-gradient-to-b from-[#FFF7ED] via-white to-[#FFF7ED] text-zinc-900 overflow-y-auto scroll-smooth">
     <header class="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
       <a href="/" title="Back to Landing Page" class="flex items-center gap-2.5 group">
@@ -376,11 +376,24 @@
         </div>
       </a>
       <div class="flex items-center gap-2">
-        <a href="/legacy-studio?workspace=rough-cut#editor" class="text-[10px] sm:text-[11px] px-2.5 py-1 rounded-full bg-[#FFF7ED] border border-[#F97316]/30 text-[#EA580C] font-bold hover:bg-[#FFEDD5] transition">AI Rough Cut ↗</a>
-        <button id="btnHomeBilling" type="button" class="text-[11px] px-2.5 py-1 rounded-full bg-white border border-orange-200 text-zinc-800 font-semibold hover:border-[#F97316] hover:text-[#F97316] transition cursor-pointer shadow-sm">Usage &amp; Billing</button>
-        <span id="homeAccountPill" class="text-[11px] px-2.5 py-1 rounded-full bg-[#FFF7ED] border border-orange-200 text-[#EA580C] font-semibold">Local Drafts</span>
-        <div id="homeAvatarCircle" class="w-7 h-7 rounded-full bg-[#F97316] text-[#FFF7ED] font-bold text-xs flex items-center justify-center border border-orange-300 shadow-sm shrink-0" title="Google Account">G</div>
-        <button id="btnHomeAuthAction" type="button" class="text-[11px] px-3 py-1 rounded-full bg-[#F97316] text-[#FFF7ED] font-bold hover:bg-[#EA580C] transition shadow-sm shadow-[#F97316]/25 cursor-pointer">Sign in</button>
+        <button id="btnHomeAuthAction" type="button" class="text-[11px] px-3 py-1.5 rounded-full bg-[#2563EB] text-white font-bold hover:bg-[#1D4ED8] transition shadow-sm shadow-blue-500/20 cursor-pointer">Sign in with Google</button>
+        <div id="homeAccountWrap" class="relative">
+          <button id="btnHomeAccountMenu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="homeAccountMenu" class="flex items-center gap-2 rounded-full border border-blue-200 bg-white/95 px-2 py-1 shadow-sm hover:border-blue-400 transition">
+            <span id="homeAvatarCircle" class="w-7 h-7 rounded-full bg-[#2563EB] text-white font-bold text-xs flex items-center justify-center border border-blue-300 shadow-sm shrink-0" title="Google Account">G</span>
+            <span id="homeAccountPill" class="hidden sm:block max-w-[180px] truncate text-[11px] text-zinc-700 font-semibold">Gana Workspace</span>
+            <span aria-hidden="true" class="text-[10px] text-zinc-500">▾</span>
+          </button>
+          <div id="homeAccountMenu" role="menu" aria-label="Account menu" class="hidden absolute right-0 top-full mt-2 z-[80] w-56 rounded-xl border border-blue-100 bg-white p-1.5 shadow-2xl shadow-blue-950/15">
+            <button type="button" data-home-menu-action="projects" role="menuitem" class="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-zinc-700 hover:bg-blue-50">Your Projects</button>
+            <button type="button" data-home-menu-action="new-project" role="menuitem" class="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-zinc-700 hover:bg-blue-50">New Editing</button>
+            <button type="button" data-home-menu-action="usage" role="menuitem" class="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-zinc-700 hover:bg-blue-50">Usage &amp; Billing</button>
+            <a href="template-library.html" role="menuitem" class="block rounded-lg px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-blue-50">Template Library</a>
+            <a href="/legacy-studio?workspace=rough-cut#editor" role="menuitem" class="block rounded-lg px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-blue-50">AI Rough Cut</a>
+            <div class="my-1 border-t border-zinc-100"></div>
+            <button id="btnHomeMenuSignOut" type="button" data-home-menu-action="sign-out" role="menuitem" class="hidden w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50">Sign out</button>
+            <span id="homeMenuSignInHint" class="block px-3 py-2 text-[10px] text-zinc-500">Sign in with Google to sync your projects.</span>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -395,6 +408,36 @@
       </button>
       <input id="homeVideoInput" type="file" accept="video/*" class="hidden" />
 
+      <!-- More Tools: cards below open an existing Gana workspace or library. -->
+      <section aria-labelledby="homeMoreToolsTitle" class="mt-7">
+        <div class="mb-3">
+          <h2 id="homeMoreToolsTitle" class="text-base font-bold tracking-tight text-zinc-900">More Tools</h2>
+          <p class="mt-0.5 text-[11px] text-zinc-500">Open the Gana workspaces and libraries.</p>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+          <button type="button" id="homeToolCaptions" class="group min-h-[104px] rounded-xl border border-blue-100 bg-white p-3 text-left shadow-sm hover:border-blue-400 hover:shadow-md transition">
+            <span class="mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-700 text-lg">✦</span>
+            <span class="block text-xs font-bold text-zinc-900">Premium Captions</span>
+            <span class="mt-1 block text-[10px] leading-relaxed text-zinc-500">Create word-timed captions</span>
+          </button>
+          <a href="/legacy-studio?workspace=rough-cut#editor" class="min-h-[104px] rounded-xl border border-blue-100 bg-white p-3 text-left shadow-sm hover:border-blue-400 hover:shadow-md transition">
+            <span class="mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-700 text-lg">✂</span>
+            <span class="block text-xs font-bold text-zinc-900">AI Rough Cut</span>
+            <span class="mt-1 block text-[10px] leading-relaxed text-zinc-500">Review takes and edit a timeline</span>
+          </a>
+          <a href="template-library.html" class="min-h-[104px] rounded-xl border border-blue-100 bg-white p-3 text-left shadow-sm hover:border-blue-400 hover:shadow-md transition">
+            <span class="mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-700 text-lg">▦</span>
+            <span class="block text-xs font-bold text-zinc-900">Template Library</span>
+            <span class="mt-1 block text-[10px] leading-relaxed text-zinc-500">Browse caption styles</span>
+          </a>
+          <a href="/legacy-studio?workspace=nle-bridge#editor" class="min-h-[104px] rounded-xl border border-blue-100 bg-white p-3 text-left shadow-sm hover:border-blue-400 hover:shadow-md transition">
+            <span class="mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-700 text-lg">⇧</span>
+            <span class="block text-xs font-bold text-zinc-900">NLE Bridge</span>
+            <span class="mt-1 block text-[10px] leading-relaxed text-zinc-500">Export supported edit interchange</span>
+          </a>
+        </div>
+      </section>
+
       <!-- Projects Header -->
       <div class="mt-7 mb-3 flex items-end justify-between gap-2">
         <div>
@@ -404,9 +447,24 @@
         <span class="text-[10px] text-zinc-500">Projects saved automatically</span>
       </div>
 
-      <!-- Real Local Drafts Grid (or clean empty state when no videos uploaded yet) -->
+      <!-- Saved Projects Grid -->
       <div id="draftsGrid" class="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-3 pb-10"></div>
     </main>
+    <div id="homeUsageModal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="homeUsageTitle">
+      <div class="w-full max-w-md rounded-2xl border border-blue-100 bg-white p-5 shadow-2xl">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="homeUsageTitle" class="text-base font-bold text-zinc-900">Usage &amp; Plan</h2>
+            <p id="homeUsageSubtitle" class="mt-1 text-xs text-zinc-500">Loading your current plan and usage…</p>
+          </div>
+          <button type="button" id="btnCloseHomeUsage" aria-label="Close usage dialog" class="rounded-lg px-2 py-1 text-lg text-zinc-500 hover:bg-blue-50">×</button>
+        </div>
+        <div id="homeUsageContent" class="mt-4 space-y-2 text-sm text-zinc-700" aria-live="polite">
+          <div class="rounded-xl bg-blue-50 p-3 text-xs text-blue-800">Loading account usage…</div>
+        </div>
+        <p class="mt-4 text-[10px] leading-relaxed text-zinc-500">Plan limits are enforced by Gana's backend. Checkout is not available until payment configuration is approved.</p>
+      </div>
+    </div>
   </div>
 
   <!-- ==================== VIEW 2: CAPCUT-STYLE EDITOR ==================== -->
@@ -414,7 +472,7 @@
     <!-- Top Editor Bar -->
     <header class="h-[52px] shrink-0 px-3 border-b border-white/10 bg-[#0B0E16] flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
-        <button id="btnBackHome" type="button" title="Back to Local Drafts" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-200 transition-colors">
+        <button id="btnBackHome" type="button" title="Back to Projects" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-200 transition-colors">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
         <input id="editorProjectTitle" type="text" class="bg-transparent text-xs sm:text-sm font-semibold text-white outline-none focus:bg-white/5 px-1.5 py-0.5 rounded w-28 sm:w-44 truncate" />
@@ -1345,7 +1403,7 @@
         saveStorage();
       }
 
-      // ==================== RENDER HOME LOCAL DRAFTS ====================
+      // ==================== RENDER HOME PROJECTS ====================
       function renderDraftsGrid() {
         const grid = document.getElementById('draftsGrid');
         const visibleProjects = state.projects.filter(p => !p.archived);
@@ -1365,8 +1423,8 @@
           const syncBadge = p.syncStatus === 'synced'
             ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-[9px] font-semibold text-emerald-300">Synced</span>'
             : p.syncStatus === 'failed'
-              ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-[9px] font-semibold text-rose-300">Sync Failed</span>'
-              : '<span class="px-1.5 py-0.5 rounded bg-[#FF9F1C]/20 border border-[#FF9F1C]/40 text-[9px] font-semibold text-[#FF9F1C]">Local</span>';
+              ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 border border-rose-400/40 text-[9px] font-semibold text-rose-300">Sync Failed</span>'
+              : '';
           return `
           <div class="group cursor-pointer flex flex-col" data-open-proj="${p.id}">
             <div class="relative aspect-[3/4] rounded-xl overflow-hidden border border-orange-200/80 group-hover:border-[#F97316] group-hover:shadow-lg group-hover:shadow-[#F97316]/15 transition-all duration-200 bg-[#FFF7ED]">
