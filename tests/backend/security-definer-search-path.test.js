@@ -10,6 +10,10 @@ test('Migration 010 hardens SECURITY DEFINER search paths and keeps service-role
     path.join(__dirname, '../../backend/database/migrations/010_harden_security_definer_search_paths.sql'),
     'utf8'
   );
+  const rollback = fs.readFileSync(
+    path.join(__dirname, '../../backend/database/migrations/010_harden_security_definer_search_paths.down.sql'),
+    'utf8'
+  );
 
   for (const signature of [
     'public.handle_new_auth_user()',
@@ -30,4 +34,5 @@ test('Migration 010 hardens SECURITY DEFINER search paths and keeps service-role
   assert.doesNotMatch(migration, /GRANT EXECUTE ON FUNCTION[^;]+TO authenticated/i);
   assert.match(migration, /FROM public\.usage_ledger/);
   assert.match(migration, /UPDATE public\.monthly_usage_counters/);
+  assert.match(rollback, /storage_bytes_used = GREATEST\(0, storage_bytes_used - v_entry\.delta_units\)/);
 });
