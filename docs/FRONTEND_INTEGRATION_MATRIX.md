@@ -1,3 +1,5 @@
+> **Historical integration matrix:** This describes the old `origin/master` plus early backend-preparation baseline, not the current integration contract. Current contract: ElevenLabs Scribe only; central owner Drive for primary media; Supabase auth/PostgreSQL metadata only; IndexedDB offline/outbox; no customer BYOS Drive or R2 media fallback. Verify current routes and tests before using any mapping below.
+
 # GANA CAPTIONS STUDIO — FRONTEND INTEGRATION MATRIX
 
 Preserves existing browser `IndexedDB` + `localStorage` editor workflow (`js/db.js`, `js/store.js`, `js/editor.js`, `js/export.js`) while incrementally migrating capabilities to backend SaaS APIs across Batches A–M.
