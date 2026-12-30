@@ -277,7 +277,8 @@ test('Task 1-2: Add caption buttons do not pass MouseEvent as trackId and delete
 test('Task 3-5: Fullscreen hides header & exits on Escape, project menu dismisses cleanly, and title rename syncs', () => {
   assert.ok(studio.includes('body.stage-fullscreen #editorView > header,'));
   assert.ok(studio.includes("document.body.classList.contains('stage-fullscreen')"));
-  assert.ok(studio.includes("document.body.classList.remove('stage-fullscreen')"));
+  assert.ok(studio.includes('function setStudioFullscreen(enabled)'));
+  assert.ok(studio.includes('setStudioFullscreen(false);'));
   assert.equal(studio.includes('data-archive-proj'), false);
   assert.ok(studio.includes("!e.target.closest('[data-menu-btn]') && !e.target.closest('[data-menu-dropdown]')"));
   const titleIdx = studio.indexOf("document.getElementById('editorProjectTitle').addEventListener('change'");
