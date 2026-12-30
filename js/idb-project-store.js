@@ -133,12 +133,59 @@
       });
     }
 
-    async deleteProject(projectId) {
-      await this._tx('projects', 'readwrite', (store, mem) => {
-        if (mem) { mem.delete(projectId); return true; }
-        return store.delete(projectId);
+    async deleteProjectData(projectId) {
+      await this.readyPromise;
+      if (!this.db) {
+        this.memFallback.projects.delete(projectId);
+        this.memFallback.outbox.delete(projectId);
+        for (const [assetId, record] of this.memFallback.media.entries()) {
+          if (record?.projectId === projectId) {
+            this.memFallback.media.delete(assetId);
+            this.memFallback.mediaOutbox.delete(assetId);
+          }
+        }
+        for (const [assetId, entry] of this.memFallback.mediaOutbox.entries()) {
+          if (entry?.projectId === projectId) this.memFallback.mediaOutbox.delete(assetId);
+        }
+        return true;
+      }
+
+      return new Promise((resolve, reject) => {
+        let tx;
+        try {
+          tx = this.db.transaction(['projects', 'outbox', 'media', 'mediaOutbox'], 'readwrite');
+          tx.objectStore('projects').delete(projectId);
+          tx.objectStore('outbox').delete(projectId);
+
+          const mediaStore = tx.objectStore('media');
+          const mediaRequest = mediaStore.index('by_project').getAll(projectId);
+          mediaRequest.onsuccess = () => {
+            for (const record of mediaRequest.result || []) {
+              if (record?.assetId) mediaStore.delete(record.assetId);
+            }
+          };
+
+          const mediaOutboxStore = tx.objectStore('mediaOutbox');
+          const mediaOutboxRequest = mediaOutboxStore.getAll();
+          mediaOutboxRequest.onsuccess = () => {
+            for (const entry of mediaOutboxRequest.result || []) {
+              if (entry?.projectId === projectId && entry.assetId) {
+                mediaOutboxStore.delete(entry.assetId);
+              }
+            }
+          };
+
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error || new Error('Could not delete local project data.'));
+          tx.onabort = () => reject(tx.error || new Error('Local project deletion was cancelled.'));
+        } catch (error) {
+          reject(error);
+        }
       });
-      await this.removeOutbox(projectId);
+    }
+
+    async deleteProject(projectId) {
+      return this.deleteProjectData(projectId);
     }
 
     async putMediaBlobByAssetId(assetId, projectId, role, blob, meta = {}) {
@@ -293,6 +340,8 @@
       this.debounceTimers = new Map();
       this.firstDirtyAt = new Map();
       this.latestSeq = new Map();
+      this.inFlightProjectFlushes = new Map();
+      this.deletingProjects = new Set();
       this.status = { state: 'idle', label: 'Saved on this device', detail: '', projectId: null };
     }
 
@@ -394,6 +443,9 @@
      */
     async saveEditLocallyAndQueue(project) {
       if (!project?.id) return null;
+      if (this.deletingProjects.has(project.id)) {
+        throw new Error('This project is being deleted and can no longer be edited.');
+      }
       const nextSeq = Math.max(Number(project.saveSequence || 0), (this.latestSeq.get(project.id) || 0)) + 1;
       this.latestSeq.set(project.id, nextSeq);
 
@@ -430,6 +482,7 @@
     }
 
     _scheduleBatchSync(projectId) {
+      if (this.deletingProjects.has(projectId)) return;
       const existing = this.debounceTimers.get(projectId);
       if (existing) clearTimeout(existing);
 
@@ -449,73 +502,76 @@
     }
 
     async flushProject(projectId) {
-      if (!this.isOnlineFn()) {
-        this._emit('offline', 'Waiting for internet', 'Changes remain safely stored on this device.', projectId);
-        return { flushed: false, reason: 'offline' };
-      }
-      const token = this.getToken();
-      if (!token) {
-        this._emit('local_saved', 'Saved on this device', 'Sign in to sync to cloud.', projectId);
-        return { flushed: false, reason: 'unauthenticated' };
-      }
-
-      const localProj = await this.idb.getProject(projectId);
-      const outboxList = await this.idb.listOutbox();
-      const outboxEntry = outboxList.find(x => x.projectId === projectId);
-      const payload = localProj || outboxEntry?.manifest;
-      if (!payload) return { flushed: false, reason: 'nothing_to_flush' };
-
-      this._emit('syncing', 'Syncing to Drive', 'Uploading latest project manifest…', projectId);
+      if (this.deletingProjects.has(projectId)) return { flushed: false, reason: 'deleting' };
+      const active = this.inFlightProjectFlushes.get(projectId);
+      if (active) return active;
+      const task = this._flushProjectInternal(projectId);
+      this.inFlightProjectFlushes.set(projectId, task);
       try {
-        const res = await this._apiJson(`/api/drive/projects/${encodeURIComponent(projectId)}/manifest`, {
-          method: 'PUT',
-          body: JSON.stringify({
-            manifest: payload,
-            expectedSequence: payload.cloudSequence || payload.saveSequence || 0
-          })
+        return await task;
+      } finally {
+        if (this.inFlightProjectFlushes.get(projectId) === task) {
+          this.inFlightProjectFlushes.delete(projectId);
+        }
+      }
+    }
+
+    async _flushProjectInternal(projectId) {
+      if (!this.isOnlineFn()) {    /**
+     * Deletes a customer project from the owner-operated central Drive first.
+     * Local IndexedDB data and outboxes are removed only after the backend
+     * confirms deletion. Pending media uploads must finish before deletion so
+     * an in-flight resumable upload cannot recreate orphaned Drive files.
+     */
+    async deleteProjectFromDrive(projectId) {
+      const id = String(projectId || '');
+      if (!id) throw new Error('A project ID is required for deletion.');
+      if (this.deletingProjects.has(id)) throw new Error('This project is already being deleted.');
+
+      this.deletingProjects.add(id);
+      let deleted = false;
+      const timer = this.debounceTimers.get(id);
+      if (timer) clearTimeout(timer);
+      this.debounceTimers.delete(id);
+
+      try {
+        const activeFlush = this.inFlightProjectFlushes.get(id);
+        if (activeFlush) await activeFlush.catch(() => {});
+
+        if (!this.isOnlineFn()) {
+          const offlineError = new Error('Connect to the internet before deleting a cloud project. No project data was removed.');
+          offlineError.code = 'PROJECT_DELETE_OFFLINE';
+          throw offlineError;
+        }
+        if (!this.getToken()) {
+          const authError = new Error('Sign in again before deleting a cloud project. No project data was removed.');
+          authError.code = 'PROJECT_DELETE_UNAUTHENTICATED';
+          throw authError;
+        }
+
+        const pendingMedia = (await this.idb.listMediaOutbox()).filter(entry => entry?.projectId === id);
+        if (pendingMedia.length > 0) {
+          const pendingError = new Error('This project still has media uploads waiting to sync. Let the upload finish, then delete the project.');
+          pendingError.code = 'PROJECT_DELETE_UPLOAD_PENDING';
+          throw pendingError;
+        }
+
+        const result = await this._apiJson(`/api/drive/projects/${encodeURIComponent(id)}`, {
+          method: 'DELETE'
         });
-        const cloudMeta = {
-          cloudSequence: res?.manifest?.saveSequence || payload.saveSequence,
-          driveFolderId: res?.driveFolderId || payload.driveFolderId,
-          manifestFileId: res?.manifestFileId || payload.manifestFileId,
-          lastSyncedAt: res?.driveModifiedTime || new Date().toISOString()
-        };
 
-        // Race-safe check BEFORE writing to IndexedDB:
-        // Never overwrite a newer local revision created while the upload was in flight!
-        const currentLocal = await this.idb.getProject(projectId);
-        if (currentLocal && Number(currentLocal.saveSequence || 0) > Number(payload.saveSequence || 0)) {
-          const preserved = { ...currentLocal, ...cloudMeta, pendingCloudSync: true };
-          await this.idb.putProject(preserved);
-          this._scheduleBatchSync(projectId);
-          this._emit('local_saved', 'Saved on this device', 'Newer edit queued for Drive sync…', projectId);
-          return { flushed: true, supersededByNewerLocalEdit: true, synced: preserved };
+        await this.idb.deleteProjectData(id);
+        this.latestSeq.delete(id);
+        this.firstDirtyAt.delete(id);
+        this._emit('synced', 'Project deleted from Drive', 'The central project and its local cache were removed.', id);
+        deleted = true;
+        return result;
+      } finally {
+        this.deletingProjects.delete(id);
+        if (!deleted && this.isOnlineFn() && this.getToken()) {
+          const pending = await this.idb.listOutbox().catch(() => []);
+          if (pending.some(entry => entry?.projectId === id)) this._scheduleBatchSync(id);
         }
-
-        const synced = {
-          ...(currentLocal || payload),
-          ...cloudMeta,
-          pendingCloudSync: false
-        };
-        await this.idb.putProject(synced);
-        await this.idb.removeOutbox(projectId);
-        this._emit('synced', 'Saved to Drive', `Synced at ${new Date().toLocaleTimeString()}`, projectId);
-        return { flushed: true, synced };
-      } catch (err) {
-        if (err?.status === 409 && err?.payload?.serverManifest) {
-          // Conflict: preserve both local unsynced copy & cloud revision
-          const conflictProj = {
-            ...payload,
-            hasConflict: true,
-            conflictServerManifest: err.payload.serverManifest,
-            conflictDetectedAt: new Date().toISOString()
-          };
-          await this.idb.putProject(conflictProj);
-          this._emit('conflict', 'Sync conflict detected', 'Both local edits and Drive changes preserved.', projectId);
-          return { flushed: false, conflict: true, serverManifest: err.payload.serverManifest };
-        }
-        this._emit('failed', 'Sync failed', err?.message || 'Retrying later; local copy is safe.', projectId);
-        throw err;
       }
     }
 
