@@ -179,8 +179,20 @@
     return { changed: versionChanged || migratedCaptions > 0, migratedCaptions };
   }
 
+  const CUSTOMER_APPROVED_IDS = Object.freeze([
+    'clean_word_drop',
+    'ac_yellow_glow_bg',
+    'clip9_emerald_serif_editorial',
+    'ac_auto_cap_2_red',
+    'ac_blockbuster'
+  ]);
+
   function getAll() {
     return TEMPLATES.slice();
+  }
+
+  function getCustomerFacing() {
+    return CUSTOMER_APPROVED_IDS.map(id => BY_ID.get(id)).filter(Boolean);
   }
 
   function escapeHtml(s) {
@@ -267,7 +279,9 @@
     templates: TEMPLATES,
     styleFields: STYLE_FIELDS,
     legacyAliases: LEGACY_ALIASES,
+    CUSTOMER_APPROVED_IDS,
     getAll,
+    getCustomerFacing,
     getById,
     resolveId,
     cloneStyle,

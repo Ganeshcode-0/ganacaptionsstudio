@@ -734,7 +734,7 @@
           <!-- Sixteen canonical caption templates (v3.0.0); no legacy template registries. -->
           <div id="tabTemplates" class="hidden space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <div class="text-[11px] text-slate-400">16 caption templates. Applying a style never changes word or caption timing.</div>
+              <div class="text-[11px] text-slate-400">5 approved caption templates. Applying a style never changes word or caption timing.</div>
               <button id="btnApplyTemplateAll" type="button" title="Apply the selected caption style to every caption" class="px-2.5 py-1.5 rounded-lg bg-[#FF9F1C]/15 text-[#FF9F1C] border border-[#FF9F1C]/35 text-[11px] font-bold shrink-0 hover:bg-[#FF9F1C]/25">Apply to all</button>
             </div>
             <div id="templateCardGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
@@ -2791,14 +2791,14 @@
       function renderTemplateCards() {
         const grid = document.getElementById('templateCardGrid');
         if (!grid) return;
-        const cards = getAllBuiltInTemplates();
+        const cards = window.GanaFiveTemplates?.getCustomerFacing?.() || getAllBuiltInTemplates().slice(0, 5);
         const selected = getSelectedCaption();
         const selectedId = window.GanaFiveTemplates?.resolveId?.(
           selected?.tplId || selected?.templateId || selected?.exactTemplateId
-        ) || 'sapphire_script_glow';
+        ) || 'clean_word_drop';
 
-        if (cards.length !== 16) {
-          grid.innerHTML = '<div class="col-span-full p-4 text-center rounded-xl border border-rose-400/30 bg-rose-500/5 text-xs text-rose-200">The 16-template catalogue failed validation. Template selection is disabled.</div>';
+        if (cards.length !== 5) {
+          grid.innerHTML = '<div class="col-span-full p-4 text-center rounded-xl border border-rose-400/30 bg-rose-500/5 text-xs text-rose-200">The 5-template catalogue failed validation. Template selection is disabled.</div>';
           return;
         }
 
@@ -4025,7 +4025,17 @@
         let exportAudioTrack = null;
         let exportAudioBuffer = null;
         let exportAudioWarning = null;
-        if (vid.src && useOffscreenCanvas) {
+        const MAX_WEBCODECS_AUDIO_DECODE_BYTES = 120 * 1024 * 1024;
+        const MAX_WEBCODECS_AUDIO_DECODE_SEC = 600;
+        const sourceDurEst = (vid.src && isFinite(vid.duration) && vid.duration > 0) ? vid.duration : state.duration;
+        const sourceBlobSize = proj.videoBlob instanceof Blob ? proj.videoBlob.size : 0;
+        const canSafelyDecodeAudioBuffer = Boolean(
+          vid.src &&
+          useOffscreenCanvas &&
+          sourceDurEst <= MAX_WEBCODECS_AUDIO_DECODE_SEC &&
+          (sourceBlobSize === 0 || sourceBlobSize <= MAX_WEBCODECS_AUDIO_DECODE_BYTES)
+        );
+        if (canSafelyDecodeAudioBuffer) {
           try {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
             if (AudioContextClass) {
@@ -4037,13 +4047,18 @@
                 const resp = await fetch(vid.src);
                 if (resp.ok) rawBytes = await resp.arrayBuffer();
               }
-              if (rawBytes && rawBytes.byteLength > 0) {
-                exportAudioBuffer = await decodeCtx.decodeAudioData(rawBytes.slice(0)).catch(() => null);
+              if (rawBytes && rawBytes.byteLength > 0 && rawBytes.byteLength <= MAX_WEBCODECS_AUDIO_DECODE_BYTES) {
+                const copyForDecode = rawBytes.slice(0);
+                rawBytes = null;
+                exportAudioBuffer = await decodeCtx.decodeAudioData(copyForDecode).catch(() => null);
               }
+              rawBytes = null;
             }
           } catch (_) {
             exportAudioBuffer = null;
           }
+        } else if (vid.src && useOffscreenCanvas) {
+          console.info('[Gana] Skipping full-file AudioBuffer decode for large/long media; using streaming audio fallback.');
         }
         if (vid.src) {
           try {
@@ -4137,7 +4152,7 @@
             return;
           }
           if (renderError) {
-            showToast('Video export stopped because an exact template could not be rendered. No inaccurate fallback video was saved.');
+            showToast(renderError.message || 'Video export stopped because a frame could not be rendered. No corrupt file was saved.');
             resolveExportDone();
             return;
           }
@@ -4438,7 +4453,7 @@
           }
           recorder.stop();
         };
-        if (webCodecsSession) {
+        if (webCodecsSession && (!vid.src || exportAudioBuffer || webCodecsSession.audioMode !== 'track')) {
           // Deterministic frame-by-frame stepping prevents real-time rAF/video-playback
           // throttling from collapsing export FPS or stretching duration.
           if (vid.src) {
@@ -4448,30 +4463,51 @@
             if (!vid.src) return;
             const clamped = Math.min(Math.max(0, totalDur - 0.001), Math.max(0, targetTime));
             if (Math.abs(vid.currentTime - clamped) <= 0.0005) return;
-            await new Promise((resolve) => {
-              let doneSeek = false;
-              const finish = () => {
-                if (doneSeek) return;
-                doneSeek = true;
-                vid.removeEventListener('seeked', finish);
+            await new Promise((resolve, reject) => {
+              let settled = false;
+              const cleanup = () => {
+                vid.removeEventListener('seeked', onSeeked);
+                vid.removeEventListener('error', onSeekError);
                 clearTimeout(timer);
+              };
+              const onSeeked = () => {
+                if (settled) return;
+                settled = true;
+                cleanup();
                 resolve();
               };
-              const timer = setTimeout(finish, 1500);
-              vid.addEventListener('seeked', finish, { once: true });
+              const onSeekError = () => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                reject(new Error(`Video seek failed at ${clamped.toFixed(2)}s during export.`));
+              };
+              const timer = setTimeout(() => {
+                if (settled) return;
+                settled = true;
+                cleanup();
+                reject(new Error(`Video seek timed out at ${clamped.toFixed(2)}s during export; cancelling to avoid stale frames.`));
+              }, 2500);
+              vid.addEventListener('seeked', onSeeked, { once: true });
+              vid.addEventListener('error', onSeekError, { once: true });
               vid.currentTime = clamped;
             });
           };
           const totalFrames = Math.max(1, Math.round(totalDur * exportFps));
           const frameStep = 1 / exportFps;
-          for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
-            if (activeExportCancelRequested || recorder.state === 'inactive' || renderError) break;
-            const frameTime = frameIdx * frameStep;
-            await seekToFrameTime(frameTime);
-            await drawLoop(frameTime);
-            if (frameIdx % 4 === 3) {
-              await new Promise(r => setTimeout(r, 0));
+          try {
+            for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+              if (activeExportCancelRequested || recorder.state === 'inactive' || renderError) break;
+              const frameTime = frameIdx * frameStep;
+              await seekToFrameTime(frameTime);
+              await drawLoop(frameTime);
+              if (frameIdx % 4 === 3) {
+                await new Promise(r => setTimeout(r, 0));
+              }
             }
+          } catch (stepError) {
+            renderError = renderError || stepError;
+            console.error('[Gana] Deterministic export frame stepping failed:', stepError);
           }
           if (recorder.state !== 'inactive') recorder.stop();
         } else {

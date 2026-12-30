@@ -160,7 +160,7 @@ function createFakeDomForDashboard() {
 test('privacy.html exists, fixes index.html footer link, and preserves Gana brand identity', () => {
   assert.ok(indexHtml.includes('href="privacy.html"'), 'index.html must link to privacy.html');
   assert.ok(privacyHtml.includes('<title>Privacy Policy — Gana Captions Studio</title>'));
-  assert.ok(privacyHtml.includes('#FFFFFF') && privacyHtml.includes('#FFF7ED') && privacyHtml.includes('#F97316') && privacyHtml.includes('#18181B'));
+  assert.ok(privacyHtml.includes('#FFFFFF') && privacyHtml.includes('#EFF6FF') && privacyHtml.includes('#2563EB') && privacyHtml.includes('#0F172A'));
   assert.ok(privacyHtml.includes('href="index.html"'), 'privacy.html must link back to index.html');
   assert.ok(privacyHtml.includes('href="/studio-v2"'), 'privacy.html must link to /studio-v2');
   assert.ok(fs.existsSync(path.join(rootDir, 'assets', 'gana-logo.png')), 'favicon/logo asset must exist');

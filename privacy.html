@@ -12,12 +12,12 @@
   <style>
     :root {
       --bg: #FFFFFF;
-      --surface: #FFF7ED;
-      --fg: #18181B;
-      --muted: #52525B;
-      --border: rgba(249, 115, 22, 0.18);
-      --primary: #F97316;
-      --primary-hover: #EA580C;
+      --surface: #EFF6FF;
+      --fg: #0F172A;
+      --muted: #475569;
+      --border: rgba(37, 99, 235, 0.18);
+      --primary: #2563EB;
+      --primary-hover: #1D4ED8;
     }
     html, body {
       background: var(--bg);
@@ -31,50 +31,50 @@
     }
     .hero-radial {
       background:
-        radial-gradient(70% 45% at 50% 0%, rgba(249, 115, 22, 0.14) 0%, rgba(255, 247, 237, 0.85) 48%, #FFFFFF 88%);
+        radial-gradient(70% 45% at 50% 0%, rgba(37, 99, 235, 0.12) 0%, rgba(239, 246, 255, 0.85) 48%, #FFFFFF 88%);
     }
     .pill-nav {
-      background: rgba(255, 255, 255, 0.88);
-      border: 1px solid rgba(249, 115, 22, 0.22);
+      background: rgba(255, 255, 255, 0.90);
+      border: 1px solid rgba(37, 99, 235, 0.22);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
-      box-shadow: 0 14px 40px rgba(249, 115, 22, 0.12), 0 4px 14px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 14px 40px rgba(37, 99, 235, 0.10), 0 4px 14px rgba(15, 23, 42, 0.05);
     }
     .glass-card {
-      background: rgba(255, 255, 255, 0.94);
-      border: 1px solid rgba(249, 115, 22, 0.18);
-      box-shadow: 0 18px 45px rgba(249, 115, 22, 0.07), 0 4px 16px rgba(0, 0, 0, 0.04);
+      background: rgba(255, 255, 255, 0.95);
+      border: 1px solid rgba(37, 99, 235, 0.16);
+      box-shadow: 0 18px 45px rgba(37, 99, 235, 0.07), 0 4px 16px rgba(15, 23, 42, 0.04);
       backdrop-filter: blur(14px);
     }
-    .btn-orange-glow {
-      background: linear-gradient(135deg, #F97316 0%, #EA580C 100%);
-      color: #FFF7ED;
-      box-shadow: 0 12px 28px rgba(249, 115, 22, 0.32);
+    .btn-blue-glow {
+      background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+      color: #FFFFFF;
+      box-shadow: 0 12px 28px rgba(37, 99, 235, 0.28);
       transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, filter 0.25s ease;
     }
-    .btn-orange-glow:hover {
+    .btn-blue-glow:hover {
       transform: translate3d(0, -1px, 0);
-      box-shadow: 0 16px 34px rgba(249, 115, 22, 0.4);
+      box-shadow: 0 16px 34px rgba(37, 99, 235, 0.36);
       filter: brightness(1.04);
     }
   </style>
 </head>
-<body class="hero-radial text-[var(--fg)] antialiased selection:bg-[#F97316]/20 min-h-screen flex flex-col">
+<body class="hero-radial text-[var(--fg)] antialiased selection:bg-[#2563EB]/20 min-h-screen flex flex-col">
 
   <!-- Floating Pill Navbar -->
   <header class="fixed top-4 left-0 right-0 z-50 px-4 flex justify-center pointer-events-none">
     <nav aria-label="Primary navigation" class="pill-nav pointer-events-auto rounded-full px-3 sm:px-5 py-2 flex items-center gap-3 sm:gap-7 max-w-4xl w-full justify-between">
       <a href="index.html" class="flex items-center gap-2.5 shrink-0">
         <img src="assets/gana-logo.png" alt="Gana Captions Studio" class="w-8 h-8 rounded-xl object-cover shadow-sm" />
-        <span class="font-bold text-sm sm:text-base tracking-tight text-zinc-900">Gana Captions</span>
+        <span class="font-bold text-sm sm:text-base tracking-tight text-slate-900">Gana Captions</span>
       </a>
-      <div class="hidden sm:flex items-center gap-5 text-xs font-semibold text-zinc-600">
-        <a href="index.html" class="hover:text-[#F97316] transition-colors">Home</a>
-        <a href="index.html#templatesRing" class="hover:text-[#F97316] transition-colors">Templates</a>
-        <a href="index.html#roughCut" class="hover:text-[#F97316] transition-colors">AI Rough Cut</a>
+      <div class="hidden sm:flex items-center gap-5 text-xs font-semibold text-slate-600">
+        <a href="index.html" class="hover:text-[#2563EB] transition-colors">Home</a>
+        <a href="index.html#templatesRing" class="hover:text-[#2563EB] transition-colors">Templates</a>
+        <a href="index.html#roughCut" class="hover:text-[#2563EB] transition-colors">AI Rough Cut</a>
       </div>
       <a href="/studio-v2"
-        class="btn-orange-glow px-4 py-2 rounded-full font-semibold text-xs sm:text-sm flex items-center gap-1.5 shrink-0">
+        class="btn-blue-glow px-4 py-2 rounded-full font-semibold text-xs sm:text-sm flex items-center gap-1.5 shrink-0">
         <span>Open Studio</span>
         <span aria-hidden="true">↗</span>
       </a>
@@ -83,67 +83,67 @@
 
   <main class="flex-1 max-w-4xl w-full mx-auto px-4 pt-28 sm:pt-32 pb-16 space-y-8">
     <section class="text-center space-y-4">
-      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFF7ED] border border-[#F97316]/25 text-xs font-semibold text-[#EA580C]">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#EFF6FF] border border-[#2563EB]/25 text-xs font-semibold text-[#1D4ED8]">
         Privacy Policy • Gana Captions Studio
       </div>
-      <h1 class="text-3xl sm:text-5xl font-extrabold text-zinc-900 leading-tight">
+      <h1 class="text-3xl sm:text-5xl font-extrabold text-slate-900 leading-tight">
         Your Footage, Your Captions, Your Control.
       </h1>
-      <p class="text-sm sm:text-base text-zinc-600 max-w-2xl mx-auto leading-relaxed">
-        Gana Captions Studio is built with a local-first workflow so your drafts, timelines, and media stay under your control.
+      <p class="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto leading-relaxed">
+        Gana Captions Studio pairs local-first browser editing with managed cloud sync when you sign in, keeping your drafts and media under your control.
       </p>
     </section>
 
-    <article class="glass-card rounded-3xl p-6 sm:p-10 space-y-8 text-sm sm:text-base text-zinc-700 leading-relaxed">
+    <article class="glass-card rounded-3xl p-6 sm:p-10 space-y-8 text-sm sm:text-base text-slate-700 leading-relaxed">
       <section class="space-y-2">
-        <h2 class="text-lg sm:text-xl font-bold text-zinc-900">1. Local-First &amp; Cloud-Synced Storage</h2>
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900">1. Local-First Editing &amp; Cloud Sync</h2>
         <p>
-          Project drafts, caption cues, styling preferences, and imported media blobs are stored locally in your browser using IndexedDB and localStorage so you can edit smoothly and offline-first. When you sign in, project manifests and media assets are synced to Gana Captions Studio&apos;s managed central cloud storage, and project metadata, permissions, and usage entitlements are stored in our secure cloud database. You can rename, duplicate, or delete drafts from the project dashboard at any time.
+          Project drafts, caption cues, styling preferences, and imported media blobs are stored locally in your browser using IndexedDB and localStorage so you can edit offline-first. When you are signed out, projects stay on your device. When you sign in, project manifests and media assets automatically synchronize to Gana Captions Studio&apos;s managed central cloud storage (with an offline local queue if your connection drops), while project metadata, permissions, and usage entitlements are stored in our backend database. You can rename, duplicate, or delete drafts from the dashboard at any time.
         </p>
       </section>
 
       <section class="space-y-2">
-        <h2 class="text-lg sm:text-xl font-bold text-zinc-900">2. Google Sign-In &amp; Account Information</h2>
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900">2. Google Sign-In &amp; Account Information</h2>
         <p>
-          When you sign in with Google, we receive your basic account profile (such as your name, email address, and profile identifier) to authenticate your session, associate your subscription or usage entitlements, and enable optional project synchronization across devices.
+          When you sign in with Google, we receive your basic account profile (name, email address, and profile identifier) to authenticate your session via signed tokens, enforce per-user project isolation, and associate your subscription or usage entitlements.
         </p>
       </section>
 
       <section class="space-y-2">
-        <h2 class="text-lg sm:text-xl font-bold text-zinc-900">3. Audio, Video &amp; AI Rough Cut Processing</h2>
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900">3. Audio, Video &amp; AI Rough Cut Processing</h2>
         <p>
           When you request automatic captioning, transliteration, or AI Rough Cut analysis, the audio or transcript segment you submit is processed by Gana&apos;s backend and configured third-party AI speech/language providers solely to generate transcripts, word-level timestamps, and cut suggestions for your project. We do not sell your personal information or creator footage to third parties.
         </p>
       </section>
 
       <section class="space-y-2">
-        <h2 class="text-lg sm:text-xl font-bold text-zinc-900">4. Export, NLE &amp; MCP Integrations</h2>
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900">4. Export, NLE &amp; MCP Integrations</h2>
         <p>
           Exports rendered in your browser remain on your device unless you explicitly upload or sync them. When you use NLE bridges (Premiere Pro, After Effects, DaVinci Resolve) or MCP tool connections, only the transcript or caption data you authorize for that session is exchanged.
         </p>
       </section>
 
       <section class="space-y-2">
-        <h2 class="text-lg sm:text-xl font-bold text-zinc-900">5. Security, Retention &amp; Data Deletion</h2>
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900">5. Security, Retention &amp; Data Deletion</h2>
         <p>
-          All API communication uses encrypted HTTPS transport, server-side OAuth tokens are encrypted at rest, and strict session authorization checks isolate each user&apos;s projects. Signing out clears active session credentials from your browser, deleting a project removes its local IndexedDB media and metadata (and queued cloud deletion when signed in), and temporary media stored on Free accounts is subject to automated 7-day retention cleanup.
+          API communication uses HTTPS transport, server-side storage authorization tokens are encrypted at rest with AES-256-GCM, and authenticated user-scoped checks isolate each account&apos;s projects. Signing out clears active session credentials from your browser, deleting a project removes its local IndexedDB media and metadata (and queues cloud deletion when signed in), and uploaded media on Free accounts is subject to automated 7-day retention cleanup.
         </p>
       </section>
 
-      <div class="pt-4 border-t border-orange-100 flex flex-wrap items-center justify-between gap-4 text-xs text-zinc-500">
+      <div class="pt-4 border-t border-blue-100 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-500">
         <span>Effective Date: December 2026</span>
-        <a href="index.html" class="text-[#F97316] font-semibold hover:underline">← Back to Gana Captions Studio</a>
+        <a href="index.html" class="text-[#2563EB] font-semibold hover:underline">← Back to Gana Captions Studio</a>
       </div>
     </article>
   </main>
 
-  <footer class="border-t border-orange-100 py-8 px-4 text-center text-xs text-zinc-500 bg-[#FFF7ED]/50">
+  <footer class="border-t border-blue-100 py-8 px-4 text-center text-xs text-slate-500 bg-[#EFF6FF]/60">
     <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-      <span>Gana Captions Studio • White, Orange &amp; Charcoal Visual Identity</span>
+      <span>Gana Captions Studio • White &amp; Blue Privacy Center</span>
       <div class="flex items-center gap-4 font-medium">
-        <a href="index.html" class="hover:text-[#F97316] transition-colors">Home</a>
-        <a href="/studio-v2" class="hover:text-[#F97316] transition-colors">Studio</a>
-        <a href="privacy.html" class="text-[#F97316] underline">Privacy</a>
+        <a href="index.html" class="hover:text-[#2563EB] transition-colors">Home</a>
+        <a href="/studio-v2" class="hover:text-[#2563EB] transition-colors">Studio</a>
+        <a href="privacy.html" class="text-[#2563EB] underline">Privacy</a>
       </div>
     </div>
   </footer>

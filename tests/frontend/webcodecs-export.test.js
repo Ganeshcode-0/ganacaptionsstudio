@@ -432,4 +432,11 @@ test('WebCodecs session uses AudioBufferSource when audioBuffer is provided and 
   const html = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
   assert.match(html, /normalizeFrameTimestamp\(\s*t,\s*lastWebCodecsTimestamp,\s*exportFps/);
   assert.match(html, /seekToFrameTime\(frameTime\)/);
+  assert.match(html, /Video seek timed out at/);
+  assert.match(html, /MAX_WEBCODECS_AUDIO_DECODE_BYTES/);
+  assert.match(html, /MAX_WEBCODECS_AUDIO_DECODE_SEC/);
+
+  const fiveTemplates = require('../../js/five-templates');
+  assert.equal(fiveTemplates.getCustomerFacing().length, 5);
+  assert.equal(fiveTemplates.getAll().length, 16);
 });

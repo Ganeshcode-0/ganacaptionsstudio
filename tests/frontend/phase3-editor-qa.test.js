@@ -399,8 +399,8 @@ test('Phase 3 Real Editor Workflow, 5-Template Visual QA, Timeline Scroll/Layers
         return { count: ids.length, ids, distinctSignatures: signatures.size, pixelEvidence };
       })()`
     });
-    assert.equal(templateQa.result.value.count, 16, `Expected 16 template buttons, got ${JSON.stringify(templateQa.result.value)}`);
-    assert.ok(templateQa.result.value.distinctSignatures >= 5, 'Templates did not produce distinct visual styles');
+    assert.equal(templateQa.result.value.count, 5, `Expected 5 approved template buttons, got ${JSON.stringify(templateQa.result.value)}`);
+    assert.equal(templateQa.result.value.distinctSignatures, 5, 'Approved 5 templates did not produce 5 distinct visual styles');
 
     // 5. Aspect ratio switching QA
     const aspectQa = await cdp.send('Runtime.evaluate', {
