@@ -78,189 +78,82 @@ async function startTestServer({ providerFetchImpl, configuredProviders, jwtSecr
   };
 }
 
-test('Transcription contract: owner catalogue, non-owner enforcement, missing key status, and exact model routing', async () => {
-  const outboundCalls = [];
-  const jwtSecret = 'owner-test-secret';
-  const nowSec = Math.floor(Date.now() / 1000);
-  const ownerToken = signHs256({
-    sub: 'owner-1',
-    email: 'ganacaptionsstudio@gmail.com',
-    email_verified: true,
-    exp: nowSec + 3600
-  }, jwtSecret);
-  const customerToken = signHs256({
-    sub: 'user-2',
-    email: 'customer@example.com',
-    email_verified: true,
-    exp: nowSec + 3600
-  }, jwtSecret);
-
-  const server = await startTestServer({
+test('Transcription contract: every plan routes to ElevenLabs Scribe and rejects alternate ASR providers', async () => {
+  const outboundCalls=[],jwtSecret='owner-test-secret',nowSec=Math.floor(Date.now()/1000);
+  const ownerToken=signHs256({sub:'owner-1',email:'ganacaptionsstudio@gmail.com',email_verified:true,exp:nowSec+3600},jwtSecret);
+  const customerToken=signHs256({sub:'user-2',email:'customer@example.com',email_verified:true,exp:nowSec+3600},jwtSecret);
+  const server=await startTestServer({
     jwtSecret,
-    configuredProviders: {
-      groqApiKey: 'groq-secret',
-      deepgramApiKey: 'dg-secret',
-      chariotApiKey: 'chariot-secret',
-      cartesiaApiKey: 'cartesia-secret',
-      gnaniApiKey: 'gnani-secret',
-      geminiApiKey: '', // missing
-      elevenlabsApiKey: '' // missing
-    },
-    providerFetchImpl: async (url, init = {}) => {
-      const target = String(url);
-      const bodyStr = Buffer.isBuffer(init.body) ? init.body.toString('utf8') : String(init.body || '');
-      outboundCalls.push({ url: target, headers: init.headers || {}, bodyStr });
-
-      if (target.includes('api.groq.com')) {
-        assert.match(bodyStr, /whisper-large-v3-turbo/);
-        return jsonResponse({
-          text: 'Hello from Groq',
-          segments: [{ start: 0, end: 1.0, text: 'Hello from Groq' }],
-          words: [
-            { word: 'Hello', start: 0, end: 0.3 },
-            { word: 'from', start: 0.3, end: 0.6 },
-            { word: 'Groq', start: 0.6, end: 1.0 }
-          ]
-        });
-      }
-      if (target.includes('api.chariot.in')) {
-        assert.match(bodyStr, /chariot-1-asr-realtime/);
-        return jsonResponse({
-          text: 'Namaskaram world',
-          duration: 1.2,
-          words: [
-            { text: 'Namaskaram', start: 0.0, end: 0.7 },
-            { text: 'world', start: 0.7, end: 1.2 }
-          ]
-        });
-      }
-      return jsonResponse({ error: { message: 'Unexpected provider URL' } }, 500);
+    configuredProviders:{groqApiKey:'groq-secret',deepgramApiKey:'dg-secret',chariotApiKey:'chariot-secret',cartesiaApiKey:'cartesia-secret',gnaniApiKey:'gnani-secret',geminiApiKey:'gemini-secret',elevenlabsApiKey:'elevenlabs-secret'},
+    providerFetchImpl:async(url,init={})=>{
+      const target=String(url),bodyStr=Buffer.isBuffer(init.body)?init.body.toString('utf8'):String(init.body||'');
+      outboundCalls.push({url:target,bodyStr});
+      assert.match(target,/api\.elevenlabs\.io\/v1\/speech-to-text/);
+      assert.match(bodyStr,/scribe_v1/);
+      return jsonResponse({text:'Hello from ElevenLabs',words:[
+        {text:'Hello',type:'word',start:0,end:0.3},
+        {text:'from',type:'word',start:0.3,end:0.6},
+        {text:'ElevenLabs',type:'word',start:0.6,end:1.0}
+      ]});
     }
   });
-
-  try {
-    // 1. Owner loads full catalogue; missing keys are explicitly flagged configured: false; Sarvam excluded
-    const ownerCatRes = await fetch(`${server.baseUrl}/api/transcription-options`, {
-      headers: { Authorization: `Bearer ${ownerToken}` }
-    });
-    assert.equal(ownerCatRes.status, 200);
-    const ownerCat = await ownerCatRes.json();
-    assert.equal(ownerCat.ownerAdmin, true);
-    const byId = Object.fromEntries(ownerCat.providers.map(p => [p.id, p]));
-    assert.equal(byId.sarvam, undefined);
-    assert.equal(byId.groq.configured, true);
-    assert.equal(byId.gemini.configured, false);
-    assert.equal(byId.elevenlabs.configured, false);
-
-    // 2. Non-owner gets empty manual catalogue
-    const custCatRes = await fetch(`${server.baseUrl}/api/transcription-options`, {
-      headers: { Authorization: `Bearer ${customerToken}` }
-    });
-    const custCat = await custCatRes.json();
-    assert.equal(custCat.ownerAdmin, false);
-    assert.deepEqual(custCat.providers, []);
-
-    // 3. Non-owner cannot bypass restriction with direct API call
-    const wav = makeWavBuffer(0.5);
-    const custBypass = await fetch(`${server.baseUrl}/api/transcribe?provider=groq&model=whisper-large-v3-turbo`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${customerToken}`, 'Content-Type': 'audio/wav' },
-      body: wav
-    });
-    assert.equal(custBypass.status, 403);
-
-    // 4. Unauthenticated manual selection returns 401
-    const unauthManual = await fetch(`${server.baseUrl}/api/transcribe?provider=groq&model=whisper-large-v3`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'audio/wav' },
-      body: wav
-    });
-    assert.equal(unauthManual.status, 401);
-
-    // 5. Missing API key fails clearly without silent fallback to another provider
-    const missingKeyRes = await fetch(`${server.baseUrl}/api/transcribe?provider=gemini&model=gemini-2.5-flash`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'audio/wav' },
-      body: wav
-    });
-    assert.equal(missingKeyRes.status, 400);
-    const missingKeyJson = await missingKeyRes.json();
-    assert.equal(missingKeyJson.error.code, 'PROVIDER_NOT_CONFIGURED');
-
-    // 6. Owner model selection routes to exact Groq model
-    const groqRes = await fetch(`${server.baseUrl}/api/transcribe?provider=groq&model=whisper-large-v3-turbo&language=en`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'audio/wav' },
-      body: wav
-    });
-    assert.equal(groqRes.status, 200);
-    const groqJson = await groqRes.json();
-    assert.equal(groqJson.provider, 'groq');
-    assert.equal(groqJson.model, 'whisper-large-v3-turbo');
-    assert.equal(groqJson.timing_source, 'asr_word');
-    assert.equal(groqJson.data.segments[0].text, 'Hello from Groq');
-
-    // 7. Chariot preserves estimated word timing distinction
-    const chariotRes = await fetch(`${server.baseUrl}/api/transcribe?provider=chariot&model=chariot-1-asr-realtime&language=te`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'audio/wav' },
-      body: wav
-    });
-    assert.equal(chariotRes.status, 200);
-    const chariotJson = await chariotRes.json();
-    assert.equal(chariotJson.provider, 'chariot');
-    assert.equal(chariotJson.timing_source, 'estimated');
-    assert.ok(chariotJson.data.segments[0].words.every(w => w.timing_source === 'estimated'));
-    assert.equal(outboundCalls.length, 2);
-  } finally {
-    await server.close();
-  }
+  try{
+    const ownerCatRes=await fetch(`${server.baseUrl}/api/transcription-options`,{headers:{Authorization:`Bearer ${ownerToken}`}});
+    assert.equal(ownerCatRes.status,200);
+    const ownerCat=await ownerCatRes.json();
+    assert.equal(ownerCat.ownerAdmin,true);
+    assert.equal(ownerCat.providers.length,1);
+    assert.equal(ownerCat.providers[0].id,'elevenlabs');
+    assert.equal(ownerCat.providers[0].configured,true);
+    assert.equal(ownerCat.providers[0].defaultModel,'scribe_v1');
+    const custCat=await (await fetch(`${server.baseUrl}/api/transcription-options`,{headers:{Authorization:`Bearer ${customerToken}`} })).json();
+    assert.equal(custCat.ownerAdmin,false);
+    assert.deepEqual(custCat.providers,[]);
+    const wav=makeWavBuffer(0.5);
+    const customerAlt=await fetch(`${server.baseUrl}/api/transcribe?provider=groq&model=whisper-large-v3-turbo`,{method:'POST',headers:{Authorization:`Bearer ${customerToken}`,'Content-Type':'audio/wav'},body:wav});
+    assert.equal(customerAlt.status,403);
+    const unauthAlt=await fetch(`${server.baseUrl}/api/transcribe?provider=groq&model=whisper-large-v3`,{method:'POST',headers:{'Content-Type':'audio/wav'},body:wav});
+    assert.equal(unauthAlt.status,401);
+    const ownerAlt=await fetch(`${server.baseUrl}/api/transcribe?provider=chariot&model=chariot-1-asr-realtime`,{method:'POST',headers:{Authorization:`Bearer ${ownerToken}`,'Content-Type':'audio/wav'},body:wav});
+    assert.equal(ownerAlt.status,403);
+    const ownerAuto=await fetch(`${server.baseUrl}/api/transcribe?language=en`,{method:'POST',headers:{Authorization:`Bearer ${ownerToken}`,'Content-Type':'audio/wav'},body:wav});
+    assert.equal(ownerAuto.status,200);
+    const result=await ownerAuto.json();
+    assert.equal(result.provider,'elevenlabs');
+    assert.equal(result.model,'scribe_v1');
+    assert.equal(result.timing_source,'asr_word');
+    assert.equal(result.data.segments[0].text,'Hello from ElevenLabs');
+    assert.deepEqual(result.data.segments[0].words.map(w=>w.word),['Hello','from','ElevenLabs']);
+    assert.equal(outboundCalls.length,1);
+    assert.ok(outboundCalls.every(call=>call.url.includes('api.elevenlabs.io')));
+  }finally{await server.close();}
 });
 
-test('Transcription contract: provider HTTP errors and malformed responses surface accurately without mock fallback', async () => {
-  const jwtSecret = 'err-test-secret';
-  const ownerToken = signHs256({
-    sub: 'owner-1',
-    email: 'ganacaptionsstudio@gmail.com',
-    email_verified: true,
-    exp: Math.floor(Date.now() / 1000) + 3600
-  }, jwtSecret);
-
-  let mode = 'http401';
-  const server = await startTestServer({
+test('Transcription contract: ElevenLabs failures stop without falling back to configured alternatives', async () => {
+  const jwtSecret='err-test-secret';
+  const ownerToken=signHs256({sub:'owner-1',email:'ganacaptionsstudio@gmail.com',email_verified:true,exp:Math.floor(Date.now()/1000)+3600},jwtSecret);
+  let mode='http401';const outbound=[];
+  const server=await startTestServer({
     jwtSecret,
-    configuredProviders: { deepgramApiKey: 'bad-key', groqApiKey: 'groq-key' },
-    providerFetchImpl: async () => {
-      if (mode === 'http401') return jsonResponse({ err_msg: 'Invalid credentials' }, 401);
-      return { ok: true, status: 200, text: async () => 'NOT_JSON_RESPONSE' };
-    }
+    configuredProviders:{elevenlabsApiKey:'el-key',deepgramApiKey:'dg-key',groqApiKey:'groq-key'},
+    providerFetchImpl:async url=>{outbound.push(String(url));if(mode==='http401')return jsonResponse({detail:'Invalid ElevenLabs credentials'},401);return{ok:true,status:200,text:async()=>'NOT_JSON_RESPONSE'};}
   });
-
-  try {
-    const wav = makeWavBuffer(0.5);
-    const errRes = await fetch(`${server.baseUrl}/api/transcribe?provider=deepgram&model=nova-3`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'audio/wav' },
-      body: wav
-    });
-    assert.equal(errRes.status, 401);
-    const errJson = await errRes.json();
-    assert.equal(errJson.success, false);
-    assert.equal(errJson.error.code, 'PROVIDER_AUTH_FAILED');
-
-    mode = 'malformed';
-    const badJsonRes = await fetch(`${server.baseUrl}/api/transcribe?provider=deepgram&model=nova-3`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${ownerToken}`, 'Content-Type': 'audio/wav' },
-      body: wav
-    });
-    assert.equal(badJsonRes.status, 502);
-    const badJson = await badJsonRes.json();
-    assert.equal(badJson.success, false);
-    assert.equal(badJson.error.code, 'PROVIDER_MALFORMED_RESPONSE');
-  } finally {
-    await server.close();
-  }
+  try{
+    const wav=makeWavBuffer(0.5);
+    const errRes=await fetch(`${server.baseUrl}/api/transcribe`,{method:'POST',headers:{Authorization:`Bearer ${ownerToken}`,'Content-Type':'audio/wav'},body:wav});
+    assert.equal(errRes.status,401);
+    const errJson=await errRes.json();
+    assert.equal(errJson.success,false);
+    assert.equal(errJson.error.code,'PROVIDER_AUTH_FAILED');
+    mode='malformed';
+    const badRes=await fetch(`${server.baseUrl}/api/transcribe`,{method:'POST',headers:{Authorization:`Bearer ${ownerToken}`,'Content-Type':'audio/wav'},body:wav});
+    assert.equal(badRes.status,502);
+    const badJson=await badRes.json();
+    assert.equal(badJson.success,false);
+    assert.equal(badJson.error.code,'PROVIDER_MALFORMED_RESPONSE');
+    assert.equal(outbound.length,2);
+    assert.ok(outbound.every(url=>url.includes('api.elevenlabs.io')));
+  }finally{await server.close();}
 });
 
 test('AuthManager + GanaApiClient refresh expired token and retry raw audio upload with refreshed bearer', async () => {
@@ -294,7 +187,7 @@ test('AuthManager + GanaApiClient refresh expired token and retry raw audio uplo
           return jsonResponse({ error: { code: 'AUTHENTICATION_REQUIRED', message: 'Token expired' } }, 401);
         }
         assert.equal(init.headers.Authorization, 'Bearer fresh-token-456');
-        return jsonResponse({ success: true, provider: 'groq', model: 'whisper-large-v3', data: { segments: [] } });
+        return jsonResponse({ success: true, provider: 'elevenlabs', model: 'scribe_v1', data: { segments: [] } });
       }
       return jsonResponse({}, 404);
     }
@@ -309,7 +202,7 @@ test('AuthManager + GanaApiClient refresh expired token and retry raw audio uplo
     user: { email: 'ganacaptionsstudio@gmail.com' }
   }));
   const auth = new sandbox.AuthManager({ apiClient, storage: mockStorage, sessionStorage: mockStorage });
-  const res = await apiClient.request('/api/transcribe?provider=groq&model=whisper-large-v3', {
+  const res = await apiClient.request('/api/transcribe', {
     method: 'POST',
     headers: { 'Content-Type': 'audio/wav' },
     body: Buffer.from('RIFF....WAVEfmt '),
