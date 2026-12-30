@@ -1236,9 +1236,18 @@ function createBackendApp(deps = {}) {
         const uploadSessionId = decodeURIComponent(driveSessionStatusMatch[2]);
         const statusOut = await centralDriveService.queryUploadSessionStatus(user.id, projectId, uploadSessionId);
         if (statusOut.completed) {
-          const quota = await driveRetentionService.commitReservation(uploadSessionId, statusOut.file?.size);
+          let quota = await driveRetentionService.commitReservation(uploadSessionId, statusOut.file?.size);
           if (!quota.committed) {
-            throw new Error('Drive upload completed but its storage reservation could not be finalized.');
+            quota = await driveRetentionService.recoverCompletedUploadReservation({
+              reservationId: uploadSessionId,
+              customerId: user.id,
+              projectId,
+              fileId: statusOut.file?.id,
+              actualBytes: statusOut.file?.size
+            });
+          }
+          if (!quota.committed) {
+            throw new Error('Drive upload completed, but its quota reservation could not be verified or reconciled.');
           }
           await centralDriveService.finalizeUploadSession(uploadSessionId);
         }
@@ -1262,9 +1271,18 @@ function createBackendApp(deps = {}) {
             contentRange
           });
           if (out.completed) {
-            const quota = await driveRetentionService.commitReservation(uploadSessionId, out.file?.size);
+            let quota = await driveRetentionService.commitReservation(uploadSessionId, out.file?.size);
             if (!quota.committed) {
-              throw new Error('Drive upload completed but its storage reservation could not be finalized.');
+              quota = await driveRetentionService.recoverCompletedUploadReservation({
+                reservationId: uploadSessionId,
+                customerId: user.id,
+                projectId,
+                fileId: out.file?.id,
+                actualBytes: out.file?.size
+              });
+            }
+            if (!quota.committed) {
+              throw new Error('Drive upload completed, but its quota reservation could not be verified or reconciled.');
             }
             await centralDriveService.finalizeUploadSession(uploadSessionId);
           }
