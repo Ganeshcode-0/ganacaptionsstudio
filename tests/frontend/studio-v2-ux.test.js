@@ -32,7 +32,9 @@ test('Studio V2 inline JavaScript parses without syntax errors', () => {
 
 
 test('Studio WebCodecs AudioBuffer decoding is limited to known bounded local Blobs', () => {
-  const decodeSection = studio.match(/const sourceBlobSize = proj\\.videoBlob[\\s\\S]*?if \\(vid\\.src\\) \\{\\s*try \\{\\s*const AudioContextClass/)?.[0] || '';
+  const decodeStart = studio.indexOf('const sourceBlobSize = proj.videoBlob');
+  const decodeEnd = studio.indexOf('if (vid.src) {\n          try {\n            const AudioContextClass', decodeStart);
+  const decodeSection = decodeStart >= 0 && decodeEnd > decodeStart ? studio.slice(decodeStart, decodeEnd) : '';
   assert.ok(decodeSection, 'AudioBuffer source-decode contract must be present');
   assert.match(decodeSection, /sourceBlobSize > 0/);
   assert.match(decodeSection, /sourceBlobSize <= MAX_WEBCODECS_AUDIO_DECODE_BYTES/);
