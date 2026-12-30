@@ -436,9 +436,10 @@
       }
     ];
     const preferredFormat = String(opts.preferredFormat || 'mp4').toLowerCase();
+    const allowWebmFallback = opts.allowWebmFallback === true || preferredFormat === 'auto' || preferredFormat === 'webm';
     const formats = preferredFormat === 'webm'
       ? [allFormats[1], allFormats[0]]
-      : allFormats;
+      : (allowWebmFallback ? allFormats : [allFormats[0]]);
 
     const fps = Math.max(1, Number(opts.fps) || 30);
     const profile = opts.qualityProfile ? resolveQualityProfile(opts.qualityProfile) : null;
@@ -575,7 +576,9 @@
       supported: false,
       reason: errors.length
         ? errors.join(' · ')
-        : 'No supported AVC/AAC MP4 or VP9/VP8 + Opus WebCodecs combination was found.'
+        : (allowWebmFallback
+            ? 'No supported AVC/AAC MP4 or VP9/VP8 + Opus WebCodecs combination was found.'
+            : 'MP4 (H.264/AAC) WebCodecs encoding is not supported in this browser.')
     };
   }
 
