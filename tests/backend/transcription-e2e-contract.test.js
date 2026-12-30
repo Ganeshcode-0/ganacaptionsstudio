@@ -7,6 +7,7 @@ const crypto = require('node:crypto');
 
 const { createBackendApp } = require('../../backend/src/app');
 const { createProviderRegistry } = require('../../backend/src/providers/provider-registry');
+const { InMemoryEntitlementStore, EntitlementService } = require('../../backend/src/billing/entitlement-service');
 const { GanaApiClient } = require('../../js/api-client');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -52,6 +53,7 @@ async function startTestServer({ providerFetchImpl, configuredProviders, jwtSecr
     fetchImpl: providerFetchImpl,
     maxRetries: 0
   });
+  const entitlementService = new EntitlementService(new InMemoryEntitlementStore());
 
   const app = createBackendApp({
     config: {
@@ -62,11 +64,7 @@ async function startTestServer({ providerFetchImpl, configuredProviders, jwtSecr
       allowedFrontendOrigins: ['http://127.0.0.1']
     },
     providerRegistry,
-    entitlementService: {
-      async getUserEntitlements() {
-        return { planCode: 'free' };
-      }
-    }
+    entitlementService
   });
 
   const server = http.createServer(app.handleRequest);
@@ -74,6 +72,7 @@ async function startTestServer({ providerFetchImpl, configuredProviders, jwtSecr
   const addr = server.address();
   return {
     baseUrl: `http://127.0.0.1:${addr.port}`,
+    entitlementService,
     close: () => new Promise(resolve => server.close(resolve))
   };
 }
@@ -126,6 +125,25 @@ test('Transcription contract: every plan routes to ElevenLabs Scribe and rejects
     assert.deepEqual(result.data.segments[0].words.map(w=>w.word),['Hello','from','ElevenLabs']);
     assert.equal(outboundCalls.length,1);
     assert.ok(outboundCalls.every(call=>call.url.includes('api.elevenlabs.io')));
+
+    const customerTrial = await fetch(`${server.baseUrl}/api/transcribe?language=en`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${customerToken}`, 'Content-Type': 'audio/wav' },
+      body: makeWavBuffer(110)
+    });
+    assert.equal(customerTrial.status, 200);
+    assert.deepEqual(await server.entitlementService.getTrialUsage('user-2'), {
+      usedMinutes: 2, reservedMinutes: 0, remainingMinutes: 0
+    });
+    assert.equal((await server.entitlementService.getUserEntitlements('user-2')).usage.aiMinutesUsed, 0);
+
+    const customerOverTrial = await fetch(`${server.baseUrl}/api/transcribe?language=en`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${customerToken}`, 'Content-Type': 'audio/wav' },
+      body: makeWavBuffer(0.5)
+    });
+    assert.equal(customerOverTrial.status, 402);
+    assert.equal(outboundCalls.length, 2, 'quota enforcement must stop the provider call after the trial is exhausted');
   }finally{await server.close();}
 });
 

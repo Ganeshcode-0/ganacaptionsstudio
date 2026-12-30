@@ -101,7 +101,7 @@ test('Owner/admin verification rejects unverified or spoofed emails and accepts 
 
 test('Entitlements: owner unlimited bypass, failed jobs do not deduct, retry deduplication, rough_cut_minutes', async () => {
   const svc = new EntitlementService();
-  svc.store.setUserPlan('u-free', 'free', 'active');
+  svc.store.setUserPlan('u-free', 'pro_creator', 'active');
 
   const ownerEnt = await svc.getUserEntitlements('u-owner', undefined, { isOwnerAdmin: true });
   assert.equal(ownerEnt.planCode, 'owner_admin');

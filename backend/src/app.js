@@ -35,7 +35,7 @@ const {
   validateVerifyPaymentPayload,
   validatePagination
 } = require('./schemas/api-schemas');
-const { ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
+const { AuthenticationError, ForbiddenError, NotFoundError, ValidationError } = require('./errors/app-errors');
 const { writeEnvFileAtomic } = require('./config/env');
 const { extractAudio } = require('./media/ffmpeg-pipeline');
 const { handleRazorpayWebhook, runPaymentReconciliation } = require('./billing/webhook-handler');
@@ -434,24 +434,24 @@ function createBackendApp(deps = {}) {
         const mode = urlObj.searchParams.get('mode') || undefined;
         const scriptMode = urlObj.searchParams.get('scriptMode') || undefined;
 
-        // Resolve owner identity and plan from the verified server-side auth session.
+        // Direct transcription is account-gated so the lifetime trial cannot be bypassed anonymously.
         let planCode = 'free';
         let ownerAdmin = false;
-        if ((rawProviderParam !== 'auto' || rawModelParam) && !req.headers?.authorization && authMiddleware?.authenticateRequest) {
-          await authMiddleware.authenticateRequest(req);
+        let authenticatedUserId = null;
+        if (!req.headers?.authorization || !authMiddleware?.authenticateRequest) {
+          throw new AuthenticationError('Google sign-in is required before transcription.');
         }
-        if (req.headers?.authorization && authMiddleware?.authenticateRequest) {
-          const authUser = await authMiddleware.authenticateRequest(req);
-          ownerAdmin = isVerifiedOwnerAdmin(authUser);
-          if (ownerAdmin) {
-            planCode = 'owner_admin';
-          } else if (typeof entitlementService?.store?.getEffectivePlan === 'function') {
-            const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
-            planCode = effectivePlan?.planCode || 'free';
-          } else if (typeof entitlementService?.getUserEntitlements === 'function') {
-            const entitlements = await entitlementService.getUserEntitlements(authUser.id);
-            planCode = entitlements?.planCode || 'free';
-          }
+        const authUser = await authMiddleware.authenticateRequest(req);
+        authenticatedUserId = authUser.id;
+        ownerAdmin = isVerifiedOwnerAdmin(authUser);
+        if (ownerAdmin) {
+          planCode = 'owner_admin';
+        } else if (typeof entitlementService?.store?.getEffectivePlan === 'function') {
+          const effectivePlan = await entitlementService.store.getEffectivePlan(authUser.id);
+          planCode = effectivePlan?.planCode || 'free';
+        } else if (typeof entitlementService?.getUserEntitlements === 'function') {
+          const entitlements = await entitlementService.getUserEntitlements(authUser.id);
+          planCode = entitlements?.planCode || 'free';
         }
 
         if (!ownerAdmin && (rawProviderParam !== 'auto' || rawModelParam)) {
@@ -524,6 +524,31 @@ function createBackendApp(deps = {}) {
           audioBytes: audioBuffer.length
         });
         const providerStartedAt = Date.now();
+        const requestIdForBilling = String(req.requestId || '');
+        const billingJobId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestIdForBilling)
+          ? requestIdForBilling
+          : crypto.randomUUID();
+        const billedMinutes = Math.max(1, Math.ceil((Number(durationSec) || 60) / 60));
+        let trialReservation = { reservedMinutes: 0, alreadyConsumed: false };
+        if (entitlementService && !ownerAdmin) {
+          trialReservation = await entitlementService.reserveTrialMinutes({ userId: authenticatedUserId, jobId: billingJobId, units: billedMinutes });
+        }
+        const trialMinutes = Math.min(billedMinutes, Number(trialReservation.reservedMinutes || 0));
+        const shouldCommitTrial = trialMinutes > 0 && !trialReservation.alreadyConsumed;
+        const monthlyMinutes = Math.max(0, billedMinutes - trialMinutes);
+        let monthlyQuotaConsumed = false;
+        try {
+          if (entitlementService && monthlyMinutes > 0) {
+            await entitlementService.assertAndConsumeQuota({
+              userId: authenticatedUserId, jobId: billingJobId, metricType: 'ai_minutes', units: monthlyMinutes,
+              isOwnerAdmin: ownerAdmin, provider: providerName, model: resolvedModel, videoDurationSec: durationSec
+            });
+            monthlyQuotaConsumed = !ownerAdmin;
+          }
+        } catch (quotaError) {
+          if (shouldCommitTrial) await entitlementService.releaseTrialMinutes({ jobId: billingJobId }).catch(() => {});
+          throw quotaError;
+        }
         let result;
         try {
           result = await providerRegistry.transcribeWithPlanRouting(audioBuffer, {
@@ -547,6 +572,8 @@ function createBackendApp(deps = {}) {
             timingSource: result.timing_source || 'estimated'
           });
         } catch (providerError) {
+          if (shouldCommitTrial) await entitlementService.releaseTrialMinutes({ jobId: billingJobId }).catch(() => {});
+          if (monthlyQuotaConsumed) await entitlementService.refundQuota({ jobId: billingJobId, metricType: 'ai_minutes' }).catch(() => {});
           logger.error?.({
             msg: 'Transcription provider request failed',
             requestId: req.requestId,
@@ -558,6 +585,7 @@ function createBackendApp(deps = {}) {
           });
           throw providerError;
         }
+        if (shouldCommitTrial) await entitlementService.commitTrialMinutes({ jobId: billingJobId });
         return sendJson(res, 200, {
           success: true,
           planCode,
@@ -818,6 +846,7 @@ function createBackendApp(deps = {}) {
           projectId: body.projectId,
           jobType: 'transcription',
           provider: body.provider,
+          isOwnerAdmin: isVerifiedOwnerAdmin(user),
           payload: body,
           idempotencyKey: key
         }));

@@ -1,7 +1,7 @@
 /**
  * Server-authoritative subscription plan catalog for Gana Captions Studio.
  * Approved INR pricing:
- *   - Free:        ₹0/mo   (₹0/yr)      — 5 transcription min/mo, first 2 min free for every account
+ *   - Free:        ₹0/mo   (₹0/yr)      — no recurring transcription minutes; first 2 minutes are a one-time account trial
  *   - Creator:     ₹199/mo (₹1,990/yr)  — preserved grandfathered ₹199 tier (no silent migration)
  *   - Starter:     ₹249/mo              — 30 min transcription, limited templates, 10 GB storage
  *   - Pro Creator: ₹499/mo (₹4,990/yr)  — 60 min transcription, Rough Cut, word masking, 15 GB storage, 2 GB per-file upload
@@ -27,7 +27,7 @@ const PLAN_CATALOG = Object.freeze({
     annualAmountUsdCents: null,
     usdCheckoutEnabled: false,
     razorpayPlanId: null,
-    aiMinutesLimit: 5,
+    aiMinutesLimit: 0,
     freeTrialMinutes: 2,
     firstTwoMinutesFree: true,
     maxProjects: 3,
@@ -52,7 +52,7 @@ const PLAN_CATALOG = Object.freeze({
     planCode: 'creator',
     displayName: 'Creator',
     commercialPricingStatus: 'APPROVED_INR',
-    isActive: true,
+    isActive: false, // grandfathered plan; existing subscriptions remain valid; new purchases use ₹249 Creator
     legacyGrandfathered: true,
     amountPaise: 19900,
     annualAmountPaise: 199000,
@@ -65,7 +65,7 @@ const PLAN_CATALOG = Object.freeze({
     freeTrialMinutes: 2,
     firstTwoMinutesFree: true,
     maxProjects: 25,
-    retentionDays: 30,
+    retentionDays: 98,
     maxBrandKits: 5,
     maxStorageBytes: 10 * 1024 * 1024 * 1024,
     maxFileUploadBytes: null,
@@ -98,7 +98,7 @@ const PLAN_CATALOG = Object.freeze({
     freeTrialMinutes: 2,
     firstTwoMinutesFree: true,
     maxProjects: 25,
-    retentionDays: 30,
+    retentionDays: 98,
     maxBrandKits: 5,
     maxStorageBytes: 10 * 1024 * 1024 * 1024,
     maxFileUploadBytes: null,
@@ -131,7 +131,7 @@ const PLAN_CATALOG = Object.freeze({
     freeTrialMinutes: 2,
     firstTwoMinutesFree: true,
     maxProjects: 100,
-    retentionDays: 30,
+    retentionDays: 98,
     maxBrandKits: 20,
     maxStorageBytes: 15 * 1024 * 1024 * 1024,
     maxFileUploadBytes: 2 * 1024 * 1024 * 1024,
@@ -164,7 +164,7 @@ const PLAN_CATALOG = Object.freeze({
     freeTrialMinutes: 2,
     firstTwoMinutesFree: true,
     maxProjects: 100,
-    retentionDays: 30,
+    retentionDays: 98,
     maxBrandKits: 20,
     maxStorageBytes: 15 * 1024 * 1024 * 1024,
     maxFileUploadBytes: 2 * 1024 * 1024 * 1024,
@@ -197,7 +197,7 @@ const PLAN_CATALOG = Object.freeze({
     freeTrialMinutes: 2,
     firstTwoMinutesFree: true,
     maxProjects: 250,
-    retentionDays: 90,
+    retentionDays: 98,
     maxBrandKits: 50,
     maxStorageBytes: null, // BLOCKED: Team storage quota needs owner confirmation
     maxFileUploadBytes: null, // BLOCKED: Team per-file upload limit needs owner confirmation

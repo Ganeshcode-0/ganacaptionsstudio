@@ -18,21 +18,45 @@ const {
 } = require('../../backend/src/billing/webhook-handler');
 const { ForbiddenError, QuotaExceededError, WebhookSignatureError } = require('../../backend/src/errors/app-errors');
 
-test('EntitlementService enforces approved 5 min Free limit and deduplicates retries via idempotency key', async () => {
+test('Free has no recurring transcription minutes and every plan receives a one-time two-minute trial', async () => {
   const store = new InMemoryEntitlementStore();
   const svc = new EntitlementService(store);
+  const free = await svc.getUserEntitlements('u1');
+  assert.equal(free.remaining.aiMinutes, 0);
+  assert.equal(free.limits.freeTrialMinutes, 2);
+  assert.equal(free.limits.firstTwoMinutesFree, true);
 
-  assert.equal((await svc.getUserEntitlements('u1')).remaining.aiMinutes, 5);
-  await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-1', metricType: 'ai_minutes', units: 3 });
-  // Replay/retry for same job-1 must NOT charge twice
-  const retry = await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-1', metricType: 'ai_minutes', units: 3 });
-  assert.equal(retry.deduplicated, true);
-  assert.equal((await svc.getUserEntitlements('u1')).usage.aiMinutesUsed, 3);
+  const first = await svc.reserveTrialMinutes({ userId: 'u1', jobId: 'trial-1', units: 3 });
+  assert.equal(first.reservedMinutes, 2);
+  const concurrent = await svc.reserveTrialMinutes({ userId: 'u1', jobId: 'trial-2', units: 1 });
+  assert.equal(concurrent.reservedMinutes, 0);
+  await svc.commitTrialMinutes({ jobId: 'trial-1' });
+  assert.equal((await svc.getUserEntitlements('u1')).limits.freeTrialMinutes, 0);
+  assert.equal((await svc.getUserEntitlements('u1')).usage.aiMinutesUsed, 0);
 
   await assert.rejects(
-    svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'job-2', metricType: 'ai_minutes', units: 3 }),
+    svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'monthly-free', metricType: 'ai_minutes', units: 1 }),
     QuotaExceededError
   );
+
+  store.setUserPlan('paid-user', 'pro_creator');
+  const paid = await svc.reserveTrialMinutes({ userId: 'paid-user', jobId: 'paid-trial', units: 1 });
+  assert.equal(paid.reservedMinutes, 1);
+  await svc.commitTrialMinutes({ jobId: 'paid-trial' });
+  const paidEntitlements = await svc.getUserEntitlements('paid-user');
+  assert.equal(paidEntitlements.limits.freeTrialMinutes, 1);
+  assert.equal(paidEntitlements.remaining.aiMinutes, 60);
+});
+
+test('Monthly usage can be refunded after a failed job and retried with the same idempotency key', async () => {
+  const store = new InMemoryEntitlementStore();
+  store.setUserPlan('u1', 'pro_creator', 'active');
+  const svc = new EntitlementService(store);
+  await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'retry-1', metricType: 'ai_minutes', units: 2 });
+  await svc.refundQuota({ jobId: 'retry-1', metricType: 'ai_minutes' });
+  const retry = await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'retry-1', metricType: 'ai_minutes', units: 2 });
+  assert.equal(retry.deducted, true);
+  assert.equal((await svc.getUserEntitlements('u1')).usage.aiMinutesUsed, 2);
 });
 
 test('Approved INR plan catalog exposes exact pricing, behind-person masking, and keeps USD disabled', () => {
@@ -43,7 +67,8 @@ test('Approved INR plan catalog exposes exact pricing, behind-person masking, an
   const studio = catalog.getPlan('studio');
 
   assert.equal(free.amountPaise, 0);
-  assert.equal(free.aiMinutesLimit, 5);
+  assert.equal(free.aiMinutesLimit, 0);
+  assert.equal(free.freeTrialMinutes, 2);
   assert.equal(free.behindPersonMasking, false);
 
   assert.equal(creator.amountPaise, 19900);
@@ -196,7 +221,7 @@ test('Confirmed INR plan rules preserve ₹199 creator, add ₹249/₹549, updat
   const proPlus = catalog.getPlan('pro_plus');
   const studio = catalog.getPlan('studio');
 
-  for (const p of [free, creator, starter, pro, proPlus, studio]) {
+  for (const p of [free, starter, pro, proPlus, studio]) {
     assert.equal(p.isActive, true);
     assert.equal(p.freeTrialMinutes, 2);
     assert.equal(p.firstTwoMinutesFree, true);
@@ -205,10 +230,13 @@ test('Confirmed INR plan rules preserve ₹199 creator, add ₹249/₹549, updat
   // FREE: 200 MB storage, 7-day retention, first 2 min free
   assert.equal(free.maxStorageBytes, 200 * 1024 * 1024);
   assert.equal(free.retentionDays, 7);
+  for (const paidPlan of [creator, starter, pro, proPlus, studio]) assert.equal(paidPlan.retentionDays, 98);
 
   // Preserved ₹199 compatibility
   assert.equal(creator.amountPaise, 19900);
   assert.equal(creator.legacyGrandfathered, true);
+  assert.equal(creator.isActive, false);
+  assert.equal(creator.retentionDays, 98);
 
   // ₹249 (CREATOR): 30 min transcription, limited templates, 10 GB storage
   assert.equal(starter.amountPaise, 24900);

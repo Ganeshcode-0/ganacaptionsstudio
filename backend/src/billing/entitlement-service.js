@@ -18,6 +18,8 @@ class InMemoryEntitlementStore {
     this.userPlans = new Map();
     this.counters = new Map();
     this.ledgerByKey = new Map();
+    this.trialUsage = new Map();
+    this.trialLedgerByJobId = new Map();
   }
 
   setUserPlan(userId, planCode, status = 'active') {
@@ -45,6 +47,61 @@ class InMemoryEntitlementStore {
       });
     }
     return this.counters.get(key);
+  }
+
+  getTrialUsage(userId) {
+    const record = this.trialUsage.get(userId) || { usedMinutes: 0, reservedMinutes: 0 };
+    return {
+      usedMinutes: record.usedMinutes,
+      reservedMinutes: record.reservedMinutes,
+      remainingMinutes: Math.max(0, 2 - record.usedMinutes - record.reservedMinutes)
+    };
+  }
+
+  async reserveTrialMinutes({ userId, jobId, units }) {
+    if (!userId || !jobId || !Number.isInteger(units) || units <= 0) {
+      throw new ValidationError('userId, jobId, and positive trial minutes are required.');
+    }
+    const old = this.trialLedgerByJobId.get(jobId);
+    if (old && old.userId !== userId) throw new ValidationError('Trial reservation job belongs to a different user.');
+    if (old?.status === 'consumed') return { reservedMinutes: old.minutes, alreadyConsumed: true, deduplicated: true };
+    if (old?.status === 'reserved') return { reservedMinutes: old.minutes, alreadyReserved: true, deduplicated: true };
+
+    const usage = this.trialUsage.get(userId) || { usedMinutes: 0, reservedMinutes: 0 };
+    const reservedMinutes = Math.min(units, Math.max(0, 2 - usage.usedMinutes - usage.reservedMinutes));
+    if (!reservedMinutes) {
+      this.trialUsage.set(userId, usage);
+      return { reservedMinutes: 0 };
+    }
+    usage.reservedMinutes += reservedMinutes;
+    this.trialUsage.set(userId, usage);
+    this.trialLedgerByJobId.set(jobId, { userId, minutes: reservedMinutes, status: 'reserved' });
+    return { reservedMinutes };
+  }
+
+  async commitTrialMinutes({ jobId }) {
+    const entry = this.trialLedgerByJobId.get(jobId);
+    if (!entry) return { committed: false, reason: 'not_found' };
+    if (entry.status === 'consumed') return { committed: true, alreadyCommitted: true, minutes: entry.minutes };
+    if (entry.status !== 'reserved') return { committed: false, reason: entry.status };
+    const usage = this.trialUsage.get(entry.userId) || { usedMinutes: 0, reservedMinutes: 0 };
+    usage.reservedMinutes = Math.max(0, usage.reservedMinutes - entry.minutes);
+    usage.usedMinutes = Math.min(2, usage.usedMinutes + entry.minutes);
+    entry.status = 'consumed';
+    this.trialUsage.set(entry.userId, usage);
+    this.trialLedgerByJobId.set(jobId, entry);
+    return { committed: true, minutes: entry.minutes };
+  }
+
+  async releaseTrialMinutes({ jobId }) {
+    const entry = this.trialLedgerByJobId.get(jobId);
+    if (!entry || entry.status !== 'reserved') return { released: false, reason: entry?.status || 'not_found' };
+    const usage = this.trialUsage.get(entry.userId) || { usedMinutes: 0, reservedMinutes: 0 };
+    usage.reservedMinutes = Math.max(0, usage.reservedMinutes - entry.minutes);
+    entry.status = 'refunded';
+    this.trialUsage.set(entry.userId, usage);
+    this.trialLedgerByJobId.set(jobId, entry);
+    return { released: true, minutes: entry.minutes };
   }
 }
 
@@ -95,12 +152,16 @@ class EntitlementService {
     }
 
     const plan = await this.store.getEffectivePlan(userId);
+    const trialUsage = typeof this.store.getTrialUsage === 'function'
+      ? await this.store.getTrialUsage(userId)
+      : { usedMinutes: 0, remainingMinutes: 2 };
     return {
       planCode: plan.planCode,
       unlimited: false,
       limits: {
         aiMinutesLimit: plan.aiMinutesLimit,
-        freeTrialMinutes: plan.freeTrialMinutes ?? 2,
+        freeTrialMinutes: trialUsage.remainingMinutes,
+        freeTrialMinutesUsed: trialUsage.usedMinutes,
         firstTwoMinutesFree: plan.firstTwoMinutesFree !== false,
         maxProjects: plan.maxProjects,
         maxBrandKits: plan.maxBrandKits,
@@ -142,6 +203,46 @@ class EntitlementService {
         limit: plan.maxProjects
       });
     }
+  }
+
+  async getTrialUsage(userId) {
+    return typeof this.store.getTrialUsage === 'function'
+      ? this.store.getTrialUsage(userId)
+      : { usedMinutes: 0, reservedMinutes: 0, remainingMinutes: 2 };
+  }
+
+  async reserveTrialMinutes({ userId, jobId, units }) {
+    return typeof this.store.reserveTrialMinutes === 'function'
+      ? this.store.reserveTrialMinutes({ userId, jobId, units })
+      : { reservedMinutes: 0 };
+  }
+
+  async commitTrialMinutes({ jobId }) {
+    return typeof this.store.commitTrialMinutes === 'function'
+      ? this.store.commitTrialMinutes({ jobId })
+      : { committed: false, reason: 'unsupported' };
+  }
+
+  async releaseTrialMinutes({ jobId }) {
+    return typeof this.store.releaseTrialMinutes === 'function'
+      ? this.store.releaseTrialMinutes({ jobId })
+      : { released: false, reason: 'unsupported' };
+  }
+
+  async refundQuota({ jobId, metricType }) {
+    if (typeof this.store.refundQuotaAtomic === 'function') {
+      return this.store.refundQuotaAtomic({ jobId, metricType });
+    }
+    const key = `${jobId}:${metricType}`;
+    const entry = this.store.ledgerByKey?.get(key);
+    if (!entry) return { refunded: false, reason: 'not_found' };
+    const counter = await this.store.getCounter(entry.userId, entry.billingPeriodStart);
+    if (metricType === 'ai_minutes') counter.aiMinutesUsed = Math.max(0, counter.aiMinutesUsed - entry.deltaUnits);
+    else if (metricType === 'rough_cut_minutes') counter.roughCutMinutesUsed = Math.max(0, counter.roughCutMinutesUsed - entry.deltaUnits);
+    else if (metricType === 'exports') counter.exportsCount = Math.max(0, counter.exportsCount - entry.deltaUnits);
+    else if (metricType === 'storage_bytes') counter.storageBytesUsed = Math.max(0, counter.storageBytesUsed - entry.deltaUnits);
+    this.store.ledgerByKey.delete(key);
+    return { refunded: true, units: entry.deltaUnits };
   }
 
   /**
