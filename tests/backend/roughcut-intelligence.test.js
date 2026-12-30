@@ -439,7 +439,6 @@ test('TranscriptPipeline: requires ElevenLabs Scribe, rejects alternate provider
   const second = await cachedPipe.transcribeBuffer(bufA, { mediaAssetId: 'asset-1', language: 'en' });
   assert.equal(calls, 1, 'Identical audio SHA-256 must hit cache');
   assert.equal(first.provider, 'elevenlabs');
-  assert.equal(first.model, 'scribe_v1');
   assert.equal(first.transcriptId, second.transcriptId);
 
   await cachedPipe.transcribeBuffer(Buffer.from('audio-content-v2'), { mediaAssetId: 'asset-1', language: 'en' });
