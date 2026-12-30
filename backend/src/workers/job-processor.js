@@ -30,7 +30,13 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
 
     async transcription(job, ctx) {
       if (!providerRegistry) throw new ValidationError('ProviderRegistry is required.');
-      const provider = providerRegistry.get(job.provider || job.payload.provider || 'gemini');
+      const requestedProvider = String(job.provider || job.payload.provider || 'elevenlabs').toLowerCase();
+      if (requestedProvider !== 'elevenlabs') {
+        throw new ValidationError('Queued transcription job rejected: only ElevenLabs is enabled.');
+      }
+      const provider = providerRegistry.get('elevenlabs');
+      const model = providerRegistry.resolveModel('elevenlabs', job.payload.model || 'scribe_v1');
+      provider.requireConfigured();
       const language = job.payload.language || 'auto';
       const billedMinutes = Math.max(1, Math.ceil((Number(job.payload.durationSec) || 60) / 60));
 
@@ -57,6 +63,7 @@ function createJobHandlers({ providerRegistry, storage, mediaTools, entitlementS
 
       const transcript = await provider.transcribe(audioBuffer, {
         language,
+        model,
         durationSec: job.payload.durationSec,
         signal: ctx.signal
       });
