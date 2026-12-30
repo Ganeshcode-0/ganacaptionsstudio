@@ -67,6 +67,7 @@ Repository SQL migration filenames do not match the live remote migration names 
 - Agency ₹499: 15 GB, 2 GB per-file upload cap.
 - Agency Plus ₹549: same storage/file cap as Agency.
 - Team ₹1499: four members and shared usage; Team customer storage/per-file values remain **unset** until owner approval.
+- Team media uploads fail closed while either limit is unset or the status remains `BLOCKED_NEEDS_OWNER_CONFIRMATION`; null limits must never be interpreted as unlimited.
 - Paid media retention: 98 days.
 - Backend application-wide hard cap: 8 GB. This is separate from per-customer plan quotas and is a release-scale constraint to review before opening uploads broadly.
 - Server-side quota enforcement is authoritative; UI counters are not.
