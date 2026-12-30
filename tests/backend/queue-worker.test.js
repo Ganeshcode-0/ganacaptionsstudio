@@ -73,7 +73,7 @@ test('BackgroundWorker handles priority claim, idempotent enqueue, crash lease r
   assert.equal(done.progressPct, 100);
   // Quota consumed once (120s -> 2 minutes) even if retried with same job.id
   await entitlementService.assertAndConsumeQuota({ userId: 'u1', jobId: first.job.id, metricType: 'ai_minutes', units: 2 });
-  assert.equal(entitlementService.getUserEntitlements('u1').usage.aiMinutesUsed, 2);
+  assert.equal((await entitlementService.getUserEntitlements('u1')).usage.aiMinutesUsed, 2);
 
   // Cross-user cancellation blocked
   assert.throws(() => queue.cancelOwnedJob('u2', first.job.id), ForbiddenError);
