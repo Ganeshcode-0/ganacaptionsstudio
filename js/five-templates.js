@@ -179,20 +179,16 @@
     return { changed: versionChanged || migratedCaptions > 0, migratedCaptions };
   }
 
-  const CUSTOMER_APPROVED_IDS = Object.freeze([
-    'clean_word_drop',
-    'ac_yellow_glow_bg',
-    'clip9_emerald_serif_editorial',
-    'ac_auto_cap_2_red',
-    'ac_blockbuster'
-  ]);
+  // Keep the compatibility export name, but expose the entire canonical catalogue.
+  // There is no customer-facing five-template cap.
+  const CUSTOMER_APPROVED_IDS = Object.freeze(TEMPLATES.map(item => item.id));
 
   function getAll() {
     return TEMPLATES.slice();
   }
 
   function getCustomerFacing() {
-    return CUSTOMER_APPROVED_IDS.map(id => BY_ID.get(id)).filter(Boolean);
+    return getAll();
   }
 
   function escapeHtml(s) {
