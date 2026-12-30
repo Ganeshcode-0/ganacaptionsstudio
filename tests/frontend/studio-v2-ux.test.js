@@ -47,6 +47,19 @@ test('Studio uses the advanced HSV text colour picker with HEX, RGB and export-m
   assert.match(studio, /ganaHueWheel/);
 });
 
+test('Studio inspector dock supports persisted left/right docking and keyboard or pointer resizing without changing the mobile sheet', () => {
+  assert.match(studio, /id="inspectorResizeHandle"/);
+  assert.match(studio, /id="btnToggleInspectorDock"/);
+  assert.match(studio, /gana-inspector-dock-left #editorBody/);
+  assert.match(studio, /grid-template-columns: var\(--gana-inspector-width, 375px\) minmax\(0, 1fr\)/);
+  assert.match(studio, /gana:studio:inspector-layout:v1/);
+  assert.match(studio, /inspectorResizeHandle\?\.addEventListener\('pointerdown'/);
+  assert.match(studio, /inspectorResizeHandle\?\.addEventListener\('keydown'/);
+  assert.match(studio, /ArrowLeft.*ArrowRight/);
+  assert.match(studio, /#inspectorDock\.sheet-open \{ transform: translateY\(0%\); \}/);
+  assert.match(studio, /#btnToggleInspectorDock \{ display: none !important; \}/);
+});
+
 test('F toggles Studio V2 fullscreen, Escape exits, and typing or modified shortcuts are ignored', () => {
   assert.ok(studio.includes('function setStudioFullscreen(enabled)'));
   assert.ok(studio.includes('function toggleStudioFullscreen()'));
