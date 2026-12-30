@@ -41,6 +41,7 @@ const { AdminService } = require('./admin/admin-service');
 const { PostgresAdminStore } = require('./admin/postgres-admin-store');
 const { RazorpayGatewayClient, BillingService } = require('./billing/razorpay');
 const { InMemoryBillingStore } = require('./billing/webhook-handler');
+const { PostgresBillingStore } = require('./billing/postgres-billing-store');
 const { ByosProviderManager } = require('./storage/byos-provider');
 const { RoughCutStudioService } = require('./workflows/workflows');
 
@@ -193,7 +194,7 @@ const adminService = new AdminService({
   providerRegistry,
   ownerAdminEmail: config.ownerAdminEmail
 });
-const billingStore = new InMemoryBillingStore();
+const billingStore = config.databaseUrl ? new PostgresBillingStore(db) : new InMemoryBillingStore();
 
 let gateway = null;
 let billingService = null;

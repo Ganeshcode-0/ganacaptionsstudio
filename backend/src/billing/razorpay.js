@@ -205,7 +205,10 @@ class BillingService {
         userId: actorUserId,
         razorpaySubscriptionId: dbSub.razorpaySubscriptionId,
         razorpayPaymentId: payload.razorpayPaymentId,
-        status: nextState
+        status: nextState,
+        amountPaise: gatewayPayment.amount,
+        currency: gatewayPayment.currency,
+        method: gatewayPayment.method || null
       });
       if (typeof this.entitlementService?.store?.setUserPlan === 'function') {
         await this.entitlementService.store.setUserPlan(actorUserId, dbSub.planCode, nextState);
@@ -233,7 +236,10 @@ class BillingService {
     const paid = await this.billingRepo.markOrderPaid({
       userId: actorUserId,
       razorpayOrderId: dbOrder.razorpayOrderId,
-      razorpayPaymentId: payload.razorpayPaymentId
+      razorpayPaymentId: payload.razorpayPaymentId,
+      amountPaise: gatewayPayment.amount,
+      currency: gatewayPayment.currency,
+      method: gatewayPayment.method || null
     });
     if (typeof this.entitlementService?.store?.setUserPlan === 'function') {
       await this.entitlementService.store.setUserPlan(actorUserId, dbOrder.planCode, 'active');
