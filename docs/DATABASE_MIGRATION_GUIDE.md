@@ -42,7 +42,7 @@ The live `subscription_plans` query returned these configured plan rows (INR amo
 | Agency Plus | ₹549 | 15 GB | 2 GB | 98 days | Active |
 | Team | ₹1,499 | Not set | Not set | 98 days | Four members and 240 shared minutes; storage status is `BLOCKED_NEEDS_OWNER_CONFIRMATION` |
 
-The ₹199 Creator and zero-priced legacy Agency rows remain inactive. All paid-plan `razorpay_plan_id` values are NULL; checkout must remain gated. The Team storage and per-file values must not be guessed or filled without owner approval.
+The ₹199 Creator and zero-priced legacy Agency rows remain inactive. All paid-plan `razorpay_plan_id` values are NULL; checkout must remain gated. The Team storage and per-file values must not be guessed or filled without owner approval. The upload reservation service now blocks Team uploads while the status is `BLOCKED_NEEDS_OWNER_CONFIRMATION` or either limit is null; it permits uploads only after approved values and a non-blocked status are configured.
 
 Repository file `007_confirmed_plan_tiers.sql` is not an independently applied migration in the remote history. The later `008_plan_catalog_and_trial_minutes` migration is recorded and the live schema/plan rows already contain the expanded catalogue. Do not replay migration 007 simply to make its filename appear in the remote history.
 
