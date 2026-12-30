@@ -30,6 +30,8 @@ test('js/transcription.js normalizers populate per-word textTenglish/romanized w
   assert.equal(groqCaps[0].words[0].id, 'groq_w1');
   assert.equal(groqCaps[0].words[0].textTenglish, 'Studio tho');
   assert.equal(groqCaps[0].words[0].romanized, 'Studio tho');
+  assert.equal(groqCaps[0].words[0].timingSource, 'asr_word');
+  assert.equal(groqCaps[0].words[0].timing_source, 'asr_word');
   assert.equal(groqCaps[0].words[0].start, 0.1);
   assert.equal(groqCaps[0].words[0].end, 0.9);
   assert.equal(groqCaps[0].words[1].textTenglish, 'video');
@@ -45,6 +47,8 @@ test('js/transcription.js normalizers populate per-word textTenglish/romanized w
   assert.equal(elevenCaps[0].words.length, 2);
   assert.equal(elevenCaps[0].words[0].id, 'el_w1');
   assert.equal(elevenCaps[0].words[0].textTenglish, 'page ni');
+  assert.equal(elevenCaps[0].words[0].timingSource, 'asr_word');
+  assert.equal(elevenCaps[0].words[0].timing_source, 'asr_word');
   assert.equal(elevenCaps[0].words[1].textTenglish, 'follow');
   assert.equal(elevenCaps[0].textTenglish, 'page ni follow');
 
@@ -62,6 +66,7 @@ test('js/transcription.js normalizers populate per-word textTenglish/romanized w
   assert.equal(sarvamCaps[0].words[0].textTenglish, 'namaskaram');
   assert.equal(sarvamCaps[0].words[1].textTenglish, 'friends');
   assert.equal(sarvamCaps[0].words[0].timingSource, 'asr_word');
+  assert.equal(sarvamCaps[0].words[0].timing_source, 'asr_word');
 
   // 4. Gemini: populates per-word textTenglish, preserves estimated provenance, never fabricates missing word timings
   const geminiCaps = svc.normalizeGemini({
@@ -83,6 +88,7 @@ test('js/transcription.js normalizers populate per-word textTenglish/romanized w
   assert.equal(geminiCaps[0].words[0].textTenglish, 'Gana');
   assert.equal(geminiCaps[0].words[1].textTenglish, 'Studio tho');
   assert.equal(geminiCaps[0].words[1].timingSource, 'estimated');
+  assert.equal(geminiCaps[0].words[1].timing_source, 'estimated');
 });
 
 test('TransliterationEngine.romanizeWords and rechunkCaptions handle 1-to-many without breaking timings', () => {

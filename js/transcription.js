@@ -185,6 +185,7 @@ class TranscriptionService {
       if (!wText || !Number.isFinite(startNum) || !Number.isFinite(endNum)) continue;
 
       const wTeng = String(w.textTenglish || w.romanized || this._toTenglish(wText)).trim();
+      const resolvedTimingSource = w.timingSource || w.timing_source || defaultTimingSource;
       const entry = {
         id: w.id || w.wordId || `w_${segIdx}_${wIdx}`,
         text: wText,
@@ -192,7 +193,8 @@ class TranscriptionService {
         romanized: wTeng,
         start: Number(startNum.toFixed(3)),
         end: Number(endNum.toFixed(3)),
-        timingSource: w.timingSource || w.timing_source || defaultTimingSource
+        timingSource: resolvedTimingSource,
+        timing_source: resolvedTimingSource
       };
       if (w.textEnglish) entry.textEnglish = w.textEnglish;
       if (w.textTelugu) entry.textTelugu = w.textTelugu;
