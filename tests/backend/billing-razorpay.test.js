@@ -49,7 +49,9 @@ test('Free has no recurring transcription minutes and every plan receives a one-
 });
 
 test('Monthly usage can be refunded after a failed job and retried with the same idempotency key', async () => {
-  const svc = new EntitlementService(new InMemoryEntitlementStore());
+  const store = new InMemoryEntitlementStore();
+  store.setUserPlan('u1', 'pro_creator', 'active');
+  const svc = new EntitlementService(store);
   await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'retry-1', metricType: 'ai_minutes', units: 2 });
   await svc.refundQuota({ jobId: 'retry-1', metricType: 'ai_minutes' });
   const retry = await svc.assertAndConsumeQuota({ userId: 'u1', jobId: 'retry-1', metricType: 'ai_minutes', units: 2 });
