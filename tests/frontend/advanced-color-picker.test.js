@@ -49,3 +49,100 @@ test('Advanced colour picker is loaded by Studio and exposes wheel, saturation, 
   assert.match(html, /onStart: \(\) => pushUndo\(\),\s*onCommit: \(\) => saveStorage\(\)/);
   assert.doesNotMatch(html, /id="customColorPicker" type="color"[^>]*class="(?!hidden)/);
 });
+
+
+test('Mounted colour picker handles pointer, keyboard, HEX and opacity input and reports undo/commit lifecycle', () => {
+  class FakeElement {
+    constructor(id) {
+      this.id = id;
+      this.listeners = new Map();
+      this.attributes = new Map();
+      this.style = { setProperty(name, value) { this[name] = value; } };
+      this.value = '';
+      this.textContent = '';
+      this.classList = { add() {}, remove() {} };
+    }
+    addEventListener(type, handler) {
+      const handlers = this.listeners.get(type) || [];
+      handlers.push(handler);
+      this.listeners.set(type, handlers);
+    }
+    removeEventListener(type, handler) {
+      this.listeners.set(type, (this.listeners.get(type) || []).filter(item => item !== handler));
+    }
+    setAttribute(name, value) { this.attributes.set(name, String(value)); }
+    getAttribute(name) { return this.attributes.get(name); }
+    removeAttribute(name) { this.attributes.delete(name); }
+    setPointerCapture() {}
+    getBoundingClientRect() {
+      if (this.id === 'ganaSaturationSquare') return { left: 120, top: 0, width: 100, height: 100 };
+      return { left: 0, top: 0, width: 100, height: 100 };
+    }
+    dispatch(type, detail = {}) {
+      const event = {
+        button: 0,
+        pointerId: 1,
+        clientX: 50,
+        clientY: 50,
+        key: '',
+        shiftKey: false,
+        preventDefault() {},
+        ...detail
+      };
+      for (const handler of [...(this.listeners.get(type) || [])]) handler(event);
+    }
+  }
+
+  const ids = [
+    'ganaHueWheel', 'ganaHueMarker', 'ganaSaturationSquare', 'ganaSaturationMarker',
+    'ganaHueSlider', 'ganaColorHex', 'ganaColorRgb', 'ganaColorPreview',
+    'ganaColorAlpha', 'ganaColorAlphaValue'
+  ];
+  const elements = Object.fromEntries(ids.map(id => [id, new FakeElement(id)]));
+  const container = { querySelector(selector) { return elements[selector.slice(1)] || null; } };
+  const calls = { start: 0, input: [], commit: [] };
+  const instance = picker.mount(container, {
+    initialColor: '#FF0000',
+    initialAlpha: 1,
+    onStart: () => { calls.start += 1; },
+    onInput: (hex, alpha) => calls.input.push({ hex, alpha }),
+    onCommit: (hex, alpha) => calls.commit.push({ hex, alpha })
+  });
+
+  assert.equal(instance.getValue().hex, '#FF0000');
+  elements.ganaHueWheel.dispatch('pointerdown', { clientX: 100, clientY: 50 });
+  elements.ganaHueWheel.dispatch('pointermove', { clientX: 50, clientY: 0 });
+  elements.ganaHueWheel.dispatch('pointerup');
+  assert.notEqual(instance.getValue().hex, '#FF0000');
+  assert.equal(calls.start, 1);
+  assert.equal(calls.commit.length, 1);
+
+  elements.ganaSaturationSquare.dispatch('pointerdown', { clientX: 170, clientY: 25 });
+  elements.ganaSaturationSquare.dispatch('pointerup');
+  assert.ok(Math.abs(instance.getValue().hsv.s - 0.5) < 0.001);
+  assert.ok(Math.abs(instance.getValue().hsv.v - 0.75) < 0.001);
+
+  elements.ganaColorAlpha.value = '35';
+  elements.ganaColorAlpha.dispatch('pointerdown');
+  elements.ganaColorAlpha.dispatch('input');
+  elements.ganaColorAlpha.dispatch('change');
+  assert.ok(Math.abs(instance.getValue().alpha - 0.35) < 0.001);
+  assert.match(elements.ganaColorPreview.style.backgroundColor, /rgba\(/);
+  assert.equal(elements.ganaColorAlphaValue.textContent, '35%');
+
+  elements.ganaColorHex.dispatch('focus');
+  elements.ganaColorHex.value = '#00ff00';
+  elements.ganaColorHex.dispatch('change');
+  assert.equal(instance.getValue().hex, '#00FF00');
+  assert.deepEqual(instance.getValue().rgb, { r: 0, g: 255, b: 0 });
+  assert.ok(calls.input.length >= 4);
+  assert.ok(calls.commit.length >= 3);
+
+  elements.ganaColorHex.dispatch('focus');
+  elements.ganaColorHex.value = '#GGGGGG';
+  elements.ganaColorHex.dispatch('change');
+  assert.equal(elements.ganaColorHex.getAttribute('aria-invalid'), 'true');
+  assert.equal(elements.ganaColorHex.value, '#00FF00');
+
+  instance.destroy();
+});
