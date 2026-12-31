@@ -1174,6 +1174,44 @@
       };
     }
 
+    autoApplyConfidentCuts(projectId) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      const safeCategories = new Set(['repeated_take', 'false_start', 'filler_disfluency', 'long_pause']);
+      const prevTimeline = JSON.parse(JSON.stringify(this._ensureTimelineDocument(proj)));
+      const changes = [];
+      for (const suggestion of proj.suggestions || []) {
+        if (!safeCategories.has(suggestion.analysisType) ||
+            suggestion.suggestedAction !== 'cut' ||
+            suggestion.reviewStatus !== 'pending') continue;
+        changes.push({
+          suggestionId: suggestion.suggestionId,
+          prevStatus: suggestion.reviewStatus,
+          prevAdjustedStartSec: suggestion.adjustedStartSec,
+          prevAdjustedEndSec: suggestion.adjustedEndSec,
+          nextStatus: 'accepted',
+          nextAdjustedStartSec: suggestion.adjustedStartSec,
+          nextAdjustedEndSec: suggestion.adjustedEndSec
+        });
+        suggestion.reviewStatus = 'accepted';
+        suggestion.reviewedAt = new Date().toISOString();
+      }
+      if (changes.length > 0) {
+        this._syncBaseTimeline(proj);
+        const nextTimeline = JSON.parse(JSON.stringify(this._ensureTimelineDocument(proj)));
+        proj.undoStack = proj.undoStack || [];
+        proj.undoStack.push({ type: 'auto_rough_cut', prevTimeline, nextTimeline, changes });
+        proj.redoStack = [];
+        proj.updatedAt = new Date().toISOString();
+        this._save();
+      }
+      return {
+        updatedCount: changes.length,
+        autoAcceptedCategories: [...safeCategories],
+        ...computeKeepRangesClient(proj.sourceDurationSec, proj)
+      };
+    }
+
     undo(projectId) {
       const proj = this.projects.find(p => p.id === projectId);
       if (!proj) throw new Error('Rough cut project not found.');
@@ -2583,6 +2621,13 @@
           timingSource
         }, { silenceRanges });
 
+        updateRoughCutTranscriptionProgress(88, 'Selecting the strongest takes and applying confident trims…');
+        const autoCutResult = rcController.autoApplyConfidentCuts(project.id);
+        const plannedScript = document.getElementById('rcScriptTextarea')?.value?.trim();
+        if (plannedScript) {
+          rcController.attachAndMatchScript(project.id, plannedScript);
+        }
+
         const textInput = document.getElementById('rcTranscriptImportInput');
         if (textInput) textInput.value = sentences.map(sentence =>
           `[${sentence.startSec.toFixed(2)}-${sentence.endSec.toFixed(2)}] ${sentence.text}`
@@ -2593,7 +2638,8 @@
           : 'The speech service returned segment timing only; individual word timings are estimated.';
         updateRoughCutTranscriptionProgress(100, `Transcript ready. ${timingMessage}`);
         renderRoughCutWorkspace();
-        globalScope.showToast?.(`Analyzed ${sentences.length} speech segments. ${(project.suggestions || []).length} editing suggestion(s). ${timingMessage}`);
+        const pendingReview = (project.suggestions || []).filter(item => item.reviewStatus === 'pending').length;
+        globalScope.showToast?.(`Rough Cut ready: ${autoCutResult.updatedCount} confident trims applied; ${pendingReview} suggestions left to review. ${timingMessage}`);
       } catch (error) {
         if (controller.signal.aborted || error?.name === 'AbortError') {
           updateRoughCutTranscriptionProgress(0, 'Transcription cancelled.');
