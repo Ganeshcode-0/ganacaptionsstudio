@@ -393,13 +393,30 @@
     #editorView #editorBody, #editorView #stageAndTimeline { background: #171717; color: #e5e7eb; }
     #editorView #inspectorDock { background: #1d1d1d; color: #e5e7eb; border-color: rgba(255,255,255,.10); }
     #editorView #timelineSection { background: #181818 !important; position: relative; }
+    #editorView #editorTransportBar { background: #101010 !important; border-color: rgba(255,255,255,.10) !important; color: #d4d4d4; }
+    #editorView #timelineToolbar { background: #202020 !important; border-color: rgba(255,255,255,.08) !important; color: #a3a3a3; }
+    #editorView #mobileBottomDock { background: #101010 !important; border-color: rgba(255,255,255,.10) !important; color: #d4d4d4; }
+    #editorView #timelineRuler { background: #222222 !important; border-color: rgba(255,255,255,.09); }
+    #editorView #videoTrackRow, #editorView #captionTrackRow, #editorView #audioTrackRow { background: #1b1b1b; border-bottom: 1px solid rgba(255,255,255,.055); }
+    #editorView #timelineResizeHandle { background: #202020; }
+    #editorView #timelineResizeHandle::after { background: #737373; }
+    #editorView #timelineSection .timeline-track-gutter { width: 88px; min-width: 88px; }
+    #editorView .video-track-gutter { gap: 4px; }
+    #editorView .video-track-visibility { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.10); background: #292929; color: #d4d4d4; border-radius: 5px; font-size: 10px; pointer-events: auto; }
+    #editorView .video-track-visibility:hover { background: #383838; color: #fff; }
+    #editorView .timeline-track-gutter > span { color: #d4d4d4; }
+    #editorView .timeline-extra-label { border: 1px solid rgba(255,255,255,.08); }
+    #editorView .tl-clip { color: #171717; }
+    #editorView .tl-clip.selected { box-shadow: 0 0 0 2px #60a5fa, 0 3px 12px rgba(0,0,0,.35); }
+    #editorView .tl-trim-handle { background: #60a5fa; }
+    #editorView .tl-trim-handle::after { background: #172033; }
     #editorView .timeline-track-gutter { background: linear-gradient(90deg,#202020 0%,#202020 88%,rgba(32,32,32,.94) 100%); border-color: rgba(255,255,255,.09); position: sticky; left: 0; z-index: 18; }
     #editorView .timeline-extra-row { background: #1b1b1b; border-color: rgba(255,255,255,.07); }
     #editorView .timeline-extra-label { background: #202020; color: #c4c4c4; position: sticky; left: 8px; z-index: 19; }
     #editorView .timeline-track-gutter svg { width: 12px; height: 12px; flex: 0 0 12px; margin-right: 6px; fill: none; stroke: #a3a3a3; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     #editorView .timeline-extra-icon { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; margin-right: 5px; border-radius: 3px; background: #343434; color: #e5e5e5; font-size: 9px; font-weight: 800; }
     #editorView .timeline-extra-track.is-drop-target, #editorView #trackCaptions.is-drop-target { outline: 1px solid #60a5fa; outline-offset: -1px; background-color: rgba(59,130,246,.12); }
-    #editorView #playheadLine { position: absolute; top: 40px; bottom: 0; width: 2px; z-index: 30; pointer-events: none; left: var(--gana-playhead-left, 50%) !important; transform: translateX(-1px) !important; will-change: auto; }
+    #editorView #playheadLine { position: absolute; top: 64px; bottom: 0; width: 2px; z-index: 30; pointer-events: none; left: var(--gana-playhead-left, 50%) !important; transform: translateX(-1px) !important; will-change: auto; }
 
     /* Keep timeline geometry functional when external utility CSS is unavailable. */
     #editorView #timelineScroll { position: relative; }
@@ -421,10 +438,10 @@
     #editorView #timelineGridLines { position: absolute !important; left: 0; right: 0; top: 24px; bottom: 0; pointer-events: none; }
     #editorView #timelineStartLine { position: absolute !important; top: 24px; bottom: 0; width: 1px; pointer-events: none; }
     #editorView .timeline-extra-track { position: absolute !important; top: 0; right: 0; bottom: 0; }
-    #editorView #playheadGrabber { background: #f5f5f5; border-color: #737373; }
+    #editorView #playheadGrabber { background: #F97316; border-color: #FDBA74; }
     #editorView #canvasSelectionBox { touch-action: none; cursor: move; }
     #editorView .tl-clip { background-image: linear-gradient(180deg,rgba(255,255,255,.08),transparent); box-shadow: inset 0 0 0 1px rgba(0,0,0,.16); }
-    #editorView .tl-clip.selected { box-shadow: 0 0 0 2px #f5f5f5, 0 3px 12px rgba(0,0,0,.3); }
+    #editorView .tl-clip.selected { box-shadow: 0 0 0 2px #60a5fa, 0 3px 12px rgba(0,0,0,.35); }
 
     /* Automatic Responsive Layout (Zero Manual Toggle) */
     #editorBody {
@@ -589,7 +606,7 @@
     #editorView { display: flex !important; flex-direction: column !important; width: 100%; height: 100%; overflow: hidden; }
     #editorView.hidden { display: none !important; }
     #editorView.flex { display: flex !important; }
-    #editorView > header { flex: 0 0 52px; height: 52px; min-height: 52px; }
+    #editorView > header { flex: 0 0 52px; height: 52px; min-height: 52px; background: #101010 !important; color: #e5e7eb; border-color: rgba(255,255,255,.10) !important; }
     #editorView #editorBody { flex: 1 1 auto; height: auto !important; min-height: 0 !important; overflow: hidden; }
     #editorView #stageAndTimeline { flex: 1 1 0%; min-height: 0; }
     #editorView #fixedStageBox { flex: 1 1 auto; min-height: 210px; }
@@ -836,7 +853,7 @@
         </div>
 
         <!-- SLIM TRANSPORT BAR (Fullscreen, Audio, Play, Undo/Redo) -->
-        <div class="h-10 shrink-0 px-3 bg-[#0B0E16] border-y border-white/10 flex items-center justify-between">
+        <div id="editorTransportBar" class="h-10 shrink-0 px-3 bg-[#0B0E16] border-y border-white/10 flex items-center justify-between">
           <div class="flex items-center gap-2">
             <button id="btnFullscreen" type="button" title="Toggle fullscreen preview" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-300">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
@@ -845,7 +862,7 @@
             <span id="timecodeDisplay" class="font-mono text-[11px] text-slate-300 tabular-nums">00:00 / 00:00</span>
           </div>
 
-          <button id="btnPlayPause" type="button" class="w-9 h-9 rounded-full bg-white text-[#07090F] flex items-center justify-center shadow hover:scale-105 transition-transform">
+          <button id="btnPlayPause" type="button" class="w-9 h-9 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow hover:brightness-110 hover:scale-105 transition-transform">
             <svg id="iconPlay" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
             <svg id="iconPause" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
           </button>
@@ -865,13 +882,13 @@
         <!-- MULTI-LAYER TIMELINE WITH REAL EXTRACTED FILMSTRIP -->
         <section id="timelineSection" class="h-[195px] sm:h-[210px] shrink-0 bg-[#0D1018] flex flex-col relative overflow-hidden">
           <button id="timelineResizeHandle" type="button" aria-label="Resize timeline panel" title="Drag to enlarge or shrink the timeline" class="w-full shrink-0"></button>
-          <div class="h-8 px-3 border-b border-white/5 flex items-center justify-between gap-2 text-[10px] text-slate-400">
+          <div id="timelineToolbar" class="h-8 px-3 border-b border-white/5 flex items-center justify-between gap-2 text-[10px] text-slate-400">
             <div class="flex items-center gap-2 min-w-0">
               <span class="hidden lg:inline truncate text-[9px] text-slate-500">Scroll for layers · Drag clips to move · Drag edges to trim</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <button id="btnAddTimelineLayer" type="button" class="px-2 py-1 rounded-md bg-[#F97316]/15 border border-[#F97316]/35 text-[#FB923C] text-[10px] font-bold">＋ Text Track</button>
-              <button id="btnTimelineFit" type="button" class="px-2 py-1 rounded-md border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-bold" title="Fit the full project in the timeline">Fit</button>
+              <button id="btnTimelineFit" type="button" class="px-2 py-1 rounded-md border border-white/10 bg-[#292929] text-slate-200 text-[10px] font-bold hover:bg-[#353535]" title="Fit the full project in the timeline">Fit</button>
               <span>Zoom</span>
               <input id="tlZoomRange" type="range" min="8" max="320" value="80" class="cc-slider w-20" />
             </div>
@@ -883,8 +900,7 @@
 
               <!-- Video track -->
               <div id="videoTrackRow" class="h-11 mt-1.5 relative flex items-center">
-                <div class="timeline-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>VIDEO</span></div>
-                <button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="sticky left-2 z-20 -ml-[80px] mr-[58px] px-1.5 py-0.5 rounded bg-black/75 hover:bg-black text-[9px] font-bold text-slate-300 flex items-center gap-1"><span>V</span><span id="v1EyeIcon">👁</span></button>
+                <div class="timeline-track-gutter video-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>VIDEO</span><button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="video-track-visibility"><span id="v1EyeIcon">👁</span></button></div>
                 <div id="filmstripBar" class="absolute left-[88px] top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
               </div>
 
@@ -2861,7 +2877,7 @@
               clip.style.left = Math.round(c.start * state.pxPerSec) + 'px';
               clip.style.width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec)) + 'px';
               clip.style.top = '4px';
-              clip.style.background = '#6366F1';
+              clip.style.background = c.behindPerson ? '#F59E0B' : '#F97316';
               clip.innerHTML = '<div class="tl-trim-handle tl-trim-left" data-trim="left"></div><span class="truncate pointer-events-none">' + escapeHtml(c.text) + '</span><div class="tl-trim-handle tl-trim-right" data-trim="right"></div>';
               bindTimelineClipDrag(c, clip);
               lane.appendChild(clip);
