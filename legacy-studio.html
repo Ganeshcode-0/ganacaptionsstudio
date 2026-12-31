@@ -1682,7 +1682,7 @@
           <div>
             <span class="badge badge-purple" style="margin-bottom:6px;">Workflow B • AI Rough Cut Studio + Multi-Track Editor</span>
             <h2 style="font-size:1.45rem; margin:0;">✂️ AI Rough Cut Studio</h2>
-            <p style="color:var(--text-secondary); font-size:0.84rem; margin-top:4px;">Script matching, repeated-take comparison, multi-track B-roll overlays, jump-cut punch-in framing, manual timeline tools &amp; real MP4 render.</p>
+            <p style="color:var(--text-secondary); font-size:0.84rem; margin-top:4px;">Upload once. Gana analyses speech, false starts and repeated takes, builds an editable first-cut timeline, and lets you refine the result.</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
             <label class="btn btn-primary btn-sm" style="cursor:pointer;">
@@ -1752,10 +1752,9 @@
                     <option value="en">English</option>
                     <option value="te">Telugu</option>
                   </select>
-                  <button type="button" class="btn btn-primary btn-sm" id="rcTranscribeAnalyzeBtn" disabled>🎙 Generate Transcript &amp; Analyze</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="rcTranscribeAnalyzeBtn" disabled>✦ Auto Rough Cut</button>
                   <button type="button" class="btn btn-secondary btn-sm" id="rcCancelTranscriptionBtn" style="display:none;">✕ Cancel</button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="rcRunTranscriptAnalysisBtn">🧠 Analyze Transcript</button>
-                  <button type="button" class="btn btn-secondary btn-sm" id="rcRunScriptMatchBtn">📜 Match Script</button>
+                  
                 </div>
               </div>
               <div id="rcTranscriptionProgressWrap" style="display:none;margin:0 0 9px;padding:9px 10px;border:1px solid rgba(56,189,248,.25);border-radius:8px;background:rgba(56,189,248,.06);">
@@ -1768,13 +1767,21 @@
                 </div>
                 <div style="font-size:.68rem;color:var(--text-muted);margin-top:6px;">Progress shows transcription processing stages; final word timing is marked as measured or estimated below.</div>
               </div>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
-                <textarea id="rcTranscriptImportInput" class="form-input" style="height:68px; font-size:0.76rem;" placeholder="Recording transcript (SRT, JSON, or [0.00-2.50] text)"></textarea>
-                <div>
-                  <textarea id="rcScriptTextarea" class="form-input" style="height:46px; font-size:0.76rem;" placeholder="Paste planned script or import .txt/.md/.srt below..."></textarea>
-                  <input type="file" id="rcScriptImportFileInput" accept=".txt,.md,.srt" style="font-size:0.7rem; margin-top:4px; width:100%;">
+              <details style="margin-top:8px;border:1px solid rgba(255,255,255,.09);border-radius:8px;padding:8px 10px;">
+                <summary style="cursor:pointer;color:var(--text-secondary);font-size:.74rem;font-weight:700;">Optional script matching / transcript import</summary>
+                <p style="font-size:.7rem;color:var(--text-muted);margin:7px 0;">These fields are for analysis only. They do not add text, captions, or animation layers to your video.</p>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                  <textarea id="rcTranscriptImportInput" class="form-input" style="height:68px;font-size:0.76rem;" placeholder="Optional timed transcript import (SRT, JSON, or [0.00-2.50] text)"></textarea>
+                  <div>
+                    <textarea id="rcScriptTextarea" class="form-input" style="height:46px;font-size:0.76rem;" placeholder="Optional planned script for take matching"></textarea>
+                    <input type="file" id="rcScriptImportFileInput" accept=".txt,.md,.srt" style="font-size:0.7rem;margin-top:4px;width:100%;">
+                  </div>
                 </div>
-              </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcRunTranscriptAnalysisBtn">Analyze imported transcript</button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcRunScriptMatchBtn">Match planned script</button>
+                </div>
+              </details>
               <div id="rcTranscriptPanel" style="max-height:140px; overflow-y:auto; padding:8px; border-radius:6px; background:rgba(255,255,255,0.02); font-size:0.82rem; line-height:1.55;">
                 <span style="color:var(--text-muted);">Transcript words and clickable timestamps will appear here.</span>
               </div>
@@ -1786,7 +1793,7 @@
             <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; border-bottom:1px solid var(--border-subtle); padding-bottom:8px;" id="rcRightWorkbenchTabs">
               <button type="button" class="btn btn-secondary btn-sm active" data-rc-panel="suggestions">💡 AI Suggestions</button>
               <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="script_match">📜 Script Match &amp; Takes</button>
-              <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="visual_inspector">🎯 Jump-Cut &amp; Visuals</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="visual_inspector">✨ Seamless Cuts</button>
               <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="audio_inspector">🔊 Audio Track</button>
             </div>
 
@@ -1820,11 +1827,11 @@
 
             <!-- Panel C: Jump-Cut Cover & B-Roll Visual Inspector -->
             <div id="rcVisualInspector" style="display:none; font-size:0.82rem;">
-              <div style="margin-bottom:10px; color:var(--text-secondary);">Select any clip on V1/V2/V3 in the timeline below to configure Punch-In zoom, X/Y manual framing, PiP/Split-Screen layout, or Cutaway B-roll cover.</div>
+              <div style="margin-bottom:10px; color:var(--text-secondary);">Use subtle punch-ins, alternate framing or a B-roll cutaway to disguise visible jump cuts. This workspace has no caption styling or text animation tools.</div>
               <div id="rcCropWarningNotice" style="display:none; padding:8px; border-radius:6px; background:rgba(251,191,36,0.12); border:1px solid rgba(251,191,36,0.35); color:#fde68a; margin-bottom:10px;"></div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                 <div class="form-group">
-                  <label class="form-label">Jump-Cut Cover / Punch-In Mode</label>
+                  <label class="form-label">Seamless Cut Cover Style</label>
                   <select id="rcJumpCutPresetSelect" class="form-select">
                     <option value="none">No Zoom (1.00x Original)</option>
                     <option value="subtle_punch">Subtle Punch-In (1.05x)</option>
@@ -1870,7 +1877,7 @@
               </div>
               <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
                 <button type="button" class="btn btn-primary btn-sm" id="rcApplyVisualBtn">✓ Apply Framing / Cover</button>
-                <button type="button" class="btn btn-secondary btn-sm" id="rcApplyAlternateAllBtn">⚡ Alternate Zoom Across V1 Cuts</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="rcApplyAlternateAllBtn" title="Apply alternating close and wide framing across the main video cuts">✨ Cover Jump Cuts</button>
               </div>
             </div>
 
