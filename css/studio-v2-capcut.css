@@ -1,0 +1,379 @@
+/* Studio V2 editor theme and CapCut-reference timeline geometry.
+   The public dashboard/landing surfaces remain on the Gana white + blue brand theme.
+   All rules in this file are scoped to the editor view. */
+
+#editorView {
+  color-scheme: dark;
+  color: #e5e7eb !important;
+  background: #171717 !important;
+  --bg-obsidian: #141414;
+  --bg-surface: #1e1e1e;
+  --bg-elevated: #292929;
+  --border-subtle: rgba(255, 255, 255, .10);
+  --gana-editor-bg: #171717;
+  --gana-panel-bg: #1e1e1e;
+  --gana-track-bg: #1b1b1b;
+  --gana-track-gutter: #222222;
+}
+
+#editorView,
+#editorView #editorBody,
+#editorView #stageAndTimeline {
+  background: #171717 !important;
+  color: #e5e7eb !important;
+}
+
+#editorView > header,
+#editorView #editorTransportBar {
+  background: #101010 !important;
+  color: #e5e7eb !important;
+  border-color: rgba(255, 255, 255, .10) !important;
+}
+
+#editorView #fixedStageBox {
+  background: #090909 !important;
+  color: #e5e7eb;
+}
+
+#editorView #videoFrame {
+  background: #050505;
+  border-color: rgba(255, 255, 255, .12);
+}
+
+#editorView #inspectorDock {
+  background: #1c1c1c !important;
+  color: #e5e7eb !important;
+  border-color: rgba(255, 255, 255, .10) !important;
+}
+
+#editorView #inspectorDock > div:first-of-type {
+  background: #202020 !important;
+  border-color: rgba(255, 255, 255, .09) !important;
+}
+
+#editorView #timelineSection {
+  --gana-track-gutter: 72px;
+  height: var(--gana-timeline-height, clamp(270px, 32vh, 390px)) !important;
+  min-height: 245px;
+  background: #181818 !important;
+  color: #e5e5e5;
+  border-top: 1px solid rgba(255, 255, 255, .08);
+}
+
+#editorView #timelineResizeHandle {
+  height: 7px;
+  flex: 0 0 7px;
+  background: #202020 !important;
+}
+
+#editorView #timelineResizeHandle::after {
+  width: 38px;
+  height: 2px;
+  top: 2px;
+  background: #666666;
+}
+
+#editorView #timelineToolbar {
+  height: 32px;
+  min-height: 32px;
+  padding-inline: 10px;
+  background: #202020 !important;
+  color: #bdbdbd !important;
+  border-color: rgba(255, 255, 255, .08) !important;
+}
+
+#editorView #timelineRuler {
+  height: 24px;
+  min-height: 24px;
+  background: #242424 !important;
+  border-color: rgba(255, 255, 255, .10) !important;
+}
+
+#editorView #timelineScroll,
+#editorView #timelineCanvas,
+#editorView #timelineExtraTracks {
+  background: #181818;
+  scrollbar-color: #555555 #202020;
+}
+
+#editorView #timelineCanvas {
+  min-width: 100%;
+}
+
+#editorView #videoTrackRow {
+  height: 58px;
+  min-height: 58px;
+  margin-top: 0;
+  background: #1b1b1b;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+}
+
+#editorView #captionTrackRow {
+  height: 48px;
+  min-height: 48px;
+  margin-top: 3px;
+  background: #1b1b1b;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+}
+
+#editorView #audioTrackRow {
+  height: 30px;
+  min-height: 30px;
+  margin-top: 3px;
+  background: #1b1b1b;
+  border-bottom: 1px solid rgba(255, 255, 255, .05);
+}
+
+#editorView .timeline-track-gutter {
+  width: var(--gana-track-gutter, 72px);
+  min-width: var(--gana-track-gutter, 72px);
+  padding-inline: 9px;
+  background: #222222 !important;
+  color: #c9c9c9;
+  border-right: 1px solid rgba(255, 255, 255, .10);
+}
+
+#editorView .timeline-track-gutter > span {
+  color: #c9c9c9 !important;
+  font-size: 9px;
+  letter-spacing: .045em;
+}
+
+#editorView .timeline-track-gutter svg {
+  color: #bdbdbd;
+  stroke: #bdbdbd;
+}
+
+#editorView #filmstripBar {
+  background: #292929 !important;
+  border-color: rgba(255, 255, 255, .16) !important;
+}
+
+#editorView #trackCaptions,
+#editorView .timeline-extra-track {
+  background: transparent;
+}
+
+#editorView #trackWaveform {
+  background: #252525 !important;
+  border-color: rgba(255, 255, 255, .10) !important;
+}
+
+#editorView #trackWaveform > div {
+  background: #8a8a8a !important;
+}
+
+#editorView .timeline-extra-row {
+  height: 44px;
+  min-height: 44px;
+  margin-top: 3px;
+  background: #1b1b1b !important;
+  border-top-color: rgba(255, 255, 255, .06) !important;
+}
+
+#editorView .timeline-extra-label {
+  background: #252525 !important;
+  color: #d4d4d4 !important;
+  border-color: rgba(255, 255, 255, .10) !important;
+}
+
+#editorView .timeline-extra-icon {
+  background: #383838 !important;
+  color: #f2f2f2 !important;
+}
+
+#editorView .tl-clip {
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 3px;
+  background: #E57200 !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .10);
+}
+
+#editorView .tl-clip.selected {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 1px #ffffff, 0 2px 9px rgba(0, 0, 0, .45);
+}
+
+#editorView .tl-trim-handle {
+  background: #f4f4f4 !important;
+}
+
+#editorView .tl-trim-handle::after {
+  background: #333333 !important;
+}
+
+#editorView #timelineStartLine {
+  background: rgba(255, 255, 255, .35) !important;
+}
+
+#editorView #playheadLine {
+  width: 1px !important;
+  background: #f4f4f4 !important;
+  box-shadow: 0 0 5px rgba(255, 255, 255, .55) !important;
+}
+
+#editorView #playheadGrabber {
+  background: #E57200 !important;
+  border-color: #ffbd80 !important;
+}
+
+#editorView #btnTimelineFit {
+  background: #303030 !important;
+  color: #e5e5e5 !important;
+  border-color: rgba(255, 255, 255, .12) !important;
+}
+
+#editorView #btnAddTimelineLayer {
+  background: rgba(229, 114, 0, .16) !important;
+  color: #ffb36f !important;
+  border-color: rgba(229, 114, 0, .42) !important;
+}
+
+#editorView #tlZoomRange {
+  accent-color: #E57200;
+}
+
+#editorView button:focus-visible,
+#editorView input:focus-visible,
+#editorView select:focus-visible,
+#editorView textarea:focus-visible {
+  outline-color: #E57200;
+}
+
+#editorView ::-webkit-scrollbar-thumb {
+  background: #555555;
+  border-radius: 99px;
+}
+
+@media (min-width: 901px) {
+  #editorView #editorBody {
+    grid-template-columns: minmax(0, 1fr) var(--gana-inspector-width, 375px);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  #editorView #stageAndTimeline {
+    min-width: 0;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  #editorView #timelineSection {
+    height: var(--gana-timeline-height, clamp(250px, 30vh, 340px)) !important;
+    min-height: 240px;
+  }
+}
+
+@media (max-width: 767px) {
+  #editorView #timelineSection {
+    --gana-track-gutter: 36px;
+    height: var(--gana-timeline-height, clamp(250px, 29.5vh, 320px)) !important;
+    min-height: 250px;
+  }
+
+  #editorView #timelineToolbar {
+    height: 28px;
+    min-height: 28px;
+    padding-inline: 7px;
+  }
+
+  #editorView #timelineToolbar > div:first-child {
+    display: none;
+  }
+
+  #editorView #timelineToolbar > div:last-child {
+    gap: 6px;
+  }
+
+  #editorView #timelineToolbar #tlZoomRange {
+    width: 52px;
+  }
+
+  #editorView #videoTrackRow {
+    height: 56px;
+    min-height: 56px;
+    margin-top: 0;
+  }
+
+  #editorView #captionTrackRow {
+    height: 46px;
+    min-height: 46px;
+    margin-top: 3px;
+  }
+
+  #editorView #audioTrackRow {
+    height: 28px;
+    min-height: 28px;
+    margin-top: 3px;
+  }
+
+  #editorView .timeline-track-gutter {
+    width: 36px;
+    min-width: 36px;
+    padding-inline: 7px;
+    justify-content: center;
+  }
+
+  #editorView .timeline-track-gutter > span,
+  #editorView .video-track-visibility {
+    display: none !important;
+  }
+
+  #editorView .timeline-track-gutter svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    margin: 0;
+  }
+
+  #editorView .tl-clip {
+    top: 5px !important;
+    height: 32px;
+    min-height: 32px;
+    padding-inline: 5px;
+    font-size: 10px;
+    line-height: 1.15;
+  }
+
+  #editorView .timeline-extra-row {
+    height: 42px;
+    min-height: 42px;
+    margin-top: 3px;
+  }
+
+  #editorView .timeline-extra-label {
+    left: 3px;
+    top: 8px;
+    width: 20px;
+    height: 20px;
+    padding: 2px;
+    overflow: hidden;
+    font-size: 0;
+  }
+
+  #editorView .timeline-extra-icon {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+  }
+
+  #editorView #playheadLine {
+    top: 58px;
+  }
+
+  #editorView #playheadGrabber {
+    width: 14px;
+    height: 14px;
+    left: -6px;
+  }
+
+  #editorView #btnTimelineFit {
+    padding: 3px 6px;
+  }
+
+  #editorView #btnAddTimelineLayer {
+    padding: 3px 6px;
+    font-size: 9px;
+  }
+}
