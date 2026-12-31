@@ -2632,7 +2632,7 @@
     }
 
     document.getElementById('rcLocalAnalyzeFileInput')?.addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files || []).filter(file => file && (file.type.startsWith('video/') || file.type.startsWith('audio/')));
+      const files = Array.from(e.target.files || []).filter(file => file && file.type.startsWith('video/'));
       e.target.value = '';
       if (!files.length) return;
       if (currentAbortController) currentAbortController.abort();
