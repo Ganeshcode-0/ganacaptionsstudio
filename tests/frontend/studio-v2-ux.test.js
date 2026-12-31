@@ -83,7 +83,7 @@ test('F toggles Studio V2 fullscreen, Escape exits, and typing or modified short
   assert.ok(studio.includes('setStudioFullscreen(false);'));
 });
 
-test('Timeline has vertically scrollable rows and a working add text layer control', () => {
+test('Timeline supports smooth multi-track editing without destructive track-delete controls', () => {
   assert.ok(studio.includes('#timelineScroll {'));
   assert.ok(studio.includes('overflow: auto !important'));
   assert.ok(studio.includes('touch-action: pan-x pan-y'));
@@ -94,6 +94,36 @@ test('Timeline has vertically scrollable rows and a working add text layer contr
   assert.ok(studio.includes('function createTimelineTextLayer()'));
   assert.ok(studio.includes('data-extra-track'));
   assert.ok(studio.includes('proj.timelineTracks.push(track)'));
+  assert.ok(studio.includes('function bindTimelineClipDrag(c, clip)'));
+  assert.ok(studio.includes('function findDropTrack') === false);
+  assert.ok(studio.includes('const findDropTrack = (ev)'));
+  assert.ok(studio.includes('if (targetTrackId) c.trackId = targetTrackId'));
+  assert.equal(studio.includes('data-remove-track'), false);
+  assert.equal(studio.includes('id="btnMobAddText"'), false);
+  assert.equal(studio.includes('id="btnMobSplit"'), false);
+  assert.equal(studio.includes('id="btnSplitSelectedTop"'), false);
+});
+
+test('Text clips can be moved between lanes and canvas text drag persists', () => {
+  assert.ok(studio.includes('clip.setPointerCapture(pointerId)'));
+  assert.ok(studio.includes('document.elementFromPoint(ev.clientX, ev.clientY)'));
+  assert.ok(studio.includes("if (hit?.closest?.('#trackCaptions')) return null"));
+  assert.ok(studio.includes('state.selectedId = c.id'));
+  assert.ok(studio.includes('const origY = Number.isFinite(Number(c.y)) ? Number(c.y) : 50'));
+  assert.ok(studio.includes('bbox.setPointerCapture(pointerId)'));
+  assert.ok(studio.includes('state.undoStack.push(beforeSnapshot)'));
+  assert.ok(studio.includes('saveStorage();'));
+});
+
+test('Timeline has one compact timecode, a draggable playhead, and dark neutral editor chrome', () => {
+  assert.ok(studio.includes('id="timecodeDisplay"'));
+  assert.equal(studio.includes('id="timelineTimecode"'), false);
+  assert.ok(studio.includes('id="playheadGrabber"'));
+  assert.ok(studio.includes("playhead.style.transform = 'translate3d('"));
+  assert.ok(studio.includes('const contentX = ev.clientX - rect.left + scroller.scrollLeft - 88'));
+  assert.ok(studio.includes('#editorView { background: #171717'));
+  assert.ok(studio.includes('.timeline-track-gutter svg'));
+  assert.ok(studio.includes('.timeline-extra-icon'));
 });
 
 test('Language and cue density are inside Caption tools, not the editor header', () => {
