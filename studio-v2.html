@@ -2558,6 +2558,9 @@
           renderStageCaptions(false);
 
           const pointerId = event.pointerId;
+          const dragDiagnostics = window.__GANA_E2E_DEBUG__
+            ? (window.__ganaTimelineDragDiagnostics = { pointerId, pointerMoves: 0, mouseMoves: 0, autoScrollTicks: 0, lastPointerId: null, lastPointerType: null, lastPointerY: null, scrollTop: 0 })
+            : null;
           const startX = event.clientX;
           const startY = event.clientY;
           const originalStart = Number(c.start) || 0;
@@ -2634,6 +2637,7 @@
           const autoScrollTick = () => {
             autoScrollFrame = 0;
             if (!active || !scroller) return;
+            if (dragDiagnostics) { dragDiagnostics.autoScrollTicks += 1; dragDiagnostics.scrollTop = scroller.scrollTop; }
             const rect = scroller.getBoundingClientRect();
             const nearLeft = lastPointerX < rect.left + 26;
             const nearRight = lastPointerX > rect.right - 26;
@@ -2654,6 +2658,7 @@
           const onMove = ev => {
             if (!active || (ev.pointerId !== undefined && ev.pointerId !== pointerId && ev.pointerType !== 'mouse')) return;
             lastPointerMoveAt = performance.now();
+            if (dragDiagnostics) { dragDiagnostics.pointerMoves += 1; dragDiagnostics.lastPointerId = ev.pointerId; dragDiagnostics.lastPointerType = ev.pointerType; dragDiagnostics.lastPointerY = ev.clientY; }
             lastPointerX = ev.clientX;
             lastPointerY = ev.clientY;
             const rect = scroller?.getBoundingClientRect();
@@ -2679,6 +2684,7 @@
           // PointerEvent after capture. Preserve drag and edge auto-scroll there too.
           const onMouseMoveFallback = ev => {
             if (!active || performance.now() - lastPointerMoveAt < 32) return;
+            if (dragDiagnostics) { dragDiagnostics.mouseMoves += 1; dragDiagnostics.lastPointerY = ev.clientY; }
             onMove({ pointerId, clientX: ev.clientX, clientY: ev.clientY });
           };
           const finish = ev => {
