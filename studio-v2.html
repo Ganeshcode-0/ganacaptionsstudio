@@ -393,13 +393,13 @@
     #editorView #editorBody, #editorView #stageAndTimeline { background: #171717; color: #e5e7eb; }
     #editorView #inspectorDock { background: #1d1d1d; color: #e5e7eb; border-color: rgba(255,255,255,.10); }
     #editorView #timelineSection { background: #181818 !important; }
-    #editorView .timeline-track-gutter { background: linear-gradient(90deg,#202020 0%,#202020 88%,rgba(32,32,32,.94) 100%); border-color: rgba(255,255,255,.09); }
+    #editorView .timeline-track-gutter { background: linear-gradient(90deg,#202020 0%,#202020 88%,rgba(32,32,32,.94) 100%); border-color: rgba(255,255,255,.09); position: sticky; left: 0; z-index: 18; }
     #editorView .timeline-extra-row { background: #1b1b1b; border-color: rgba(255,255,255,.07); }
-    #editorView .timeline-extra-label { background: #202020; color: #c4c4c4; }
+    #editorView .timeline-extra-label { background: #202020; color: #c4c4c4; position: sticky; left: 8px; z-index: 19; }
     #editorView .timeline-track-gutter svg { width: 12px; height: 12px; flex: 0 0 12px; margin-right: 6px; fill: none; stroke: #a3a3a3; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     #editorView .timeline-extra-icon { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; margin-right: 5px; border-radius: 3px; background: #343434; color: #e5e5e5; font-size: 9px; font-weight: 800; }
     #editorView .timeline-extra-track.is-drop-target, #editorView #trackCaptions.is-drop-target { outline: 1px solid #60a5fa; outline-offset: -1px; background-color: rgba(59,130,246,.12); }
-    #editorView #playheadLine { left: 88px !important; will-change: transform; }
+    #editorView #playheadLine { left: 50% !important; transform: translateX(-1px) !important; will-change: auto; }
     #editorView #playheadGrabber { background: #f5f5f5; border-color: #737373; }
     #editorView #canvasSelectionBox { touch-action: none; cursor: move; }
     #editorView .tl-clip { background-image: linear-gradient(180deg,rgba(255,255,255,.08),transparent); box-shadow: inset 0 0 0 1px rgba(0,0,0,.16); }
@@ -869,12 +869,13 @@
               </div>
               <div id="timelineExtraTracks" class="relative"></div>
 
-              <!-- Fixed timeline origin and moving playhead -->
-              <div id="timelineStartLine" aria-hidden="true" class="absolute top-0 bottom-0 left-[88px] w-px bg-white/45 z-20 pointer-events-none"></div>
-              <div id="playheadLine" class="absolute top-0 bottom-0 w-[2px] bg-white z-30 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.8)]" style="left: 88px; transform: translate3d(0,0,0);">
-                <button id="playheadGrabber" type="button" aria-label="Drag playhead to seek" class="pointer-events-auto absolute -top-0.5 -left-[9px] w-5 h-5 rounded-b-md bg-white border border-slate-300 cursor-ew-resize touch-none shadow"></button>
-              </div>
+              <!-- Ruler-aligned time guides run behind every media and text lane. -->
+              <div id="timelineGridLines" class="absolute left-0 right-0 top-6 bottom-0 z-0 pointer-events-none" aria-hidden="true"></div>
+              <div id="timelineStartLine" aria-hidden="true" class="absolute top-6 bottom-0 left-[88px] w-px bg-white/35 z-10 pointer-events-none"></div>
             </div>
+          </div>
+          <div id="playheadLine" class="absolute top-10 bottom-0 left-1/2 -translate-x-px w-[2px] bg-white z-30 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.85)]" aria-label="Timeline playhead">
+            <button id="playheadGrabber" type="button" aria-label="Drag playhead to seek" class="pointer-events-auto absolute -top-0.5 -left-[9px] w-5 h-5 rounded-b-md bg-white border border-slate-300 cursor-ew-resize touch-none shadow"></button>
           </div>
         </section>
 
@@ -2478,6 +2479,12 @@
         return true;
       }
 
+      const TIMELINE_GUTTER_WIDTH = 88;
+      function getTimelineOrigin() {
+        const scroller = document.getElementById('timelineScroll');
+        return Math.max(TIMELINE_GUTTER_WIDTH, Math.round((scroller?.clientWidth || 700) / 2));
+      }
+
       function setTimelineZoom(nextPixelsPerSecond, anchorClientX) {
         const scroller = document.getElementById('timelineScroll');
         const rect = scroller?.getBoundingClientRect();
@@ -2485,7 +2492,7 @@
         const anchorOffset = rect
           ? Math.max(0, Math.min(rect.width, Number.isFinite(anchorClientX) ? anchorClientX - rect.left : rect.width / 2))
           : 0;
-        const timelineOrigin = 88;
+        const timelineOrigin = getTimelineOrigin();
         const anchorTime = scroller ? Math.max(0, (scroller.scrollLeft + anchorOffset - timelineOrigin) / oldScale) : 0;
         state.pxPerSec = Math.max(8, Math.min(320, Number(nextPixelsPerSecond) || oldScale));
         const slider = document.getElementById('tlZoomRange');
@@ -2498,7 +2505,7 @@
         const scroller = document.getElementById('timelineScroll');
         const duration = Math.max(1, Number(state.duration) || Number(getActiveProject()?.durationSec) || 10);
         const availableWidth = Math.max(120, (scroller?.clientWidth || 700) - 40);
-        const fitScale = Math.max(8, Math.min(320, Math.max(1, availableWidth - 88) / duration));
+        const fitScale = Math.max(8, Math.min(320, Math.max(1, availableWidth - getTimelineOrigin()) / duration));
         setTimelineZoom(fitScale, scroller ? scroller.getBoundingClientRect().left + 16 : undefined);
         if (scroller) scroller.scrollLeft = 0;
       }
@@ -2686,10 +2693,21 @@
         const timedCaptions = captions.filter(hasTimelineTiming);
         const maxCueEnd = timedCaptions.length ? Math.max(...timedCaptions.map(c => Number(c.end))) : 0;
         state.duration = Math.max(Number(proj.durationSec) || 10, maxCueEnd + 0.5);
-        const timelineOrigin = 88;
+        const timelineOrigin = getTimelineOrigin();
         const totalW = Math.max(600 + timelineOrigin, timelineOrigin + Math.ceil(state.duration * state.pxPerSec) + 120);
-        document.getElementById('timelineCanvas').style.width = totalW + 'px';
+        const canvas = document.getElementById('timelineCanvas');
+        canvas.style.width = totalW + 'px';
+        canvas.style.setProperty('--timeline-origin', timelineOrigin + 'px');
         renderFilmstrip(proj.filmstrip || [], proj.waveform || []);
+        const filmstrip = document.getElementById('filmstripBar');
+        const waveformLane = document.getElementById('trackWaveform');
+        const captionsLane = document.getElementById('trackCaptions');
+        const startLine = document.getElementById('timelineStartLine');
+        [filmstrip, waveformLane, captionsLane, startLine].forEach(node => {
+          if (node) node.style.left = timelineOrigin + 'px';
+        });
+        const extraWrap = document.getElementById('timelineExtraTracks');
+        if (extraWrap) extraWrap.style.setProperty('--timeline-origin', timelineOrigin + 'px');
 
         const ruler = document.getElementById('timelineRuler');
         const targetTickSpacing = 112 / Math.max(8, state.pxPerSec);
@@ -2707,6 +2725,15 @@
           ticksHtml += `<div class="${cls}" style="left:${x}px;min-width:54px">${fmtMmSs(tickTime)}</div>`;
         }
         ruler.innerHTML = ticksHtml;
+        const gridLines = document.getElementById('timelineGridLines');
+        if (gridLines) {
+          const gridParts = [];
+          for (let t = 0; t <= state.duration + 0.001; t += tickInterval) {
+            const x = timelineOrigin + Math.round(t * state.pxPerSec);
+            gridParts.push(`<span style="position:absolute;left:${x}px;top:0;bottom:0;border-left:1px solid rgba(148,163,184,.10)"></span>`);
+          }
+          gridLines.innerHTML = gridParts.join('');
+        }
 
         const trackCaptions = document.getElementById('trackCaptions');
         trackCaptions.innerHTML = '';
@@ -2739,7 +2766,7 @@
           extraWrap.innerHTML = extraTracks.map(track => `
             <div class="timeline-extra-row">
               <span class="timeline-extra-label"><span class="timeline-extra-icon">T</span>${escapeHtml(track.name || 'Text Layer')}</span>
-              <div class="timeline-extra-track" data-extra-track="${escapeHtml(track.id)}"></div>
+              <div class="timeline-extra-track" data-extra-track="${escapeHtml(track.id)}" style="left:${timelineOrigin}px"></div>
             </div>
           `).join('');
           extraTracks.forEach(track => {
@@ -2768,16 +2795,11 @@
         const current = fmtMmSs(state.currentTime);
         const total = fmtMmSs(state.duration);
         const timecode = current + ' / ' + total;
-        const playhead = document.getElementById('playheadLine');
-        const timelineOrigin = 88;
-        if (playhead) playhead.style.transform = 'translate3d(' + Math.round(state.currentTime * state.pxPerSec) + 'px,0,0)';
-        if (state.playing) {
-          const scroller = document.getElementById('timelineScroll');
-          if (scroller) {
-            const anchor = Math.max(72, Math.min(124, scroller.clientWidth * 0.28));
-            const targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - anchor);
-            if (Math.abs(scroller.scrollLeft - targetScrollLeft) > 1) scroller.scrollLeft = targetScrollLeft;
-          }
+        const timelineOrigin = getTimelineOrigin();
+        const scroller = document.getElementById('timelineScroll');
+        if (scroller && (state.playing || state.timelineFollowPlayhead)) {
+          const targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - timelineOrigin);
+          if (Math.abs(scroller.scrollLeft - targetScrollLeft) > 0.25) scroller.scrollLeft = targetScrollLeft;
         }
         const headerTimecode = document.getElementById('timecodeDisplay');
         if (headerTimecode && headerTimecode.textContent !== timecode) headerTimecode.textContent = timecode;
@@ -3531,6 +3553,7 @@
       let rafId = null, lastTs = 0;
       function startPlayback() {
         if (state.playing) return;
+        state.timelineFollowPlayhead = true;
         state.playing = true;
         document.getElementById('iconPlay').classList.add('hidden');
         document.getElementById('iconPause').classList.remove('hidden');
@@ -3562,6 +3585,7 @@
 
       function stopPlayback() {
         state.playing = false;
+        state.timelineFollowPlayhead = false;
         if (rafId) cancelAnimationFrame(rafId);
         document.getElementById('iconPlay').classList.remove('hidden');
         document.getElementById('iconPause').classList.add('hidden');
@@ -5283,8 +5307,9 @@
         const scrub = ev => {
           if (ev.pointerId !== pointerId || !scroller) return;
           const rect = scroller.getBoundingClientRect();
-          const contentX = ev.clientX - rect.left + scroller.scrollLeft - 88;
+          const contentX = ev.clientX - rect.left + scroller.scrollLeft - getTimelineOrigin();
           state.currentTime = Math.max(0, Math.min(state.duration, +(contentX / Math.max(8, state.pxPerSec)).toFixed(3)));
+          state.timelineFollowPlayhead = true;
           syncVideoTime();
           updatePlayheadUI();
           renderStageCaptions(false);
@@ -6530,7 +6555,7 @@
       });
 
       window.addEventListener('resize', () => {
-        if (state.view === 'editor') { resizeFixedStage(); renderStageCaptions(false); }
+        if (state.view === 'editor') { resizeFixedStage(); renderTimeline(); renderStageCaptions(false); }
       });
 
       restoreCreatorAssets();
