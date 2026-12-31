@@ -3538,6 +3538,7 @@
         if (c && jumpPlayhead) {
           if (window.GanaRenderSpec?.hasCueTiming?.(c)) {
             state.currentTime = +(c.start + Math.min(0.18, (c.end - c.start) / 2)).toFixed(3);
+            state.timelineFollowPlayhead = true;
             syncVideoTime();
           } else {
             showToast('This script word has no audio timing yet. Assign its start and end milliseconds in the word inspector.');
@@ -5305,11 +5306,15 @@
         event.stopPropagation();
         const pointerId = event.pointerId;
         const scroller = document.getElementById('timelineScroll');
+        if (!scroller) return;
+        const rect = scroller.getBoundingClientRect();
+        const startClientX = event.clientX;
+        const startScrollLeft = scroller.scrollLeft;
+        const startTime = Math.max(0, (startClientX - rect.left + startScrollLeft - getTimelineOrigin()) / Math.max(8, state.pxPerSec));
         const scrub = ev => {
           if (ev.pointerId !== pointerId || !scroller) return;
-          const rect = scroller.getBoundingClientRect();
-          const contentX = ev.clientX - rect.left + scroller.scrollLeft - getTimelineOrigin();
-          state.currentTime = Math.max(0, Math.min(state.duration, +(contentX / Math.max(8, state.pxPerSec)).toFixed(3)));
+          const deltaSec = (ev.clientX - startClientX) / Math.max(8, state.pxPerSec);
+          state.currentTime = Math.max(0, Math.min(state.duration, +(startTime + deltaSec).toFixed(3)));
           state.timelineFollowPlayhead = true;
           syncVideoTime();
           updatePlayheadUI();
@@ -5320,6 +5325,7 @@
           window.removeEventListener('pointermove', scrub);
           window.removeEventListener('pointerup', finish);
           window.removeEventListener('pointercancel', finish);
+          if (!state.playing) state.timelineFollowPlayhead = false;
         };
         try { event.currentTarget.setPointerCapture(pointerId); } catch (_) {}
         scrub(event);
