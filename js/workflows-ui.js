@@ -2856,7 +2856,7 @@
         activePrimaryAssetId = primaryAssetId;
         mediaElementsMap.set(primaryAssetId, videoEl);
         if (transcribeBtn) transcribeBtn.disabled = false;
-        if (status) status.textContent = prepared.length + ' recording clip(s) loaded in sequence. Generate the combined transcript to match the script across every clip.';
+        if (status) status.textContent = prepared.length + ' recording clip(s) added to the media bin. The timeline is empty until you arrange clips or run Auto Rough Cut.';
         renderRoughCutWorkspace();
         globalScope.showToast?.('Loaded ' + prepared.length + ' recording clip(s) into one editable Rough Cut project.');
         // Persist media asynchronously. Local editing can continue while each clip
