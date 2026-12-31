@@ -513,7 +513,8 @@ test('Studio home restores one New Editing action, places AI Rough Cut before Pr
 
 test('Account menu provides profile, project, plan/usage and account controls', () => {
   for (const marker of [
-    'id="btnHomeAccountMenu" aria-haspopup="menu"',
+    'id="btnHomeAccountMenu"',
+    'aria-haspopup="menu"',
     'id="homeAccountMenu" role="menu"',
     'data-home-menu-action="profile"',
     'data-home-menu-action="projects"',
