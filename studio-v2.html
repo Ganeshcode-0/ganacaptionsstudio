@@ -2475,6 +2475,7 @@
             const startX = e.clientX;
             const originalStart = c.start;
             const originalEnd = c.end;
+            const beforeDragSnapshot = JSON.stringify(getCaptions());
             const scroll = document.getElementById('timelineScroll');
             const originalScrollLeft = scroll ? scroll.scrollLeft : 0;
             let finalStart = originalStart;
@@ -2519,7 +2520,10 @@
               if (frame) cancelAnimationFrame(frame);
               if (moved) {
                 setCaptionIntervalSeconds(c, finalStart, finalEnd);
-                pushUndo();
+                state.undoStack.push(beforeDragSnapshot);
+                if (state.undoStack.length > 30) state.undoStack.shift();
+                state.redoStack = [];
+                updateUndoButtons();
                 saveStorage();
                 renderTimeline();
                 renderStageCaptions(false);
@@ -2569,6 +2573,7 @@
                 const startX = event.clientX;
                 const originalStart = c.start;
                 const originalEnd = c.end;
+            const beforeDragSnapshot = JSON.stringify(getCaptions());
                 const scroll = document.getElementById('timelineScroll');
                 const originalScrollLeft = scroll ? scroll.scrollLeft : 0;
                 let finalStart = originalStart;
@@ -2613,7 +2618,10 @@
                   if (frame) cancelAnimationFrame(frame);
                   if (moved) {
                     setCaptionIntervalSeconds(c, finalStart, finalEnd);
-                    pushUndo();
+                    state.undoStack.push(beforeDragSnapshot);
+                    if (state.undoStack.length > 30) state.undoStack.shift();
+                    state.redoStack = [];
+                    updateUndoButtons();
                     saveStorage();
                     renderTimeline();
                     renderStageCaptions(false);
