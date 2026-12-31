@@ -1875,7 +1875,20 @@
                   </select>
                 </div>
               </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+              <div style="margin-top:10px;padding:10px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:rgba(255,255,255,.025);">
+                <label class="form-label" for="rcTransitionPresetSelect">Clip transition</label>
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                  <select id="rcTransitionPresetSelect" class="form-select" style="flex:1;min-width:150px;">
+                    <option value="0">No fade</option>
+                    <option value="0.15">Soft fade · 0.15s</option>
+                    <option value="0.3" selected>Smooth fade · 0.30s</option>
+                    <option value="0.5">Cinematic fade · 0.50s</option>
+                  </select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcApplyTransitionBtn">Apply to selected clip</button>
+                </div>
+                <div style="font-size:.69rem;color:var(--text-muted);margin-top:5px;">Fade in/out is rendered in preview and MP4 export. Select a timeline clip first.</div>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                 <button type="button" class="btn btn-primary btn-sm" id="rcApplyVisualBtn">✓ Apply Framing / Cover</button>
                 <button type="button" class="btn btn-secondary btn-sm" id="rcApplyAlternateAllBtn" title="Apply alternating close and wide framing across the main video cuts">✨ Cover Jump Cuts</button>
               </div>
