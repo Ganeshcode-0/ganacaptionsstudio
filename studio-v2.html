@@ -2470,10 +2470,27 @@
 
           const findDropTrack = (ev) => {
             if (!ev || !Number.isFinite(ev.clientX) || !Number.isFinite(ev.clientY)) return undefined;
-            const hit = document.elementFromPoint(ev.clientX, ev.clientY);
-            const extraLane = hit?.closest?.('.timeline-extra-track[data-extra-track]');
-            if (extraLane) return extraLane.dataset.extraTrack || undefined;
-            if (hit?.closest?.('#trackCaptions')) return null;
+            const scrollerRect = scroller?.getBoundingClientRect();
+            if (!scrollerRect || ev.clientX < scrollerRect.left || ev.clientX > scrollerRect.right ||
+                ev.clientY < scrollerRect.top || ev.clientY > scrollerRect.bottom) return undefined;
+
+            // Use lane geometry instead of elementFromPoint: pointer capture can keep the
+            // original clip as the event target while the pointer is visually over another lane.
+            const extraRows = document.querySelectorAll('#timelineExtraTracks .timeline-extra-row');
+            for (const row of extraRows) {
+              const lane = row.querySelector('.timeline-extra-track[data-extra-track]');
+              if (!lane) continue;
+              const rowRect = row.getBoundingClientRect();
+              const laneRect = lane.getBoundingClientRect();
+              if (ev.clientY >= rowRect.top && ev.clientY <= rowRect.bottom &&
+                  ev.clientX >= laneRect.left && ev.clientX <= laneRect.right) {
+                return lane.dataset.extraTrack || undefined;
+              }
+            }
+            const mainLane = document.getElementById('trackCaptions');
+            const mainRect = mainLane?.getBoundingClientRect();
+            if (mainRect && ev.clientY >= mainRect.top && ev.clientY <= mainRect.bottom &&
+                ev.clientX >= mainRect.left && ev.clientX <= mainRect.right) return null;
             return undefined;
           };
           const clearDropTargets = () => {
