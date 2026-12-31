@@ -348,7 +348,7 @@ test('Timeline behaves like a mobile editing timeline with fixed track gutter, f
   assert.ok(studio.includes('let timelinePinchDistance = 0'));
   assert.ok(studio.includes('setTimelineZoom(state.pxPerSec * (nextDistance / timelinePinchDistance), midpoint)'));
   assert.ok(studio.includes('if (scroller && (state.playing || state.timelineFollowPlayhead))'));
-  assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - timelineOrigin)'));
+  assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - centerOffset)'));
   assert.ok(timelineTheme.includes('--gana-track-gutter: 72px'));
   assert.ok(timelineTheme.includes('--gana-track-gutter: 36px'));
   assert.ok(studio.includes('timelineOrigin + Math.round(tickTime * state.pxPerSec)'));
@@ -556,14 +556,16 @@ test('Timeline keeps a stationary centered playhead while the zero-time ruler an
   for (const marker of [
     'function getTimelineOrigin()',
     'function syncTimelinePlayheadAnchor()',
-    'Math.round((scroller?.clientWidth || 700) / 2)',
+    'return getTimelineGutterWidth();',
+    'const timelineX = getTimelineOrigin() + (Math.max(0, Number(state.currentTime) || 0)',
+    'const centerOffset = Math.max(0, scroller.clientWidth / 2)',
     'id="timelineGridLines"',
     'left: var(--gana-playhead-left, 50%) !important;',
     'left-1/2 -translate-x-px',
     'state.timelineFollowPlayhead = true;',
     'position: sticky; left: 0; z-index: 18;',
     'position: sticky; left: 8px; z-index: 19;',
-    'timelineOrigin + state.currentTime * state.pxPerSec - timelineOrigin',
+    'timelineOrigin + state.currentTime * state.pxPerSec - centerOffset',
     'Math.abs(scroller.scrollLeft - targetScrollLeft) > 0.25',
     'const startClientX = event.clientX',
     'const deltaSec = (ev.clientX - startClientX)'
@@ -589,4 +591,21 @@ test('Rough Cut has one-click automatic analysis and no visible text styling too
   assert.ok(legacy.includes('data-rc-panel="visual_inspector">✨ Seamless Cuts'));
   assert.ok(legacy.includes('These fields are for analysis only.'));
   assert.ok(legacy.includes('id="rcApplyAlternateAllBtn" title="Apply alternating close and wide framing across the main video cuts"'));
+});
+
+test('Timeline zero-second content starts beside the track gutter instead of leaving a half-screen blank lead-in', () => {
+  assert.match(studio, /function getTimelineOrigin\(\)\s*\{\s*return getTimelineGutterWidth\(\);\s*\}/);
+  assert.ok(studio.includes('const timelineX = getTimelineOrigin() +'));
+  assert.ok(studio.includes('timelineScroller?.addEventListener(\'scroll\', syncTimelinePlayheadAnchor'));
+  assert.ok(studio.includes('const centerOffset = Math.max(0, scroller.clientWidth / 2)'));
+});
+
+test('Mobile timeline uses compact CapCut-like lane proportions and a real waveform only', () => {
+  assert.ok(studio.includes('height: clamp(160px, 26.5vh, 260px)'));
+  assert.ok(studio.includes('#videoTrackRow { height: 42px'));
+  assert.ok(studio.includes('#captionTrackRow { height: 36px'));
+  assert.ok(studio.includes('#audioTrackRow { height: 24px'));
+  assert.ok(studio.includes('const peaks = Array.isArray(waveform) ? waveform.filter'));
+  assert.equal(studio.includes('Math.sin(i * 0.45) * Math.cos(i * 0.17)'), false);
+  assert.ok(studio.includes('Keep a visible clip bed and zero line'));
 });
