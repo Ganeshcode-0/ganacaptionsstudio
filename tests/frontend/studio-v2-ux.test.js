@@ -7,6 +7,7 @@ const { spawnSync } = require('node:child_process');
 
 const root = path.resolve(__dirname, '..', '..');
 const studio = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
+const timelineTheme = fs.readFileSync(path.join(root, 'css', 'studio-v2-capcut.css'), 'utf8');
 const admin = fs.readFileSync(path.join(root, 'admin.html'), 'utf8');
 const backendApp = fs.readFileSync(path.join(root, 'backend', 'src', 'app.js'), 'utf8');
 const authz = fs.readFileSync(path.join(root, 'backend', 'src', 'middleware', 'authorization.js'), 'utf8');
@@ -348,7 +349,8 @@ test('Timeline behaves like a mobile editing timeline with fixed track gutter, f
   assert.ok(studio.includes('setTimelineZoom(state.pxPerSec * (nextDistance / timelinePinchDistance), midpoint)'));
   assert.ok(studio.includes('if (scroller && (state.playing || state.timelineFollowPlayhead))'));
   assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - timelineOrigin)'));
-  assert.ok(studio.includes('left-[88px]'));
+  assert.ok(timelineTheme.includes('--gana-track-gutter: 72px'));
+  assert.ok(timelineTheme.includes('--gana-track-gutter: 36px'));
   assert.ok(studio.includes('timelineOrigin + Math.round(tickTime * state.pxPerSec)'));
   assert.ok(studio.includes('const deltaSec = (ev.clientX - startClientX) / Math.max(8, state.pxPerSec)'));
   assert.ok(studio.includes('<span>AUDIO</span>'));

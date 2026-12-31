@@ -169,7 +169,8 @@ test('privacy.html exists, fixes index.html footer link, and preserves Gana bran
   assert.ok(privacyHtml.includes('ElevenLabs Scribe'), 'privacy page must identify the active customer speech provider');
   assert.doesNotMatch(adminHtml, /text-white|#00E5B8/, 'light Admin UI must use readable ink and Gana blue, not white-on-white or mint accents');
   assert.doesNotMatch(studioHtml, /#00E5B8|#00C2A8|#FF9F1C|#FFB454/, 'Studio must not contain legacy mint/amber brand accents');
-  assert.ok(brandCss.includes('#editorView > header') && brandCss.includes('The actual video monitor remains dark'), 'shared brand CSS must provide light editor chrome with video monitor separated');
+  assert.doesNotMatch(brandCss, /#editorView/, 'shared brand CSS must not override the editor theme');
+  assert.ok(studioHtml.includes('css/studio-v2-capcut.css') && fs.existsSync(path.join(rootDir, 'css', 'studio-v2-capcut.css')), 'Studio V2 must load its dedicated dark editor theme');
   assert.doesNotMatch(indexHtml, /#00E5B8/, 'landing page must not use legacy mint accent');
   assert.ok(privacyHtml.includes('href="index.html"'), 'privacy.html must link back to index.html');
   assert.ok(privacyHtml.includes('href="/studio-v2"'), 'privacy.html must link to /studio-v2');

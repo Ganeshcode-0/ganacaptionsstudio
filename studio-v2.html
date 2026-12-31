@@ -665,6 +665,7 @@
       #editorView #playheadGrabber { width: 14px; height: 14px; left: -6px; }
     }
 </style>
+  <link rel="stylesheet" href="css/studio-v2-capcut.css" />
 </head>
 <body>
 
@@ -2591,7 +2592,7 @@
       }
 
       function getTimelineGutterWidth() {
-        return window.matchMedia('(max-width: 767px)').matches ? 36 : 88;
+        return window.matchMedia('(max-width: 767px)').matches ? 36 : 72;
       }
       function getTimelineOrigin() {
         const scroller = document.getElementById('timelineScroll');
@@ -5547,6 +5548,43 @@
       }
       document.getElementById('timelineRuler').addEventListener('pointerdown', beginTimelineScrub);
       document.getElementById('playheadGrabber')?.addEventListener('pointerdown', beginTimelineScrub);
+
+      // Desktop editors let users seek from the body of a track, not only from the ruler.
+      // Preserve clip dragging/trim handles and track controls by leaving those targets alone.
+      const timelineCanvasForScrub = document.getElementById('timelineCanvas');
+      let pendingTimelineTouchSeek = null;
+      timelineCanvasForScrub?.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'touch') {
+          if (event.target.closest('#timelineRuler, .tl-clip, #playheadLine, .timeline-track-gutter, button, input, select')) {
+            pendingTimelineTouchSeek = null;
+            return;
+          }
+          // Defer touch seeking until pointerup so horizontal/vertical timeline scrolling stays native.
+          pendingTimelineTouchSeek = { x: event.clientX, y: event.clientY };
+          return;
+        }
+        if (event.target.closest('#timelineRuler, .tl-clip, #playheadLine, .timeline-track-gutter, button, input, select')) return;
+        beginTimelineScrub(event);
+      });
+      timelineCanvasForScrub?.addEventListener('pointerup', event => {
+        if (event.pointerType !== 'touch' || !pendingTimelineTouchSeek) return;
+        const start = pendingTimelineTouchSeek;
+        pendingTimelineTouchSeek = null;
+        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) return;
+        const scroller = document.getElementById('timelineScroll');
+        if (!scroller) return;
+        const rect = scroller.getBoundingClientRect();
+        const time = (event.clientX - rect.left + scroller.scrollLeft - getTimelineOrigin()) / Math.max(8, state.pxPerSec);
+        state.currentTime = Math.max(0, Math.min(state.duration, Number(time.toFixed(3))));
+        state.timelineFollowPlayhead = true;
+        syncVideoTime();
+        updatePlayheadUI();
+        state.timelineFollowPlayhead = false;
+        renderStageCaptions(false);
+      });
+      timelineCanvasForScrub?.addEventListener('pointercancel', () => {
+        pendingTimelineTouchSeek = null;
+      });
 
       document.getElementById('tlZoomRange').addEventListener('input', (e) => setTimelineZoom(Number(e.target.value)));
       document.getElementById('btnTimelineFit')?.addEventListener('click', fitTimelineToView);
