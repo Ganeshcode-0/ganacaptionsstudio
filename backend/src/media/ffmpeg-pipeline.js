@@ -910,9 +910,21 @@ async function renderMultiTrackRoughCut(plan, assetInputs = {}, options = {}) {
         const tlStart = Math.max(0, Number(layer.timelineStartSec) || 0);
         const tlEnd = Math.max(tlStart + 0.05, Number(layer.timelineEndSec) || (tlStart + layer.durationSec));
 
+        const clipDuration = Math.max(0.05, Number(layer.durationSec) || (tlEnd - tlStart));
+        const fadeInSec = Math.min(Math.max(0, Number(layer.fadeInSec) || 0), clipDuration / 3);
+        const fadeOutSec = Math.min(Math.max(0, Number(layer.fadeOutSec) || 0), clipDuration / 3);
         const chain = st.isImage
-          ? [`trim=duration=${layer.durationSec.toFixed(3)},setpts=PTS-STARTPTS+${tlStart.toFixed(3)}/TB,fps=${fps}`]
-          : [`trim=start=${sIn}:end=${sOut},setpts=PTS-STARTPTS+${tlStart.toFixed(3)}/TB,fps=${fps}`];
+          ? [`trim=duration=${clipDuration.toFixed(3)},setpts=PTS-STARTPTS,fps=${fps}`]
+          : [`trim=start=${sIn}:end=${sOut},setpts=PTS-STARTPTS,fps=${fps}`];
+
+        // Fade transitions are applied in clip-local time before the timeline offset,
+        // so browser preview and FFmpeg export use the same clip-relative boundaries.
+        if (fadeInSec > 0.002 || fadeOutSec > 0.002) {
+          chain.push('format=rgba');
+          if (fadeInSec > 0.002) chain.push(`fade=t=in:st=0:d=${fadeInSec.toFixed(3)}:alpha=1`);
+          if (fadeOutSec > 0.002) chain.push(`fade=t=out:st=${Math.max(0, clipDuration - fadeOutSec).toFixed(3)}:d=${fadeOutSec.toFixed(3)}:alpha=1`);
+        }
+        chain.push(`setpts=PTS+${tlStart.toFixed(3)}/TB`);
 
         // Explicit clip crop before scaling
         if (crop.width < 0.999 || crop.height < 0.999 || crop.x > 0.001 || crop.y > 0.001) {
