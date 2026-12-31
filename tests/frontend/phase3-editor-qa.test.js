@@ -507,6 +507,7 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
       })()`
     });
     assert.ok(dragCoords.result.value, 'Could not locate a caption clip and target text track for drag QA');
+    await cdp.send('Runtime.evaluate', { expression: 'window.__GANA_E2E_DEBUG__ = true' });
     await cdp.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved', x: dragCoords.result.value.x, y: dragCoords.result.value.y
     });
@@ -531,7 +532,8 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
           scrollTopEdge: sr.top, scrollBottomEdge: sr.bottom, laneTop: lr.top, laneBottom: lr.bottom };
       })()`
     });
-    assert.ok(visibleDrop.result.value?.visible, `Vertical auto-scroll did not reveal the target track: ${JSON.stringify(visibleDrop.result.value)}`);
+    const dragDiagnostics = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: 'window.__ganaTimelineDragDiagnostics || null' });
+    assert.ok(visibleDrop.result.value?.visible, `Vertical auto-scroll did not reveal the target track: ${JSON.stringify({ ...visibleDrop.result.value, dragDiagnostics: dragDiagnostics.result.value })}`);
     await cdp.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved', x: visibleDrop.result.value.x, y: visibleDrop.result.value.y, button: 'left', buttons: 1
     });
