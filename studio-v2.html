@@ -391,34 +391,41 @@
     }
 
     /* Gana editor chrome: neutral charcoal like a desktop video editor. */
-    #editorView { background: #171717 !important; color: #e5e7eb; --bg-obsidian: #141414; --bg-surface: #1e1e1e; --bg-elevated: #292929; --border-subtle: rgba(255,255,255,.10); }
-    #editorView #editorBody, #editorView #stageAndTimeline { background: #171717; color: #e5e7eb; }
-    #editorView #inspectorDock { background: #1d1d1d; color: #e5e7eb; border-color: rgba(255,255,255,.10); }
-    #editorView #timelineSection { background: #181818 !important; position: relative; }
-    #editorView #editorTransportBar { background: #101010 !important; border-color: rgba(255,255,255,.10) !important; color: #d4d4d4; }
-    #editorView #timelineToolbar { background: #202020 !important; border-color: rgba(255,255,255,.08) !important; color: #a3a3a3; }
-    #editorView #mobileBottomDock { background: #101010 !important; border-color: rgba(255,255,255,.10) !important; color: #d4d4d4; }
-    #editorView #timelineRuler { background: #222222 !important; border-color: rgba(255,255,255,.09); }
-    #editorView #videoTrackRow, #editorView #captionTrackRow, #editorView #audioTrackRow { background: #1b1b1b; border-bottom: 1px solid rgba(255,255,255,.055); }
-    #editorView #timelineResizeHandle { background: #202020; }
-    #editorView #timelineResizeHandle::after { background: #737373; }
+    #editorView { background: #0D0D0F !important; color: #f4f4f5; --bg-obsidian: #0D0D0F; --bg-surface: #141417; --bg-elevated: #232327; --border-subtle: rgba(255,255,255,.08); }
+    #editorView #editorBody, #editorView #stageAndTimeline { background: #0D0D0F; color: #f4f4f5; }
+    #editorView #inspectorDock { background: #141417; color: #f4f4f5; border-color: rgba(255,255,255,.08); }
+    #editorView #timelineSection { background: #141416 !important; position: relative; }
+    #editorView #editorTransportBar { background: #0D0D0F !important; border-color: rgba(255,255,255,.06) !important; color: #e4e4e7; }
+    #editorView #timelineToolbar { background: #18181B !important; border-color: rgba(255,255,255,.06) !important; color: #a1a1aa; }
+    #editorView #mobileBottomDock { background: #0D0D0F !important; border-color: rgba(255,255,255,.08) !important; color: #e4e4e7; }
+    #editorView #timelineRuler { background: #141416 !important; border-color: rgba(255,255,255,.06); }
+    #editorView #videoTrackRow, #editorView #captionTrackRow, #editorView #audioTrackRow { background: #18181B; border-bottom: 1px solid rgba(255,255,255,.04); }
+    #editorView #timelineResizeHandle { background: #18181B; }
+    #editorView #timelineResizeHandle::after { background: #52525b; }
     #editorView #timelineSection .timeline-track-gutter { width: var(--gana-track-gutter,88px); min-width: var(--gana-track-gutter,88px); }
     #editorView .video-track-gutter { gap: 4px; }
-    #editorView .video-track-visibility { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.10); background: #292929; color: #d4d4d4; border-radius: 5px; font-size: 10px; pointer-events: auto; }
-    #editorView .video-track-visibility:hover { background: #383838; color: #fff; }
-    #editorView .timeline-track-gutter > span { color: #d4d4d4; }
+    #editorView .video-track-visibility { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.10); background: #27272a; color: #e4e4e7; border-radius: 5px; font-size: 10px; pointer-events: auto; }
+    #editorView .video-track-visibility:hover { background: #3f3f46; color: #fff; }
+    #editorView .timeline-track-gutter > span { color: #d4d4d8; }
     #editorView .timeline-extra-label { border: 1px solid rgba(255,255,255,.08); }
-    #editorView .tl-clip { color: #171717; }
-    #editorView .tl-clip.selected { box-shadow: 0 0 0 2px #60a5fa, 0 3px 12px rgba(0,0,0,.35); }
-    #editorView .tl-trim-handle { background: #60a5fa; }
-    #editorView .tl-trim-handle::after { background: #172033; }
-    #editorView .timeline-track-gutter { background: linear-gradient(90deg,#202020 0%,#202020 88%,rgba(32,32,32,.94) 100%); border-color: rgba(255,255,255,.09); position: sticky; left: 0; z-index: 18; }
-    #editorView .timeline-extra-row { background: #1b1b1b; border-color: rgba(255,255,255,.07); }
-    #editorView .timeline-extra-label { background: #202020; color: #c4c4c4; position: sticky; left: 8px; z-index: 19; }
-    #editorView .timeline-track-gutter svg { width: 12px; height: 12px; flex: 0 0 12px; margin-right: 6px; fill: none; stroke: #a3a3a3; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    #editorView .timeline-extra-icon { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; margin-right: 5px; border-radius: 3px; background: #343434; color: #e5e5e5; font-size: 9px; font-weight: 800; }
-    #editorView .timeline-extra-track.is-drop-target, #editorView #trackCaptions.is-drop-target { outline: 1px solid #60a5fa; outline-offset: -1px; background-color: rgba(59,130,246,.12); }
-    #editorView #playheadLine { position: absolute; top: 64px; bottom: 0; width: 2px; z-index: 30; pointer-events: none; left: var(--gana-playhead-left, 50%) !important; transform: translateX(-1px) !important; will-change: auto; }
+    #editorView .tl-clip { color: #ffffff; border-radius: 6px; font-weight: 600; }
+    #editorView .tl-clip.selected { box-shadow: 0 0 0 2px #FFFFFF, 0 4px 14px rgba(0,0,0,.45); }
+    #editorView .tl-trim-handle { background: #FFFFFF; }
+    #editorView .tl-trim-handle::after { background: #18181B; }
+    #editorView .timeline-track-gutter { background: linear-gradient(90deg,#18181B 0%,#18181B 88%,rgba(24,24,27,.94) 100%); border-color: rgba(255,255,255,.07); position: sticky; left: 0; z-index: 18; }
+    #editorView .timeline-extra-row { background: #18181B; border-color: rgba(255,255,255,.06); }
+    #editorView .timeline-extra-label { background: #202024; color: #e4e4e7; position: sticky; left: 8px; z-index: 19; }
+    #editorView .timeline-track-gutter svg { width: 12px; height: 12px; flex: 0 0 12px; margin-right: 6px; fill: none; stroke: #a1a1aa; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #editorView .timeline-extra-icon { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; margin-right: 5px; border-radius: 3px; background: rgba(0,0,0,.28); color: #fff; font-size: 9px; font-weight: 800; }
+    #editorView .timeline-extra-track.is-drop-target, #editorView #trackCaptions.is-drop-target { outline: 1px solid #FFFFFF; outline-offset: -1px; background-color: rgba(255,255,255,.08); }
+    #editorView .tl-clip-tag { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 3px; background: rgba(0,0,0,.22); color: #fff; font-size: 9px; font-weight: 800; margin-right: 5px; flex-shrink: 0; }
+    #editorView #btnTimelineAddClip { position: absolute; top: 2px; bottom: 2px; width: 32px; border-radius: 6px; background: #27272A; border: 1px solid rgba(255,255,255,.12); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 500; cursor: pointer; z-index: 6; transition: background .15s ease; }
+    #editorView #btnTimelineAddClip:hover { background: #3F3F46; }
+    #editorView #timelineClipActionBar { background: #141416; border-top: 1px solid rgba(255,255,255,.08); }
+    #editorView #timelineClipActionBar button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; color: #e4e4e7; background: #202024; border: 1px solid rgba(255,255,255,.08); transition: background .15s ease; white-space: nowrap; }
+    #editorView #timelineClipActionBar button:hover { background: #2c2c32; color: #fff; }
+    #editorView #timelineClipActionBar button[data-clip-action="delete"] { color: #fda4af; border-color: rgba(244,63,94,.22); background: rgba(244,63,94,.08); }
+    #editorView #playheadLine { position: absolute; top: 44px; bottom: 0; width: 2px; z-index: 30; pointer-events: none; left: var(--gana-playhead-left, 50%) !important; transform: translateX(-1px) !important; will-change: auto; background: #FFFFFF !important; }
 
     /* Keep timeline geometry functional when external utility CSS is unavailable. */
     #editorView #timelineScroll { position: relative; }
@@ -616,16 +623,16 @@
 
     /* CapCut reference match: compact mobile timeline, narrow icon gutter and amber clips. */
     #editorView #timelineSection { --gana-track-gutter: 88px; }
-    #editorView .tl-clip { color: #fff !important; border-radius: 3px; }
-    #editorView .tl-clip.selected { box-shadow: 0 0 0 1px #f5f5f5, 0 2px 8px rgba(0,0,0,.38); }
-    #editorView .tl-trim-handle { background: #f5f5f5; }
-    #editorView #playheadGrabber { background: #f5f5f5; border-color: #fff; }
+    #editorView .tl-clip { color: #fff !important; border-radius: 5px; }
+    #editorView .tl-clip.selected { box-shadow: 0 0 0 2px #FFFFFF, 0 2px 10px rgba(0,0,0,.45); }
+    #editorView .tl-trim-handle { background: #FFFFFF; }
+    #editorView #playheadGrabber { background: #FFFFFF; border-color: #FFFFFF; }
     @media (max-width: 767px) {
       #editorView #timelineSection {
         --gana-track-gutter: 36px;
-        height: clamp(160px, 26.5vh, 260px) !important;
-        min-height: 160px;
-        background: #171717 !important;
+        height: clamp(190px, 31vh, 275px) !important;
+        min-height: 190px;
+        background: #141416 !important;
       }
       #editorView #timelineResizeHandle { height: 5px; flex-basis: 5px; }
       #editorView #timelineToolbar { height: 24px; min-height: 24px; padding-left: 6px; padding-right: 6px; }
@@ -828,7 +835,7 @@
           <option value="1080p" selected>1080p</option>
           <option value="4k">4K</option>
         </select>
-        <button id="btnOpenExport" type="button" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-[#07090F] font-bold text-xs shadow-md shadow-[#2563EB]/20 hover:brightness-110 transition">Export</button>
+        <button id="btnOpenExport" type="button" class="px-3.5 py-1.5 rounded-full bg-[#D8F3FF] text-[#0D0D0F] font-bold text-xs shadow-sm hover:bg-white transition">Export</button>
       </div>
     </header>
 
@@ -919,9 +926,9 @@
             <span id="timecodeDisplay" class="font-mono text-[11px] text-slate-300 tabular-nums">00:00 / 00:00</span>
           </div>
 
-          <button id="btnPlayPause" type="button" class="w-9 h-9 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow hover:brightness-110 hover:scale-105 transition-transform">
-            <svg id="iconPlay" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            <svg id="iconPause" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          <button id="btnPlayPause" type="button" class="w-9 h-9 rounded-full bg-transparent text-white flex items-center justify-center hover:bg-white/10 hover:scale-105 transition-transform">
+            <svg id="iconPlay" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <svg id="iconPause" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
           </button>
 
           <div class="flex items-center gap-1">
@@ -944,7 +951,8 @@
               <span class="hidden lg:inline truncate text-[9px] text-slate-500">Scroll for layers · Drag clips to move · Drag edges to trim</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <button id="btnAddTimelineLayer" type="button" class="px-2 py-1 rounded-md bg-[#F97316]/15 border border-[#F97316]/35 text-[#FB923C] text-[10px] font-bold">＋ Text Track</button>
+              <button id="btnAddNewTextTimeline" type="button" class="px-2 py-1 rounded-md bg-[#E57200]/20 border border-[#E57200]/45 text-[#FDBA74] text-[10px] font-bold hover:bg-[#E57200]/30">＋ New Text</button>
+              <button id="btnAddTimelineLayer" type="button" class="px-2 py-1 rounded-md bg-white/5 border border-white/15 text-slate-200 text-[10px] font-bold hover:bg-white/10">＋ Text Track</button>
               <button id="btnTimelineFit" type="button" class="px-2 py-1 rounded-md border border-white/10 bg-[#292929] text-slate-200 text-[10px] font-bold hover:bg-[#353535]" title="Fit the full project in the timeline">Fit</button>
               <span>Zoom</span>
               <input id="tlZoomRange" type="range" min="8" max="320" value="80" class="cc-slider w-20" />
@@ -959,6 +967,7 @@
               <div id="videoTrackRow" class="h-11 mt-1.5 relative flex items-center">
                 <div class="timeline-track-gutter video-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>VIDEO</span><button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="video-track-visibility"><span id="v1EyeIcon">👁</span></button></div>
                 <div id="filmstripBar" class="absolute left-[var(--gana-track-gutter,88px)] top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
+                <button id="btnTimelineAddClip" type="button" title="Replace or add video clip" aria-label="Add or replace video clip">+</button>
               </div>
 
               <!-- Unified text/caption lane. Behind-person rendering remains a caption property, not a separate confusing track. -->
@@ -981,6 +990,14 @@
           </div>
           <div id="playheadLine" class="absolute top-10 bottom-0 left-1/2 -translate-x-px w-[2px] bg-white z-30 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.85)]" aria-label="Timeline playhead">
             <button id="playheadGrabber" type="button" aria-label="Drag playhead to seek" class="pointer-events-auto absolute -top-0.5 -left-[9px] w-5 h-5 rounded-b-md bg-white border border-slate-300 cursor-ew-resize touch-none shadow"></button>
+          </div>
+          <div id="timelineClipActionBar" class="hidden shrink-0 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto">
+            <button type="button" data-clip-action="split">Split</button>
+            <button type="button" data-clip-action="style">Style</button>
+            <button type="button" data-clip-action="edit">Edit captions</button>
+            <button type="button" data-clip-action="duplicate">Duplicate</button>
+            <button type="button" data-clip-action="new-text">＋ New Text</button>
+            <button type="button" data-clip-action="delete">Delete</button>
           </div>
         </section>
 
@@ -2128,6 +2145,10 @@
             ? peaks.map(pk => `<div class="flex-1 bg-teal-300/85 rounded-t-[1px] min-w-0" style="height:${Math.max(1, Math.round(Math.max(0, Math.min(1, Number(pk))) * 88))}%"></div>`).join('')
             : '<div class="absolute left-1 right-1 top-1/2 h-px bg-teal-300/45"></div>';
         }
+        const addClipBtn = document.getElementById('btnTimelineAddClip');
+        if (addClipBtn) {
+          addClipBtn.style.left = (getTimelineOrigin() + widthPx + 6) + 'px';
+        }
       }
 
       // ==================== SMART KINETIC CLASSIFIER & SCRIPT AUTO-SYNC ====================
@@ -2876,19 +2897,34 @@
         if (extraTrackWrapForOrigin) extraTrackWrapForOrigin.style.setProperty('--timeline-origin', timelineOrigin + 'px');
 
         const ruler = document.getElementById('timelineRuler');
-        const targetTickSpacing = 112 / Math.max(8, state.pxPerSec);
+        const zoomPx = Math.max(8, state.pxPerSec);
+        const showSubFrames = zoomPx >= 110;
+        const targetTickSpacing = showSubFrames ? 1 : (112 / zoomPx);
         const tickMagnitude = Math.pow(10, Math.floor(Math.log10(Math.max(0.1, targetTickSpacing))));
-        const tickInterval = [1, 2, 5, 10].map(value => value * tickMagnitude)
-          .find(value => value >= targetTickSpacing) || tickMagnitude * 10;
+        const tickInterval = showSubFrames
+          ? 1
+          : ([1, 2, 5, 10].map(value => value * tickMagnitude).find(value => value >= targetTickSpacing) || tickMagnitude * 10);
         let ticksHtml = '';
         for (let t = 0; t <= state.duration + 0.001; t += tickInterval) {
           const tickTime = +t.toFixed(3);
-          const x = timelineOrigin + Math.round(tickTime * state.pxPerSec);
+          const x = timelineOrigin + Math.round(tickTime * zoomPx);
           const isStart = tickTime === 0;
           const cls = isStart
-            ? 'absolute inset-y-0 pl-1.5 text-[10px] font-mono font-semibold text-slate-300 pointer-events-none'
-            : 'absolute inset-y-0 border-l border-white/20 pl-1.5 text-[10px] font-mono text-slate-400 pointer-events-none';
+            ? 'absolute inset-y-0 pl-1.5 text-[10px] font-mono font-semibold text-zinc-200 pointer-events-none flex items-center'
+            : 'absolute inset-y-0 border-l border-white/15 pl-1.5 text-[10px] font-mono text-zinc-400 pointer-events-none flex items-center';
           ticksHtml += `<div class="${cls}" style="left:${x}px;min-width:54px">${fmtMmSs(tickTime)}</div>`;
+          if (tickTime + tickInterval <= state.duration + 0.001) {
+            if (showSubFrames) {
+              const subFrames = zoomPx >= 220 ? [5, 10, 15, 20, 25] : [10, 20];
+              subFrames.forEach(f => {
+                const fx = timelineOrigin + Math.round((tickTime + f / 30) * zoomPx);
+                ticksHtml += `<div class="absolute inset-y-0 text-[9px] font-mono text-zinc-500 pointer-events-none flex items-center" style="left:${fx}px">${f}f</div>`;
+              });
+            } else {
+              const midX = timelineOrigin + Math.round((tickTime + tickInterval / 2) * zoomPx);
+              ticksHtml += `<div class="absolute inset-y-0 text-[10px] text-zinc-500 pointer-events-none flex items-center" style="left:${midX}px">·</div>`;
+            }
+          }
         }
         ruler.innerHTML = ticksHtml;
         const gridLines = document.getElementById('timelineGridLines');
@@ -2917,6 +2953,7 @@
           el.style.background = '#E57200';
           el.innerHTML = `
             <div class="tl-trim-handle tl-trim-left" data-trim="left"></div>
+            <span class="tl-clip-tag">T</span>
             <span class="truncate pointer-events-none">${escapeHtml(c.text)}</span>
             <div class="tl-trim-handle tl-trim-right" data-trim="right"></div>
           `;
@@ -2946,12 +2983,18 @@
               clip.style.width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec)) + 'px';
               clip.style.top = '4px';
               clip.style.background = '#E57200';
-              clip.innerHTML = '<div class="tl-trim-handle tl-trim-left" data-trim="left"></div><span class="truncate pointer-events-none">' + escapeHtml(c.text) + '</span><div class="tl-trim-handle tl-trim-right" data-trim="right"></div>';
+              clip.innerHTML = '<div class="tl-trim-handle tl-trim-left" data-trim="left"></div><span class="tl-clip-tag">T</span><span class="truncate pointer-events-none">' + escapeHtml(c.text) + '</span><div class="tl-trim-handle tl-trim-right" data-trim="right"></div>';
               bindTimelineClipDrag(c, clip);
               lane.appendChild(clip);
             });
           });
 
+        }
+
+        const clipActionBar = document.getElementById('timelineClipActionBar');
+        if (clipActionBar) {
+          const hasSelected = Boolean(state.selectedId && captions.some(c => c.id === state.selectedId));
+          clipActionBar.classList.toggle('hidden', !hasSelected);
         }
 
         syncTimelinePlayheadAnchor();
@@ -5771,6 +5814,47 @@
       });
       window.addEventListener('resize', () => applyInspectorWidth(requestedInspectorWidth));
       document.getElementById('btnAddCaptionTop').addEventListener('click', () => addNewCaptionAtPlayhead());
+      document.getElementById('btnAddNewTextTimeline')?.addEventListener('click', () => addNewCaptionAtPlayhead());
+      document.getElementById('btnTimelineAddClip')?.addEventListener('click', () => document.getElementById('replaceVideoInput')?.click());
+      document.getElementById('timelineClipActionBar')?.addEventListener('click', (event) => {
+        const btn = event.target.closest('[data-clip-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-clip-action');
+        const proj = getActiveProject();
+        if (!proj) return;
+        if (action === 'split') {
+          splitSelectedCaption();
+        } else if (action === 'style') {
+          setInspectorTab('style', window.innerWidth < 768);
+        } else if (action === 'edit') {
+          setInspectorTab('captions', window.innerWidth < 768);
+          const input = document.querySelector(`#panelCueList [data-cue-id="${CSS.escape(String(state.selectedId || ''))}"] textarea, #panelCueList [data-cue-id="${CSS.escape(String(state.selectedId || ''))}"] input`);
+          input?.focus?.();
+        } else if (action === 'duplicate') {
+          const list = proj.captions || [];
+          const idx = list.findIndex(item => item.id === state.selectedId);
+          if (idx < 0) return;
+          const src = list[idx];
+          pushUndo();
+          const clone = JSON.parse(JSON.stringify(src));
+          clone.id = 'c_' + Date.now();
+          const dur = Math.max(0.3, (Number(src.end) || 0) - (Number(src.start) || 0));
+          const nextStart = +(Number(src.end) || 0).toFixed(3);
+          const nextEnd = +Math.min(state.duration, nextStart + dur).toFixed(3);
+          clone.start = nextStart;
+          clone.end = Math.max(nextStart + 0.3, nextEnd);
+          clone.startMs = Math.round(clone.start * 1000);
+          clone.endMs = Math.round(clone.end * 1000);
+          list.splice(idx + 1, 0, clone);
+          saveStorage();
+          selectCaption(clone.id, true);
+          showToast('Caption duplicated');
+        } else if (action === 'new-text') {
+          addNewCaptionAtPlayhead();
+        } else if (action === 'delete') {
+          deleteSelectedCaption();
+        }
+      });
       document.getElementById('btnAddTimelineLayer')?.addEventListener('click', createTimelineTextLayer);
 
       // Script / SRT sub-tab
