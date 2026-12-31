@@ -6731,6 +6731,11 @@
           const ent = payload.entitlements;
           const usage = ent.usage || {};
           const limits = ent.limits || {};
+          const planBadge = document.getElementById('homeAccountMenuPlan');
+          if (planBadge) {
+            const planName = String(ent.planCode || 'free').replace(/_/g, ' ');
+            planBadge.textContent = planName.replace(/\b\w/g, letter => letter.toUpperCase()) + ' plan';
+          }
           const rows = [
             ['Transcription used', (Number(usage.aiMinutesUsed || 0)).toFixed(1) + ' minutes'],
             ['Monthly transcription limit', limits.aiMinutesLimit == null ? 'No configured cap' : limits.aiMinutesLimit + ' minutes'],
