@@ -108,7 +108,7 @@ test('Text clips can be moved between lanes and canvas text drag persists', () =
   assert.ok(studio.includes('clip.setPointerCapture(pointerId)'));
   assert.ok(studio.includes("const extraRows = document.querySelectorAll('#timelineExtraTracks .timeline-extra-row')"));
   assert.ok(studio.includes('const autoScrollTick = () =>'));
-  assert.ok(studio.includes("if (hit?.closest?.('#trackCaptions')) return null"));
+  assert.ok(studio.includes("if (mainRect && ev.clientY >= mainRect.top && ev.clientY <= mainRect.bottom"));
   assert.ok(studio.includes('state.selectedId = c.id'));
   assert.ok(studio.includes('const origY = Number.isFinite(Number(c.y)) ? Number(c.y) : 50'));
   assert.ok(studio.includes('bbox.setPointerCapture(pointerId)'));
