@@ -55,6 +55,7 @@ test('Rough Cut ElevenLabs voice list returns only public voice metadata', async
   const app = createTestApp(registry);
   const originalFetch = global.fetch;
   global.fetch = async (url, options) => {
+    if (!String(url).startsWith('https://api.elevenlabs.io/')) return originalFetch(url, options);
     assert.match(String(url), /api\.elevenlabs\.io\/v1\/voices/);
     assert.strictEqual(options.headers['xi-api-key'], 'test-elevenlabs-key');
     return new Response(JSON.stringify({
@@ -88,6 +89,7 @@ test('Rough Cut ElevenLabs voice-over returns audio bytes without exposing the A
   const originalFetch = global.fetch;
   const audioBytes = Buffer.from([0x49, 0x44, 0x33, 0x04, 0x05]);
   global.fetch = async (url, options) => {
+    if (!String(url).startsWith('https://api.elevenlabs.io/')) return originalFetch(url, options);
     assert.match(String(url), /\/v1\/text-to-speech\/voice_12345678\?output_format=mp3_44100_128$/);
     assert.strictEqual(options.headers['xi-api-key'], 'test-elevenlabs-key');
     const body = JSON.parse(options.body);
