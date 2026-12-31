@@ -2707,8 +2707,8 @@
         [filmstrip, waveformLane, captionsLane, startLine].forEach(node => {
           if (node) node.style.left = timelineOrigin + 'px';
         });
-        const extraWrap = document.getElementById('timelineExtraTracks');
-        if (extraWrap) extraWrap.style.setProperty('--timeline-origin', timelineOrigin + 'px');
+        const extraTrackWrapForOrigin = document.getElementById('timelineExtraTracks');
+        if (extraTrackWrapForOrigin) extraTrackWrapForOrigin.style.setProperty('--timeline-origin', timelineOrigin + 'px');
 
         const ruler = document.getElementById('timelineRuler');
         const targetTickSpacing = 112 / Math.max(8, state.pxPerSec);
