@@ -492,20 +492,38 @@ test('Animation picker searches the complete animation library without file uplo
 });
 
 
-test('Studio V2 home exposes focused Popular tools, an accessible account menu and backend usage data', () => {
-  assert.match(studio, /id="homePopularToolsTitle"[^>]*>Popular tools/);
-  assert.match(studio, /id="homeToolCaptions"/);
-  assert.match(studio, /getElementById[^\n]*homeToolCaptions[\s\S]{0,80}addEventListener/);
-  assert.match(studio, /href="\/legacy-studio\?workspace=rough-cut#editor"/);
-  assert.match(studio, /href="template-library\.html"/);
-  assert.match(studio, /href="\/legacy-studio\?workspace=nle-bridge#editor"/);
+test('Studio home restores one New Editing action, places AI Rough Cut before Projects and supports project search', () => {
+  assert.match(studio, /id="btnNewEditing"/);
+  assert.match(studio, /<span class="text-base font-bold text-slate-900">New editing<\\/span>/);
+  assert.match(studio, /id="homeRoughCutToolSection"/);
+  assert.match(studio, /id="homeRoughCutToolTitle"[^>]*>AI Rough Cut/);
+  assert.ok(studio.indexOf('id="homeRoughCutToolSection"') < studio.indexOf('id="homeRecentTitle"'));
+  assert.match(studio, /id="homeProjectSearchInput"/);
+  assert.match(studio, /id="btnToggleProjectSearch"/);
+  assert.match(studio, /const searchQuery = String\\(document.getElementById\\('homeProjectSearchInput'\\)/);
+  assert.match(studio, /No matching projects/);
+  assert.doesNotMatch(studio, /id="homeToolCaptions"/);
+  assert.doesNotMatch(studio, /id="homePopularToolsTitle"/);
+  assert.doesNotMatch(studio, />Auto Captions</);
+});
+
+test('Account menu provides profile, project, plan/usage and account controls', () => {
   assert.match(studio, /id="btnHomeAccountMenu"[^>]*aria-haspopup="menu"/);
   assert.match(studio, /id="homeAccountMenu" role="menu"/);
+  assert.match(studio, /data-home-menu-action="profile"/);
+  assert.match(studio, /data-home-menu-action="projects"/);
+  assert.match(studio, /data-home-menu-action="usage"/);
   assert.match(studio, /data-home-menu-action="sign-out"/);
-  assert.match(studio, /async function showHomeUsageModal\(\)/);
-  assert.match(studio, /\/api\/billing\/usage/);
+  assert.match(studio, /id="homeProfileModal"/);
+  assert.match(studio, /id="homeProfileNameInput"/);
+  assert.match(studio, /window\\.ganaAuth\\.updateProfile\\(\\{ displayName: nextName \\}\\)/);
+  assert.match(studio, /id="homeAccountMenuPlan"/);
+  assert.match(studio, /planBadge\\.textContent = planName/);
+  assert.match(studio, /async function showHomeUsageModal\\(\\)/);
+  assert.match(studio, /\\/api\\/billing\\/usage/);
   assert.match(studio, /Fetched live from your signed-in Gana account/);
-  assert.doesNotMatch(studio, /title="Back to Local Drafts"/);
+  assert.match(studio, /href="template-library\\.html"/);
+  assert.match(studio, /href="\\/legacy-studio\\?workspace=nle-bridge#editor"/);
 });
 
 test('Studio V2 project cards show real cloud states but no Local badge', () => {
@@ -546,18 +564,43 @@ test('Studio V2 inspector can dock left or right, resize accessibly, persist lay
 });
 
 
-test('Studio home follows a creator-first layout with one Rough Cut entry and dismissible project actions', () => {
+test('Studio project actions, colour picker and profile dialogs dismiss cleanly', () => {
   assert.ok(studio.includes('id="homeGetStartedTitle"'));
   assert.ok(studio.includes('id="btnNewEditing"'));
-  assert.ok(studio.includes('id="homeToolCaptions"'));
+  assert.ok(studio.includes('id="homeRoughCutToolSection"'));
   assert.ok(studio.includes('id="homeRecentTitle"'));
-  assert.ok(studio.includes('id="homePopularToolsTitle"'));
+  assert.equal((studio.match(/id="homeRoughCutToolSection"/g) || []).length, 1);
   assert.equal((studio.match(/>AI Rough Cut</g) || []).length, 1);
   assert.ok(studio.includes('data-menu-dropdown='));
-  assert.ok(studio.includes('document.addEventListener(\'pointerdown\', event =>'));
+  assert.ok(studio.includes("document.addEventListener('pointerdown', event =>"));
   assert.ok(studio.includes('id="btnOpenAdvancedColorPicker"'));
   assert.ok(studio.includes('aria-label="Open colour wheel"'));
   assert.ok(studio.includes('panel.contains(event.target) || openBtn?.contains(event.target)'));
+  assert.ok(studio.includes("event.target.id === 'homeProfileModal'"));
+  assert.ok(studio.includes('closeHomeProfileModal();'));
+});
+
+test('Timeline keeps a stationary centered playhead while the zero-time ruler and colored lanes move underneath', () => {
+  assert.ok(studio.includes('function getTimelineOrigin()'));
+  assert.ok(studio.includes('Math.round((scroller?.clientWidth || 700) / 2)'));
+  assert.ok(studio.includes('id="timelineGridLines"'));
+  assert.ok(studio.includes('#editorView #playheadLine { left: 50% !important;'));
+  assert.ok(studio.includes('left-1/2 -translate-x-px'));
+  assert.ok(studio.includes('state.timelineFollowPlayhead = true;'));
+  assert.ok(studio.includes('position: sticky; left: 0; z-index: 18;'));
+  assert.ok(studio.includes('position: sticky; left: 8px; z-index: 19;'));
+  assert.ok(studio.includes('getTimelineOrigin() - anchor'));
+  assert.ok(studio.includes('Math.abs(scroller.scrollLeft - targetScrollLeft) > 0.25'));
+});
+
+test('The exact approved Gana loading GIF is used in editor transcription and export progress', () => {
+  const legacy = fs.readFileSync(path.join(root, 'legacy-studio.html'), 'utf8');
+  assert.ok(studio.includes('id="studioLoadingOverlay"'));
+  assert.match(studio, /id="studioLoadingOverlay"[\\s\\S]{0,400}assets\\/gana-loading\\.gif/);
+  assert.match(studio, /id="autoCaptionProgressWrap"[\\s\\S]{0,500}assets\\/gana-loading\\.gif/);
+  assert.match(studio, /id="exportProgressWrap"[\\s\\S]{0,500}assets\\/gana-loading\\.gif/);
+  assert.match(legacy, /id="rcTranscriptionProgressWrap"[\\s\\S]{0,600}assets\\/gana-loading\\.gif/);
+  assert.ok(studio.includes('assets/gana-logo.png'));
 });
 
 test('Rough Cut has one-click automatic analysis and no visible text styling tools', () => {
