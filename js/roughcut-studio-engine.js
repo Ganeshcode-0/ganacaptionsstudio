@@ -720,6 +720,18 @@
         if (op.volume !== undefined) clip.volume = round3(clamp(Number(op.volume), 0, 2.0));
         return { clip };
       }
+      case 'set_clip_fade': {
+        const durationSec = clamp(Number(op.durationSec ?? 0), 0, 1.5);
+        const targets = op.clipId
+          ? [findClip(doc, op.clipId).clip]
+          : doc.tracks.flatMap(track => track.clips || []);
+        for (const clip of targets) {
+          const maxFade = Math.min(1.5, Math.max(0, Number(clip.durationSec || 0) / 3));
+          clip.fadeInSec = round3(Math.min(durationSec, maxFade));
+          clip.fadeOutSec = round3(Math.min(durationSec, maxFade));
+        }
+        return { updatedCount: targets.length, durationSec };
+      }
       case 'apply_jump_cut_cover': {
         const mode = op.mode || 'medium_punch';
         if (op.clipId) {
@@ -832,7 +844,14 @@
       const sh = crop.height * natH;
 
       ctx.save();
-      ctx.globalAlpha = Math.max(0.05, Math.min(1, Number(tf.opacity ?? 1)));
+      const clipDuration = Math.max(0.05, Number(layer.durationSec) || (layer.timelineEndSec - layer.timelineStartSec));
+      const localTime = Math.max(0, timeSec - layer.timelineStartSec);
+      const fadeInSec = Math.min(Math.max(0, Number(layer.fadeInSec) || 0), clipDuration / 3);
+      const fadeOutSec = Math.min(Math.max(0, Number(layer.fadeOutSec) || 0), clipDuration / 3);
+      let transitionAlpha = 1;
+      if (fadeInSec > 0.001 && localTime < fadeInSec) transitionAlpha = Math.min(transitionAlpha, localTime / fadeInSec);
+      if (fadeOutSec > 0.001 && localTime > clipDuration - fadeOutSec) transitionAlpha = Math.min(transitionAlpha, (clipDuration - localTime) / fadeOutSec);
+      ctx.globalAlpha = clamp(Number(tf.opacity ?? 1) * transitionAlpha, 0, 1);
 
       const mode = layer.overlayMode || 'base';
       if (mode === 'base' || mode === 'fullscreen_broll' || mode === 'cutaway') {
