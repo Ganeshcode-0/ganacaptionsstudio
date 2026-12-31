@@ -2049,7 +2049,8 @@
                 const widthPct = Math.max(2, (c.durationSec / totalDur) * 100);
                 const isSel = proj.selectedClipId === c.clipId;
                 const bg = tr.kind === 'audio' ? 'rgba(16,185,129,0.35)' : (tr.trackId === 'V1' ? 'rgba(59,130,246,0.45)' : 'rgba(168,85,247,0.5)');
-                return `<div data-sel-clip="${escapeHtml(c.clipId)}" title="${escapeHtml(c.label)} (${c.durationSec.toFixed(2)}s)" style="position:absolute; left:${leftPct.toFixed(2)}%; width:${widthPct.toFixed(2)}%; top:2px; bottom:2px; background:${bg}; border:1px solid ${isSel ? '#38bdf8' : 'rgba(255,255,255,0.22)'}; border-radius:4px; padding:2px 5px; font-size:0.68rem; overflow:hidden; white-space:nowrap; cursor:pointer;">${escapeHtml(c.label)}${c.jumpCutCover?.enabled ? ` (${c.transform.scale.toFixed(2)}x)` : ''}</div>`;
+                const hasFade = Number(c.fadeInSec) > 0.01 || Number(c.fadeOutSec) > 0.01;
+                return `<div data-sel-clip="${escapeHtml(c.clipId)}" title="${escapeHtml(c.label)} (${c.durationSec.toFixed(2)}s)${hasFade ? ' · Fade transition' : ''}" style="position:absolute; left:${leftPct.toFixed(2)}%; width:${widthPct.toFixed(2)}%; top:2px; bottom:2px; background:${bg}; border:1px solid ${isSel ? '#38bdf8' : 'rgba(255,255,255,0.22)'}; border-radius:4px; padding:2px 5px; font-size:0.68rem; overflow:hidden; white-space:nowrap; cursor:pointer;">${escapeHtml(c.label)}${c.jumpCutCover?.enabled ? ` (${c.transform.scale.toFixed(2)}x)` : ''}${hasFade ? ' · Fade' : ''}</div>`;
               }).join('')}
             </div>
           </div>
@@ -2099,6 +2100,12 @@
       const muteCheck = document.getElementById('rcClipMuteCheckbox');
       const volSlider = document.getElementById('rcClipVolumeSlider');
       const volLabel = document.getElementById('rcVolumeValLabel');
+      const transitionSelect = document.getElementById('rcTransitionPresetSelect');
+      if (transitionSelect) {
+        const fade = Math.max(Number(selected.fadeInSec) || 0, Number(selected.fadeOutSec) || 0);
+        const choices = [0, 0.15, 0.3, 0.5];
+        transitionSelect.value = String(choices.reduce((best, value) => Math.abs(value - fade) < Math.abs(best - fade) ? value : best, 0));
+      }
       if (scaleSlider) scaleSlider.value = String(selected.transform?.scale ?? 1.0);
       if (scaleLabel) scaleLabel.textContent = `${Number(selected.transform?.scale ?? 1.0).toFixed(2)}x`;
       if (panX) panX.value = String(selected.transform?.x ?? 0);
@@ -2299,6 +2306,21 @@
       });
       rcController.applyJumpCutCover(proj.id, { clipId: proj.selectedClipId, mode, scale, x, y });
       renderRoughCutWorkspace();
+    });
+    document.getElementById('rcApplyTransitionBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj?.selectedClipId) {
+        globalScope.showToast?.('Select a timeline clip before applying a transition.', 'error');
+        return;
+      }
+      const durationSec = Number(document.getElementById('rcTransitionPresetSelect')?.value || 0);
+      rcController.applyTimelineEdit(proj.id, {
+        type: 'set_clip_fade',
+        clipId: proj.selectedClipId,
+        durationSec
+      });
+      renderRoughCutWorkspace();
+      globalScope.showToast?.(durationSec > 0 ? 'Fade transition applied to selected clip.' : 'Fade transition removed.');
     });
     document.getElementById('rcApplyAlternateAllBtn')?.addEventListener('click', () => {
       const proj = rcController.getActiveProject();
