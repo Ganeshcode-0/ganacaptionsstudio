@@ -113,7 +113,7 @@ test('Auto Rough Cut applies only confident speech trims and keeps semantic repe
     '3', '00:00:05,000 --> 00:00:07,200', 'Um, first open the... actually go to Settings.',
     '',
     '4', '00:00:09,000 --> 00:00:11,000', 'నమస్కారం now export your file.'
-  ].join('\\n');
+  ].join('\n');
   const project = rc.createProject({ title: 'Auto Rough Cut', sourceDurationSec: 11.5, sourceFileName: 'take.mp4' });
   rc.runTranscriptIntelligence(project.id, source);
   const result = rc.autoApplyConfidentCuts(project.id);
