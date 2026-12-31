@@ -1674,6 +1674,14 @@
         renderFilmstrip(proj.filmstrip || [], proj.waveform || []);
         resizeFixedStage();
         renderAll();
+        // The editor was just made visible; recalculate the timeline's zero-time
+        // origin after the browser has committed its final layout dimensions.
+        requestAnimationFrame(() => {
+          if (state.view === 'editor' && state.activeProjectId === proj.id) {
+            renderTimeline();
+            syncTimelinePlayheadAnchor();
+          }
+        });
         // Persist the legacy-template migration without changing cue/word timing.
         saveStorage();
       }
@@ -2631,7 +2639,7 @@
             }
           };
           const onMove = ev => {
-            if (!active || ev.pointerId !== pointerId) return;
+            if (!active || (ev.pointerId !== undefined && ev.pointerId !== pointerId && ev.pointerType !== 'mouse')) return;
             lastPointerMoveAt = performance.now();
             lastPointerX = ev.clientX;
             lastPointerY = ev.clientY;
@@ -2661,7 +2669,7 @@
             onMove({ pointerId, clientX: ev.clientX, clientY: ev.clientY });
           };
           const finish = ev => {
-            if (!active || (ev?.pointerId !== undefined && ev.pointerId !== pointerId)) return;
+            if (!active || (ev?.pointerId !== undefined && ev.pointerId !== pointerId && ev.pointerType !== 'mouse')) return;
             active = false;
             if (frame) cancelAnimationFrame(frame);
             if (autoScrollFrame) cancelAnimationFrame(autoScrollFrame);
