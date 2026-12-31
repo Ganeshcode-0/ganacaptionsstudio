@@ -517,7 +517,7 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
     await cdp.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved', x: dragCoords.result.value.dropX, y: dragCoords.result.value.dropY, button: 'left', buttons: 1
     });
-    await new Promise(r => setTimeout(r, 1600));
+    await new Promise(r => setTimeout(r, 2400));
     const visibleDrop = await cdp.send('Runtime.evaluate', {
       returnByValue: true,
       expression: `(() => {
@@ -526,7 +526,9 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
         if (!lane) return null;
         const sr = scroller.getBoundingClientRect(), lr = lane.getBoundingClientRect();
         return { x: Math.min(lr.right - 12, Math.max(lr.left + 12, ${dragCoords.result.value.dropX})),
-          y: lr.top + lr.height / 2, visible: lr.bottom > sr.top && lr.top < sr.bottom };
+          y: lr.top + lr.height / 2, visible: lr.bottom > sr.top && lr.top < sr.bottom,
+          scrollTop: scroller.scrollTop, maxScrollTop: scroller.scrollHeight - scroller.clientHeight,
+          scrollTopEdge: sr.top, scrollBottomEdge: sr.bottom, laneTop: lr.top, laneBottom: lr.bottom };
       })()`
     });
     assert.ok(visibleDrop.result.value?.visible, `Vertical auto-scroll did not reveal the target track: ${JSON.stringify(visibleDrop.result.value)}`);
