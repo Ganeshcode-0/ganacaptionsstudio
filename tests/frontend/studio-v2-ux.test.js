@@ -348,7 +348,7 @@ test('Timeline behaves like a mobile editing timeline with fixed track gutter, f
   assert.ok(studio.includes('let timelinePinchDistance = 0'));
   assert.ok(studio.includes('setTimelineZoom(state.pxPerSec * (nextDistance / timelinePinchDistance), midpoint)'));
   assert.ok(studio.includes('if (scroller && (state.playing || state.timelineFollowPlayhead))'));
-  assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - timelineOrigin)'));
+  assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - centerOffset)'));
   assert.ok(timelineTheme.includes('--gana-track-gutter: 72px'));
   assert.ok(timelineTheme.includes('--gana-track-gutter: 36px'));
   assert.ok(studio.includes('timelineOrigin + Math.round(tickTime * state.pxPerSec)'));
@@ -598,4 +598,14 @@ test('Timeline zero-second content starts beside the track gutter instead of lea
   assert.ok(studio.includes('const timelineX = getTimelineOrigin() +'));
   assert.ok(studio.includes('timelineScroller?.addEventListener(\'scroll\', syncTimelinePlayheadAnchor'));
   assert.ok(studio.includes('const centerOffset = Math.max(0, scroller.clientWidth / 2)'));
+});
+
+test('Mobile timeline uses compact CapCut-like lane proportions and a real waveform only', () => {
+  assert.ok(timelineTheme.includes('height: clamp(160px, 26.5vh, 260px)'));
+  assert.ok(timelineTheme.includes('#videoTrackRow { height: 42px'));
+  assert.ok(timelineTheme.includes('#captionTrackRow { height: 36px'));
+  assert.ok(timelineTheme.includes('#audioTrackRow { height: 24px'));
+  assert.ok(studio.includes('const peaks = Array.isArray(waveform) ? waveform.filter'));
+  assert.equal(studio.includes('Math.sin(i * 0.45) * Math.cos(i * 0.17)'), false);
+  assert.ok(studio.includes('Keep a visible clip bed and zero line'));
 });
