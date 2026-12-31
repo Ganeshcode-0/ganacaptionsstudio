@@ -2657,7 +2657,7 @@
           // Some host surfaces deliver a mouse move without the corresponding
           // PointerEvent after capture. Preserve drag and edge auto-scroll there too.
           const onMouseMoveFallback = ev => {
-            if (!active || (ev.buttons & 1) !== 1 || performance.now() - lastPointerMoveAt < 32) return;
+            if (!active || performance.now() - lastPointerMoveAt < 32) return;
             onMove({ pointerId, clientX: ev.clientX, clientY: ev.clientY });
           };
           const finish = ev => {
@@ -2699,14 +2699,14 @@
               syncStyleControls();
             }
             window.removeEventListener('pointermove', onMove);
-            window.removeEventListener('mousemove', onMouseMoveFallback);
+            document.removeEventListener('mousemove', onMouseMoveFallback, true);
             window.removeEventListener('pointerup', finish);
             window.removeEventListener('pointercancel', finish);
             try { clip.releasePointerCapture(pointerId); } catch (_) {}
           };
           try { clip.setPointerCapture(pointerId); } catch (_) {}
           window.addEventListener('pointermove', onMove, { passive: false });
-          window.addEventListener('mousemove', onMouseMoveFallback, { passive: false });
+          document.addEventListener('mousemove', onMouseMoveFallback, { capture: true, passive: false });
           window.addEventListener('pointerup', finish);
           window.addEventListener('pointercancel', finish);
         });
@@ -5426,14 +5426,18 @@
       document.getElementById('btnTimelineFit')?.addEventListener('click', fitTimelineToView);
       const timelineScroller = document.getElementById('timelineScroll');
       const timelineSectionForAnchor = document.getElementById('timelineSection');
+      const refreshTimelineViewport = () => {
+        if (state.view === 'editor' && getActiveProject()) renderTimeline();
+        else syncTimelinePlayheadAnchor();
+      };
       syncTimelinePlayheadAnchor();
       if (typeof ResizeObserver === 'function' && timelineScroller && timelineSectionForAnchor) {
-        const timelineAnchorObserver = new ResizeObserver(syncTimelinePlayheadAnchor);
+        const timelineAnchorObserver = new ResizeObserver(refreshTimelineViewport);
         timelineAnchorObserver.observe(timelineScroller);
         timelineAnchorObserver.observe(timelineSectionForAnchor);
         window.__ganaTimelineAnchorObserver = timelineAnchorObserver;
       }
-      window.addEventListener('resize', syncTimelinePlayheadAnchor, { passive: true });
+      window.addEventListener('resize', refreshTimelineViewport, { passive: true });
       timelineScroller?.addEventListener('wheel', (e) => {
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
