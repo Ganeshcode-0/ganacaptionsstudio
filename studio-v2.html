@@ -806,16 +806,10 @@
                 <div id="filmstripBar" class="absolute left-[88px] top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
               </div>
 
-              <!-- Behind-subject caption track -->
-              <div class="h-9 mt-1.5 relative">
-                <div class="timeline-track-gutter"><span>BEHIND</span></div>
-                <div id="trackBehind" class="absolute left-[88px] right-0 top-0 bottom-0"></div>
-              </div>
-
-              <!-- Front caption track -->
-              <div class="h-9 mt-1 relative">
-                <div class="timeline-track-gutter"><span>CAPTIONS</span></div>
-                <div id="trackFront" class="absolute left-[88px] right-0 top-0 bottom-0"></div>
+              <!-- Unified text/caption lane. Behind-person rendering remains a caption property, not a separate confusing track. -->
+              <div class="h-10 mt-1.5 relative">
+                <div class="timeline-track-gutter"><span>TEXT</span></div>
+                <div id="trackCaptions" class="absolute left-[88px] right-0 top-0 bottom-0"></div>
               </div>
 
               <!-- Audio track -->
@@ -2459,10 +2453,8 @@
         }
         ruler.innerHTML = ticksHtml;
 
-        const trackBehind = document.getElementById('trackBehind');
-        const trackFront = document.getElementById('trackFront');
-        trackBehind.innerHTML = '';
-        trackFront.innerHTML = '';
+        const trackCaptions = document.getElementById('trackCaptions');
+        trackCaptions.innerHTML = '';
 
         captions.forEach(c => {
           if (!hasTimelineTiming(c)) return;
@@ -2554,7 +2546,7 @@
             window.addEventListener('pointercancel', finish);
           });
 
-          if (!c.trackId) (c.behindPerson ? trackBehind : trackFront).appendChild(el);
+          if (!c.trackId) trackCaptions.appendChild(el);
         });
 
         const extraTracks = Array.isArray(proj.timelineTracks) ? proj.timelineTracks : [];
