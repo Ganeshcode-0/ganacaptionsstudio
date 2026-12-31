@@ -120,8 +120,12 @@ test('Timeline has one compact timecode, a draggable playhead, and dark neutral 
   assert.ok(studio.includes('id="timecodeDisplay"'));
   assert.equal(studio.includes('id="timelineTimecode"'), false);
   assert.ok(studio.includes('id="playheadGrabber"'));
-  assert.ok(studio.includes("playhead.style.transform = 'translate3d('"));
-  assert.ok(studio.includes('const contentX = ev.clientX - rect.left + scroller.scrollLeft - 88'));
+  assert.ok(studio.includes('function getTimelineOrigin()'));
+  assert.ok(studio.includes('#editorView #playheadLine { left: 50% !important;'));
+  assert.ok(studio.includes('const startClientX = event.clientX'));
+  assert.ok(studio.includes('const startTime = Math.max(0, (startClientX - rect.left + startScrollLeft - getTimelineOrigin())'));
+  assert.ok(studio.includes('const deltaSec = (ev.clientX - startClientX)'));
+  assert.equal(studio.includes("playhead.style.transform = 'translate3d('"), false);
   assert.ok(studio.includes('#editorView { background: #171717'));
   assert.ok(studio.includes('.timeline-track-gutter svg'));
   assert.ok(studio.includes('.timeline-extra-icon'));
@@ -341,11 +345,11 @@ test('Timeline behaves like a mobile editing timeline with fixed track gutter, f
   assert.ok(studio.includes('overflow: auto !important'));
   assert.ok(studio.includes('let timelinePinchDistance = 0'));
   assert.ok(studio.includes('setTimelineZoom(state.pxPerSec * (nextDistance / timelinePinchDistance), midpoint)'));
-  assert.ok(studio.includes('if (state.playing)'));
-  assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - anchor)'));
+  assert.ok(studio.includes('if (scroller && (state.playing || state.timelineFollowPlayhead))'));
+  assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - timelineOrigin)'));
   assert.ok(studio.includes('left-[88px]'));
   assert.ok(studio.includes('timelineOrigin + Math.round(tickTime * state.pxPerSec)'));
-  assert.ok(studio.includes('const contentX = ev.clientX - rect.left + scroller.scrollLeft - 88'));
+  assert.ok(studio.includes('const deltaSec = (ev.clientX - startClientX) / Math.max(8, state.pxPerSec)'));
   assert.ok(studio.includes('<span>AUDIO</span>'));
   assert.equal(studio.includes('>A1</div>'), false);
   assert.ok(studio.includes('<span>TEXT</span>'));
@@ -589,7 +593,7 @@ test('Timeline keeps a stationary centered playhead while the zero-time ruler an
   assert.ok(studio.includes('state.timelineFollowPlayhead = true;'));
   assert.ok(studio.includes('position: sticky; left: 0; z-index: 18;'));
   assert.ok(studio.includes('position: sticky; left: 8px; z-index: 19;'));
-  assert.ok(studio.includes('getTimelineOrigin() - anchor'));
+  assert.ok(studio.includes('timelineOrigin + state.currentTime * state.pxPerSec - timelineOrigin'));
   assert.ok(studio.includes('Math.abs(scroller.scrollLeft - targetScrollLeft) > 0.25'));
 });
 
