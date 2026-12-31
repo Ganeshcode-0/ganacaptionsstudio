@@ -282,19 +282,23 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
         const scroller = document.getElementById('timelineScroll');
         const playhead = document.getElementById('playheadLine');
         const filmstrip = document.getElementById('filmstripBar');
+        const timelineSection = document.getElementById('timelineSection');
         const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
         video.pause();
+        scroller.scrollLeft = 0;
+        scroller.scrollTop = 0;
         video.currentTime = 0;
         await new Promise(resolve => {
           if (video.readyState >= 2 && Math.abs(video.currentTime) < 0.02) return resolve();
           video.addEventListener('seeked', resolve, { once: true });
           setTimeout(resolve, 800);
         });
-        const scrollerRect = scroller.getBoundingClientRect();
+        const sectionRect = timelineSection.getBoundingClientRect();
         const playheadRect = playhead.getBoundingClientRect();
         const filmstripRect = filmstrip.getBoundingClientRect();
-        const originAligned = Math.abs(filmstripRect.left - (scrollerRect.left + scroller.clientWidth / 2)) < 4;
-        const playheadCentered = Math.abs(playheadRect.left - (scrollerRect.left + scroller.clientWidth / 2)) < 4;
+        const centreX = sectionRect.left + sectionRect.width / 2;
+        const originAligned = Math.abs(filmstripRect.left - playheadRect.left) < 4;
+        const playheadCentered = Math.abs(playheadRect.left - centreX) < 4;
         document.getElementById('btnPlayPause').click();
         await wait(500);
         const playedTime = video.currentTime;
