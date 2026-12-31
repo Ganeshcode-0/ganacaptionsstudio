@@ -111,8 +111,9 @@ test('timeline edits and template reflow update cue seconds and millisecond fiel
   assert.match(html, /function setCaptionIntervalSeconds\(caption, startSeconds, endSeconds\)/);
   assert.match(html, /GanaRenderSpec\?\.setCueTimingMs\?\.\(caption, startMs, endMs\)/);
   assert.match(html, /startMs: Math\.round\(start \* 1000\),\s*endMs: Math\.round\(end \* 1000\),\s*text,/);
-  assert.match(html, /setCaptionIntervalSeconds\(c, nextStart, origEnd\)/);
-  assert.match(html, /setCaptionIntervalSeconds\(c, nextStart, \+\(nextStart \+ dur\)\.toFixed\(3\)\)/);
+  assert.match(html, /setCaptionIntervalSeconds\(c, finalStart, finalEnd\)/);
+  assert.match(html, /finalStart = Math\.max\(0, \+\(originalStart \+ delta\)\.toFixed\(3\)\)/);
+  assert.match(html, /finalEnd = \+\(finalStart \+ \(originalEnd - originalStart\)\)\.toFixed\(3\)/);
 });
 
 test('untimed caption cues are not placed on the visual timeline', () => {
