@@ -121,7 +121,7 @@ test('Timeline has one compact timecode, a draggable playhead, and dark neutral 
   assert.equal(studio.includes('id="timelineTimecode"'), false);
   assert.ok(studio.includes('id="playheadGrabber"'));
   assert.ok(studio.includes('function getTimelineOrigin()'));
-  assert.ok(studio.includes('#editorView #playheadLine { left: 50% !important;'));
+  assert.ok(studio.includes('left: var(--gana-playhead-left, 50%) !important;'));
   assert.ok(studio.includes('const startClientX = event.clientX'));
   assert.ok(studio.includes('const startTime = Math.max(0, (startClientX - rect.left + startScrollLeft - getTimelineOrigin())'));
   assert.ok(studio.includes('const deltaSec = (ev.clientX - startClientX)'));
@@ -317,8 +317,9 @@ test('Timeline clip editing is frame-throttled, supports edge auto-scroll and pr
   assert.ok(studio.includes('const beforeSnapshot = JSON.stringify(getCaptions())'));
   assert.ok(studio.includes('state.undoStack.push(beforeSnapshot)'));
   assert.ok(studio.includes("window.addEventListener('pointercancel', finish)"));
-  assert.ok(studio.includes('scroller.scrollLeft += 14'));
-  assert.ok(studio.includes('scroller.scrollTop += 16'));
+  assert.ok(studio.includes('scroller.scrollLeft = Math.min(scroller.scrollWidth - scroller.clientWidth, previousLeft + 14)'));
+  assert.ok(studio.includes('scroller.scrollTop = Math.min(scroller.scrollHeight - scroller.clientHeight, previousTop + 16)'));
+  assert.ok(studio.includes("document.addEventListener('mousemove', onMouseMoveFallback, { capture: true, passive: false })"));
   assert.ok(studio.includes('data-trim="left"'));
   assert.ok(studio.includes('data-trim="right"'));
 });
@@ -552,9 +553,10 @@ test('Studio project actions, colour picker and profile dialogs dismiss cleanly'
 test('Timeline keeps a stationary centered playhead while the zero-time ruler and colored lanes move underneath', () => {
   for (const marker of [
     'function getTimelineOrigin()',
+    'function syncTimelinePlayheadAnchor()',
     'Math.round((scroller?.clientWidth || 700) / 2)',
     'id="timelineGridLines"',
-    '#editorView #playheadLine { left: 50% !important;',
+    'left: var(--gana-playhead-left, 50%) !important;',
     'left-1/2 -translate-x-px',
     'state.timelineFollowPlayhead = true;',
     'position: sticky; left: 0; z-index: 18;',
