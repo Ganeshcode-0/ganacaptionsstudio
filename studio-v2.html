@@ -399,7 +399,7 @@
     #editorView .timeline-track-gutter svg { width: 12px; height: 12px; flex: 0 0 12px; margin-right: 6px; fill: none; stroke: #a3a3a3; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     #editorView .timeline-extra-icon { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; margin-right: 5px; border-radius: 3px; background: #343434; color: #e5e5e5; font-size: 9px; font-weight: 800; }
     #editorView .timeline-extra-track.is-drop-target, #editorView #trackCaptions.is-drop-target { outline: 1px solid #60a5fa; outline-offset: -1px; background-color: rgba(59,130,246,.12); }
-    #editorView #playheadLine { position: absolute; top: 40px; bottom: 0; width: 2px; z-index: 30; pointer-events: none; left: 50% !important; transform: translateX(-1px) !important; will-change: auto; }
+    #editorView #playheadLine { position: absolute; top: 40px; bottom: 0; width: 2px; z-index: 30; pointer-events: none; left: var(--gana-playhead-left, 50%) !important; transform: translateX(-1px) !important; will-change: auto; }
     #editorView #playheadGrabber { background: #f5f5f5; border-color: #737373; }
     #editorView #canvasSelectionBox { touch-action: none; cursor: move; }
     #editorView .tl-clip { background-image: linear-gradient(180deg,rgba(255,255,255,.08),transparent); box-shadow: inset 0 0 0 1px rgba(0,0,0,.16); }
@@ -2486,6 +2486,18 @@
         return Math.max(TIMELINE_GUTTER_WIDTH, Math.round((scroller?.clientWidth || 700) / 2));
       }
 
+      // Anchor the fixed playhead to the actual scroll viewport, not the wider
+      // timeline section (which can differ by the reserved scrollbar gutter).
+      function syncTimelinePlayheadAnchor() {
+        const section = document.getElementById('timelineSection');
+        const scroller = document.getElementById('timelineScroll');
+        if (!section || !scroller) return;
+        const sectionRect = section.getBoundingClientRect();
+        const scrollerRect = scroller.getBoundingClientRect();
+        const centerX = scrollerRect.left + (scroller.clientWidth / 2) - sectionRect.left;
+        if (Number.isFinite(centerX)) section.style.setProperty('--gana-playhead-left', `${centerX}px`);
+      }
+
       function setTimelineZoom(nextPixelsPerSecond, anchorClientX) {
         const scroller = document.getElementById('timelineScroll');
         const rect = scroller?.getBoundingClientRect();
@@ -2534,6 +2546,8 @@
           const trimSide = event.target.closest('[data-trim]')?.getAttribute('data-trim') || null;
           const scroller = document.getElementById('timelineScroll');
           const originalScrollLeft = scroller?.scrollLeft || 0;
+          const originalScrollBehavior = scroller?.style.scrollBehavior || '';
+          if (scroller) scroller.style.scrollBehavior = 'auto';
           let finalStart = originalStart;
           let finalEnd = originalEnd;
           let targetTrackId;
@@ -2542,6 +2556,7 @@
           let autoScrollFrame = 0;
           let lastPointerX = startX;
           let lastPointerY = startY;
+          let lastPointerMoveAt = 0;
           let active = true;
 
           const findDropTrack = (ev) => {
@@ -2603,17 +2618,21 @@
             const nearRight = lastPointerX > rect.right - 26;
             const nearTop = lastPointerY < rect.top + 26;
             const nearBottom = lastPointerY > rect.bottom - 26;
-            if (nearLeft) scroller.scrollLeft = Math.max(0, scroller.scrollLeft - 14);
-            else if (nearRight) scroller.scrollLeft += 14;
-            if (nearTop) scroller.scrollTop = Math.max(0, scroller.scrollTop - 16);
-            else if (nearBottom) scroller.scrollTop += 16;
-            if (nearLeft || nearRight || nearTop || nearBottom) {
-              updateDropTarget({ clientX: lastPointerX, clientY: lastPointerY });
+            const previousLeft = scroller.scrollLeft;
+            const previousTop = scroller.scrollTop;
+            if (nearLeft) scroller.scrollLeft = Math.max(0, previousLeft - 14);
+            else if (nearRight) scroller.scrollLeft = Math.min(scroller.scrollWidth - scroller.clientWidth, previousLeft + 14);
+            if (nearTop) scroller.scrollTop = Math.max(0, previousTop - 16);
+            else if (nearBottom) scroller.scrollTop = Math.min(scroller.scrollHeight - scroller.clientHeight, previousTop + 16);
+            const didScroll = scroller.scrollLeft !== previousLeft || scroller.scrollTop !== previousTop;
+            if (nearLeft || nearRight || nearTop || nearBottom) updateDropTarget({ clientX: lastPointerX, clientY: lastPointerY });
+            if (didScroll && (nearLeft || nearRight || nearTop || nearBottom)) {
               autoScrollFrame = requestAnimationFrame(autoScrollTick);
             }
           };
           const onMove = ev => {
             if (!active || ev.pointerId !== pointerId) return;
+            lastPointerMoveAt = performance.now();
             lastPointerX = ev.clientX;
             lastPointerY = ev.clientY;
             const rect = scroller?.getBoundingClientRect();
@@ -2635,6 +2654,12 @@
             if (!trimSide) updateDropTarget(ev);
             schedulePaint();
           };
+          // Some host surfaces deliver a mouse move without the corresponding
+          // PointerEvent after capture. Preserve drag and edge auto-scroll there too.
+          const onMouseMoveFallback = ev => {
+            if (!active || (ev.buttons & 1) !== 1 || performance.now() - lastPointerMoveAt < 32) return;
+            onMove({ pointerId, clientX: ev.clientX, clientY: ev.clientY });
+          };
           const finish = ev => {
             if (!active || (ev?.pointerId !== undefined && ev.pointerId !== pointerId)) return;
             active = false;
@@ -2651,6 +2676,7 @@
               }
             }
             clearDropTargets();
+            if (scroller) scroller.style.scrollBehavior = originalScrollBehavior;
             const trackChanged = (c.trackId || null) !== originalTrackId;
             const timingChanged = Math.abs(finalStart - originalStart) > 0.001 || Math.abs(finalEnd - originalEnd) > 0.001;
             if (ev?.type !== 'pointercancel' && moved && (timingChanged || trackChanged)) {
@@ -2673,12 +2699,14 @@
               syncStyleControls();
             }
             window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('mousemove', onMouseMoveFallback);
             window.removeEventListener('pointerup', finish);
             window.removeEventListener('pointercancel', finish);
             try { clip.releasePointerCapture(pointerId); } catch (_) {}
           };
           try { clip.setPointerCapture(pointerId); } catch (_) {}
           window.addEventListener('pointermove', onMove, { passive: false });
+          window.addEventListener('mousemove', onMouseMoveFallback, { passive: false });
           window.addEventListener('pointerup', finish);
           window.addEventListener('pointercancel', finish);
         });
@@ -2789,6 +2817,7 @@
 
         }
 
+        syncTimelinePlayheadAnchor();
         updatePlayheadUI();
       }
 
@@ -5396,6 +5425,15 @@
       document.getElementById('tlZoomRange').addEventListener('input', (e) => setTimelineZoom(Number(e.target.value)));
       document.getElementById('btnTimelineFit')?.addEventListener('click', fitTimelineToView);
       const timelineScroller = document.getElementById('timelineScroll');
+      const timelineSectionForAnchor = document.getElementById('timelineSection');
+      syncTimelinePlayheadAnchor();
+      if (typeof ResizeObserver === 'function' && timelineScroller && timelineSectionForAnchor) {
+        const timelineAnchorObserver = new ResizeObserver(syncTimelinePlayheadAnchor);
+        timelineAnchorObserver.observe(timelineScroller);
+        timelineAnchorObserver.observe(timelineSectionForAnchor);
+        window.__ganaTimelineAnchorObserver = timelineAnchorObserver;
+      }
+      window.addEventListener('resize', syncTimelinePlayheadAnchor, { passive: true });
       timelineScroller?.addEventListener('wheel', (e) => {
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
