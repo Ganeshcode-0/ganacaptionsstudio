@@ -2503,6 +2503,14 @@
           }
         });
         const primaryAssetId = project.timelineDocument?.primaryAssetId || ('primary_' + project.id);
+        const primaryAsset = (project.timelineDocument?.mediaLibrary || []).find(asset => asset.assetId === primaryAssetId);
+        const primaryClip = project.timelineDocument?.tracks?.find(track => track.trackId === 'V1')?.clips?.[0];
+        if (primaryAsset) primaryAsset.durationSec = Number(first.metadata.durationSec) || 0;
+        if (primaryClip) {
+          primaryClip.sourceInSec = 0;
+          primaryClip.sourceOutSec = Number(first.metadata.durationSec) || 0;
+          primaryClip.durationSec = Number(first.metadata.durationSec) || 0;
+        }
         let cursor = 0;
 
         for (let index = 0; index < prepared.length; index++) {
