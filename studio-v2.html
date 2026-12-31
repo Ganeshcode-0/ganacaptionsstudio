@@ -621,21 +621,21 @@
     @media (max-width: 767px) {
       #editorView #timelineSection {
         --gana-track-gutter: 36px;
-        height: clamp(250px, 29.5vh, 320px) !important;
-        min-height: 250px;
+        height: clamp(160px, 26.5vh, 260px) !important;
+        min-height: 160px;
         background: #171717 !important;
       }
-      #editorView #timelineResizeHandle { height: 6px; flex-basis: 6px; }
-      #editorView #timelineToolbar { height: 28px; min-height: 28px; padding-left: 7px; padding-right: 7px; }
+      #editorView #timelineResizeHandle { height: 5px; flex-basis: 5px; }
+      #editorView #timelineToolbar { height: 24px; min-height: 24px; padding-left: 6px; padding-right: 6px; }
       #editorView #timelineToolbar > div:first-child { display: none; }
-      #editorView #timelineToolbar > div:last-child { gap: 6px; }
-      #editorView #timelineToolbar #btnAddTimelineLayer { padding: 3px 6px; font-size: 9px; }
-      #editorView #timelineToolbar #btnTimelineFit { padding: 3px 6px; }
-      #editorView #timelineToolbar #tlZoomRange { width: 52px; }
-      #editorView #timelineRuler { height: 24px; min-height: 24px; background: #202020 !important; }
-      #editorView #videoTrackRow { height: 56px; min-height: 56px; margin-top: 0; }
-      #editorView #captionTrackRow { height: 46px; min-height: 46px; margin-top: 4px; }
-      #editorView #audioTrackRow { height: 28px; min-height: 28px; margin-top: 4px; }
+      #editorView #timelineToolbar > div:last-child { gap: 5px; }
+      #editorView #timelineToolbar #btnAddTimelineLayer { padding: 2px 5px; font-size: 9px; }
+      #editorView #timelineToolbar #btnTimelineFit { padding: 2px 5px; }
+      #editorView #timelineToolbar #tlZoomRange { width: 48px; }
+      #editorView #timelineRuler { height: 20px; min-height: 20px; background: #202020 !important; }
+      #editorView #videoTrackRow { height: 42px; min-height: 42px; margin-top: 0; }
+      #editorView #captionTrackRow { height: 36px; min-height: 36px; margin-top: 2px; }
+      #editorView #audioTrackRow { height: 24px; min-height: 24px; margin-top: 2px; }
       #editorView .timeline-track-gutter {
         width: 36px; min-width: 36px; padding: 0 8px;
         justify-content: center; background: #202020;
@@ -649,19 +649,19 @@
       #editorView #filmstripBar { border-radius: 2px; }
       #editorView #trackCaptions .tl-clip,
       #editorView .timeline-extra-track .tl-clip {
-        top: 5px !important; height: 32px; min-height: 32px;
+        top: 4px !important; height: 28px; min-height: 28px;
         padding: 0 5px; font-size: 10px; line-height: 1.15;
         background: #E57200 !important;
       }
-      #editorView .timeline-extra-row { height: 42px; min-height: 42px; margin-top: 3px; }
+      #editorView .timeline-extra-row { height: 34px; min-height: 34px; margin-top: 2px; }
       #editorView .timeline-extra-label {
         left: 3px; top: 8px; padding: 2px;
         width: 20px; height: 20px; overflow: hidden;
         background: #252525; color: #fff; font-size: 0;
       }
       #editorView .timeline-extra-icon { margin: 0; width: 14px; height: 14px; }
-      #editorView #trackWaveform { background: #242424; border-color: rgba(255,255,255,.08); }
-      #editorView #playheadLine { top: 58px; }
+      #editorView #trackWaveform { background: #102b2a; border-color: rgba(45,212,191,.28); }
+      #editorView #playheadLine { top: 44px; }
       #editorView #playheadGrabber { width: 14px; height: 14px; left: -6px; }
     }
 </style>
@@ -2116,8 +2116,12 @@
         const wfEl = document.getElementById('trackWaveform');
         if (wfEl) {
           wfEl.style.width = widthPx + 'px';
-          const peaks = (waveform && waveform.length) ? waveform : Array.from({ length: 64 }, (_, i) => +(0.18 + 0.55 * Math.abs(Math.sin(i * 0.45) * Math.cos(i * 0.17))).toFixed(2));
-          wfEl.innerHTML = peaks.map(pk => `<div class="flex-1 bg-emerald-400/75 rounded-t-[1px]" style="height:${Math.round(pk * 92)}%"></div>`).join('');
+          const peaks = Array.isArray(waveform) ? waveform.filter(value => Number.isFinite(Number(value))) : [];
+          // Never fabricate audio activity. Keep a visible clip bed and zero line
+          // so silent regions remain part of the audio clip rather than looking missing.
+          wfEl.innerHTML = peaks.length
+            ? peaks.map(pk => `<div class="flex-1 bg-teal-300/85 rounded-t-[1px] min-w-0" style="height:${Math.max(1, Math.round(Math.max(0, Math.min(1, Number(pk))) * 88))}%"></div>`).join('')
+            : '<div class="absolute left-1 right-1 top-1/2 h-px bg-teal-300/45"></div>';
         }
       }
 
