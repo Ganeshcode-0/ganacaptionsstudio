@@ -214,10 +214,6 @@
       root.querySelector('#rcTranscribeAnalyzeBtn')?.scrollIntoView({ block:'nearest', behavior:'smooth' });
     });
 
-    const addMediaButton = root.querySelector('label:has(#rcLocalAnalyzeFileInput)');
-    if (addMediaButton) addMediaButton.innerHTML = '＋ Add Recording Clips<input type="file" id="rcLocalAnalyzeFileInput" accept="video/*,.mp4,.webm,.mov" multiple style="display:none;">';
-    // Existing workflow binding was attached to the original input. Keep the bound
-    // node intact and expose it through a new button instead of replacing the node.
     window.switchSuiteWorkspace?.('rough-cut');
   } catch (error) {
     console.error('[Gana Rough Cut]', error);
