@@ -85,7 +85,8 @@ test('F toggles Studio V2 fullscreen, Escape exits, and typing or modified short
 
 test('Timeline has vertically scrollable rows and a working add text layer control', () => {
   assert.ok(studio.includes('#timelineScroll {'));
-  assert.ok(studio.includes('overflow-y: auto !important'));
+  assert.ok(studio.includes('overflow: auto !important'));
+  assert.ok(studio.includes('touch-action: pan-x pan-y'));
   assert.ok(studio.includes('#timelineCanvas {'));
   assert.ok(studio.includes('height: auto !important'));
   assert.ok(studio.includes('id="timelineExtraTracks"'));
