@@ -135,6 +135,18 @@ test('Auto Rough Cut applies only confident speech trims and keeps semantic repe
   assert.equal(undone.editedDurationSec, project.sourceDurationSec);
 });
 
+test('Rough Cut clip fade transitions persist in the timeline and compositing plan', () => {
+  const rc = new RoughCutWorkspaceController({ storage: createMockStorage() });
+  const project = rc.createProject({ title: 'Fade Test', sourceDurationSec: 8, sourceFileName: 'clip.mp4' });
+  const clip = project.timelineDocument.tracks.find(track => track.trackId === 'V1').clips[0];
+  const result = rc.applyTimelineEdit(project.id, { type: 'set_clip_fade', clipId: clip.clipId, durationSec: 0.3 });
+  assert.equal(result.timelineDocument.tracks.find(track => track.trackId === 'V1').clips[0].fadeInSec, 0.3);
+  assert.equal(result.compositingPlan.videoLayers[0].fadeOutSec, 0.3);
+  const undone = rc.undo(project.id);
+  assert.equal(undone.undone, true);
+  assert.equal(rc.getActiveProject().timelineDocument.tracks.find(track => track.trackId === 'V1').clips[0].fadeInSec, 0);
+});
+
 test('Frontend NleBridgeWorkspaceController: formats caption interchange only and rejects CMX 3600 EDL', () => {
   const nle = new NleBridgeWorkspaceController();
   const cues = [{ startSec: 0.5, endSec: 2.0, text: 'నమస్కారం' }];
