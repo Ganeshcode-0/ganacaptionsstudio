@@ -32,7 +32,7 @@ test('Legacy Rough Cut workspace is behind a Google-only, noindex auth gate', ()
   assert.ok(legacy.includes('id="workspaceRoughCut"'));
   assert.ok(legacy.includes('id="workspaceBtnRoughCut"'));
   assert.ok(legacy.includes("if (!['rough-cut', 'nle-bridge'].includes(requestedLegacyWorkspace))"));
-  assert.ok(legacy.includes("const requestedLegacyWorkspace = new URLSearchParams(window.location.search)?.get('workspace')") === false || legacy.includes("get('workspace')?.toLowerCase()"));
+  assert.ok(legacy.includes("const requestedLegacyWorkspace = new URLSearchParams(window.location.search).get('workspace')?.toLowerCase();"));
   assert.ok(legacy.includes('js/roughcut-studio-engine.js'));
   assert.ok(legacy.includes('js/workflows-ui.js'));
 
