@@ -2131,7 +2131,8 @@
         suggestions: 'rcPanelSuggestions',
         script_match: 'rcScriptMatchPanel',
         visual_inspector: 'rcVisualInspector',
-        audio_inspector: 'rcAudioInspector'
+        audio_inspector: 'rcAudioInspector',
+        voiceover: 'rcVoiceoverPanel'
       };
       Object.entries(panelMap).forEach(([k, id]) => {
         const el = document.getElementById(id);
@@ -2344,6 +2345,130 @@
         volume: Number(document.getElementById('rcClipVolumeSlider')?.value ?? 1.0)
       });
       renderRoughCutWorkspace();
+    });
+
+    // ElevenLabs voice-over: credentials remain on the server; audio is added to A2.
+    document.getElementById('rcVoiceoverLoadVoicesBtn')?.addEventListener('click', async () => {
+      const button = document.getElementById('rcVoiceoverLoadVoicesBtn');
+      const select = document.getElementById('rcVoiceoverVoiceSelect');
+      const status = document.getElementById('rcVoiceoverStatus');
+      const api = globalScope.ganaApiClient;
+      if (!api?.request || !select) return;
+      button.disabled = true;
+      if (status) status.textContent = 'Loading your available ElevenLabs voices…';
+      try {
+        const result = await api.request('/api/rough-cut/voiceover/voices', { method: 'GET', auth: true, timeoutMs: 30000 });
+        const voices = Array.isArray(result.voices) ? result.voices : [];
+        select.innerHTML = '';
+        if (!voices.length) {
+          select.add(new Option('No voices returned', ''));
+          throw new Error('No ElevenLabs voices are available for this account.');
+        }
+        voices.forEach(voice => {
+          const option = new Option(voice.name + (voice.category ? ' · ' + voice.category : ''), voice.voiceId);
+          select.add(option);
+        });
+        if (status) status.textContent = voices.length + ' ElevenLabs voices loaded.';
+      } catch (error) {
+        if (status) status.textContent = error.message || 'Could not load ElevenLabs voices.';
+        globalScope.showToast?.(error.message || 'Could not load ElevenLabs voices.', 'error');
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    document.getElementById('rcVoiceoverGenerateBtn')?.addEventListener('click', async () => {
+      const project = rcController.getActiveProject();
+      const text = document.getElementById('rcVoiceoverText')?.value?.trim() || '';
+      const voiceId = document.getElementById('rcVoiceoverVoiceSelect')?.value || '';
+      const modelId = document.getElementById('rcVoiceoverModelSelect')?.value || 'eleven_multilingual_v2';
+      const button = document.getElementById('rcVoiceoverGenerateBtn');
+      const status = document.getElementById('rcVoiceoverStatus');
+      const preview = document.getElementById('rcVoiceoverPreview');
+      const api = globalScope.ganaApiClient;
+      if (!project) {
+        globalScope.showToast?.('Load your Rough Cut project before adding voice-over.', 'error');
+        return;
+      }
+      if (!text) {
+        globalScope.showToast?.('Enter the narration script first.', 'error');
+        return;
+      }
+      if (!voiceId) {
+        globalScope.showToast?.('Load and select an ElevenLabs voice first.', 'error');
+        return;
+      }
+      if (!api?.getAccessToken || !api?.baseUrl) {
+        globalScope.showToast?.('Authenticated Gana API client is unavailable.', 'error');
+        return;
+      }
+      button.disabled = true;
+      if (status) status.textContent = 'Generating voice-over with ElevenLabs…';
+      try {
+        const token = await api.getAccessToken();
+        if (!token) throw new Error('Google sign-in is required.');
+        const response = await fetch(api.baseUrl + '/api/rough-cut/voiceover', {
+          method: 'POST',
+          headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, voiceId, modelId, voiceSettings: { stability: 0.5, similarityBoost: 0.75, style: 0, useSpeakerBoost: true } })
+        });
+        if (!response.ok) {
+          let message = 'ElevenLabs voice-over generation failed.';
+          try { const data = await response.json(); message = data?.error?.message || data?.message || message; } catch (_) {}
+          throw new Error(message);
+        }
+        const audioBlob = await response.blob();
+        if (!audioBlob.size) throw new Error('ElevenLabs returned an empty audio file.');
+        const assetId = 'rc_voiceover_' + project.id + '_' + Date.now();
+        const objectUrl = URL.createObjectURL(audioBlob);
+        const audioProbe = new Audio();
+        audioProbe.preload = 'metadata';
+        audioProbe.src = objectUrl;
+        const durationSec = await new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error('Could not read generated voice-over duration.')), 15000);
+          audioProbe.onloadedmetadata = () => { clearTimeout(timeout); resolve(Number(audioProbe.duration)); };
+          audioProbe.onerror = () => { clearTimeout(timeout); reject(new Error('Generated voice-over audio could not be decoded.')); };
+        });
+        if (!Number.isFinite(durationSec) || durationSec <= 0) throw new Error('Generated voice-over has invalid duration.');
+        const asset = rcController.registerGalleryMedia(project.id, {
+          assetId,
+          fileName: 'ElevenLabs Voiceover.mp3',
+          mediaType: 'audio',
+          durationSec,
+          mimeType: 'audio/mpeg',
+          storageMode: 'local-first',
+          role: 'voiceover'
+        });
+        activeMediaFiles.set(asset.assetId, audioBlob);
+        await blobStore?.putBlob?.(asset.assetId, audioBlob);
+        rcController.applyTimelineEdit(project.id, {
+          type: 'add_overlay_clip',
+          trackId: 'A2',
+          assetId: asset.assetId,
+          timelineStartSec: 0,
+          sourceInSec: 0,
+          sourceOutSec: durationSec,
+          durationSec,
+          muted: false,
+          volume: 1,
+          label: 'ElevenLabs Voiceover'
+        });
+        mediaElementsMap.set(asset.assetId, audioProbe);
+        if (preview) {
+          if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+          preview.src = objectUrl;
+          preview.dataset.objectUrl = objectUrl;
+          preview.style.display = 'block';
+        }
+        renderRoughCutWorkspace();
+        if (status) status.textContent = 'Voice-over generated and added to A2 (' + durationSec.toFixed(1) + 's).';
+        globalScope.showToast?.('ElevenLabs voice-over added to the A2 audio track.');
+      } catch (error) {
+        if (status) status.textContent = error.message || 'Voice-over generation failed.';
+        globalScope.showToast?.(error.message || 'Voice-over generation failed.', 'error');
+      } finally {
+        button.disabled = false;
+      }
     });
 
     // Category tab switching
