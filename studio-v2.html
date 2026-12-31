@@ -776,7 +776,7 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
             </button>
             <button id="btnToggleMute" type="button" title="Mute / Unmute video audio" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-300 text-xs font-bold">🔊</button>
-            <span id="timecodeDisplay" class="font-mono text-[11px] text-slate-300">00:00.0 / 00:00.0</span>
+            <span id="timecodeDisplay" class="font-mono text-[11px] text-slate-300 tabular-nums">00:00 / 00:00</span>
           </div>
 
           <button id="btnPlayPause" type="button" class="w-9 h-9 rounded-full bg-white text-[#07090F] flex items-center justify-center shadow hover:scale-105 transition-transform">
@@ -2553,6 +2553,12 @@
               renderTimeline();
               renderStageCaptions(false);
             }
+            if (!moved) {
+              renderCueList();
+              syncStyleControls();
+            } else if (ev?.type !== 'pointercancel') {
+              syncStyleControls();
+            }
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', finish);
             window.removeEventListener('pointercancel', finish);
@@ -2669,7 +2675,7 @@
           }
         }
         const headerTimecode = document.getElementById('timecodeDisplay');
-        if (headerTimecode) headerTimecode.textContent = timecode;
+        if (headerTimecode && headerTimecode.textContent !== timecode) headerTimecode.textContent = timecode;
       }
 
       // ==================== INSPECTOR PANELS ====================
