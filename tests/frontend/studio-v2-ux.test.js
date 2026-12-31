@@ -294,6 +294,15 @@ test('Timeline supports fit-to-view, cursor-anchored zoom and a resizable panel'
   assert.ok(studio.includes('gana:studio:timeline-height:v1'));
 });
 
+test('Timeline displays current and total time above an adaptive ruler with a fixed zero origin', () => {
+  assert.ok(studio.includes('id="timelineTimecode"'));
+  assert.ok(studio.includes("const timecode = current + ' / ' + total"));
+  assert.ok(studio.includes('targetTickSpacing = 112 / Math.max(8, state.pxPerSec)'));
+  assert.ok(studio.includes('fmtMmSs(tickTime)'));
+  assert.ok(studio.includes('id="timelineStartLine"'));
+  assert.ok(studio.includes('left:0 w-px'));
+});
+
 test('Public Studio does not render storage-provider controls; legal terms still disclose BYOS', () => {
   assert.equal(studio.includes('id="btnSaveDriveSync"'), false);
   assert.equal(studio.includes('id="btnRefreshDriveProjects"'), false);
