@@ -3552,34 +3552,71 @@
         renderAnimationCards();
       }
 
-      let rafId = null, lastTs = 0;
+      let rafId = null, lastTs = 0, lastRenderedPlaybackTime = -1;
       function startPlayback() {
         if (state.playing) return;
+        const vid = document.getElementById('stageVideo');
+        const hasVideoSource = Boolean(vid?.currentSrc || vid?.getAttribute('src'));
         state.timelineFollowPlayhead = true;
         state.playing = true;
         document.getElementById('iconPlay').classList.add('hidden');
         document.getElementById('iconPause').classList.remove('hidden');
-        const vid = document.getElementById('stageVideo');
-        if (vid.src) {
-          vid.currentTime = state.currentTime;
-          vid.play().catch(() => {});
+
+        if (hasVideoSource) {
+          // The media element is the clock for a video project. Never advance the
+          // timeline independently while the video is paused, seeking or buffering.
+          try {
+            const target = Math.max(0, Math.min(Number(vid.duration) || state.duration, state.currentTime));
+            if (Math.abs((Number(vid.currentTime) || 0) - target) > 0.035) vid.currentTime = target;
+            const playRequest = vid.play();
+            if (playRequest && typeof playRequest.catch === 'function') {
+              playRequest.catch(() => {
+                if (!state.playing) return;
+                stopPlayback();
+                showToast('Video playback could not start. Tap play again after the preview is ready.');
+              });
+            }
+          } catch (_) {
+            stopPlayback();
+            showToast('Video playback is not ready yet. Please try again.');
+            return;
+          }
         }
+
         lastTs = performance.now();
+        lastRenderedPlaybackTime = -1;
         const tick = (now) => {
           if (!state.playing) return;
-          if (vid.src && !vid.paused && !vid.ended) {
-            state.currentTime = vid.currentTime;
+          const videoHasSource = Boolean(vid?.currentSrc || vid?.getAttribute('src'));
+          if (videoHasSource) {
+            // Do not substitute a wall clock when the media element is paused.
+            // That made the playhead and captions run ahead of a frozen preview.
+            if (!vid.paused && !vid.ended && Number.isFinite(vid.currentTime)) {
+              state.currentTime = vid.currentTime;
+            } else if (vid.ended) {
+              state.currentTime = Math.min(state.duration, Number(vid.duration) || state.duration);
+              updatePlayheadUI();
+              renderStageCaptions(false);
+              stopPlayback();
+              return;
+            }
           } else {
-            const dt = (now - lastTs) / 1000;
-            state.currentTime += dt;
+            state.currentTime += Math.max(0, (now - lastTs) / 1000);
           }
           lastTs = now;
           if (state.currentTime >= state.duration) {
             state.currentTime = 0;
-            if (vid.src) vid.currentTime = 0;
+            if (videoHasSource) {
+              try { vid.currentTime = 0; } catch (_) {}
+            }
           }
           updatePlayheadUI();
-          renderStageCaptions(false);
+          // Rebuild caption DOM only when the media clock has advanced. This avoids
+          // doing duplicate layout/canvas work on animation frames between video frames.
+          if (lastRenderedPlaybackTime < 0 || Math.abs(state.currentTime - lastRenderedPlaybackTime) >= 0.008) {
+            renderStageCaptions(false);
+            lastRenderedPlaybackTime = state.currentTime;
+          }
           rafId = requestAnimationFrame(tick);
         };
         rafId = requestAnimationFrame(tick);
@@ -3589,18 +3626,38 @@
         state.playing = false;
         state.timelineFollowPlayhead = false;
         if (rafId) cancelAnimationFrame(rafId);
+        rafId = null;
         document.getElementById('iconPlay').classList.remove('hidden');
         document.getElementById('iconPause').classList.add('hidden');
         const vid = document.getElementById('stageVideo');
-        if (vid.src) vid.pause();
+        if (vid && (vid.currentSrc || vid.getAttribute('src'))) vid.pause();
       }
 
       function syncVideoTime() {
         const vid = document.getElementById('stageVideo');
-        if (vid.src && isFinite(state.currentTime)) {
-          try { vid.currentTime = Math.min(vid.duration || state.duration, Math.max(0, state.currentTime)); } catch (e) {}
+        if (vid && (vid.currentSrc || vid.getAttribute('src')) && isFinite(state.currentTime)) {
+          const maxTime = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : state.duration;
+          const target = Math.max(0, Math.min(maxTime, state.currentTime));
+          try {
+            if (Math.abs((Number(vid.currentTime) || 0) - target) > 0.015) vid.currentTime = target;
+          } catch (_) {}
         }
+        lastRenderedPlaybackTime = -1;
       }
+
+      const stageMediaClock = document.getElementById('stageVideo');
+      stageMediaClock?.addEventListener('seeked', () => {
+        if (state.playing || !Number.isFinite(stageMediaClock.currentTime)) return;
+        state.currentTime = Math.max(0, Math.min(state.duration, stageMediaClock.currentTime));
+        updatePlayheadUI();
+        renderStageCaptions(false);
+      });
+      stageMediaClock?.addEventListener('loadeddata', () => {
+        if (state.playing || !Number.isFinite(stageMediaClock.currentTime)) return;
+        state.currentTime = Math.max(0, Math.min(state.duration, stageMediaClock.currentTime));
+        updatePlayheadUI();
+        renderStageCaptions(false);
+      });
 
       // ==================== ON-CANVAS BBOX + MAGNETIC SNAP GUIDES ====================
       function setupCanvasBboxInteractions() {
