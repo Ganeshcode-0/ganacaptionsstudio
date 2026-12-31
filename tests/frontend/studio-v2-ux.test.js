@@ -106,7 +106,8 @@ test('Timeline supports smooth multi-track editing without destructive track-del
 
 test('Text clips can be moved between lanes and canvas text drag persists', () => {
   assert.ok(studio.includes('clip.setPointerCapture(pointerId)'));
-  assert.ok(studio.includes('document.elementFromPoint(ev.clientX, ev.clientY)'));
+  assert.ok(studio.includes("const extraRows = document.querySelectorAll('#timelineExtraTracks .timeline-extra-row')"));
+  assert.ok(studio.includes('const autoScrollTick = () =>'));
   assert.ok(studio.includes("if (hit?.closest?.('#trackCaptions')) return null"));
   assert.ok(studio.includes('state.selectedId = c.id'));
   assert.ok(studio.includes('const origY = Number.isFinite(Number(c.y)) ? Number(c.y) : 50'));
@@ -312,7 +313,8 @@ test('Timeline clip editing is frame-throttled, supports edge auto-scroll and pr
   assert.ok(studio.includes('const beforeSnapshot = JSON.stringify(getCaptions())'));
   assert.ok(studio.includes('state.undoStack.push(beforeSnapshot)'));
   assert.ok(studio.includes("window.addEventListener('pointercancel', finish)"));
-  assert.ok(studio.includes('scroller.scrollLeft += 10'));
+  assert.ok(studio.includes('scroller.scrollLeft += 14'));
+  assert.ok(studio.includes('scroller.scrollTop += 16'));
   assert.ok(studio.includes('data-trim="left"'));
   assert.ok(studio.includes('data-trim="right"'));
 });
