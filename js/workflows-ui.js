@@ -929,7 +929,52 @@
       const doc = this._ensureTimelineDocument(proj);
       if (!doc || !StudioEngine) return;
       const { keepRanges } = computeKeepRangesClient(proj.sourceDurationSec, proj);
-      StudioEngine.syncBaseTracksFromKeepRanges(doc, keepRanges, { primaryAssetId: doc.primaryAssetId });
+      const sourceSequence = Array.isArray(proj.sourceSequenceClips) ? proj.sourceSequenceClips : null;
+      if (!sourceSequence || sourceSequence.length < 2) {
+        StudioEngine.syncBaseTracksFromKeepRanges(doc, keepRanges, { primaryAssetId: doc.primaryAssetId });
+        return;
+      }
+
+      // Preserve each uploaded source asset while applying keep-ranges in the
+      // assembled source-sequence coordinate system. Never collapse a multi-file
+      // sequence back into the first uploaded file.
+      const baseTrack = (doc.tracks || []).find(track => track.trackId === 'V1');
+      if (!baseTrack) return;
+      baseTrack.clips = [];
+      let outputCursor = 0;
+      const orderedSources = sourceSequence.slice().sort((a, b) => a.timelineStartSec - b.timelineStartSec);
+      for (const sourceClip of orderedSources) {
+        const sourceTimelineStart = Number(sourceClip.timelineStartSec) || 0;
+        const sourceTimelineEnd = sourceTimelineStart + (Number(sourceClip.durationSec) || 0);
+        for (const range of keepRanges || []) {
+          const keepStart = Math.max(sourceTimelineStart, Number(range.startSec) || 0);
+          const keepEnd = Math.min(sourceTimelineEnd, Number(range.endSec) || 0);
+          if (keepEnd - keepStart < 0.08) continue;
+          const sourceInSec = (Number(sourceClip.sourceInSec) || 0) + (keepStart - sourceTimelineStart);
+          const sourceOutSec = sourceInSec + (keepEnd - keepStart);
+          const created = StudioEngine.applyTimelineOperation(doc, {
+            type: 'add_overlay_clip',
+            trackId: 'V1',
+            assetId: sourceClip.assetId,
+            timelineStartSec: outputCursor,
+            sourceInSec,
+            sourceOutSec,
+            durationSec: keepEnd - keepStart,
+            overlayMode: 'base',
+            muted: Boolean(sourceClip.muted),
+            volume: Number(sourceClip.volume ?? 1),
+            label: sourceClip.label || 'Recording clip',
+            transform: sourceClip.transform || {}
+          });
+          const clip = created?.clip;
+          if (clip) {
+            clip.fadeInSec = Number(sourceClip.fadeInSec) || 0;
+            clip.fadeOutSec = Number(sourceClip.fadeOutSec) || 0;
+            clip.jumpCutCover = JSON.parse(JSON.stringify(sourceClip.jumpCutCover || clip.jumpCutCover));
+          }
+          outputCursor = round3(outputCursor + (keepEnd - keepStart));
+        }
+      }
     }
 
     setProposedCuts(projectId, ranges = []) {
@@ -2700,6 +2745,7 @@
 
         project.sourceDurationSec = totalDuration;
         if (project.timelineDocument) project.timelineDocument.sourceDurationSec = totalDuration;
+        project.sourceSequenceClips = JSON.parse(JSON.stringify(project.timelineDocument?.tracks?.find(track => track.trackId === 'V1')?.clips || []));
         const primaryUrl = blobStore?.getObjectUrl?.(primaryAssetId) || URL.createObjectURL(first.file);
         const videoEl = document.getElementById('rcVideoPlayer');
         if (videoEl) {
