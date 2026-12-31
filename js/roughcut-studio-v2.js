@@ -8,7 +8,7 @@
   try{
     const response=await fetch('legacy-studio.html',{credentials:'same-origin'});if(!response.ok)throw new Error('Rough Cut workflow components could not be loaded.');
     const parsed=new DOMParser().parseFromString(await response.text(),'text/html'), legacy=parsed.getElementById('workspaceRoughCut');if(!legacy)throw new Error('Rough Cut workflow components are missing.');
-    let host=document.getElementById('roughCutWorkflowHost');if(!host){host=document.createElement('div');host.id='roughCutWorkflowHost';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:-10000px;top:0;width:1200px;height:900px;overflow:hidden;opacity:0;pointer-events:none;';document.body.appendChild(host);}host.innerHTML=legacy.innerHTML;
+    let host=document.getElementById('roughCutWorkflowHost');if(!host){host=document.createElement('div');host.id='roughCutWorkflowHost';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:-10000px;top:0;width:1200px;height:900px;overflow:hidden;opacity:0;pointer-events:none;';document.body.appendChild(host);}host.innerHTML='<section id="workspaceRoughCut">'+legacy.innerHTML+'</section>';
     await load('js/audio-extractor.js');await load('js/transcription.js');await load('js/roughcut-studio-engine.js');await load('js/workflows-ui.js');
     home.classList.add('hidden');editor.classList.remove('hidden');editor.style.display='flex';body.style.display='flex';body.style.minHeight='0';
     const title=document.getElementById('editorProjectTitle');if(title)title.value='AI Rough Cut';
