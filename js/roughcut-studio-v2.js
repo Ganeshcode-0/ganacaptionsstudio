@@ -5,6 +5,7 @@
   if(!home||!editor||!body)return;
   if(!window.ganaAuth?.getState?.()?.isAuthenticated){const n=document.createElement('div');n.className='m-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900';n.textContent='Sign in with Google before opening AI Rough Cut.';home.prepend(n);return;}
   const load=function(src){return new Promise((ok,no)=>{if([...document.scripts].some(s=>s.src&&s.src.includes(src)))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load '+src));document.body.appendChild(s);});};
+  window.GanaLoader?.show({mode:'overlay',message:'Loading AI Rough Cut workspace…'});
   try{
     const response=await fetch('legacy-studio.html',{credentials:'same-origin'});if(!response.ok)throw new Error('Rough Cut workflow components could not be loaded.');
     const parsed=new DOMParser().parseFromString(await response.text(),'text/html'), legacy=parsed.getElementById('workspaceRoughCut');if(!legacy)throw new Error('Rough Cut workflow components are missing.');
@@ -68,5 +69,5 @@
     document.getElementById('rcV2Clear')?.addEventListener('click',()=>{const p=controller(),track=p?.timelineDocument?.tracks?.find(t=>t.trackId==='V1');if(track)track.clips=[];selectedClipId=null;render();});
     document.querySelectorAll('#inspectorDock [data-tab="captions"]').forEach(b=>b.addEventListener('click',render));
     window.switchSuiteWorkspace?.('rough-cut');render();
-  }catch(error){console.error('[Gana Rough Cut Studio V2]',error);const n=document.createElement('div');n.className='m-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200';n.textContent='Rough Cut could not start: '+(error.message||'Unknown error');editor.prepend(n);}
+  }catch(error){console.error('[Gana Rough Cut Studio V2]',error);const n=document.createElement('div');n.className='m-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200';n.textContent='Rough Cut could not start: '+(error.message||'Unknown error');editor.prepend(n);}finally{window.GanaLoader?.hide();}
 })();

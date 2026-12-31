@@ -7,10 +7,11 @@
   <meta name="gana-supabase-url" content="https://dkehutmpxhriswpfxnvv.supabase.co" />
   <meta name="gana-supabase-publishable-key" content="sb_publishable_GBn6-CQRi-cB0GVMXQQsrA_XViftrMb" />
   <title>Gana Captions Studio</title>
-  <link rel="icon" type="image/png" href="assets/gana-logo.png?v=20261231" />
+  <link rel="icon" type="image/png" href="assets/gana-logo.png?v=20261231b" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="stylesheet" href="css/gana-brand.css" />
   <script src="js/config.js"></script>
+  <script src="js/gana-loader.js?v=20261231b"></script>
   <script src="js/api-client.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/idb-project-store.js"></script>
@@ -674,7 +675,7 @@
   <div id="homeView" class="h-full w-full flex flex-col bg-gradient-to-b from-[#EFF6FF] via-white to-[#FFF7ED]/40 text-slate-900 overflow-y-auto scroll-smooth">
     <header class="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
       <a href="/" title="Back to Landing Page" class="flex items-center gap-2.5 group">
-        <img src="assets/gana-logo.png?v=20261231" alt="Gana Studio" class="w-10 h-10 rounded-xl object-cover shadow-sm ring-1 ring-[#F97316]/30 group-hover:scale-105 transition-transform" />
+        <img src="assets/gana-logo.png?v=20261231b" alt="Gana Studio" class="w-10 h-10 rounded-xl object-cover shadow-sm ring-1 ring-[#F97316]/30 group-hover:scale-105 transition-transform" />
         <div>
           <div class="text-sm font-bold tracking-tight text-zinc-900 leading-none group-hover:text-[#F97316] transition-colors">Gana Captions Studio</div>
         </div>
@@ -813,7 +814,7 @@
         <button id="btnBackHome" type="button" title="Back to Projects" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-200 transition-colors">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
-        <img src="assets/gana-logo.png?v=20261231" alt="Gana Studio" class="h-6 w-6 rounded-md object-cover shrink-0" />
+        <img src="assets/gana-logo.png?v=20261231b" alt="Gana Studio" class="h-6 w-6 rounded-md object-cover shrink-0" />
         <input id="editorProjectTitle" type="text" class="bg-transparent text-xs sm:text-sm font-semibold text-white outline-none focus:bg-white/5 px-1.5 py-0.5 rounded w-28 sm:w-44 truncate" />
       </div>
 
@@ -1951,8 +1952,10 @@
           if (exportButton) exportButton.disabled = true;
         }
         try {
+        setStudioLoadingOverlay(true, 'Loading video & extracting filmstrip…');
         showToast('Loading video & extracting filmstrip...');
         const meta = await extractVideoMetadataAndFrames(file);
+        setStudioLoadingOverlay(false);
         const sizeLabel = Math.max(1, Math.round(file.size / 1048576)) + 'M';
 
         if (replaceCurrent && getActiveProject()) {
@@ -2069,6 +2072,7 @@
           showToast('Cloud sync is unavailable. This video is saved only in this browser.');
         }
         } finally {
+          setStudioLoadingOverlay(false);
           if (replaceCurrent) {
             videoSourceReplacementInProgress = false;
             const exportButton = document.getElementById('btnExportVideo');
@@ -6552,6 +6556,7 @@
         if (!file || !window.GanaCreatorAssets) return;
         const notice = document.getElementById('creatorFontNotice');
         try {
+          setStudioLoadingOverlay(true, `Loading font ${file.name}…`);
           await requireCreatorPlan();
           const font = await window.GanaCreatorAssets.saveUploadedFont(file);
           state.customFonts = [...(state.customFonts || []).filter(x => x.id !== font.id), font];
@@ -6561,6 +6566,8 @@
         } catch (err) {
           if (notice) { notice.textContent = err.message || 'Font upload failed.'; notice.classList.remove('hidden'); }
           else showToast(err.message || 'Font upload failed.');
+        } finally {
+          setStudioLoadingOverlay(false);
         }
       });
       function downloadText(filename, content, mime) {
@@ -6777,7 +6784,13 @@
       }
 
       function setStudioLoadingOverlay(visible, message = 'Loading Studio...') {
+        const overlay = document.getElementById('studioLoadingOverlay');
         const msgEl = document.getElementById('studioLoadingMessage');
+        const imgEl = overlay ? overlay.querySelector('img') : null;
+        if (imgEl && window.GanaLoader?.resolveAssetSrc) {
+          const targetSrc = window.GanaLoader.resolveAssetSrc();
+          if (imgEl.getAttribute('src') !== targetSrc) imgEl.src = targetSrc;
+        }
         if (msgEl) msgEl.textContent = message || 'Loading Studio...';
         setFlexVisibility('studioLoadingOverlay', Boolean(visible));
       }
@@ -7139,6 +7152,13 @@
 
       async function bootstrapAuthAndDrive() {
         const auth = window.ganaAuth;
+        const hasAuthCallback = Boolean(window.location.hash && window.location.hash.includes('access_token')) || new URLSearchParams(window.location.search).has('code');
+        if (hasAuthCallback) {
+          window.GanaLoader?.show({ mode: 'fullscreen', message: 'Verifying Google sign-in…' });
+        } else {
+          setStudioLoadingOverlay(true, 'Loading your Gana Studio workspace…');
+        }
+        try {
         if (auth) {
           try {
             if (typeof auth.handleAuthCallbackFromUrl === 'function') {
@@ -7200,6 +7220,10 @@
         }
         if (auth?.getState?.()?.isAuthenticated) {
           document.getElementById('btnRefreshDriveProjects')?.click();
+        }
+        } finally {
+          window.GanaLoader?.hide();
+          setStudioLoadingOverlay(false);
         }
       }
 

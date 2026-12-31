@@ -7,13 +7,14 @@
   <meta name="gana-supabase-url" content="https://dkehutmpxhriswpfxnvv.supabase.co" />
   <meta name="gana-supabase-publishable-key" content="sb_publishable_GBn6-CQRi-cB0GVMXQQsrA_XViftrMb" />
   <title>Gana Captions Studio — Premium Captions &amp; AI Rough Cut</title>
-  <link rel="icon" type="image/png" href="assets/gana-logo.png?v=20261231" />
+  <link rel="icon" type="image/png" href="assets/gana-logo.png?v=20261231b" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <link rel="stylesheet" href="css/gana-brand.css" />
   <script src="js/config.js"></script>
+  <script src="js/gana-loader.js?v=20261231b"></script>
   <script src="js/auth.js"></script>
   <style>
     :root {
@@ -158,7 +159,7 @@
   <header class="fixed top-4 left-0 right-0 z-50 px-4 flex justify-center pointer-events-none">
     <nav aria-label="Primary navigation" class="pill-nav pointer-events-auto rounded-full px-3 sm:px-5 py-2 flex items-center gap-2 sm:gap-7 max-w-4xl w-full justify-between">
       <a href="#top" class="flex items-center gap-2.5 shrink-0">
-        <img src="assets/gana-logo.png?v=20261231" alt="Gana Captions Studio" class="w-8 h-8 rounded-xl object-cover shadow-sm" />
+        <img src="assets/gana-logo.png?v=20261231b" alt="Gana Captions Studio" class="w-8 h-8 rounded-xl object-cover shadow-sm" />
         <span class="font-bold text-sm sm:text-base tracking-tight text-zinc-900">Gana Captions</span>
       </a>
       <div class="hidden md:flex items-center gap-6 text-xs font-semibold text-zinc-600">
@@ -458,20 +459,29 @@
       // Google-only authentication -> /studio-v2
       async function startGoogleAuth() {
         const auth = window.ganaAuth;
-        if (!auth) {
-          window.location.href = '/studio-v2';
-          return;
-        }
-        if (typeof auth.handleAuthCallbackFromUrl === 'function') {
-          await auth.handleAuthCallbackFromUrl().catch(() => {});
-        }
-        const st = auth.getState?.();
-        if (st?.isAuthenticated) {
-          window.location.href = '/studio-v2';
-          return;
-        }
-        if (typeof auth.signInWithGoogle === 'function') {
-          await auth.signInWithGoogle({ redirectTo: `${window.location.origin}/studio-v2` });
+        window.GanaLoader?.show({ mode: 'fullscreen', message: 'Opening Gana Studio…' });
+        try {
+          if (!auth) {
+            window.location.href = '/studio-v2';
+            return;
+          }
+          if (typeof auth.handleAuthCallbackFromUrl === 'function') {
+            await auth.handleAuthCallbackFromUrl().catch(() => {});
+          }
+          const st = auth.getState?.();
+          if (st?.isAuthenticated) {
+            window.location.href = '/studio-v2';
+            return;
+          }
+          if (typeof auth.signInWithGoogle === 'function') {
+            window.GanaLoader?.update({ message: 'Redirecting to Google Sign-In…' });
+            await auth.signInWithGoogle({ redirectTo: `${window.location.origin}/studio-v2` });
+          } else {
+            window.GanaLoader?.hide();
+          }
+        } catch (err) {
+          window.GanaLoader?.hide();
+          throw err;
         }
       }
 
