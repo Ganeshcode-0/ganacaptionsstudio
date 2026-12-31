@@ -377,3 +377,29 @@
     font-size: 9px;
   }
 }
+
+/* Final mobile geometry and hard dark header guard.
+   v2 timeline-height storage intentionally ignores oversized values saved by the
+   previous implementation so the CapCut-sized default is restored. */
+#editorView > header {
+  background-color: #101010 !important;
+  color: #e5e7eb !important;
+  border-bottom-color: rgba(255,255,255,.10) !important;
+}
+#editorView #fixedStageBox {
+  min-height: 0;
+}
+#editorView #timelineSection {
+  height: var(--gana-timeline-height, clamp(270px, 32vh, 390px)) !important;
+}
+@media (max-width: 767px) {
+  #editorView #timelineSection {
+    height: var(--gana-timeline-height, clamp(250px, 29.5vh, 320px)) !important;
+    min-height: 250px;
+    max-height: 38vh;
+  }
+  #editorView #fixedStageBox {
+    min-height: 0;
+    flex: 1 1 0%;
+  }
+}

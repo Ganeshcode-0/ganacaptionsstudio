@@ -665,7 +665,7 @@
       #editorView #playheadGrabber { width: 14px; height: 14px; left: -6px; }
     }
 </style>
-  <link rel="stylesheet" href="css/studio-v2-capcut.css" />
+  <link rel="stylesheet" href="css/studio-v2-capcut.css?v=20261231-2" />
 </head>
 <body>
 
@@ -807,7 +807,7 @@
   <!-- ==================== VIEW 2: CAPCUT-STYLE EDITOR ==================== -->
   <div id="editorView" class="hidden h-full w-full flex-col bg-[#07090F]">
     <!-- Top Editor Bar -->
-    <header class="h-[52px] shrink-0 px-3 border-b border-white/10 bg-[#0B0E16] flex items-center justify-between gap-2">
+    <header class="h-[52px] shrink-0 px-3 border-b border-white/10 !bg-[#101010] !text-slate-200 flex items-center justify-between gap-2" style="background-color:#101010!important;color:#e5e7eb!important;border-color:rgba(255,255,255,.10)!important;">
       <div class="flex items-center gap-2 min-w-0">
         <button id="btnBackHome" type="button" title="Back to Projects" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-200 transition-colors">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -5639,11 +5639,16 @@
       // Resize the timeline panel itself to reveal more or fewer layers.
       const timelineSection = document.getElementById('timelineSection');
       const timelineResizeHandle = document.getElementById('timelineResizeHandle');
-      const timelineHeightKey = 'gana:studio:timeline-height:v1';
+      const timelineHeightKey = 'gana:studio:timeline-height:v2';
       try {
         const savedHeight = Number(localStorage.getItem(timelineHeightKey));
-        if (Number.isFinite(savedHeight) && savedHeight >= 220) {
-          document.documentElement.style.setProperty('--gana-timeline-height', Math.min(savedHeight, Math.max(420, window.innerHeight * 0.68)) + 'px');
+        const compactViewport = window.matchMedia('(max-width: 767px)').matches;
+        const minSavedHeight = compactViewport ? 250 : 280;
+        const maxSavedHeight = compactViewport
+          ? Math.min(360, window.innerHeight * 0.38)
+          : Math.min(520, window.innerHeight * 0.48);
+        if (Number.isFinite(savedHeight) && savedHeight >= minSavedHeight) {
+          document.documentElement.style.setProperty('--gana-timeline-height', Math.min(savedHeight, maxSavedHeight) + 'px');
         }
       } catch (_) {}
       timelineResizeHandle?.addEventListener('pointerdown', event => {
@@ -5651,7 +5656,10 @@
         event.preventDefault();
         const startY = event.clientY;
         const startHeight = timelineSection?.getBoundingClientRect().height || 280;
-        const maxHeight = Math.max(300, Math.min(window.innerHeight * 0.68, window.innerHeight - 210));
+        const compactViewport = window.matchMedia('(max-width: 767px)').matches;
+        const maxHeight = compactViewport
+          ? Math.max(250, Math.min(360, window.innerHeight * 0.38))
+          : Math.max(300, Math.min(520, window.innerHeight * 0.48, window.innerHeight - 210));
         let nextHeight = startHeight;
         try { timelineResizeHandle.setPointerCapture(event.pointerId); } catch (_) {}
         const move = moveEvent => {

@@ -330,7 +330,7 @@ test('Timeline supports fit-to-view, cursor-anchored zoom and a resizable panel'
   assert.ok(studio.includes('function setTimelineZoom(nextPixelsPerSecond, anchorClientX)'));
   assert.ok(studio.includes('id="btnTimelineFit"'));
   assert.ok(studio.includes('id="timelineResizeHandle"'));
-  assert.ok(studio.includes('gana:studio:timeline-height:v1'));
+  assert.ok(studio.includes('gana:studio:timeline-height:v2'));
 });
 
 test('Timeline displays one current/total timecode above an adaptive ruler with a fixed zero origin', () => {
