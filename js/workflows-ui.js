@@ -2745,7 +2745,7 @@
     }
 
     document.getElementById('rcLocalAnalyzeFileInput')?.addEventListener('change', async (e) => {
-      const files = Array.from(e.target.files || []).filter(file => file && file.type.startsWith('video/'));
+      const files = Array.from(e.target.files || []).filter(file => file && (file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(file.name || '')));
       e.target.value = '';
       if (!files.length) return;
       if (currentAbortController) currentAbortController.abort();
