@@ -393,6 +393,9 @@
     #editorView #editorBody, #editorView #stageAndTimeline { background: #171717; color: #e5e7eb; }
     #editorView #inspectorDock { background: #1d1d1d; color: #e5e7eb; border-color: rgba(255,255,255,.10); }
     #editorView #timelineSection { background: #181818 !important; position: relative; }
+    #editorView #editorTransportBar { background: #101010 !important; border-color: rgba(255,255,255,.10) !important; color: #d4d4d4; }
+    #editorView #timelineToolbar { background: #202020 !important; border-color: rgba(255,255,255,.08) !important; color: #a3a3a3; }
+    #editorView #mobileBottomDock { background: #101010 !important; border-color: rgba(255,255,255,.10) !important; color: #d4d4d4; }
     #editorView #timelineRuler { background: #222222 !important; border-color: rgba(255,255,255,.09); }
     #editorView #videoTrackRow, #editorView #captionTrackRow, #editorView #audioTrackRow { background: #1b1b1b; border-bottom: 1px solid rgba(255,255,255,.055); }
     #editorView #timelineResizeHandle { background: #202020; }
@@ -601,7 +604,7 @@
     #editorView { display: flex !important; flex-direction: column !important; width: 100%; height: 100%; overflow: hidden; }
     #editorView.hidden { display: none !important; }
     #editorView.flex { display: flex !important; }
-    #editorView > header { flex: 0 0 52px; height: 52px; min-height: 52px; }
+    #editorView > header { flex: 0 0 52px; height: 52px; min-height: 52px; background: #101010 !important; color: #e5e7eb; border-color: rgba(255,255,255,.10) !important; }
     #editorView #editorBody { flex: 1 1 auto; height: auto !important; min-height: 0 !important; overflow: hidden; }
     #editorView #stageAndTimeline { flex: 1 1 0%; min-height: 0; }
     #editorView #fixedStageBox { flex: 1 1 auto; min-height: 210px; }
@@ -848,7 +851,7 @@
         </div>
 
         <!-- SLIM TRANSPORT BAR (Fullscreen, Audio, Play, Undo/Redo) -->
-        <div class="h-10 shrink-0 px-3 bg-[#0B0E16] border-y border-white/10 flex items-center justify-between">
+        <div id="editorTransportBar" class="h-10 shrink-0 px-3 bg-[#0B0E16] border-y border-white/10 flex items-center justify-between">
           <div class="flex items-center gap-2">
             <button id="btnFullscreen" type="button" title="Toggle fullscreen preview" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-300">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
@@ -877,7 +880,7 @@
         <!-- MULTI-LAYER TIMELINE WITH REAL EXTRACTED FILMSTRIP -->
         <section id="timelineSection" class="h-[195px] sm:h-[210px] shrink-0 bg-[#0D1018] flex flex-col relative overflow-hidden">
           <button id="timelineResizeHandle" type="button" aria-label="Resize timeline panel" title="Drag to enlarge or shrink the timeline" class="w-full shrink-0"></button>
-          <div class="h-8 px-3 border-b border-white/5 flex items-center justify-between gap-2 text-[10px] text-slate-400">
+          <div id="timelineToolbar" class="h-8 px-3 border-b border-white/5 flex items-center justify-between gap-2 text-[10px] text-slate-400">
             <div class="flex items-center gap-2 min-w-0">
               <span class="hidden lg:inline truncate text-[9px] text-slate-500">Scroll for layers · Drag clips to move · Drag edges to trim</span>
             </div>
