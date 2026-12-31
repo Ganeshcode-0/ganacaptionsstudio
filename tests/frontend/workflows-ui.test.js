@@ -103,6 +103,38 @@ test('Frontend RoughCutWorkspaceController: isolates state, runs PCM silence sca
   assert.strictEqual(proj.sourceDurationSec, 30.0);
 });
 
+test('Auto Rough Cut applies only confident speech trims and keeps semantic repeats for review', () => {
+  const rc = new RoughCutWorkspaceController({ storage: createMockStorage() });
+  const source = [
+    '1', '00:00:00,000 --> 00:00:02,000', 'Today I will explain captions.',
+    '',
+    '2', '00:00:02,200 --> 00:00:04,500', 'Today I will explain captions clearly in Gana.',
+    '',
+    '3', '00:00:05,000 --> 00:00:07,200', 'Um, first open the... actually go to Settings.',
+    '',
+    '4', '00:00:09,000 --> 00:00:11,000', 'నమస్కారం now export your file.'
+  ].join('\\n');
+  const project = rc.createProject({ title: 'Auto Rough Cut', sourceDurationSec: 11.5, sourceFileName: 'take.mp4' });
+  rc.runTranscriptIntelligence(project.id, source);
+  const result = rc.autoApplyConfidentCuts(project.id);
+  const active = rc.getActiveProject();
+  assert.ok(result.updatedCount > 0);
+  assert.ok(result.editedDurationSec < project.sourceDurationSec);
+  for (const suggestion of active.suggestions) {
+    if (['repeated_take', 'false_start', 'filler_disfluency', 'long_pause'].includes(suggestion.analysisType) &&
+        suggestion.suggestedAction === 'cut') {
+      assert.equal(suggestion.reviewStatus, 'accepted');
+    }
+    if (suggestion.analysisType === 'semantic_repetition') {
+      assert.notEqual(suggestion.reviewStatus, 'accepted');
+    }
+  }
+  assert.equal(active.undoStack.at(-1).type, 'auto_rough_cut');
+  const undone = rc.undo(project.id);
+  assert.equal(undone.undone, true);
+  assert.equal(undone.editedDurationSec, project.sourceDurationSec);
+});
+
 test('Frontend NleBridgeWorkspaceController: formats caption interchange only and rejects CMX 3600 EDL', () => {
   const nle = new NleBridgeWorkspaceController();
   const cues = [{ startSec: 0.5, endSec: 2.0, text: 'నమస్కారం' }];
