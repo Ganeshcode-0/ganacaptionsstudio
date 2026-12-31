@@ -41,4 +41,8 @@ test('Desktop timeline track body supports pointer scrubbing without stealing cl
   assert.ok(studio.includes('if (event.pointerType === \'touch\') return;'));
   assert.ok(studio.includes("event.target.closest('#timelineRuler, .tl-clip, #playheadLine, .timeline-track-gutter, button, input, select')"));
   assert.ok(studio.includes('beginTimelineScrub(event);'));
+  assert.ok(studio.includes("event.pointerType === 'touch'"));
+  assert.ok(studio.includes("timelineCanvasForScrub?.addEventListener('pointerup'"));
+  assert.ok(studio.includes('Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10'));
+  assert.ok(studio.includes("timelineCanvasForScrub?.addEventListener('pointercancel'"));
 });
