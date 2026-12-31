@@ -164,6 +164,8 @@
     const setupStyle = document.createElement('style');
     setupStyle.textContent = `
       #rcProjectSetup { display:block; margin:18px 0 22px; }
+      #workspaceRoughCut:not(.rc-editing) .container > div:not(:first-child):not(#rcProjectSetup) { display:none!important; }
+      #workspaceRoughCut.rc-editing #rcProjectSetup { display:none!important; }
       #rcProjectSetup .rc-setup-card { max-width:920px; margin:0 auto; padding:clamp(18px,3vw,34px); border:1px solid rgba(96,165,250,.22); border-radius:20px; background:linear-gradient(145deg,rgba(20,35,59,.96),rgba(12,19,32,.98)); box-shadow:0 24px 80px rgba(0,0,0,.28); }
       #rcProjectSetup .rc-setup-kicker { color:#93c5fd; font-size:10px; font-weight:800; letter-spacing:.18em; }
       #rcProjectSetup h2 { margin:8px 0 4px; font-size:clamp(24px,3vw,34px)!important; }
@@ -208,6 +210,7 @@
       fileInput.files = transfer.files;
       const legacyScript = root.querySelector('#rcScriptTextarea');
       if (legacyScript) legacyScript.value = scriptArea.value;
+      root.classList.add('rc-editing');
       setup.style.display = 'none';
       root.querySelector('#rcPrimaryMediaStatus').textContent = 'Preparing selected footage…';
       fileInput.dispatchEvent(new Event('change', { bubbles:true }));
