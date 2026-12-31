@@ -780,8 +780,10 @@
         <section id="timelineSection" class="h-[195px] sm:h-[210px] shrink-0 bg-[#0D1018] flex flex-col relative overflow-hidden">
           <button id="timelineResizeHandle" type="button" aria-label="Resize timeline panel" title="Drag to enlarge or shrink the timeline" class="w-full shrink-0"></button>
           <div class="h-8 px-3 border-b border-white/5 flex items-center justify-between gap-2 text-[10px] text-slate-400">
-            <span class="hidden sm:inline truncate">Scroll vertically for layers · Drag clips to move · Drag edges to trim</span>
-            <span class="sm:hidden truncate">Scroll for layers · Drag to move / trim</span>
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="timelineTimecode" class="shrink-0 font-mono text-[11px] font-semibold tracking-wide text-white tabular-nums">00:00 / 00:00</span>
+              <span class="hidden lg:inline truncate text-[9px] text-slate-500">Scroll for layers · Drag clips to move · Drag edges to trim</span>
+            </div>
             <div class="flex items-center gap-2 shrink-0">
               <button id="btnAddTimelineLayer" type="button" class="px-2 py-1 rounded-md bg-[#F97316]/15 border border-[#F97316]/35 text-[#FB923C] text-[10px] font-bold">＋ Text Layer</button>
               <button id="btnTimelineFit" type="button" class="px-2 py-1 rounded-md border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-bold" title="Fit the full project in the timeline">Fit</button>
@@ -819,7 +821,8 @@
               </div>
               <div id="timelineExtraTracks" class="relative"></div>
 
-              <!-- Playhead Line -->
+              <!-- Fixed timeline origin and moving playhead -->
+              <div id="timelineStartLine" aria-hidden="true" class="absolute top-0 bottom-0 left-0 w-px bg-white/45 z-20 pointer-events-none"></div>
               <div id="playheadLine" class="absolute top-0 bottom-0 w-[2px] bg-white z-30 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.8)]" style="left: 0px;">
                 <div class="w-3 h-3 -ml-[5px] bg-white rounded-b-sm"></div>
               </div>
@@ -2434,13 +2437,19 @@
         renderFilmstrip(proj.filmstrip || [], proj.waveform || []);
 
         const ruler = document.getElementById('timelineRuler');
+        const targetTickSpacing = 112 / Math.max(8, state.pxPerSec);
+        const tickMagnitude = Math.pow(10, Math.floor(Math.log10(Math.max(0.1, targetTickSpacing))));
+        const tickInterval = [1, 2, 5, 10].map(value => value * tickMagnitude)
+          .find(value => value >= targetTickSpacing) || tickMagnitude * 10;
         let ticksHtml = '';
-        for (let t = 0; t <= Math.ceil(state.duration); t++) {
-          const x = Math.round(t * state.pxPerSec);
-          const cls = t === 0
-            ? 'absolute top-0 bottom-0 pl-2 text-[9px] font-mono text-slate-400 pointer-events-none'
-            : 'absolute top-0 bottom-0 border-l border-white/15 pl-1 text-[9px] font-mono text-slate-500 pointer-events-none';
-          ticksHtml += `<div class="${cls}" style="left:${x}px">${fmtTime(t).slice(0,5)}</div>`;
+        for (let t = 0; t <= state.duration + 0.001; t += tickInterval) {
+          const tickTime = +t.toFixed(3);
+          const x = Math.round(tickTime * state.pxPerSec);
+          const isStart = tickTime === 0;
+          const cls = isStart
+            ? 'absolute inset-y-0 pl-1.5 text-[10px] font-mono font-semibold text-slate-300 pointer-events-none'
+            : 'absolute inset-y-0 border-l border-white/20 pl-1.5 text-[10px] font-mono text-slate-400 pointer-events-none';
+          ticksHtml += `<div class="${cls}" style="left:${x}px;min-width:54px">${fmtMmSs(tickTime)}</div>`;
         }
         ruler.innerHTML = ticksHtml;
 
@@ -2653,8 +2662,15 @@
       }
 
       function updatePlayheadUI() {
-        document.getElementById('playheadLine').style.left = Math.round(state.currentTime * state.pxPerSec) + 'px';
-        document.getElementById('timecodeDisplay').textContent = `${fmtTime(state.currentTime)} / ${fmtTime(state.duration)}`;
+        const current = fmtMmSs(state.currentTime);
+        const total = fmtMmSs(state.duration);
+        const timecode = current + ' / ' + total;
+        const playhead = document.getElementById('playheadLine');
+        if (playhead) playhead.style.left = Math.round(state.currentTime * state.pxPerSec) + 'px';
+        const headerTimecode = document.getElementById('timecodeDisplay');
+        if (headerTimecode) headerTimecode.textContent = timecode;
+        const timelineTimecode = document.getElementById('timelineTimecode');
+        if (timelineTimecode) timelineTimecode.textContent = timecode;
       }
 
       // ==================== INSPECTOR PANELS ====================
