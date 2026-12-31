@@ -157,7 +157,7 @@
           <input id="rcSetupScriptFile" type="file" accept=".txt,.md,.srt">
           <button id="rcSetupContinue" type="button" disabled>Prepare Rough Cut <span>→</span></button>
         </div>
-        <p class="rc-setup-note">Your selected media is processed in this browser by the current importer. Cloud persistence is not claimed until the existing Gana storage upload is connected and verified.</p>
+        <p class="rc-setup-note">Footage is available for editing immediately. Gana then uploads each clip in the background to your private project storage and reports any upload failure.</p>
       </div>`;
     container.insertBefore(setup, container.children[1] || null);
 
