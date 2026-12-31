@@ -293,12 +293,13 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
           video.addEventListener('seeked', resolve, { once: true });
           setTimeout(resolve, 800);
         });
-        const sectionRect = timelineSection.getBoundingClientRect();
+        const scrollerRect = scroller.getBoundingClientRect();
         const playheadRect = playhead.getBoundingClientRect();
         const filmstripRect = filmstrip.getBoundingClientRect();
-        const centreX = sectionRect.left + sectionRect.width / 2;
-        const originAligned = Math.abs(filmstripRect.left - playheadRect.left) < 4;
-        const playheadCentered = Math.abs(playhead.offsetLeft - timelineSection.clientWidth / 2) < 4;
+        const viewportCenterX = scrollerRect.left + scroller.clientWidth / 2;
+        const playheadCenterX = playheadRect.left + playheadRect.width / 2;
+        const originAligned = Math.abs(filmstripRect.left - viewportCenterX) < 4;
+        const playheadCentered = Math.abs(playheadCenterX - viewportCenterX) < 4;
         document.getElementById('btnPlayPause').click();
         await wait(500);
         const playedTime = video.currentTime;
