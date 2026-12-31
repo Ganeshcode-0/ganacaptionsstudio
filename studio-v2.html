@@ -400,7 +400,7 @@
     #editorView #videoTrackRow, #editorView #captionTrackRow, #editorView #audioTrackRow { background: #1b1b1b; border-bottom: 1px solid rgba(255,255,255,.055); }
     #editorView #timelineResizeHandle { background: #202020; }
     #editorView #timelineResizeHandle::after { background: #737373; }
-    #editorView #timelineSection .timeline-track-gutter { width: 88px; min-width: 88px; }
+    #editorView #timelineSection .timeline-track-gutter { width: var(--gana-track-gutter,88px); min-width: var(--gana-track-gutter,88px); }
     #editorView .video-track-gutter { gap: 4px; }
     #editorView .video-track-visibility { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.10); background: #292929; color: #d4d4d4; border-radius: 5px; font-size: 10px; pointer-events: auto; }
     #editorView .video-track-visibility:hover { background: #383838; color: #fff; }
@@ -468,11 +468,11 @@
     #timelineScroll { flex: 1 1 0%; overflow: auto !important; min-height: 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-gutter: stable; touch-action: pan-x pan-y; }
     #timelineCanvas { height: auto !important; min-height: 100%; }
     #timelineExtraTracks { min-height: 0; }
-    .timeline-track-gutter { position: sticky; left: 0; z-index: 18; width: 88px; min-width: 88px; height: 100%; display: flex; align-items: center; padding: 0 8px; background: linear-gradient(90deg,#10141f 0%,#10141f 88%,rgba(16,20,31,.94) 100%); border-right: 1px solid rgba(255,255,255,.07); pointer-events: none; }
+    .timeline-track-gutter { position: sticky; left: 0; z-index: 18; width: var(--gana-track-gutter,88px); min-width: var(--gana-track-gutter,88px); height: 100%; display: flex; align-items: center; padding: 0 8px; background: linear-gradient(90deg,#10141f 0%,#10141f 88%,rgba(16,20,31,.94) 100%); border-right: 1px solid rgba(255,255,255,.07); pointer-events: none; }
     .timeline-track-gutter > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; font-weight: 750; letter-spacing: .03em; color: #94a3b8; }
     .timeline-extra-row { height: 38px; margin-top: 4px; position: relative; border-top: 1px solid rgba(255,255,255,.045); }
     .timeline-extra-label { position: sticky; left: 8px; top: 6px; z-index: 19; display: inline-block; padding: 2px 6px; border-radius: 5px; background: #10141f; color: #a5b4fc; font-size: 9px; font-weight: 800; }
-    .timeline-extra-track { position: absolute; left: 88px; right: 0; top: 0; bottom: 0; }
+    .timeline-extra-track { position: absolute; left: var(--gana-track-gutter,88px); right: 0; top: 0; bottom: 0; }
     .timeline-extra-track .tl-clip { top: 4px !important; }
     #inspectorDock {
       position: relative;
@@ -610,6 +610,60 @@
     #editorView #editorBody { flex: 1 1 auto; height: auto !important; min-height: 0 !important; overflow: hidden; }
     #editorView #stageAndTimeline { flex: 1 1 0%; min-height: 0; }
     #editorView #fixedStageBox { flex: 1 1 auto; min-height: 210px; }
+
+
+    /* CapCut reference match: compact mobile timeline, narrow icon gutter and amber clips. */
+    #editorView #timelineSection { --gana-track-gutter: 88px; }
+    #editorView .tl-clip { color: #fff !important; border-radius: 3px; }
+    #editorView .tl-clip.selected { box-shadow: 0 0 0 1px #f5f5f5, 0 2px 8px rgba(0,0,0,.38); }
+    #editorView .tl-trim-handle { background: #f5f5f5; }
+    #editorView #playheadGrabber { background: #f5f5f5; border-color: #fff; }
+    @media (max-width: 767px) {
+      #editorView #timelineSection {
+        --gana-track-gutter: 36px;
+        height: clamp(250px, 29.5vh, 320px) !important;
+        min-height: 250px;
+        background: #171717 !important;
+      }
+      #editorView #timelineResizeHandle { height: 6px; flex-basis: 6px; }
+      #editorView #timelineToolbar { height: 28px; min-height: 28px; padding-left: 7px; padding-right: 7px; }
+      #editorView #timelineToolbar > div:first-child { display: none; }
+      #editorView #timelineToolbar > div:last-child { gap: 6px; }
+      #editorView #timelineToolbar #btnAddTimelineLayer { padding: 3px 6px; font-size: 9px; }
+      #editorView #timelineToolbar #btnTimelineFit { padding: 3px 6px; }
+      #editorView #timelineToolbar #tlZoomRange { width: 52px; }
+      #editorView #timelineRuler { height: 24px; min-height: 24px; background: #202020 !important; }
+      #editorView #videoTrackRow { height: 56px; min-height: 56px; margin-top: 0; }
+      #editorView #captionTrackRow { height: 46px; min-height: 46px; margin-top: 4px; }
+      #editorView #audioTrackRow { height: 28px; min-height: 28px; margin-top: 4px; }
+      #editorView .timeline-track-gutter {
+        width: 36px; min-width: 36px; padding: 0 8px;
+        justify-content: center; background: #202020;
+      }
+      #editorView .timeline-track-gutter > span { display: none; }
+      #editorView .timeline-track-gutter svg {
+        width: 15px; height: 15px; flex-basis: 15px; margin: 0;
+        stroke: #c7c7c7;
+      }
+      #editorView .video-track-visibility { display: none !important; }
+      #editorView #filmstripBar { border-radius: 2px; }
+      #editorView #trackCaptions .tl-clip,
+      #editorView .timeline-extra-track .tl-clip {
+        top: 5px !important; height: 32px; min-height: 32px;
+        padding: 0 5px; font-size: 10px; line-height: 1.15;
+        background: #E57200 !important;
+      }
+      #editorView .timeline-extra-row { height: 42px; min-height: 42px; margin-top: 3px; }
+      #editorView .timeline-extra-label {
+        left: 3px; top: 8px; padding: 2px;
+        width: 20px; height: 20px; overflow: hidden;
+        background: #252525; color: #fff; font-size: 0;
+      }
+      #editorView .timeline-extra-icon { margin: 0; width: 14px; height: 14px; }
+      #editorView #trackWaveform { background: #242424; border-color: rgba(255,255,255,.08); }
+      #editorView #playheadLine { top: 58px; }
+      #editorView #playheadGrabber { width: 14px; height: 14px; left: -6px; }
+    }
 </style>
 </head>
 <body>
@@ -901,25 +955,25 @@
               <!-- Video track -->
               <div id="videoTrackRow" class="h-11 mt-1.5 relative flex items-center">
                 <div class="timeline-track-gutter video-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>VIDEO</span><button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="video-track-visibility"><span id="v1EyeIcon">👁</span></button></div>
-                <div id="filmstripBar" class="absolute left-[88px] top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
+                <div id="filmstripBar" class="absolute left-[var(--gana-track-gutter,88px)] top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
               </div>
 
               <!-- Unified text/caption lane. Behind-person rendering remains a caption property, not a separate confusing track. -->
               <div id="captionTrackRow" class="h-10 mt-1.5 relative">
                 <div class="timeline-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M12 6v13M8 19h8"/></svg><span>TEXT</span></div>
-                <div id="trackCaptions" class="absolute left-[88px] right-0 top-0 bottom-0"></div>
+                <div id="trackCaptions" class="absolute left-[var(--gana-track-gutter,88px)] right-0 top-0 bottom-0"></div>
               </div>
 
               <!-- Audio track -->
               <div id="audioTrackRow" class="h-7 mt-1 relative">
                 <div class="timeline-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-9v4"/></svg><span>AUDIO</span></div>
-                <div id="trackWaveform" class="absolute left-[88px] top-0.5 bottom-0.5 rounded bg-[#0E1719] border border-emerald-500/20 flex items-end gap-[1px] px-0.5 overflow-hidden"></div>
+                <div id="trackWaveform" class="absolute left-[var(--gana-track-gutter,88px)] top-0.5 bottom-0.5 rounded bg-[#0E1719] border border-emerald-500/20 flex items-end gap-[1px] px-0.5 overflow-hidden"></div>
               </div>
               <div id="timelineExtraTracks" class="relative"></div>
 
               <!-- Ruler-aligned time guides run behind every media and text lane. -->
               <div id="timelineGridLines" class="absolute left-0 right-0 top-6 bottom-0 z-0 pointer-events-none" aria-hidden="true"></div>
-              <div id="timelineStartLine" aria-hidden="true" class="absolute top-6 bottom-0 left-[88px] w-px bg-white/35 z-10 pointer-events-none"></div>
+              <div id="timelineStartLine" aria-hidden="true" class="absolute top-6 bottom-0 left-[var(--gana-track-gutter,88px)] w-px bg-white/35 z-10 pointer-events-none"></div>
             </div>
           </div>
           <div id="playheadLine" class="absolute top-10 bottom-0 left-1/2 -translate-x-px w-[2px] bg-white z-30 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.85)]" aria-label="Timeline playhead">
@@ -2536,10 +2590,12 @@
         return true;
       }
 
-      const TIMELINE_GUTTER_WIDTH = 88;
+      function getTimelineGutterWidth() {
+        return window.matchMedia('(max-width: 767px)').matches ? 36 : 88;
+      }
       function getTimelineOrigin() {
         const scroller = document.getElementById('timelineScroll');
-        return Math.max(TIMELINE_GUTTER_WIDTH, Math.round((scroller?.clientWidth || 700) / 2));
+        return Math.max(getTimelineGutterWidth(), Math.round((scroller?.clientWidth || 700) / 2));
       }
 
       // Anchor the fixed playhead to the actual scroll viewport, not the wider
@@ -2846,7 +2902,7 @@
           el.style.left = left + 'px';
           el.style.width = width + 'px';
           el.style.top = '3px';
-          el.style.background = c.behindPerson ? '#F59E0B' : '#FF8A2B';
+          el.style.background = '#E57200';
           el.innerHTML = `
             <div class="tl-trim-handle tl-trim-left" data-trim="left"></div>
             <span class="truncate pointer-events-none">${escapeHtml(c.text)}</span>
@@ -2877,7 +2933,7 @@
               clip.style.left = Math.round(c.start * state.pxPerSec) + 'px';
               clip.style.width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec)) + 'px';
               clip.style.top = '4px';
-              clip.style.background = c.behindPerson ? '#F59E0B' : '#F97316';
+              clip.style.background = '#E57200';
               clip.innerHTML = '<div class="tl-trim-handle tl-trim-left" data-trim="left"></div><span class="truncate pointer-events-none">' + escapeHtml(c.text) + '</span><div class="tl-trim-handle tl-trim-right" data-trim="right"></div>';
               bindTimelineClipDrag(c, clip);
               lane.appendChild(clip);
