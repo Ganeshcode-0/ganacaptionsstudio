@@ -302,6 +302,22 @@ test('Timeline displays current and total time above an adaptive ruler with a fi
   assert.ok(studio.includes('id="timelineStartLine"'));
 });
 
+test('Timeline behaves like a mobile editing timeline with fixed track gutter, free scroll and playback follow', () => {
+  assert.ok(studio.includes('touch-action: pan-x pan-y'));
+  assert.ok(studio.includes('overflow: auto !important'));
+  assert.ok(studio.includes('let timelinePinchDistance = 0'));
+  assert.ok(studio.includes('setTimelineZoom(state.pxPerSec * (nextDistance / timelinePinchDistance), midpoint)'));
+  assert.ok(studio.includes('if (state.playing)'));
+  assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - anchor)'));
+  assert.ok(studio.includes('left-[88px]'));
+  assert.ok(studio.includes('timelineOrigin + Math.round(tickTime * state.pxPerSec)'));
+  assert.ok(studio.includes('ev.clientX - rect.left - 88'));
+  assert.ok(studio.includes('<span>AUDIO</span>'));
+  assert.equal(studio.includes('>A1</div>'), false);
+  assert.ok(studio.includes('<span>BEHIND</span>'));
+  assert.ok(studio.includes('<span>CAPTIONS</span>'));
+});
+
 test('Public Studio does not render storage-provider controls; legal terms still disclose BYOS', () => {
   assert.equal(studio.includes('id="btnSaveDriveSync"'), false);
   assert.equal(studio.includes('id="btnRefreshDriveProjects"'), false);
