@@ -298,7 +298,7 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
         const filmstripRect = filmstrip.getBoundingClientRect();
         const centreX = sectionRect.left + sectionRect.width / 2;
         const originAligned = Math.abs(filmstripRect.left - playheadRect.left) < 4;
-        const playheadCentered = Math.abs(playheadRect.left - centreX) < 4;
+        const playheadCentered = Math.abs(playhead.offsetLeft - timelineSection.clientWidth / 2) < 4;
         document.getElementById('btnPlayPause').click();
         await wait(500);
         const playedTime = video.currentTime;
