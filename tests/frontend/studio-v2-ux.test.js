@@ -601,10 +601,10 @@ test('Timeline zero-second content starts beside the track gutter instead of lea
 });
 
 test('Mobile timeline uses compact CapCut-like lane proportions and a real waveform only', () => {
-  assert.ok(timelineTheme.includes('height: clamp(160px, 26.5vh, 260px)'));
-  assert.ok(timelineTheme.includes('#videoTrackRow { height: 42px'));
-  assert.ok(timelineTheme.includes('#captionTrackRow { height: 36px'));
-  assert.ok(timelineTheme.includes('#audioTrackRow { height: 24px'));
+  assert.ok(studio.includes('height: clamp(160px, 26.5vh, 260px)'));
+  assert.ok(studio.includes('#videoTrackRow { height: 42px'));
+  assert.ok(studio.includes('#captionTrackRow { height: 36px'));
+  assert.ok(studio.includes('#audioTrackRow { height: 24px'));
   assert.ok(studio.includes('const peaks = Array.isArray(waveform) ? waveform.filter'));
   assert.equal(studio.includes('Math.sin(i * 0.45) * Math.cos(i * 0.17)'), false);
   assert.ok(studio.includes('Keep a visible clip bed and zero line'));
