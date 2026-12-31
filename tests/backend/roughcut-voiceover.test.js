@@ -122,7 +122,8 @@ test('Rough Cut ElevenLabs voice-over rejects invalid voice IDs before calling t
   const app = createTestApp(registry);
   const originalFetch = global.fetch;
   let providerCalled = false;
-  global.fetch = async () => {
+  global.fetch = async (url, options) => {
+    if (!String(url).startsWith('https://api.elevenlabs.io/')) return originalFetch(url, options);
     providerCalled = true;
     throw new Error('Provider must not be called for invalid input.');
   };
