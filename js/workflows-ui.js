@@ -1539,6 +1539,112 @@
     return targetName;
   }
 
+  async function uploadRoughCutAssetToCentralDrive(projectId, asset, file, onProgress) {
+    const api = globalScope.ganaApiClient;
+    if (!api || typeof api.request !== 'function') {
+      throw new Error('Gana cloud storage client is unavailable.');
+    }
+    const init = await api.request(`/api/drive/projects/${encodeURIComponent(projectId)}/assets/resumable-init`, {
+      method: 'POST',
+      auth: true,
+      body: {
+        role: 'source',
+        filename: file.name,
+        mimeType: file.type || 'video/mp4',
+        sizeBytes: file.size
+      }
+    });
+    if (!init?.uploadSessionId || !init?.assetId) {
+      throw new Error('Cloud storage did not create a resumable upload session.');
+    }
+
+    const chunkSize = 8 * 1024 * 1024;
+    let uploadedBytes = 0;
+    while (uploadedBytes < file.size) {
+      const end = Math.min(file.size, uploadedBytes + chunkSize);
+      const chunk = file.slice(uploadedBytes, end);
+      const result = await api.request(`/api/drive/projects/${encodeURIComponent(projectId)}/assets/chunk`, {
+        method: 'PUT',
+        auth: true,
+        rawBody: true,
+        body: chunk,
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-Upload-Session-Id': init.uploadSessionId,
+          'Content-Range': `bytes ${uploadedBytes}-${end - 1}/${file.size}`
+        },
+        timeoutMs: 120000
+      });
+      uploadedBytes = end;
+      if (onProgress) onProgress(Math.round((uploadedBytes / file.size) * 100));
+      if (result?.completed && result?.file?.id) {
+        return { fileId: result.file.id, assetId: init.assetId, sizeBytes: file.size };
+      }
+    }
+
+    const status = await api.request(
+      `/api/drive/projects/${encodeURIComponent(projectId)}/assets/session/${encodeURIComponent(init.uploadSessionId)}/status`,
+      { auth: true, timeoutMs: 60000 }
+    );
+    if (!status?.completed || !status?.file?.id) {
+      throw new Error('Cloud upload did not reach a verified completed state.');
+    }
+    return { fileId: status.file.id, assetId: init.assetId, sizeBytes: file.size };
+  }
+
+  async function persistRoughCutProjectToCentralDrive(project, prepared, assetIds, statusElement) {
+    const api = globalScope.ganaApiClient;
+    const mediaLibrary = project.timelineDocument?.mediaLibrary || [];
+    const uploadedAssets = {};
+    for (let index = 0; index < prepared.length; index++) {
+      const item = prepared[index];
+      const assetId = assetIds[index];
+      const libraryAsset = mediaLibrary.find(asset => asset.assetId === assetId);
+      try {
+        if (statusElement) statusElement.textContent = `Uploading ${index + 1}/${prepared.length} to Gana project storage: ${item.file.name} (0%)`;
+        const uploaded = await uploadRoughCutAssetToCentralDrive(project.id, libraryAsset || {}, item.file, (percent) => {
+          if (statusElement) statusElement.textContent = `Uploading ${index + 1}/${prepared.length} to Gana project storage: ${item.file.name} (${percent}%)`;
+        });
+        uploadedAssets[assetId] = {
+          fileId: uploaded.fileId,
+          assetId: uploaded.assetId,
+          fileName: item.file.name,
+          mimeType: item.file.type || 'video/mp4',
+          sizeBytes: item.file.size,
+          durationSec: Number(item.metadata.durationSec) || 0,
+          role: 'source'
+        };
+        if (libraryAsset) {
+          libraryAsset.storageMode = 'central-drive';
+          libraryAsset.driveFileId = uploaded.fileId;
+          libraryAsset.driveAssetId = uploaded.assetId;
+        }
+      } catch (error) {
+        if (statusElement) statusElement.textContent = `Cloud save failed for ${item.file.name}: ${error.message}. This clip remains available in this browser session.`;
+        throw error;
+      }
+    }
+
+    const scriptText = document.getElementById('rcScriptTextarea')?.value || '';
+    const manifest = {
+      name: project.title || project.name || 'AI Rough Cut',
+      durationSec: Number(project.sourceDurationSec) || 0,
+      originalTranscript: '',
+      roughCutDecisions: { scriptText, workspace: 'rough-cut' },
+      timeline: project.timelineDocument || null,
+      assets: uploadedAssets,
+      archived: false
+    };
+    await api.request(`/api/drive/projects/${encodeURIComponent(project.id)}/manifest`, {
+      method: 'PUT',
+      auth: true,
+      body: { manifest }
+    });
+    project.cloudStorage = { provider: 'gana-central', assets: uploadedAssets, syncedAt: new Date().toISOString() };
+    if (statusElement) statusElement.textContent = `Saved ${prepared.length} recording clip(s) and the Rough Cut project to Gana cloud storage.`;
+    return project.cloudStorage;
+  }
+
   function initDOMBindings() {
     if (typeof document === 'undefined') return;
     const rcController = new RoughCutWorkspaceController();
@@ -2673,6 +2779,7 @@
           }
         });
         const primaryAssetId = project.timelineDocument?.primaryAssetId || ('primary_' + project.id);
+        const importedAssetIds = [];
         const primaryAsset = (project.timelineDocument?.mediaLibrary || []).find(asset => asset.assetId === primaryAssetId);
         const primaryClip = project.timelineDocument?.tracks?.find(track => track.trackId === 'V1')?.clips?.[0];
         if (primaryAsset) primaryAsset.durationSec = Number(first.metadata.durationSec) || 0;
@@ -2691,6 +2798,7 @@
           const durationSec = Number(metadata.durationSec) || 0;
           const assetId = index === 0 ? primaryAssetId : ('rc_asset_' + project.id + '_' + (index + 1));
           activeMediaFiles.set(assetId, file);
+          importedAssetIds.push(assetId);
 
           let cached = false;
           try { cached = Boolean(await blobStore?.putBlob(assetId, file)); }
@@ -2760,6 +2868,11 @@
         if (status) status.textContent = prepared.length + ' recording clip(s) loaded in sequence. Generate the combined transcript to match the script across every clip.';
         renderRoughCutWorkspace();
         globalScope.showToast?.('Loaded ' + prepared.length + ' recording clip(s) into one editable Rough Cut project.');
+        // Persist media asynchronously. Local editing can continue while each clip
+        // is uploaded in bounded chunks to the authenticated customer-isolated Drive API.
+        persistRoughCutProjectToCentralDrive(project, prepared, importedAssetIds, status).catch((cloudError) => {
+          console.warn('[Gana Rough Cut] Central storage upload failed:', cloudError);
+        });
       } catch (err) {
         if (!signal.aborted) {
           if (status) status.textContent = err.message || 'Could not load the selected media.';
