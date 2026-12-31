@@ -493,13 +493,17 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
         if (!clip || !lane) return null;
         const cr = clip.getBoundingClientRect();
         const lr = lane.getBoundingClientRect();
+        const rowRect = lane.closest('.timeline-extra-row').getBoundingClientRect();
         return {
           captionId: clip.dataset.captionId,
           x: cr.left + Math.min(Math.max(12, cr.width / 2), Math.max(12, cr.width - 8)),
           y: cr.top + cr.height / 2,
           dropX: Math.max(lr.left + 110, cr.left + 24),
           dropY: lr.top + lr.height / 2,
-          trackId: lane.dataset.extraTrack
+          trackId: lane.dataset.extraTrack,
+          rowTop: rowRect.top, rowBottom: rowRect.bottom,
+          laneLeft: lr.left, laneRight: lr.right,
+          scrollTop: scroller.scrollTop, scrollLeft: scroller.scrollLeft
         };
       })()`
     });
@@ -508,13 +512,15 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
       type: 'mouseMoved', x: dragCoords.result.value.x, y: dragCoords.result.value.y
     });
     await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mousePressed', x: dragCoords.result.value.x, y: dragCoords.result.value.y, button: 'left', clickCount: 1
+      type: 'mousePressed', x: dragCoords.result.value.x, y: dragCoords.result.value.y, button: 'left', buttons: 1, clickCount: 1
     });
+    await new Promise(r => setTimeout(r, 40));
     await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseMoved', x: dragCoords.result.value.dropX, y: dragCoords.result.value.dropY, button: 'left'
+      type: 'mouseMoved', x: dragCoords.result.value.dropX, y: dragCoords.result.value.dropY, button: 'left', buttons: 1
     });
+    await new Promise(r => setTimeout(r, 40));
     await cdp.send('Input.dispatchMouseEvent', {
-      type: 'mouseReleased', x: dragCoords.result.value.dropX, y: dragCoords.result.value.dropY, button: 'left', clickCount: 1
+      type: 'mouseReleased', x: dragCoords.result.value.dropX, y: dragCoords.result.value.dropY, button: 'left', buttons: 0, clickCount: 1
     });
     const dragResult = await cdp.send('Runtime.evaluate', {
       returnByValue: true,
@@ -527,7 +533,7 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
     assert.equal(
       dragResult.result.value.trackId,
       dragResult.result.value.expectedTrackId,
-      `Dragging a caption onto another text lane did not change its track: ${JSON.stringify(dragResult.result.value)}`
+      `Dragging a caption onto another text lane did not change its track: ${JSON.stringify({ result: dragResult.result.value, coords: dragCoords.result.value })}`
     );
 
     // 7. Persistence across browser refresh
