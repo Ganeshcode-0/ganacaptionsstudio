@@ -544,3 +544,27 @@ test('Studio V2 inspector can dock left or right, resize accessibly, persist lay
   assert.match(studio, /event\.key === 'ArrowRight'/);
   assert.match(studio, /#inspectorResizeHandle,\s*#btnToggleInspectorDock \{ display: none !important; \}/);
 });
+
+
+test('Studio home follows a creator-first layout with one Rough Cut entry and dismissible project actions', () => {
+  assert.ok(studio.includes('id="homeGetStartedTitle"'));
+  assert.ok(studio.includes('id="btnNewEditing"'));
+  assert.ok(studio.includes('id="homeToolCaptions"'));
+  assert.ok(studio.includes('id="homeRecentTitle"'));
+  assert.ok(studio.includes('id="homePopularToolsTitle"'));
+  assert.equal((studio.match(/>AI Rough Cut</g) || []).length, 1);
+  assert.ok(studio.includes('data-menu-dropdown='));
+  assert.ok(studio.includes('document.addEventListener(\'pointerdown\', event =>'));
+  assert.ok(studio.includes('id="btnOpenAdvancedColorPicker"'));
+  assert.ok(studio.includes('aria-label="Open colour wheel"'));
+  assert.ok(studio.includes('panel.contains(event.target) || openBtn?.contains(event.target)'));
+});
+
+test('Rough Cut has one-click automatic analysis and no visible text styling tools', () => {
+  const legacy = fs.readFileSync(path.join(rootDir, 'legacy-studio.html'), 'utf8');
+  assert.ok(legacy.includes('id="rcTranscribeAnalyzeBtn"'));
+  assert.ok(legacy.includes('✦ Auto Rough Cut'));
+  assert.ok(legacy.includes('data-rc-panel="visual_inspector">✨ Seamless Cuts'));
+  assert.ok(legacy.includes('These fields are for analysis only.'));
+  assert.ok(legacy.includes('id="rcApplyAlternateAllBtn" title="Apply alternating close and wide framing across the main video cuts"'));
+});
