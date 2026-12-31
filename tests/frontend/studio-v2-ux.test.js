@@ -477,7 +477,7 @@ test('Task 8-9: Clean MP4/WebM export modal, source-aware dims, FPS/profiles, Ro
   assert.ok(studio.includes('height: 100vh !important;'));
   assert.ok(studio.includes('Export Video (.MP4)'));
   assert.ok(studio.includes('MP4 Export Unavailable in This Browser'));
-  assert.ok(studio.includes('/legacy-studio?workspace=rough-cut#editor'));
+  assert.ok(studio.includes('/studio-v2?workspace=rough-cut'));
   assert.ok(studio.includes('id="studioLoadingOverlay"'));
   assert.ok(studio.includes('assets/gana-loading.gif'));
   assert.ok(studio.includes('function setStudioLoadingOverlay(visible'));

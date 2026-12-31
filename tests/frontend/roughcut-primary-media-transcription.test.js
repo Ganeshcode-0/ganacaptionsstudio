@@ -21,9 +21,9 @@ test('Rough Cut primary media load uses browser metadata and caches the source B
   const handler = workflowSource.slice(start, end);
 
   assert.ok(handler.includes('readLocalMediaMetadata(file, signal)'));
-  assert.ok(handler.includes('blobStore?.putBlob(primaryAssetId, file)'));
+  assert.ok(handler.includes('blobStore?.putBlob(assetId, file)'));
   assert.ok(handler.includes('activePrimaryFiles.set(project.id, file)'));
-  assert.ok(handler.includes('project.primaryMediaCached = cached'));
+  assert.ok(handler.includes("primaryAsset.storageMode = cached ? 'browser-cache' : 'session-only'"));
   assert.equal(handler.includes('decodeAudioData'), false, 'video containers must not be passed to decodeAudioData');
 });
 

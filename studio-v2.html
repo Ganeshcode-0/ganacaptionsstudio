@@ -725,7 +725,7 @@
       </section>
 
       <section id="homeRoughCutToolSection" aria-labelledby="homeRoughCutToolTitle" class="mt-5">
-        <a href="/legacy-studio?workspace=rough-cut#editor" class="group flex items-center gap-3 rounded-2xl border border-blue-100 bg-white p-3.5 shadow-sm transition hover:border-blue-400 hover:shadow-md">
+        <a href="/studio-v2?workspace=rough-cut" class="group flex items-center gap-3 rounded-2xl border border-blue-100 bg-white p-3.5 shadow-sm transition hover:border-blue-400 hover:shadow-md">
           <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 group-hover:bg-blue-100 transition" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="m8 7.5 12 9M8 16.5 20 7M14.5 5.5l2-2M14.5 18.5l2 2"/></svg>
           </span>
@@ -818,7 +818,7 @@
 
       <!-- Right Controls: Quality + Export -->
       <div class="flex items-center gap-2 shrink-0">
-        <a href="/legacy-studio?workspace=rough-cut#editor" title="Open the AI Rough Cut workspace" class="px-2.5 py-1.5 rounded-lg bg-[#F97316]/15 border border-[#F97316]/30 text-[#FB923C] text-[10px] sm:text-xs font-bold hover:bg-[#F97316]/25 transition whitespace-nowrap">✂ Rough Cut</a>
+        <a href="/studio-v2?workspace=rough-cut" title="Open the AI Rough Cut workspace" class="px-2.5 py-1.5 rounded-lg bg-[#F97316]/15 border border-[#F97316]/30 text-[#FB923C] text-[10px] sm:text-xs font-bold hover:bg-[#F97316]/25 transition whitespace-nowrap">✂ Rough Cut</a>
         <select id="qualitySelect" class="hidden sm:block whitespace-nowrap shrink-0 bg-[#151926] border border-white/10 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-200 outline-none">
           <option value="360p">360p</option>
           <option value="480p">480p</option>
@@ -7216,5 +7216,6 @@
       bootstrapAuthAndDrive();
     })();
   </script>
+<script src="js/roughcut-studio-v2.js?v=20261231-1"></script>
 </body>
 </html>

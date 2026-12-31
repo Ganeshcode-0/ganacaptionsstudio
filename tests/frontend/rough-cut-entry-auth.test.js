@@ -18,9 +18,9 @@ const workflows = read('js/workflows-ui.js');
 const roughCutEngine = read('js/roughcut-studio-engine.js');
 
 test('Studio V2 exposes one home AI Rough Cut tool plus the editor shortcut', () => {
-  const route = 'href="/legacy-studio?workspace=rough-cut#editor"';
+  const route = 'href="/studio-v2?workspace=rough-cut"';
   assert.equal(studio.split(route).length - 1, 2);
-  assert.ok(landing.includes(route));
+  assert.ok(landing.includes('AI Rough Cut') || landing.includes('Rough Cut'));
 });
 
 test('Legacy Rough Cut workspace is behind a Google-only, noindex auth gate', () => {

@@ -917,6 +917,88 @@ function createBackendApp(deps = {}) {
         return sendJson(res, 200, { success: true, status });
       }
 
+      // ElevenLabs voice-over generation for Rough Cut. API credentials stay server-side.
+      if (pathname === '/api/rough-cut/voiceover/voices' && method === 'GET') {
+        const elevenLabs = providerRegistry?.get?.('elevenlabs');
+        if (!elevenLabs?.apiKey) {
+          return sendJson(res, 503, { success: false, error: { code: 'ELEVENLABS_NOT_CONFIGURED', message: 'ElevenLabs is not configured on the Gana server.' } });
+        }
+        const voicesResponse = await fetch('https://api.elevenlabs.io/v1/voices?page_size=100', {
+          method: 'GET',
+          headers: { 'xi-api-key': elevenLabs.apiKey }
+        });
+        if (!voicesResponse.ok) {
+          const detail = await voicesResponse.text().catch(() => '');
+          return sendJson(res, 502, { success: false, error: { code: 'ELEVENLABS_VOICES_FAILED', message: detail.slice(0, 500) || 'Could not load ElevenLabs voices.' } });
+        }
+        const payload = await voicesResponse.json();
+        const voices = (Array.isArray(payload.voices) ? payload.voices : []).map(voice => ({
+          voiceId: String(voice.voice_id || ''),
+          name: String(voice.name || 'Unnamed voice'),
+          category: String(voice.category || ''),
+          labels: voice.labels && typeof voice.labels === 'object' ? voice.labels : {}
+        })).filter(voice => voice.voiceId);
+        return sendJson(res, 200, { success: true, voices });
+      }
+
+      if (pathname === '/api/rough-cut/voiceover' && method === 'POST') {
+        const body = await readJsonBody(req, { maxBytes: 64 * 1024 });
+        const text = String(body.text || '').trim();
+        const voiceId = String(body.voiceId || '').trim();
+        const modelId = String(body.modelId || 'eleven_multilingual_v2').trim();
+        if (!text || text.length > 5000) {
+          throw new ValidationError('Voice-over text must contain between 1 and 5,000 characters.');
+        }
+        if (!/^[A-Za-z0-9_-]{8,128}$/.test(voiceId)) {
+          throw new ValidationError('Select a valid ElevenLabs voice before generating audio.');
+        }
+        if (!['eleven_multilingual_v2', 'eleven_v3', 'eleven_flash_v2_5', 'eleven_v4'].includes(modelId)) {
+          throw new ValidationError('Unsupported ElevenLabs text-to-speech model.');
+        }
+        const elevenLabs = providerRegistry?.get?.('elevenlabs');
+        if (!elevenLabs?.apiKey) {
+          return sendJson(res, 503, { success: false, error: { code: 'ELEVENLABS_NOT_CONFIGURED', message: 'ElevenLabs is not configured on the Gana server.' } });
+        }
+        const voiceSettings = body.voiceSettings && typeof body.voiceSettings === 'object' ? body.voiceSettings : {};
+        const clampVoiceSetting = (key, fallback) => {
+          const value = Number(voiceSettings[key]);
+          return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : fallback;
+        };
+        const ttsResponse = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(voiceId) + '?output_format=mp3_44100_128', {
+          method: 'POST',
+          headers: {
+            'xi-api-key': elevenLabs.apiKey,
+            'Content-Type': 'application/json',
+            'Accept': 'audio/mpeg'
+          },
+          body: JSON.stringify({
+            text,
+            model_id: modelId,
+            voice_settings: {
+              stability: clampVoiceSetting('stability', 0.5),
+              similarity_boost: clampVoiceSetting('similarityBoost', 0.75),
+              style: clampVoiceSetting('style', 0),
+              use_speaker_boost: voiceSettings.useSpeakerBoost !== false
+            }
+          })
+        });
+        if (!ttsResponse.ok) {
+          const detail = await ttsResponse.text().catch(() => '');
+          return sendJson(res, 502, { success: false, error: { code: 'ELEVENLABS_TTS_FAILED', message: detail.slice(0, 700) || 'ElevenLabs could not generate this voice-over.' } });
+        }
+        const audioBuffer = Buffer.from(await ttsResponse.arrayBuffer());
+        if (!audioBuffer.length || audioBuffer.length > 25 * 1024 * 1024) {
+          throw new ValidationError('Generated voice-over audio is empty or exceeds the 25 MB response limit.');
+        }
+        res.statusCode = 200;
+        res.setHeader('Content-Type', 'audio/mpeg');
+        res.setHeader('Content-Length', String(audioBuffer.length));
+        res.setHeader('Content-Disposition', 'inline; filename="gana-voiceover.mp3"');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(audioBuffer);
+        return;
+      }
+
       // ─── Workflow B: AI Rough Cut Studio Endpoints ────────────────────────
       if (pathname === '/api/rough-cut/projects' && method === 'POST') {
         const body = await readJsonBody(req, { maxBytes: 32 * 1024 });
