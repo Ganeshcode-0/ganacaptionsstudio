@@ -271,6 +271,46 @@ test('Phase 4 A/V Synchronization & Drift Audit with Deterministic Pulse Video',
     }
     assert.equal(editorLoaded, true, 'Source video did not load');
 
+    // The preview video is the single source of truth for playback time.
+    // Verify the playhead stays centred, the zero-time media origin is aligned,
+    // and playback advances the media element and timeline together.
+    const mediaClockQa = await cdp.send('Runtime.evaluate', {
+      awaitPromise: true,
+      returnByValue: true,
+      expression: `(async () => {
+        const video = document.getElementById('stageVideo');
+        const scroller = document.getElementById('timelineScroll');
+        const playhead = document.getElementById('playheadLine');
+        const filmstrip = document.getElementById('filmstripBar');
+        const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+        video.pause();
+        video.currentTime = 0;
+        await new Promise(resolve => {
+          if (video.readyState >= 2 && Math.abs(video.currentTime) < 0.02) return resolve();
+          video.addEventListener('seeked', resolve, { once: true });
+          setTimeout(resolve, 800);
+        });
+        const scrollerRect = scroller.getBoundingClientRect();
+        const playheadRect = playhead.getBoundingClientRect();
+        const filmstripRect = filmstrip.getBoundingClientRect();
+        const originAligned = Math.abs(filmstripRect.left - (scrollerRect.left + scroller.clientWidth / 2)) < 4;
+        const playheadCentered = Math.abs(playheadRect.left - (scrollerRect.left + scroller.clientWidth / 2)) < 4;
+        document.getElementById('btnPlayPause').click();
+        await wait(500);
+        const playedTime = video.currentTime;
+        const playheadScroll = scroller.scrollLeft;
+        document.getElementById('btnPlayPause').click();
+        return { originAligned, playheadCentered, playedTime, playheadScroll, pixelsPerSecond: Number(document.getElementById('tlZoomRange').value) };
+      })()`
+    });
+    assert.equal(mediaClockQa.result.value.originAligned, true, `Video layer zero point is not aligned under the centred playhead: ${JSON.stringify(mediaClockQa.result.value)}`);
+    assert.equal(mediaClockQa.result.value.playheadCentered, true, 'Timeline playhead moved away from the viewport centre');
+    assert.ok(mediaClockQa.result.value.playedTime > 0.2, `Preview video did not advance from its media clock: ${JSON.stringify(mediaClockQa.result.value)}`);
+    assert.ok(
+      Math.abs(mediaClockQa.result.value.playheadScroll - mediaClockQa.result.value.playedTime * mediaClockQa.result.value.pixelsPerSecond) < 20,
+      `Timeline scroll did not follow the actual video playback position: ${JSON.stringify(mediaClockQa.result.value)}`
+    );
+
     const srtInput = await cdp.send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: '#srtFileInput' });
     await cdp.send('DOM.setFileInputFiles', { nodeId: srtInput.nodeId, files: [sourceSrtPath] });
     await new Promise(r => setTimeout(r, 300));
