@@ -2465,7 +2465,7 @@
 
         captions.forEach(c => {
           if (!hasTimelineTiming(c)) return;
-          const left = timelineOrigin + Math.round(c.start * state.pxPerSec);
+          const left = Math.round(c.start * state.pxPerSec);
           const width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec));
           const el = document.createElement('div');
           el.className = 'tl-clip' + (c.id === state.selectedId ? ' selected' : '');
