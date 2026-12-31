@@ -494,10 +494,15 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
         if (!clip || !lane) return null;
         const cr = clip.getBoundingClientRect();
         const sr = scroller.getBoundingClientRect();
+        const x = cr.left + Math.min(Math.max(12, cr.width / 2), Math.max(12, cr.width - 8));
+        const y = cr.top + cr.height / 2;
+        const hit = document.elementFromPoint(x, y);
         return {
-          captionId: clip.dataset.captionId,
-          x: cr.left + Math.min(Math.max(12, cr.width / 2), Math.max(12, cr.width - 8)),
-          y: cr.top + cr.height / 2,
+          captionId: clip.dataset.captionId, x, y,
+          sourceClipRect: { left: cr.left, top: cr.top, right: cr.right, bottom: cr.bottom, width: cr.width, height: cr.height },
+          hitTag: hit?.tagName || null, hitId: hit?.id || null, hitClass: String(hit?.className || ''),
+          hitCaptionId: hit?.closest?.('.tl-clip')?.dataset?.captionId || null,
+          clipPointerEvents: getComputedStyle(clip).pointerEvents, clipPosition: getComputedStyle(clip).position,
           dropX: Math.min(sr.right - 42, Math.max(sr.left + 130, cr.left + 24)),
           dropY: sr.bottom - 12,
           trackId: lane.dataset.extraTrack,
@@ -533,7 +538,7 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
       })()`
     });
     const dragDiagnostics = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: 'window.__ganaTimelineDragDiagnostics || null' });
-    assert.ok(visibleDrop.result.value?.visible, `Vertical auto-scroll did not reveal the target track: ${JSON.stringify({ ...visibleDrop.result.value, dragDiagnostics: dragDiagnostics.result.value })}`);
+    assert.ok(visibleDrop.result.value?.visible, `Vertical auto-scroll did not reveal the target track: ${JSON.stringify({ ...visibleDrop.result.value, dragCoords: dragCoords.result.value, dragDiagnostics: dragDiagnostics.result.value })}`);
     await cdp.send('Input.dispatchMouseEvent', {
       type: 'mouseMoved', x: visibleDrop.result.value.x, y: visibleDrop.result.value.y, button: 'left', buttons: 1
     });
