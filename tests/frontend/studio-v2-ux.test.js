@@ -317,8 +317,9 @@ test('Timeline clip editing is frame-throttled, supports edge auto-scroll and pr
   assert.ok(studio.includes('const beforeSnapshot = JSON.stringify(getCaptions())'));
   assert.ok(studio.includes('state.undoStack.push(beforeSnapshot)'));
   assert.ok(studio.includes("window.addEventListener('pointercancel', finish)"));
-  assert.ok(studio.includes('scroller.scrollLeft += 14'));
-  assert.ok(studio.includes('scroller.scrollTop += 16'));
+  assert.ok(studio.includes('scroller.scrollLeft = Math.min(scroller.scrollWidth - scroller.clientWidth, previousLeft + 14)'));
+  assert.ok(studio.includes('scroller.scrollTop = Math.min(scroller.scrollHeight - scroller.clientHeight, previousTop + 16)'));
+  assert.ok(studio.includes("document.addEventListener('mousemove', onMouseMoveFallback, { capture: true, passive: false })"));
   assert.ok(studio.includes('data-trim="left"'));
   assert.ok(studio.includes('data-trim="right"'));
 });
