@@ -85,7 +85,8 @@ test('F toggles Studio V2 fullscreen, Escape exits, and typing or modified short
 
 test('Timeline has vertically scrollable rows and a working add text layer control', () => {
   assert.ok(studio.includes('#timelineScroll {'));
-  assert.ok(studio.includes('overflow-y: auto !important'));
+  assert.ok(studio.includes('overflow: auto !important'));
+  assert.ok(studio.includes('touch-action: pan-x pan-y'));
   assert.ok(studio.includes('#timelineCanvas {'));
   assert.ok(studio.includes('height: auto !important'));
   assert.ok(studio.includes('id="timelineExtraTracks"'));
@@ -302,6 +303,24 @@ test('Timeline displays current and total time above an adaptive ruler with a fi
   assert.ok(studio.includes('id="timelineStartLine"'));
 });
 
+test('Timeline behaves like a mobile editing timeline with fixed track gutter, free scroll and playback follow', () => {
+  assert.ok(studio.includes('touch-action: pan-x pan-y'));
+  assert.ok(studio.includes('overflow: auto !important'));
+  assert.ok(studio.includes('let timelinePinchDistance = 0'));
+  assert.ok(studio.includes('setTimelineZoom(state.pxPerSec * (nextDistance / timelinePinchDistance), midpoint)'));
+  assert.ok(studio.includes('if (state.playing)'));
+  assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - anchor)'));
+  assert.ok(studio.includes('left-[88px]'));
+  assert.ok(studio.includes('timelineOrigin + Math.round(tickTime * state.pxPerSec)'));
+  assert.ok(studio.includes('ev.clientX - rect.left - 88'));
+  assert.ok(studio.includes('<span>AUDIO</span>'));
+  assert.equal(studio.includes('>A1</div>'), false);
+  assert.ok(studio.includes('<span>TEXT</span>'));
+  assert.ok(studio.includes('id="trackCaptions"'));
+  assert.equal(studio.includes('id="trackBehind"'), false);
+  assert.equal(studio.includes('id="trackFront"'), false);
+});
+
 test('Public Studio does not render storage-provider controls; legal terms still disclose BYOS', () => {
   assert.equal(studio.includes('id="btnSaveDriveSync"'), false);
   assert.equal(studio.includes('id="btnRefreshDriveProjects"'), false);
@@ -387,11 +406,21 @@ test('Task 8-9: Clean MP4/WebM export modal, source-aware dims, FPS/profiles, Ro
   assert.equal(modalHtml.includes('btnExportAss'), false);
   assert.equal(modalHtml.includes('btnExportPremiereXml'), false);
   assert.equal(modalHtml.includes('btnExportAeJsx'), false);
-  assert.ok(modalHtml.includes('id="exportFpsSelect"'));
+  assert.ok(modalHtml.includes('id="exportQualityRange"'));
+  assert.ok(modalHtml.includes('id="exportFpsRange"'));
+  assert.ok(modalHtml.includes('id="exportQualitySelect" class="hidden"'));
+  assert.ok(modalHtml.includes('id="exportFpsSelect" class="hidden"'));
+  assert.ok(modalHtml.includes('id="btnExportVideo"'));
   for (const fps of ['24', '25', '30', '50', '60']) {
     assert.ok(modalHtml.includes(`value="${fps}"`), `Missing FPS option ${fps}`);
   }
-  assert.ok(modalHtml.includes('id="exportBitrateProfileSelect"'));
+  for (const quality of ['480p', '720p', '1080p', '2k', '4k']) {
+    assert.ok(modalHtml.includes(`value="${quality}"`), `Missing resolution ${quality}`);
+  }
+  assert.equal(modalHtml.includes('Export quality</label>'), false);
+  assert.equal(modalHtml.includes('Render Mode'), false);
+  assert.equal(modalHtml.includes('Estimated output size:'), false);
+  assert.ok(studio.includes('function syncExportRangeControls()'));
   for (const profile of ['recommended', 'higher', 'maximum']) {
     assert.ok(modalHtml.includes(`value="${profile}"`), `Missing quality profile ${profile}`);
   }

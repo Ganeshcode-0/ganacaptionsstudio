@@ -407,14 +407,17 @@
     #timelineResizeHandle { height: 8px; flex: 0 0 8px; border: 0; padding: 0; position: relative; cursor: ns-resize; touch-action: none; background: rgba(37,99,235,.08); }
     #timelineResizeHandle::after { content: ""; position: absolute; left: 50%; top: 3px; width: 42px; height: 2px; transform: translateX(-50%); border-radius: 99px; background: rgba(37,99,235,.65); }
     #timelineResizeHandle:hover, #timelineResizeHandle:focus-visible { background: rgba(37,99,235,.18); outline: none; }
-    #timelineSection .tl-clip { contain: layout paint style; }
+    #timelineSection .tl-clip { contain: layout paint style; touch-action: none; }
     #timelineSection .tl-trim-handle { z-index: 3; width: 12px; touch-action: none; }
-    #timelineScroll { flex: 1 1 0%; overflow-x: auto !important; overflow-y: auto !important; min-height: 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-gutter: stable; }
+    #timelineRuler { touch-action: none; }
+    #timelineScroll { flex: 1 1 0%; overflow: auto !important; min-height: 0; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-gutter: stable; touch-action: pan-x pan-y; }
     #timelineCanvas { height: auto !important; min-height: 100%; }
     #timelineExtraTracks { min-height: 0; }
+    .timeline-track-gutter { position: sticky; left: 0; z-index: 18; width: 88px; min-width: 88px; height: 100%; display: flex; align-items: center; padding: 0 8px; background: linear-gradient(90deg,#10141f 0%,#10141f 88%,rgba(16,20,31,.94) 100%); border-right: 1px solid rgba(255,255,255,.07); pointer-events: none; }
+    .timeline-track-gutter > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; font-weight: 750; letter-spacing: .03em; color: #94a3b8; }
     .timeline-extra-row { height: 38px; margin-top: 4px; position: relative; border-top: 1px solid rgba(255,255,255,.045); }
-    .timeline-extra-label { position: sticky; left: 8px; top: 6px; z-index: 12; display: inline-block; padding: 2px 6px; border-radius: 5px; background: rgba(0,0,0,.82); color: #a5b4fc; font-size: 9px; font-weight: 800; }
-    .timeline-extra-track { position: absolute; inset: 0; }
+    .timeline-extra-label { position: sticky; left: 8px; top: 6px; z-index: 19; display: inline-block; padding: 2px 6px; border-radius: 5px; background: #10141f; color: #a5b4fc; font-size: 9px; font-weight: 800; }
+    .timeline-extra-track { position: absolute; left: 88px; right: 0; top: 0; bottom: 0; }
     .timeline-extra-track .tl-clip { top: 4px !important; }
     #inspectorDock {
       position: relative;
@@ -792,37 +795,32 @@
             </div>
           </div>
 
-          <div id="timelineScroll" class="flex-1 overflow-x-auto overflow-y-hidden relative">
-            <div id="timelineCanvas" class="relative h-full min-w-full pb-3" style="width: 1000px;">
+          <div id="timelineScroll" class="flex-1 overflow-auto relative" aria-label="Scrollable multi-track timeline">
+            <div id="timelineCanvas" class="relative h-full min-w-full pb-3" style="width: 1100px;">
               <div id="timelineRuler" class="h-6 border-b border-white/10 relative cursor-pointer bg-[#10141F]"></div>
 
-              <!-- Track 1: Real Video Filmstrip -->
+              <!-- Video track -->
               <div class="h-11 mt-1.5 relative flex items-center">
-                <button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="sticky left-2 z-10 px-1.5 py-0.5 rounded bg-black/75 hover:bg-black text-[9px] font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1"><span>V1</span><span id="v1EyeIcon">👁</span></button>
-                <div id="filmstripBar" class="absolute left-0 top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
+                <div class="timeline-track-gutter"><span>VIDEO</span></div>
+                <button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="sticky left-2 z-20 -ml-[80px] mr-[58px] px-1.5 py-0.5 rounded bg-black/75 hover:bg-black text-[9px] font-bold text-slate-300 flex items-center gap-1"><span>V</span><span id="v1EyeIcon">👁</span></button>
+                <div id="filmstripBar" class="absolute left-[88px] top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
               </div>
 
-              <!-- Track 2: Behind-Head Emphasis Layer -->
-              <div class="h-9 mt-1.5 relative">
-                <div class="sticky left-2 top-1.5 z-10 inline-block px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-bold text-[#F97316] uppercase tracking-wider">Behind</div>
-                <div id="trackBehind" class="absolute inset-0"></div>
+              <!-- Unified text/caption lane. Behind-person rendering remains a caption property, not a separate confusing track. -->
+              <div class="h-10 mt-1.5 relative">
+                <div class="timeline-track-gutter"><span>TEXT</span></div>
+                <div id="trackCaptions" class="absolute left-[88px] right-0 top-0 bottom-0"></div>
               </div>
 
-              <!-- Track 3: Front Subtitle Layer -->
-              <div class="h-9 mt-1 relative">
-                <div class="sticky left-2 top-1.5 z-10 inline-block px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-bold text-[#2563EB] uppercase tracking-wider">Front</div>
-                <div id="trackFront" class="absolute inset-0"></div>
-              </div>
-
-              <!-- Track 4: Real Audio Waveform -->
+              <!-- Audio track -->
               <div class="h-7 mt-1 relative">
-                <div class="sticky left-2 top-1 z-10 inline-block px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-bold text-emerald-400 uppercase tracking-wider">A1</div>
-                  <div id="trackWaveform" class="absolute left-0 top-0.5 bottom-0.5 rounded bg-[#0E1719] border border-emerald-500/20 flex items-end gap-[1px] px-0.5 overflow-hidden"></div>
+                <div class="timeline-track-gutter"><span>AUDIO</span></div>
+                <div id="trackWaveform" class="absolute left-[88px] top-0.5 bottom-0.5 rounded bg-[#0E1719] border border-emerald-500/20 flex items-end gap-[1px] px-0.5 overflow-hidden"></div>
               </div>
               <div id="timelineExtraTracks" class="relative"></div>
 
               <!-- Fixed timeline origin and moving playhead -->
-              <div id="timelineStartLine" aria-hidden="true" class="absolute top-0 bottom-0 left-0 w-px bg-white/45 z-20 pointer-events-none"></div>
+              <div id="timelineStartLine" aria-hidden="true" class="absolute top-0 bottom-0 left-[88px] w-px bg-white/45 z-20 pointer-events-none"></div>
               <div id="playheadLine" class="absolute top-0 bottom-0 w-[2px] bg-white z-30 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.8)]" style="left: 0px;">
                 <div class="w-3 h-3 -ml-[5px] bg-white rounded-b-sm"></div>
               </div>
@@ -1160,34 +1158,42 @@
   </div>
 
   <!-- ==================== MODALS ==================== -->
-  <!-- Export Modal (SRT + JSON + Real Burned-In Video Render) -->
-  <div id="modalExport" style="z-index:9000" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-[#141824] border border-white/15 p-5 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">Export Project</h3>
-        <button id="closeExportModal" type="button" class="text-slate-400 hover:text-white text-lg">✕</button>
+  <!-- Minimal export panel: resolution, frame rate and export action only. -->
+  <div id="modalExport" style="z-index:9000" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-[#171717] border border-white/10 p-6 space-y-9 shadow-2xl">
+      <div class="flex justify-end">
+        <button id="closeExportModal" type="button" aria-label="Close export settings" class="text-slate-400 hover:text-white text-xl">✕</button>
       </div>
-      <div class="space-y-2 text-xs text-slate-300">
-        <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Project</span><span id="expProjName" class="font-bold text-white truncate max-w-[180px]">—</span></div>
-        <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Captions</span><span id="expCueCount" class="font-bold text-[#F97316]">0 cues</span></div>
-        <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Canvas</span><span id="expQualityLabel" class="font-bold text-[#2563EB]">1080p 30fps</span></div>
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportQualitySelect">Export quality</label><select id="exportQualitySelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="original">Original</option><option value="360p">360p</option><option value="480p">480p</option><option value="720p">720p</option><option value="1080p" selected>1080p</option><option value="4k">4K</option></select></div>
-        <div class="grid grid-cols-2 gap-2">
-          <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportFpsSelect">FPS</label><select id="exportFpsSelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="24">24 fps</option><option value="25">25 fps</option><option value="30" selected>30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select></div>
-          <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportBitrateProfileSelect">Profile</label><select id="exportBitrateProfileSelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="recommended" selected>Recommended</option><option value="higher">Higher</option><option value="maximum">Maximum</option></select></div>
+
+      <section class="space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <label for="exportQualityRange" class="text-base font-semibold text-white">Resolution</label>
+          <span id="exportResolutionValue" class="text-sm text-slate-400">1080p</span>
         </div>
-        <div id="exportSizeEstimate" class="p-2.5 rounded-xl bg-[#2563EB]/5 border border-[#2563EB]/20 text-[11px] text-slate-300">Estimated output size: Calculating…</div>
-        <div class="flex items-center justify-between p-2 rounded-xl bg-[#0B0E16] border border-white/10">
-          <span>Render Mode</span>
-          <select id="exportRenderMode" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white outline-none">
-            <option value="video">Video + Captions</option>
-            <option value="captions_black">Captions Only (Black Key)</option>
-            <option value="captions_green">Captions Only (Green Screen)</option>
-          </select>
+        <input id="exportQualityRange" type="range" min="0" max="4" step="1" value="2" class="w-full accent-[#35C5D5]" aria-label="Export resolution" />
+        <div class="flex justify-between text-xs text-slate-400"><span>480p</span><span>720p</span><span>1080p</span><span>2k</span><span>4k</span></div>
+        <select id="exportQualitySelect" class="hidden" aria-hidden="true" tabindex="-1">
+          <option value="original">Original</option><option value="480p">480p</option><option value="720p">720p</option><option value="1080p" selected>1080p</option><option value="2k">2K</option><option value="4k">4K</option>
+        </select>
+      </section>
+
+      <section class="space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <label for="exportFpsRange" class="text-base font-semibold text-white">Frame rate</label>
+          <span id="exportFpsValue" class="text-sm text-slate-400">30 fps</span>
         </div>
-        <div id="exportQualityReport" class="rounded-xl p-2.5 text-[11px] space-y-1.5 bg-[#0B0E16] border border-white/10"></div>
+        <input id="exportFpsRange" type="range" min="0" max="4" step="1" value="2" class="w-full accent-[#35C5D5]" aria-label="Export frame rate" />
+        <div class="flex justify-between text-xs text-slate-400"><span>24</span><span>25</span><span>30</span><span>50</span><span>60</span></div>
+        <select id="exportFpsSelect" class="hidden" aria-hidden="true" tabindex="-1"><option value="24">24 fps</option><option value="25">25 fps</option><option value="30" selected>30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select>
+      </section>
+
+      <button id="btnExportVideo" type="button" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#DCEBFF] to-[#B7F4F0] text-[#102033] font-bold text-base hover:brightness-105 transition">Export</button>
+
+      <div class="hidden" aria-hidden="true">
+        <span id="expProjName">—</span><span id="expCueCount">0 cues</span><span id="expQualityLabel">1080p 30fps</span>
+        <select id="exportBitrateProfileSelect"><option value="recommended" selected>Recommended</option><option value="higher">Higher</option><option value="maximum">Maximum</option></select>
+        <div id="exportSizeEstimate"></div><select id="exportRenderMode"><option value="video">Video + Captions</option></select><div id="exportQualityReport"></div>
       </div>
-      <button id="btnExportVideo" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#F97316] to-[#FF3B5C] text-[#07090F] font-bold text-xs hover:brightness-110 transition">Render &amp; Download Video</button>
       <div id="exportProgressWrap" class="hidden space-y-2">
         <div class="flex justify-between text-[11px] text-slate-300"><span id="exportProgressLabel">Rendering video…</span><span id="exportPct" class="font-mono">0%</span></div>
         <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden"><div id="exportBar" class="h-full bg-[#2563EB] transition-all" style="width:0%"></div></div>
@@ -2405,19 +2411,20 @@
         const anchorOffset = rect
           ? Math.max(0, Math.min(rect.width, Number.isFinite(anchorClientX) ? anchorClientX - rect.left : rect.width / 2))
           : 0;
-        const anchorTime = scroller ? (scroller.scrollLeft + anchorOffset) / oldScale : 0;
+        const timelineOrigin = 88;
+        const anchorTime = scroller ? Math.max(0, (scroller.scrollLeft + anchorOffset - timelineOrigin) / oldScale) : 0;
         state.pxPerSec = Math.max(8, Math.min(320, Number(nextPixelsPerSecond) || oldScale));
         const slider = document.getElementById('tlZoomRange');
         if (slider) slider.value = String(state.pxPerSec);
         renderTimeline();
-        if (scroller) scroller.scrollLeft = Math.max(0, anchorTime * state.pxPerSec - anchorOffset);
+        if (scroller) scroller.scrollLeft = Math.max(0, timelineOrigin + anchorTime * state.pxPerSec - anchorOffset);
       }
 
       function fitTimelineToView() {
         const scroller = document.getElementById('timelineScroll');
         const duration = Math.max(1, Number(state.duration) || Number(getActiveProject()?.durationSec) || 10);
         const availableWidth = Math.max(120, (scroller?.clientWidth || 700) - 40);
-        const fitScale = Math.max(8, Math.min(320, availableWidth / duration));
+        const fitScale = Math.max(8, Math.min(320, Math.max(1, availableWidth - 88) / duration));
         setTimelineZoom(fitScale, scroller ? scroller.getBoundingClientRect().left + 16 : undefined);
         if (scroller) scroller.scrollLeft = 0;
       }
@@ -2432,7 +2439,8 @@
         const timedCaptions = captions.filter(hasTimelineTiming);
         const maxCueEnd = timedCaptions.length ? Math.max(...timedCaptions.map(c => Number(c.end))) : 0;
         state.duration = Math.max(Number(proj.durationSec) || 10, maxCueEnd + 0.5);
-        const totalW = Math.max(600, Math.ceil(state.duration * state.pxPerSec) + 120);
+        const timelineOrigin = 88;
+        const totalW = Math.max(600 + timelineOrigin, timelineOrigin + Math.ceil(state.duration * state.pxPerSec) + 120);
         document.getElementById('timelineCanvas').style.width = totalW + 'px';
         renderFilmstrip(proj.filmstrip || [], proj.waveform || []);
 
@@ -2444,7 +2452,7 @@
         let ticksHtml = '';
         for (let t = 0; t <= state.duration + 0.001; t += tickInterval) {
           const tickTime = +t.toFixed(3);
-          const x = Math.round(tickTime * state.pxPerSec);
+          const x = timelineOrigin + Math.round(tickTime * state.pxPerSec);
           const isStart = tickTime === 0;
           const cls = isStart
             ? 'absolute inset-y-0 pl-1.5 text-[10px] font-mono font-semibold text-slate-300 pointer-events-none'
@@ -2453,10 +2461,8 @@
         }
         ruler.innerHTML = ticksHtml;
 
-        const trackBehind = document.getElementById('trackBehind');
-        const trackFront = document.getElementById('trackFront');
-        trackBehind.innerHTML = '';
-        trackFront.innerHTML = '';
+        const trackCaptions = document.getElementById('trackCaptions');
+        trackCaptions.innerHTML = '';
 
         captions.forEach(c => {
           if (!hasTimelineTiming(c)) return;
@@ -2548,7 +2554,7 @@
             window.addEventListener('pointercancel', finish);
           });
 
-          if (!c.trackId) (c.behindPerson ? trackBehind : trackFront).appendChild(el);
+          if (!c.trackId) trackCaptions.appendChild(el);
         });
 
         const extraTracks = Array.isArray(proj.timelineTracks) ? proj.timelineTracks : [];
@@ -2666,7 +2672,16 @@
         const total = fmtMmSs(state.duration);
         const timecode = current + ' / ' + total;
         const playhead = document.getElementById('playheadLine');
-        if (playhead) playhead.style.left = Math.round(state.currentTime * state.pxPerSec) + 'px';
+        const timelineOrigin = 88;
+        if (playhead) playhead.style.left = (timelineOrigin + Math.round(state.currentTime * state.pxPerSec)) + 'px';
+        if (state.playing) {
+          const scroller = document.getElementById('timelineScroll');
+          if (scroller) {
+            const anchor = Math.max(72, Math.min(124, scroller.clientWidth * 0.28));
+            const targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - anchor);
+            if (Math.abs(scroller.scrollLeft - targetScrollLeft) > 1) scroller.scrollLeft = targetScrollLeft;
+          }
+        }
         const headerTimecode = document.getElementById('timecodeDisplay');
         if (headerTimecode) headerTimecode.textContent = timecode;
         const timelineTimecode = document.getElementById('timelineTimecode');
@@ -5124,7 +5139,7 @@
       document.getElementById('timelineRuler').addEventListener('pointerdown', (e) => {
         const rect = document.getElementById('timelineCanvas').getBoundingClientRect();
         const scrub = (ev) => {
-          state.currentTime = Math.min(state.duration, Math.max(0, +((ev.clientX - rect.left) / state.pxPerSec).toFixed(2)));
+          state.currentTime = Math.min(state.duration, Math.max(0, +((ev.clientX - rect.left - 88) / state.pxPerSec).toFixed(2)));
           syncVideoTime();
           updatePlayheadUI();
           renderStageCaptions(false);
@@ -5136,12 +5151,40 @@
       });
       document.getElementById('tlZoomRange').addEventListener('input', (e) => setTimelineZoom(Number(e.target.value)));
       document.getElementById('btnTimelineFit')?.addEventListener('click', fitTimelineToView);
-      document.getElementById('timelineScroll')?.addEventListener('wheel', (e) => {
-        if (!e.ctrlKey && !e.metaKey) return;
-        e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.12 : (1 / 1.12);
-        setTimelineZoom(state.pxPerSec * factor, e.clientX);
+      const timelineScroller = document.getElementById('timelineScroll');
+      timelineScroller?.addEventListener('wheel', (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.12 : (1 / 1.12);
+          setTimelineZoom(state.pxPerSec * factor, e.clientX);
+          return;
+        }
+        if (e.shiftKey) {
+          e.preventDefault();
+          timelineScroller.scrollLeft += e.deltaY || e.deltaX;
+        }
       }, { passive: false });
+
+      let timelinePinchDistance = 0;
+      timelineScroller?.addEventListener('touchstart', event => {
+        if (event.touches.length !== 2) { timelinePinchDistance = 0; return; }
+        const a = event.touches[0], b = event.touches[1];
+        timelinePinchDistance = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+      }, { passive: true });
+      timelineScroller?.addEventListener('touchmove', event => {
+        if (event.touches.length !== 2 || !timelinePinchDistance) return;
+        event.preventDefault();
+        const a = event.touches[0], b = event.touches[1];
+        const nextDistance = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+        const midpoint = (a.clientX + b.clientX) / 2;
+        if (nextDistance > 0 && Math.abs(nextDistance - timelinePinchDistance) > 1.5) {
+          setTimelineZoom(state.pxPerSec * (nextDistance / timelinePinchDistance), midpoint);
+          timelinePinchDistance = nextDistance;
+        }
+      }, { passive: false });
+      timelineScroller?.addEventListener('touchend', event => {
+        if (event.touches.length < 2) timelinePinchDistance = 0;
+      }, { passive: true });
 
       // Resize the timeline panel itself to reveal more or fewer layers.
       const timelineSection = document.getElementById('timelineSection');
@@ -5956,6 +5999,7 @@
           }
         }
         syncSourceAwareQualityOptions();
+        syncExportRangeControls();
         updateExportButtonLabel();
         updateExportQualitySummaryLabel();
         updateExportSizeEstimate();
@@ -5970,6 +6014,44 @@
         updateExportQualitySummaryLabel();
         updateExportSizeEstimate();
       });
+      const exportQualityRange = document.getElementById('exportQualityRange');
+      const exportFpsRange = document.getElementById('exportFpsRange');
+      const exportResolutionValue = document.getElementById('exportResolutionValue');
+      const exportFpsValue = document.getElementById('exportFpsValue');
+      const exportQualityOrder = ['480p', '720p', '1080p', '2k', '4k'];
+      const exportFpsOrder = ['24', '25', '30', '50', '60'];
+      function syncExportRangeControls() {
+        const quality = document.getElementById('exportQualitySelect')?.value || '1080p';
+        const fps = document.getElementById('exportFpsSelect')?.value || '30';
+        if (exportQualityRange) exportQualityRange.value = String(Math.max(0, exportQualityOrder.indexOf(quality)));
+        if (exportFpsRange) exportFpsRange.value = String(Math.max(0, exportFpsOrder.indexOf(fps)));
+        if (exportResolutionValue) exportResolutionValue.textContent = EXPORT_QUALITY[quality]?.label || '1080p';
+        if (exportFpsValue) exportFpsValue.textContent = fps + ' fps';
+      }
+      exportQualityRange?.addEventListener('input', () => {
+        const select = document.getElementById('exportQualitySelect');
+        if (!select) return;
+        const requested = exportQualityOrder[Number(exportQualityRange.value)] || '1080p';
+        const requestedOption = Array.from(select.options).find(option => option.value === requested);
+        if (requestedOption?.disabled) {
+          const enabled = Array.from(select.options).filter(option => !option.disabled);
+          const nearest = enabled.sort((a,b) => Math.abs(exportQualityOrder.indexOf(a.value) - Number(exportQualityRange.value)) - Math.abs(exportQualityOrder.indexOf(b.value) - Number(exportQualityRange.value)))[0];
+          if (nearest) select.value = nearest.value;
+        } else select.value = requested;
+        syncExportRangeControls();
+        updateExportQualitySummaryLabel();
+        updateExportSizeEstimate();
+      });
+      exportFpsRange?.addEventListener('input', () => {
+        const select = document.getElementById('exportFpsSelect');
+        if (!select) return;
+        select.value = exportFpsOrder[Number(exportFpsRange.value)] || '30';
+        syncExportRangeControls();
+        updateExportQualitySummaryLabel();
+        updateExportSizeEstimate();
+      });
+      document.getElementById('exportQualitySelect')?.addEventListener('change', syncExportRangeControls);
+      document.getElementById('exportFpsSelect')?.addEventListener('change', syncExportRangeControls);
       document.getElementById('exportFpsSelect')?.addEventListener('change', () => {
         updateExportQualitySummaryLabel();
         updateExportSizeEstimate();
@@ -6049,6 +6131,7 @@
         '480p': { longEdge: 854, bitrate: 1400000, label: '480p' },
         '720p': { longEdge: 1280, bitrate: 2800000, label: '720p' },
         '1080p': { longEdge: 1920, bitrate: 5000000, label: '1080p' },
+        '2k': { longEdge: 2560, bitrate: 12000000, label: '2K' },
         '4k': { longEdge: 3840, bitrate: 18000000, label: '4K' }
       };
 
