@@ -103,6 +103,7 @@ async function launchChrome(targetUrl) {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gana-phase3-chrome-'));
   const proc = spawn(chromePath, [
     '--headless=new',
+    '--window-size=1440,720',
     '--disable-gpu',
     '--no-sandbox',
     '--remote-debugging-port=0',
