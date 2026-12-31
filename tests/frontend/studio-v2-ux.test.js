@@ -83,7 +83,7 @@ test('F toggles Studio V2 fullscreen, Escape exits, and typing or modified short
   assert.ok(studio.includes('setStudioFullscreen(false);'));
 });
 
-test('Timeline has vertically scrollable rows and a working add text layer control', () => {
+test('Timeline supports smooth multi-track editing without destructive track-delete controls', () => {
   assert.ok(studio.includes('#timelineScroll {'));
   assert.ok(studio.includes('overflow: auto !important'));
   assert.ok(studio.includes('touch-action: pan-x pan-y'));
@@ -94,6 +94,37 @@ test('Timeline has vertically scrollable rows and a working add text layer contr
   assert.ok(studio.includes('function createTimelineTextLayer()'));
   assert.ok(studio.includes('data-extra-track'));
   assert.ok(studio.includes('proj.timelineTracks.push(track)'));
+  assert.ok(studio.includes('function bindTimelineClipDrag(c, clip)'));
+  assert.ok(studio.includes('function findDropTrack') === false);
+  assert.ok(studio.includes('const findDropTrack = (ev)'));
+  assert.ok(studio.includes('if (targetTrackId) c.trackId = targetTrackId'));
+  assert.equal(studio.includes('data-remove-track'), false);
+  assert.equal(studio.includes('id="btnMobAddText"'), false);
+  assert.equal(studio.includes('id="btnMobSplit"'), false);
+  assert.equal(studio.includes('id="btnSplitSelectedTop"'), false);
+});
+
+test('Text clips can be moved between lanes and canvas text drag persists', () => {
+  assert.ok(studio.includes('clip.setPointerCapture(pointerId)'));
+  assert.ok(studio.includes("const extraRows = document.querySelectorAll('#timelineExtraTracks .timeline-extra-row')"));
+  assert.ok(studio.includes('const autoScrollTick = () =>'));
+  assert.ok(studio.includes("if (mainRect && ev.clientY >= mainRect.top && ev.clientY <= mainRect.bottom"));
+  assert.ok(studio.includes('state.selectedId = c.id'));
+  assert.ok(studio.includes('const origY = Number.isFinite(Number(c.y)) ? Number(c.y) : 50'));
+  assert.ok(studio.includes('bbox.setPointerCapture(pointerId)'));
+  assert.ok(studio.includes('state.undoStack.push(beforeSnapshot)'));
+  assert.ok(studio.includes('saveStorage();'));
+});
+
+test('Timeline has one compact timecode, a draggable playhead, and dark neutral editor chrome', () => {
+  assert.ok(studio.includes('id="timecodeDisplay"'));
+  assert.equal(studio.includes('id="timelineTimecode"'), false);
+  assert.ok(studio.includes('id="playheadGrabber"'));
+  assert.ok(studio.includes("playhead.style.transform = 'translate3d('"));
+  assert.ok(studio.includes('const contentX = ev.clientX - rect.left + scroller.scrollLeft - 88'));
+  assert.ok(studio.includes('#editorView { background: #171717'));
+  assert.ok(studio.includes('.timeline-track-gutter svg'));
+  assert.ok(studio.includes('.timeline-extra-icon'));
 });
 
 test('Language and cue density are inside Caption tools, not the editor header', () => {
@@ -279,10 +310,11 @@ test('Keyboard shortcuts cover undo, redo, delete, and timeline zoom', () => {
 
 test('Timeline clip editing is frame-throttled, supports edge auto-scroll and preserves undo state', () => {
   assert.ok(studio.includes('requestAnimationFrame(paintDragFrame)'));
-  assert.ok(studio.includes('const beforeDragSnapshot = JSON.stringify(getCaptions())'));
-  assert.ok(studio.includes('state.undoStack.push(beforeDragSnapshot)'));
+  assert.ok(studio.includes('const beforeSnapshot = JSON.stringify(getCaptions())'));
+  assert.ok(studio.includes('state.undoStack.push(beforeSnapshot)'));
   assert.ok(studio.includes("window.addEventListener('pointercancel', finish)"));
-  assert.ok(studio.includes('scroll.scrollLeft += 14'));
+  assert.ok(studio.includes('scroller.scrollLeft += 14'));
+  assert.ok(studio.includes('scroller.scrollTop += 16'));
   assert.ok(studio.includes('data-trim="left"'));
   assert.ok(studio.includes('data-trim="right"'));
 });
@@ -295,8 +327,9 @@ test('Timeline supports fit-to-view, cursor-anchored zoom and a resizable panel'
   assert.ok(studio.includes('gana:studio:timeline-height:v1'));
 });
 
-test('Timeline displays current and total time above an adaptive ruler with a fixed zero origin', () => {
-  assert.ok(studio.includes('id="timelineTimecode"'));
+test('Timeline displays one current/total timecode above an adaptive ruler with a fixed zero origin', () => {
+  assert.ok(studio.includes('id="timecodeDisplay"'));
+  assert.equal(studio.includes('id="timelineTimecode"'), false);
   assert.ok(studio.includes("const timecode = current + ' / ' + total"));
   assert.ok(studio.includes('targetTickSpacing = 112 / Math.max(8, state.pxPerSec)'));
   assert.ok(studio.includes('fmtMmSs(tickTime)'));
@@ -312,7 +345,7 @@ test('Timeline behaves like a mobile editing timeline with fixed track gutter, f
   assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - anchor)'));
   assert.ok(studio.includes('left-[88px]'));
   assert.ok(studio.includes('timelineOrigin + Math.round(tickTime * state.pxPerSec)'));
-  assert.ok(studio.includes('ev.clientX - rect.left - 88'));
+  assert.ok(studio.includes('const contentX = ev.clientX - rect.left + scroller.scrollLeft - 88'));
   assert.ok(studio.includes('<span>AUDIO</span>'));
   assert.equal(studio.includes('>A1</div>'), false);
   assert.ok(studio.includes('<span>TEXT</span>'));
@@ -459,8 +492,8 @@ test('Animation picker searches the complete animation library without file uplo
 });
 
 
-test('Studio V2 home exposes real More Tools routes, an accessible account menu and backend usage data', () => {
-  assert.match(studio, /id="homeMoreToolsTitle"[^>]*>More Tools/);
+test('Studio V2 home exposes focused Popular tools, an accessible account menu and backend usage data', () => {
+  assert.match(studio, /id="homePopularToolsTitle"[^>]*>Popular tools/);
   assert.match(studio, /id="homeToolCaptions"/);
   assert.match(studio, /getElementById[^\n]*homeToolCaptions[\s\S]{0,80}addEventListener/);
   assert.match(studio, /href="\/legacy-studio\?workspace=rough-cut#editor"/);
@@ -510,4 +543,28 @@ test('Studio V2 inspector can dock left or right, resize accessibly, persist lay
   assert.match(studio, /pointermove/);
   assert.match(studio, /event\.key === 'ArrowRight'/);
   assert.match(studio, /#inspectorResizeHandle,\s*#btnToggleInspectorDock \{ display: none !important; \}/);
+});
+
+
+test('Studio home follows a creator-first layout with one Rough Cut entry and dismissible project actions', () => {
+  assert.ok(studio.includes('id="homeGetStartedTitle"'));
+  assert.ok(studio.includes('id="btnNewEditing"'));
+  assert.ok(studio.includes('id="homeToolCaptions"'));
+  assert.ok(studio.includes('id="homeRecentTitle"'));
+  assert.ok(studio.includes('id="homePopularToolsTitle"'));
+  assert.equal((studio.match(/>AI Rough Cut</g) || []).length, 1);
+  assert.ok(studio.includes('data-menu-dropdown='));
+  assert.ok(studio.includes('document.addEventListener(\'pointerdown\', event =>'));
+  assert.ok(studio.includes('id="btnOpenAdvancedColorPicker"'));
+  assert.ok(studio.includes('aria-label="Open colour wheel"'));
+  assert.ok(studio.includes('panel.contains(event.target) || openBtn?.contains(event.target)'));
+});
+
+test('Rough Cut has one-click automatic analysis and no visible text styling tools', () => {
+  const legacy = fs.readFileSync(path.join(root, 'legacy-studio.html'), 'utf8');
+  assert.ok(legacy.includes('id="rcTranscribeAnalyzeBtn"'));
+  assert.ok(legacy.includes('✦ Auto Rough Cut'));
+  assert.ok(legacy.includes('data-rc-panel="visual_inspector">✨ Seamless Cuts'));
+  assert.ok(legacy.includes('These fields are for analysis only.'));
+  assert.ok(legacy.includes('id="rcApplyAlternateAllBtn" title="Apply alternating close and wide framing across the main video cuts"'));
 });

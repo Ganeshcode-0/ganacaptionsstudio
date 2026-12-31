@@ -481,6 +481,78 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
       `Timeline did not scroll vertically to reach extra layers: ${JSON.stringify(timelineQa.result.value)}`
     );
 
+    // 6b. Real pointer drag from the main text lane onto a separate text track.
+    const dragCoords = await cdp.send('Runtime.evaluate', {
+      returnByValue: true,
+      expression: `(() => {
+        const scroller = document.getElementById('timelineScroll');
+        scroller.scrollTop = 0;
+        scroller.scrollLeft = 0;
+        const clip = document.querySelector('#trackCaptions .tl-clip[data-caption-id]');
+        const lanes = [...document.querySelectorAll('#timelineExtraTracks .timeline-extra-track[data-extra-track]')];
+        const lane = lanes[lanes.length - 1];
+        if (!clip || !lane) return null;
+        const cr = clip.getBoundingClientRect();
+        const sr = scroller.getBoundingClientRect();
+        return {
+          captionId: clip.dataset.captionId,
+          x: cr.left + Math.min(Math.max(12, cr.width / 2), Math.max(12, cr.width - 8)),
+          y: cr.top + cr.height / 2,
+          dropX: Math.min(sr.right - 42, Math.max(sr.left + 130, cr.left + 24)),
+          dropY: sr.bottom - 12,
+          trackId: lane.dataset.extraTrack,
+          scrollTop: scroller.scrollTop, scrollLeft: scroller.scrollLeft,
+          scrollBottom: sr.bottom
+        };
+      })()`
+    });
+    assert.ok(dragCoords.result.value, 'Could not locate a caption clip and target text track for drag QA');
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved', x: dragCoords.result.value.x, y: dragCoords.result.value.y
+    });
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed', x: dragCoords.result.value.x, y: dragCoords.result.value.y, button: 'left', buttons: 1, clickCount: 1
+    });
+    await new Promise(r => setTimeout(r, 40));
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved', x: dragCoords.result.value.dropX, y: dragCoords.result.value.dropY, button: 'left', buttons: 1
+    });
+    await new Promise(r => setTimeout(r, 2400));
+    const visibleDrop = await cdp.send('Runtime.evaluate', {
+      returnByValue: true,
+      expression: `(() => {
+        const scroller = document.getElementById('timelineScroll');
+        const lane = [...document.querySelectorAll('#timelineExtraTracks .timeline-extra-track[data-extra-track]')].at(-1);
+        if (!lane) return null;
+        const sr = scroller.getBoundingClientRect(), lr = lane.getBoundingClientRect();
+        return { x: Math.min(lr.right - 12, Math.max(lr.left + 12, ${dragCoords.result.value.dropX})),
+          y: lr.top + lr.height / 2, visible: lr.bottom > sr.top && lr.top < sr.bottom,
+          scrollTop: scroller.scrollTop, maxScrollTop: scroller.scrollHeight - scroller.clientHeight,
+          scrollTopEdge: sr.top, scrollBottomEdge: sr.bottom, laneTop: lr.top, laneBottom: lr.bottom };
+      })()`
+    });
+    assert.ok(visibleDrop.result.value?.visible, `Vertical auto-scroll did not reveal the target track: ${JSON.stringify(visibleDrop.result.value)}`);
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved', x: visibleDrop.result.value.x, y: visibleDrop.result.value.y, button: 'left', buttons: 1
+    });
+    await new Promise(r => setTimeout(r, 40));
+    await cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased', x: visibleDrop.result.value.x, y: visibleDrop.result.value.y, button: 'left', buttons: 0, clickCount: 1
+    });
+    const dragResult = await cdp.send('Runtime.evaluate', {
+      returnByValue: true,
+      expression: `(() => {
+        const raw = JSON.parse(localStorage.getItem('${STORAGE_KEY}') || '[]');
+        const caption = raw[0]?.captions?.find(c => c.id === '${dragCoords.result.value.captionId}');
+        return { trackId: caption?.trackId || null, expectedTrackId: '${dragCoords.result.value.trackId}' };
+      })()`
+    });
+    assert.equal(
+      dragResult.result.value.trackId,
+      dragResult.result.value.expectedTrackId,
+      `Dragging a caption onto another text lane did not change its track: ${JSON.stringify({ result: dragResult.result.value, coords: dragCoords.result.value })}`
+    );
+
     // 7. Persistence across browser refresh
     await cdp.send('Page.reload', { ignoreCache: true });
     let reloaded = false;

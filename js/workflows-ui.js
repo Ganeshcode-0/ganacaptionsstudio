@@ -1174,6 +1174,44 @@
       };
     }
 
+    autoApplyConfidentCuts(projectId) {
+      const proj = this.projects.find(p => p.id === projectId);
+      if (!proj) throw new Error('Rough cut project not found.');
+      const safeCategories = new Set(['repeated_take', 'false_start', 'filler_disfluency', 'long_pause']);
+      const prevTimeline = JSON.parse(JSON.stringify(this._ensureTimelineDocument(proj)));
+      const changes = [];
+      for (const suggestion of proj.suggestions || []) {
+        if (!safeCategories.has(suggestion.analysisType) ||
+            suggestion.suggestedAction !== 'cut' ||
+            suggestion.reviewStatus !== 'pending') continue;
+        changes.push({
+          suggestionId: suggestion.suggestionId,
+          prevStatus: suggestion.reviewStatus,
+          prevAdjustedStartSec: suggestion.adjustedStartSec,
+          prevAdjustedEndSec: suggestion.adjustedEndSec,
+          nextStatus: 'accepted',
+          nextAdjustedStartSec: suggestion.adjustedStartSec,
+          nextAdjustedEndSec: suggestion.adjustedEndSec
+        });
+        suggestion.reviewStatus = 'accepted';
+        suggestion.reviewedAt = new Date().toISOString();
+      }
+      if (changes.length > 0) {
+        this._syncBaseTimeline(proj);
+        const nextTimeline = JSON.parse(JSON.stringify(this._ensureTimelineDocument(proj)));
+        proj.undoStack = proj.undoStack || [];
+        proj.undoStack.push({ type: 'auto_rough_cut', prevTimeline, nextTimeline, changes });
+        proj.redoStack = [];
+        proj.updatedAt = new Date().toISOString();
+        this._save();
+      }
+      return {
+        updatedCount: changes.length,
+        autoAcceptedCategories: [...safeCategories],
+        ...computeKeepRangesClient(proj.sourceDurationSec, proj)
+      };
+    }
+
     undo(projectId) {
       const proj = this.projects.find(p => p.id === projectId);
       if (!proj) throw new Error('Rough cut project not found.');
@@ -2011,7 +2049,8 @@
                 const widthPct = Math.max(2, (c.durationSec / totalDur) * 100);
                 const isSel = proj.selectedClipId === c.clipId;
                 const bg = tr.kind === 'audio' ? 'rgba(16,185,129,0.35)' : (tr.trackId === 'V1' ? 'rgba(59,130,246,0.45)' : 'rgba(168,85,247,0.5)');
-                return `<div data-sel-clip="${escapeHtml(c.clipId)}" title="${escapeHtml(c.label)} (${c.durationSec.toFixed(2)}s)" style="position:absolute; left:${leftPct.toFixed(2)}%; width:${widthPct.toFixed(2)}%; top:2px; bottom:2px; background:${bg}; border:1px solid ${isSel ? '#38bdf8' : 'rgba(255,255,255,0.22)'}; border-radius:4px; padding:2px 5px; font-size:0.68rem; overflow:hidden; white-space:nowrap; cursor:pointer;">${escapeHtml(c.label)}${c.jumpCutCover?.enabled ? ` (${c.transform.scale.toFixed(2)}x)` : ''}</div>`;
+                const hasFade = Number(c.fadeInSec) > 0.01 || Number(c.fadeOutSec) > 0.01;
+                return `<div data-sel-clip="${escapeHtml(c.clipId)}" title="${escapeHtml(c.label)} (${c.durationSec.toFixed(2)}s)${hasFade ? ' · Fade transition' : ''}" style="position:absolute; left:${leftPct.toFixed(2)}%; width:${widthPct.toFixed(2)}%; top:2px; bottom:2px; background:${bg}; border:1px solid ${isSel ? '#38bdf8' : 'rgba(255,255,255,0.22)'}; border-radius:4px; padding:2px 5px; font-size:0.68rem; overflow:hidden; white-space:nowrap; cursor:pointer;">${escapeHtml(c.label)}${c.jumpCutCover?.enabled ? ` (${c.transform.scale.toFixed(2)}x)` : ''}${hasFade ? ' · Fade' : ''}</div>`;
               }).join('')}
             </div>
           </div>
@@ -2061,6 +2100,12 @@
       const muteCheck = document.getElementById('rcClipMuteCheckbox');
       const volSlider = document.getElementById('rcClipVolumeSlider');
       const volLabel = document.getElementById('rcVolumeValLabel');
+      const transitionSelect = document.getElementById('rcTransitionPresetSelect');
+      if (transitionSelect) {
+        const fade = Math.max(Number(selected.fadeInSec) || 0, Number(selected.fadeOutSec) || 0);
+        const choices = [0, 0.15, 0.3, 0.5];
+        transitionSelect.value = String(choices.reduce((best, value) => Math.abs(value - fade) < Math.abs(best - fade) ? value : best, 0));
+      }
       if (scaleSlider) scaleSlider.value = String(selected.transform?.scale ?? 1.0);
       if (scaleLabel) scaleLabel.textContent = `${Number(selected.transform?.scale ?? 1.0).toFixed(2)}x`;
       if (panX) panX.value = String(selected.transform?.x ?? 0);
@@ -2261,6 +2306,21 @@
       });
       rcController.applyJumpCutCover(proj.id, { clipId: proj.selectedClipId, mode, scale, x, y });
       renderRoughCutWorkspace();
+    });
+    document.getElementById('rcApplyTransitionBtn')?.addEventListener('click', () => {
+      const proj = rcController.getActiveProject();
+      if (!proj?.selectedClipId) {
+        globalScope.showToast?.('Select a timeline clip before applying a transition.', 'error');
+        return;
+      }
+      const durationSec = Number(document.getElementById('rcTransitionPresetSelect')?.value || 0);
+      rcController.applyTimelineEdit(proj.id, {
+        type: 'set_clip_fade',
+        clipId: proj.selectedClipId,
+        durationSec
+      });
+      renderRoughCutWorkspace();
+      globalScope.showToast?.(durationSec > 0 ? 'Fade transition applied to selected clip.' : 'Fade transition removed.');
     });
     document.getElementById('rcApplyAlternateAllBtn')?.addEventListener('click', () => {
       const proj = rcController.getActiveProject();
@@ -2583,6 +2643,13 @@
           timingSource
         }, { silenceRanges });
 
+        updateRoughCutTranscriptionProgress(88, 'Selecting the strongest takes and applying confident trims…');
+        const autoCutResult = rcController.autoApplyConfidentCuts(project.id);
+        const plannedScript = document.getElementById('rcScriptTextarea')?.value?.trim();
+        if (plannedScript) {
+          rcController.attachAndMatchScript(project.id, plannedScript);
+        }
+
         const textInput = document.getElementById('rcTranscriptImportInput');
         if (textInput) textInput.value = sentences.map(sentence =>
           `[${sentence.startSec.toFixed(2)}-${sentence.endSec.toFixed(2)}] ${sentence.text}`
@@ -2593,7 +2660,8 @@
           : 'The speech service returned segment timing only; individual word timings are estimated.';
         updateRoughCutTranscriptionProgress(100, `Transcript ready. ${timingMessage}`);
         renderRoughCutWorkspace();
-        globalScope.showToast?.(`Analyzed ${sentences.length} speech segments. ${(project.suggestions || []).length} editing suggestion(s). ${timingMessage}`);
+        const pendingReview = (project.suggestions || []).filter(item => item.reviewStatus === 'pending').length;
+        globalScope.showToast?.(`Rough Cut ready: ${autoCutResult.updatedCount} confident trims applied; ${pendingReview} suggestions left to review. ${timingMessage}`);
       } catch (error) {
         if (controller.signal.aborted || error?.name === 'AbortError') {
           updateRoughCutTranscriptionProgress(0, 'Transcription cancelled.');
