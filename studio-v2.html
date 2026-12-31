@@ -1566,6 +1566,7 @@
         if (!element) return;
         element.classList.toggle('hidden', !visible);
         element.classList.toggle('flex', visible);
+        if (id === 'editorView' && visible) scheduleTimelineLayoutRefresh();
       }
 
       function showHomeView() {
@@ -2506,6 +2507,18 @@
         if (Number.isFinite(centerX)) section.style.setProperty('--gana-playhead-left', `${centerX}px`);
       }
 
+      let timelineLayoutRefreshRaf = 0;
+      function scheduleTimelineLayoutRefresh() {
+        if (timelineLayoutRefreshRaf) return;
+        timelineLayoutRefreshRaf = requestAnimationFrame(() => {
+          timelineLayoutRefreshRaf = 0;
+          if (state.view !== 'editor' || !getActiveProject()) return;
+          const currentOrigin = getTimelineOrigin();
+          if (state.renderedTimelineOrigin !== currentOrigin) renderTimeline();
+          else syncTimelinePlayheadAnchor();
+        });
+      }
+
       function setTimelineZoom(nextPixelsPerSecond, anchorClientX) {
         const scroller = document.getElementById('timelineScroll');
         const rect = scroller?.getBoundingClientRect();
@@ -2706,17 +2719,17 @@
             } else if (ev?.type !== 'pointercancel') {
               syncStyleControls();
             }
-            window.removeEventListener('pointermove', onMove);
+            document.removeEventListener('pointermove', onMove, true);
             document.removeEventListener('mousemove', onMouseMoveFallback, true);
-            window.removeEventListener('pointerup', finish);
-            window.removeEventListener('pointercancel', finish);
+            document.removeEventListener('pointerup', finish, true);
+            document.removeEventListener('pointercancel', finish, true);
             try { clip.releasePointerCapture(pointerId); } catch (_) {}
           };
           try { clip.setPointerCapture(pointerId); } catch (_) {}
-          window.addEventListener('pointermove', onMove, { passive: false });
+          document.addEventListener('pointermove', onMove, { capture: true, passive: false });
           document.addEventListener('mousemove', onMouseMoveFallback, { capture: true, passive: false });
-          window.addEventListener('pointerup', finish);
-          window.addEventListener('pointercancel', finish);
+          document.addEventListener('pointerup', finish, true);
+          document.addEventListener('pointercancel', finish, true);
         });
       }
 
@@ -2731,6 +2744,7 @@
         const maxCueEnd = timedCaptions.length ? Math.max(...timedCaptions.map(c => Number(c.end))) : 0;
         state.duration = Math.max(Number(proj.durationSec) || 10, maxCueEnd + 0.5);
         const timelineOrigin = getTimelineOrigin();
+        state.renderedTimelineOrigin = timelineOrigin;
         const totalW = Math.max(600 + timelineOrigin, timelineOrigin + Math.ceil(state.duration * state.pxPerSec) + 120);
         const canvas = document.getElementById('timelineCanvas');
         canvas.style.width = totalW + 'px';
@@ -5225,6 +5239,7 @@
         syncStyleControls();
         renderAnimationCards();
         updateUndoButtons();
+        scheduleTimelineLayoutRefresh();
       }
 
       // ==================== EVENT WIRING ====================
