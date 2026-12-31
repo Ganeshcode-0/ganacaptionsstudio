@@ -556,14 +556,16 @@ test('Timeline keeps a stationary centered playhead while the zero-time ruler an
   for (const marker of [
     'function getTimelineOrigin()',
     'function syncTimelinePlayheadAnchor()',
-    'Math.round((scroller?.clientWidth || 700) / 2)',
+    'return getTimelineGutterWidth();',
+    'const timelineX = getTimelineOrigin() + (Math.max(0, Number(state.currentTime) || 0)',
+    'const centerOffset = Math.max(0, scroller.clientWidth / 2)',
     'id="timelineGridLines"',
     'left: var(--gana-playhead-left, 50%) !important;',
     'left-1/2 -translate-x-px',
     'state.timelineFollowPlayhead = true;',
     'position: sticky; left: 0; z-index: 18;',
     'position: sticky; left: 8px; z-index: 19;',
-    'timelineOrigin + state.currentTime * state.pxPerSec - timelineOrigin',
+    'timelineOrigin + state.currentTime * state.pxPerSec - centerOffset',
     'Math.abs(scroller.scrollLeft - targetScrollLeft) > 0.25',
     'const startClientX = event.clientX',
     'const deltaSec = (ev.clientX - startClientX)'
@@ -589,4 +591,11 @@ test('Rough Cut has one-click automatic analysis and no visible text styling too
   assert.ok(legacy.includes('data-rc-panel="visual_inspector">✨ Seamless Cuts'));
   assert.ok(legacy.includes('These fields are for analysis only.'));
   assert.ok(legacy.includes('id="rcApplyAlternateAllBtn" title="Apply alternating close and wide framing across the main video cuts"'));
+});
+
+test('Timeline zero-second content starts beside the track gutter instead of leaving a half-screen blank lead-in', () => {
+  assert.match(studio, /function getTimelineOrigin\(\)\s*\{\s*return getTimelineGutterWidth\(\);\s*\}/);
+  assert.ok(studio.includes('const timelineX = getTimelineOrigin() +'));
+  assert.ok(studio.includes('timelineScroller?.addEventListener(\'scroll\', syncTimelinePlayheadAnchor'));
+  assert.ok(studio.includes('const centerOffset = Math.max(0, scroller.clientWidth / 2)'));
 });
