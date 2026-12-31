@@ -5327,6 +5327,7 @@
       });
       window.addEventListener('resize', () => applyInspectorWidth(requestedInspectorWidth));
       document.getElementById('btnAddCaptionTop').addEventListener('click', () => addNewCaptionAtPlayhead());
+      document.getElementById('btnAddTimelineLayer')?.addEventListener('click', createTimelineTextLayer);
 
       // Script / SRT sub-tab
       document.getElementById('subTabCueList').addEventListener('click', () => {
