@@ -309,10 +309,10 @@ test('Keyboard shortcuts cover undo, redo, delete, and timeline zoom', () => {
 
 test('Timeline clip editing is frame-throttled, supports edge auto-scroll and preserves undo state', () => {
   assert.ok(studio.includes('requestAnimationFrame(paintDragFrame)'));
-  assert.ok(studio.includes('const beforeDragSnapshot = JSON.stringify(getCaptions())'));
-  assert.ok(studio.includes('state.undoStack.push(beforeDragSnapshot)'));
+  assert.ok(studio.includes('const beforeSnapshot = JSON.stringify(getCaptions())'));
+  assert.ok(studio.includes('state.undoStack.push(beforeSnapshot)'));
   assert.ok(studio.includes("window.addEventListener('pointercancel', finish)"));
-  assert.ok(studio.includes('scroll.scrollLeft += 14'));
+  assert.ok(studio.includes('scroller.scrollLeft += 10'));
   assert.ok(studio.includes('data-trim="left"'));
   assert.ok(studio.includes('data-trim="right"'));
 });
@@ -325,8 +325,9 @@ test('Timeline supports fit-to-view, cursor-anchored zoom and a resizable panel'
   assert.ok(studio.includes('gana:studio:timeline-height:v1'));
 });
 
-test('Timeline displays current and total time above an adaptive ruler with a fixed zero origin', () => {
-  assert.ok(studio.includes('id="timelineTimecode"'));
+test('Timeline displays one current/total timecode above an adaptive ruler with a fixed zero origin', () => {
+  assert.ok(studio.includes('id="timecodeDisplay"'));
+  assert.equal(studio.includes('id="timelineTimecode"'), false);
   assert.ok(studio.includes("const timecode = current + ' / ' + total"));
   assert.ok(studio.includes('targetTickSpacing = 112 / Math.max(8, state.pxPerSec)'));
   assert.ok(studio.includes('fmtMmSs(tickTime)'));
@@ -342,7 +343,7 @@ test('Timeline behaves like a mobile editing timeline with fixed track gutter, f
   assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - anchor)'));
   assert.ok(studio.includes('left-[88px]'));
   assert.ok(studio.includes('timelineOrigin + Math.round(tickTime * state.pxPerSec)'));
-  assert.ok(studio.includes('ev.clientX - rect.left - 88'));
+  assert.ok(studio.includes('const contentX = ev.clientX - rect.left + scroller.scrollLeft - 88'));
   assert.ok(studio.includes('<span>AUDIO</span>'));
   assert.equal(studio.includes('>A1</div>'), false);
   assert.ok(studio.includes('<span>TEXT</span>'));
