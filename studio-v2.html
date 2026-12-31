@@ -5549,6 +5549,15 @@
       document.getElementById('timelineRuler').addEventListener('pointerdown', beginTimelineScrub);
       document.getElementById('playheadGrabber')?.addEventListener('pointerdown', beginTimelineScrub);
 
+      // Desktop editors let users seek from the body of a track, not only from the ruler.
+      // Preserve clip dragging/trim handles and track controls by leaving those targets alone.
+      const timelineCanvasForScrub = document.getElementById('timelineCanvas');
+      timelineCanvasForScrub?.addEventListener('pointerdown', event => {
+        if (event.pointerType === 'touch') return;
+        if (event.target.closest('#timelineRuler, .tl-clip, #playheadLine, .timeline-track-gutter, button, input, select')) return;
+        beginTimelineScrub(event);
+      });
+
       document.getElementById('tlZoomRange').addEventListener('input', (e) => setTimelineZoom(Number(e.target.value)));
       document.getElementById('btnTimelineFit')?.addEventListener('click', fitTimelineToView);
       const timelineScroller = document.getElementById('timelineScroll');
