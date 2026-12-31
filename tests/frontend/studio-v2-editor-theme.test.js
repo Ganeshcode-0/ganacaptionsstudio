@@ -35,3 +35,10 @@ test('Mobile timeline keeps the compact reference geometry and 36px track gutter
   assert.match(mobile, /#editorView #captionTrackRow[\s\S]*height:\s*46px/);
   assert.match(mobile, /#editorView #audioTrackRow[\s\S]*height:\s*28px/);
 });
+
+test('Desktop timeline track body supports pointer scrubbing without stealing clip interactions', () => {
+  assert.ok(studio.includes('timelineCanvasForScrub?.addEventListener(\'pointerdown\''));
+  assert.ok(studio.includes('if (event.pointerType === \'touch\') return;'));
+  assert.ok(studio.includes("event.target.closest('#timelineRuler, .tl-clip, #playheadLine, .timeline-track-gutter, button, input, select')"));
+  assert.ok(studio.includes('beginTimelineScrub(event);'));
+});
