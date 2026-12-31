@@ -1,230 +1,72 @@
-/**
- * Gana Rough Cut — dedicated footage-first workspace entry.
- *
- * The route owns its setup and editor presentation. Caption Studio remains isolated.
- * Existing transcript/timeline controllers are loaded only after the native shell mounts.
- */
-(async function mountNativeRoughCutWorkspace() {
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('workspace') !== 'rough-cut') return;
-
-  const auth = window.ganaAuth;
-  if (!auth?.getState?.()?.isAuthenticated) {
-    const home = document.getElementById('homeView');
-    if (home) {
-      const notice = document.createElement('div');
-      notice.className = 'mx-4 my-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900';
-      notice.textContent = 'Sign in with Google before opening AI Rough Cut.';
-      home.prepend(notice);
+/* Gana Rough Cut uses the existing Studio V2 editor shell and controller. */
+(async function(){
+  if(new URLSearchParams(location.search).get('workspace')!=='rough-cut')return;
+  const home=document.getElementById('homeView'), editor=document.getElementById('editorView'), body=document.getElementById('editorBody');
+  if(!home||!editor||!body)return;
+  if(!window.ganaAuth?.getState?.()?.isAuthenticated){const n=document.createElement('div');n.className='m-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900';n.textContent='Sign in with Google before opening AI Rough Cut.';home.prepend(n);return;}
+  const load=function(src){return new Promise((ok,no)=>{if([...document.scripts].some(s=>s.src&&s.src.includes(src)))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load '+src));document.body.appendChild(s);});};
+  try{
+    const response=await fetch('legacy-studio.html',{credentials:'same-origin'});if(!response.ok)throw new Error('Rough Cut workflow components could not be loaded.');
+    const parsed=new DOMParser().parseFromString(await response.text(),'text/html'), legacy=parsed.getElementById('workspaceRoughCut');if(!legacy)throw new Error('Rough Cut workflow components are missing.');
+    let host=document.getElementById('roughCutWorkflowHost');if(!host){host=document.createElement('div');host.id='roughCutWorkflowHost';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:-10000px;top:0;width:1200px;height:900px;overflow:hidden;opacity:0;pointer-events:none;';document.body.appendChild(host);}host.innerHTML='<section id="workspaceRoughCut">'+legacy.innerHTML+'</section>';
+    await load('js/audio-extractor.js');await load('js/transcription.js');await load('js/roughcut-studio-engine.js');await load('js/workflows-ui.js');
+    home.classList.add('hidden');editor.classList.remove('hidden');editor.style.display='flex';body.style.display='flex';body.style.minHeight='0';
+    const title=document.getElementById('editorProjectTitle');if(title)title.value='AI Rough Cut';
+    document.getElementById('btnOpenExport')?.setAttribute('style','display:none!important');document.getElementById('qualitySelect')?.setAttribute('style','display:none!important');
+    document.querySelector('#editorView > header a[href*="rough-cut"]')?.remove();
+    ['captionBehindLayer','captionRenderLayer','personForegroundCanvas','canvasSelectionBox','captionTrackRow','audioTrackRow','btnMaskToggleStage','btnReplaceVideo','btnAddTimelineLayer'].forEach(id=>{const el=document.getElementById(id);if(el)el.style.display='none';});
+    document.querySelectorAll('#inspectorDock [data-tab="captions"]').forEach(el=>el.textContent='Media');
+    const panel=document.getElementById('tabCaptions');if(!panel)throw new Error('Studio V2 inspector panel is missing.');
+    panel.innerHTML='<section class="rc-v2-panel"><div class="rc-v2-head"><div><small>GANA STUDIO / ROUGH CUT</small><h3>Media &amp; AI Rough Cut</h3></div><span id="rcV2Count">0 clips</span></div><label class="rc-v2-add" for="rcV2Files"><b>＋</b><strong>Import video clips</strong><small>Select multiple clips together · MP4, MOV, WebM</small></label><input id="rcV2Files" type="file" accept="video/*,.mp4,.mov,.webm" multiple hidden><div id="rcV2MediaList" class="rc-v2-list"><p>Your footage will appear here. The timeline starts empty.</p></div><label class="rc-v2-label" for="rcV2Script">Reference script</label><textarea id="rcV2Script" rows="5" placeholder="Paste your planned script here…"></textarea><label class="rc-v2-file" for="rcV2ScriptFile">Attach script file (.txt, .md, .srt)</label><input id="rcV2ScriptFile" type="file" accept=".txt,.md,.srt,.vtt" hidden><button id="rcV2Auto" type="button" disabled>✦ Auto Rough Cut</button><p id="rcV2Status" role="status">Import footage to begin. No clips are placed on the timeline automatically.</p><div class="rc-v2-actions"><button id="rcV2Split" type="button">Split at playhead</button><button id="rcV2Clear" type="button">Clear sequence</button></div></section>';
+    const style=document.createElement('style');style.id='ganaRoughCutStudioV2Styles';style.textContent=[
+      '#editorView{background:#07090f!important} #editorView #fixedStageBox{background:#080b12} #editorView #videoFrame{background:#03060c}',
+      '#editorView #filmstripBar{left:var(--gana-track-gutter,88px);right:0;display:block;overflow:visible;background:transparent;border:0}',
+      '#editorView .rc-v2-panel{display:flex;flex-direction:column;gap:10px;color:#e5edf8} #editorView .rc-v2-head{display:flex;align-items:center;justify-content:space-between}',
+      '#editorView .rc-v2-head small{font-size:9px;letter-spacing:.15em;color:#60a5fa;font-weight:800} #editorView .rc-v2-head h3{font-size:15px;font-weight:800;color:#f8fafc}',
+      '#editorView #rcV2Count{font-size:10px;color:#93c5fd;background:#1e3a8a55;border:1px solid #3b82f644;border-radius:20px;padding:4px 8px}',
+      '#editorView .rc-v2-add{min-height:92px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:1px dashed #3b82f688;border-radius:12px;background:#1d4ed80d;cursor:pointer}',
+      '#editorView .rc-v2-add b{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;background:#2563eb;color:white;font-size:20px} #editorView .rc-v2-add strong{font-size:12px;color:#dbeafe} #editorView .rc-v2-add small{font-size:9px;color:#94a3b8}',
+      '#editorView .rc-v2-list{display:flex;flex-direction:column;gap:5px;max-height:230px;overflow:auto} #editorView .rc-v2-list p{padding:14px;text-align:center;color:#7f91aa;background:#0b1220;border:1px dashed #334155;border-radius:9px;font-size:10px}',
+      '#editorView .rc-v2-media{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #263448;border-radius:8px;background:#0b1220;cursor:pointer;text-align:left} #editorView .rc-v2-media strong{display:block;color:#dbeafe;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #editorView .rc-v2-media small{display:block;color:#8193aa;font-size:9px}',
+      '#editorView .rc-v2-label{font-size:10px;color:#cbd5e1;font-weight:800} #editorView #rcV2Script{width:100%;padding:9px;border:1px solid #334155;border-radius:9px;background:#080f1b;color:#f8fafc;font-size:11px} #editorView .rc-v2-file{font-size:10px;color:#93c5fd;cursor:pointer}',
+      '#editorView #rcV2Auto{padding:11px;border-radius:9px;background:#2563eb;color:white;font-size:12px;font-weight:800} #editorView #rcV2Auto:disabled{opacity:.4}',
+      '#editorView #rcV2Status{padding:8px;border:1px solid #263448;border-radius:8px;background:#0b1220;color:#9fb0c8;font-size:10px;line-height:1.5} #editorView .rc-v2-actions{display:flex;gap:6px} #editorView .rc-v2-actions button{flex:1;padding:7px;border:1px solid #334155;border-radius:7px;color:#cbd5e1;font-size:9px}',
+      '#editorView .rc-v2-clip{position:absolute;top:3px;bottom:3px;min-width:18px;overflow:hidden;border:1px solid #60a5fa88;border-radius:6px;background:linear-gradient(135deg,#1d4ed8,#164e63);color:#eff6ff;font:600 10px Inter,sans-serif;cursor:grab;padding:5px 7px;white-space:nowrap;text-overflow:ellipsis} #editorView .rc-v2-clip.selected{outline:2px solid #f97316;outline-offset:1px}'
+    ].join(';');document.head.appendChild(style);
+    const fileInput=host.querySelector('#rcLocalAnalyzeFileInput'), scriptInput=host.querySelector('#rcScriptTextarea'), filePicker=document.getElementById('rcV2Files'), scriptBox=document.getElementById('rcV2Script'), scriptFile=document.getElementById('rcV2ScriptFile'), status=document.getElementById('rcV2Status'), list=document.getElementById('rcV2MediaList'), auto=document.getElementById('rcV2Auto'), filmstrip=document.getElementById('filmstripBar');
+    const filesByName=new Map();let selectedClipId=null,previewUrl=null;
+    const controller=()=>window.roughCutController?.getActiveProject?.()||null;
+    const fmt=n=>{n=Math.max(0,Number(n)||0);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0');};
+    function render(){
+      const p=controller(),assets=p?.timelineDocument?.mediaLibrary||[],clips=(p?.timelineDocument?.tracks||[]).filter(t=>t.kind==='video'||t.trackId==='V1').flatMap(t=>t.clips||[]).filter(c=>c.kind==='video');
+      document.getElementById('rcV2Count').textContent=assets.length+' clip'+(assets.length===1?'':'s');auto.disabled=!assets.length;
+      list.innerHTML=assets.length?assets.map(a=>'<button type="button" draggable="true" class="rc-v2-media" data-asset="'+String(a.assetId).replace(/[^a-zA-Z0-9_-]/g,'')+'"><span>▣</span><span style="min-width:0;flex:1"><strong>'+String(a.fileName||'Video clip').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</strong><small>'+fmt(a.durationSec)+' · '+((Number(a.sizeBytes)||0)/1048576).toFixed(1)+' MB</small></span><small>Preview / drag</small></button>').join(''):'<p>Your footage will appear here. The timeline starts empty.</p>';
+      filmstrip.innerHTML='';const px=Math.max(8,Number(window.timelineController?.pxPerSec||80)),end=Math.max(1,...clips.map(c=>(Number(c.timelineStartSec)||0)+(Number(c.durationSec)||0))),canvasWidth=Math.max(1100,end*px+110);filmstrip.style.width=canvasWidth+'px';const timelineCanvas=document.getElementById('timelineCanvas');if(timelineCanvas)timelineCanvas.style.width=canvasWidth+'px';
+      clips.forEach(c=>{const el=document.createElement('button');el.type='button';el.draggable=true;el.className='rc-v2-clip'+(selectedClipId===c.clipId?' selected':'');el.textContent=c.label||'Video clip';el.style.left=(Math.max(0,Number(c.timelineStartSec)||0)*px)+'px';el.style.width=Math.max(18,Number(c.durationSec||0)*px)+'px';el.dataset.clipId=c.clipId;el.addEventListener('click',()=>{selectedClipId=c.clipId;render();});el.addEventListener('dragstart',e=>e.dataTransfer.setData('application/x-gana-clip',c.clipId));filmstrip.appendChild(el);});
     }
-    return;
-  }
-
-  const editorView = document.getElementById('editorView');
-  const editorBody = document.getElementById('editorBody');
-  const homeView = document.getElementById('homeView');
-  if (!editorView || !editorBody || !homeView) return;
-
-  const loadScript = (src) => new Promise((resolve, reject) => {
-    if ([...document.scripts].some(script => script.src && script.src.includes(src))) return resolve();
-    const script = document.createElement('script');
-    script.src = src;
-    script.onload = resolve;
-    script.onerror = () => reject(new Error('Could not load ' + src));
-    document.body.appendChild(script);
-  });
-
-  try {
-    const response = await fetch('legacy-studio.html', { credentials: 'same-origin' });
-    if (!response.ok) throw new Error('Could not load Rough Cut editing tools.');
-    const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
-    const roughCutRoot = parsed.getElementById('workspaceRoughCut');
-    if (!roughCutRoot) throw new Error('Rough Cut editing tools were not found.');
-
-    // Move the independent Rough Cut workspace into Studio V2's editor frame.
-    // It does not mount the legacy page header, caption workspace, or caption controls.
-    let captionWorkspace = document.getElementById('workspaceCaptionStudio');
-    if (!captionWorkspace) {
-      captionWorkspace = document.createElement('div');
-      captionWorkspace.id = 'workspaceCaptionStudio';
-      captionWorkspace.style.cssText = 'display:block;min-height:0;flex:1;overflow:hidden;';
-      editorBody.parentNode.insertBefore(captionWorkspace, editorBody);
-      captionWorkspace.appendChild(editorBody);
-    }
-
-    const root = document.createElement('section');
-    root.id = 'workspaceRoughCut';
-    root.className = 'gana-roughcut-app';
-    root.style.display = 'flex';
-    root.innerHTML = roughCutRoot.innerHTML;
-    editorView.insertBefore(root, editorBody.parentNode.nextSibling);
-
-    homeView.classList.add('hidden');
-    editorView.classList.remove('hidden');
-    editorView.style.display = 'flex';
-    editorBody.style.display = 'none';
-
-    const title = document.getElementById('editorProjectTitle');
-    if (title) title.value = 'AI Rough Cut';
-    document.getElementById('btnOpenExport')?.setAttribute('style', 'display:none!important');
-    document.getElementById('qualitySelect')?.setAttribute('style', 'display:none!important');
-
-    const style = document.createElement('style');
-    style.id = 'ganaNativeRoughCutStyles';
-    style.textContent = `
-      #editorView:has(.gana-roughcut-app) { background:#080b12!important; }
-      #editorView:has(.gana-roughcut-app) > header { background:#0d1422!important; }
-      #workspaceRoughCut.gana-roughcut-app {
-        display:flex!important; flex:1 1 auto; min-height:0; width:100%; overflow:auto;
-        box-sizing:border-box; padding:18px clamp(12px,2vw,28px) 24px;
-        color:#e7edf8; background:radial-gradient(ellipse at 50% -20%,rgba(37,99,235,.16),transparent 48%),#080b12;
-        font:13px/1.45 Inter,system-ui,sans-serif;
-      }
-      #workspaceRoughCut.gana-roughcut-app > .container { width:100%; max-width:1760px!important; margin:0 auto; }
-      #workspaceRoughCut .container > div:first-child { align-items:center!important; padding:4px 0 14px; border-bottom:1px solid rgba(148,163,184,.13); }
-      #workspaceRoughCut h2 { font-size:clamp(20px,2vw,27px)!important; letter-spacing:-.04em; color:#f8fbff; }
-      #workspaceRoughCut .container > div:first-child p { max-width:650px; color:#93a4bd!important; }
-      #workspaceRoughCut .badge { background:rgba(37,99,235,.14)!important; border:1px solid rgba(96,165,250,.25); color:#93c5fd!important; }
-      #workspaceRoughCut .container > div[style*="grid-template-columns: 1.05fr 1fr"] {
-        display:grid!important; grid-template-columns:minmax(0,1.15fr) minmax(330px,.85fr)!important; gap:14px!important;
-        align-items:stretch;
-      }
-      #workspaceRoughCut .container > div[style*="grid-template-columns: 1.05fr 1fr"] > div,
-      #workspaceRoughCut .container > div[style*="grid-template-columns: 1.05fr 1fr"] > div > div {
-        min-width:0; background:#101827!important; border:1px solid rgba(148,163,184,.14)!important;
-        border-radius:14px!important; box-shadow:0 12px 36px rgba(0,0,0,.14);
-      }
-      #workspaceRoughCut #rcVideoPlayer,#workspaceRoughCut #rcCompositeCanvas {
-        width:100%; max-height:min(52vh,520px)!important; min-height:240px; object-fit:contain; background:#03060c;
-      }
-      #workspaceRoughCut #rcMultiTrackContainer { min-height:190px!important; background:#080e19!important; border-color:rgba(148,163,184,.16)!important; }
-      #workspaceRoughCut #rcRightWorkbenchTabs { gap:5px!important; }
-      #workspaceRoughCut button { transition:background .16s ease,border-color .16s ease,transform .16s ease; }
-      #workspaceRoughCut button:focus-visible,#workspaceRoughCut input:focus-visible,#workspaceRoughCut textarea:focus-visible,#workspaceRoughCut select:focus-visible {
-        outline:2px solid #60a5fa; outline-offset:2px;
-      }
-      #workspaceRoughCut .form-input,#workspaceRoughCut .form-select {
-        background:#0a1220!important; color:#e5edf9!important; border-color:rgba(148,163,184,.22)!important;
-      }
-      #workspaceRoughCut textarea { resize:vertical; }
-      #workspaceRoughCut #rcBackendStatusNotice { background:rgba(37,99,235,.09)!important; border-color:rgba(96,165,250,.2)!important; color:#bfdbfe!important; }
-      #workspaceRoughCut #rcPrimaryMediaStatus { color:#9fb0c8!important; }
-      #workspaceRoughCut #rcProjectSummary { background:#0d1523!important; border-color:rgba(148,163,184,.14)!important; }
-      #workspaceRoughCut #rcTranscriptPanel,#workspaceRoughCut #rcCutsList,#workspaceRoughCut #rcScriptMatchPanel { color:#d5deed; }
-      #workspaceRoughCut #rcTimelineVisualBar { background:#0a1220!important; }
-      #workspaceRoughCut #rcEdlPreview { width:100%; }
-      @media(max-width:1050px) {
-        #workspaceRoughCut.gana-roughcut-app { padding:12px 10px 18px; }
-        #workspaceRoughCut .container > div[style*="grid-template-columns: 1.05fr 1fr"] { grid-template-columns:1fr!important; }
-        #workspaceRoughCut #rcVideoPlayer,#workspaceRoughCut #rcCompositeCanvas { max-height:42vh!important; }
-      }
-      @media(max-width:600px) {
-        #workspaceRoughCut .container > div:first-child { align-items:flex-start!important; }
-        #workspaceRoughCut .container > div:first-child > div:last-child { width:100%; }
-        #workspaceRoughCut .container > div:first-child > div:last-child > * { flex:1 1 auto; }
-        #workspaceRoughCut #rcMultiTrackContainer { min-height:150px!important; }
-      }
-    `;
-    document.head.appendChild(style);
-
-    await loadScript('js/audio-extractor.js');
-    await loadScript('js/transcription.js');
-    await loadScript('js/roughcut-studio-engine.js');
-    await loadScript('js/workflows-ui.js');
-
-    // Setup is the first thing creators see. It routes the selected files through
-    // the existing multi-clip importer and attaches script text before analysis.
-    const container = root.querySelector('.container');
-    const setup = document.createElement('section');
-    setup.id = 'rcProjectSetup';
-    setup.className = 'rc-project-setup';
-    setup.innerHTML = `
-      <div class="rc-setup-card">
-        <div class="rc-setup-kicker">GANA STUDIO / ROUGH CUT</div>
-        <h2>Start a new Rough Cut</h2>
-        <p>Bring in your recording clips and optional script. Gana will prepare the footage for transcript analysis and take matching.</p>
-        <label class="rc-dropzone" for="rcSetupFiles">
-          <span class="rc-drop-icon">＋</span>
-          <strong>Select multiple video clips</strong>
-          <span>MP4, MOV, WebM · You can add more footage inside the editor</span>
-        </label>
-        <input id="rcSetupFiles" type="file" accept="video/*,.mp4,.mov,.webm" multiple>
-        <div id="rcSetupFileList" class="rc-setup-file-list">No clips selected yet</div>
-        <label class="rc-script-label" for="rcSetupScript">Script (optional)</label>
-        <textarea id="rcSetupScript" rows="5" placeholder="Paste the planned script here, or attach a .txt / .md file…"></textarea>
-        <div class="rc-setup-actions">
-          <label class="rc-script-file" for="rcSetupScriptFile">Attach script file</label>
-          <input id="rcSetupScriptFile" type="file" accept=".txt,.md,.srt">
-          <button id="rcSetupContinue" type="button" disabled>Prepare Rough Cut <span>→</span></button>
-        </div>
-        <p class="rc-setup-note">Footage is available for editing immediately. Gana then uploads each clip in the background to your private project storage and reports any upload failure.</p>
-      </div>`;
-    container.insertBefore(setup, container.children[1] || null);
-
-    const setupStyle = document.createElement('style');
-    setupStyle.textContent = `
-      #rcProjectSetup { display:block; margin:18px 0 22px; }
-      #workspaceRoughCut:not(.rc-editing) .container > div:not(:first-child):not(#rcProjectSetup) { display:none!important; }
-      #workspaceRoughCut:not(.rc-editing) .container > div:first-child > div:last-child { display:none!important; }
-      #workspaceRoughCut.rc-editing #rcProjectSetup { display:none!important; }
-      #rcProjectSetup .rc-setup-card { max-width:920px; margin:0 auto; padding:clamp(18px,3vw,34px); border:1px solid rgba(96,165,250,.22); border-radius:20px; background:linear-gradient(145deg,rgba(20,35,59,.96),rgba(12,19,32,.98)); box-shadow:0 24px 80px rgba(0,0,0,.28); }
-      #rcProjectSetup .rc-setup-kicker { color:#93c5fd; font-size:10px; font-weight:800; letter-spacing:.18em; }
-      #rcProjectSetup h2 { margin:8px 0 4px; font-size:clamp(24px,3vw,34px)!important; }
-      #rcProjectSetup p { color:#9fb0c8!important; }
-      #rcProjectSetup .rc-dropzone { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; min-height:170px; margin:22px 0 12px; border:1px dashed rgba(96,165,250,.55); border-radius:15px; background:rgba(37,99,235,.08); cursor:pointer; text-align:center; }
-      #rcProjectSetup .rc-dropzone:hover { background:rgba(37,99,235,.14); border-color:#60a5fa; }
-      #rcProjectSetup .rc-drop-icon { display:grid; place-items:center; width:38px; height:38px; border-radius:12px; background:#2563eb; color:white; font-size:25px; }
-      #rcProjectSetup .rc-dropzone strong { color:#f8fbff; font-size:15px; }
-      #rcProjectSetup .rc-dropzone span:last-child { color:#8fa2be; font-size:11px; }
-      #rcProjectSetup #rcSetupFiles,#rcProjectSetup #rcSetupScriptFile { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
-      #rcProjectSetup .rc-setup-file-list { padding:10px 12px; min-height:40px; border-radius:9px; background:rgba(2,6,23,.42); color:#a9bad1; font-size:12px; }
-      #rcProjectSetup .rc-script-label { display:block; margin:18px 0 7px; color:#dbeafe; font-weight:700; }
-      #rcProjectSetup textarea { width:100%; padding:12px; border:1px solid rgba(148,163,184,.24); border-radius:10px; background:#080f1b; color:#f8fafc; }
-      #rcProjectSetup .rc-setup-actions { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; flex-wrap:wrap; }
-      #rcProjectSetup .rc-script-file { color:#93c5fd; font-size:12px; cursor:pointer; }
-      #rcProjectSetup #rcSetupContinue { padding:11px 18px; border:0; border-radius:10px; background:#2563eb; color:white; font-weight:800; cursor:pointer; }
-      #rcProjectSetup #rcSetupContinue:disabled { opacity:.45; cursor:not-allowed; }
-      #rcProjectSetup .rc-setup-note { margin-top:14px; font-size:11px; line-height:1.5; }
-    `;
-    document.head.appendChild(setupStyle);
-
-    const fileInput = root.querySelector('#rcLocalAnalyzeFileInput');
-    const setupFiles = setup.querySelector('#rcSetupFiles');
-    const fileList = setup.querySelector('#rcSetupFileList');
-    const continueBtn = setup.querySelector('#rcSetupContinue');
-    const scriptArea = setup.querySelector('#rcSetupScript');
-    const scriptFile = setup.querySelector('#rcSetupScriptFile');
-    setupFiles.addEventListener('change', () => {
-      const files = [...(setupFiles.files || [])];
-      fileList.textContent = files.length ? files.map((file, i) => `${i + 1}. ${file.name} · ${(file.size / 1024 / 1024).toFixed(1)} MB`).join('\n') : 'No clips selected yet';
-      fileList.style.whiteSpace = 'pre-line';
-      continueBtn.disabled = files.length === 0;
-    });
-    scriptFile.addEventListener('change', async () => {
-      const file = scriptFile.files?.[0];
-      if (file) scriptArea.value = await file.text();
-    });
-    continueBtn.addEventListener('click', () => {
-      if (!setupFiles.files?.length || !fileInput) return;
-      const transfer = new DataTransfer();
-      [...setupFiles.files].forEach(file => transfer.items.add(file));
-      fileInput.files = transfer.files;
-      const legacyScript = root.querySelector('#rcScriptTextarea');
-      if (legacyScript) legacyScript.value = scriptArea.value;
-      root.classList.add('rc-editing');
-      setup.style.display = 'none';
-      root.querySelector('#rcPrimaryMediaStatus').textContent = 'Preparing selected footage…';
-      fileInput.dispatchEvent(new Event('change', { bubbles:true }));
-      root.querySelector('#rcTranscribeAnalyzeBtn')?.scrollIntoView({ block:'nearest', behavior:'smooth' });
-    });
-
-    window.switchSuiteWorkspace?.('rough-cut');
-  } catch (error) {
-    console.error('[Gana Rough Cut]', error);
-    editorBody.style.display = 'block';
-    const message = document.createElement('div');
-    message.className = 'm-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200';
-    message.textContent = 'AI Rough Cut could not be opened: ' + (error.message || 'Unknown error');
-    editorBody.parentNode.insertBefore(message, editorBody);
-  }
+    filePicker?.addEventListener('change',()=>{const files=[...(filePicker.files||[])].filter(f=>f.type.startsWith('video/')||/\.(mp4|mov|webm)$/i.test(f.name));if(!files.length||!fileInput)return;const dt=new DataTransfer();files.forEach(f=>{dt.items.add(f);filesByName.set(f.name,f);});fileInput.files=dt.files;status.textContent='Reading '+files.length+' clip(s)…';fileInput.dispatchEvent(new Event('change',{bubbles:true}));filePicker.value='';let tries=0;const refresh=setInterval(()=>{render();tries++;const count=controller()?.timelineDocument?.mediaLibrary?.length||0;if(count>=files.length||tries>120)clearInterval(refresh);},500);});
+    scriptFile?.addEventListener('change',async()=>{const f=scriptFile.files?.[0];if(f)scriptBox.value=await f.text();});
+    auto?.addEventListener('click',()=>{if(scriptInput)scriptInput.value=scriptBox.value;const run=host.querySelector('#rcTranscribeAnalyzeBtn');if(!run){status.textContent='AI Rough Cut control is unavailable.';return;}status.textContent='Transcribing clips, matching the script and preparing your first edit…';run.click();const timer=setInterval(()=>{const label=host.querySelector('#rcTranscriptionProgressLabel')?.textContent;if(label)status.textContent=label;render();const wrap=host.querySelector('#rcTranscriptionProgressWrap');if(!wrap||getComputedStyle(wrap).display==='none'){clearInterval(timer);render();status.textContent='Analysis finished. Review and adjust the generated sequence on the timeline.';}},700);});
+    list?.addEventListener('click',e=>{const b=e.target.closest('[data-asset]');if(!b)return;const p=controller(),a=p?.timelineDocument?.mediaLibrary?.find(x=>x.assetId===b.dataset.asset),f=filesByName.get(a?.fileName);if(!f)return;if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=URL.createObjectURL(f);const v=document.getElementById('stageVideo');if(v){v.pause();v.src=previewUrl;v.load();}status.textContent='Previewing '+a.fileName+'. Drag this clip to the timeline to arrange it manually.';});
+    list?.addEventListener('dragstart',e=>{const b=e.target.closest('[data-asset]');if(b)e.dataTransfer.setData('application/x-gana-asset',b.dataset.asset);});
+    filmstrip?.addEventListener('dragover',e=>e.preventDefault());
+    filmstrip?.addEventListener('drop',e=>{e.preventDefault();const p=controller(),px=Math.max(8,Number(window.timelineController?.pxPerSec||80)),start=Math.max(0,(e.clientX-filmstrip.getBoundingClientRect().left)/px),clipId=e.dataTransfer.getData('application/x-gana-clip'),assetId=e.dataTransfer.getData('application/x-gana-asset');if(!p)return;if(clipId){window.roughCutController.applyTimelineEdit(p.id,{type:'move_clip',clipId,timelineStartSec:start,useSnap:false});}else{const a=p.timelineDocument?.mediaLibrary?.find(x=>x.assetId===assetId);if(!a)return;window.roughCutController.applyTimelineEdit(p.id,{type:'add_overlay_clip',trackId:'V1',assetId:a.assetId,timelineStartSec:start,sourceInSec:0,sourceOutSec:Number(a.durationSec)||0,durationSec:Number(a.durationSec)||0,overlayMode:'base',label:a.fileName});}render();});
+    document.getElementById('rcV2Split')?.addEventListener('click',()=>{const p=controller(),t=Number(timelineClock||0);if(!p||!selectedClipId)return;window.roughCutController.applyTimelineEdit(p.id,{type:'split_clip',clipId:selectedClipId,timelineSec:t});render();});
+    // Play the assembled multi-source sequence through Studio V2's existing preview monitor.
+    let timelineClock=0,playingSequence=false,activeSequenceClip=null;
+    const objectUrls=new Map(),stageVideo=document.getElementById('stageVideo'),playButton=document.getElementById('btnPlayPause');
+    const sequence=()=>{const p=controller();return (p?.timelineDocument?.tracks||[]).filter(t=>t.kind==='video'||t.trackId==='V1').flatMap(t=>t.clips||[]).filter(x=>x.kind==='video').sort((a,b)=>a.timelineStartSec-b.timelineStartSec);};
+    const sourceFor=clip=>{const p=controller(),asset=p?.timelineDocument?.mediaLibrary?.find(x=>x.assetId===clip.assetId),file=filesByName.get(asset?.fileName);if(!file)return null;if(!objectUrls.has(clip.assetId))objectUrls.set(clip.assetId,URL.createObjectURL(file));return objectUrls.get(clip.assetId);};
+    const paintPlayhead=()=>{const clips=sequence(),total=Math.max(0,...clips.map(x=>x.timelineStartSec+x.durationSec)),px=Math.max(8,Number(window.timelineController?.pxPerSec||80)),line=document.getElementById('playheadLine'),time=document.getElementById('timecodeDisplay');if(line)line.style.left='calc(var(--gana-track-gutter, 88px) + '+(timelineClock*px)+'px)';if(time)time.textContent=fmt(timelineClock)+' / '+fmt(total);};
+    const syncPlayIcon=()=>{document.getElementById('iconPlay')?.classList.toggle('hidden',playingSequence);document.getElementById('iconPause')?.classList.toggle('hidden',!playingSequence);};
+    function loadSequenceClip(clip,autoplay){const url=sourceFor(clip);if(!url){status.textContent='Original file for '+(clip.label||'this clip')+' is not available in this browser session.';return;}activeSequenceClip=clip;if(stageVideo.src!==url){stageVideo.src=url;stageVideo.load();stageVideo.onloadedmetadata=()=>{stageVideo.currentTime=Math.max(0,clip.sourceInSec+(timelineClock-clip.timelineStartSec));if(autoplay)stageVideo.play().catch(()=>{});};}else{stageVideo.currentTime=Math.max(0,clip.sourceInSec+(timelineClock-clip.timelineStartSec));if(autoplay)stageVideo.play().catch(()=>{});}}
+    function seekSequence(time,autoplay){const clips=sequence();timelineClock=Math.max(0,time);const clip=clips.find(x=>timelineClock>=x.timelineStartSec&&timelineClock<x.timelineStartSec+x.durationSec);if(clip)loadSequenceClip(clip,autoplay);else if(autoplay){const next=clips.find(x=>x.timelineStartSec>=timelineClock);if(next){timelineClock=next.timelineStartSec;loadSequenceClip(next,true);}else{playingSequence=false;stageVideo.pause();syncPlayIcon();}}paintPlayhead();}
+    stageVideo?.addEventListener('timeupdate',()=>{if(!playingSequence||!activeSequenceClip)return;timelineClock=activeSequenceClip.timelineStartSec+(stageVideo.currentTime-activeSequenceClip.sourceInSec);if(stageVideo.currentTime>=activeSequenceClip.sourceOutSec-0.025){const next=sequence().find(x=>x.timelineStartSec>=activeSequenceClip.timelineStartSec+activeSequenceClip.durationSec-0.02);if(next){timelineClock=next.timelineStartSec;loadSequenceClip(next,true);}else{playingSequence=false;stageVideo.pause();syncPlayIcon();}}paintPlayhead();});
+    playButton?.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();if(playingSequence){playingSequence=false;stageVideo.pause();syncPlayIcon();return;}const clips=sequence();if(!clips.length){if(stageVideo.src)stageVideo.play().catch(()=>{});return;}playingSequence=true;seekSequence(timelineClock,true);syncPlayIcon();},true);
+    filmstrip?.addEventListener('click',e=>{const el=e.target.closest('.rc-v2-clip');if(!el)return;const clip=sequence().find(x=>x.clipId===el.dataset.clipId);if(clip){selectedClipId=clip.clipId;seekSequence(clip.timelineStartSec,false);}});filmstrip?.addEventListener('dblclick',e=>{if(e.target.closest('.rc-v2-clip'))return;const px=Math.max(8,Number(window.timelineController?.pxPerSec||80));seekSequence(Math.max(0,(e.clientX-filmstrip.getBoundingClientRect().left)/px),false);});
+    paintPlayhead();
+    document.getElementById('rcV2Clear')?.addEventListener('click',()=>{const p=controller(),track=p?.timelineDocument?.tracks?.find(t=>t.trackId==='V1');if(track)track.clips=[];selectedClipId=null;render();});
+    document.querySelectorAll('#inspectorDock [data-tab="captions"]').forEach(b=>b.addEventListener('click',render));
+    window.switchSuiteWorkspace?.('rough-cut');render();
+  }catch(error){console.error('[Gana Rough Cut Studio V2]',error);const n=document.createElement('div');n.className='m-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200';n.textContent='Rough Cut could not start: '+(error.message||'Unknown error');editor.prepend(n);}
 })();
