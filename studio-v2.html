@@ -2429,6 +2429,128 @@
         if (scroller) scroller.scrollLeft = 0;
       }
 
+      function bindTimelineClipDrag(c, clip) {
+        clip.addEventListener('pointerdown', event => {
+          if (event.button !== undefined && event.button !== 0) return;
+          if (event.isPrimary === false) return;
+          event.preventDefault();
+          event.stopPropagation();
+          selectCaption(c.id, false);
+
+          const pointerId = event.pointerId;
+          const startX = event.clientX;
+          const startY = event.clientY;
+          const originalStart = Number(c.start) || 0;
+          const originalEnd = Math.max(originalStart + 0.15, Number(c.end) || originalStart + 1);
+          const originalTrackId = c.trackId || null;
+          const beforeSnapshot = JSON.stringify(getCaptions());
+          const trimSide = event.target.closest('[data-trim]')?.getAttribute('data-trim') || null;
+          const scroller = document.getElementById('timelineScroll');
+          const originalScrollLeft = scroller?.scrollLeft || 0;
+          let finalStart = originalStart;
+          let finalEnd = originalEnd;
+          let targetTrackId;
+          let moved = false;
+          let frame = 0;
+          let active = true;
+
+          const findDropTrack = (ev) => {
+            if (!ev || !Number.isFinite(ev.clientX) || !Number.isFinite(ev.clientY)) return undefined;
+            const hit = document.elementFromPoint(ev.clientX, ev.clientY);
+            const extraLane = hit?.closest?.('.timeline-extra-track[data-extra-track]');
+            if (extraLane) return extraLane.dataset.extraTrack || undefined;
+            if (hit?.closest?.('#trackCaptions')) return null;
+            return undefined;
+          };
+          const clearDropTargets = () => {
+            document.querySelectorAll('#trackCaptions.is-drop-target, .timeline-extra-track.is-drop-target')
+              .forEach(lane => lane.classList.remove('is-drop-target'));
+          };
+          const updateDropTarget = ev => {
+            clearDropTargets();
+            const nextTrackId = findDropTrack(ev);
+            if (nextTrackId === undefined) {
+              targetTrackId = undefined;
+              return;
+            }
+            targetTrackId = nextTrackId;
+            const selector = nextTrackId
+              ? '.timeline-extra-track[data-extra-track="' + CSS.escape(nextTrackId) + '"]'
+              : '#trackCaptions';
+            document.querySelector(selector)?.classList.add('is-drop-target');
+          };
+          const paintDragFrame = () => {
+            frame = 0;
+            if (!active) return;
+            setCaptionIntervalSeconds(c, finalStart, finalEnd);
+            clip.style.left = Math.round(finalStart * state.pxPerSec) + 'px';
+            clip.style.width = Math.max(28, Math.round((finalEnd - finalStart) * state.pxPerSec)) + 'px';
+            renderStageCaptions(false);
+          };
+          const schedulePaint = () => { if (!frame) frame = requestAnimationFrame(paintDragFrame); };
+          const onMove = ev => {
+            if (!active || ev.pointerId !== pointerId) return;
+            if (scroller) {
+              const rect = scroller.getBoundingClientRect();
+              if (ev.clientX > rect.right - 30) scroller.scrollLeft += 10;
+              else if (ev.clientX < rect.left + 30) scroller.scrollLeft = Math.max(0, scroller.scrollLeft - 10);
+            }
+            const scrollDelta = (scroller?.scrollLeft || 0) - originalScrollLeft;
+            const delta = (ev.clientX - startX + scrollDelta) / state.pxPerSec;
+            if (Math.abs(ev.clientX - startX) > 3 || Math.abs(ev.clientY - startY) > 3 || Math.abs(scrollDelta) > 0) moved = true;
+            if (trimSide === 'left') {
+              finalStart = Math.max(0, Math.min(originalEnd - 0.15, +(originalStart + delta).toFixed(3)));
+            } else if (trimSide === 'right') {
+              finalEnd = Math.max(originalStart + 0.15, +(originalEnd + delta).toFixed(3));
+            } else {
+              finalStart = Math.max(0, +(originalStart + delta).toFixed(3));
+              finalEnd = +(finalStart + (originalEnd - originalStart)).toFixed(3);
+            }
+            if (!trimSide) updateDropTarget(ev);
+            schedulePaint();
+          };
+          const finish = ev => {
+            if (!active || (ev?.pointerId !== undefined && ev.pointerId !== pointerId)) return;
+            active = false;
+            if (frame) cancelAnimationFrame(frame);
+            if (ev?.type === 'pointercancel') {
+              setCaptionIntervalSeconds(c, originalStart, originalEnd);
+              if (originalTrackId) c.trackId = originalTrackId; else delete c.trackId;
+            } else {
+              setCaptionIntervalSeconds(c, finalStart, finalEnd);
+              if (!trimSide && targetTrackId !== undefined) {
+                if (targetTrackId) c.trackId = targetTrackId;
+                else delete c.trackId;
+              }
+            }
+            clearDropTargets();
+            const trackChanged = (c.trackId || null) !== originalTrackId;
+            const timingChanged = Math.abs(finalStart - originalStart) > 0.001 || Math.abs(finalEnd - originalEnd) > 0.001;
+            if (ev?.type !== 'pointercancel' && moved && (timingChanged || trackChanged)) {
+              state.undoStack.push(beforeSnapshot);
+              if (state.undoStack.length > 30) state.undoStack.shift();
+              state.redoStack = [];
+              updateUndoButtons();
+              saveStorage();
+              renderTimeline();
+              renderStageCaptions(false);
+              renderCueList();
+            } else if (ev?.type === 'pointercancel') {
+              renderTimeline();
+              renderStageCaptions(false);
+            }
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', finish);
+            window.removeEventListener('pointercancel', finish);
+            try { clip.releasePointerCapture(pointerId); } catch (_) {}
+          };
+          try { clip.setPointerCapture(pointerId); } catch (_) {}
+          window.addEventListener('pointermove', onMove, { passive: false });
+          window.addEventListener('pointerup', finish);
+          window.addEventListener('pointercancel', finish);
+        });
+      }
+
       function renderTimeline() {
         const proj = getActiveProject();
         if (!proj) return;
@@ -2480,79 +2602,7 @@
             <div class="tl-trim-handle tl-trim-right" data-trim="right"></div>
           `;
 
-          el.addEventListener('pointerdown', (e) => {
-            if (e.button !== undefined && e.button !== 0) return;
-            e.stopPropagation();
-            e.preventDefault();
-            selectCaption(c.id, false);
-            const trimSide = e.target.getAttribute('data-trim');
-            const pointerId = e.pointerId;
-            const startX = e.clientX;
-            const originalStart = c.start;
-            const originalEnd = c.end;
-            const beforeDragSnapshot = JSON.stringify(getCaptions());
-            const scroll = document.getElementById('timelineScroll');
-            const originalScrollLeft = scroll ? scroll.scrollLeft : 0;
-            let finalStart = originalStart;
-            let finalEnd = originalEnd;
-            let moved = false;
-            let frame = 0;
-            let active = true;
-            const paintDragFrame = () => {
-              frame = 0;
-              if (!active) return;
-              setCaptionIntervalSeconds(c, finalStart, finalEnd);
-              el.style.left = Math.round(finalStart * state.pxPerSec) + 'px';
-              el.style.width = Math.max(28, Math.round((finalEnd - finalStart) * state.pxPerSec)) + 'px';
-              renderStageCaptions(false);
-            };
-            const schedulePaint = () => { if (!frame) frame = requestAnimationFrame(paintDragFrame); };
-            const onMove = ev => {
-              if (!active || ev.pointerId !== pointerId) return;
-              const rect = scroll ? scroll.getBoundingClientRect() : null;
-              if (scroll && rect) {
-                if (ev.clientX > rect.right - 34) scroll.scrollLeft += 14;
-                else if (ev.clientX < rect.left + 34) scroll.scrollLeft = Math.max(0, scroll.scrollLeft - 14);
-              }
-              const scrollDelta = (scroll ? scroll.scrollLeft : 0) - originalScrollLeft;
-              const delta = (ev.clientX - startX + scrollDelta) / state.pxPerSec;
-              if (Math.abs(ev.clientX - startX) > 2 || Math.abs(scrollDelta) > 0) moved = true;
-              if (trimSide === 'left') {
-                finalStart = Math.max(0, Math.min(originalEnd - 0.15, +(originalStart + delta).toFixed(3)));
-                finalEnd = originalEnd;
-              } else if (trimSide === 'right') {
-                finalStart = originalStart;
-                finalEnd = Math.max(originalStart + 0.15, +(originalEnd + delta).toFixed(3));
-              } else {
-                finalStart = Math.max(0, +(originalStart + delta).toFixed(3));
-                finalEnd = +(finalStart + (originalEnd - originalStart)).toFixed(3);
-              }
-              schedulePaint();
-            };
-            const finish = ev => {
-              if (!active || (ev && ev.pointerId !== undefined && ev.pointerId !== pointerId)) return;
-              active = false;
-              if (frame) cancelAnimationFrame(frame);
-              if (moved) {
-                setCaptionIntervalSeconds(c, finalStart, finalEnd);
-                state.undoStack.push(beforeDragSnapshot);
-                if (state.undoStack.length > 30) state.undoStack.shift();
-                state.redoStack = [];
-                updateUndoButtons();
-                saveStorage();
-                renderTimeline();
-                renderStageCaptions(false);
-                renderCueList();
-              }
-              window.removeEventListener('pointermove', onMove);
-              window.removeEventListener('pointerup', finish);
-              window.removeEventListener('pointercancel', finish);
-            };
-            try { el.setPointerCapture(pointerId); } catch (_) {}
-            window.addEventListener('pointermove', onMove);
-            window.addEventListener('pointerup', finish);
-            window.addEventListener('pointercancel', finish);
-          });
+          bindTimelineClipDrag(c, el);
 
           if (!c.trackId) trackCaptions.appendChild(el);
         });
@@ -2563,7 +2613,6 @@
           extraWrap.innerHTML = extraTracks.map(track => `
             <div class="timeline-extra-row">
               <span class="timeline-extra-label">${escapeHtml(track.name || 'Text Layer')}</span>
-              <button type="button" data-remove-track="${escapeHtml(track.id)}" title="Remove layer" class="absolute left-[82px] top-[7px] z-20 text-[9px] text-slate-500 hover:text-rose-300">×</button>
               <div class="timeline-extra-track" data-extra-track="${escapeHtml(track.id)}"></div>
             </div>
           `).join('');
@@ -2578,90 +2627,11 @@
               clip.style.top = '4px';
               clip.style.background = '#6366F1';
               clip.innerHTML = '<div class="tl-trim-handle tl-trim-left" data-trim="left"></div><span class="truncate pointer-events-none">' + escapeHtml(c.text) + '</span><div class="tl-trim-handle tl-trim-right" data-trim="right"></div>';
-              clip.addEventListener('pointerdown', event => {
-                if (event.button !== undefined && event.button !== 0) return;
-                event.stopPropagation();
-                event.preventDefault();
-                selectCaption(c.id, false);
-                const trimSide = event.target.getAttribute('data-trim');
-                const pointerId = event.pointerId;
-                const startX = event.clientX;
-                const originalStart = c.start;
-                const originalEnd = c.end;
-            const beforeDragSnapshot = JSON.stringify(getCaptions());
-                const scroll = document.getElementById('timelineScroll');
-                const originalScrollLeft = scroll ? scroll.scrollLeft : 0;
-                let finalStart = originalStart;
-                let finalEnd = originalEnd;
-                let moved = false;
-                let frame = 0;
-                let active = true;
-                const paintDragFrame = () => {
-                  frame = 0;
-                  if (!active) return;
-                  setCaptionIntervalSeconds(c, finalStart, finalEnd);
-                  clip.style.left = Math.round(finalStart * state.pxPerSec) + 'px';
-                  clip.style.width = Math.max(28, Math.round((finalEnd - finalStart) * state.pxPerSec)) + 'px';
-                  renderStageCaptions(false);
-                };
-                const schedulePaint = () => { if (!frame) frame = requestAnimationFrame(paintDragFrame); };
-                const onMove = ev => {
-                  if (!active || ev.pointerId !== pointerId) return;
-                  const rect = scroll ? scroll.getBoundingClientRect() : null;
-                  if (scroll && rect) {
-                    if (ev.clientX > rect.right - 34) scroll.scrollLeft += 14;
-                    else if (ev.clientX < rect.left + 34) scroll.scrollLeft = Math.max(0, scroll.scrollLeft - 14);
-                  }
-                  const scrollDelta = (scroll ? scroll.scrollLeft : 0) - originalScrollLeft;
-                  const delta = (ev.clientX - startX + scrollDelta) / state.pxPerSec;
-                  if (Math.abs(ev.clientX - startX) > 2 || Math.abs(scrollDelta) > 0) moved = true;
-                  if (trimSide === 'left') {
-                    finalStart = Math.max(0, Math.min(originalEnd - 0.15, +(originalStart + delta).toFixed(3)));
-                    finalEnd = originalEnd;
-                  } else if (trimSide === 'right') {
-                    finalStart = originalStart;
-                    finalEnd = Math.max(originalStart + 0.15, +(originalEnd + delta).toFixed(3));
-                  } else {
-                    finalStart = Math.max(0, +(originalStart + delta).toFixed(3));
-                    finalEnd = +(finalStart + (originalEnd - originalStart)).toFixed(3);
-                  }
-                  schedulePaint();
-                };
-                const finish = ev => {
-                  if (!active || (ev && ev.pointerId !== undefined && ev.pointerId !== pointerId)) return;
-                  active = false;
-                  if (frame) cancelAnimationFrame(frame);
-                  if (moved) {
-                    setCaptionIntervalSeconds(c, finalStart, finalEnd);
-                    state.undoStack.push(beforeDragSnapshot);
-                    if (state.undoStack.length > 30) state.undoStack.shift();
-                    state.redoStack = [];
-                    updateUndoButtons();
-                    saveStorage();
-                    renderTimeline();
-                    renderStageCaptions(false);
-                    renderCueList();
-                  }
-                  window.removeEventListener('pointermove', onMove);
-                  window.removeEventListener('pointerup', finish);
-                  window.removeEventListener('pointercancel', finish);
-                };
-                try { clip.setPointerCapture(pointerId); } catch (_) {}
-                window.addEventListener('pointermove', onMove);
-                window.addEventListener('pointerup', finish);
-                window.addEventListener('pointercancel', finish);
-              });
+              bindTimelineClipDrag(c, clip);
               lane.appendChild(clip);
             });
           });
-          extraWrap.querySelectorAll('[data-remove-track]').forEach(button => button.addEventListener('click', () => {
-            const trackId = button.getAttribute('data-remove-track');
-            pushUndo();
-            proj.captions.forEach(c => { if (c.trackId === trackId) delete c.trackId; });
-            proj.timelineTracks = proj.timelineTracks.filter(track => track.id !== trackId);
-            renderTimeline();
-            saveStorage();
-          }));
+
         }
 
         updatePlayheadUI();
