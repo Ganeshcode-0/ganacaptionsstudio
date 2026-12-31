@@ -31,6 +31,8 @@ test('Legacy Rough Cut workspace is behind a Google-only, noindex auth gate', ()
   assert.ok(legacy.includes('window.ganaAuth?.subscribe?.(updateGate)'));
   assert.ok(legacy.includes('id="workspaceRoughCut"'));
   assert.ok(legacy.includes('id="workspaceBtnRoughCut"'));
+  assert.ok(legacy.includes("if (!['rough-cut', 'nle-bridge'].includes(requestedLegacyWorkspace))"));
+  assert.ok(legacy.includes("const requestedLegacyWorkspace = new URLSearchParams(window.location.search)?.get('workspace')") === false || legacy.includes("get('workspace')?.toLowerCase()"));
   assert.ok(legacy.includes('js/roughcut-studio-engine.js'));
   assert.ok(legacy.includes('js/workflows-ui.js'));
 
@@ -86,4 +88,6 @@ test('The legacy authentication gate inline script parses', () => {
   const gateScript = scripts[scripts.length - 1];
   assert.ok(gateScript.includes('btnLegacyGoogleSignIn'));
   assert.doesNotThrow(() => new vm.Script(gateScript));
+  const legacyWorkspaceRedirect = legacy.split('<script>')[1].split('</script>')[0];
+  assert.doesNotThrow(() => new vm.Script(legacyWorkspaceRedirect));
 });
