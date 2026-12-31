@@ -1158,34 +1158,42 @@
   </div>
 
   <!-- ==================== MODALS ==================== -->
-  <!-- Export Modal (SRT + JSON + Real Burned-In Video Render) -->
-  <div id="modalExport" style="z-index:9000" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-[#141824] border border-white/15 p-5 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">Export Project</h3>
-        <button id="closeExportModal" type="button" class="text-slate-400 hover:text-white text-lg">✕</button>
+  <!-- Minimal export panel: resolution, frame rate and export action only. -->
+  <div id="modalExport" style="z-index:9000" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-[#171717] border border-white/10 p-6 space-y-9 shadow-2xl">
+      <div class="flex justify-end">
+        <button id="closeExportModal" type="button" aria-label="Close export settings" class="text-slate-400 hover:text-white text-xl">✕</button>
       </div>
-      <div class="space-y-2 text-xs text-slate-300">
-        <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Project</span><span id="expProjName" class="font-bold text-white truncate max-w-[180px]">—</span></div>
-        <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Captions</span><span id="expCueCount" class="font-bold text-[#F97316]">0 cues</span></div>
-        <div class="flex justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><span>Canvas</span><span id="expQualityLabel" class="font-bold text-[#2563EB]">1080p 30fps</span></div>
-        <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportQualitySelect">Export quality</label><select id="exportQualitySelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="original">Original</option><option value="360p">360p</option><option value="480p">480p</option><option value="720p">720p</option><option value="1080p" selected>1080p</option><option value="4k">4K</option></select></div>
-        <div class="grid grid-cols-2 gap-2">
-          <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportFpsSelect">FPS</label><select id="exportFpsSelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="24">24 fps</option><option value="25">25 fps</option><option value="30" selected>30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select></div>
-          <div class="flex items-center justify-between p-2.5 rounded-xl bg-[#0B0E16] border border-white/10"><label for="exportBitrateProfileSelect">Profile</label><select id="exportBitrateProfileSelect" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white"><option value="recommended" selected>Recommended</option><option value="higher">Higher</option><option value="maximum">Maximum</option></select></div>
+
+      <section class="space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <label for="exportQualityRange" class="text-base font-semibold text-white">Resolution</label>
+          <span id="exportResolutionValue" class="text-sm text-slate-400">1080p</span>
         </div>
-        <div id="exportSizeEstimate" class="p-2.5 rounded-xl bg-[#2563EB]/5 border border-[#2563EB]/20 text-[11px] text-slate-300">Estimated output size: Calculating…</div>
-        <div class="flex items-center justify-between p-2 rounded-xl bg-[#0B0E16] border border-white/10">
-          <span>Render Mode</span>
-          <select id="exportRenderMode" class="bg-[#141824] border border-white/15 rounded-lg px-2 py-1 text-[11px] font-semibold text-white outline-none">
-            <option value="video">Video + Captions</option>
-            <option value="captions_black">Captions Only (Black Key)</option>
-            <option value="captions_green">Captions Only (Green Screen)</option>
-          </select>
+        <input id="exportQualityRange" type="range" min="0" max="4" step="1" value="2" class="w-full accent-[#35C5D5]" aria-label="Export resolution" />
+        <div class="flex justify-between text-xs text-slate-400"><span>480p</span><span>720p</span><span>1080p</span><span>2k</span><span>4k</span></div>
+        <select id="exportQualitySelect" class="hidden" aria-hidden="true" tabindex="-1">
+          <option value="480p">480p</option><option value="720p">720p</option><option value="1080p" selected>1080p</option><option value="2k">2K</option><option value="4k">4K</option>
+        </select>
+      </section>
+
+      <section class="space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <label for="exportFpsRange" class="text-base font-semibold text-white">Frame rate</label>
+          <span id="exportFpsValue" class="text-sm text-slate-400">30 fps</span>
         </div>
-        <div id="exportQualityReport" class="rounded-xl p-2.5 text-[11px] space-y-1.5 bg-[#0B0E16] border border-white/10"></div>
+        <input id="exportFpsRange" type="range" min="0" max="4" step="1" value="2" class="w-full accent-[#35C5D5]" aria-label="Export frame rate" />
+        <div class="flex justify-between text-xs text-slate-400"><span>24</span><span>25</span><span>30</span><span>50</span><span>60</span></div>
+        <select id="exportFpsSelect" class="hidden" aria-hidden="true" tabindex="-1"><option value="24">24 fps</option><option value="25">25 fps</option><option value="30" selected>30 fps</option><option value="50">50 fps</option><option value="60">60 fps</option></select>
+      </section>
+
+      <button id="btnExportVideo" type="button" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#DCEBFF] to-[#B7F4F0] text-[#102033] font-bold text-base hover:brightness-105 transition">Export</button>
+
+      <div class="hidden" aria-hidden="true">
+        <span id="expProjName">—</span><span id="expCueCount">0 cues</span><span id="expQualityLabel">1080p 30fps</span>
+        <select id="exportBitrateProfileSelect"><option value="recommended" selected>Recommended</option><option value="higher">Higher</option><option value="maximum">Maximum</option></select>
+        <div id="exportSizeEstimate"></div><select id="exportRenderMode"><option value="video">Video + Captions</option></select><div id="exportQualityReport"></div>
       </div>
-      <button id="btnExportVideo" type="button" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#F97316] to-[#FF3B5C] text-[#07090F] font-bold text-xs hover:brightness-110 transition">Render &amp; Download Video</button>
       <div id="exportProgressWrap" class="hidden space-y-2">
         <div class="flex justify-between text-[11px] text-slate-300"><span id="exportProgressLabel">Rendering video…</span><span id="exportPct" class="font-mono">0%</span></div>
         <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden"><div id="exportBar" class="h-full bg-[#2563EB] transition-all" style="width:0%"></div></div>
@@ -5991,6 +5999,7 @@
           }
         }
         syncSourceAwareQualityOptions();
+        syncExportRangeControls();
         updateExportButtonLabel();
         updateExportQualitySummaryLabel();
         updateExportSizeEstimate();
@@ -6005,6 +6014,44 @@
         updateExportQualitySummaryLabel();
         updateExportSizeEstimate();
       });
+      const exportQualityRange = document.getElementById('exportQualityRange');
+      const exportFpsRange = document.getElementById('exportFpsRange');
+      const exportResolutionValue = document.getElementById('exportResolutionValue');
+      const exportFpsValue = document.getElementById('exportFpsValue');
+      const exportQualityOrder = ['480p', '720p', '1080p', '2k', '4k'];
+      const exportFpsOrder = ['24', '25', '30', '50', '60'];
+      function syncExportRangeControls() {
+        const quality = document.getElementById('exportQualitySelect')?.value || '1080p';
+        const fps = document.getElementById('exportFpsSelect')?.value || '30';
+        if (exportQualityRange) exportQualityRange.value = String(Math.max(0, exportQualityOrder.indexOf(quality)));
+        if (exportFpsRange) exportFpsRange.value = String(Math.max(0, exportFpsOrder.indexOf(fps)));
+        if (exportResolutionValue) exportResolutionValue.textContent = EXPORT_QUALITY[quality]?.label || '1080p';
+        if (exportFpsValue) exportFpsValue.textContent = fps + ' fps';
+      }
+      exportQualityRange?.addEventListener('input', () => {
+        const select = document.getElementById('exportQualitySelect');
+        if (!select) return;
+        const requested = exportQualityOrder[Number(exportQualityRange.value)] || '1080p';
+        const requestedOption = Array.from(select.options).find(option => option.value === requested);
+        if (requestedOption?.disabled) {
+          const enabled = Array.from(select.options).filter(option => !option.disabled);
+          const nearest = enabled.sort((a,b) => Math.abs(exportQualityOrder.indexOf(a.value) - Number(exportQualityRange.value)) - Math.abs(exportQualityOrder.indexOf(b.value) - Number(exportQualityRange.value)))[0];
+          if (nearest) select.value = nearest.value;
+        } else select.value = requested;
+        syncExportRangeControls();
+        updateExportQualitySummaryLabel();
+        updateExportSizeEstimate();
+      });
+      exportFpsRange?.addEventListener('input', () => {
+        const select = document.getElementById('exportFpsSelect');
+        if (!select) return;
+        select.value = exportFpsOrder[Number(exportFpsRange.value)] || '30';
+        syncExportRangeControls();
+        updateExportQualitySummaryLabel();
+        updateExportSizeEstimate();
+      });
+      document.getElementById('exportQualitySelect')?.addEventListener('change', syncExportRangeControls);
+      document.getElementById('exportFpsSelect')?.addEventListener('change', syncExportRangeControls);
       document.getElementById('exportFpsSelect')?.addEventListener('change', () => {
         updateExportQualitySummaryLabel();
         updateExportSizeEstimate();
@@ -6084,6 +6131,7 @@
         '480p': { longEdge: 854, bitrate: 1400000, label: '480p' },
         '720p': { longEdge: 1280, bitrate: 2800000, label: '720p' },
         '1080p': { longEdge: 1920, bitrate: 5000000, label: '1080p' },
+        '2k': { longEdge: 2560, bitrate: 12000000, label: '2K' },
         '4k': { longEdge: 3840, bitrate: 18000000, label: '4K' }
       };
 
