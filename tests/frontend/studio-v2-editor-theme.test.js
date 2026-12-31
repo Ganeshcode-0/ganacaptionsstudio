@@ -46,3 +46,14 @@ test('Desktop timeline track body supports pointer scrubbing without stealing cl
   assert.ok(studio.includes('Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10'));
   assert.ok(studio.includes("timelineCanvasForScrub?.addEventListener('pointercancel'"));
 });
+
+test('Mobile layout ignores stale oversized timeline heights and keeps the project header dark', () => {
+  assert.ok(studio.includes('gana:studio:timeline-height:v2'));
+  assert.ok(!studio.includes('const timelineHeightKey = \'gana:studio:timeline-height:v1\''));
+  assert.ok(studio.includes("window.matchMedia('(max-width: 767px)').matches"));
+  assert.ok(studio.includes('Math.min(360, window.innerHeight * 0.38)'));
+  assert.ok(studio.includes('Math.min(520, window.innerHeight * 0.48, window.innerHeight - 210)'));
+  assert.match(studio, /id="editorView"[\s\S]*?<header[^>]*!bg-\[#101010\][^>]*style="background-color:#101010!important/);
+  assert.match(capcut, /#editorView > header\s*\{[\s\S]*background-color:\s*#101010\s*!important/);
+  assert.match(capcut, /max-height:\s*38vh/);
+});
