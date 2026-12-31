@@ -4,8 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script>
-    // Keep the retired editor URL safe: the only supported editing surface is Studio V2.
-    window.location.replace('studio-v2.html');
+    // Old generic editor URLs return to Studio V2. Explicit authenticated workspaces
+    // remain available here so Rough Cut and NLE Bridge can use their dedicated tools.
+    const requestedLegacyWorkspace = new URLSearchParams(window.location.search).get('workspace')?.toLowerCase();
+    if (!['rough-cut', 'nle-bridge'].includes(requestedLegacyWorkspace)) {
+      window.location.replace('studio-v2.html');
+    }
   </script>
   <noscript><meta http-equiv="refresh" content="0;url=studio-v2.html"></noscript>
   <meta name="robots" content="noindex,nofollow,noarchive">
