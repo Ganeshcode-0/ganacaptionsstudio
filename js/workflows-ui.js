@@ -2861,8 +2861,9 @@
         globalScope.showToast?.('Loaded ' + prepared.length + ' recording clip(s) into one editable Rough Cut project.');
         // Persist media asynchronously. Local editing can continue while each clip
         // is uploaded in bounded chunks to the authenticated customer-isolated Drive API.
-        persistRoughCutProjectToCentralDrive(project, prepared, importedAssetIds, status).catch((cloudError) => {
+        project.cloudPersistencePromise = persistRoughCutProjectToCentralDrive(project, prepared, importedAssetIds, status).catch((cloudError) => {
           console.warn('[Gana Rough Cut] Central storage upload failed:', cloudError);
+          return null;
         });
       } catch (err) {
         if (!signal.aborted) {
@@ -3038,6 +3039,25 @@
           timelineCursor = round3(timelineCursor + durationSec);
         }
         const autoCutResult = rcController.autoApplyConfidentCuts(project.id);
+
+        // Once source uploads finish, refresh the cloud manifest with the actual edited timeline.
+        if (project.cloudPersistencePromise) await project.cloudPersistencePromise;
+        const cloudAssets = project.cloudStorage?.assets;
+        if (cloudAssets && globalScope.ganaApiClient?.request) {
+          await globalScope.ganaApiClient.request('/api/drive/projects/' + encodeURIComponent(project.id) + '/manifest', {
+            method: 'PUT',
+            auth: true,
+            body: { manifest: {
+              name: project.title || 'AI Rough Cut',
+              durationSec: Number(project.sourceDurationSec) || 0,
+              originalTranscript: sentences.map(item => item.text).join(' '),
+              roughCutDecisions: { scriptText: plannedScript || '', workspace: 'rough-cut', generatedAt: new Date().toISOString() },
+              timeline: project.timelineDocument,
+              assets: cloudAssets,
+              archived: false
+            } }
+          });
+        }
 
         const textInput = document.getElementById('rcTranscriptImportInput');
         if (textInput) textInput.value = sentences.map(sentence =>
