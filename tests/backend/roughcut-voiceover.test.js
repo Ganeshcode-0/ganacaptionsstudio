@@ -138,7 +138,7 @@ test('Rough Cut ElevenLabs voice-over rejects invalid voice IDs before calling t
         'Content-Type': 'application/json',
         'x-test-user': 'roughcut-voiceover-user'
       },
-      body: JSON.stringify({ text: 'Hello from Gana.', voiceId: 'not-valid' })
+      body: JSON.stringify({ text: 'Hello from Gana.', voiceId: 'bad' })
     });
     assert.strictEqual(response.status, 400);
     assert.strictEqual(providerCalled, false);
