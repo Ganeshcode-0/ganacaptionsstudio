@@ -561,7 +561,7 @@ test('Studio home follows a creator-first layout with one Rough Cut entry and di
 });
 
 test('Rough Cut has one-click automatic analysis and no visible text styling tools', () => {
-  const legacy = fs.readFileSync(path.join(rootDir, 'legacy-studio.html'), 'utf8');
+  const legacy = fs.readFileSync(path.join(root, 'legacy-studio.html'), 'utf8');
   assert.ok(legacy.includes('id="rcTranscribeAnalyzeBtn"'));
   assert.ok(legacy.includes('✦ Auto Rough Cut'));
   assert.ok(legacy.includes('data-rc-panel="visual_inspector">✨ Seamless Cuts'));
