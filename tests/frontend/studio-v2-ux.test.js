@@ -314,8 +314,10 @@ test('Timeline behaves like a mobile editing timeline with fixed track gutter, f
   assert.ok(studio.includes('ev.clientX - rect.left - 88'));
   assert.ok(studio.includes('<span>AUDIO</span>'));
   assert.equal(studio.includes('>A1</div>'), false);
-  assert.ok(studio.includes('<span>BEHIND</span>'));
-  assert.ok(studio.includes('<span>CAPTIONS</span>'));
+  assert.ok(studio.includes('<span>TEXT</span>'));
+  assert.ok(studio.includes('id="trackCaptions"'));
+  assert.equal(studio.includes('id="trackBehind"'), false);
+  assert.equal(studio.includes('id="trackFront"'), false);
 });
 
 test('Public Studio does not render storage-provider controls; legal terms still disclose BYOS', () => {
