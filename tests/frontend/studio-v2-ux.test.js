@@ -406,11 +406,21 @@ test('Task 8-9: Clean MP4/WebM export modal, source-aware dims, FPS/profiles, Ro
   assert.equal(modalHtml.includes('btnExportAss'), false);
   assert.equal(modalHtml.includes('btnExportPremiereXml'), false);
   assert.equal(modalHtml.includes('btnExportAeJsx'), false);
-  assert.ok(modalHtml.includes('id="exportFpsSelect"'));
+  assert.ok(modalHtml.includes('id="exportQualityRange"'));
+  assert.ok(modalHtml.includes('id="exportFpsRange"'));
+  assert.ok(modalHtml.includes('id="exportQualitySelect" class="hidden"'));
+  assert.ok(modalHtml.includes('id="exportFpsSelect" class="hidden"'));
+  assert.ok(modalHtml.includes('id="btnExportVideo"'));
   for (const fps of ['24', '25', '30', '50', '60']) {
     assert.ok(modalHtml.includes(`value="${fps}"`), `Missing FPS option ${fps}`);
   }
-  assert.ok(modalHtml.includes('id="exportBitrateProfileSelect"'));
+  for (const quality of ['480p', '720p', '1080p', '2k', '4k']) {
+    assert.ok(modalHtml.includes(`value="${quality}"`), `Missing resolution ${quality}`);
+  }
+  assert.equal(modalHtml.includes('Export quality</label>'), false);
+  assert.equal(modalHtml.includes('Render Mode'), false);
+  assert.equal(modalHtml.includes('Estimated output size:'), false);
+  assert.ok(studio.includes('function syncExportRangeControls()'));
   for (const profile of ['recommended', 'higher', 'maximum']) {
     assert.ok(modalHtml.includes(`value="${profile}"`), `Missing quality profile ${profile}`);
   }
