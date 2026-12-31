@@ -2788,14 +2788,11 @@
         const primaryAssetId = project.timelineDocument?.primaryAssetId || ('primary_' + project.id);
         const importedAssetIds = [];
         const primaryAsset = (project.timelineDocument?.mediaLibrary || []).find(asset => asset.assetId === primaryAssetId);
-        const primaryClip = project.timelineDocument?.tracks?.find(track => track.trackId === 'V1')?.clips?.[0];
+        const videoTrack = project.timelineDocument?.tracks?.find(track => track.trackId === 'V1');
+        // Source footage belongs in the media bin only. The visible timeline remains empty
+        // until the creator manually arranges clips or Auto Rough Cut builds a first edit.
+        if (videoTrack) videoTrack.clips = [];
         if (primaryAsset) primaryAsset.durationSec = Number(first.metadata.durationSec) || 0;
-        if (primaryClip) {
-          primaryClip.sourceInSec = 0;
-          primaryClip.sourceOutSec = Number(first.metadata.durationSec) || 0;
-          primaryClip.durationSec = Number(first.metadata.durationSec) || 0;
-        }
-        let cursor = 0;
 
         for (let index = 0; index < prepared.length; index++) {
           if (signal.aborted) throw new DOMException('Cancelled', 'AbortError');
@@ -2814,7 +2811,7 @@
           }
 
           if (index > 0) {
-            const asset = rcController.registerGalleryMedia(project.id, {
+            rcController.registerGalleryMedia(project.id, {
               assetId,
               fileName: file.name,
               mediaType: metadata.mediaType,
@@ -2825,25 +2822,13 @@
               sizeBytes: file.size,
               storageMode: cached ? 'browser-cache' : 'session-only'
             });
-            rcController.applyTimelineEdit(project.id, {
-              type: 'add_overlay_clip',
-              trackId: 'V1',
-              assetId: asset.assetId,
-              timelineStartSec: cursor,
-              sourceInSec: 0,
-              sourceOutSec: durationSec,
-              durationSec,
-              overlayMode: 'base',
-              muted: false,
-              volume: 1,
-              label: file.name
-            });
           } else {
             activePrimaryFiles.set(project.id, file);
             const primaryAsset = (project.timelineDocument?.mediaLibrary || []).find(asset => asset.assetId === primaryAssetId);
             if (primaryAsset) {
               primaryAsset.storageMode = cached ? 'browser-cache' : 'session-only';
               primaryAsset.sizeBytes = file.size;
+              primaryAsset.fileName = file.name;
             }
           }
 
@@ -2854,13 +2839,12 @@
             mediaEl.src = blobStore?.getObjectUrl?.(assetId) || URL.createObjectURL(file);
             mediaElementsMap.set(assetId, mediaEl);
           }
-          cursor = round3(cursor + durationSec);
-          if (status) status.textContent = 'Loaded ' + (index + 1) + ' of ' + prepared.length + ' clips into the main video sequence…';
+          if (status) status.textContent = 'Added ' + (index + 1) + ' of ' + prepared.length + ' clips to the media bin. Timeline remains empty until you arrange footage or run Auto Rough Cut.';
         }
 
         project.sourceDurationSec = totalDuration;
         if (project.timelineDocument) project.timelineDocument.sourceDurationSec = totalDuration;
-        project.sourceSequenceClips = JSON.parse(JSON.stringify(project.timelineDocument?.tracks?.find(track => track.trackId === 'V1')?.clips || []));
+        project.sourceSequenceClips = [];
         const primaryUrl = blobStore?.getObjectUrl?.(primaryAssetId) || URL.createObjectURL(first.file);
         const videoEl = document.getElementById('rcVideoPlayer');
         if (videoEl) {
@@ -2903,11 +2887,19 @@
       }
 
       const doc = project.timelineDocument;
-      const clips = (doc?.tracks || [])
-        .filter(track => track.kind === 'video' || track.trackId === 'V1')
-        .flatMap(track => track.clips || [])
-        .filter(clip => clip.kind === 'video' && clip.visible !== false)
-        .sort((a, b) => a.timelineStartSec - b.timelineStartSec);
+      const clips = (doc?.mediaLibrary || [])
+        .filter(asset => asset && asset.mediaType === 'video' && Number(asset.durationSec) > 0)
+        .map(asset => ({
+          clipId: asset.assetId,
+          assetId: asset.assetId,
+          label: asset.fileName || 'Recording clip',
+          timelineStartSec: 0,
+          sourceInSec: 0,
+          sourceOutSec: Number(asset.durationSec) || 0,
+          durationSec: Number(asset.durationSec) || 0,
+          kind: 'video',
+          visible: true
+        }));
       if (!clips.length) {
         globalScope.showToast?.('The project has no video clips to analyse.', 'error');
         return;
@@ -3018,9 +3010,34 @@
         }, { silenceRanges });
 
         updateRoughCutTranscriptionProgress(88, 'Matching takes and identifying edit opportunities across all clips…');
-        const autoCutResult = rcController.autoApplyConfidentCuts(project.id);
         const plannedScript = document.getElementById('rcScriptTextarea')?.value?.trim();
         if (plannedScript) rcController.attachAndMatchScript(project.id, plannedScript);
+
+        // Turn transcript dialogue spans into an editable first-pass sequence.
+        // Source assets remain in the media library; only selected speech ranges enter V1.
+        const videoTrack = project.timelineDocument?.tracks?.find(track => track.trackId === 'V1');
+        if (videoTrack) videoTrack.clips = [];
+        const assetOrder = new Map((doc.mediaLibrary || []).map((asset, index) => [asset.assetId, index]));
+        const sequenceSegments = sentences.slice().sort((a, b) =>
+          (assetOrder.get(a.mediaAssetId) ?? 9999) - (assetOrder.get(b.mediaAssetId) ?? 9999) ||
+          a.startSec - b.startSec
+        );
+        let timelineCursor = 0;
+        for (const sentence of sequenceSegments) {
+          const asset = (doc.mediaLibrary || []).find(item => item.assetId === sentence.mediaAssetId);
+          if (!asset) continue;
+          const sourceInSec = Math.max(0, Number(sentence.startSec) - 0.12);
+          const sourceOutSec = Math.min(Number(asset.durationSec) || Number(sentence.endSec) + 0.12, Number(sentence.endSec) + 0.18);
+          const durationSec = round3(Math.max(0.12, sourceOutSec - sourceInSec));
+          rcController.applyTimelineEdit(project.id, {
+            type: 'add_overlay_clip', trackId: 'V1', assetId: asset.assetId,
+            timelineStartSec: timelineCursor, sourceInSec, sourceOutSec,
+            durationSec, overlayMode: 'base', muted: false, volume: 1,
+            label: asset.fileName || 'Selected dialogue'
+          });
+          timelineCursor = round3(timelineCursor + durationSec);
+        }
+        const autoCutResult = rcController.autoApplyConfidentCuts(project.id);
 
         const textInput = document.getElementById('rcTranscriptImportInput');
         if (textInput) textInput.value = sentences.map(sentence =>
