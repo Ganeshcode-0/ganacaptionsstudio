@@ -388,6 +388,23 @@
       75% { transform: translate(-50%, -50%) rotate(2deg); }
     }
 
+    /* Gana editor chrome: neutral charcoal like a desktop video editor. */
+    #editorView { background: #171717 !important; color: #e5e7eb; --bg-obsidian: #141414; --bg-surface: #1e1e1e; --bg-elevated: #292929; --border-subtle: rgba(255,255,255,.10); }
+    #editorView #editorBody, #editorView #stageAndTimeline { background: #171717; color: #e5e7eb; }
+    #editorView #inspectorDock { background: #1d1d1d; color: #e5e7eb; border-color: rgba(255,255,255,.10); }
+    #editorView #timelineSection { background: #181818 !important; }
+    #editorView .timeline-track-gutter { background: linear-gradient(90deg,#202020 0%,#202020 88%,rgba(32,32,32,.94) 100%); border-color: rgba(255,255,255,.09); }
+    #editorView .timeline-extra-row { background: #1b1b1b; border-color: rgba(255,255,255,.07); }
+    #editorView .timeline-extra-label { background: #202020; color: #c4c4c4; }
+    #editorView .timeline-track-gutter svg { width: 12px; height: 12px; flex: 0 0 12px; margin-right: 6px; fill: none; stroke: #a3a3a3; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #editorView .timeline-extra-icon { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; margin-right: 5px; border-radius: 3px; background: #343434; color: #e5e5e5; font-size: 9px; font-weight: 800; }
+    #editorView .timeline-extra-track.is-drop-target, #editorView #trackCaptions.is-drop-target { outline: 1px solid #60a5fa; outline-offset: -1px; background-color: rgba(59,130,246,.12); }
+    #editorView #playheadLine { left: 88px !important; will-change: transform; }
+    #editorView #playheadGrabber { background: #f5f5f5; border-color: #737373; }
+    #editorView #canvasSelectionBox { touch-action: none; cursor: move; }
+    #editorView .tl-clip { background-image: linear-gradient(180deg,rgba(255,255,255,.08),transparent); box-shadow: inset 0 0 0 1px rgba(0,0,0,.16); }
+    #editorView .tl-clip.selected { box-shadow: 0 0 0 2px #f5f5f5, 0 3px 12px rgba(0,0,0,.3); }
+
     /* Automatic Responsive Layout (Zero Manual Toggle) */
     #editorBody {
       display: grid;
@@ -784,11 +801,9 @@
           <button id="timelineResizeHandle" type="button" aria-label="Resize timeline panel" title="Drag to enlarge or shrink the timeline" class="w-full shrink-0"></button>
           <div class="h-8 px-3 border-b border-white/5 flex items-center justify-between gap-2 text-[10px] text-slate-400">
             <div class="flex items-center gap-2 min-w-0">
-              <span id="timelineTimecode" class="shrink-0 font-mono text-[11px] font-semibold tracking-wide text-white tabular-nums">00:00 / 00:00</span>
               <span class="hidden lg:inline truncate text-[9px] text-slate-500">Scroll for layers · Drag clips to move · Drag edges to trim</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <button id="btnAddTimelineLayer" type="button" class="px-2 py-1 rounded-md bg-[#F97316]/15 border border-[#F97316]/35 text-[#FB923C] text-[10px] font-bold">＋ Text Layer</button>
               <button id="btnTimelineFit" type="button" class="px-2 py-1 rounded-md border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-bold" title="Fit the full project in the timeline">Fit</button>
               <span>Zoom</span>
               <input id="tlZoomRange" type="range" min="8" max="320" value="80" class="cc-slider w-20" />
@@ -801,28 +816,28 @@
 
               <!-- Video track -->
               <div class="h-11 mt-1.5 relative flex items-center">
-                <div class="timeline-track-gutter"><span>VIDEO</span></div>
+                <div class="timeline-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>VIDEO</span></div>
                 <button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="sticky left-2 z-20 -ml-[80px] mr-[58px] px-1.5 py-0.5 rounded bg-black/75 hover:bg-black text-[9px] font-bold text-slate-300 flex items-center gap-1"><span>V</span><span id="v1EyeIcon">👁</span></button>
                 <div id="filmstripBar" class="absolute left-[88px] top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
               </div>
 
               <!-- Unified text/caption lane. Behind-person rendering remains a caption property, not a separate confusing track. -->
               <div class="h-10 mt-1.5 relative">
-                <div class="timeline-track-gutter"><span>TEXT</span></div>
+                <div class="timeline-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M12 6v13M8 19h8"/></svg><span>TEXT</span></div>
                 <div id="trackCaptions" class="absolute left-[88px] right-0 top-0 bottom-0"></div>
               </div>
 
               <!-- Audio track -->
               <div class="h-7 mt-1 relative">
-                <div class="timeline-track-gutter"><span>AUDIO</span></div>
+                <div class="timeline-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-9v4"/></svg><span>AUDIO</span></div>
                 <div id="trackWaveform" class="absolute left-[88px] top-0.5 bottom-0.5 rounded bg-[#0E1719] border border-emerald-500/20 flex items-end gap-[1px] px-0.5 overflow-hidden"></div>
               </div>
               <div id="timelineExtraTracks" class="relative"></div>
 
               <!-- Fixed timeline origin and moving playhead -->
               <div id="timelineStartLine" aria-hidden="true" class="absolute top-0 bottom-0 left-[88px] w-px bg-white/45 z-20 pointer-events-none"></div>
-              <div id="playheadLine" class="absolute top-0 bottom-0 w-[2px] bg-white z-30 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.8)]" style="left: 0px;">
-                <div class="w-3 h-3 -ml-[5px] bg-white rounded-b-sm"></div>
+              <div id="playheadLine" class="absolute top-0 bottom-0 w-[2px] bg-white z-30 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.8)]" style="left: 88px; transform: translate3d(0,0,0);">
+                <button id="playheadGrabber" type="button" aria-label="Drag playhead to seek" class="pointer-events-auto absolute -top-0.5 -left-[9px] w-5 h-5 rounded-b-md bg-white border border-slate-300 cursor-ew-resize touch-none shadow"></button>
               </div>
             </div>
           </div>
@@ -841,12 +856,6 @@
           </button>
           <button type="button" data-sheet="animation" class="mob-dock-btn flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-slate-300">
             <span class="text-sm">◎</span><span>Animation</span>
-          </button>
-          <button type="button" id="btnMobAddText" class="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-[#F97316]">
-            <span class="text-sm">＋</span><span>Add Text Layer</span>
-          </button>
-          <button type="button" id="btnMobSplit" class="flex flex-col items-center gap-0.5 px-2.5 py-1 text-[10px] font-medium text-slate-300">
-            <span class="text-sm">][</span><span>Split</span>
           </button>
         </nav>
       </div>
@@ -877,7 +886,6 @@
               <div class="flex items-center gap-1">
                 <button id="btnAutoCaptionsTop" type="button" title="Auto-generate timed captions from video audio" class="px-2 py-1 rounded-lg bg-[#2563EB]/15 text-[#2563EB] border border-[#2563EB]/35 text-[11px] font-bold hover:bg-[#2563EB]/25">✨ Auto</button>
                 <button id="btnAddCaptionTop" type="button" title="Add a new editable text layer at the playhead" class="px-2.5 py-1.5 rounded-lg bg-[#F97316] text-[#07090F] border border-[#F97316] text-[11px] font-black hover:brightness-110">＋ Add Text</button>
-                <button id="btnSplitSelectedTop" type="button" class="px-2 py-1 rounded-lg bg-white/5 text-slate-300 border border-white/10 text-[11px] font-semibold hover:bg-white/10">Split</button>
               </div>
             </div>
 
@@ -2612,7 +2620,7 @@
         if (extraWrap) {
           extraWrap.innerHTML = extraTracks.map(track => `
             <div class="timeline-extra-row">
-              <span class="timeline-extra-label">${escapeHtml(track.name || 'Text Layer')}</span>
+              <span class="timeline-extra-label"><span class="timeline-extra-icon">T</span>${escapeHtml(track.name || 'Text Layer')}</span>
               <div class="timeline-extra-track" data-extra-track="${escapeHtml(track.id)}"></div>
             </div>
           `).join('');
@@ -2643,7 +2651,7 @@
         const timecode = current + ' / ' + total;
         const playhead = document.getElementById('playheadLine');
         const timelineOrigin = 88;
-        if (playhead) playhead.style.left = (timelineOrigin + Math.round(state.currentTime * state.pxPerSec)) + 'px';
+        if (playhead) playhead.style.transform = 'translate3d(' + Math.round(state.currentTime * state.pxPerSec) + 'px,0,0)';
         if (state.playing) {
           const scroller = document.getElementById('timelineScroll');
           if (scroller) {
@@ -2654,8 +2662,6 @@
         }
         const headerTimecode = document.getElementById('timecodeDisplay');
         if (headerTimecode) headerTimecode.textContent = timecode;
-        const timelineTimecode = document.getElementById('timelineTimecode');
-        if (timelineTimecode) timelineTimecode.textContent = timecode;
       }
 
       // ==================== INSPECTOR PANELS ====================
@@ -3456,32 +3462,61 @@
 
         bbox.addEventListener('pointerdown', (e) => {
           if (e.target.closest('.canvas-bbox-handle')) return;
+          if (e.button !== undefined && e.button !== 0) return;
           const c = getSelectedCaption();
           if (!c) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const pointerId = e.pointerId;
           const frame = document.getElementById('videoFrame').getBoundingClientRect();
           const startX = e.clientX, startY = e.clientY;
-          const origX = c.x || 50, origY = c.y;
-          let moved = false;
-
-          const onMove = (ev) => {
-            moved = true;
-            let nx = Math.max(14, Math.min(86, origX + ((ev.clientX - startX) / frame.width) * 100));
-            let ny = Math.max(12, Math.min(88, origY + ((ev.clientY - startY) / frame.height) * 100));
-            if (Math.abs(nx - 50) < 2.5) { nx = 50; snapV.classList.remove('hidden'); } else snapV.classList.add('hidden');
-            if (Math.abs(ny - 50) < 2.5) { ny = 50; snapH.classList.remove('hidden'); } else snapH.classList.add('hidden');
-            c.x = nx; c.y = ny;
+          const origX = Number.isFinite(Number(c.x)) ? Number(c.x) : 50;
+          const origY = Number.isFinite(Number(c.y)) ? Number(c.y) : 50;
+          const beforeSnapshot = JSON.stringify(getCaptions());
+          let nextX = origX, nextY = origY, moved = false, raf = 0, active = true;
+          const paint = () => {
+            raf = 0;
+            if (!active) return;
+            c.x = nextX;
+            c.y = nextY;
             renderStageCaptions(false);
-            syncStyleControls();
           };
-          const onUp = () => {
+          const onMove = ev => {
+            if (!active || ev.pointerId !== pointerId) return;
+            nextX = Math.max(8, Math.min(92, origX + ((ev.clientX - startX) / Math.max(1, frame.width)) * 100));
+            nextY = Math.max(8, Math.min(92, origY + ((ev.clientY - startY) / Math.max(1, frame.height)) * 100));
+            moved = moved || Math.abs(ev.clientX - startX) > 2 || Math.abs(ev.clientY - startY) > 2;
+            if (Math.abs(nextX - 50) < 2.5) { nextX = 50; snapV.classList.remove('hidden'); } else snapV.classList.add('hidden');
+            if (Math.abs(nextY - 50) < 2.5) { nextY = 50; snapH.classList.remove('hidden'); } else snapH.classList.add('hidden');
+            if (!raf) raf = requestAnimationFrame(paint);
+          };
+          const onUp = ev => {
+            if (!active || (ev?.pointerId !== undefined && ev.pointerId !== pointerId)) return;
+            active = false;
+            if (raf) cancelAnimationFrame(raf);
             snapV.classList.add('hidden');
             snapH.classList.add('hidden');
+            if (ev?.type === 'pointercancel') {
+              c.x = origX; c.y = origY;
+            } else if (moved) {
+              c.x = nextX; c.y = nextY;
+              state.undoStack.push(beforeSnapshot);
+              if (state.undoStack.length > 30) state.undoStack.shift();
+              state.redoStack = [];
+              updateUndoButtons();
+              saveStorage();
+            }
+            renderStageCaptions(false);
+            syncStyleControls();
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
-            if (moved) pushUndo();
+            window.removeEventListener('pointercancel', onUp);
+            try { bbox.releasePointerCapture(pointerId); } catch (_) {}
           };
-          window.addEventListener('pointermove', onMove);
+          try { bbox.setPointerCapture(pointerId); } catch (_) {}
+          window.addEventListener('pointermove', onMove, { passive: false });
           window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onUp);
         });
 
         scaleHandle.addEventListener('pointerdown', (e) => {
@@ -5106,19 +5141,36 @@
       document.getElementById('btnUndo').addEventListener('click', undoCaptionEdit);
       document.getElementById('btnRedo').addEventListener('click', redoCaptionEdit);
 
-      document.getElementById('timelineRuler').addEventListener('pointerdown', (e) => {
-        const rect = document.getElementById('timelineCanvas').getBoundingClientRect();
-        const scrub = (ev) => {
-          state.currentTime = Math.min(state.duration, Math.max(0, +((ev.clientX - rect.left - 88) / state.pxPerSec).toFixed(2)));
+      function beginTimelineScrub(event) {
+        if (event.button !== undefined && event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const pointerId = event.pointerId;
+        const scroller = document.getElementById('timelineScroll');
+        const scrub = ev => {
+          if (ev.pointerId !== pointerId || !scroller) return;
+          const rect = scroller.getBoundingClientRect();
+          const contentX = ev.clientX - rect.left + scroller.scrollLeft - 88;
+          state.currentTime = Math.max(0, Math.min(state.duration, +(contentX / Math.max(8, state.pxPerSec)).toFixed(3)));
           syncVideoTime();
           updatePlayheadUI();
           renderStageCaptions(false);
         };
-        scrub(e);
-        const onUp = () => { window.removeEventListener('pointermove', scrub); window.removeEventListener('pointerup', onUp); };
-        window.addEventListener('pointermove', scrub);
-        window.addEventListener('pointerup', onUp);
-      });
+        const finish = ev => {
+          if (ev?.pointerId !== undefined && ev.pointerId !== pointerId) return;
+          window.removeEventListener('pointermove', scrub);
+          window.removeEventListener('pointerup', finish);
+          window.removeEventListener('pointercancel', finish);
+        };
+        try { event.currentTarget.setPointerCapture(pointerId); } catch (_) {}
+        scrub(event);
+        window.addEventListener('pointermove', scrub, { passive: false });
+        window.addEventListener('pointerup', finish);
+        window.addEventListener('pointercancel', finish);
+      }
+      document.getElementById('timelineRuler').addEventListener('pointerdown', beginTimelineScrub);
+      document.getElementById('playheadGrabber')?.addEventListener('pointerdown', beginTimelineScrub);
+
       document.getElementById('tlZoomRange').addEventListener('input', (e) => setTimelineZoom(Number(e.target.value)));
       document.getElementById('btnTimelineFit')?.addEventListener('click', fitTimelineToView);
       const timelineScroller = document.getElementById('timelineScroll');
@@ -5268,14 +5320,7 @@
         persistInspectorLayout();
       });
       window.addEventListener('resize', () => applyInspectorWidth(requestedInspectorWidth));
-      document.getElementById('btnMobAddText').addEventListener('click', () => {
-        addNewCaptionAtPlayhead();
-        setInspectorTab('style', true);
-      });
-      document.getElementById('btnAddTimelineLayer')?.addEventListener('click', createTimelineTextLayer);
-      document.getElementById('btnMobSplit').addEventListener('click', splitSelectedCaption);
       document.getElementById('btnAddCaptionTop').addEventListener('click', () => addNewCaptionAtPlayhead());
-      document.getElementById('btnSplitSelectedTop').addEventListener('click', splitSelectedCaption);
 
       // Script / SRT sub-tab
       document.getElementById('subTabCueList').addEventListener('click', () => {
