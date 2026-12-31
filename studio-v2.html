@@ -393,13 +393,13 @@
     #editorView #editorBody, #editorView #stageAndTimeline { background: #171717; color: #e5e7eb; }
     #editorView #inspectorDock { background: #1d1d1d; color: #e5e7eb; border-color: rgba(255,255,255,.10); }
     #editorView #timelineSection { background: #181818 !important; }
-    #editorView .timeline-track-gutter { background: linear-gradient(90deg,#202020 0%,#202020 88%,rgba(32,32,32,.94) 100%); border-color: rgba(255,255,255,.09); }
+    #editorView .timeline-track-gutter { background: linear-gradient(90deg,#202020 0%,#202020 88%,rgba(32,32,32,.94) 100%); border-color: rgba(255,255,255,.09); position: sticky; left: 0; z-index: 18; }
     #editorView .timeline-extra-row { background: #1b1b1b; border-color: rgba(255,255,255,.07); }
-    #editorView .timeline-extra-label { background: #202020; color: #c4c4c4; }
+    #editorView .timeline-extra-label { background: #202020; color: #c4c4c4; position: sticky; left: 8px; z-index: 19; }
     #editorView .timeline-track-gutter svg { width: 12px; height: 12px; flex: 0 0 12px; margin-right: 6px; fill: none; stroke: #a3a3a3; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     #editorView .timeline-extra-icon { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; margin-right: 5px; border-radius: 3px; background: #343434; color: #e5e5e5; font-size: 9px; font-weight: 800; }
     #editorView .timeline-extra-track.is-drop-target, #editorView #trackCaptions.is-drop-target { outline: 1px solid #60a5fa; outline-offset: -1px; background-color: rgba(59,130,246,.12); }
-    #editorView #playheadLine { left: 88px !important; will-change: transform; }
+    #editorView #playheadLine { left: 50% !important; transform: translateX(-1px) !important; will-change: auto; }
     #editorView #playheadGrabber { background: #f5f5f5; border-color: #737373; }
     #editorView #canvasSelectionBox { touch-action: none; cursor: move; }
     #editorView .tl-clip { background-image: linear-gradient(180deg,rgba(255,255,255,.08),transparent); box-shadow: inset 0 0 0 1px rgba(0,0,0,.16); }
@@ -570,7 +570,7 @@
   <div id="homeView" class="h-full w-full flex flex-col bg-gradient-to-b from-[#EFF6FF] via-white to-[#FFF7ED]/40 text-slate-900 overflow-y-auto scroll-smooth">
     <header class="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
       <a href="/" title="Back to Landing Page" class="flex items-center gap-2.5 group">
-        <img src="assets/gana-logo.png" alt="Gana Studio" class="w-8 h-8 rounded-xl object-cover shadow-lg shadow-[#F97316]/25 group-hover:scale-105 transition-transform" />
+        <img src="assets/gana-logo.png" alt="Gana Studio" class="w-10 h-10 rounded-xl bg-white p-0.5 object-contain shadow-sm ring-1 ring-blue-100 group-hover:scale-105 transition-transform" />
         <div>
           <div class="text-sm font-bold tracking-tight text-zinc-900 leading-none group-hover:text-[#F97316] transition-colors">Gana Captions Studio</div>
         </div>
@@ -583,15 +583,25 @@
             <span id="homeAccountPill" class="hidden sm:block max-w-[180px] truncate text-[11px] text-zinc-700 font-semibold">Gana Workspace</span>
             <span aria-hidden="true" class="text-[10px] text-zinc-500">▾</span>
           </button>
-          <div id="homeAccountMenu" role="menu" aria-label="Account menu" class="hidden absolute right-0 top-full mt-2 z-[80] w-56 rounded-xl border border-blue-100 bg-white p-1.5 shadow-2xl shadow-blue-950/15">
-            <button type="button" data-home-menu-action="projects" role="menuitem" class="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-zinc-700 hover:bg-blue-50">Your Projects</button>
-            <button type="button" data-home-menu-action="new-project" role="menuitem" class="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-zinc-700 hover:bg-blue-50">New Editing</button>
-            <button type="button" data-home-menu-action="usage" role="menuitem" class="w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-zinc-700 hover:bg-blue-50">Usage &amp; Billing</button>
-            <a href="template-library.html" role="menuitem" class="block rounded-lg px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-blue-50">Template Library</a>
-            <a href="/legacy-studio?workspace=nle-bridge#editor" role="menuitem" class="block rounded-lg px-3 py-2 text-xs font-semibold text-zinc-700 hover:bg-blue-50">NLE Bridge</a>
-            <div class="my-1 border-t border-zinc-100"></div>
-            <button id="btnHomeMenuSignOut" type="button" data-home-menu-action="sign-out" role="menuitem" class="hidden w-full rounded-lg px-3 py-2 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50">Sign out</button>
-            <span id="homeMenuSignInHint" class="block px-3 py-2 text-[10px] text-zinc-500">Sign in with Google to sync your projects.</span>
+          <div id="homeAccountMenu" role="menu" aria-label="Account menu" class="hidden absolute right-0 top-full mt-2 z-[80] w-72 rounded-2xl border border-blue-100 bg-white p-2 shadow-2xl shadow-blue-950/15">
+            <div class="flex items-center gap-3 rounded-xl bg-blue-50/80 px-3 py-3">
+              <span id="homeMenuAvatar" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white ring-2 ring-white">G</span>
+              <span class="min-w-0 flex-1">
+                <span id="homeAccountMenuName" class="block truncate text-xs font-bold text-slate-900">Gana Account</span>
+                <span id="homeAccountMenuEmail" class="mt-0.5 block truncate text-[10px] text-slate-500">Sign in with Google</span>
+                <span id="homeAccountMenuPlan" class="mt-1 inline-flex rounded-full bg-white px-2 py-0.5 text-[9px] font-semibold text-blue-700">Account</span>
+              </span>
+            </div>
+            <div class="my-2 border-t border-slate-100"></div>
+            <button type="button" data-home-menu-action="profile" role="menuitem" class="w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-blue-50">Profile &amp; Account</button>
+            <button type="button" data-home-menu-action="projects" role="menuitem" class="w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-blue-50">Your Projects</button>
+            <button type="button" data-home-menu-action="new-project" role="menuitem" class="w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-blue-50">New Editing</button>
+            <button type="button" data-home-menu-action="usage" role="menuitem" class="w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-blue-50">Billing, Plans &amp; Usage</button>
+            <a href="template-library.html" role="menuitem" class="block rounded-lg px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-blue-50">Template Library</a>
+            <a href="/legacy-studio?workspace=nle-bridge#editor" role="menuitem" class="block rounded-lg px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-blue-50">NLE Bridge</a>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button id="btnHomeMenuSignOut" type="button" data-home-menu-action="sign-out" role="menuitem" class="hidden w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50">Sign out</button>
+            <span id="homeMenuSignInHint" class="block px-3 py-2 text-[10px] leading-relaxed text-slate-500">Sign in with Google to sync projects and manage your account.</span>
           </div>
         </div>
       </div>
@@ -603,61 +613,48 @@
           <p class="text-xs font-semibold tracking-wide text-blue-700">VIDEO CREATE</p>
           <h1 id="homeGetStartedTitle" class="mt-1 flex items-center gap-2 text-3xl font-extrabold tracking-tight text-slate-900">Get started <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white text-xl" aria-hidden="true">›</span></h1>
         </div>
-        <div class="grid grid-cols-2 gap-3">
-          <button id="btnNewEditing" type="button" class="group min-h-[132px] rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50 to-white px-3 py-5 flex flex-col items-center justify-center gap-2 shadow-sm hover:border-blue-400 hover:shadow-lg hover:shadow-blue-900/10 active:scale-[.99] transition">
-            <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-950 text-white text-3xl font-semibold group-hover:bg-blue-700 transition" aria-hidden="true">+</span>
-            <span class="text-base font-semibold text-slate-900">New video</span>
-            <span class="text-[10px] text-slate-500">Start a new edit</span>
-          </button>
-          <button id="homeToolCaptions" type="button" class="group min-h-[132px] rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50 to-white px-3 py-5 flex flex-col items-center justify-center gap-2 shadow-sm hover:border-blue-400 hover:shadow-lg hover:shadow-blue-900/10 active:scale-[.99] transition">
-            <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-950 text-white text-2xl group-hover:bg-blue-700 transition" aria-hidden="true">Cc</span>
-            <span class="text-base font-semibold text-slate-900">Auto Captions</span>
-            <span class="text-[10px] text-slate-500">Create word-timed captions</span>
-          </button>
-        </div>
+        <button id="btnNewEditing" type="button" class="w-full min-h-[148px] rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50 to-white px-4 py-5 flex flex-col items-center justify-center gap-2.5 shadow-sm hover:border-blue-400 hover:shadow-lg hover:shadow-blue-900/10 active:scale-[.99] transition">
+          <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-950 text-white text-3xl font-semibold" aria-hidden="true">+</span>
+          <span class="text-base font-bold text-slate-900">New editing</span>
+          <span class="text-[11px] text-slate-500">Select a video or drag and drop MP4 / MOV here</span>
+        </button>
         <input id="homeVideoInput" type="file" accept="video/*" class="hidden" />
       </section>
 
+      <section id="homeRoughCutToolSection" aria-labelledby="homeRoughCutToolTitle" class="mt-5">
+        <a href="/legacy-studio?workspace=rough-cut#editor" class="group flex items-center gap-3 rounded-2xl border border-blue-100 bg-white p-3.5 shadow-sm transition hover:border-blue-400 hover:shadow-md">
+          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 group-hover:bg-blue-100 transition" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="m8 7.5 12 9M8 16.5 20 7M14.5 5.5l2-2M14.5 18.5l2 2"/></svg>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span id="homeRoughCutToolTitle" class="block text-sm font-bold text-slate-900">AI Rough Cut</span>
+            <span class="mt-0.5 block text-[10px] leading-relaxed text-slate-500">Find false starts and repeated takes, choose stronger takes and build an editable timeline.</span>
+          </span>
+          <span class="text-lg font-semibold text-blue-600 transition group-hover:translate-x-0.5" aria-hidden="true">›</span>
+        </a>
+      </section>
+
       <section aria-labelledby="homeRecentTitle" class="mt-8">
-        <div class="mb-3 flex items-end justify-between gap-3">
-          <div>
-            <h2 id="homeRecentTitle" class="text-lg font-bold tracking-tight text-slate-900">Recent projects</h2>
+        <div class="mb-3 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h2 id="homeRecentTitle" class="text-lg font-bold tracking-tight text-slate-900">Your Projects</h2>
             <div id="draftCountLabel" class="mt-0.5 text-[11px] text-slate-500">0 projects</div>
           </div>
-          <span class="text-[10px] text-slate-500">Saved automatically</span>
+          <div class="flex items-center gap-2">
+            <input id="homeProjectSearchInput" type="search" autocomplete="off" class="hidden w-40 sm:w-56 rounded-full border border-blue-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100" placeholder="Search projects…" aria-label="Search projects" />
+            <button id="btnToggleProjectSearch" type="button" aria-label="Search projects" aria-expanded="false" aria-controls="homeProjectSearchInput" class="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm hover:border-blue-400 hover:text-blue-700 transition">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+            </button>
+          </div>
         </div>
         <div id="draftsGrid" class="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1 snap-x snap-mandatory"></div>
       </section>
-
-      <section aria-labelledby="homePopularToolsTitle" class="mt-8">
-        <div class="mb-3 flex items-center justify-between gap-3">
-          <h2 id="homePopularToolsTitle" class="text-lg font-bold tracking-tight text-slate-900">Popular tools</h2>
-          <span class="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-semibold text-slate-500">Gana Studio</span>
-        </div>
-        <div class="grid grid-cols-3 gap-2.5">
-          <a href="/legacy-studio?workspace=rough-cut#editor" class="group flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-xl border border-blue-100 bg-white px-2 py-3 text-center shadow-sm hover:border-blue-400 hover:shadow-md transition">
-            <span class="text-2xl text-slate-700 group-hover:text-blue-700" aria-hidden="true">✂</span>
-            <span class="text-xs font-semibold text-slate-900">AI Rough Cut</span>
-            <span class="text-[9px] leading-tight text-slate-500">Analyse and build an edit</span>
-          </a>
-          <a href="template-library.html" class="group flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-xl border border-blue-100 bg-white px-2 py-3 text-center shadow-sm hover:border-blue-400 hover:shadow-md transition">
-            <span class="text-2xl text-slate-700 group-hover:text-blue-700" aria-hidden="true">▦</span>
-            <span class="text-xs font-semibold text-slate-900">Templates</span>
-            <span class="text-[9px] leading-tight text-slate-500">Browse caption styles</span>
-          </a>
-          <button type="button" id="btnHomeProjectsTool" class="group flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-xl border border-blue-100 bg-white px-2 py-3 text-center shadow-sm hover:border-blue-400 hover:shadow-md transition">
-            <span class="text-2xl text-slate-700 group-hover:text-blue-700" aria-hidden="true">▤</span>
-            <span class="text-xs font-semibold text-slate-900">Projects</span>
-            <span class="text-[9px] leading-tight text-slate-500">View saved edits</span>
-          </button>
-        </div>
-      </section>
     </main>
     <div id="homeUsageModal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="homeUsageTitle">
-      <div class="w-full max-w-md rounded-2xl border border-blue-100 bg-white p-5 shadow-2xl">
+      <div class="w-full max-w-lg max-h-[86vh] overflow-y-auto rounded-2xl border border-blue-100 bg-white p-5 shadow-2xl">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <h2 id="homeUsageTitle" class="text-base font-bold text-zinc-900">Usage &amp; Plan</h2>
+            <h2 id="homeUsageTitle" class="text-base font-bold text-zinc-900">Billing, Plans &amp; Usage</h2>
             <p id="homeUsageSubtitle" class="mt-1 text-xs text-zinc-500">Loading your current plan and usage…</p>
           </div>
           <button type="button" id="btnCloseHomeUsage" aria-label="Close usage dialog" class="rounded-lg px-2 py-1 text-lg text-zinc-500 hover:bg-blue-50">×</button>
@@ -670,6 +667,40 @@
     </div>
   </div>
 
+    <div id="homeProfileModal" class="hidden fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="homeProfileTitle">
+      <div class="w-full max-w-md rounded-2xl border border-blue-100 bg-white p-5 shadow-2xl">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="homeProfileTitle" class="text-base font-bold text-slate-900">Profile &amp; Account</h2>
+            <p class="mt-1 text-xs text-slate-500">Manage the details attached to your Google sign-in.</p>
+          </div>
+          <button type="button" id="btnCloseHomeProfile" aria-label="Close profile" class="rounded-lg px-2 py-1 text-lg text-slate-500 hover:bg-blue-50">×</button>
+        </div>
+        <div class="mt-4 flex items-center gap-3 rounded-xl bg-blue-50 p-3">
+          <span id="homeProfileAvatar" class="flex h-11 w-11 items-center justify-center rounded-full bg-blue-600 text-base font-bold text-white">G</span>
+          <span class="min-w-0 flex-1">
+            <span id="homeProfileSummaryName" class="block truncate text-sm font-bold text-slate-900">Gana Account</span>
+            <span id="homeProfileSummaryEmail" class="block truncate text-[10px] text-slate-500">Google account</span>
+          </span>
+        </div>
+        <div class="mt-4 space-y-3">
+          <label class="block text-xs font-semibold text-slate-700" for="homeProfileNameInput">Display name
+            <input id="homeProfileNameInput" type="text" maxlength="80" autocomplete="name" class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" placeholder="Your name" />
+          </label>
+          <label class="block text-xs font-semibold text-slate-700" for="homeProfileEmailInput">Google account email
+            <input id="homeProfileEmailInput" type="email" readonly class="mt-1.5 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-600 outline-none" />
+          </label>
+          <div class="rounded-lg border border-slate-200 px-3 py-2.5">
+            <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Sign-in method</div>
+            <div class="mt-1 text-xs font-semibold text-slate-800">Google</div>
+          </div>
+        </div>
+        <div class="mt-4 flex items-center justify-between gap-3">
+          <span id="homeProfileStatus" class="text-[10px] text-slate-500">Profile changes sync to your Gana account.</span>
+          <button type="button" id="btnSaveHomeProfile" class="shrink-0 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50">Save profile</button>
+        </div>
+      </div>
+    </div>
   <!-- ==================== VIEW 2: CAPCUT-STYLE EDITOR ==================== -->
   <div id="editorView" class="hidden h-full w-full flex-col bg-[#07090F]">
     <!-- Top Editor Bar -->
@@ -678,6 +709,7 @@
         <button id="btnBackHome" type="button" title="Back to Projects" class="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-200 transition-colors">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
+        <img src="assets/gana-logo.png" alt="Gana Studio" class="h-6 w-6 rounded-md bg-white p-0.5 object-contain shrink-0" />
         <input id="editorProjectTitle" type="text" class="bg-transparent text-xs sm:text-sm font-semibold text-white outline-none focus:bg-white/5 px-1.5 py-0.5 rounded w-28 sm:w-44 truncate" />
       </div>
 
@@ -838,12 +870,13 @@
               </div>
               <div id="timelineExtraTracks" class="relative"></div>
 
-              <!-- Fixed timeline origin and moving playhead -->
-              <div id="timelineStartLine" aria-hidden="true" class="absolute top-0 bottom-0 left-[88px] w-px bg-white/45 z-20 pointer-events-none"></div>
-              <div id="playheadLine" class="absolute top-0 bottom-0 w-[2px] bg-white z-30 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.8)]" style="left: 88px; transform: translate3d(0,0,0);">
-                <button id="playheadGrabber" type="button" aria-label="Drag playhead to seek" class="pointer-events-auto absolute -top-0.5 -left-[9px] w-5 h-5 rounded-b-md bg-white border border-slate-300 cursor-ew-resize touch-none shadow"></button>
-              </div>
+              <!-- Ruler-aligned time guides run behind every media and text lane. -->
+              <div id="timelineGridLines" class="absolute left-0 right-0 top-6 bottom-0 z-0 pointer-events-none" aria-hidden="true"></div>
+              <div id="timelineStartLine" aria-hidden="true" class="absolute top-6 bottom-0 left-[88px] w-px bg-white/35 z-10 pointer-events-none"></div>
             </div>
+          </div>
+          <div id="playheadLine" class="absolute top-10 bottom-0 left-1/2 -translate-x-px w-[2px] bg-white z-30 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.85)]" aria-label="Timeline playhead">
+            <button id="playheadGrabber" type="button" aria-label="Drag playhead to seek" class="pointer-events-auto absolute -top-0.5 -left-[9px] w-5 h-5 rounded-b-md bg-white border border-slate-300 cursor-ew-resize touch-none shadow"></button>
           </div>
         </section>
 
@@ -910,7 +943,7 @@
             </div>
             <div id="autoCaptionProgressWrap" class="hidden p-3 rounded-xl border border-[#F97316]/30 bg-[#F97316]/5 space-y-3">
               <div class="flex items-center gap-2.5">
-                <div class="gana-caption-pulse flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F97316] text-[#07090F] text-sm font-black">G</div>
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white"><img src="assets/gana-loading.gif" alt="" class="h-10 w-10 object-contain" /></div>
                 <div class="min-w-0 flex-1">
                   <div id="autoCaptionProgressLabel" class="text-[11px] font-semibold text-white">Preparing source media…</div>
                   <div id="autoCaptionProgressStep" class="mt-0.5 text-[10px] text-slate-400">Step 1 of 5</div>
@@ -1210,7 +1243,11 @@
         <div id="exportSizeEstimate"></div><select id="exportRenderMode"><option value="video">Video + Captions</option></select><div id="exportQualityReport"></div>
       </div>
       <div id="exportProgressWrap" class="hidden space-y-2">
-        <div class="flex justify-between text-[11px] text-slate-300"><span id="exportProgressLabel">Rendering video…</span><span id="exportPct" class="font-mono">0%</span></div>
+        <div class="flex items-center gap-2">
+          <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white"><img src="assets/gana-loading.gif" alt="" class="h-7 w-7 object-contain" /></span>
+          <span id="exportProgressLabel" class="min-w-0 flex-1 text-[11px] text-slate-300">Rendering video…</span>
+          <span id="exportPct" class="font-mono text-[11px] text-slate-300">0%</span>
+        </div>
         <div class="h-1.5 w-full rounded-full bg-white/10 overflow-hidden"><div id="exportBar" class="h-full bg-[#2563EB] transition-all" style="width:0%"></div></div>
         <button id="btnCancelExport" type="button" class="w-full py-1.5 rounded-lg bg-rose-500/15 border border-rose-400/25 text-rose-200 text-xs font-bold">Cancel export</button>
       </div>
@@ -1645,9 +1682,16 @@
       function renderDraftsGrid() {
         const grid = document.getElementById('draftsGrid');
         if (!grid) return;
-        const visibleProjects = state.projects.filter(p => !p.archived);
+        const allProjects = state.projects.filter(p => !p.archived);
+        const searchQuery = String(document.getElementById('homeProjectSearchInput')?.value || '').trim().toLowerCase();
+        const visibleProjects = allProjects.filter(project => {
+          if (!searchQuery) return true;
+          return [project.name, project.updated, project.lastSavedAt].some(value => String(value || '').toLowerCase().includes(searchQuery));
+        });
         const count = document.getElementById('draftCountLabel');
-        if (count) count.textContent = `${visibleProjects.length} project${visibleProjects.length === 1 ? '' : 's'}`;
+        if (count) count.textContent = searchQuery
+          ? `${visibleProjects.length} of ${allProjects.length} projects`
+          : `${visibleProjects.length} project${visibleProjects.length === 1 ? '' : 's'}`;
 
         const closeProjectMenus = () => {
           grid.querySelectorAll('[data-menu-dropdown]').forEach(menu => menu.classList.add('hidden'));
@@ -1670,8 +1714,8 @@
         if (!visibleProjects.length) {
           grid.innerHTML = `
             <div class="min-w-full rounded-2xl border border-dashed border-blue-200 bg-white px-4 py-10 text-center shadow-sm">
-              <div class="text-sm font-semibold text-slate-900">No projects yet</div>
-              <div class="mx-auto mt-1 max-w-xs text-xs text-slate-500">Choose New video to start your first edit. Your saved projects will appear here.</div>
+              <div class="text-sm font-semibold text-slate-900">${searchQuery ? 'No matching projects' : 'No projects yet'}</div>
+              <div class="mx-auto mt-1 max-w-xs text-xs text-slate-500">${searchQuery ? 'Try a different project name.' : 'Choose New editing above to start your first video project.'}</div>
             </div>
           `;
           return;
@@ -2436,6 +2480,12 @@
         return true;
       }
 
+      const TIMELINE_GUTTER_WIDTH = 88;
+      function getTimelineOrigin() {
+        const scroller = document.getElementById('timelineScroll');
+        return Math.max(TIMELINE_GUTTER_WIDTH, Math.round((scroller?.clientWidth || 700) / 2));
+      }
+
       function setTimelineZoom(nextPixelsPerSecond, anchorClientX) {
         const scroller = document.getElementById('timelineScroll');
         const rect = scroller?.getBoundingClientRect();
@@ -2443,7 +2493,7 @@
         const anchorOffset = rect
           ? Math.max(0, Math.min(rect.width, Number.isFinite(anchorClientX) ? anchorClientX - rect.left : rect.width / 2))
           : 0;
-        const timelineOrigin = 88;
+        const timelineOrigin = getTimelineOrigin();
         const anchorTime = scroller ? Math.max(0, (scroller.scrollLeft + anchorOffset - timelineOrigin) / oldScale) : 0;
         state.pxPerSec = Math.max(8, Math.min(320, Number(nextPixelsPerSecond) || oldScale));
         const slider = document.getElementById('tlZoomRange');
@@ -2456,7 +2506,7 @@
         const scroller = document.getElementById('timelineScroll');
         const duration = Math.max(1, Number(state.duration) || Number(getActiveProject()?.durationSec) || 10);
         const availableWidth = Math.max(120, (scroller?.clientWidth || 700) - 40);
-        const fitScale = Math.max(8, Math.min(320, Math.max(1, availableWidth - 88) / duration));
+        const fitScale = Math.max(8, Math.min(320, Math.max(1, availableWidth - getTimelineOrigin()) / duration));
         setTimelineZoom(fitScale, scroller ? scroller.getBoundingClientRect().left + 16 : undefined);
         if (scroller) scroller.scrollLeft = 0;
       }
@@ -2644,10 +2694,21 @@
         const timedCaptions = captions.filter(hasTimelineTiming);
         const maxCueEnd = timedCaptions.length ? Math.max(...timedCaptions.map(c => Number(c.end))) : 0;
         state.duration = Math.max(Number(proj.durationSec) || 10, maxCueEnd + 0.5);
-        const timelineOrigin = 88;
+        const timelineOrigin = getTimelineOrigin();
         const totalW = Math.max(600 + timelineOrigin, timelineOrigin + Math.ceil(state.duration * state.pxPerSec) + 120);
-        document.getElementById('timelineCanvas').style.width = totalW + 'px';
+        const canvas = document.getElementById('timelineCanvas');
+        canvas.style.width = totalW + 'px';
+        canvas.style.setProperty('--timeline-origin', timelineOrigin + 'px');
         renderFilmstrip(proj.filmstrip || [], proj.waveform || []);
+        const filmstrip = document.getElementById('filmstripBar');
+        const waveformLane = document.getElementById('trackWaveform');
+        const captionsLane = document.getElementById('trackCaptions');
+        const startLine = document.getElementById('timelineStartLine');
+        [filmstrip, waveformLane, captionsLane, startLine].forEach(node => {
+          if (node) node.style.left = timelineOrigin + 'px';
+        });
+        const extraTrackWrapForOrigin = document.getElementById('timelineExtraTracks');
+        if (extraTrackWrapForOrigin) extraTrackWrapForOrigin.style.setProperty('--timeline-origin', timelineOrigin + 'px');
 
         const ruler = document.getElementById('timelineRuler');
         const targetTickSpacing = 112 / Math.max(8, state.pxPerSec);
@@ -2665,6 +2726,15 @@
           ticksHtml += `<div class="${cls}" style="left:${x}px;min-width:54px">${fmtMmSs(tickTime)}</div>`;
         }
         ruler.innerHTML = ticksHtml;
+        const gridLines = document.getElementById('timelineGridLines');
+        if (gridLines) {
+          const gridParts = [];
+          for (let t = 0; t <= state.duration + 0.001; t += tickInterval) {
+            const x = timelineOrigin + Math.round(t * state.pxPerSec);
+            gridParts.push(`<span style="position:absolute;left:${x}px;top:0;bottom:0;border-left:1px solid rgba(148,163,184,.10)"></span>`);
+          }
+          gridLines.innerHTML = gridParts.join('');
+        }
 
         const trackCaptions = document.getElementById('trackCaptions');
         trackCaptions.innerHTML = '';
@@ -2697,7 +2767,7 @@
           extraWrap.innerHTML = extraTracks.map(track => `
             <div class="timeline-extra-row">
               <span class="timeline-extra-label"><span class="timeline-extra-icon">T</span>${escapeHtml(track.name || 'Text Layer')}</span>
-              <div class="timeline-extra-track" data-extra-track="${escapeHtml(track.id)}"></div>
+              <div class="timeline-extra-track" data-extra-track="${escapeHtml(track.id)}" style="left:${timelineOrigin}px"></div>
             </div>
           `).join('');
           extraTracks.forEach(track => {
@@ -2726,16 +2796,11 @@
         const current = fmtMmSs(state.currentTime);
         const total = fmtMmSs(state.duration);
         const timecode = current + ' / ' + total;
-        const playhead = document.getElementById('playheadLine');
-        const timelineOrigin = 88;
-        if (playhead) playhead.style.transform = 'translate3d(' + Math.round(state.currentTime * state.pxPerSec) + 'px,0,0)';
-        if (state.playing) {
-          const scroller = document.getElementById('timelineScroll');
-          if (scroller) {
-            const anchor = Math.max(72, Math.min(124, scroller.clientWidth * 0.28));
-            const targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - anchor);
-            if (Math.abs(scroller.scrollLeft - targetScrollLeft) > 1) scroller.scrollLeft = targetScrollLeft;
-          }
+        const timelineOrigin = getTimelineOrigin();
+        const scroller = document.getElementById('timelineScroll');
+        if (scroller && (state.playing || state.timelineFollowPlayhead)) {
+          const targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - timelineOrigin);
+          if (Math.abs(scroller.scrollLeft - targetScrollLeft) > 0.25) scroller.scrollLeft = targetScrollLeft;
         }
         const headerTimecode = document.getElementById('timecodeDisplay');
         if (headerTimecode && headerTimecode.textContent !== timecode) headerTimecode.textContent = timecode;
@@ -3473,6 +3538,7 @@
         if (c && jumpPlayhead) {
           if (window.GanaRenderSpec?.hasCueTiming?.(c)) {
             state.currentTime = +(c.start + Math.min(0.18, (c.end - c.start) / 2)).toFixed(3);
+            state.timelineFollowPlayhead = true;
             syncVideoTime();
           } else {
             showToast('This script word has no audio timing yet. Assign its start and end milliseconds in the word inspector.');
@@ -3489,6 +3555,7 @@
       let rafId = null, lastTs = 0;
       function startPlayback() {
         if (state.playing) return;
+        state.timelineFollowPlayhead = true;
         state.playing = true;
         document.getElementById('iconPlay').classList.add('hidden');
         document.getElementById('iconPause').classList.remove('hidden');
@@ -3520,6 +3587,7 @@
 
       function stopPlayback() {
         state.playing = false;
+        state.timelineFollowPlayhead = false;
         if (rafId) cancelAnimationFrame(rafId);
         document.getElementById('iconPlay').classList.remove('hidden');
         document.getElementById('iconPause').classList.add('hidden');
@@ -5091,8 +5159,16 @@
       });
 
       document.getElementById('btnBackHome').addEventListener('click', showHomeView);
-      document.getElementById('homeToolCaptions')?.addEventListener('click', () => document.getElementById('btnNewEditing')?.click());
-      document.getElementById('btnHomeProjectsTool')?.addEventListener('click', () => document.getElementById('homeRecentTitle')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      const projectSearchInput = document.getElementById('homeProjectSearchInput');
+      const projectSearchToggle = document.getElementById('btnToggleProjectSearch');
+      projectSearchToggle?.addEventListener('click', () => {
+        const opening = projectSearchInput?.classList.contains('hidden');
+        projectSearchInput?.classList.toggle('hidden', !opening);
+        projectSearchToggle.setAttribute('aria-expanded', String(Boolean(opening)));
+        if (opening) projectSearchInput?.focus();
+        else if (projectSearchInput) { projectSearchInput.value = ''; renderDraftsGrid(); }
+      });
+      projectSearchInput?.addEventListener('input', renderDraftsGrid);
       document.getElementById('editorProjectTitle').addEventListener('change', (e) => {
         const p = getActiveProject();
         if (!p) return;
@@ -5230,11 +5306,16 @@
         event.stopPropagation();
         const pointerId = event.pointerId;
         const scroller = document.getElementById('timelineScroll');
+        if (!scroller) return;
+        const rect = scroller.getBoundingClientRect();
+        const startClientX = event.clientX;
+        const startScrollLeft = scroller.scrollLeft;
+        const startTime = Math.max(0, (startClientX - rect.left + startScrollLeft - getTimelineOrigin()) / Math.max(8, state.pxPerSec));
         const scrub = ev => {
           if (ev.pointerId !== pointerId || !scroller) return;
-          const rect = scroller.getBoundingClientRect();
-          const contentX = ev.clientX - rect.left + scroller.scrollLeft - 88;
-          state.currentTime = Math.max(0, Math.min(state.duration, +(contentX / Math.max(8, state.pxPerSec)).toFixed(3)));
+          const deltaSec = (ev.clientX - startClientX) / Math.max(8, state.pxPerSec);
+          state.currentTime = Math.max(0, Math.min(state.duration, +(startTime + deltaSec).toFixed(3)));
+          state.timelineFollowPlayhead = true;
           syncVideoTime();
           updatePlayheadUI();
           renderStageCaptions(false);
@@ -5244,6 +5325,7 @@
           window.removeEventListener('pointermove', scrub);
           window.removeEventListener('pointerup', finish);
           window.removeEventListener('pointercancel', finish);
+          if (!state.playing) state.timelineFollowPlayhead = false;
         };
         try { event.currentTarget.setPointerCapture(pointerId); } catch (_) {}
         scrub(event);
@@ -6480,7 +6562,7 @@
       });
 
       window.addEventListener('resize', () => {
-        if (state.view === 'editor') { resizeFixedStage(); renderStageCaptions(false); }
+        if (state.view === 'editor') { resizeFixedStage(); renderTimeline(); renderStageCaptions(false); }
       });
 
       restoreCreatorAssets();
@@ -6494,22 +6576,62 @@
         trigger.setAttribute('aria-expanded', String(Boolean(open)));
       }
 
+      function getHomeUserDetails() {
+        const user = window.ganaAuth?.getState?.()?.user || {};
+        const metadata = user.user_metadata || user.userMetadata || {};
+        const email = String(user.email || '').trim();
+        const displayName = String(user.displayName || user.display_name || metadata.full_name || metadata.name || metadata.display_name || '').trim();
+        const avatarLetter = (displayName || email || 'G').trim().slice(0, 1).toUpperCase();
+        let avatarUrl = '';
+        const photoCandidate = String(user.avatar_url || user.avatarUrl || user.picture || metadata.avatar_url || metadata.picture || '').trim();
+        if (photoCandidate) {
+          try {
+            const parsedPhoto = new URL(photoCandidate, window.location.origin);
+            if (parsedPhoto.protocol === 'https:') avatarUrl = parsedPhoto.href;
+          } catch (_) {}
+        }
+        return { user, email, displayName, avatarLetter, avatarUrl };
+      }
+
       function updateHomeAuthUI() {
         const pill = document.getElementById('homeAccountPill');
         const avatar = document.getElementById('homeAvatarCircle');
+        const menuAvatar = document.getElementById('homeMenuAvatar');
+        const menuName = document.getElementById('homeAccountMenuName');
+        const menuEmail = document.getElementById('homeAccountMenuEmail');
         const signInButton = document.getElementById('btnHomeAuthAction');
         const signOutButton = document.getElementById('btnHomeMenuSignOut');
         const signInHint = document.getElementById('homeMenuSignInHint');
         const st = window.ganaAuth?.getState?.() || {};
+        const { email, displayName, avatarLetter, avatarUrl } = getHomeUserDetails();
         const signedIn = Boolean(st.isAuthenticated);
-        const email = String(st.user?.email || '').trim();
-        if (pill) pill.textContent = signedIn ? (email || 'Gana Account') : 'Gana Workspace';
-        if (avatar) avatar.textContent = (email || st.user?.displayName || 'G').slice(0, 1).toUpperCase();
+        if (pill) pill.textContent = signedIn ? (displayName || email || 'Gana Account') : 'Gana Workspace';
+        const applyAvatar = node => {
+          if (!node) return;
+          const showPhoto = signedIn && Boolean(avatarUrl);
+          node.textContent = showPhoto ? '' : (signedIn ? avatarLetter : 'G');
+          node.style.backgroundImage = showPhoto ? `url("${avatarUrl}")` : '';
+          node.style.backgroundSize = 'cover';
+          node.style.backgroundPosition = 'center';
+          node.setAttribute('aria-label', signedIn ? (displayName || email || 'Gana account') : 'Gana account');
+        };
+        applyAvatar(avatar);
+        applyAvatar(menuAvatar);
+        if (menuName) menuName.textContent = signedIn ? (displayName || 'Gana Account') : 'Gana Account';
+        if (menuEmail) menuEmail.textContent = signedIn ? email : 'Sign in with Google to continue';
         if (signInButton) signInButton.classList.toggle('hidden', signedIn);
         if (signOutButton) signOutButton.classList.toggle('hidden', !signedIn);
         if (signInHint) signInHint.classList.toggle('hidden', signedIn);
         const trigger = document.getElementById('btnHomeAccountMenu');
         if (trigger) trigger.title = signedIn ? ('Account: ' + (email || 'Google account')) : 'Gana workspace menu';
+        const profileEmail = document.getElementById('homeProfileEmailInput');
+        const profileAvatar = document.getElementById('homeProfileAvatar');
+        const profileName = document.getElementById('homeProfileSummaryName');
+        const profileSummaryEmail = document.getElementById('homeProfileSummaryEmail');
+        if (profileEmail) profileEmail.value = email;
+        applyAvatar(profileAvatar);
+        if (profileName) profileName.textContent = signedIn ? (displayName || 'Gana Account') : 'Gana Account';
+        if (profileSummaryEmail) profileSummaryEmail.textContent = signedIn ? email : 'Not signed in';
       }
 
       document.getElementById('btnHomeAccountMenu')?.addEventListener('click', (event) => {
@@ -6522,8 +6644,10 @@
         if (!item) return;
         const action = item.getAttribute('data-home-menu-action');
         setHomeAccountMenuOpen(false);
-        if (action === 'projects') {
-          document.getElementById('draftsGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (action === 'profile') {
+          await showHomeProfileModal();
+        } else if (action === 'projects') {
+          document.getElementById('homeRecentTitle')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else if (action === 'new-project') {
           document.getElementById('btnNewEditing')?.click();
         } else if (action === 'usage') {
@@ -6542,7 +6666,60 @@
         if (!event.target.closest('#homeAccountWrap')) setHomeAccountMenuOpen(false);
       });
       document.addEventListener('keydown', (event) => {
-        if (event.key === 'Escape') setHomeAccountMenuOpen(false);
+        if (event.key === 'Escape') {
+          setHomeAccountMenuOpen(false);
+          closeHomeProfileModal();
+          closeHomeUsageModal();
+        }
+      });
+
+      async function showHomeProfileModal() {
+        const modal = document.getElementById('homeProfileModal');
+        const nameInput = document.getElementById('homeProfileNameInput');
+        const status = document.getElementById('homeProfileStatus');
+        const { displayName } = getHomeUserDetails();
+        if (!window.ganaAuth?.getAccessToken?.()) {
+          showToast('Sign in with Google to manage your profile.');
+          return;
+        }
+        updateHomeAuthUI();
+        if (nameInput) nameInput.value = displayName;
+        if (status) status.textContent = 'Profile changes sync to your Gana account.';
+        modal?.classList.remove('hidden');
+        nameInput?.focus();
+      }
+
+      function closeHomeProfileModal() {
+        document.getElementById('homeProfileModal')?.classList.add('hidden');
+      }
+      document.getElementById('btnCloseHomeProfile')?.addEventListener('click', closeHomeProfileModal);
+      document.getElementById('homeProfileModal')?.addEventListener('click', event => {
+        if (event.target.id === 'homeProfileModal') closeHomeProfileModal();
+      });
+      document.getElementById('btnSaveHomeProfile')?.addEventListener('click', async () => {
+        const button = document.getElementById('btnSaveHomeProfile');
+        const status = document.getElementById('homeProfileStatus');
+        const nextName = String(document.getElementById('homeProfileNameInput')?.value || '').trim();
+        if (!nextName) {
+          if (status) status.textContent = 'Enter a display name before saving.';
+          return;
+        }
+        if (!window.ganaAuth?.getAccessToken?.()) {
+          if (status) status.textContent = 'Sign in with Google before saving.';
+          return;
+        }
+        if (button) { button.disabled = true; button.textContent = 'Saving…'; }
+        try {
+          await window.ganaAuth.updateProfile({ displayName: nextName });
+          updateHomeAuthUI();
+          if (status) status.textContent = 'Profile saved to your Gana account.';
+          showToast('Profile updated');
+          closeHomeProfileModal();
+        } catch (error) {
+          if (status) status.textContent = error?.message || 'Profile could not be saved.';
+        } finally {
+          if (button) { button.disabled = false; button.textContent = 'Save profile'; }
+        }
       });
 
       function formatHomeUsageBytes(value) {
@@ -6577,6 +6754,21 @@
           const ent = payload.entitlements;
           const usage = ent.usage || {};
           const limits = ent.limits || {};
+          let availablePlans = [];
+          try {
+            const plansResponse = await fetch(`${apiBase}/api/billing/plans`, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            const plansPayload = await plansResponse.json().catch(() => ({}));
+            if (plansResponse.ok && Array.isArray(plansPayload.plans)) availablePlans = plansPayload.plans;
+          } catch (_) {
+            // Current usage still renders if the plan catalogue cannot be reached.
+          }
+          const planBadge = document.getElementById('homeAccountMenuPlan');
+          if (planBadge) {
+            const planName = String(ent.planCode || 'free').replace(/_/g, ' ');
+            planBadge.textContent = planName.replace(/\b\w/g, letter => letter.toUpperCase()) + ' plan';
+          }
           const rows = [
             ['Transcription used', (Number(usage.aiMinutesUsed || 0)).toFixed(1) + ' minutes'],
             ['Monthly transcription limit', limits.aiMinutesLimit == null ? 'No configured cap' : limits.aiMinutesLimit + ' minutes'],
@@ -6585,6 +6777,45 @@
             ['Media retention', limits.retentionDays == null ? 'Not configured' : limits.retentionDays + ' days'],
             ['Per-file upload limit', formatHomeUsageBytes(limits.maxFileUploadBytes)]
           ];
+          const planCards = availablePlans.map(plan => {
+            const planName = String(plan.displayName || plan.planCode || 'Plan');
+            const title = plan.legacyGrandfathered ? `${planName} · Legacy` : planName;
+            const amountPaise = Number(plan.amountPaise);
+            const price = Number.isFinite(amountPaise)
+              ? (plan.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amountPaise / 100) : `${(amountPaise / 100).toFixed(2)} ${escapeHtml(plan.currency || '')}`) + '/mo'
+              : 'Pricing unavailable';
+            const minutes = Number(plan.aiMinutesLimit || 0) > 0
+              ? `${plan.aiMinutesLimit} AI minutes/month`
+              : (Number(plan.freeTrialMinutes || 0) > 0 ? `${plan.freeTrialMinutes}-minute one-time trial` : 'No included transcription minutes');
+            const storage = plan.maxStorageBytes == null
+              ? 'Storage limit pending confirmation'
+              : `${formatHomeUsageBytes(plan.maxStorageBytes)} storage`;
+            const features = [
+              minutes,
+              storage,
+              plan.retentionDays == null ? null : `${plan.retentionDays}-day media retention`,
+              plan.maxProjects == null ? null : `${plan.maxProjects} projects`,
+              plan.roughCutEnabled ? 'AI Rough Cut included' : null,
+              Number(plan.workspaceMembersLimit || 1) > 1 ? `${plan.workspaceMembersLimit} workspace members` : null
+            ].filter(Boolean);
+            const isCurrent = String(plan.planCode) === String(ent.planCode);
+            const isLegacy = plan.isActive === false && plan.legacyGrandfathered;
+            return `
+              <article class="rounded-xl border ${isCurrent ? 'border-blue-400 bg-blue-50/70 ring-1 ring-blue-200' : 'border-slate-200 bg-white'} p-3">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="truncate text-xs font-bold text-slate-900">${escapeHtml(title)}</div>
+                    <div class="mt-1 text-sm font-extrabold text-blue-700">${price}</div>
+                  </div>
+                  ${isCurrent ? '<span class="shrink-0 rounded-full bg-blue-600 px-2 py-1 text-[9px] font-bold text-white">Current</span>' : (isLegacy ? '<span class="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-500">Legacy</span>' : '')}
+                </div>
+                <ul class="mt-2 space-y-1 text-[10px] leading-relaxed text-slate-600">
+                  ${features.map(feature => `<li>• ${escapeHtml(feature)}</li>`).join('')}
+                </ul>
+                ${isLegacy ? '<div class="mt-2 text-[9px] text-slate-500">Existing subscribers only</div>' : ''}
+              </article>
+            `;
+          }).join('');
           content.innerHTML = `
             <div class="rounded-xl border border-blue-100 bg-blue-50 p-3">
               <div class="text-[10px] font-semibold uppercase tracking-wider text-blue-700">Current plan</div>
@@ -6596,6 +6827,12 @@
                 <span class="text-xs text-zinc-500">${escapeHtml(label)}</span>
                 <strong class="text-xs text-zinc-900">${escapeHtml(value)}</strong>
               </div>`).join('')}
+            ${availablePlans.length ? `
+              <div class="pt-3">
+                <div class="mb-2 text-xs font-bold text-slate-900">Available plans</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${planCards}</div>
+                <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-800">Plan prices come from Gana's plan catalogue. Checkout is currently unavailable until Razorpay credentials and plan configuration are completed.</p>
+              </div>` : ''}
           `;
           if (subtitle) subtitle.textContent = 'Fetched live from your signed-in Gana account.';
         } catch (error) {
