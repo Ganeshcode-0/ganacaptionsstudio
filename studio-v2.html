@@ -393,13 +393,25 @@
     #editorView #editorBody, #editorView #stageAndTimeline { background: #171717; color: #e5e7eb; }
     #editorView #inspectorDock { background: #1d1d1d; color: #e5e7eb; border-color: rgba(255,255,255,.10); }
     #editorView #timelineSection { background: #181818 !important; position: relative; }
+    #editorView #timelineRuler { background: #222222 !important; border-color: rgba(255,255,255,.09); }
+    #editorView #videoTrackRow, #editorView #captionTrackRow, #editorView #audioTrackRow { background: #1b1b1b; border-bottom: 1px solid rgba(255,255,255,.055); }
+    #editorView #timelineResizeHandle { background: #202020; }
+    #editorView #timelineResizeHandle::after { background: #737373; }
+    #editorView #timelineSection .timeline-track-gutter { width: 88px; min-width: 88px; }
+    #editorView .video-track-gutter { gap: 4px; }
+    #editorView .video-track-visibility { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; margin: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.10); background: #292929; color: #d4d4d4; border-radius: 5px; font-size: 10px; pointer-events: auto; }
+    #editorView .video-track-visibility:hover { background: #383838; color: #fff; }
+    #editorView .timeline-track-gutter > span { color: #d4d4d4; }
+    #editorView .timeline-extra-label { border: 1px solid rgba(255,255,255,.08); }
+    #editorView .tl-clip { color: #171717; }
+    #editorView .tl-clip.selected { box-shadow: 0 0 0 2px #60a5fa, 0 3px 12px rgba(0,0,0,.35); }
     #editorView .timeline-track-gutter { background: linear-gradient(90deg,#202020 0%,#202020 88%,rgba(32,32,32,.94) 100%); border-color: rgba(255,255,255,.09); position: sticky; left: 0; z-index: 18; }
     #editorView .timeline-extra-row { background: #1b1b1b; border-color: rgba(255,255,255,.07); }
     #editorView .timeline-extra-label { background: #202020; color: #c4c4c4; position: sticky; left: 8px; z-index: 19; }
     #editorView .timeline-track-gutter svg { width: 12px; height: 12px; flex: 0 0 12px; margin-right: 6px; fill: none; stroke: #a3a3a3; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     #editorView .timeline-extra-icon { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; margin-right: 5px; border-radius: 3px; background: #343434; color: #e5e5e5; font-size: 9px; font-weight: 800; }
     #editorView .timeline-extra-track.is-drop-target, #editorView #trackCaptions.is-drop-target { outline: 1px solid #60a5fa; outline-offset: -1px; background-color: rgba(59,130,246,.12); }
-    #editorView #playheadLine { position: absolute; top: 40px; bottom: 0; width: 2px; z-index: 30; pointer-events: none; left: var(--gana-playhead-left, 50%) !important; transform: translateX(-1px) !important; will-change: auto; }
+    #editorView #playheadLine { position: absolute; top: 64px; bottom: 0; width: 2px; z-index: 30; pointer-events: none; left: var(--gana-playhead-left, 50%) !important; transform: translateX(-1px) !important; will-change: auto; }
 
     /* Keep timeline geometry functional when external utility CSS is unavailable. */
     #editorView #timelineScroll { position: relative; }
@@ -871,7 +883,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <button id="btnAddTimelineLayer" type="button" class="px-2 py-1 rounded-md bg-[#F97316]/15 border border-[#F97316]/35 text-[#FB923C] text-[10px] font-bold">＋ Text Track</button>
-              <button id="btnTimelineFit" type="button" class="px-2 py-1 rounded-md border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-bold" title="Fit the full project in the timeline">Fit</button>
+              <button id="btnTimelineFit" type="button" class="px-2 py-1 rounded-md border border-white/10 bg-[#292929] text-slate-200 text-[10px] font-bold hover:bg-[#353535]" title="Fit the full project in the timeline">Fit</button>
               <span>Zoom</span>
               <input id="tlZoomRange" type="range" min="8" max="320" value="80" class="cc-slider w-20" />
             </div>
@@ -883,8 +895,7 @@
 
               <!-- Video track -->
               <div id="videoTrackRow" class="h-11 mt-1.5 relative flex items-center">
-                <div class="timeline-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>VIDEO</span></div>
-                <button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="sticky left-2 z-20 -ml-[80px] mr-[58px] px-1.5 py-0.5 rounded bg-black/75 hover:bg-black text-[9px] font-bold text-slate-300 flex items-center gap-1"><span>V</span><span id="v1EyeIcon">👁</span></button>
+                <div class="timeline-track-gutter video-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>VIDEO</span><button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="video-track-visibility"><span id="v1EyeIcon">👁</span></button></div>
                 <div id="filmstripBar" class="absolute left-[88px] top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
               </div>
 
@@ -2861,7 +2872,7 @@
               clip.style.left = Math.round(c.start * state.pxPerSec) + 'px';
               clip.style.width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec)) + 'px';
               clip.style.top = '4px';
-              clip.style.background = '#6366F1';
+              clip.style.background = c.behindPerson ? '#F59E0B' : '#F97316';
               clip.innerHTML = '<div class="tl-trim-handle tl-trim-left" data-trim="left"></div><span class="truncate pointer-events-none">' + escapeHtml(c.text) + '</span><div class="tl-trim-handle tl-trim-right" data-trim="right"></div>';
               bindTimelineClipDrag(c, clip);
               lane.appendChild(clip);
