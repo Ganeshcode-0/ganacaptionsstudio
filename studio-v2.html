@@ -2606,6 +2606,7 @@
           const width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec));
           const el = document.createElement('div');
           el.className = 'tl-clip' + (c.id === state.selectedId ? ' selected' : '');
+          el.dataset.captionId = c.id;
           el.style.left = left + 'px';
           el.style.width = width + 'px';
           el.style.top = '3px';
@@ -2636,6 +2637,7 @@
             captions.filter(c => c.trackId === track.id && hasTimelineTiming(c)).forEach(c => {
               const clip = document.createElement('div');
               clip.className = 'tl-clip' + (c.id === state.selectedId ? ' selected' : '');
+              clip.dataset.captionId = c.id;
               clip.style.left = Math.round(c.start * state.pxPerSec) + 'px';
               clip.style.width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec)) + 'px';
               clip.style.top = '4px';
