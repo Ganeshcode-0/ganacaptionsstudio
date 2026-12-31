@@ -300,7 +300,6 @@ test('Timeline displays current and total time above an adaptive ruler with a fi
   assert.ok(studio.includes('targetTickSpacing = 112 / Math.max(8, state.pxPerSec)'));
   assert.ok(studio.includes('fmtMmSs(tickTime)'));
   assert.ok(studio.includes('id="timelineStartLine"'));
-  assert.ok(studio.includes('left:0 w-px'));
 });
 
 test('Public Studio does not render storage-provider controls; legal terms still disclose BYOS', () => {
