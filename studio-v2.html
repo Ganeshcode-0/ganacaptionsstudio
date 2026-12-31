@@ -2594,9 +2594,10 @@
       function getTimelineGutterWidth() {
         return window.matchMedia('(max-width: 767px)').matches ? 36 : 72;
       }
+      // Time zero begins immediately after the fixed track-label gutter.
+      // The playhead moves across the timeline and only recentres through scrolling.
       function getTimelineOrigin() {
-        const scroller = document.getElementById('timelineScroll');
-        return Math.max(getTimelineGutterWidth(), Math.round((scroller?.clientWidth || 700) / 2));
+        return getTimelineGutterWidth();
       }
 
       // Anchor the fixed playhead to the actual scroll viewport, not the wider
@@ -2607,8 +2608,9 @@
         if (!section || !scroller) return;
         const sectionRect = section.getBoundingClientRect();
         const scrollerRect = scroller.getBoundingClientRect();
-        const centerX = scrollerRect.left + (scroller.clientWidth / 2) - sectionRect.left;
-        if (Number.isFinite(centerX)) section.style.setProperty('--gana-playhead-left', `${centerX}px`);
+        const timelineX = getTimelineOrigin() + (Math.max(0, Number(state.currentTime) || 0) * Math.max(8, Number(state.pxPerSec) || 80)) - scroller.scrollLeft;
+        const playheadX = scrollerRect.left - sectionRect.left + timelineX;
+        if (Number.isFinite(playheadX)) section.style.setProperty('--gana-playhead-left', `${playheadX}px`);
       }
 
       let timelineLayoutRefreshRaf = 0;
@@ -2954,9 +2956,11 @@
         const timelineOrigin = getTimelineOrigin();
         const scroller = document.getElementById('timelineScroll');
         if (scroller && (state.playing || state.timelineFollowPlayhead)) {
-          const targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - timelineOrigin);
+          const centerOffset = Math.max(0, scroller.clientWidth / 2);
+          const targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - centerOffset);
           if (Math.abs(scroller.scrollLeft - targetScrollLeft) > 0.25) scroller.scrollLeft = targetScrollLeft;
         }
+        syncTimelinePlayheadAnchor();
         const headerTimecode = document.getElementById('timecodeDisplay');
         if (headerTimecode && headerTimecode.textContent !== timecode) headerTimecode.textContent = timecode;
       }
@@ -5589,6 +5593,7 @@
       document.getElementById('tlZoomRange').addEventListener('input', (e) => setTimelineZoom(Number(e.target.value)));
       document.getElementById('btnTimelineFit')?.addEventListener('click', fitTimelineToView);
       const timelineScroller = document.getElementById('timelineScroll');
+      timelineScroller?.addEventListener('scroll', syncTimelinePlayheadAnchor, { passive: true });
       const timelineSectionForAnchor = document.getElementById('timelineSection');
       const refreshTimelineViewport = () => {
         if (state.view === 'editor' && getActiveProject()) renderTimeline();
