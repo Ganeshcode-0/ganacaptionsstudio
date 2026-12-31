@@ -804,6 +804,7 @@
               <span class="hidden lg:inline truncate text-[9px] text-slate-500">Scroll for layers · Drag clips to move · Drag edges to trim</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
+              <button id="btnAddTimelineLayer" type="button" class="px-2 py-1 rounded-md bg-[#F97316]/15 border border-[#F97316]/35 text-[#FB923C] text-[10px] font-bold">＋ Text Track</button>
               <button id="btnTimelineFit" type="button" class="px-2 py-1 rounded-md border border-blue-200 bg-blue-50 text-blue-700 text-[10px] font-bold" title="Fit the full project in the timeline">Fit</button>
               <span>Zoom</span>
               <input id="tlZoomRange" type="range" min="8" max="320" value="80" class="cc-slider w-20" />
@@ -2446,9 +2447,8 @@
           // Do not call selectCaption here: it rebuilds the timeline DOM and detaches
           // the pointerdown target before pointer capture, which breaks clip dragging.
           state.selectedId = c.id;
-          document.querySelectorAll('#timelineSection .tl-clip').forEach(node => {
-            node.classList.toggle('selected', node.dataset.captionId === c.id || node.dataset.clipId === c.id);
-          });
+          document.querySelectorAll('#timelineSection .tl-clip').forEach(node => node.classList.remove('selected'));
+          clip.classList.add('selected');
           renderStageCaptions(false);
 
           const pointerId = event.pointerId;
