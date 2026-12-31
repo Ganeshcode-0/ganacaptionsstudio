@@ -27,3 +27,15 @@ test('Rough Cut route keeps caption export controls out of its workspace shell',
   assert.match(entry, /rcRightWorkbenchTabs/);
   assert.doesNotMatch(entry, /workspaceCaptionStudio.*appendChild\(roughCutRoot\)/);
 });
+
+test('Rough Cut uploads source footage in bounded authenticated chunks and saves a cloud manifest', () => {
+  const workflow = fs.readFileSync(path.join(root, 'js', 'workflows-ui.js'), 'utf8');
+  assert.match(workflow, /assets\/resumable-init/);
+  assert.match(workflow, /assets\/chunk/);
+  assert.match(workflow, /X-Upload-Session-Id/);
+  assert.match(workflow, /Content-Range/);
+  assert.match(workflow, /assets\/session/);
+  assert.match(workflow, /assets:\s*uploadedAssets/);
+  assert.match(workflow, /\/manifest/);
+  assert.match(workflow, /persistRoughCutProjectToCentralDrive/);
+});
