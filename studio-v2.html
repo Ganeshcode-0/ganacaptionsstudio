@@ -2443,7 +2443,13 @@
           if (event.isPrimary === false) return;
           event.preventDefault();
           event.stopPropagation();
-          selectCaption(c.id, false);
+          // Do not call selectCaption here: it rebuilds the timeline DOM and detaches
+          // the pointerdown target before pointer capture, which breaks clip dragging.
+          state.selectedId = c.id;
+          document.querySelectorAll('#timelineSection .tl-clip').forEach(node => {
+            node.classList.toggle('selected', node.dataset.captionId === c.id || node.dataset.clipId === c.id);
+          });
+          renderStageCaptions(false);
 
           const pointerId = event.pointerId;
           const startX = event.clientX;
