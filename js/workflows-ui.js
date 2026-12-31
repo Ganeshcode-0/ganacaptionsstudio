@@ -1596,6 +1596,7 @@
     const api = globalScope.ganaApiClient;
     const mediaLibrary = project.timelineDocument?.mediaLibrary || [];
     const uploadedAssets = {};
+    const failures = [];
     for (let index = 0; index < prepared.length; index++) {
       const item = prepared[index];
       const assetId = assetIds[index];
@@ -1620,11 +1621,14 @@
           libraryAsset.driveAssetId = uploaded.assetId;
         }
       } catch (error) {
-        if (statusElement) statusElement.textContent = `Cloud save failed for ${item.file.name}: ${error.message}. This clip remains available in this browser session.`;
-        throw error;
+        failures.push({ fileName: item.file.name, message: error.message || 'Upload failed.' });
+        if (statusElement) statusElement.textContent = `Cloud save failed for ${item.file.name}: ${error.message}. Continuing with the remaining clips…`;
       }
     }
 
+    if (Object.keys(uploadedAssets).length === 0) {
+      throw new Error(failures.map(item => item.fileName + ': ' + item.message).join('; ') || 'No media clips were saved to cloud storage.');
+    }
     const scriptText = document.getElementById('rcScriptTextarea')?.value || '';
     const manifest = {
       name: project.title || project.name || 'AI Rough Cut',
@@ -1641,7 +1645,10 @@
       body: { manifest }
     });
     project.cloudStorage = { provider: 'gana-central', assets: uploadedAssets, syncedAt: new Date().toISOString() };
-    if (statusElement) statusElement.textContent = `Saved ${prepared.length} recording clip(s) and the Rough Cut project to Gana cloud storage.`;
+    project.cloudStorage.failures = failures;
+    if (statusElement) statusElement.textContent = failures.length
+      ? `Saved ${Object.keys(uploadedAssets).length} clip(s) to Gana cloud storage. ${failures.length} clip(s) still need upload: ${failures.map(item => item.fileName).join(', ')}.`
+      : `Saved all ${prepared.length} recording clip(s) and the Rough Cut project to Gana cloud storage.`;
     return project.cloudStorage;
   }
 
