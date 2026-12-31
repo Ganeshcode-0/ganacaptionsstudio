@@ -1800,6 +1800,7 @@
               <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="script_match">📜 Script Match &amp; Takes</button>
               <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="visual_inspector">✨ Seamless Cuts</button>
               <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="audio_inspector">🔊 Audio Track</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-rc-panel="voiceover">🎙 Voiceover</button>
             </div>
 
             <!-- Panel A: AI Suggestions & Cut Inspector -->
@@ -1912,6 +1913,35 @@
                 <input type="range" id="rcClipVolumeSlider" min="0" max="2.0" step="0.05" value="1.0" class="form-input">
               </div>
               <button type="button" class="btn btn-primary btn-sm" id="rcApplyAudioBtn">✓ Apply Audio Settings</button>
+            </div>
+            <div id="rcVoiceoverPanel" style="display:none; font-size:0.82rem;">
+              <div style="margin-bottom:10px;color:var(--text-secondary);">Generate narration with the connected ElevenLabs service and place the resulting audio on the A2 timeline track.</div>
+              <div class="form-group">
+                <label class="form-label" for="rcVoiceoverText">Voice-over script</label>
+                <textarea id="rcVoiceoverText" class="form-input" rows="5" maxlength="5000" placeholder="Write or paste the narration you want spoken…"></textarea>
+                <div style="font-size:.68rem;color:var(--text-muted);margin-top:4px;">Up to 5,000 characters. Generation may consume paid ElevenLabs provider credits.</div>
+              </div>
+              <div class="form-group" style="margin-top:10px;">
+                <label class="form-label" for="rcVoiceoverVoiceSelect">Voice</label>
+                <div style="display:flex;gap:6px;">
+                  <select id="rcVoiceoverVoiceSelect" class="form-select" style="flex:1;"><option value="">Load voices first…</option></select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="rcVoiceoverLoadVoicesBtn">Load voices</button>
+                </div>
+              </div>
+              <div class="form-group" style="margin-top:10px;">
+                <label class="form-label" for="rcVoiceoverModelSelect">Speech model</label>
+                <select id="rcVoiceoverModelSelect" class="form-select">
+                  <option value="eleven_multilingual_v2" selected>Multilingual v2</option>
+                  <option value="eleven_v4">Eleven v4</option>
+                  <option value="eleven_v3">Eleven v3</option>
+                  <option value="eleven_flash_v2_5">Flash v2.5</option>
+                </select>
+              </div>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;">
+                <button type="button" class="btn btn-primary btn-sm" id="rcVoiceoverGenerateBtn">Generate &amp; Add to A2</button>
+                <span id="rcVoiceoverStatus" role="status" aria-live="polite" style="font-size:.72rem;color:var(--text-muted);">ElevenLabs voice-over is ready when a voice is selected.</span>
+              </div>
+              <audio id="rcVoiceoverPreview" controls style="display:none;width:100%;margin-top:12px;"></audio>
             </div>
           </div>
         </div>
