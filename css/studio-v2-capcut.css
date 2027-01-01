@@ -377,6 +377,17 @@
     padding: 3px 6px;
     font-size: 9px;
   }
+
+  body.gana-clip-selected #mobileBottomDock {
+    display: none !important;
+  }
+
+  #editorView #timelineClipActionBar {
+    height: 56px;
+    min-height: 56px;
+    padding-inline: 8px;
+    background: #0D0D0F !important;
+  }
 }
 
 /* Final mobile geometry and hard dark header guard.
