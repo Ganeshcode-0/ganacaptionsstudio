@@ -331,41 +331,61 @@
     </section>
   </main>
 
-  <footer class="border-t border-blue-100 bg-gradient-to-b from-white to-[#EFF6FF]/60 pt-14 pb-10 px-4 text-zinc-600">
-    <div class="max-w-6xl mx-auto">
-      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 pb-10 border-b border-blue-100">
-        <div class="sm:col-span-2 space-y-3">
+  <footer class="border-t border-blue-100 bg-gradient-to-b from-white via-[#EFF6FF]/80 to-[#DBEAFE]/60 pt-14 pb-10 px-5 text-zinc-600">
+    <div class="max-w-6xl mx-auto space-y-10">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-10">
+        <!-- Brand Block -->
+        <div class="md:col-span-4 space-y-3">
           <a href="#top" class="inline-flex items-center gap-2.5">
             <img src="assets/gana-logo.png?v=20261231b" alt="Gana Captions Studio" class="w-9 h-9 rounded-xl object-cover shadow-sm" />
-            <span class="font-extrabold text-base tracking-tight text-zinc-900">Gana Captions Studio</span>
+            <span class="font-extrabold text-xl tracking-tight text-zinc-900">Gana Captions Studio</span>
           </a>
-          <p class="text-xs sm:text-sm text-zinc-500 max-w-sm leading-relaxed">
-            Word-synchronized captions, 100 After Effects animations, and transcript-driven editing built for creators and editors.
+          <p class="text-xs sm:text-sm text-zinc-500 max-w-xs leading-relaxed">
+            Studio-grade animated captions and AI Rough Cut, in minutes.
           </p>
-          <button id="btnFooterOpenStudio" type="button" class="btn-orange-glow px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5">
-            <span>Open Studio</span>
-            <span aria-hidden="true">↗</span>
-          </button>
         </div>
-        <div class="space-y-2.5 text-xs">
-          <div class="font-bold uppercase tracking-wider text-zinc-900">Studio</div>
-          <ul class="space-y-2 text-zinc-500 font-medium">
-            <li><a href="#templatesRing" class="hover:text-[#F97316] transition-colors">Caption Templates</a></li>
-            <li><a href="#roughCut" class="hover:text-[#F97316] transition-colors">AI Rough Cut</a></li>
-            <li><a href="#nleIntegrations" class="hover:text-[#F97316] transition-colors">Premiere &amp; Resolve</a></li>
-            <li><a href="/studio-v2" class="hover:text-[#F97316] transition-colors">Launch Editor</a></li>
-          </ul>
+
+        <!-- Two Side-by-Side Columns on Mobile (matches samsam.jpeg) -->
+        <div class="md:col-span-5 grid grid-cols-2 gap-8 text-xs sm:text-sm">
+          <div class="space-y-3">
+            <div class="text-[11px] font-bold uppercase tracking-widest text-[#2563EB]">Product</div>
+            <ul class="space-y-2.5 text-zinc-600 font-medium">
+              <li><a href="#top" class="hover:text-[#F97316] transition-colors">Home</a></li>
+              <li><a href="#templatesRing" class="hover:text-[#F97316] transition-colors">Templates</a></li>
+              <li><a href="#roughCut" class="hover:text-[#F97316] transition-colors">AI Rough Cut</a></li>
+              <li><a href="#nleIntegrations" class="hover:text-[#F97316] transition-colors">NLE &amp; MCP</a></li>
+              <li><a href="/studio-v2" class="hover:text-[#F97316] transition-colors">Pricing</a></li>
+            </ul>
+          </div>
+          <div class="space-y-3">
+            <div class="text-[11px] font-bold uppercase tracking-widest text-[#2563EB]">Support &amp; Legal</div>
+            <ul class="space-y-2.5 text-zinc-600 font-medium">
+              <li><a href="privacy.html" class="hover:text-[#F97316] transition-colors">Privacy Policy</a></li>
+              <li><a href="/studio-v2" class="hover:text-[#F97316] transition-colors">Plans &amp; Limits</a></li>
+              <li><a href="/studio-v2?workspace=rough-cut" class="hover:text-[#F97316] transition-colors">Rough Cut Tool</a></li>
+              <li><a href="#nleIntegrations" class="hover:text-[#F97316] transition-colors">Premiere &amp; Resolve</a></li>
+            </ul>
+          </div>
         </div>
-        <div class="space-y-2.5 text-xs">
-          <div class="font-bold uppercase tracking-wider text-zinc-900">Trust &amp; Legal</div>
-          <ul class="space-y-2 text-zinc-500 font-medium">
-            <li><a href="privacy.html" class="hover:text-[#F97316] transition-colors">Privacy Policy</a></li>
-            <li><a href="/studio-v2#usage" class="hover:text-[#F97316] transition-colors">Plans &amp; Limits</a></li>
-            <li><a href="#nleIntegrations" class="hover:text-[#F97316] transition-colors">MCP Integrations</a></li>
-          </ul>
+
+        <!-- Contact / Action Block -->
+        <div class="md:col-span-3 space-y-3">
+          <div class="text-[11px] font-bold uppercase tracking-widest text-[#2563EB]">Contact Us</div>
+          <p class="text-xs sm:text-sm text-zinc-500">Start creating or reach out anytime.</p>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="btnFooterOpenStudio" type="button" class="btn-orange-glow px-5 py-2.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5">
+              <span>Open Studio</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+            <a href="mailto:ganacaptionsstudio@gmail.com" class="px-4 py-2.5 rounded-full bg-[#2563EB] text-white text-xs font-bold inline-flex items-center gap-1.5 hover:bg-[#1D4ED8] transition shadow-sm">
+              <span>Email us</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          </div>
         </div>
       </div>
-      <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-zinc-400">
+
+      <div class="pt-6 border-t border-blue-200/60 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-zinc-400">
         <span>© 2027 Gana Captions Studio. All rights reserved.</span>
         <span>Built for creators · English, Telugu, Hindi &amp; global languages</span>
       </div>
