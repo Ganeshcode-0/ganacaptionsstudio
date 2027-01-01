@@ -675,7 +675,7 @@ class TimelineController {
     rightHandle.addEventListener('mousedown', (e) => this.startTrim(e, itemType, item.id, 'right', block));
     block.appendChild(rightHandle);
 
-    block.addEventListener('mousedown', (e) => {
+    block.addEventListener('pointerdown', (e) => {
       if (this.activeTool === 'hand') return; // let scrollArea pan
       if (this.activeTool === 'razor') {
         e.stopPropagation();
