@@ -805,6 +805,7 @@ class TimelineController {
 
     let finalStart = initialStart;
     let targetTrackId = originalTrackId;
+    let dropAllowed = true;
     let moved = false;
     let finished = false;
 
@@ -873,6 +874,7 @@ class TimelineController {
 
       clearDropHighlights();
       targetTrackId = originalTrackId;
+      dropAllowed = false;
       const lanes = this.tracksContainer?.querySelectorAll(
         `.timeline-track-lane[data-track-kind="${compatibleKind}"]`
       ) || [];
@@ -882,6 +884,7 @@ class TimelineController {
         const candidate = this._findTrack(lane.dataset.trackId);
         if (candidate && !candidate.locked) {
           targetTrackId = candidate.id;
+          dropAllowed = true;
           lane.classList.add('drag-drop-target');
         }
         break;
@@ -898,8 +901,10 @@ class TimelineController {
       // a last pointermove immediately before pointerup.
       onPointerMove(upEvent);
       const finalTrack = this._findTrack(targetTrackId);
+      const canDrop = dropAllowed;
       cleanup();
 
+      if (!canDrop) return;
       if (!moved && targetTrackId === originalTrackId) return;
       if (!finalTrack || finalTrack.locked || finalTrack.kind !== compatibleKind) {
         window.showToast?.('That clip cannot be dropped on this track.', 'info');
