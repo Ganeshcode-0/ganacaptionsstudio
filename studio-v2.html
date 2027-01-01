@@ -685,16 +685,16 @@
 
   <!-- ==================== VIEW 1: HOME / PROJECTS ==================== -->
   <div id="homeView" class="h-full w-full flex flex-col bg-gradient-to-b from-[#EFF6FF] via-white to-[#FFF7ED]/40 text-slate-900 overflow-y-auto scroll-smooth">
-    <header class="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
-      <a href="/" title="Back to Landing Page" class="flex items-center gap-2.5 group">
-        <img src="assets/gana-logo.png?v=20261231b" alt="Gana Studio" class="w-10 h-10 rounded-xl object-cover shadow-sm group-hover:scale-105 transition-transform" />
-        <div>
-          <div class="text-sm font-bold tracking-tight text-zinc-900 leading-none group-hover:text-[#F97316] transition-colors">Gana Captions Studio</div>
+    <header class="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-2">
+      <a href="/" title="Back to Landing Page" class="flex items-center gap-2 min-w-0 group">
+        <img src="assets/gana-logo.png?v=20261231b" alt="Gana Studio" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover shadow-sm shrink-0 group-hover:scale-105 transition-transform" />
+        <div class="min-w-0">
+          <div class="text-xs sm:text-sm font-bold tracking-tight text-zinc-900 leading-none truncate group-hover:text-[#F97316] transition-colors">Gana Captions</div>
         </div>
       </a>
-      <div class="flex items-center gap-2">
-        <button id="btnHomeUpgradePlan" type="button" class="text-[11px] px-3 py-1.5 rounded-full bg-[#FFF7ED] border border-[#F97316]/35 text-[#EA580C] font-bold hover:bg-[#F97316] hover:text-white transition shadow-sm cursor-pointer">Upgrade Plan</button>
-        <button id="btnHomeAuthAction" type="button" class="text-[11px] px-3 py-1.5 rounded-full bg-[#2563EB] text-white font-bold hover:bg-[#1D4ED8] transition shadow-sm shadow-blue-500/20 cursor-pointer">Sign in with Google</button>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btnHomeUpgradePlan" type="button" class="whitespace-nowrap shrink-0 text-[11px] px-2.5 sm:px-3 py-1.5 rounded-full bg-[#FFF7ED] border border-[#F97316]/35 text-[#EA580C] font-bold hover:bg-[#F97316] hover:text-white transition shadow-sm cursor-pointer">Upgrade</button>
+        <button id="btnHomeAuthAction" type="button" class="whitespace-nowrap shrink-0 text-[11px] px-2.5 sm:px-3 py-1.5 rounded-full bg-[#2563EB] text-white font-bold hover:bg-[#1D4ED8] transition shadow-sm shadow-blue-500/20 cursor-pointer">Sign in</button>
         <div id="homeAccountWrap" class="relative">
           <button id="btnHomeAccountMenu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="homeAccountMenu" class="flex items-center gap-2 rounded-full border border-blue-200 bg-white/95 px-2 py-1 shadow-sm hover:border-blue-400 transition">
             <span id="homeAvatarCircle" class="w-7 h-7 rounded-full bg-[#2563EB] text-white font-bold text-xs flex items-center justify-center border border-blue-300 shadow-sm shrink-0" title="Google Account">G</span>
@@ -743,7 +743,10 @@
       </section>
 
       <!-- CapCut-style Tools row directly after Upload Video and above Your Projects -->
-      <section id="homeRoughCutToolSection" aria-labelledby="homeRoughCutToolTitle" class="mt-5">
+      <section id="homeRoughCutToolSection" aria-labelledby="homeToolsHeading" class="mt-5">
+        <div class="flex items-center justify-between mb-2">
+          <h2 id="homeToolsHeading" class="text-xs font-bold uppercase tracking-wider text-slate-500">Tools</h2>
+        </div>
         <div class="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
           <a href="/studio-v2?workspace=rough-cut" class="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-blue-100 bg-white p-3 text-center shadow-sm hover:border-[#F97316] hover:shadow-md transition">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB] group-hover:bg-[#FFF7ED] group-hover:text-[#F97316] transition" aria-hidden="true">
@@ -759,6 +762,33 @@
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB] group-hover:bg-[#FFF7ED] group-hover:text-[#F97316] transition text-base font-bold" aria-hidden="true">✦</span>
             <span class="text-[11px] font-bold text-slate-800 leading-tight">Templates</span>
           </a>
+        </div>
+      </section>
+
+      <!-- Samsaam-style Credits & Storage Strip -->
+      <section id="homeUsageSummaryBar" aria-label="Account credits and storage" class="mt-5 rounded-2xl border border-blue-100 bg-white p-3.5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold text-slate-900">Your Usage &amp; Storage</span>
+            <span id="homeSummaryPlanBadge" class="rounded-full bg-[#EFF6FF] border border-blue-200 px-2 py-0.5 text-[10px] font-bold text-[#2563EB] capitalize">Free</span>
+          </div>
+          <button type="button" id="btnHomeViewPlansInline" class="text-[11px] font-bold text-[#F97316] hover:underline">View plans &amp; upgrade →</button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-slate-500 font-medium">Transcription Credits</span>
+              <span id="homeSummaryMinutesText" class="font-bold text-slate-800">0.0 / 2 min</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div id="homeSummaryMinutesBar" class="h-full rounded-full bg-[#2563EB] transition-all" style="width:0%"></div></div>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-[11px]">
+              <span class="text-slate-500 font-medium">Cloud Storage (7-day free retention)</span>
+              <span id="homeSummaryStorageText" class="font-bold text-slate-800">0 MB / 100 MB</span>
+            </div>
+            <div class="h-2 rounded-full bg-slate-100 overflow-hidden"><div id="homeSummaryStorageBar" class="h-full rounded-full bg-[#F97316] transition-all" style="width:0%"></div></div>
+          </div>
         </div>
       </section>
 
@@ -2035,15 +2065,25 @@
               const id = deleteBtn.getAttribute('data-del-proj');
               const project = state.projects.find(p => p.id === id);
               if (!project) return;
-              if (!window.confirm(`Delete "${project.name}"?${project.driveFolderId ? ' This will move the saved project folder to Trash.' : ''}`)) return;
+              if (!window.confirm(`Delete "${project.name}"? This will also delete its uploaded video from cloud storage.`)) return;
               if (window.ganaStudioDriveSync?.isReady?.() && project.driveFolderId) window.ganaStudioDriveSync.deleteProject(project).catch(() => {});
+              const sourceFileId = project.assets?.source?.fileId || project.sourceVideoDriveId;
+              const delToken = window.ganaAuth?.getAccessToken?.();
+              if (sourceFileId && delToken) {
+                const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
+                fetch(`${apiBase}/api/drive/projects/${encodeURIComponent(id)}/assets/${encodeURIComponent(sourceFileId)}`, {
+                  method: 'DELETE',
+                  headers: { Authorization: `Bearer ${delToken}` }
+                }).catch(() => {});
+              }
+              window.ganaIdbSync?.idb?.deleteProject?.(id).catch(() => {});
               const url = sessionVideoUrls.get(id);
               if (url) { URL.revokeObjectURL(url); sessionVideoUrls.delete(id); }
               sessionVideoFiles.delete(id);
               state.projects = state.projects.filter(item => item.id !== id);
               saveStorage();
               renderDraftsGrid();
-              showToast('Project deleted');
+              showToast('Project and video deleted');
               return;
             }
             if (event.target.closest('[data-menu-dropdown]')) return;
@@ -6902,19 +6942,25 @@
         updateExportQualitySummaryLabel();
         updateExportSizeEstimate();
       });
-      const exportQualityRange = document.getElementById('exportQualityRange');
-      const exportFpsRange = document.getElementById('exportFpsRange');
-      const exportResolutionValue = document.getElementById('exportResolutionValue');
-      const exportFpsValue = document.getElementById('exportFpsValue');
-      const exportQualityOrder = ['480p', '720p', '1080p', '2k', '4k'];
-      const exportFpsOrder = ['24', '25', '30', '50', '60'];
+      var exportQualityRange = document.getElementById('exportQualityRange');
+      var exportFpsRange = document.getElementById('exportFpsRange');
+      var exportResolutionValue = document.getElementById('exportResolutionValue');
+      var exportFpsValue = document.getElementById('exportFpsValue');
+      var exportQualityOrder = ['480p', '720p', '1080p', '2k', '4k'];
+      var exportFpsOrder = ['24', '25', '30', '50', '60'];
       function syncExportRangeControls() {
+        const qRange = exportQualityRange || document.getElementById('exportQualityRange');
+        const fRange = exportFpsRange || document.getElementById('exportFpsRange');
+        const resVal = exportResolutionValue || document.getElementById('exportResolutionValue');
+        const fpsVal = exportFpsValue || document.getElementById('exportFpsValue');
+        const qOrder = exportQualityOrder || ['480p', '720p', '1080p', '2k', '4k'];
+        const fOrder = exportFpsOrder || ['24', '25', '30', '50', '60'];
         const quality = document.getElementById('exportQualitySelect')?.value || '1080p';
         const fps = document.getElementById('exportFpsSelect')?.value || '30';
-        if (exportQualityRange) exportQualityRange.value = String(Math.max(0, exportQualityOrder.indexOf(quality)));
-        if (exportFpsRange) exportFpsRange.value = String(Math.max(0, exportFpsOrder.indexOf(fps)));
-        if (exportResolutionValue) exportResolutionValue.textContent = EXPORT_QUALITY[quality]?.label || '1080p';
-        if (exportFpsValue) exportFpsValue.textContent = fps + ' fps';
+        if (qRange) qRange.value = String(Math.max(0, qOrder.indexOf(quality)));
+        if (fRange) fRange.value = String(Math.max(0, fOrder.indexOf(fps)));
+        if (resVal) resVal.textContent = EXPORT_QUALITY[quality]?.label || '1080p';
+        if (fpsVal) fpsVal.textContent = fps + ' fps';
       }
       exportQualityRange?.addEventListener('input', () => {
         const select = document.getElementById('exportQualitySelect');
@@ -7447,39 +7493,153 @@
         return (bytes / 1024).toFixed(0) + ' KB';
       }
 
+      const GANA_DEFAULT_PLANS = [
+        {
+          planCode: 'free',
+          displayName: 'Free',
+          amountPaise: 0,
+          currency: 'INR',
+          freeTrialMinutes: 2,
+          aiMinutesLimit: 0,
+          maxStorageBytes: 100 * 1024 * 1024,
+          retentionDays: 7,
+          summary: 'For trying the editor and basic caption workflow.',
+          bullets: [
+            '100 MB storage',
+            '7-day video retention',
+            'First 2 minutes of transcription free',
+            '720p export with watermark'
+          ]
+        },
+        {
+          planCode: 'creator',
+          displayName: 'Creator',
+          amountPaise: 24900,
+          currency: 'INR',
+          aiMinutesLimit: 30,
+          maxStorageBytes: 10 * 1024 * 1024 * 1024,
+          retentionDays: 98,
+          summary: 'For individual content creators.',
+          bullets: [
+            '30 transcription minutes per month',
+            '10 GB storage',
+            'Limited premium templates',
+            'Premium Captions · 98-day retention'
+          ]
+        },
+        {
+          planCode: 'agency',
+          displayName: 'Agency',
+          amountPaise: 49900,
+          currency: 'INR',
+          aiMinutesLimit: 60,
+          maxStorageBytes: 15 * 1024 * 1024 * 1024,
+          maxFileUploadBytes: 2 * 1024 * 1024 * 1024,
+          retentionDays: 98,
+          roughCutEnabled: true,
+          summary: 'For professional editors and agencies.',
+          bullets: [
+            '60 transcription minutes per month',
+            '15 GB storage · 2 GB max file size',
+            'Word masking & AI Rough Cut',
+            'Premium Captions · 98-day retention'
+          ]
+        },
+        {
+          planCode: 'agency_plus',
+          displayName: 'Agency Plus',
+          amountPaise: 54900,
+          currency: 'INR',
+          aiMinutesLimit: 60,
+          maxStorageBytes: 15 * 1024 * 1024 * 1024,
+          retentionDays: 98,
+          roughCutEnabled: true,
+          summary: 'For advanced professional workflows.',
+          bullets: [
+            'All Agency features',
+            'Premiere Pro integration',
+            'Claude MCP & ChatGPT MCP integrations',
+            '15 GB storage · 60 min/month'
+          ]
+        },
+        {
+          planCode: 'team',
+          displayName: 'Team',
+          amountPaise: 149900,
+          currency: 'INR',
+          aiMinutesLimit: 240,
+          workspaceMembersLimit: 4,
+          summary: 'For small editing teams.',
+          bullets: [
+            'Maximum 4 members · Shared team workspace',
+            '4 shared transcription hours/month (240 min)',
+            'Additional usage purchases',
+            'Team project and usage sharing'
+          ]
+        }
+      ];
+
+      async function refreshHomeUsageSummaryBar() {
+        const token = window.ganaAuth?.getAccessToken?.();
+        const planBadge = document.getElementById('homeSummaryPlanBadge');
+        const minText = document.getElementById('homeSummaryMinutesText');
+        const minBar = document.getElementById('homeSummaryMinutesBar');
+        const stoText = document.getElementById('homeSummaryStorageText');
+        const stoBar = document.getElementById('homeSummaryStorageBar');
+        if (!token) return;
+        try {
+          const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
+          const response = await fetch(`${apiBase}/api/billing/usage`, { headers: { Authorization: `Bearer ${token}` } });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload.entitlements) return;
+          const ent = payload.entitlements;
+          state.billing = state.billing || {};
+          state.billing.entitlements = ent;
+          enforcePlanExportQualityLimits();
+          const usage = ent.usage || {};
+          const limits = ent.limits || {};
+          const usedMin = Number(usage.aiMinutesUsed || 0);
+          const limitMin = Number(limits.aiMinutesLimit || limits.freeTrialMinutes || 2);
+          const usedSto = Number(usage.storageBytesUsed || 0);
+          const limitSto = Number(limits.maxStorageBytes || 100 * 1024 * 1024);
+          if (planBadge) planBadge.textContent = String(ent.planCode || 'free').replace(/_/g, ' ');
+          if (minText) minText.textContent = `${usedMin.toFixed(1)} / ${limitMin} min`;
+          if (minBar) minBar.style.width = `${Math.min(100, Math.round((usedMin / Math.max(0.1, limitMin)) * 100))}%`;
+          if (stoText) stoText.textContent = `${formatHomeUsageBytes(usedSto)} / ${formatHomeUsageBytes(limitSto)}`;
+          if (stoBar) stoBar.style.width = `${Math.min(100, Math.round((usedSto / Math.max(1, limitSto)) * 100))}%`;
+        } catch (_) {}
+      }
+
       async function showHomeUsageModal() {
         const modal = document.getElementById('homeUsageModal');
         const content = document.getElementById('homeUsageContent');
         const subtitle = document.getElementById('homeUsageSubtitle');
         if (!modal || !content) return;
         modal.classList.remove('hidden');
-        content.innerHTML = '<div class="rounded-xl bg-blue-50 p-3 text-xs text-blue-800">Loading account usage…</div>';
+        content.innerHTML = '<div class="rounded-xl bg-blue-50 p-3 text-xs text-blue-800">Loading plans &amp; usage…</div>';
         const token = window.ganaAuth?.getAccessToken?.();
-        if (!token) {
-          content.innerHTML = '<div class="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">Sign in with Google to view plan limits and usage.</div>';
-          if (subtitle) subtitle.textContent = 'Your account is not signed in.';
-          return;
+        let ent = state.billing?.entitlements || { planCode: 'free', usage: { aiMinutesUsed: 0, storageBytesUsed: 0 }, limits: { freeTrialMinutes: 2, maxStorageBytes: 100 * 1024 * 1024, retentionDays: 7, maxFileUploadBytes: 100 * 1024 * 1024 } };
+        let availablePlans = GANA_DEFAULT_PLANS;
+        if (token) {
+          try {
+            const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
+            const response = await fetch(`${apiBase}/api/billing/usage`, { headers: { Authorization: `Bearer ${token}` } });
+            const payload = await response.json().catch(() => ({}));
+            if (response.ok && payload.entitlements) ent = payload.entitlements;
+            const plansResponse = await fetch(`${apiBase}/api/billing/plans`, { headers: { Authorization: `Bearer ${token}` } });
+            const plansPayload = await plansResponse.json().catch(() => ({}));
+            if (plansResponse.ok && Array.isArray(plansPayload.plans) && plansPayload.plans.length) {
+              const merged = GANA_DEFAULT_PLANS.map(def => {
+                const live = plansPayload.plans.find(p => String(p.planCode).toLowerCase() === def.planCode);
+                return live ? { ...def, ...live } : def;
+              });
+              availablePlans = merged;
+            }
+          } catch (_) {}
         }
         try {
-          const apiBase = (window.GANA_CONFIG?.apiBaseUrl || '').replace(/\/+$/, '');
-          const response = await fetch(`${apiBase}/api/billing/usage`, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          const payload = await response.json().catch(() => ({}));
-          if (!response.ok || !payload.entitlements) throw new Error(payload?.error?.message || 'Could not load your usage.');
-          const ent = payload.entitlements;
           const usage = ent.usage || {};
           const limits = ent.limits || {};
-          let availablePlans = [];
-          try {
-            const plansResponse = await fetch(`${apiBase}/api/billing/plans`, {
-              headers: { Authorization: `Bearer ${token}` }
-            });
-            const plansPayload = await plansResponse.json().catch(() => ({}));
-            if (plansResponse.ok && Array.isArray(plansPayload.plans)) availablePlans = plansPayload.plans;
-          } catch (_) {
-            // Current usage still renders if the plan catalogue cannot be reached.
-          }
           const planBadge = document.getElementById('homeAccountMenuPlan');
           if (planBadge) {
             const planName = String(ent.planCode || 'free').replace(/_/g, ' ');
@@ -7487,10 +7647,10 @@
           }
           const rows = [
             ['Transcription used', (Number(usage.aiMinutesUsed || 0)).toFixed(1) + ' minutes'],
-            ['Monthly transcription limit', limits.aiMinutesLimit == null ? 'No configured cap' : limits.aiMinutesLimit + ' minutes'],
+            ['Monthly transcription limit', limits.aiMinutesLimit == null ? `${limits.freeTrialMinutes || 2} free minutes` : limits.aiMinutesLimit + ' minutes'],
             ['Storage used', formatHomeUsageBytes(usage.storageBytesUsed)],
             ['Storage plan limit', formatHomeUsageBytes(limits.maxStorageBytes)],
-            ['Media retention', limits.retentionDays == null ? 'Not configured' : limits.retentionDays + ' days'],
+            ['Media retention', limits.retentionDays == null ? '7 days' : limits.retentionDays + ' days'],
             ['Per-file upload limit', formatHomeUsageBytes(limits.maxFileUploadBytes)]
           ];
           const planCards = availablePlans.map(plan => {
@@ -7498,37 +7658,27 @@
             const title = plan.legacyGrandfathered ? `${planName} · Legacy` : planName;
             const amountPaise = Number(plan.amountPaise);
             const price = Number.isFinite(amountPaise)
-              ? (plan.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amountPaise / 100) : `${(amountPaise / 100).toFixed(2)} ${escapeHtml(plan.currency || '')}`) + '/mo'
+              ? (plan.currency === 'INR' ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amountPaise / 100) : `${(amountPaise / 100).toFixed(2)} ${escapeHtml(plan.currency || '')}`) + ' / month'
               : 'Pricing unavailable';
-            const minutes = Number(plan.aiMinutesLimit || 0) > 0
-              ? `${plan.aiMinutesLimit} AI minutes/month`
-              : (Number(plan.freeTrialMinutes || 0) > 0 ? `${plan.freeTrialMinutes}-minute one-time trial` : 'No included transcription minutes');
-            const storage = plan.maxStorageBytes == null
-              ? 'Storage limit pending confirmation'
-              : `${formatHomeUsageBytes(plan.maxStorageBytes)} storage`;
-            const features = [
-              minutes,
-              storage,
-              plan.retentionDays == null ? null : `${plan.retentionDays}-day media retention`,
-              plan.maxProjects == null ? null : `${plan.maxProjects} projects`,
-              plan.roughCutEnabled ? 'AI Rough Cut included' : null,
-              Number(plan.workspaceMembersLimit || 1) > 1 ? `${plan.workspaceMembersLimit} workspace members` : null
+            const features = Array.isArray(plan.bullets) && plan.bullets.length ? plan.bullets : [
+              Number(plan.aiMinutesLimit || 0) > 0 ? `${plan.aiMinutesLimit} AI minutes/month` : `${plan.freeTrialMinutes || 2}-minute free trial`,
+              plan.maxStorageBytes ? `${formatHomeUsageBytes(plan.maxStorageBytes)} storage` : 'Storage limits to be finalized',
+              plan.retentionDays ? `${plan.retentionDays}-day retention` : null
             ].filter(Boolean);
-            const isCurrent = String(plan.planCode) === String(ent.planCode);
-            const isLegacy = plan.isActive === false && plan.legacyGrandfathered;
+            const isCurrent = String(plan.planCode) === String(ent.planCode || 'free');
             return `
-              <article class="rounded-xl border ${isCurrent ? 'border-blue-400 bg-blue-50/70 ring-1 ring-blue-200' : 'border-slate-200 bg-white'} p-3">
+              <article class="rounded-xl border ${isCurrent ? 'border-[#F97316] bg-[#FFF7ED]/70 ring-1 ring-[#F97316]/30' : 'border-slate-200 bg-white'} p-3">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="truncate text-xs font-bold text-slate-900">${escapeHtml(title)}</div>
-                    <div class="mt-1 text-sm font-extrabold text-blue-700">${price}</div>
+                    <div class="mt-0.5 text-sm font-extrabold text-[#2563EB]">${price}</div>
                   </div>
-                  ${isCurrent ? '<span class="shrink-0 rounded-full bg-blue-600 px-2 py-1 text-[9px] font-bold text-white">Current</span>' : (isLegacy ? '<span class="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-500">Legacy</span>' : '')}
+                  ${isCurrent ? '<span class="shrink-0 rounded-full bg-[#F97316] px-2 py-0.5 text-[9px] font-bold text-white">Current</span>' : ''}
                 </div>
-                <ul class="mt-2 space-y-1 text-[10px] leading-relaxed text-slate-600">
+                ${plan.summary ? `<p class="mt-1 text-[10px] text-slate-500">${escapeHtml(plan.summary)}</p>` : ''}
+                <ul class="mt-2 space-y-1 text-[10px] leading-relaxed text-slate-700">
                   ${features.map(feature => `<li>• ${escapeHtml(feature)}</li>`).join('')}
                 </ul>
-                ${isLegacy ? '<div class="mt-2 text-[9px] text-slate-500">Existing subscribers only</div>' : ''}
               </article>
             `;
           }).join('');
@@ -7536,24 +7686,21 @@
             <div class="rounded-xl border border-blue-100 bg-blue-50 p-3">
               <div class="text-[10px] font-semibold uppercase tracking-wider text-blue-700">Current plan</div>
               <div class="mt-1 text-lg font-extrabold capitalize text-zinc-900">${escapeHtml(String(ent.planCode || 'free').replace(/_/g, ' '))}</div>
-              <div class="mt-1 text-[10px] text-zinc-600">${ent.unlimited ? 'Owner account entitlements' : 'Usage and limits reported by the Gana backend'}</div>
+              <div class="mt-1 text-[10px] text-zinc-600">${ent.unlimited ? 'Owner account entitlements' : 'Usage and limits for your account'}</div>
             </div>
             ${rows.map(([label, value]) => `
               <div class="flex items-center justify-between gap-3 border-b border-zinc-100 py-2">
                 <span class="text-xs text-zinc-500">${escapeHtml(label)}</span>
                 <strong class="text-xs text-zinc-900">${escapeHtml(value)}</strong>
               </div>`).join('')}
-            ${availablePlans.length ? `
-              <div class="pt-3">
-                <div class="mb-2 text-xs font-bold text-slate-900">Available plans</div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${planCards}</div>
-                <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[10px] leading-relaxed text-amber-800">Plan prices come from Gana's plan catalogue. Checkout is currently unavailable until Razorpay credentials and plan configuration are completed.</p>
-              </div>` : ''}
+            <div class="pt-3">
+              <div class="mb-2 text-xs font-bold text-slate-900">All Plans</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${planCards}</div>
+            </div>
           `;
-          if (subtitle) subtitle.textContent = 'Fetched live from your signed-in Gana account.';
+          if (subtitle) subtitle.textContent = token ? 'Live usage & plan comparison for your account.' : 'Sign in with Google to track your usage and upgrade.';
         } catch (error) {
           content.innerHTML = `<div class="rounded-xl bg-rose-50 p-3 text-xs text-rose-700">${escapeHtml(error?.message || 'Could not load your usage.')}</div>`;
-          if (subtitle) subtitle.textContent = 'Usage could not be loaded.';
         }
       }
 
@@ -7565,6 +7712,7 @@
         if (event.target.id === 'homeUsageModal') closeHomeUsageModal();
       });
       document.getElementById('btnHomeUpgradePlan')?.addEventListener('click', () => showHomeUsageModal());
+      document.getElementById('btnHomeViewPlansInline')?.addEventListener('click', () => showHomeUsageModal());
       document.getElementById('btnHomeAuthAction')?.addEventListener('click', async () => {
         const auth = window.ganaAuth;
         if (!auth) return;
@@ -7643,6 +7791,7 @@
         }
         if (auth?.getState?.()?.isAuthenticated) {
           document.getElementById('btnRefreshDriveProjects')?.click();
+          refreshHomeUsageSummaryBar();
         }
         } finally {
           window.GanaLoader?.hide();
