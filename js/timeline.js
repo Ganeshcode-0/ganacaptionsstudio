@@ -675,7 +675,7 @@ class TimelineController {
     rightHandle.addEventListener('mousedown', (e) => this.startTrim(e, itemType, item.id, 'right', block));
     block.appendChild(rightHandle);
 
-    block.addEventListener('mousedown', (e) => {
+    block.addEventListener('pointerdown', (e) => {
       if (this.activeTool === 'hand') return; // let scrollArea pan
       if (this.activeTool === 'razor') {
         e.stopPropagation();
@@ -779,41 +779,82 @@ class TimelineController {
     e.preventDefault();
 
     const project = window.appStore?.currentProject;
-    if (!project) return;
+    if (!project || !blockEl) return;
     const list = itemType === 'text' ? (project.textLayers || []) : (project.captions || []);
     const item = list.find(x => x.id === itemId);
     if (!item) return;
 
-    const origTrack = this._findTrack(item.trackId || (itemType === 'text' ? 'T1' : 'C1'));
+    const originalTrackId = item.trackId || (itemType === 'text' ? 'T1' : 'C1');
+    const originalTrack = this._findTrack(originalTrackId);
     window.editorController?.selectItem?.(itemType, item.id);
 
-    if (origTrack?.locked) {
-      window.showToast?.(`Track "${origTrack.name}" is locked.`, 'info');
+    if (originalTrack?.locked) {
+      window.showToast?.(`Track "${originalTrack.name}" is locked.`, 'info');
       return;
     }
 
-    const duration = Math.max(0.25, item.end - item.start);
-    const projectDuration = Math.max(duration + 1, project.duration || 60);
-    const startX = e.clientX;
-    const initialStart = item.start;
-    const snapPoints = this._collectSnapPoints(project, item.id);
+    const duration = Math.max(0.25, Number(item.end) - Number(item.start));
+    const projectDuration = Math.max(duration + 1, Number(project.duration) || 60);
     const compatibleKind = itemType === 'text' ? 'text' : 'caption';
+    const snapPoints = this._collectSnapPoints(project, item.id);
+    const blockRect = blockEl.getBoundingClientRect();
+    const pointerOffsetX = e.clientX - blockRect.left;
+    const pointerOffsetY = e.clientY - blockRect.top;
+    const initialStart = Number(item.start) || 0;
+    const pointerId = e.pointerId;
 
     let finalStart = initialStart;
-    let targetTrackId = item.trackId || (itemType === 'text' ? 'T1' : 'C1');
-    let rafPending = false;
+    let targetTrackId = originalTrackId;
+    let dropAllowed = true;
     let moved = false;
+    let finished = false;
 
-    blockEl.classList.add('is-sliding');
+    // A fixed-position ghost can cross lane DOM boundaries while the real clip
+    // stays in place until the drop is committed.
+    const ghost = blockEl.cloneNode(true);
+    ghost.removeAttribute('id');
+    ghost.classList.add('timeline-drag-ghost');
+    ghost.classList.remove('selected');
+    ghost.querySelectorAll('.block-trim-handle').forEach(handle => handle.remove());
+    ghost.style.width = `${blockRect.width}px`;
+    ghost.style.height = `${blockRect.height}px`;
+    ghost.style.left = `${blockRect.left}px`;
+    ghost.style.top = `${blockRect.top}px`;
+    document.body.appendChild(ghost);
+    blockEl.classList.add('is-sliding-source');
 
     const clearDropHighlights = () => {
-      this.tracksContainer?.querySelectorAll('.timeline-track-lane.drag-drop-target').forEach(l => l.classList.remove('drag-drop-target'));
+      this.tracksContainer?.querySelectorAll('.timeline-track-lane.drag-drop-target').forEach(lane => {
+        lane.classList.remove('drag-drop-target');
+      });
     };
 
-    const onMouseMove = (moveEvent) => {
-      const deltaX = moveEvent.clientX - startX;
-      if (Math.abs(deltaX) > 2) moved = true;
-      const rawStart = Math.max(0, Math.min(projectDuration - duration, initialStart + (deltaX / this.pixelsPerSecond)));
+    const cleanup = () => {
+      if (finished) return;
+      finished = true;
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      ghost.remove();
+      blockEl.classList.remove('is-sliding-source');
+      clearDropHighlights();
+      this._showSnapGuide(null);
+    };
+
+    const onPointerMove = (moveEvent) => {
+      if (moveEvent.pointerId !== pointerId || finished) return;
+      moveEvent.preventDefault();
+
+      const tracksRect = this.tracksContainer?.getBoundingClientRect();
+      if (!tracksRect) return;
+
+      // Use the current content origin on every move so horizontal scrolling
+      // during a drag does not introduce a time jump.
+      const contentX = moveEvent.clientX - tracksRect.left;
+      const rawStart = Math.max(0, Math.min(
+        projectDuration - duration,
+        (contentX - pointerOffsetX) / this.pixelsPerSecond
+      ));
       const snapStart = this._snapTime(rawStart, snapPoints);
       const snapEnd = this._snapTime(rawStart + duration, snapPoints);
 
@@ -828,48 +869,59 @@ class TimelineController {
         this._showSnapGuide(null);
       }
 
-      // Detect vertical cross-track target cleanly
+      if (Math.abs(moveEvent.clientX - e.clientX) > 3 ||
+          Math.abs(moveEvent.clientY - e.clientY) > 3) moved = true;
+
       clearDropHighlights();
-      const hoverLanes = this.tracksContainer?.querySelectorAll(`.timeline-track-lane[data-track-kind="${compatibleKind}"]`) || [];
-      for (const laneEl of hoverLanes) {
-        const r = laneEl.getBoundingClientRect();
-        if (moveEvent.clientY >= r.top && moveEvent.clientY <= r.bottom) {
-          const candidateTrack = this._findTrack(laneEl.dataset.trackId);
-          if (candidateTrack && !candidateTrack.locked) {
-            targetTrackId = candidateTrack.id;
-            laneEl.classList.add('drag-drop-target');
-          }
-          break;
+      targetTrackId = originalTrackId;
+      dropAllowed = false;
+      const lanes = this.tracksContainer?.querySelectorAll(
+        `.timeline-track-lane[data-track-kind="${compatibleKind}"]`
+      ) || [];
+      for (const lane of lanes) {
+        const rect = lane.getBoundingClientRect();
+        if (moveEvent.clientY < rect.top || moveEvent.clientY > rect.bottom) continue;
+        const candidate = this._findTrack(lane.dataset.trackId);
+        if (candidate && !candidate.locked) {
+          targetTrackId = candidate.id;
+          dropAllowed = true;
+          lane.classList.add('drag-drop-target');
         }
+        break;
       }
 
-      if (!rafPending) {
-        rafPending = true;
-        requestAnimationFrame(() => {
-          rafPending = false;
-          blockEl.style.left = `${finalStart * this.pixelsPerSecond}px`;
-        });
-      }
+      // Follow the pointer directly; no inertia or long easing transition.
+      ghost.style.left = `${tracksRect.left + finalStart * this.pixelsPerSecond}px`;
+      ghost.style.top = `${moveEvent.clientY - pointerOffsetY}px`;
     };
 
-    const onMouseUp = () => {
-      blockEl.classList.remove('is-sliding');
-      clearDropHighlights();
-      this._showSnapGuide(null);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
+    const onPointerUp = (upEvent) => {
+      if (upEvent.pointerId !== pointerId || finished) return;
+      // Apply the final pointer position even if the browser did not dispatch
+      // a last pointermove immediately before pointerup.
+      onPointerMove(upEvent);
+      const finalTrack = this._findTrack(targetTrackId);
+      const canDrop = dropAllowed;
+      cleanup();
 
-      if (!moved && targetTrackId === (item.trackId || (itemType === 'text' ? 'T1' : 'C1'))) return;
+      if (!canDrop) return;
+      if (!moved && targetTrackId === originalTrackId) return;
+      if (!finalTrack || finalTrack.locked || finalTrack.kind !== compatibleKind) {
+        window.showToast?.('That clip cannot be dropped on this track.', 'info');
+        return;
+      }
 
-      const delta = finalStart - item.start;
+      const delta = finalStart - initialStart;
       item.start = Number(finalStart.toFixed(2));
       item.end = Number((finalStart + duration).toFixed(2));
       item.trackId = targetTrackId;
 
-      if (itemType === 'caption' && Array.isArray(item.words) && item.words.length > 0 && Math.abs(delta) > 0.001) {
-        item.words.forEach(w => {
-          w.start = Number((w.start + delta).toFixed(2));
-          w.end = Number((w.end + delta).toFixed(2));
+      if (itemType === 'caption' && Array.isArray(item.words)) {
+        item.words.forEach(word => {
+          if (Number.isFinite(Number(word.start))) word.start = Number((Number(word.start) + delta).toFixed(3));
+          if (Number.isFinite(Number(word.end))) word.end = Number((Number(word.end) + delta).toFixed(3));
+          if (Number.isFinite(Number(word.startMs))) word.startMs = Math.round(Number(word.startMs) + delta * 1000);
+          if (Number.isFinite(Number(word.endMs))) word.endMs = Math.round(Number(word.endMs) + delta * 1000);
         });
       }
 
@@ -886,8 +938,14 @@ class TimelineController {
       }
     };
 
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
+    const onPointerCancel = (cancelEvent) => {
+      if (cancelEvent.pointerId !== pointerId || finished) return;
+      cleanup();
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
   }
 
   startTrim(e, itemType, itemId, edge, blockEl) {
