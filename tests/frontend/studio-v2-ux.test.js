@@ -557,8 +557,9 @@ test('Timeline keeps a stationary centered playhead while the zero-time ruler an
     'function getTimelineOrigin()',
     'function syncTimelinePlayheadAnchor()',
     'function handleTimelineUserScroll()',
-    'const centerOffset = scroller ? Math.round(scroller.clientWidth / 2) : 0;',
-    'const playheadX = scrollerRect.left - sectionRect.left + centerOffset;',
+    'return getTimelineGutterWidth();',
+    'const anchoredX = scroller.scrollLeft > 0.5 ? centerOffset : Math.min(centerOffset, timelineX);',
+    'const playheadX = scrollerRect.left - sectionRect.left + anchoredX;',
     'id="timelineGridLines"',
     'left: var(--gana-playhead-left, 50%) !important;',
     'left-1/2 -translate-x-px',
@@ -597,8 +598,8 @@ test('Rough Cut has one-click automatic analysis and no visible text styling too
 });
 
 test('Timeline zero-second content starts at the centered playhead so sliding the timeline keeps the playhead in the middle', () => {
-  assert.ok(studio.includes('const centerOffset = scroller ? Math.round(scroller.clientWidth / 2) : 0;'));
-  assert.ok(studio.includes('const playheadX = scrollerRect.left - sectionRect.left + centerOffset;'));
+  assert.match(studio, /function getTimelineOrigin\(\)\s*\{\s*return getTimelineGutterWidth\(\);\s*\}/);
+  assert.ok(studio.includes('const anchoredX = scroller.scrollLeft > 0.5 ? centerOffset : Math.min(centerOffset, timelineX);'));
   assert.ok(studio.includes("timelineScroller?.addEventListener('scroll', handleTimelineUserScroll"));
   assert.ok(studio.includes('const centerOffset = Math.max(0, scroller.clientWidth / 2)'));
 });

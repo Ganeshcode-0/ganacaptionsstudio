@@ -2852,16 +2852,14 @@
       function getTimelineGutterWidth() {
         return window.matchMedia('(max-width: 767px)').matches ? 36 : 72;
       }
-      // CapCut-style centered playhead: time zero starts at the horizontal center
-      // of #timelineScroll so sliding the timeline keeps the playhead in the middle.
+      // Time zero starts beside the track gutter. At t = 0..midpoint the playhead
+      // starts at 00:00 and glides to the center; once past center or when sliding/scrolling,
+      // the playhead stays locked at the horizontal center of #timelineScroll.
       let programmaticScrollTarget = null;
       function getTimelineOrigin() {
-        const scroller = document.getElementById('timelineScroll');
-        const centerOffset = scroller ? Math.round(scroller.clientWidth / 2) : 0;
-        return Math.max(getTimelineGutterWidth(), centerOffset);
+        return getTimelineGutterWidth();
       }
 
-      // Keep the playhead locked to the horizontal center of #timelineScroll.
       function syncTimelinePlayheadAnchor() {
         const section = document.getElementById('timelineSection');
         const scroller = document.getElementById('timelineScroll');
@@ -2869,20 +2867,24 @@
         const sectionRect = section.getBoundingClientRect();
         const scrollerRect = scroller.getBoundingClientRect();
         const centerOffset = scroller.clientWidth / 2;
-        const playheadX = scrollerRect.left - sectionRect.left + centerOffset;
+        const timelineX = getTimelineOrigin() + (Math.max(0, Number(state.currentTime) || 0) * Math.max(8, Number(state.pxPerSec) || 80)) - scroller.scrollLeft;
+        const anchoredX = scroller.scrollLeft > 0.5 ? centerOffset : Math.min(centerOffset, timelineX);
+        const playheadX = scrollerRect.left - sectionRect.left + anchoredX;
         if (Number.isFinite(playheadX)) section.style.setProperty('--gana-playhead-left', `${playheadX}px`);
       }
 
       function handleTimelineUserScroll() {
-        syncTimelinePlayheadAnchor();
         const scroller = document.getElementById('timelineScroll');
         if (!scroller) return;
         if (programmaticScrollTarget !== null && Math.abs(scroller.scrollLeft - programmaticScrollTarget) <= 2) {
           programmaticScrollTarget = null;
+          syncTimelinePlayheadAnchor();
           return;
         }
         programmaticScrollTarget = null;
+        syncTimelinePlayheadAnchor();
         if (state.view !== 'editor' || !getActiveProject()) return;
+        if (scroller.scrollLeft <= 0.5) return;
         const centerOffset = scroller.clientWidth / 2;
         const timelineOrigin = getTimelineOrigin();
         const time = (scroller.scrollLeft + centerOffset - timelineOrigin) / Math.max(8, Number(state.pxPerSec) || 80);
