@@ -3,6 +3,7 @@
   if(new URLSearchParams(location.search).get('workspace')!=='rough-cut')return;
   const home=document.getElementById('homeView'), editor=document.getElementById('editorView'), body=document.getElementById('editorBody');
   if(!home||!editor||!body)return;
+  if(window.ganaAuth){try{await window.ganaAuth.handleAuthCallbackFromUrl?.();}catch(_){} if(!window.ganaAuth.getState?.()?.isAuthenticated && window.ganaAuth.session?.refreshToken){try{await window.ganaAuth.refreshSession?.();}catch(_){}}}
   if(!window.ganaAuth?.getState?.()?.isAuthenticated){const n=document.createElement('div');n.className='m-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900';n.textContent='Sign in with Google before opening AI Rough Cut.';home.prepend(n);return;}
   const load=function(src){return new Promise((ok,no)=>{if([...document.scripts].some(s=>s.src&&s.src.includes(src)))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Could not load '+src));document.body.appendChild(s);});};
   window.GanaLoader?.show({mode:'overlay',message:'Loading AI Rough Cut workspace…'});

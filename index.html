@@ -186,14 +186,6 @@
     </nav>
     <!-- Hero + Social Proof -->
     <section class="max-w-5xl mx-auto px-4 text-center pt-6 pb-4">
-      <div class="inline-flex flex-wrap items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-[#EFF6FF] border border-[#2563EB]/20 text-xs font-semibold text-blue-800 mb-6 shadow-sm">
-        <span>Word-level caption editing</span>
-        <span class="text-blue-300" aria-hidden="true">•</span>
-        <span>16 caption templates</span>
-        <span class="text-blue-300" aria-hidden="true">•</span>
-        <span>AI Rough Cut workspace</span>
-      </div>
-
       <h1 class="text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.04] max-w-4xl mx-auto text-zinc-900">
         Premium Captions &amp; AI Rough Cut.
         <span class="block text-transparent bg-clip-text bg-gradient-to-r from-[#2563EB] via-[#60A5FA] to-[#1D4ED8]">
@@ -208,7 +200,7 @@
       <div class="mt-7 flex flex-wrap items-center justify-center gap-3">
         <button id="btnHeroGoogle" type="button"
           class="btn-orange-glow px-7 py-3.5 rounded-full font-semibold text-sm sm:text-base flex items-center gap-2">
-          <span>Continue with Google</span>
+          <span>Open Studio</span>
           <span aria-hidden="true">→</span>
         </button>
         <a href="#roughCut"
@@ -222,24 +214,6 @@
     <section id="templatesRing" class="relative max-w-7xl mx-auto px-2 py-2">
       <div class="orbital-stage" id="orbitalStage">
         <div class="orbital-ring" id="orbitalRing"></div>
-
-        <!-- Center Callout -->
-        <div class="relative z-20 text-center px-6 py-6 rounded-3xl bg-white/90 backdrop-blur-xl border border-[#2563EB]/25 shadow-2xl shadow-[#2563EB]/15 max-w-md mx-4">
-          <div class="text-xs font-bold uppercase tracking-widest text-[#2563EB] mb-2">
-            Signature Motion Templates
-          </div>
-          <h2 class="text-2xl sm:text-4xl font-extrabold leading-tight text-zinc-900">
-            Choose a template.<br />Try it on your footage.
-          </h2>
-          <p class="mt-2.5 text-xs sm:text-sm text-zinc-600">
-            Live word-by-word highlights, Telugu &amp; Tenglish typography, and behind-speaker depth.
-          </p>
-          <button id="btnRingStart" type="button"
-            class="btn-orange-glow mt-5 px-6 py-2.5 rounded-full font-semibold text-xs sm:text-sm inline-flex items-center gap-2">
-            <span>Open Studio with Google</span>
-            <span aria-hidden="true">↗</span>
-          </button>
-        </div>
       </div>
     </section>
 
@@ -351,21 +325,50 @@
         </div>
         <button id="btnMcpStart" type="button"
           class="btn-orange-glow px-6 py-3 rounded-full font-semibold text-sm shrink-0">
-          Get Started with Google →
+          Open Studio →
         </button>
       </div>
     </section>
   </main>
 
-  <footer class="border-t border-orange-100 py-8 px-4 text-center text-xs text-zinc-500 bg-[#EFF6FF]/50">
-    <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-      <span>Gana Captions Studio • Google Sign-In Required</span>
-      <nav aria-label="Footer navigation" class="flex flex-wrap items-center justify-center gap-4 font-medium">
-        <a href="#templatesRing" class="hover:text-[#2563EB] transition-colors">Templates</a>
-        <a href="#roughCut" class="hover:text-[#2563EB] transition-colors">AI Rough Cut</a>
-        <a href="#nleIntegrations" class="hover:text-[#2563EB] transition-colors">NLE &amp; MCP</a>
-        <a href="privacy.html" class="hover:text-[#2563EB] underline">Privacy</a>
-      </nav>
+  <footer class="border-t border-blue-100 bg-gradient-to-b from-white to-[#EFF6FF]/60 pt-14 pb-10 px-4 text-zinc-600">
+    <div class="max-w-6xl mx-auto">
+      <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 pb-10 border-b border-blue-100">
+        <div class="sm:col-span-2 space-y-3">
+          <a href="#top" class="inline-flex items-center gap-2.5">
+            <img src="assets/gana-logo.png?v=20261231b" alt="Gana Captions Studio" class="w-9 h-9 rounded-xl object-cover shadow-sm" />
+            <span class="font-extrabold text-base tracking-tight text-zinc-900">Gana Captions Studio</span>
+          </a>
+          <p class="text-xs sm:text-sm text-zinc-500 max-w-sm leading-relaxed">
+            Word-synchronized captions, 100 After Effects animations, and transcript-driven editing built for creators and editors.
+          </p>
+          <button id="btnFooterOpenStudio" type="button" class="btn-orange-glow px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5">
+            <span>Open Studio</span>
+            <span aria-hidden="true">↗</span>
+          </button>
+        </div>
+        <div class="space-y-2.5 text-xs">
+          <div class="font-bold uppercase tracking-wider text-zinc-900">Studio</div>
+          <ul class="space-y-2 text-zinc-500 font-medium">
+            <li><a href="#templatesRing" class="hover:text-[#F97316] transition-colors">Caption Templates</a></li>
+            <li><a href="#roughCut" class="hover:text-[#F97316] transition-colors">AI Rough Cut</a></li>
+            <li><a href="#nleIntegrations" class="hover:text-[#F97316] transition-colors">Premiere &amp; Resolve</a></li>
+            <li><a href="/studio-v2" class="hover:text-[#F97316] transition-colors">Launch Editor</a></li>
+          </ul>
+        </div>
+        <div class="space-y-2.5 text-xs">
+          <div class="font-bold uppercase tracking-wider text-zinc-900">Trust &amp; Legal</div>
+          <ul class="space-y-2 text-zinc-500 font-medium">
+            <li><a href="privacy.html" class="hover:text-[#F97316] transition-colors">Privacy Policy</a></li>
+            <li><a href="/studio-v2#usage" class="hover:text-[#F97316] transition-colors">Plans &amp; Limits</a></li>
+            <li><a href="#nleIntegrations" class="hover:text-[#F97316] transition-colors">MCP Integrations</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-zinc-400">
+        <span>© 2027 Gana Captions Studio. All rights reserved.</span>
+        <span>Built for creators · English, Telugu, Hindi &amp; global languages</span>
+      </div>
     </div>
   </footer>
 
@@ -485,22 +488,24 @@
         }
       }
 
-      ['btnStartCreating', 'btnHeroGoogle', 'btnRingStart', 'btnMcpStart'].forEach((id) => {
+      ['btnStartCreating', 'btnHeroGoogle', 'btnRingStart', 'btnMcpStart', 'btnFooterOpenStudio'].forEach((id) => {
         const btn = document.getElementById(id);
         if (btn) btn.addEventListener('click', startGoogleAuth);
       });
 
-      // When already signed in, let the user stay on Landing if they want and show "Open Studio ->" on CTAs
-      if (window.ganaAuth?.getState?.()?.isAuthenticated) {
+      function syncLandingAuthLabels(st) {
+        if (!st?.isAuthenticated) return;
         const setLabel = (id, text) => {
           const el = document.getElementById(id);
           if (el) el.textContent = text;
         };
         setLabel('btnStartCreating', 'Open Studio ↗');
         setLabel('btnHeroGoogle', 'Open Studio →');
-        setLabel('btnRingStart', 'Open Studio ↗');
         setLabel('btnMcpStart', 'Open Studio →');
+        setLabel('btnFooterOpenStudio', 'Open Studio ↗');
       }
+      syncLandingAuthLabels(window.ganaAuth?.getState?.());
+      window.ganaAuth?.subscribe?.(syncLandingAuthLabels);
     })();
   </script>
 </body>

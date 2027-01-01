@@ -687,7 +687,7 @@
   <div id="homeView" class="h-full w-full flex flex-col bg-gradient-to-b from-[#EFF6FF] via-white to-[#FFF7ED]/40 text-slate-900 overflow-y-auto scroll-smooth">
     <header class="w-full max-w-4xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between">
       <a href="/" title="Back to Landing Page" class="flex items-center gap-2.5 group">
-        <img src="assets/gana-logo.png?v=20261231b" alt="Gana Studio" class="w-10 h-10 rounded-xl object-cover shadow-sm ring-1 ring-[#F97316]/30 group-hover:scale-105 transition-transform" />
+        <img src="assets/gana-logo.png?v=20261231b" alt="Gana Studio" class="w-10 h-10 rounded-xl object-cover shadow-sm group-hover:scale-105 transition-transform" />
         <div>
           <div class="text-sm font-bold tracking-tight text-zinc-900 leading-none group-hover:text-[#F97316] transition-colors">Gana Captions Studio</div>
         </div>
@@ -726,29 +726,25 @@
 
     <main class="w-full max-w-4xl mx-auto px-4 pt-5 pb-24 flex-1">
       <section aria-labelledby="homeGetStartedTitle" class="space-y-3">
-        <div>
-          <p class="text-xs font-semibold tracking-wide text-blue-700">VIDEO CREATE</p>
-          <h1 id="homeGetStartedTitle" class="mt-1 flex items-center gap-2 text-3xl font-extrabold tracking-tight text-slate-900">Get started <span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white text-xl" aria-hidden="true">›</span></h1>
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold tracking-wider uppercase text-[#2563EB]">Studio Workspace</p>
+            <h1 id="homeGetStartedTitle" class="mt-0.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Create &amp; Caption</h1>
+          </div>
+          <a id="homeRoughCutToolSection" href="/studio-v2?workspace=rough-cut" class="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-800 shadow-sm hover:border-[#F97316] hover:text-[#F97316] transition">
+            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-[#FFF7ED] text-[#F97316] text-[11px]" aria-hidden="true">✂</span>
+            <span id="homeRoughCutToolTitle">AI Rough Cut</span>
+          </a>
         </div>
-        <button id="btnNewEditing" type="button" class="w-full min-h-[148px] rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50 to-white px-4 py-5 flex flex-col items-center justify-center gap-2.5 shadow-sm hover:border-blue-400 hover:shadow-lg hover:shadow-blue-900/10 active:scale-[.99] transition">
-          <span class="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-950 text-white text-3xl font-semibold" aria-hidden="true">+</span>
-          <span class="text-base font-bold text-slate-900">New editing</span>
-          <span class="text-[11px] text-slate-500">Select a video or drag and drop MP4 / MOV here</span>
+        <button id="btnNewEditing" type="button" class="group w-full min-h-[164px] rounded-2xl border-2 border-dashed border-blue-200 bg-gradient-to-b from-white via-[#EFF6FF]/60 to-white px-5 py-6 flex flex-col items-center justify-center gap-3 shadow-sm hover:border-[#F97316] hover:shadow-lg hover:shadow-orange-500/10 active:scale-[.99] transition">
+          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F97316] text-white text-2xl font-bold shadow-md shadow-orange-500/25 group-hover:scale-105 transition-transform" aria-hidden="true">+</span>
+          <span class="text-base font-extrabold text-slate-900">Upload Video to Edit</span>
+          <span class="text-xs text-slate-500">Click to browse or drag &amp; drop MP4, MOV, or WebM</span>
+          <span id="homeUploadLimitHint" class="inline-flex flex-wrap items-center justify-center gap-2 rounded-full bg-[#EFF6FF] border border-blue-100 px-3 py-1 text-[10px] font-semibold text-blue-800">
+            Free plan: up to 720p export · 100 MB upload · 7-day auto-cleanup
+          </span>
         </button>
         <input id="homeVideoInput" type="file" accept="video/*" class="hidden" />
-      </section>
-
-      <section id="homeRoughCutToolSection" aria-labelledby="homeRoughCutToolTitle" class="mt-5">
-        <a href="/studio-v2?workspace=rough-cut" class="group flex items-center gap-3 rounded-2xl border border-blue-100 bg-white p-3.5 shadow-sm transition hover:border-blue-400 hover:shadow-md">
-          <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 group-hover:bg-blue-100 transition" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="m8 7.5 12 9M8 16.5 20 7M14.5 5.5l2-2M14.5 18.5l2 2"/></svg>
-          </span>
-          <span class="min-w-0 flex-1">
-            <span id="homeRoughCutToolTitle" class="block text-sm font-bold text-slate-900">AI Rough Cut</span>
-            <span class="mt-0.5 block text-[10px] leading-relaxed text-slate-500">Find false starts and repeated takes, choose stronger takes and build an editable timeline.</span>
-          </span>
-          <span class="text-lg font-semibold text-blue-600 transition group-hover:translate-x-0.5" aria-hidden="true">›</span>
-        </a>
       </section>
 
       <section aria-labelledby="homeRecentTitle" class="mt-8">
@@ -2035,6 +2031,12 @@
       async function handleNewVideoUpload(file, replaceCurrent = false) {
         if (!file || !file.type.startsWith('video/')) {
           showToast('Please select a valid video file (MP4, MOV, WebM)');
+          return;
+        }
+        const maxUploadBytes = Number(state.billing?.entitlements?.limits?.maxFileUploadBytes) || (isPaidUserPlan() ? 2 * 1024 * 1024 * 1024 : 100 * 1024 * 1024);
+        if (file.size > maxUploadBytes) {
+          const maxMb = Math.round(maxUploadBytes / (1024 * 1024));
+          showToast(`File exceeds your plan's ${maxMb} MB upload limit. Upgrade for larger uploads.`);
           return;
         }
         if (replaceCurrent) {
@@ -6175,6 +6177,13 @@
           }
         }
         syncExportRangeControls();
+        const hint = document.getElementById('homeUploadLimitHint');
+        if (hint) {
+          const maxMb = Math.round((Number(state.billing?.entitlements?.limits?.maxFileUploadBytes) || (paid ? 2048 * 1024 * 1024 : 100 * 1024 * 1024)) / (1024 * 1024));
+          hint.textContent = paid
+            ? `Paid plan: up to 4K export · No watermark · ${maxMb >= 1024 ? (maxMb / 1024).toFixed(0) + ' GB' : maxMb + ' MB'} upload · Extended cloud retention`
+            : `Free plan: up to 720p export · ${maxMb} MB upload · Auto-deletes after 7 days`;
+        }
       }
 
       // Script / SRT sub-tab (optional; inline panel is always shown)
