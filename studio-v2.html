@@ -2818,7 +2818,8 @@
         const selected = getSelectedCaption();
         const bbox = document.getElementById('canvasSelectionBox');
         const ghost = document.getElementById('bboxGhostText');
-        if (selected && currentTimeMs >= Math.round(selected.start * 1000) && currentTimeMs <= Math.round(selected.end * 1000)) {
+        const emptyStateVisible = !document.getElementById('videoEmptyState')?.classList.contains('hidden');
+        if (!emptyStateVisible && selected && currentTimeMs >= Math.round(selected.start * 1000) && currentTimeMs <= Math.round(selected.end * 1000)) {
           bbox.classList.remove('hidden');
           bbox.style.left = (selected.x || 50) + '%';
           bbox.style.top = selected.y + '%';

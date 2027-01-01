@@ -21,6 +21,9 @@
 #editorView #stageAndTimeline {
   background: #171717 !important;
   color: #e5e7eb !important;
+  max-width: 100vw;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 #editorView > header,
@@ -208,14 +211,18 @@
 }
 
 #editorView #playheadLine {
-  width: 1px !important;
-  background: #f4f4f4 !important;
-  box-shadow: 0 0 5px rgba(255, 255, 255, .55) !important;
+  width: 2px !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 0 6px rgba(0, 0, 0, .75) !important;
 }
 
 #editorView #playheadGrabber {
-  background: #E57200 !important;
-  border-color: #ffbd80 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  width: 18px !important;
+  height: 22px !important;
+  left: -8px !important;
 }
 
 #editorView #btnTimelineFit {
@@ -273,9 +280,7 @@
   }
 
   #editorView #timelineToolbar {
-    height: 28px;
-    min-height: 28px;
-    padding-inline: 7px;
+    display: none !important;
   }
 
   #editorView #timelineToolbar > div:first-child {
@@ -359,14 +364,13 @@
   }
 
   #editorView #playheadLine {
-    top: 58px;
+    top: 31px;
   }
 
   #editorView #playheadGrabber {
-    width: 10px;
-    height: 10px;
-    left: -4px;
-    border-radius: 9999px;
+    width: 18px !important;
+    height: 22px !important;
+    left: -8px !important;
   }
 
   #editorView #btnTimelineFit {
@@ -405,10 +409,22 @@
   height: var(--gana-timeline-height, clamp(270px, 32vh, 390px)) !important;
 }
 @media (max-width: 767px) {
+  html, body {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  #editorView > header,
+  #editorView #editorTransportBar,
+  #editorView #timelineSection,
+  #editorView #timelineClipActionBar,
+  #editorView #mobileBottomDock {
+    max-width: 100vw;
+    min-width: 0;
+  }
   #editorView #timelineSection {
-    height: var(--gana-timeline-height, clamp(250px, 29.5vh, 320px)) !important;
-    min-height: 250px;
-    max-height: 38vh;
+    height: var(--gana-timeline-height, clamp(235px, 28vh, 300px)) !important;
+    min-height: 225px;
+    max-height: 36vh;
   }
   #editorView #fixedStageBox {
     min-height: 0;
