@@ -10,20 +10,89 @@ class ElevenLabsProvider extends BaseTranscriptionProvider {
     super('elevenlabs', options);
     this.baseUrl = options.baseUrl || 'https://api.elevenlabs.io';
     this.model = options.model || 'scribe_v1';
+    this.apiKeys = this._collectKeys(options);
+    this._activeKeyIndex = 0;
+    if (!this.apiKey && this.apiKeys.length) {
+      this.apiKey = this.apiKeys[0];
+    }
+  }
+
+  _collectKeys(options = {}) {
+    const keys = [];
+    const add = (k) => {
+      const s = String(k || '').trim();
+      if (s && !keys.includes(s)) keys.push(s);
+    };
+    add(options.apiKey || this.apiKey);
+    if (Array.isArray(options.apiKeys)) {
+      options.apiKeys.forEach(add);
+    }
+    if (typeof process !== 'undefined' && process.env) {
+      add(process.env.ELEVENLABS_API_KEY);
+      for (let i = 1; i <= 15; i += 1) {
+        add(process.env[`ELEVEN_LAB_API_${i}`]);
+        add(process.env[`ELEVENLABS_API_KEY_${i}`]);
+      }
+    }
+    return keys;
+  }
+
+  getApiKeys() {
+    if (!this.apiKeys.length && this.apiKey) this.apiKeys = [this.apiKey];
+    if (this.apiKey && !this.apiKeys.includes(this.apiKey)) {
+      this.apiKeys = [this.apiKey, ...this.apiKeys];
+    }
+    return this.apiKeys;
+  }
+
+  isConfigured() {
+    return this.getApiKeys().length > 0;
+  }
+
+  _shouldFailoverKey(err) {
+    const status = Number(err?.upstreamStatus || err?.statusCode || err?.status || 0);
+    if ([401, 402, 403, 429].includes(status)) return true;
+    const msg = String(err?.message || '').toLowerCase();
+    return /quota|credit|exceeded|limit|unauthorized|invalid.*api.*key|insufficient/.test(msg);
+  }
+
+  async _withKeyRotation(fn) {
+    this.requireConfigured();
+    const keys = this.getApiKeys();
+    const total = keys.length;
+    let lastError = null;
+    for (let offset = 0; offset < total; offset += 1) {
+      const idx = (this._activeKeyIndex + offset) % total;
+      const key = keys[idx];
+      try {
+        const result = await fn(key);
+        this._activeKeyIndex = idx;
+        this.apiKey = key;
+        return result;
+      } catch (err) {
+        lastError = err;
+        if (offset < total - 1 && this._shouldFailoverKey(err)) {
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw lastError;
   }
 
   async testConnection(options = {}) {
     if (!this.isConfigured()) {
       return { success: false, configured: false, provider: 'elevenlabs', status: 'unconfigured' };
     }
-    await this.requestJsonWithRetry(
+    await this._withKeyRotation((key) => this.requestJsonWithRetry(
       `${this.baseUrl}/v1/models`,
-      { method: 'GET', headers: { 'xi-api-key': this.apiKey } },
+      { method: 'GET', headers: { 'xi-api-key': key } },
       { ...options, maxRetries: 0 }
-    );
+    ));
     return {
       success: true,
       configured: true,
+      keyCount: this.getApiKeys().length,
       provider: 'elevenlabs',
       status: 'connected'
     };
@@ -45,18 +114,18 @@ class ElevenLabsProvider extends BaseTranscriptionProvider {
       [{ name: 'file', filename: 'audio.wav', contentType: 'audio/wav', buffer: audioBuffer }]
     );
 
-    const { data } = await this.requestJsonWithRetry(
+    const { data } = await this._withKeyRotation((key) => this.requestJsonWithRetry(
       `${this.baseUrl}/v1/speech-to-text`,
       {
         method: 'POST',
         headers: {
-          'xi-api-key': this.apiKey,
+          'xi-api-key': key,
           'Content-Type': contentType
         },
         body
       },
       options
-    );
+    ));
 
     if (!data || typeof data.text !== 'string') {
       throw new ProviderError('ElevenLabs response missing text field.', {

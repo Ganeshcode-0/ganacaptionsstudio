@@ -246,6 +246,20 @@ class AdminService {
     }
 
     const ledgerEntries = ledger instanceof Map ? Array.from(ledger.values()) : [];
+    const dailyMap = new Map();
+    for (const entry of ledgerEntries) {
+      const ts = entry?.createdAt || entry?.timestamp || entry?.recordedAt || '';
+      const day = String(ts).slice(0, 10) || new Date().toISOString().slice(0, 10);
+      const row = dailyMap.get(day) || { date: day, aiMinutesUsed: 0, roughCutMinutesUsed: 0, exportsCount: 0, requestsCount: 0 };
+      const mins = Number(entry?.minutesUsed || entry?.minutes || 0);
+      if (entry?.feature === 'rough_cut') row.roughCutMinutesUsed += mins;
+      else row.aiMinutesUsed += mins;
+      if (entry?.feature === 'export') row.exportsCount += 1;
+      row.requestsCount += 1;
+      dailyMap.set(day, row);
+    }
+    const dailyUsage = Array.from(dailyMap.values()).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
+
     return {
       totals: {
         aiMinutesUsed: totalAiMinutes,
@@ -256,6 +270,7 @@ class AdminService {
       },
       planCounts,
       byUser,
+      dailyUsage,
       recentLedger: ledgerEntries.slice(-100).reverse()
     };
   }

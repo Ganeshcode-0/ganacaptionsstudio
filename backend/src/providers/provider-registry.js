@@ -90,7 +90,7 @@ function createProviderRegistry(options = {}) {
     ['gnani', new GnaniProvider({ ...shared, apiKey: providerKeys.gnaniApiKey, baseUrl: options.baseUrls?.gnani })],
     ['cartesia', new CartesiaProvider({ ...shared, apiKey: providerKeys.cartesiaApiKey, baseUrl: options.baseUrls?.cartesia })],
     ['groq', new GroqProvider({ ...shared, apiKey: providerKeys.groqApiKey, baseUrl: options.baseUrls?.groq })],
-    ['elevenlabs', new ElevenLabsProvider({ ...shared, apiKey: providerKeys.elevenlabsApiKey, baseUrl: options.baseUrls?.elevenlabs })],
+    ['elevenlabs', new ElevenLabsProvider({ ...shared, apiKey: providerKeys.elevenlabsApiKey, apiKeys: providerKeys.elevenlabsApiKeys, baseUrl: options.baseUrls?.elevenlabs })],
     ['deepgram', new DeepgramProvider({ ...shared, apiKey: providerKeys.deepgramApiKey, baseUrl: options.baseUrls?.deepgram })]
   ]);
 

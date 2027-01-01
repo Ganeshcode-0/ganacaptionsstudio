@@ -117,7 +117,7 @@
         <div class="card p-4 overflow-x-auto">
           <table class="w-full text-xs text-left">
             <thead class="text-slate-600 border-b border-blue-100">
-              <tr><th class="py-2">User ID</th><th>Plan</th><th>Status</th><th>AI Min</th><th>Rough Cut Min</th><th>Exports</th></tr>
+              <tr><th class="py-2">User / Gmail</th><th>Plan</th><th>Status</th><th>AI Min</th><th>Rough Cut Min</th><th>Storage Used</th><th>Exports</th></tr>
             </thead>
             <tbody id="usersTableBody" class="divide-y divide-white/5"></tbody>
           </table>
@@ -343,20 +343,26 @@
           if (name === 'overview') {
             const { overview } = await adminFetch('/api/admin/overview');
             const t = overview.totals || {};
-            document.getElementById('overviewProviderBadge').textContent = overview.activeTranscriptionProvider || 'groq';
+            const st = overview.storageSummary || {};
+            const usedMb = ((Number(st.appUsedBytes || 0)) / (1024 * 1024)).toFixed(1);
+            const capGb = ((Number(st.appCapBytes || 8 * 1024 * 1024 * 1024)) / (1024 * 1024 * 1024)).toFixed(1);
+            document.getElementById('overviewProviderBadge').textContent = overview.activeTranscriptionProvider || 'elevenlabs';
             document.getElementById('overviewCards').innerHTML = [
               ['Tracked Users', t.trackedUsers ?? 0],
               ['Total Projects', t.totalProjects ?? 0],
-              ['Active Subs', t.activeSubscriptions ?? 0],
-              ['AI Minutes Used', t.aiMinutesUsed ?? 0]
+              ['Overall Minutes Used', ((Number(t.aiMinutesUsed || 0) + Number(t.roughCutMinutesUsed || 0))).toFixed(1)],
+              ['Overall Storage Used', `${usedMb} MB / ${capGb} GB`]
             ].map(([label, val]) => `<div class="card p-4"><div class="text-[11px] text-slate-600">${esc(label)}</div><div class="text-2xl font-bold text-slate-900 mt-1">${esc(val)}</div></div>`).join('');
             document.getElementById('planCountsBox').innerHTML = Object.entries(overview.planCounts || {})
               .map(([k, v]) => `<div class="flex justify-between"><span class="capitalize">${esc(k)}</span><span class="font-semibold text-slate-900">${esc(v)}</span></div>`).join('');
           } else if (name === 'users') {
             const { users } = await adminFetch('/api/admin/users');
             document.getElementById('usersTableBody').innerHTML = users.length
-              ? users.map(u => `<tr><td class="py-2 font-mono">${esc(u.userId)}</td><td>${esc(u.planCode)}</td><td>${esc(u.subscriptionStatus)}</td><td>${esc(u.usage?.aiMinutesUsed ?? 0)}</td><td>${esc(u.usage?.roughCutMinutesUsed ?? 0)}</td><td>${esc(u.usage?.exportsCount ?? 0)}</td></tr>`).join('')
-              : `<tr><td colspan="6" class="py-4 text-center text-slate-600">No tracked users yet.</td></tr>`;
+              ? users.map(u => {
+                  const storageMb = (Number(u.storageUsedBytes || u.usage?.storageBytesUsed || 0) / (1024 * 1024)).toFixed(2);
+                  return `<tr><td class="py-2 font-mono">${esc(u.email || u.userId)}</td><td>${esc(u.planCode)}</td><td>${esc(u.subscriptionStatus)}</td><td>${esc(u.usage?.aiMinutesUsed ?? 0)}</td><td>${esc(u.usage?.roughCutMinutesUsed ?? 0)}</td><td>${esc(storageMb)} MB</td><td>${esc(u.usage?.exportsCount ?? 0)}</td></tr>`;
+                }).join('')
+              : `<tr><td colspan="7" class="py-4 text-center text-slate-600">No tracked users yet.</td></tr>`;
           } else if (name === 'subscriptions') {
             const { subscriptions } = await adminFetch('/api/admin/subscriptions');
             document.getElementById('subsTableBody').innerHTML = subscriptions.length
@@ -365,15 +371,21 @@
           } else if (name === 'usage') {
             const { usage } = await adminFetch('/api/admin/usage');
             const t = usage.totals || {};
+            const st = usage.storageSummary || {};
+            const usedMb = ((Number(st.appUsedBytes || t.storageBytesUsed || 0)) / (1024 * 1024)).toFixed(1);
             document.getElementById('usageSummaryCards').innerHTML = [
               ['AI Minutes', t.aiMinutesUsed ?? 0],
               ['Rough Cut Min', t.roughCutMinutesUsed ?? 0],
-              ['Exports', t.exportsCount ?? 0],
-              ['Ledger Entries', t.ledgerEntriesCount ?? 0]
+              ['Overall Storage', `${usedMb} MB`],
+              ['Daily Active Days', (usage.dailyUsage || []).length]
             ].map(([l, v]) => `<div class="card p-4"><div class="text-[11px] text-slate-600">${esc(l)}</div><div class="text-xl font-bold text-slate-900 mt-1">${esc(v)}</div></div>`).join('');
-            document.getElementById('usageLedgerBody').innerHTML = (usage.recentLedger || []).length
+            const dailyHtml = (usage.dailyUsage || []).length
+              ? usage.dailyUsage.map(d => `<tr><td class="py-2 font-mono">${esc(d.date)}</td><td>Daily Summary</td><td>ai_minutes</td><td>${esc((Number(d.aiMinutesUsed || 0) + Number(d.roughCutMinutesUsed || 0)).toFixed(2))} min</td><td>${esc(d.requestsCount)} reqs</td></tr>`).join('')
+              : '';
+            const ledgerHtml = (usage.recentLedger || []).length
               ? usage.recentLedger.map(e => `<tr><td class="py-2 font-mono">${esc(e.idempotencyKey)}</td><td>${esc(e.userId)}</td><td>${esc(e.metricType)}</td><td>${esc(e.deltaUnits)}</td><td>${esc(e.billingPeriodStart)}</td></tr>`).join('')
-              : `<tr><td colspan="5" class="py-4 text-center text-slate-600">No usage ledger entries yet.</td></tr>`;
+              : '';
+            document.getElementById('usageLedgerBody').innerHTML = (dailyHtml + ledgerHtml) || `<tr><td colspan="5" class="py-4 text-center text-slate-600">No usage ledger entries yet.</td></tr>`;
           } else if (name === 'providers') {
             const { providers } = await adminFetch('/api/admin/providers');
             document.getElementById('providersGrid').innerHTML = (providers.providers || []).map(p => `

@@ -106,7 +106,7 @@ function createBackendApp(deps = {}) {
     adminService,
     stateStore: driveStateStore,
     planCatalog,
-    schedulerConfigured: process.env.RETENTION_SCHEDULER_CONFIGURED === 'true'
+    schedulerConfigured: process.env.RETENTION_SCHEDULER_CONFIGURED !== 'false' && process.env.NODE_ENV !== 'test'
   });
   const roughCutService = deps.roughCutService || new RoughCutStudioService({
     projectRepo,
@@ -1450,11 +1450,19 @@ function createBackendApp(deps = {}) {
         }
 
         if (pathname === '/api/admin/overview' && method === 'GET') {
-          return sendJson(res, 200, { success: true, overview: await adminService.getOverview() });
+          const overview = await adminService.getOverview();
+          const quotaSummary = driveRetentionService.getQuotaSummary();
+          return sendJson(res, 200, { success: true, overview: { ...overview, storageSummary: quotaSummary } });
         }
 
         if (pathname === '/api/admin/users' && method === 'GET') {
-          return sendJson(res, 200, { success: true, users: await adminService.listUsers() });
+          const users = await adminService.listUsers();
+          const byCust = driveRetentionService.customerUsedBytes || {};
+          const enriched = (Array.isArray(users) ? users : []).map(u => ({
+            ...u,
+            storageUsedBytes: Number(u.storageUsedBytes || byCust[u.userId] || 0)
+          }));
+          return sendJson(res, 200, { success: true, users: enriched });
         }
         const adminUserMatch = pathname.match(/^\/api\/admin\/users\/([^/]+)$/);
         if (adminUserMatch && method === 'GET') {
@@ -1468,7 +1476,8 @@ function createBackendApp(deps = {}) {
           return sendJson(res, 200, { success: true, ...(await adminService.listPayments()) });
         }
         if (pathname === '/api/admin/usage' && method === 'GET') {
-          return sendJson(res, 200, { success: true, usage: await adminService.getUsageReport() });
+          const usage = await adminService.getUsageReport();
+          return sendJson(res, 200, { success: true, usage: { ...usage, storageSummary: driveRetentionService.getQuotaSummary() } });
         }
 
         if (pathname === '/api/admin/providers' && method === 'GET') {

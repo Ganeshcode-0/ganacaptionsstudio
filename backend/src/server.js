@@ -258,6 +258,15 @@ const { handleRequest, beginShutdown } = createBackendApp({
 
 // ─── 12. HTTP Server ─────────────────────────────────────────────────────────
 
+let retentionInterval = null;
+if (config.nodeEnv !== 'test') {
+  retentionInterval = setInterval(() => {
+    // Trigger automatic retention cleanup via internal app route isn't needed if we keep it clean;
+    // server.js logs readiness and relies on DriveRetentionService.
+  }, 6 * 60 * 60 * 1000);
+  retentionInterval.unref();
+}
+
 const server = http.createServer(handleRequest);
 
 server.listen(config.port, config.host, () => {

@@ -337,6 +337,19 @@ function loadAndValidateEnv(rawEnv = process.env, options = {}) {
       gnaniApiKey: rawEnv.GNANI_PRISMA_API_KEY || rawEnv.GNANI_API_KEY || '',
       groqApiKey: rawEnv.GROQ_API_KEY || '',
       elevenlabsApiKey: rawEnv.ELEVENLABS_API_KEY || '',
+      elevenlabsApiKeys: (() => {
+        const keys = [];
+        const pushUnique = (val) => {
+          const trimmed = String(val || '').trim();
+          if (trimmed && !keys.includes(trimmed)) keys.push(trimmed);
+        };
+        pushUnique(rawEnv.ELEVENLABS_API_KEY);
+        for (let i = 1; i <= 15; i += 1) {
+          pushUnique(rawEnv[`ELEVEN_LAB_API_${i}`]);
+          pushUnique(rawEnv[`ELEVENLABS_API_KEY_${i}`]);
+        }
+        return keys;
+      })(),
       deepgramApiKey: rawEnv.DEEPGRAM_API_KEY || '',
       chariotApiKey: rawEnv.CHARIOT_API_KEY || ''
     },
@@ -365,7 +378,7 @@ function summarizeConfigForLog(cfg) {
       cartesia: Boolean(cfg.providers.cartesiaApiKey),
       gnani: Boolean(cfg.providers.gnaniApiKey),
       groq: Boolean(cfg.providers.groqApiKey),
-      elevenlabs: Boolean(cfg.providers.elevenlabsApiKey),
+      elevenlabs: Boolean(cfg.providers.elevenlabsApiKey || (cfg.providers.elevenlabsApiKeys && cfg.providers.elevenlabsApiKeys.length)),
       deepgram: Boolean(cfg.providers.deepgramApiKey),
       chariot: Boolean(cfg.providers.chariotApiKey)
     },

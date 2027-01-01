@@ -693,6 +693,7 @@
         </div>
       </a>
       <div class="flex items-center gap-2">
+        <button id="btnHomeUpgradePlan" type="button" class="text-[11px] px-3 py-1.5 rounded-full bg-[#FFF7ED] border border-[#F97316]/35 text-[#EA580C] font-bold hover:bg-[#F97316] hover:text-white transition shadow-sm cursor-pointer">Upgrade Plan</button>
         <button id="btnHomeAuthAction" type="button" class="text-[11px] px-3 py-1.5 rounded-full bg-[#2563EB] text-white font-bold hover:bg-[#1D4ED8] transition shadow-sm shadow-blue-500/20 cursor-pointer">Sign in with Google</button>
         <div id="homeAccountWrap" class="relative">
           <button id="btnHomeAccountMenu" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="homeAccountMenu" class="flex items-center gap-2 rounded-full border border-blue-200 bg-white/95 px-2 py-1 shadow-sm hover:border-blue-400 transition">
@@ -726,15 +727,9 @@
 
     <main class="w-full max-w-4xl mx-auto px-4 pt-5 pb-24 flex-1">
       <section aria-labelledby="homeGetStartedTitle" class="space-y-3">
-        <div class="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <p class="text-[11px] font-bold tracking-wider uppercase text-[#2563EB]">Studio Workspace</p>
-            <h1 id="homeGetStartedTitle" class="mt-0.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Create &amp; Caption</h1>
-          </div>
-          <a id="homeRoughCutToolSection" href="/studio-v2?workspace=rough-cut" class="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-800 shadow-sm hover:border-[#F97316] hover:text-[#F97316] transition">
-            <span class="flex h-5 w-5 items-center justify-center rounded-full bg-[#FFF7ED] text-[#F97316] text-[11px]" aria-hidden="true">✂</span>
-            <span id="homeRoughCutToolTitle">AI Rough Cut</span>
-          </a>
+        <div>
+          <p class="text-[11px] font-bold tracking-wider uppercase text-[#2563EB]">Studio Workspace</p>
+          <h1 id="homeGetStartedTitle" class="mt-0.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">Create &amp; Caption</h1>
         </div>
         <button id="btnNewEditing" type="button" class="group w-full min-h-[164px] rounded-2xl border-2 border-dashed border-blue-200 bg-gradient-to-b from-white via-[#EFF6FF]/60 to-white px-5 py-6 flex flex-col items-center justify-center gap-3 shadow-sm hover:border-[#F97316] hover:shadow-lg hover:shadow-orange-500/10 active:scale-[.99] transition">
           <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F97316] text-white text-2xl font-bold shadow-md shadow-orange-500/25 group-hover:scale-105 transition-transform" aria-hidden="true">+</span>
@@ -745,6 +740,26 @@
           </span>
         </button>
         <input id="homeVideoInput" type="file" accept="video/*" class="hidden" />
+      </section>
+
+      <!-- CapCut-style Tools row directly after Upload Video and above Your Projects -->
+      <section id="homeRoughCutToolSection" aria-labelledby="homeRoughCutToolTitle" class="mt-5">
+        <div class="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+          <a href="/studio-v2?workspace=rough-cut" class="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-blue-100 bg-white p-3 text-center shadow-sm hover:border-[#F97316] hover:shadow-md transition">
+            <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB] group-hover:bg-[#FFF7ED] group-hover:text-[#F97316] transition" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="m8 7.5 12 9M8 16.5 20 7M14.5 5.5l2-2M14.5 18.5l2 2"/></svg>
+            </span>
+            <span id="homeRoughCutToolTitle" class="text-[11px] font-bold text-slate-800 leading-tight">AI Rough Cut</span>
+          </a>
+          <button type="button" onclick="document.getElementById('btnNewEditing')?.click()" class="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-blue-100 bg-white p-3 text-center shadow-sm hover:border-[#F97316] hover:shadow-md transition">
+            <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB] group-hover:bg-[#FFF7ED] group-hover:text-[#F97316] transition text-xs font-extrabold" aria-hidden="true">CC</span>
+            <span class="text-[11px] font-bold text-slate-800 leading-tight">Auto Captions</span>
+          </button>
+          <a href="template-library.html" class="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-blue-100 bg-white p-3 text-center shadow-sm hover:border-[#F97316] hover:shadow-md transition">
+            <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB] group-hover:bg-[#FFF7ED] group-hover:text-[#F97316] transition text-base font-bold" aria-hidden="true">✦</span>
+            <span class="text-[11px] font-bold text-slate-800 leading-tight">Templates</span>
+          </a>
+        </div>
       </section>
 
       <section aria-labelledby="homeRecentTitle" class="mt-8">
@@ -1682,6 +1697,16 @@
           v.muted = true;
           v.playsInline = true;
           v.preload = 'metadata';
+          let settled = false;
+          const finish = (payload) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(metaTimer);
+            resolve(payload);
+          };
+          const metaTimer = setTimeout(() => {
+            finish({ url, duration: 10, aspect: '9:16', thumb: '', filmstrip: [], waveform: [], width: 1080, height: 1920 });
+          }, 5000);
           v.src = url;
 
           v.onloadedmetadata = async () => {
@@ -1745,9 +1770,9 @@
                 ac.close().catch(() => {});
               }
             } catch (e) {}
-            resolve({ url, duration: dur, aspect, thumb, filmstrip, waveform, width: vw, height: vh });
+            finish({ url, duration: dur, aspect, thumb, filmstrip, waveform, width: vw, height: vh });
           };
-          v.onerror = () => resolve({ url, duration: 10, aspect: '9:16', thumb: '', filmstrip: [], waveform: [], width: 1080, height: 1920 });
+          v.onerror = () => finish({ url, duration: 10, aspect: '9:16', thumb: '', filmstrip: [], waveform: [], width: 1080, height: 1920 });
         });
       }
 
@@ -7539,6 +7564,7 @@
       document.getElementById('homeUsageModal')?.addEventListener('click', (event) => {
         if (event.target.id === 'homeUsageModal') closeHomeUsageModal();
       });
+      document.getElementById('btnHomeUpgradePlan')?.addEventListener('click', () => showHomeUsageModal());
       document.getElementById('btnHomeAuthAction')?.addEventListener('click', async () => {
         const auth = window.ganaAuth;
         if (!auth) return;
@@ -7633,7 +7659,7 @@
       setupCanvasBboxInteractions();
       setStyleSubTab('text');
       setInspectorTab('captions', false);
-      document.getElementById('captionScriptMode').value = state.lang;
+      if (typeof syncScriptFormatUI === 'function') syncScriptFormatUI();
       renderDraftsGrid();
       bootstrapAuthAndDrive();
     })();
