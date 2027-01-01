@@ -541,3 +541,29 @@
   background: rgba(255, 59, 92, 0.2);
   color: #fecdd3;
 }
+
+
+/* Direct-manipulation clip dragging: a lightweight fixed ghost follows the
+   pointer while the source clip remains anchored until the drop is committed. */
+.caption-block,
+.text-layer-block {
+  touch-action: none;
+  -webkit-user-drag: none;
+}
+
+.caption-block.is-sliding-source,
+.text-layer-block.is-sliding-source {
+  opacity: 0.28;
+}
+
+.timeline-drag-ghost {
+  position: fixed !important;
+  margin: 0 !important;
+  pointer-events: none !important;
+  z-index: 12000 !important;
+  opacity: 0.96 !important;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.28);
+  transition: none !important;
+  will-change: left, top;
+  cursor: grabbing;
+}
