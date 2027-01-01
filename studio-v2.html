@@ -1039,14 +1039,14 @@
           <div id="playheadLine" class="absolute top-10 bottom-0 left-1/2 -translate-x-px w-[2px] bg-white z-30 pointer-events-none shadow-[0_0_8px_rgba(255,255,255,0.85)]" aria-label="Timeline playhead">
             <button id="playheadGrabber" type="button" aria-label="Drag playhead to seek" class="pointer-events-auto absolute -top-0.5 -left-[9px] w-5 h-5 rounded-b-md bg-white border border-slate-300 cursor-ew-resize touch-none shadow"></button>
           </div>
-          <div id="timelineClipActionBar" class="hidden shrink-0 px-3 py-1.5 flex items-center gap-1.5 overflow-x-auto">
-            <button type="button" data-clip-action="back" aria-label="Back to main dock">‹</button>
-            <button type="button" data-clip-action="split">Split</button>
-            <button type="button" data-clip-action="style">Style</button>
-            <button type="button" data-clip-action="edit">Edit captions</button>
-            <button type="button" data-clip-action="duplicate">Duplicate</button>
-            <button type="button" data-clip-action="new-text">＋ New Text</button>
-            <button type="button" data-clip-action="delete">Delete</button>
+          <div id="timelineClipActionBar" class="hidden shrink-0 px-2 py-1 flex items-center justify-around gap-1 overflow-x-auto">
+            <button type="button" data-clip-action="back" aria-label="Back to main dock"><span class="cc-act-ico">‹</span><span class="cc-act-lbl">Back</span></button>
+            <button type="button" data-clip-action="split"><span class="cc-act-ico">✂</span><span class="cc-act-lbl">Split</span></button>
+            <button type="button" data-clip-action="style"><span class="cc-act-ico">Aa</span><span class="cc-act-lbl">Style</span></button>
+            <button type="button" data-clip-action="edit"><span class="cc-act-ico">✎</span><span class="cc-act-lbl">Edit</span></button>
+            <button type="button" data-clip-action="duplicate"><span class="cc-act-ico">⧉</span><span class="cc-act-lbl">Copy</span></button>
+            <button type="button" data-clip-action="new-text"><span class="cc-act-ico">T+</span><span class="cc-act-lbl">Text</span></button>
+            <button type="button" data-clip-action="delete"><span class="cc-act-ico">🗑</span><span class="cc-act-lbl">Delete</span></button>
           </div>
         </section>
 
@@ -2087,6 +2087,14 @@
         if (!file || !file.type.startsWith('video/')) {
           showToast('Please select a valid video file (MP4, MOV, WebM)');
           return;
+        }
+        if (!replaceCurrent && !isPaidUserPlan() && !state.user?.isOwnerAdmin) {
+          const maxFreeProjects = Number(state.billing?.entitlements?.limits?.maxProjects) || 3;
+          if ((state.projects?.length || 0) >= maxFreeProjects) {
+            showToast(`Free plan allows up to ${maxFreeProjects} trial videos. Upgrade your plan to upload more.`);
+            document.getElementById('btnHomeUpgradePlan')?.click();
+            return;
+          }
         }
         const maxUploadBytes = Number(state.billing?.entitlements?.limits?.maxFileUploadBytes) || (isPaidUserPlan() ? 2 * 1024 * 1024 * 1024 : 100 * 1024 * 1024);
         if (file.size > maxUploadBytes) {

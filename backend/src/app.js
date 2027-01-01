@@ -1262,6 +1262,18 @@ function createBackendApp(deps = {}) {
           ? 'owner_admin'
           : ((await entitlementService?.getUserEntitlements?.(user.id))?.planCode || 'free');
         const sizeBytes = Number(body.sizeBytes || 0);
+        const uploadRole = body.role || 'source';
+        // 0. Enforce per-plan project/video trial limit (e.g. 3 free trial videos) for new source uploads
+        if (!isVerifiedOwnerAdmin(user) && uploadRole === 'source' && entitlementService?.assertProjectCreationAllowed) {
+          const existingProjects = await centralDriveService.listCustomerProjects(user.id);
+          const alreadyExists = Array.isArray(existingProjects) && existingProjects.some(p => p && (p.id === projectId || p.projectId === projectId));
+          if (!alreadyExists) {
+            await entitlementService.assertProjectCreationAllowed({
+              userId: user.id,
+              currentProjectCount: Array.isArray(existingProjects) ? existingProjects.length : 0
+            });
+          }
+        }
         // 1. Verify project/asset ownership & validate metadata BEFORE reserving quota
         await centralDriveService.verifyUploadOwnershipAndValidate({
           customerId: user.id,

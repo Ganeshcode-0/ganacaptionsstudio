@@ -86,6 +86,9 @@
 }
 
 #editorView #timelineRuler {
+  position: sticky !important;
+  top: 0;
+  z-index: 25;
   height: 24px;
   min-height: 24px;
   background: #141414 !important;
@@ -295,21 +298,26 @@
     width: 52px;
   }
 
+  #editorView #btnToggleSafeZone,
+  #editorView #btnToggleGrid {
+    display: none !important;
+  }
+
   #editorView #videoTrackRow {
-    height: 56px;
-    min-height: 56px;
+    height: 46px;
+    min-height: 46px;
     margin-top: 0;
   }
 
   #editorView #captionTrackRow {
-    height: 46px;
-    min-height: 46px;
+    height: 38px;
+    min-height: 38px;
     margin-top: 3px;
   }
 
   #editorView #audioTrackRow {
-    height: 28px;
-    min-height: 28px;
+    height: 24px;
+    min-height: 24px;
     margin-top: 3px;
   }
 
@@ -333,17 +341,17 @@
   }
 
   #editorView .tl-clip {
-    top: 5px !important;
-    height: 32px;
-    min-height: 32px;
+    top: 4px !important;
+    height: 30px;
+    min-height: 30px;
     padding-inline: 5px;
     font-size: 10px;
     line-height: 1.15;
   }
 
   #editorView .timeline-extra-row {
-    height: 42px;
-    min-height: 42px;
+    height: 36px;
+    min-height: 36px;
     margin-top: 3px;
   }
 
@@ -389,8 +397,36 @@
   #editorView #timelineClipActionBar {
     height: 56px;
     min-height: 56px;
-    padding-inline: 8px;
+    padding-inline: 4px;
     background: #0D0D0F !important;
+    justify-content: space-around;
+  }
+
+  #editorView #timelineClipActionBar button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 4px 2px;
+    flex-direction: column;
+    gap: 2px;
+    background: transparent !important;
+    border: none !important;
+    border-radius: 8px;
+    color: #d4d4d8;
+  }
+
+  #editorView #timelineClipActionBar button .cc-act-ico {
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  #editorView #timelineClipActionBar button .cc-act-lbl {
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.1;
+  }
+
+  #editorView #timelineClipActionBar button[data-clip-action="delete"] {
+    color: #fda4af !important;
   }
 }
 
