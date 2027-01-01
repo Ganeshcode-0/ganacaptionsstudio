@@ -1538,27 +1538,13 @@
 
 
       const ANIM_OPTIONS = {
-        in: [
-          { id: 'none', name: 'None', badge: '—' },
-          { id: 'blur_snap', name: 'Blur Snap', badge: '160ms' },
-          { id: 'pop_scale', name: 'Pop Scale', badge: 'Pop' },
-          { id: 'oversized_pop', name: 'Oversized', badge: 'Zoom' },
-          { id: 'slide_up', name: 'Slide Up', badge: '↑' },
-          { id: 'bounce_in', name: 'Bounce', badge: '↷' },
-          { id: 'wipe', name: 'Wipe', badge: '→' },
-          { id: 'fade', name: 'Fade In', badge: '◐' }
-        ],
-        out: [
-          { id: 'none', name: 'None', badge: '—' },
-          { id: 'fade_out', name: 'Fade Out', badge: '◑' },
-          { id: 'zoom_out', name: 'Shrink', badge: '↘' },
-          { id: 'slide_down', name: 'Drop', badge: '↓' }
-        ],
+        in: [{ id: 'none', name: 'None', badge: '—' }],
+        out: [{ id: 'none', name: 'None', badge: '—' }],
         loop: [
           { id: 'none', name: 'None', badge: '—' },
-          { id: 'float', name: 'Float', badge: '∿' },
-          { id: 'pulse', name: 'Pulse', badge: '◉' },
-          { id: 'wiggle', name: 'Wiggle', badge: '≈' }
+          { id: 'opacity_pulse', name: 'Opacity Pulse', badge: 'AE' },
+          { id: 'glow_pulse', name: 'Glow Pulse', badge: 'AE' },
+          { id: 'slow_cinematic_zoom', name: 'Slow Cinematic Zoom', badge: 'AE' }
         ]
       };
 
@@ -1583,7 +1569,7 @@
         activeTab: 'captions',
         activeStyleTab: 'text',
         activeAnimMode: 'in',
-        activeAnimCat: 'priority',
+        activeAnimCat: 'all',
         activeFontCat: 'top15',
         activePaletteFamily: 'Champagne & Metallic',
         activeTplCat: 'all',
@@ -4024,7 +4010,12 @@
         let items = ANIM_OPTIONS[mode] || [];
         if ((mode === 'in' || mode === 'out') && window.GanaAnimationEngine) {
           catBar.classList.toggle('hidden', Boolean(searchQuery));
-          catBar.innerHTML = window.GanaAnimationEngine.categories.map(cat => {
+          const allCats = [
+            { id: 'all', label: 'All 100' },
+            { id: 'featured', label: '★ Flagships' },
+            ...window.GanaAnimationEngine.categories
+          ];
+          catBar.innerHTML = allCats.map(cat => {
             const active = state.activeAnimCat === cat.id;
             return `<button type="button" data-acat="${cat.id}" class="px-2 py-1 rounded-full whitespace-nowrap shrink-0 transition ${active ? 'bg-[#F97316] text-[#07090F]' : 'bg-[#0B0E16] text-slate-400 hover:text-white'}">${escapeHtml(cat.label)}</button>`;
           }).join('');
@@ -4035,13 +4026,23 @@
             id: a.id,
             name: a.name,
             badge: '',
-            durSec: +(Math.max(0.12, (a.props?.durationMs || 360) / 1000)).toFixed(2),
+            durSec: +(Math.max(0.12, (a.props?.durationMs || 420) / 1000)).toFixed(2),
             previewFrames: [0, 0.25, 0.5, 0.75, 1].map(p => {
               const frame = window.GanaAnimationEngine.evaluateFrame(a.id, p, 0);
+              const css = window.GanaAnimationEngine.frameToCssStyle
+                ? window.GanaAnimationEngine.frameToCssStyle(frame, a.props)
+                : {
+                    opacity: frame.opacity,
+                    transform: `translate3d(${frame.tx}px,${frame.ty}px,0) scale(${frame.scale}) rotate(${frame.rotateDeg}deg)`,
+                    filter: frame.blurPx > 0.1 ? `blur(${frame.blurPx}px)` : 'none'
+                  };
               return {
-                opacity: frame.opacity,
-                transform: `translate3d(${frame.tx}px,${frame.ty}px,0) scale(${frame.scale}) rotate(${frame.rotateDeg}deg)`,
-                filter: frame.blurPx > 0.1 ? `blur(${frame.blurPx}px)` : 'none'
+                opacity: Number(css.opacity),
+                transform: css.transform,
+                filter: css.filter,
+                clipPath: css.clipPath || 'none',
+                letterSpacing: css.letterSpacing || 'normal',
+                textShadow: css.textShadow || 'none'
               };
             })
           }));
