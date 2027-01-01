@@ -3844,20 +3844,14 @@
         grid.querySelectorAll('[data-apply-tpl]').forEach(button => {
           button.addEventListener('click', () => {
             const card = window.GanaFiveTemplates.getById(button.getAttribute('data-apply-tpl'));
-            const caption = getSelectedCaption();
-            if (!caption) {
-              showToast('Select a caption first');
+            const captions = getCaptions();
+            if (!captions.length) {
+              showToast('Generate or add captions first');
               return;
             }
-            pushUndo();
-            if (!applyTemplateToCaption(caption, card)) return;
-            saveStorage();
-            renderStageCaptions(false);
-            renderCueList();
-            renderTimeline();
-            syncStyleControls();
+            const count = applyTemplateAcrossProject(card);
             renderTemplateCards();
-            showToast('Applied ' + card.name + '. Word text and timestamps were preserved.');
+            if (count) showToast(`Applied ${card.name} to all ${count} captions.`);
           });
         });
       }
@@ -5930,7 +5924,7 @@
       document.getElementById('captionLanguageSelect')?.addEventListener('change', (e) => {
         const code = e.target.value || 'en';
         state.captionLanguage = code;
-        if (code === 'te' && state.scriptFormat === 'roman') applyScriptMode('tenglish');
+        if (state.scriptFormat === 'roman') applyScriptMode('tenglish');
         else if (code === 'te') applyScriptMode('te');
         else applyScriptMode('en');
       });
@@ -5942,8 +5936,7 @@
       });
       document.getElementById('btnScriptRoman')?.addEventListener('click', () => {
         state.scriptFormat = 'roman';
-        const lang = document.getElementById('captionLanguageSelect')?.value || 'en';
-        applyScriptMode(lang === 'te' ? 'tenglish' : 'en');
+        applyScriptMode('tenglish');
         syncScriptFormatUI();
       });
       syncScriptFormatUI();
@@ -6592,8 +6585,10 @@
             const originalText = part.map(word => word.word).join(' ').trim();
             const displayWords = part.map(word => {
               let displayWord = word.word;
-              if (scriptMode === 'tenglish' && window.transliterationEngine && /[\u0C00-\u0C7F]/.test(displayWord)) {
-                displayWord = window.transliterationEngine.toTenglish(displayWord);
+              if (scriptMode === 'tenglish' && window.transliterationEngine && /[\u0900-\u0D7F]/.test(displayWord)) {
+                displayWord = window.transliterationEngine.toRomanized
+                  ? window.transliterationEngine.toRomanized(displayWord)
+                  : window.transliterationEngine.toTenglish(displayWord);
               }
               return { ...word, displayWord };
             });
@@ -6717,7 +6712,9 @@
                 words: fallbackWordList
               }]
             : [];
-          const cues = groupTranscriptSegments(segments.length ? segments : fallbackWords, wordsPerCue, state.lang);
+          const effectiveScriptMode = isRoman ? 'tenglish' : (selectedLang === 'te' ? 'te' : 'en');
+          state.lang = effectiveScriptMode;
+          const cues = groupTranscriptSegments(segments.length ? segments : fallbackWords, wordsPerCue, effectiveScriptMode);
           if (!cues.length) throw new Error('No speech segments detected.');
           const measuredWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source === 'asr_word').length, 0);
           const estimatedWords = cues.reduce((sum, cue) => sum + (cue.words || []).filter(word => word.timing_source !== 'asr_word').length, 0);
