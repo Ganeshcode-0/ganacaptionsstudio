@@ -487,7 +487,7 @@
     .timeline-extra-row { height: 38px; margin-top: 4px; position: relative; border-top: 1px solid rgba(255,255,255,.045); }
     .timeline-extra-label { position: sticky; left: 8px; top: 6px; z-index: 19; display: inline-block; padding: 2px 6px; border-radius: 5px; background: #10141f; color: #a5b4fc; font-size: 9px; font-weight: 800; }
     .timeline-extra-track { position: absolute; left: var(--gana-track-gutter,88px); right: 0; top: 0; bottom: 0; }
-    .timeline-extra-track .tl-clip { top: 4px !important; }
+    .timeline-extra-track .tl-clip { position: absolute; }
     #inspectorDock {
       position: relative;
       border-left: 1px solid var(--border-subtle);
@@ -3296,17 +3296,51 @@
         const trackCaptions = document.getElementById('trackCaptions');
         trackCaptions.innerHTML = '';
 
-        captions.forEach(c => {
-          if (!hasTimelineTiming(c)) return;
+        const rowPitch = window.innerWidth <= 767 ? 33 : 38;
+        const packLaneClipsIntoRows = (laneCaptions) => {
+          const rowEnds = [];
+          const assignments = new Map();
+          const sorted = [...laneCaptions].sort((a, b) => (Number(a.start) - Number(b.start)) || (Number(a.end) - Number(b.end)));
+          for (const cue of sorted) {
+            const start = Number(cue.start) || 0;
+            const end = Math.max(start + 0.05, Number(cue.end) || start + 0.5);
+            const preferred = Number.isInteger(cue.timelineRow) && cue.timelineRow >= 0 ? cue.timelineRow : null;
+            let row = -1;
+            if (preferred !== null) {
+              while (rowEnds.length <= preferred) rowEnds.push(-Infinity);
+              if (rowEnds[preferred] <= start + 0.01) row = preferred;
+            }
+            if (row === -1) {
+              row = rowEnds.findIndex(lastEnd => lastEnd <= start + 0.01);
+              if (row === -1) {
+                row = rowEnds.length;
+                rowEnds.push(-Infinity);
+              }
+            }
+            rowEnds[row] = end;
+            assignments.set(cue.id, row);
+          }
+          return { assignments, rowCount: Math.max(1, rowEnds.length) };
+        };
+
+        const mainLaneCaptions = captions.filter(c => !c.trackId && hasTimelineTiming(c));
+        const mainPack = packLaneClipsIntoRows(mainLaneCaptions);
+        const captionTrackRowEl = document.getElementById('captionTrackRow');
+        if (captionTrackRowEl) {
+          captionTrackRowEl.style.height = Math.max(38, mainPack.rowCount * rowPitch + 6) + 'px';
+        }
+
+        mainLaneCaptions.forEach(c => {
           const left = Math.round(c.start * state.pxPerSec);
           const width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec));
+          const row = mainPack.assignments.get(c.id) || 0;
           const el = document.createElement('div');
           el.className = 'tl-clip' + (c.id === state.selectedId ? ' selected' : '');
           el.dataset.captionId = c.id;
           el.style.left = left + 'px';
           el.style.width = width + 'px';
-          el.style.top = '3px';
-          el.style.background = '#E57200';
+          el.style.top = (3 + row * rowPitch) + 'px';
+          el.style.background = '#D97706';
           el.innerHTML = `
             <div class="tl-trim-handle tl-trim-left" data-trim="left"></div>
             <span class="tl-clip-tag">T</span>
@@ -3315,30 +3349,34 @@
           `;
 
           bindTimelineClipDrag(c, el);
-
-          if (!c.trackId) trackCaptions.appendChild(el);
+          trackCaptions.appendChild(el);
         });
 
         const extraTracks = Array.isArray(proj.timelineTracks) ? proj.timelineTracks : [];
         const extraWrap = document.getElementById('timelineExtraTracks');
         if (extraWrap) {
           extraWrap.innerHTML = extraTracks.map(track => `
-            <div class="timeline-extra-row">
+            <div class="timeline-extra-row" data-extra-row="${escapeHtml(track.id)}">
               <span class="timeline-extra-label"><span class="timeline-extra-icon">T</span>${escapeHtml(track.name || 'Text Layer')}</span>
               <div class="timeline-extra-track" data-extra-track="${escapeHtml(track.id)}" style="left:${timelineOrigin}px"></div>
             </div>
           `).join('');
           extraTracks.forEach(track => {
+            const rowEl = extraWrap.querySelector(`[data-extra-row="${CSS.escape(track.id)}"]`);
             const lane = extraWrap.querySelector(`[data-extra-track="${CSS.escape(track.id)}"]`);
             if (!lane) return;
-            captions.filter(c => c.trackId === track.id && hasTimelineTiming(c)).forEach(c => {
+            const laneCaptions = captions.filter(c => c.trackId === track.id && hasTimelineTiming(c));
+            const lanePack = packLaneClipsIntoRows(laneCaptions);
+            if (rowEl) rowEl.style.height = Math.max(36, lanePack.rowCount * rowPitch + 6) + 'px';
+            laneCaptions.forEach(c => {
+              const row = lanePack.assignments.get(c.id) || 0;
               const clip = document.createElement('div');
               clip.className = 'tl-clip' + (c.id === state.selectedId ? ' selected' : '');
               clip.dataset.captionId = c.id;
               clip.style.left = Math.round(c.start * state.pxPerSec) + 'px';
               clip.style.width = Math.max(28, Math.round((c.end - c.start) * state.pxPerSec)) + 'px';
-              clip.style.top = '4px';
-              clip.style.background = '#E57200';
+              clip.style.top = (3 + row * rowPitch) + 'px';
+              clip.style.background = '#D97706';
               clip.innerHTML = '<div class="tl-trim-handle tl-trim-left" data-trim="left"></div><span class="tl-clip-tag">T</span><span class="truncate pointer-events-none">' + escapeHtml(c.text) + '</span><div class="tl-trim-handle tl-trim-right" data-trim="right"></div>';
               bindTimelineClipDrag(c, clip);
               lane.appendChild(clip);

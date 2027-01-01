@@ -341,7 +341,6 @@
   }
 
   #editorView .tl-clip {
-    top: 4px !important;
     height: 30px;
     min-height: 30px;
     padding-inline: 5px;
