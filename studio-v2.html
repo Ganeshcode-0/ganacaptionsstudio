@@ -1071,17 +1071,20 @@
       <!-- ==================== RIGHT DOCK / MOBILE SLIDE-UP SHEET ==================== -->
       <aside id="inspectorDock" class="sheet-spring">
         <div id="inspectorResizeHandle" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Resize inspector panel" aria-valuemin="300" aria-valuemax="560" aria-valuenow="375" title="Drag to resize the editor panel"></div>
-        <div class="h-11 shrink-0 px-2.5 sm:px-3 border-b border-white/10 flex items-center justify-between gap-2 bg-[#141824]">
-          <div id="inspectorTabStrip" class="flex items-center gap-1 overflow-x-auto min-w-0 flex-1 pr-1 pb-1">
-            <button type="button" data-tab="captions" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Captions</button>
-            <button type="button" data-tab="templates" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Templates</button>
-            <button type="button" data-tab="style" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Style</button>
-            <button type="button" data-tab="animation" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Animation</button>
-            <button type="button" data-tab="sfx" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">SFX</button>
-            <span id="inspectorTabIndicator" aria-hidden="true"></span>
+        <div id="inspectorSheetHeader" class="shrink-0 px-2.5 sm:px-3 pt-1.5 sm:pt-0 border-b border-white/10 bg-[#141824] select-none">
+          <div id="inspectorSheetGrabHandle" class="md:hidden mx-auto mb-1 w-10 h-1 rounded-full bg-white/30" aria-hidden="true"></div>
+          <div class="h-10 sm:h-11 flex items-center justify-between gap-2">
+            <div id="inspectorTabStrip" class="flex items-center gap-1 overflow-x-auto min-w-0 flex-1 pr-1 pb-1">
+              <button type="button" data-tab="captions" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Captions</button>
+              <button type="button" data-tab="templates" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Templates</button>
+              <button type="button" data-tab="style" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Style</button>
+              <button type="button" data-tab="animation" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">Animation</button>
+              <button type="button" data-tab="sfx" class="sheet-tab px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-colors">SFX</button>
+              <span id="inspectorTabIndicator" aria-hidden="true"></span>
+            </div>
+            <button id="btnToggleInspectorDock" type="button" class="hidden sm:inline-flex px-2 py-1 rounded-md bg-white/5 border border-white/10 text-[10px] text-slate-300 hover:text-white hover:border-[#60A5FA]" title="Dock inspector on the left" aria-label="Dock inspector on the left">Dock left</button>
+            <button id="sheetCloseMobile" type="button" class="w-7 h-7 rounded-full bg-white/10 items-center justify-center text-white text-xs font-bold shrink-0">✓</button>
           </div>
-          <button id="btnToggleInspectorDock" type="button" class="hidden sm:inline-flex px-2 py-1 rounded-md bg-white/5 border border-white/10 text-[10px] text-slate-300 hover:text-white hover:border-[#60A5FA]" title="Dock inspector on the left" aria-label="Dock inspector on the left">Dock left</button>
-          <button id="sheetCloseMobile" type="button" class="w-7 h-7 rounded-full bg-white/10 items-center justify-center text-white text-xs font-bold shrink-0">✓</button>
         </div>
 
         <div class="flex-1 overflow-y-auto p-3 space-y-3">
@@ -2849,23 +2852,49 @@
       function getTimelineGutterWidth() {
         return window.matchMedia('(max-width: 767px)').matches ? 36 : 72;
       }
-      // Time zero begins immediately after the fixed track-label gutter.
-      // The playhead moves across the timeline and only recentres through scrolling.
+      // CapCut-style centered playhead: time zero starts at the horizontal center
+      // of #timelineScroll so sliding the timeline keeps the playhead in the middle.
+      let programmaticScrollTarget = null;
       function getTimelineOrigin() {
-        return getTimelineGutterWidth();
+        const scroller = document.getElementById('timelineScroll');
+        const centerOffset = scroller ? Math.round(scroller.clientWidth / 2) : 0;
+        return Math.max(getTimelineGutterWidth(), centerOffset);
       }
 
-      // Anchor the fixed playhead to the actual scroll viewport, not the wider
-      // timeline section (which can differ by the reserved scrollbar gutter).
+      // Keep the playhead locked to the horizontal center of #timelineScroll.
       function syncTimelinePlayheadAnchor() {
         const section = document.getElementById('timelineSection');
         const scroller = document.getElementById('timelineScroll');
         if (!section || !scroller) return;
         const sectionRect = section.getBoundingClientRect();
         const scrollerRect = scroller.getBoundingClientRect();
-        const timelineX = getTimelineOrigin() + (Math.max(0, Number(state.currentTime) || 0) * Math.max(8, Number(state.pxPerSec) || 80)) - scroller.scrollLeft;
-        const playheadX = scrollerRect.left - sectionRect.left + timelineX;
+        const centerOffset = scroller.clientWidth / 2;
+        const playheadX = scrollerRect.left - sectionRect.left + centerOffset;
         if (Number.isFinite(playheadX)) section.style.setProperty('--gana-playhead-left', `${playheadX}px`);
+      }
+
+      function handleTimelineUserScroll() {
+        syncTimelinePlayheadAnchor();
+        const scroller = document.getElementById('timelineScroll');
+        if (!scroller) return;
+        if (programmaticScrollTarget !== null && Math.abs(scroller.scrollLeft - programmaticScrollTarget) <= 2) {
+          programmaticScrollTarget = null;
+          return;
+        }
+        programmaticScrollTarget = null;
+        if (state.view !== 'editor' || !getActiveProject()) return;
+        const centerOffset = scroller.clientWidth / 2;
+        const timelineOrigin = getTimelineOrigin();
+        const time = (scroller.scrollLeft + centerOffset - timelineOrigin) / Math.max(8, Number(state.pxPerSec) || 80);
+        const clampedTime = Math.max(0, Math.min(state.duration, +time.toFixed(3)));
+        if (Math.abs(clampedTime - state.currentTime) > 0.001) {
+          state.currentTime = clampedTime;
+          syncVideoTime();
+          const headerTimecode = document.getElementById('timecodeDisplay');
+          const timecode = fmtMmSs(state.currentTime) + ' / ' + fmtMmSs(state.duration);
+          if (headerTimecode && headerTimecode.textContent !== timecode) headerTimecode.textContent = timecode;
+          renderStageCaptions(false);
+        }
       }
 
       let timelineLayoutRefreshRaf = 0;
@@ -3137,7 +3166,9 @@
         state.duration = Math.max(Number(proj.durationSec) || 10, maxCueEnd + 0.5);
         const timelineOrigin = getTimelineOrigin();
         state.renderedTimelineOrigin = timelineOrigin;
-        const totalW = Math.max(600 + timelineOrigin, timelineOrigin + Math.ceil(state.duration * state.pxPerSec) + 120);
+        const scrollerForPad = document.getElementById('timelineScroll');
+        const trailingPad = Math.max(120, Math.round((scrollerForPad?.clientWidth || 600) / 2));
+        const totalW = Math.max(600 + timelineOrigin, timelineOrigin + Math.ceil(state.duration * state.pxPerSec) + trailingPad);
         const canvas = document.getElementById('timelineCanvas');
         canvas.style.width = totalW + 'px';
         canvas.style.setProperty('--timeline-origin', timelineOrigin + 'px');
@@ -3266,7 +3297,11 @@
         if (scroller && (state.playing || state.timelineFollowPlayhead)) {
           const centerOffset = Math.max(0, scroller.clientWidth / 2);
           const targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - centerOffset);
-          if (Math.abs(scroller.scrollLeft - targetScrollLeft) > 0.25) scroller.scrollLeft = targetScrollLeft;
+          if (Math.abs(scroller.scrollLeft - targetScrollLeft) > 0.25) {
+            programmaticScrollTarget = targetScrollLeft;
+            scroller.scrollLeft = targetScrollLeft;
+            requestAnimationFrame(() => { programmaticScrollTarget = null; });
+          }
         }
         syncTimelinePlayheadAnchor();
         const headerTimecode = document.getElementById('timecodeDisplay');
@@ -6096,7 +6131,7 @@
       document.getElementById('tlZoomRange').addEventListener('input', (e) => setTimelineZoom(Number(e.target.value)));
       document.getElementById('btnTimelineFit')?.addEventListener('click', fitTimelineToView);
       const timelineScroller = document.getElementById('timelineScroll');
-      timelineScroller?.addEventListener('scroll', syncTimelinePlayheadAnchor, { passive: true });
+      timelineScroller?.addEventListener('scroll', handleTimelineUserScroll, { passive: true });
       const timelineSectionForAnchor = document.getElementById('timelineSection');
       const refreshTimelineViewport = () => {
         if (state.view === 'editor' && getActiveProject()) renderTimeline();
@@ -6188,6 +6223,60 @@
       document.querySelectorAll('.sheet-tab').forEach(btn => btn.addEventListener('click', () => setInspectorTab(btn.getAttribute('data-tab'), false)));
       document.querySelectorAll('.mob-dock-btn').forEach(btn => btn.addEventListener('click', () => setInspectorTab(btn.getAttribute('data-sheet'), true)));
       document.getElementById('sheetCloseMobile').addEventListener('click', () => document.getElementById('inspectorDock').classList.remove('sheet-open'));
+
+      // CapCut-style swipe-down on mobile bottom-sheet header to dismiss.
+      (function bindMobileSheetSwipeDown() {
+        const header = document.getElementById('inspectorSheetHeader');
+        const dock = document.getElementById('inspectorDock');
+        if (!header || !dock) return;
+        let startX = 0, startY = 0, startTime = 0, dragging = false, lockedHorizontal = false;
+        header.addEventListener('touchstart', (e) => {
+          if (window.innerWidth > 900 || !dock.classList.contains('sheet-open')) return;
+          if (e.target.closest('#sheetCloseMobile')) return;
+          const t = e.touches?.[0];
+          if (!t) return;
+          startX = t.clientX;
+          startY = t.clientY;
+          startTime = performance.now();
+          dragging = false;
+          lockedHorizontal = false;
+        }, { passive: true });
+        header.addEventListener('touchmove', (e) => {
+          if (window.innerWidth > 900 || !dock.classList.contains('sheet-open') || lockedHorizontal) return;
+          const t = e.touches?.[0];
+          if (!t) return;
+          const dx = t.clientX - startX;
+          const dy = t.clientY - startY;
+          if (!dragging) {
+            if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) && e.target.closest('#inspectorTabStrip') && !e.target.closest('#inspectorSheetGrabHandle')) {
+              lockedHorizontal = true;
+              return;
+            }
+            if (dy > 8 && dy > Math.abs(dx)) {
+              dragging = true;
+              dock.style.transition = 'none';
+            }
+          }
+          if (dragging) {
+            e.preventDefault();
+            dock.style.transform = `translateY(${Math.max(0, dy)}px)`;
+          }
+        }, { passive: false });
+        const endSwipe = (e) => {
+          if (!dragging) return;
+          dragging = false;
+          dock.style.transition = '';
+          dock.style.transform = '';
+          const t = e.changedTouches?.[0];
+          const dy = (t ? t.clientY : startY) - startY;
+          const velocity = dy / Math.max(1, performance.now() - startTime);
+          if (dy > 48 || velocity > 0.35) {
+            dock.classList.remove('sheet-open');
+          }
+        };
+        header.addEventListener('touchend', endSwipe, { passive: true });
+        header.addEventListener('touchcancel', endSwipe, { passive: true });
+      })();
 
       // Desktop inspector dock: persist side and width without affecting the mobile sheet.
       const inspectorLayoutKey = 'gana:studio:inspector-layout:v1';

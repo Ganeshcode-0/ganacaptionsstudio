@@ -556,9 +556,9 @@ test('Timeline keeps a stationary centered playhead while the zero-time ruler an
   for (const marker of [
     'function getTimelineOrigin()',
     'function syncTimelinePlayheadAnchor()',
-    'return getTimelineGutterWidth();',
-    'const timelineX = getTimelineOrigin() + (Math.max(0, Number(state.currentTime) || 0)',
-    'const centerOffset = Math.max(0, scroller.clientWidth / 2)',
+    'function handleTimelineUserScroll()',
+    'const centerOffset = scroller ? Math.round(scroller.clientWidth / 2) : 0;',
+    'const playheadX = scrollerRect.left - sectionRect.left + centerOffset;',
     'id="timelineGridLines"',
     'left: var(--gana-playhead-left, 50%) !important;',
     'left-1/2 -translate-x-px',
@@ -568,7 +568,10 @@ test('Timeline keeps a stationary centered playhead while the zero-time ruler an
     'timelineOrigin + state.currentTime * state.pxPerSec - centerOffset',
     'Math.abs(scroller.scrollLeft - targetScrollLeft) > 0.25',
     'const startClientX = event.clientX',
-    'const deltaSec = (ev.clientX - startClientX)'
+    'const deltaSec = (ev.clientX - startClientX)',
+    'id="inspectorSheetHeader"',
+    'id="inspectorSheetGrabHandle"',
+    'bindMobileSheetSwipeDown'
   ]) assert.ok(studio.includes(marker), 'Missing smooth timeline contract: ' + marker);
   assert.equal(studio.includes("playhead.style.transform = 'translate3d('"), false);
 });
@@ -593,10 +596,10 @@ test('Rough Cut has one-click automatic analysis and no visible text styling too
   assert.ok(legacy.includes('id="rcApplyAlternateAllBtn" title="Apply alternating close and wide framing across the main video cuts"'));
 });
 
-test('Timeline zero-second content starts beside the track gutter instead of leaving a half-screen blank lead-in', () => {
-  assert.match(studio, /function getTimelineOrigin\(\)\s*\{\s*return getTimelineGutterWidth\(\);\s*\}/);
-  assert.ok(studio.includes('const timelineX = getTimelineOrigin() +'));
-  assert.ok(studio.includes('timelineScroller?.addEventListener(\'scroll\', syncTimelinePlayheadAnchor'));
+test('Timeline zero-second content starts at the centered playhead so sliding the timeline keeps the playhead in the middle', () => {
+  assert.ok(studio.includes('const centerOffset = scroller ? Math.round(scroller.clientWidth / 2) : 0;'));
+  assert.ok(studio.includes('const playheadX = scrollerRect.left - sectionRect.left + centerOffset;'));
+  assert.ok(studio.includes("timelineScroller?.addEventListener('scroll', handleTimelineUserScroll"));
   assert.ok(studio.includes('const centerOffset = Math.max(0, scroller.clientWidth / 2)'));
 });
 
