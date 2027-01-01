@@ -417,7 +417,10 @@
     #editorView .timeline-extra-label { background: #202024; color: #e4e4e7; position: sticky; left: 8px; z-index: 19; }
     #editorView .timeline-track-gutter svg { width: 12px; height: 12px; flex: 0 0 12px; margin-right: 6px; fill: none; stroke: #a1a1aa; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     #editorView .timeline-extra-icon { display: inline-flex; width: 14px; height: 14px; align-items: center; justify-content: center; margin-right: 5px; border-radius: 3px; background: rgba(0,0,0,.28); color: #fff; font-size: 9px; font-weight: 800; }
-    #editorView .timeline-extra-track.is-drop-target, #editorView #trackCaptions.is-drop-target { outline: 1px solid #FFFFFF; outline-offset: -1px; background-color: rgba(255,255,255,.08); }
+    #editorView .timeline-extra-track.is-drop-target, #editorView #trackCaptions.is-drop-target { outline: 1.5px dashed #FFFFFF; outline-offset: -1px; background-color: rgba(229,114,0,.16); }
+    #editorView #timelineNewLayerDropZone { height: 28px; margin-top: 4px; margin-left: var(--gana-track-gutter,88px); border-radius: 6px; border: 1.5px dashed rgba(255,255,255,.22); background: rgba(255,255,255,.03); color: #a1a1aa; font-size: 10px; font-weight: 600; display: flex; align-items: center; padding: 0 10px; transition: all .12s ease; }
+    #editorView #timelineNewLayerDropZone.is-drop-target { border-color: #FFFFFF; background: rgba(229,114,0,.22); color: #FFFFFF; }
+    #editorView .tl-clip.is-dragging { opacity: 0.92; z-index: 45; box-shadow: 0 8px 22px rgba(0,0,0,.6), 0 0 0 2px #FFFFFF; }
     #editorView .tl-clip-tag { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 3px; background: rgba(0,0,0,.22); color: #fff; font-size: 9px; font-weight: 800; margin-right: 5px; flex-shrink: 0; }
     #editorView #btnTimelineAddClip { position: absolute; top: 2px; bottom: 2px; width: 32px; border-radius: 6px; background: #27272A; border: 1px solid rgba(255,255,255,.12); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 500; cursor: pointer; z-index: 6; transition: background .15s ease; }
     #editorView #btnTimelineAddClip:hover { background: #3F3F46; }
@@ -970,18 +973,19 @@
                 <button id="btnTimelineAddClip" type="button" title="Replace or add video clip" aria-label="Add or replace video clip">+</button>
               </div>
 
-              <!-- Unified text/caption lane. Behind-person rendering remains a caption property, not a separate confusing track. -->
+              <!-- Unified text/caption lane + stacked extra text layers -->
               <div id="captionTrackRow" class="h-10 mt-1.5 relative">
                 <div class="timeline-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M12 6v13M8 19h8"/></svg><span>TEXT</span></div>
                 <div id="trackCaptions" class="absolute left-[var(--gana-track-gutter,88px)] right-0 top-0 bottom-0"></div>
               </div>
+              <div id="timelineExtraTracks" class="relative"></div>
+              <div id="timelineNewLayerDropZone" class="hidden" aria-hidden="true">＋ Drop here to move to a new text layer</div>
 
               <!-- Audio track -->
-              <div id="audioTrackRow" class="h-7 mt-1 relative">
+              <div id="audioTrackRow" class="h-7 mt-1.5 relative">
                 <div class="timeline-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-8v12m4-15v18m4-13v8m4-11v14m4-9v4"/></svg><span>AUDIO</span></div>
                 <div id="trackWaveform" class="absolute left-[var(--gana-track-gutter,88px)] top-0.5 bottom-0.5 rounded bg-[#0E1719] border border-emerald-500/20 flex items-end gap-[1px] px-0.5 overflow-hidden"></div>
               </div>
-              <div id="timelineExtraTracks" class="relative"></div>
 
               <!-- Ruler-aligned time guides run behind every media and text lane. -->
               <div id="timelineGridLines" class="absolute left-0 right-0 top-6 bottom-0 z-0 pointer-events-none" aria-hidden="true"></div>
@@ -2739,20 +2743,33 @@
             const mainRect = mainLane?.getBoundingClientRect();
             if (mainRect && ev.clientY >= mainRect.top && ev.clientY <= mainRect.bottom &&
                 ev.clientX >= mainRect.left && ev.clientX <= mainRect.right) return null;
+
+            const newDropZone = document.getElementById('timelineNewLayerDropZone');
+            const dropRect = newDropZone?.getBoundingClientRect();
+            if (dropRect && dropRect.height > 0 && ev.clientY >= dropRect.top &&
+                ev.clientY <= dropRect.bottom + 24 && ev.clientX >= dropRect.left) {
+              return '__NEW_LAYER__';
+            }
             return undefined;
           };
           const clearDropTargets = () => {
-            document.querySelectorAll('#trackCaptions.is-drop-target, .timeline-extra-track.is-drop-target')
+            document.querySelectorAll('#trackCaptions.is-drop-target, .timeline-extra-track.is-drop-target, #timelineNewLayerDropZone.is-drop-target')
               .forEach(lane => lane.classList.remove('is-drop-target'));
           };
           const updateDropTarget = ev => {
             clearDropTargets();
+            const newDropZone = document.getElementById('timelineNewLayerDropZone');
+            if (newDropZone && !trimSide) newDropZone.classList.remove('hidden');
             const nextTrackId = findDropTrack(ev);
             if (nextTrackId === undefined) {
               targetTrackId = undefined;
               return;
             }
             targetTrackId = nextTrackId;
+            if (nextTrackId === '__NEW_LAYER__') {
+              newDropZone?.classList.add('is-drop-target');
+              return;
+            }
             const selector = nextTrackId
               ? '.timeline-extra-track[data-extra-track="' + CSS.escape(nextTrackId) + '"]'
               : '#trackCaptions';
@@ -2808,7 +2825,10 @@
               finalStart = Math.max(0, +(originalStart + delta).toFixed(3));
               finalEnd = +(finalStart + (originalEnd - originalStart)).toFixed(3);
             }
-            if (!trimSide) updateDropTarget(ev);
+            if (!trimSide) {
+              clip.classList.add('is-dragging');
+              updateDropTarget(ev);
+            }
             schedulePaint();
           };
           // Some host surfaces deliver a mouse move without the corresponding
@@ -2828,10 +2848,25 @@
             } else {
               setCaptionIntervalSeconds(c, finalStart, finalEnd);
               if (!trimSide && targetTrackId !== undefined) {
-                if (targetTrackId) c.trackId = targetTrackId;
-                else delete c.trackId;
+                const proj = getActiveProject();
+                if (targetTrackId === '__NEW_LAYER__' && proj) {
+                  proj.timelineTracks = Array.isArray(proj.timelineTracks) ? proj.timelineTracks : [];
+                  const newTrack = { id: `text_layer_${Date.now()}`, name: `Text ${proj.timelineTracks.length + 1}`, kind: 'text', autoCreated: true };
+                  proj.timelineTracks.push(newTrack);
+                  c.trackId = newTrack.id;
+                } else if (targetTrackId) {
+                  c.trackId = targetTrackId;
+                } else {
+                  delete c.trackId;
+                }
+                if (proj && Array.isArray(proj.timelineTracks)) {
+                  const usedTrackIds = new Set((proj.captions || []).map(item => item.trackId).filter(Boolean));
+                  proj.timelineTracks = proj.timelineTracks.filter(t => !t.autoCreated || usedTrackIds.has(t.id));
+                }
               }
             }
+            clip.classList.remove('is-dragging');
+            document.getElementById('timelineNewLayerDropZone')?.classList.add('hidden');
             clearDropTargets();
             if (scroller) scroller.style.scrollBehavior = originalScrollBehavior;
             const trackChanged = (c.trackId || null) !== originalTrackId;
@@ -4075,20 +4110,43 @@
         renderTimeline();
       }
 
+      function findNonOverlappingTrackId(proj, startSec, endSec, preferredTrackId = null) {
+        const captions = Array.isArray(proj?.captions) ? proj.captions : [];
+        const overlapsLane = (laneId) => captions.some(item => {
+          const itemLane = item.trackId || null;
+          if (itemLane !== laneId) return false;
+          const s = Number(item.start);
+          const e = Number(item.end);
+          return Number.isFinite(s) && Number.isFinite(e) && s < endSec && e > startSec;
+        });
+        if (preferredTrackId) {
+          if (!overlapsLane(preferredTrackId)) return preferredTrackId;
+        }
+        if (!overlapsLane(null)) return undefined;
+        proj.timelineTracks = Array.isArray(proj.timelineTracks) ? proj.timelineTracks : [];
+        for (const t of proj.timelineTracks) {
+          if (!overlapsLane(t.id)) return t.id;
+        }
+        const autoTrack = { id: `text_layer_${Date.now()}_${Math.floor(Math.random() * 1000)}`, name: `Text ${proj.timelineTracks.length + 1}`, kind: 'text', autoCreated: true };
+        proj.timelineTracks.push(autoTrack);
+        return autoTrack.id;
+      }
+
       function addNewCaptionAtPlayhead(trackId = null) {
         const proj = getActiveProject();
         if (!proj) return;
         pushUndo();
-        const resolvedTrackId = typeof trackId === 'string' && trackId.trim() ? trackId.trim() : undefined;
-        const base = window.GanaFiveTemplates?.cloneStyle?.('gana_editorial') || {};
         const startT = +state.currentTime.toFixed(2);
-        const endT = +Math.min(state.duration, startT + 1.2).toFixed(2);
+        const endT = +Math.max(startT + 0.3, Math.min(state.duration, startT + 1.2)).toFixed(2);
+        const explicitTrackId = typeof trackId === 'string' && trackId.trim() ? trackId.trim() : null;
+        const resolvedTrackId = explicitTrackId || findNonOverlappingTrackId(proj, startT, endT);
+        const base = window.GanaFiveTemplates?.cloneStyle?.('gana_editorial') || {};
         const cue = Object.assign(JSON.parse(JSON.stringify(base)), {
           id: 'c_' + Date.now(),
           start: startT,
-          end: Math.max(startT + 0.3, endT),
+          end: endT,
           startMs: Math.round(startT * 1000),
-          endMs: Math.round(Math.max(startT + 0.3, endT) * 1000),
+          endMs: Math.round(endT * 1000),
           text: state.lang === 'te' ? 'కొత్త క్యాప్షన్' : 'NEW TEXT',
           fontFamily: state.lang === 'te' ? "'Noto Sans Telugu', sans-serif" : "'Montserrat', sans-serif",
           tplId: 'ac_rose_love',
