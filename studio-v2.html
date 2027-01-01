@@ -717,6 +717,7 @@
             <button type="button" data-home-menu-action="usage" role="menuitem" class="w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-slate-700 hover:bg-blue-50">Billing, Plans &amp; Usage</button>
             <a href="template-library.html" role="menuitem" class="block rounded-lg px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-blue-50">Template Library</a>
             <a href="/legacy-studio?workspace=nle-bridge#editor" role="menuitem" class="block rounded-lg px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-blue-50">NLE Bridge</a>
+            <a id="homeAccountMenuAdminLink" href="/admin" role="menuitem" class="hidden block rounded-lg px-3 py-2.5 text-xs font-bold text-[#EA580C] bg-[#FFF7ED] hover:bg-orange-100">Admin Studio ↗</a>
             <div class="my-1 border-t border-slate-100"></div>
             <button id="btnHomeMenuSignOut" type="button" data-home-menu-action="sign-out" role="menuitem" class="hidden w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold text-rose-600 hover:bg-rose-50">Sign out</button>
             <span id="homeMenuSignInHint" class="block px-3 py-2 text-[10px] leading-relaxed text-slate-500">Sign in with Google to sync projects and manage your account.</span>
@@ -2144,6 +2145,9 @@
           state.projects.unshift(newProj);
           saveStorage();
           openProject(id);
+          if (window.ganaIdbSync?.idb?.putMediaBlob) {
+            window.ganaIdbSync.idb.putMediaBlob(id, 'source', file).catch(() => {});
+          }
           extractVideoMetadataAndFrames(file).then((meta) => {
             try { if (meta?.url && meta.url !== instantUrl) URL.revokeObjectURL(meta.url); } catch (_) {}
             newProj.durationSec = meta.duration || newProj.durationSec;
@@ -2228,6 +2232,9 @@
           proj.updated = nowStamp();
           saveStorage();
           openProject(proj.id);
+          if (window.ganaIdbSync?.idb?.putMediaBlob) {
+            window.ganaIdbSync.idb.putMediaBlob(proj.id, 'source', file).catch(() => {});
+          }
           if (oldUrl && oldUrl !== meta.url) {
             const stageVideo = document.getElementById('stageVideo');
             const newSourceReady = stageVideo ? await new Promise((resolve) => {
@@ -7473,6 +7480,11 @@
         if (signInButton) signInButton.classList.toggle('hidden', signedIn);
         if (signOutButton) signOutButton.classList.toggle('hidden', !signedIn);
         if (signInHint) signInHint.classList.toggle('hidden', signedIn);
+        const adminLink = document.getElementById('homeAccountMenuAdminLink');
+        if (adminLink) {
+          const isOwner = signedIn && email.toLowerCase() === 'ganacaptionsstudio@gmail.com';
+          adminLink.classList.toggle('hidden', !isOwner);
+        }
         const trigger = document.getElementById('btnHomeAccountMenu');
         if (trigger) trigger.title = signedIn ? ('Account: ' + (email || 'Google account')) : 'Gana workspace menu';
         const profileEmail = document.getElementById('homeProfileEmailInput');
