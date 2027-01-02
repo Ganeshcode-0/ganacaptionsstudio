@@ -33,8 +33,8 @@ test('Mobile timeline keeps the compact reference geometry and 36px track gutter
   assert.match(mobile, /--gana-track-gutter:\s*36px/);
   assert.match(mobile, /height:\s*var\(--gana-timeline-height, clamp\(250px, 29\.5vh, 320px\)\) !important/);
   assert.match(mobile, /#editorView #videoTrackRow[\s\S]*height:\s*46px/);
-  assert.match(mobile, /#editorView #captionTrackRow[\s\S]*height:\s*46px/);
-  assert.match(mobile, /#editorView #audioTrackRow[\s\S]*height:\s*28px/);
+  assert.match(mobile, /#editorView #captionTrackRow[\s\S]*height:\s*38px/);
+  assert.match(mobile, /#editorView #audioTrackRow[\s\S]*height:\s*24px/);
 });
 
 test('Desktop timeline track body supports pointer scrubbing without stealing clip interactions', () => {
