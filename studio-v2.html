@@ -707,6 +707,7 @@
                 <span id="homeAccountMenuName" class="block truncate text-xs font-bold text-slate-900">Gana Account</span>
                 <span id="homeAccountMenuEmail" class="mt-0.5 block truncate text-[10px] text-slate-500">Sign in with Google</span>
                 <span id="homeAccountMenuPlan" class="mt-1 inline-flex rounded-full bg-white px-2 py-0.5 text-[9px] font-semibold text-blue-700">Account</span>
+                <span class="mt-1 block text-[9px] text-slate-500">Fetched live from your signed-in Gana account</span>
               </span>
             </div>
             <div class="my-2 border-t border-slate-100"></div>
@@ -1149,6 +1150,14 @@
                   <button type="button" id="btnScriptNative" data-script-format="native" class="py-1.5 px-2 rounded-lg text-xs font-semibold border border-white/10 bg-[#141824] text-slate-300">Native Script</button>
                   <button type="button" id="btnScriptRoman" data-script-format="roman" class="py-1.5 px-2 rounded-lg text-xs font-semibold border border-white/10 bg-[#141824] text-slate-300">Romanized</button>
                 </div>
+                <label class="block space-y-1 pt-1 text-[10px] text-slate-400">Words per cue
+                  <select id="captionWordsPerCue" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white outline-none focus:border-[#F97316]">
+                    <option value="1">1 word</option>
+                    <option value="2">2 words</option>
+                    <option value="3" selected>3 words</option>
+                    <option value="4">4 words</option>
+                  </select>
+                </label>
                 <div id="scriptFormatExample" class="text-[10px] text-slate-400 leading-relaxed pt-0.5">
                   Romanized example: <span class="text-[#FDBA74] font-medium">"Nenu bagunanu"</span> instead of <span class="text-slate-300">"నేను బాగున్నాను"</span>
                 </div>
@@ -6159,6 +6168,11 @@
             (format === 'roman' ? 'border-[#F97316] bg-[#F97316] text-[#07090F] font-bold' : 'border-white/10 bg-[#141824] text-slate-300');
         }
       }
+      document.getElementById('captionWordsPerCue')?.addEventListener('change', (event) => {
+        const next = Number(event.target.value);
+        state.wordsPerCue = Math.max(1, Math.min(4, Number.isInteger(next) ? next : 3));
+        event.target.value = String(state.wordsPerCue);
+      });
       document.getElementById('captionLanguageSelect')?.addEventListener('change', (e) => {
         const code = e.target.value || 'en';
         state.captionLanguage = code;
@@ -6959,7 +6973,7 @@
           const scriptMode = isRoman ? 'tenglish' : 'original';
           const wordsPerCue = Math.max(1, Math.min(4, Number(state.wordsPerCue || 3)));
           state.wordsPerCue = wordsPerCue;
-          setAutoCaptionStage(1, 'Sending audio to ElevenLabs Scribe…');
+          setAutoCaptionStage(1, 'Calling ElevenLabs Scribe…');
           setAutoCaptionStage(2, 'Transcription is running…');
           const transcriptionQuery = new URLSearchParams({
             language: langParam,
