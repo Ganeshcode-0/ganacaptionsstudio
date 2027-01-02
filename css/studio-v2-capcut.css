@@ -63,6 +63,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  touch-action: none;
 }
 
 #editorView #ruler-row {
@@ -72,6 +73,7 @@
   background: #0E0E10;
   cursor: ew-resize;
   z-index: 15;
+  touch-action: none;
 }
 
 #editorView #ruler-canvas {

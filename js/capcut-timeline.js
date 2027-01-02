@@ -140,8 +140,14 @@
       }
       const laneEnds = [];
       const sorted = [...timed].sort((a, b) => {
-        if (a === movedClip) return -1;
-        if (b === movedClip) return 1;
+        if (movedClip) {
+          if (a === movedClip) return -1;
+          if (b === movedClip) return 1;
+        } else {
+          const ra = Number.isInteger(a.timelineRow) && a.timelineRow >= 0 ? a.timelineRow : 999;
+          const rb = Number.isInteger(b.timelineRow) && b.timelineRow >= 0 ? b.timelineRow : 999;
+          if (ra !== rb) return ra - rb;
+        }
         return (Number(a.start) - Number(b.start)) || (Number(a.end) - Number(b.end));
       });
       for (const c of sorted) {
@@ -161,6 +167,17 @@
         c.timelineRow = lane;
         laneEnds[lane] = e;
       }
+    }
+
+    function getMaxSubScrollY() {
+      const captions = Array.isArray(getProject()?.captions) ? getProject().captions : [];
+      let maxLane = 0;
+      for (const c of captions) {
+        if (Number.isInteger(c?.timelineRow) && c.timelineRow > maxLane) maxLane = c.timelineRow;
+      }
+      const vh = tracksViewport?.clientHeight || 160;
+      const needed = 12 + 52 + 12 + 26 + 8 + (maxLane + 1) * 40 + 16;
+      return Math.max(0, needed - vh);
     }
 
     function renderRuler() {
@@ -519,6 +536,57 @@
       requestAnimationFrame(startInertiaTick);
     }
 
+    let autoScrollEdgeTimer = 0;
+    function applyDragAtPointer(clientX, clientY) {
+      if (!dragOp) return;
+      const pps = getPps();
+      if (dragOp.type === 'trim_l' || dragOp.type === 'trim_r') {
+        const c = dragOp.clip;
+        const anchorTime = dragOp.anchorPlayhead ?? getPlayheadTime();
+        const dt = (clientX - dragOp.startX) / pps + (getPlayheadTime() - anchorTime);
+        if (dragOp.type === 'trim_l') {
+          const rawStart = Math.max(0, Math.min(Number(c.end) - MIN_CLIP_DUR, dragOp.origStart + dt));
+          const nextStart = Math.max(0, Math.min(Number(c.end) - MIN_CLIP_DUR, snapTime(rawStart, c.id)));
+          hooks.onUpdateClipTiming?.(c, +nextStart.toFixed(3), Number(c.end));
+        } else {
+          const rawEnd = Math.max(Number(c.start) + MIN_CLIP_DUR, dragOp.origEnd + dt);
+          const nextEnd = Math.max(Number(c.start) + MIN_CLIP_DUR, snapTime(rawEnd, c.id));
+          hooks.onUpdateClipTiming?.(c, Number(c.start), +nextEnd.toFixed(3));
+        }
+        scheduleRender();
+      } else if (dragOp.type === 'move_sub') {
+        const c = dragOp.clip;
+        const dur = dragOp.origEnd - dragOp.origStart;
+        const anchorTime = dragOp.anchorPlayhead ?? getPlayheadTime();
+        const dt = (clientX - dragOp.startX) / pps + (getPlayheadTime() - anchorTime);
+        const rawStart = Math.max(0, dragOp.origStart + dt);
+        const snappedStart = Math.max(0, snapTime(rawStart, c.id));
+        hooks.onUpdateClipTiming?.(c, +snappedStart.toFixed(3), +(snappedStart + dur).toFixed(3));
+        const dy = clientY - dragOp.startY + (subScrollY - (dragOp.origSubScrollY ?? subScrollY));
+        const targetLane = Math.max(0, dragOp.origLane + Math.round(dy / 40));
+        const captions = Array.isArray(getProject()?.captions) ? getProject().captions : [];
+        resolveSubTrackCollisions(captions, c, targetLane);
+        scheduleRender();
+      }
+    }
+
+    function tickEdgeAutoScroll() {
+      autoScrollEdgeTimer = 0;
+      if (!dragOp || (dragOp.type !== 'move_sub' && dragOp.type !== 'trim_l' && dragOp.type !== 'trim_r')) return;
+      const rect = tracksViewport?.getBoundingClientRect();
+      if (!rect) return;
+      const edge = 28;
+      const lx = dragOp.lastClientX;
+      let deltaT = 0;
+      if (lx < rect.left + edge) deltaT = -0.04;
+      else if (lx > rect.right - edge) deltaT = 0.04;
+      if (deltaT !== 0) {
+        setPlayheadTime(getPlayheadTime() + deltaT);
+        applyDragAtPointer(dragOp.lastClientX, dragOp.lastClientY);
+        autoScrollEdgeTimer = requestAnimationFrame(tickEdgeAutoScroll);
+      }
+    }
+
     function bindEvents() {
       if (!timelineContainer || !tracksViewport) return;
 
@@ -541,14 +609,14 @@
         const lx = e.clientX - rect.left;
         const ly = e.clientY - rect.top;
         if (ly < 0) {
-          dragOp = { type: 'scrub', lastX: e.clientX, vx: 0 };
+          dragOp = { type: 'scrub', lastX: e.clientX, lastY: e.clientY, vx: 0 };
           return;
         }
 
         const hit = hitTest(lx, ly);
         if (!hit) {
           hooks.onSelectClip?.(null);
-          dragOp = { type: 'scrub', lastX: e.clientX, vx: 0 };
+          dragOp = { type: 'scrub', lastX: e.clientX, lastY: e.clientY, vx: 0 };
           return;
         }
         if (hit.kind === 'mute_btn') {
@@ -570,6 +638,10 @@
             type: hit.kind,
             clip: hit.clip,
             startX: e.clientX,
+            startY: e.clientY,
+            lastClientX: e.clientX,
+            lastClientY: e.clientY,
+            anchorPlayhead: getPlayheadTime(),
             origStart: Number(hit.clip.start) || 0,
             origEnd: Number(hit.clip.end) || 1
           };
@@ -583,6 +655,10 @@
             clip: hit.clip,
             startX: e.clientX,
             startY: e.clientY,
+            lastClientX: e.clientX,
+            lastClientY: e.clientY,
+            anchorPlayhead: getPlayheadTime(),
+            origSubScrollY: subScrollY,
             origStart: Number(hit.clip.start) || 0,
             origEnd: Number(hit.clip.end) || 1,
             origLane: Number.isInteger(hit.clip.timelineRow) ? hit.clip.timelineRow : 0
@@ -605,41 +681,32 @@
         const pps = getPps();
         if (dragOp.type === 'scrub') {
           const dx = e.clientX - dragOp.lastX;
-          setPlayheadTime(getPlayheadTime() - dx / pps);
-          dragOp.vx = -dx / pps;
-          dragOp.lastX = e.clientX;
-          scheduleRender();
-        } else if (dragOp.type === 'trim_l' || dragOp.type === 'trim_r') {
-          const c = dragOp.clip;
-          const dt = (e.clientX - dragOp.startX) / pps;
-          if (dragOp.type === 'trim_l') {
-            const rawStart = Math.max(0, Math.min(Number(c.end) - MIN_CLIP_DUR, dragOp.origStart + dt));
-            const nextStart = Math.max(0, Math.min(Number(c.end) - MIN_CLIP_DUR, snapTime(rawStart, c.id)));
-            hooks.onUpdateClipTiming?.(c, +nextStart.toFixed(3), Number(c.end));
+          const dy = e.clientY - (dragOp.lastY ?? e.clientY);
+          if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+            subScrollY = Math.max(0, Math.min(getMaxSubScrollY(), subScrollY - dy));
+            dragOp.vx = 0;
           } else {
-            const rawEnd = Math.max(Number(c.start) + MIN_CLIP_DUR, dragOp.origEnd + dt);
-            const nextEnd = Math.max(Number(c.start) + MIN_CLIP_DUR, snapTime(rawEnd, c.id));
-            hooks.onUpdateClipTiming?.(c, Number(c.start), +nextEnd.toFixed(3));
+            setPlayheadTime(getPlayheadTime() - dx / pps);
+            dragOp.vx = -dx / pps;
           }
+          dragOp.lastX = e.clientX;
+          dragOp.lastY = e.clientY;
           scheduleRender();
-        } else if (dragOp.type === 'move_sub') {
-          const c = dragOp.clip;
-          const dur = dragOp.origEnd - dragOp.origStart;
-          const dt = (e.clientX - dragOp.startX) / pps;
-          const rawStart = Math.max(0, dragOp.origStart + dt);
-          const snappedStart = Math.max(0, snapTime(rawStart, c.id));
-          hooks.onUpdateClipTiming?.(c, +snappedStart.toFixed(3), +(snappedStart + dur).toFixed(3));
-          const dy = e.clientY - dragOp.startY;
-          const targetLane = Math.max(0, dragOp.origLane + Math.round(dy / 40));
-          const captions = Array.isArray(getProject()?.captions) ? getProject().captions : [];
-          resolveSubTrackCollisions(captions, c, targetLane);
-          scheduleRender();
+        } else if (dragOp.type === 'trim_l' || dragOp.type === 'trim_r' || dragOp.type === 'move_sub') {
+          dragOp.lastClientX = e.clientX;
+          dragOp.lastClientY = e.clientY;
+          applyDragAtPointer(e.clientX, e.clientY);
+          const rect = tracksViewport?.getBoundingClientRect();
+          if (rect && (e.clientX < rect.left + 28 || e.clientX > rect.right - 28) && !autoScrollEdgeTimer) {
+            autoScrollEdgeTimer = requestAnimationFrame(tickEdgeAutoScroll);
+          }
         }
       });
 
       const endPointer = (e) => {
         activePointers.delete(e.pointerId);
         if (activePointers.size < 2) pinchState = null;
+        if (autoScrollEdgeTimer) { cancelAnimationFrame(autoScrollEdgeTimer); autoScrollEdgeTimer = 0; }
         if (dragOp) {
           if (dragOp.type === 'scrub' && Math.abs(dragOp.vx) > 0.004) {
             inertiaVel = Math.max(-0.8, Math.min(0.8, dragOp.vx));
@@ -662,7 +729,7 @@
           setPlayheadTime(getPlayheadTime() + e.deltaX / getPps());
           scheduleRender();
         } else {
-          subScrollY = Math.max(0, Math.min(240, subScrollY + e.deltaY * 0.5));
+          subScrollY = Math.max(0, Math.min(getMaxSubScrollY(), subScrollY + e.deltaY * 0.5));
           scheduleRender();
         }
       }, { passive: false });
