@@ -333,8 +333,9 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
     const editRun = await cdp.send('Runtime.evaluate', {
       returnByValue: true,
       expression: `(() => {
-        document.getElementById('subTabCueList').click();
-        const textInput = document.querySelector('#panelCueList input[data-cue-text], #panelCueList textarea');
+        const cuePanel = document.getElementById('panelCueList');
+        if (!cuePanel) throw new Error('Current cue-list panel is unavailable');
+        const textInput = cuePanel.querySelector('input[data-edit-cue], textarea');
         if (textInput) {
           textInput.value = 'Nenu తెలుగు ultra!';
           textInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -364,6 +365,11 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
         };
       })()`
     });
+    if (editRun.exceptionDetails) {
+      const detail = editRun.exceptionDetails.exception?.description || editRun.exceptionDetails.text || 'Unknown browser evaluation exception';
+      assert.fail(`Word timing UI evaluation threw: ${detail}`);
+    }
+    assert.ok(editRun.result?.value, 'Word timing UI evaluation returned no result');
     assert.equal(editRun.result.value.editedWord, true, 'Word timing chip editor did not open');
     assert.equal(editRun.result.value.savedStartMs, 50);
     assert.equal(editRun.result.value.savedEndMs, 480);

@@ -421,9 +421,8 @@
     #editorView #timelineNewLayerDropZone { height: 28px; margin-top: 4px; margin-left: var(--gana-track-gutter,88px); border-radius: 6px; border: 1.5px dashed rgba(255,255,255,.22); background: rgba(255,255,255,.03); color: #a1a1aa; font-size: 10px; font-weight: 600; display: flex; align-items: center; padding: 0 10px; transition: all .12s ease; }
     #editorView #timelineNewLayerDropZone.is-drop-target { border-color: #FFFFFF; background: rgba(229,114,0,.22); color: #FFFFFF; }
     #editorView .tl-clip.is-dragging { opacity: 0.92; z-index: 45; box-shadow: 0 8px 22px rgba(0,0,0,.6), 0 0 0 2px #FFFFFF; }
+    #editorView .gana-timeline-drag-preview { display: flex; align-items: center; overflow: hidden; border: 1px solid rgba(255,255,255,.88); border-radius: 6px; background-image: linear-gradient(180deg,rgba(255,255,255,.12),transparent); box-shadow: 0 12px 28px rgba(0,0,0,.55), 0 0 0 1px rgba(96,165,250,.5); will-change: left, top; }
     #editorView .tl-clip-tag { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 3px; background: rgba(0,0,0,.22); color: #fff; font-size: 9px; font-weight: 800; margin-right: 5px; flex-shrink: 0; }
-    #editorView #btnTimelineAddClip { position: absolute; top: 2px; bottom: 2px; width: 32px; border-radius: 6px; background: #27272A; border: 1px solid rgba(255,255,255,.12); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 500; cursor: pointer; z-index: 6; transition: background .15s ease; }
-    #editorView #btnTimelineAddClip:hover { background: #3F3F46; }
     #editorView #timelineClipActionBar { background: #141416; border-top: 1px solid rgba(255,255,255,.08); }
     #editorView #timelineClipActionBar button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; color: #e4e4e7; background: #202024; border: 1px solid rgba(255,255,255,.08); transition: background .15s ease; white-space: nowrap; }
     #editorView #timelineClipActionBar button:hover { background: #2c2c32; color: #fff; }
@@ -708,6 +707,7 @@
                 <span id="homeAccountMenuName" class="block truncate text-xs font-bold text-slate-900">Gana Account</span>
                 <span id="homeAccountMenuEmail" class="mt-0.5 block truncate text-[10px] text-slate-500">Sign in with Google</span>
                 <span id="homeAccountMenuPlan" class="mt-1 inline-flex rounded-full bg-white px-2 py-0.5 text-[9px] font-semibold text-blue-700">Account</span>
+                <span class="mt-1 block text-[9px] text-slate-500">Fetched live from your signed-in Gana account</span>
               </span>
             </div>
             <div class="my-2 border-t border-slate-100"></div>
@@ -748,17 +748,13 @@
         <div class="flex items-center justify-between mb-2">
           <h2 id="homeToolsHeading" class="text-xs font-bold uppercase tracking-wider text-slate-500">Tools</h2>
         </div>
-        <div class="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <a href="/studio-v2?workspace=rough-cut" class="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-blue-100 bg-white p-3 text-center shadow-sm hover:border-[#F97316] hover:shadow-md transition">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB] group-hover:bg-[#FFF7ED] group-hover:text-[#F97316] transition" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="m8 7.5 12 9M8 16.5 20 7M14.5 5.5l2-2M14.5 18.5l2 2"/></svg>
             </span>
             <span id="homeRoughCutToolTitle" class="text-[11px] font-bold text-slate-800 leading-tight">AI Rough Cut</span>
           </a>
-          <button type="button" onclick="document.getElementById('btnNewEditing')?.click()" class="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-blue-100 bg-white p-3 text-center shadow-sm hover:border-[#F97316] hover:shadow-md transition">
-            <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB] group-hover:bg-[#FFF7ED] group-hover:text-[#F97316] transition text-xs font-extrabold" aria-hidden="true">CC</span>
-            <span class="text-[11px] font-bold text-slate-800 leading-tight">Auto Captions</span>
-          </button>
           <a href="template-library.html" class="group flex flex-col items-center justify-center gap-2 rounded-2xl border border-blue-100 bg-white p-3 text-center shadow-sm hover:border-[#F97316] hover:shadow-md transition">
             <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#2563EB] group-hover:bg-[#FFF7ED] group-hover:text-[#F97316] transition text-base font-bold" aria-hidden="true">✦</span>
             <span class="text-[11px] font-bold text-slate-800 leading-tight">Templates</span>
@@ -881,6 +877,7 @@
           <option value="1080p" selected>1080p</option>
           <option value="4k">4K</option>
         </select>
+        <a href="/studio-v2?workspace=rough-cut" title="Open AI Rough Cut" class="px-2.5 py-1.5 rounded-lg border border-white/10 text-[11px] font-semibold text-slate-300 hover:text-white hover:border-[#2563EB] transition">Rough Cut</a>
         <button id="btnOpenExport" type="button" class="px-3.5 py-1.5 rounded-full bg-[#D8F3FF] text-[#0D0D0F] font-bold text-xs shadow-sm hover:bg-white transition">Export</button>
       </div>
     </header>
@@ -1013,7 +1010,6 @@
               <div id="videoTrackRow" class="h-11 mt-1.5 relative flex items-center">
                 <div class="timeline-track-gutter video-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>VIDEO</span><button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="video-track-visibility"><span id="v1EyeIcon">👁</span></button></div>
                 <div id="filmstripBar" class="absolute left-[var(--gana-track-gutter,88px)] top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
-                <button id="btnTimelineAddClip" type="button" title="Replace or add video clip" aria-label="Add or replace video clip">+</button>
               </div>
 
               <!-- Unified text/caption lane + stacked extra text layers -->
@@ -1095,6 +1091,7 @@
           <div id="tabCaptions" class="space-y-3">
             <div class="flex items-center justify-between gap-1.5">
               <span class="text-xs font-bold text-white">Auto Captions</span>
+              <span class="text-[9px] font-semibold text-slate-400" id="transcriptionEngineLabel">Speech recognition · ElevenLabs Scribe</span>
               <button id="btnAutoCaptionsTop" type="button" title="Auto-generate timed captions from video audio" class="px-3 py-1.5 rounded-lg bg-[#2563EB] text-white text-[11px] font-bold hover:brightness-110">Auto Captions</button>
             </div>
 
@@ -1149,6 +1146,14 @@
                   <button type="button" id="btnScriptNative" data-script-format="native" class="py-1.5 px-2 rounded-lg text-xs font-semibold border border-white/10 bg-[#141824] text-slate-300">Native Script</button>
                   <button type="button" id="btnScriptRoman" data-script-format="roman" class="py-1.5 px-2 rounded-lg text-xs font-semibold border border-white/10 bg-[#141824] text-slate-300">Romanized</button>
                 </div>
+                <label class="block space-y-1 pt-1 text-[10px] text-slate-400">Words per cue
+                  <select id="captionWordsPerCue" class="w-full bg-[#141824] border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white outline-none focus:border-[#F97316]">
+                    <option value="1">1 word</option>
+                    <option value="2">2 words</option>
+                    <option value="3" selected>3 words</option>
+                    <option value="4">4 words</option>
+                  </select>
+                </label>
                 <div id="scriptFormatExample" class="text-[10px] text-slate-400 leading-relaxed pt-0.5">
                   Romanized example: <span class="text-[#FDBA74] font-medium">"Nenu bagunanu"</span> instead of <span class="text-slate-300">"నేను బాగున్నాను"</span>
                 </div>
@@ -1176,10 +1181,18 @@
                 <img src="assets/gana-loading.gif" onerror="this.onerror=null;this.src='assets/gana-logo.png?v=20261231b';" alt="Generating captions" class="h-14 w-14 object-contain" />
               </div>
               <div id="autoCaptionProgressLabel" class="text-xs font-bold text-slate-900">Generating captions…</div>
-              <div id="autoCaptionProgressStep" class="hidden"></div>
-              <div id="autoCaptionProgressPct" class="hidden"></div>
-              <div id="autoCaptionProgressBar" class="hidden"></div>
-              <div id="autoCaptionStepList" class="hidden"></div>
+              <div id="autoCaptionProgressStep" class="text-[10px] font-semibold text-slate-600">Preparing media</div>
+              <div id="autoCaptionProgressPct" class="text-[9px] font-mono text-slate-500">RUNNING</div>
+              <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                <div id="autoCaptionProgressBar" class="h-full w-1/3 rounded-full bg-[#2563EB] auto-caption-indeterminate"></div>
+              </div>
+              <div id="autoCaptionStepList" class="grid grid-cols-1 gap-1 text-left text-[9px] text-slate-500">
+                <div data-caption-step="0">● Prepare media</div>
+                <div data-caption-step="1">○ Send request</div>
+                <div data-caption-step="2">○ Transcribe audio</div>
+                <div data-caption-step="3">○ Validate word times</div>
+                <div data-caption-step="4">○ Build captions</div>
+              </div>
               <div class="flex justify-center pt-1"><button id="btnCancelAutoCaptions" type="button" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Cancel</button></div>
             </div>
 
@@ -2383,10 +2396,6 @@
             ? peaks.map(pk => `<div class="flex-1 bg-teal-300/85 rounded-t-[1px] min-w-0" style="height:${Math.max(1, Math.round(Math.max(0, Math.min(1, Number(pk))) * 88))}%"></div>`).join('')
             : '<div class="absolute left-1 right-1 top-1/2 h-px bg-teal-300/45"></div>';
         }
-        const addClipBtn = document.getElementById('btnTimelineAddClip');
-        if (addClipBtn) {
-          addClipBtn.style.left = (getTimelineOrigin() + widthPx + 6) + 'px';
-        }
       }
 
       // ==================== SMART KINETIC CLASSIFIER & SCRIPT AUTO-SYNC ====================
@@ -2909,7 +2918,7 @@
       }
 
       function getTimelineGutterWidth() {
-        return window.matchMedia('(max-width: 767px)').matches ? 36 : 72;
+        return window.matchMedia('(max-width: 767px)').matches ? 36 : 64;
       }
       // Time zero starts beside the track gutter. At t = 0..midpoint the playhead
       // starts at 00:00 and glides to the center; once past center or when sliding/scrolling,
@@ -3058,11 +3067,25 @@
           let targetTrackId;
           let moved = false;
           let frame = 0;
-          let autoScrollFrame = 0;
+          let autoScrollTimer = 0;
           let lastPointerX = startX;
           let lastPointerY = startY;
           let lastPointerMoveAt = 0;
           let active = true;
+          const sourceOpacity = clip.style.opacity;
+          const clipRect = clip.getBoundingClientRect();
+          const dragPreview = clip.cloneNode(true);
+          dragPreview.removeAttribute('id');
+          dragPreview.classList.add('gana-timeline-drag-preview');
+          dragPreview.querySelectorAll('.tl-trim-handle').forEach(handle => handle.remove());
+          Object.assign(dragPreview.style, {
+            position: 'fixed', left: clipRect.left + 'px', top: clipRect.top + 'px',
+            width: clipRect.width + 'px', height: clipRect.height + 'px',
+            margin: '0', zIndex: '99999', pointerEvents: 'none',
+            opacity: '0.96', transform: 'none', transition: 'none'
+          });
+          document.body.appendChild(dragPreview);
+          clip.style.opacity = '0.28';
 
           const findDropTrack = (ev) => {
             if (!ev || !Number.isFinite(ev.clientX) || !Number.isFinite(ev.clientY)) return undefined;
@@ -3129,8 +3152,11 @@
           };
           const schedulePaint = () => { if (!frame) frame = requestAnimationFrame(paintDragFrame); };
           const autoScrollTick = () => {
-            autoScrollFrame = 0;
-            if (!active || !scroller) return;
+            if (!active || !scroller) {
+              if (autoScrollTimer) clearInterval(autoScrollTimer);
+              autoScrollTimer = 0;
+              return;
+            }
             const rect = scroller.getBoundingClientRect();
             const nearLeft = lastPointerX < rect.left + 26;
             const nearRight = lastPointerX > rect.right - 26;
@@ -3138,14 +3164,20 @@
             const nearBottom = lastPointerY > rect.bottom - 26;
             const previousLeft = scroller.scrollLeft;
             const previousTop = scroller.scrollTop;
+            const maxLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+            const maxTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
             if (nearLeft) scroller.scrollLeft = Math.max(0, previousLeft - 14);
-            else if (nearRight) scroller.scrollLeft = Math.min(scroller.scrollWidth - scroller.clientWidth, previousLeft + 14);
+            else if (nearRight) scroller.scrollLeft = Math.min(maxLeft, previousLeft + 14);
             if (nearTop) scroller.scrollTop = Math.max(0, previousTop - 16);
-            else if (nearBottom) scroller.scrollTop = Math.min(scroller.scrollHeight - scroller.clientHeight, previousTop + 16);
-            const didScroll = scroller.scrollLeft !== previousLeft || scroller.scrollTop !== previousTop;
+            else if (nearBottom) scroller.scrollTop = Math.min(maxTop, previousTop + 16);
             if (nearLeft || nearRight || nearTop || nearBottom) updateDropTarget({ clientX: lastPointerX, clientY: lastPointerY });
-            if (didScroll && (nearLeft || nearRight || nearTop || nearBottom)) {
-              autoScrollFrame = requestAnimationFrame(autoScrollTick);
+            const canContinue = (nearLeft && scroller.scrollLeft > 0) ||
+              (nearRight && scroller.scrollLeft < maxLeft) ||
+              (nearTop && scroller.scrollTop > 0) ||
+              (nearBottom && scroller.scrollTop < maxTop);
+            if (!canContinue && autoScrollTimer) {
+              clearInterval(autoScrollTimer);
+              autoScrollTimer = 0;
             }
           };
           const onMove = ev => {
@@ -3153,10 +3185,21 @@
             lastPointerMoveAt = performance.now();
             lastPointerX = ev.clientX;
             lastPointerY = ev.clientY;
+            dragPreview.style.left = (ev.clientX - Math.min(clipRect.width, Math.max(0, startX - clipRect.left))) + 'px';
+            dragPreview.style.top = (ev.clientY - Math.min(clipRect.height, Math.max(0, startY - clipRect.top))) + 'px';
             const rect = scroller?.getBoundingClientRect();
-            if (rect && (lastPointerX < rect.left + 26 || lastPointerX > rect.right - 26 ||
-                lastPointerY < rect.top + 26 || lastPointerY > rect.bottom - 26) && !autoScrollFrame) {
-              autoScrollFrame = requestAnimationFrame(autoScrollTick);
+            const nearScrollEdge = rect && (
+              lastPointerX < rect.left + 26 || lastPointerX > rect.right - 26 ||
+              lastPointerY < rect.top + 26 || lastPointerY > rect.bottom - 26
+            );
+            if (nearScrollEdge && !autoScrollTimer) {
+              // Keep scrolling while the pointer is held at an edge, even when
+              // the browser emits no further pointermove events during a drag.
+              autoScrollTick();
+              if (active) autoScrollTimer = setInterval(autoScrollTick, 16);
+            } else if (!nearScrollEdge && autoScrollTimer) {
+              clearInterval(autoScrollTimer);
+              autoScrollTimer = 0;
             }
             const scrollDelta = (scroller?.scrollLeft || 0) - originalScrollLeft;
             const delta = (ev.clientX - startX + scrollDelta) / state.pxPerSec;
@@ -3205,9 +3248,11 @@
           };
           const finish = ev => {
             if (!active || (ev?.pointerId !== undefined && ev.pointerId !== pointerId && ev.pointerType !== 'mouse')) return;
+            if (ev?.type === 'pointerup') onMove(ev);
             active = false;
             if (frame) cancelAnimationFrame(frame);
-            if (autoScrollFrame) cancelAnimationFrame(autoScrollFrame);
+            if (autoScrollTimer) clearInterval(autoScrollTimer);
+            autoScrollTimer = 0;
             if (ev?.type === 'pointercancel') {
               setCaptionIntervalSeconds(c, originalStart, originalEnd);
               if (originalTrackId) c.trackId = originalTrackId; else delete c.trackId;
@@ -3217,7 +3262,10 @@
                 const proj = getActiveProject();
                 if (targetTrackId === '__NEW_LAYER__' && proj) {
                   proj.timelineTracks = Array.isArray(proj.timelineTracks) ? proj.timelineTracks : [];
-                  const newTrack = { id: `text_layer_${Date.now()}`, name: `Text ${proj.timelineTracks.length + 1}`, kind: 'text', autoCreated: true };
+                  const existingIds = new Set(proj.timelineTracks.map(track => String(track.id)));
+                  let nextIndex = 1;
+                  while (existingIds.has(`caption_layer_${nextIndex}`)) nextIndex += 1;
+                  const newTrack = { id: `caption_layer_${nextIndex}`, name: `Caption ${nextIndex + 1}`, kind: 'caption', autoCreated: true };
                   proj.timelineTracks.push(newTrack);
                   c.trackId = newTrack.id;
                 } else if (targetTrackId) {
@@ -3232,6 +3280,8 @@
               }
             }
             clip.classList.remove('is-dragging');
+            clip.style.opacity = sourceOpacity;
+            dragPreview.remove();
             showSnapGuide(null);
             document.getElementById('timelineNewLayerDropZone')?.classList.add('hidden');
             clearDropTargets();
@@ -4027,6 +4077,10 @@
               return;
             }
             const count = applyTemplateAcrossProject(card);
+            if (count) {
+              saveStorage();
+              renderStageCaptions();
+            }
             renderTemplateCards();
             if (count) showToast(`Applied ${card.name} to all ${count} captions.`);
           });
@@ -6133,6 +6187,11 @@
             (format === 'roman' ? 'border-[#F97316] bg-[#F97316] text-[#07090F] font-bold' : 'border-white/10 bg-[#141824] text-slate-300');
         }
       }
+      document.getElementById('captionWordsPerCue')?.addEventListener('change', (event) => {
+        const next = Number(event.target.value);
+        state.wordsPerCue = Math.max(1, Math.min(4, Number.isInteger(next) ? next : 3));
+        event.target.value = String(state.wordsPerCue);
+      });
       document.getElementById('captionLanguageSelect')?.addEventListener('change', (e) => {
         const code = e.target.value || 'en';
         state.captionLanguage = code;
@@ -6531,7 +6590,6 @@
       window.addEventListener('resize', () => applyInspectorWidth(requestedInspectorWidth));
       document.getElementById('btnAddCaptionTop')?.addEventListener('click', () => addNewCaptionAtPlayhead());
       document.getElementById('btnAddNewTextTimeline')?.addEventListener('click', () => addNewCaptionAtPlayhead());
-      document.getElementById('btnTimelineAddClip')?.addEventListener('click', () => document.getElementById('replaceVideoInput')?.click());
       document.getElementById('timelineClipActionBar')?.addEventListener('click', (event) => {
         const btn = event.target.closest('[data-clip-action]');
         if (!btn) return;
@@ -6934,8 +6992,8 @@
           const scriptMode = isRoman ? 'tenglish' : 'original';
           const wordsPerCue = Math.max(1, Math.min(4, Number(state.wordsPerCue || 3)));
           state.wordsPerCue = wordsPerCue;
-          setAutoCaptionStage(1, 'Generating captions…');
-          setAutoCaptionStage(2, 'Generating captions…');
+          setAutoCaptionStage(1, 'Calling ElevenLabs Scribe…');
+          setAutoCaptionStage(2, 'Transcription is running…');
           const transcriptionQuery = new URLSearchParams({
             language: langParam,
             scriptMode
@@ -6961,6 +7019,9 @@
           const payload = json.data || json;
           const resolvedProvider = String(payload.provider || json.provider || '').toLowerCase();
           const resolvedModel = String(payload.model || json.model || '');
+          if (resolvedProvider !== 'elevenlabs' || resolvedModel !== 'scribe_v1') {
+            throw new Error('The transcription service returned an unexpected engine. Expected ElevenLabs Scribe; no captions were saved.');
+          }
           const segments = Array.isArray(payload.segments) ? payload.segments : [];
           const fallbackWordList = Array.isArray(payload.words) ? payload.words : [];
           const readFallbackWordTime = (word, edge) => {
@@ -7042,6 +7103,7 @@
             showToast('Auto-captions failed: ' + failureDetail);
           }
         } finally {
+          if (activeCaptionAbortController === controller) activeCaptionAbortController = null;
           resetAutoCaptionProgress();
         }
       }
