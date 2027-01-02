@@ -14,6 +14,7 @@
   --gana-panel-bg: #1e1e1e;
   --gana-track-bg: #1b1b1b;
   --gana-track-gutter: #222222;
+  --gana-track-gutter-width: 72px;
 }
 
 #editorView,
@@ -459,7 +460,7 @@
   #editorView #timelineSection {
     height: var(--gana-timeline-height, clamp(235px, 28vh, 300px)) !important;
     min-height: 225px;
-    max-height: 36vh;
+    max-height: 38vh;
   }
   #editorView #fixedStageBox {
     min-height: 0;
