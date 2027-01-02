@@ -421,9 +421,8 @@
     #editorView #timelineNewLayerDropZone { height: 28px; margin-top: 4px; margin-left: var(--gana-track-gutter,88px); border-radius: 6px; border: 1.5px dashed rgba(255,255,255,.22); background: rgba(255,255,255,.03); color: #a1a1aa; font-size: 10px; font-weight: 600; display: flex; align-items: center; padding: 0 10px; transition: all .12s ease; }
     #editorView #timelineNewLayerDropZone.is-drop-target { border-color: #FFFFFF; background: rgba(229,114,0,.22); color: #FFFFFF; }
     #editorView .tl-clip.is-dragging { opacity: 0.92; z-index: 45; box-shadow: 0 8px 22px rgba(0,0,0,.6), 0 0 0 2px #FFFFFF; }
+    #editorView .gana-timeline-drag-preview { display: flex; align-items: center; overflow: hidden; border: 1px solid rgba(255,255,255,.88); border-radius: 6px; background-image: linear-gradient(180deg,rgba(255,255,255,.12),transparent); box-shadow: 0 12px 28px rgba(0,0,0,.55), 0 0 0 1px rgba(96,165,250,.5); will-change: left, top; }
     #editorView .tl-clip-tag { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 3px; background: rgba(0,0,0,.22); color: #fff; font-size: 9px; font-weight: 800; margin-right: 5px; flex-shrink: 0; }
-    #editorView #btnTimelineAddClip { position: absolute; top: 2px; bottom: 2px; width: 32px; border-radius: 6px; background: #27272A; border: 1px solid rgba(255,255,255,.12); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 500; cursor: pointer; z-index: 6; transition: background .15s ease; }
-    #editorView #btnTimelineAddClip:hover { background: #3F3F46; }
     #editorView #timelineClipActionBar { background: #141416; border-top: 1px solid rgba(255,255,255,.08); }
     #editorView #timelineClipActionBar button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; color: #e4e4e7; background: #202024; border: 1px solid rgba(255,255,255,.08); transition: background .15s ease; white-space: nowrap; }
     #editorView #timelineClipActionBar button:hover { background: #2c2c32; color: #fff; }
@@ -1013,7 +1012,6 @@
               <div id="videoTrackRow" class="h-11 mt-1.5 relative flex items-center">
                 <div class="timeline-track-gutter video-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>VIDEO</span><button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="video-track-visibility"><span id="v1EyeIcon">👁</span></button></div>
                 <div id="filmstripBar" class="absolute left-[var(--gana-track-gutter,88px)] top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
-                <button id="btnTimelineAddClip" type="button" title="Replace or add video clip" aria-label="Add or replace video clip">+</button>
               </div>
 
               <!-- Unified text/caption lane + stacked extra text layers -->
@@ -2383,10 +2381,6 @@
             ? peaks.map(pk => `<div class="flex-1 bg-teal-300/85 rounded-t-[1px] min-w-0" style="height:${Math.max(1, Math.round(Math.max(0, Math.min(1, Number(pk))) * 88))}%"></div>`).join('')
             : '<div class="absolute left-1 right-1 top-1/2 h-px bg-teal-300/45"></div>';
         }
-        const addClipBtn = document.getElementById('btnTimelineAddClip');
-        if (addClipBtn) {
-          addClipBtn.style.left = (getTimelineOrigin() + widthPx + 6) + 'px';
-        }
       }
 
       // ==================== SMART KINETIC CLASSIFIER & SCRIPT AUTO-SYNC ====================
@@ -3063,6 +3057,20 @@
           let lastPointerY = startY;
           let lastPointerMoveAt = 0;
           let active = true;
+          const sourceOpacity = clip.style.opacity;
+          const clipRect = clip.getBoundingClientRect();
+          const dragPreview = clip.cloneNode(true);
+          dragPreview.removeAttribute('id');
+          dragPreview.classList.add('gana-timeline-drag-preview');
+          dragPreview.querySelectorAll('.tl-trim-handle').forEach(handle => handle.remove());
+          Object.assign(dragPreview.style, {
+            position: 'fixed', left: clipRect.left + 'px', top: clipRect.top + 'px',
+            width: clipRect.width + 'px', height: clipRect.height + 'px',
+            margin: '0', zIndex: '99999', pointerEvents: 'none',
+            opacity: '0.96', transform: 'none', transition: 'none'
+          });
+          document.body.appendChild(dragPreview);
+          clip.style.opacity = '0.28';
 
           const findDropTrack = (ev) => {
             if (!ev || !Number.isFinite(ev.clientX) || !Number.isFinite(ev.clientY)) return undefined;
@@ -3153,6 +3161,8 @@
             lastPointerMoveAt = performance.now();
             lastPointerX = ev.clientX;
             lastPointerY = ev.clientY;
+            dragPreview.style.left = (ev.clientX - Math.min(clipRect.width, Math.max(0, startX - clipRect.left))) + 'px';
+            dragPreview.style.top = (ev.clientY - Math.min(clipRect.height, Math.max(0, startY - clipRect.top))) + 'px';
             const rect = scroller?.getBoundingClientRect();
             if (rect && (lastPointerX < rect.left + 26 || lastPointerX > rect.right - 26 ||
                 lastPointerY < rect.top + 26 || lastPointerY > rect.bottom - 26) && !autoScrollFrame) {
@@ -3205,6 +3215,7 @@
           };
           const finish = ev => {
             if (!active || (ev?.pointerId !== undefined && ev.pointerId !== pointerId && ev.pointerType !== 'mouse')) return;
+            if (ev?.type === 'pointerup') onMove(ev);
             active = false;
             if (frame) cancelAnimationFrame(frame);
             if (autoScrollFrame) cancelAnimationFrame(autoScrollFrame);
@@ -3217,7 +3228,10 @@
                 const proj = getActiveProject();
                 if (targetTrackId === '__NEW_LAYER__' && proj) {
                   proj.timelineTracks = Array.isArray(proj.timelineTracks) ? proj.timelineTracks : [];
-                  const newTrack = { id: `text_layer_${Date.now()}`, name: `Text ${proj.timelineTracks.length + 1}`, kind: 'text', autoCreated: true };
+                  const existingIds = new Set(proj.timelineTracks.map(track => String(track.id)));
+                  let nextIndex = 1;
+                  while (existingIds.has(`caption_layer_${nextIndex}`)) nextIndex += 1;
+                  const newTrack = { id: `caption_layer_${nextIndex}`, name: `Caption ${nextIndex + 1}`, kind: 'caption', autoCreated: true };
                   proj.timelineTracks.push(newTrack);
                   c.trackId = newTrack.id;
                 } else if (targetTrackId) {
@@ -3232,6 +3246,8 @@
               }
             }
             clip.classList.remove('is-dragging');
+            clip.style.opacity = sourceOpacity;
+            dragPreview.remove();
             showSnapGuide(null);
             document.getElementById('timelineNewLayerDropZone')?.classList.add('hidden');
             clearDropTargets();
@@ -6531,7 +6547,6 @@
       window.addEventListener('resize', () => applyInspectorWidth(requestedInspectorWidth));
       document.getElementById('btnAddCaptionTop')?.addEventListener('click', () => addNewCaptionAtPlayhead());
       document.getElementById('btnAddNewTextTimeline')?.addEventListener('click', () => addNewCaptionAtPlayhead());
-      document.getElementById('btnTimelineAddClip')?.addEventListener('click', () => document.getElementById('replaceVideoInput')?.click());
       document.getElementById('timelineClipActionBar')?.addEventListener('click', (event) => {
         const btn = event.target.closest('[data-clip-action]');
         if (!btn) return;
