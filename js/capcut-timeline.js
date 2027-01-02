@@ -166,12 +166,13 @@
     function renderRuler() {
       if (!rulerCanvas || !rCtx) return;
       const rect = rulerCanvas.parentElement.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
+      if (rect.width < 10 || rect.height < 10) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = rect.width, h = rect.height;
-      if (rulerCanvas.width !== Math.round(w * dpr) || rulerCanvas.height !== Math.round(h * dpr)) {
-        rulerCanvas.width = Math.round(w * dpr);
-        rulerCanvas.height = Math.round(h * dpr);
+      const w = Math.min(4096, rect.width), h = Math.min(128, rect.height);
+      const targetW = Math.round(w * dpr), targetH = Math.round(h * dpr);
+      if (rulerCanvas.width !== targetW || rulerCanvas.height !== targetH) {
+        rulerCanvas.width = targetW;
+        rulerCanvas.height = targetH;
       }
 
       const pps = getPps();
@@ -266,12 +267,13 @@
     function renderTracks() {
       if (!tracksCanvas || !tCtx || !tracksViewport) return;
       const rect = tracksViewport.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
+      if (rect.width < 10 || rect.height < 10) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = rect.width, h = rect.height;
-      if (tracksCanvas.width !== Math.round(w * dpr) || tracksCanvas.height !== Math.round(h * dpr)) {
-        tracksCanvas.width = Math.round(w * dpr);
-        tracksCanvas.height = Math.round(h * dpr);
+      const w = Math.min(4096, rect.width), h = Math.min(1024, rect.height);
+      const targetW = Math.round(w * dpr), targetH = Math.round(h * dpr);
+      if (tracksCanvas.width !== targetW || tracksCanvas.height !== targetH) {
+        tracksCanvas.width = targetW;
+        tracksCanvas.height = targetH;
       }
 
       const st = getState();
@@ -678,8 +680,18 @@
       rCtx = rulerCanvas?.getContext('2d') || null;
       tCtx = tracksCanvas?.getContext('2d') || null;
       bindEvents();
-      if (typeof ResizeObserver === 'function' && timelineContainer) {
-        new ResizeObserver(() => scheduleRender()).observe(timelineContainer);
+      if (typeof ResizeObserver === 'function' && tracksViewport) {
+        let lastObsW = 0, lastObsH = 0;
+        new ResizeObserver((entries) => {
+          const cr = entries?.[0]?.contentRect;
+          const nw = Math.round(cr?.width || 0);
+          const nh = Math.round(cr?.height || 0);
+          if (nw >= 10 && nh >= 10 && (nw !== lastObsW || nh !== lastObsH)) {
+            lastObsW = nw;
+            lastObsH = nh;
+            scheduleRender();
+          }
+        }).observe(tracksViewport);
       }
       scheduleRender();
     }

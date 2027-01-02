@@ -6617,11 +6617,12 @@
         btn.classList.toggle('text-[#F97316]', state.showGrid);
         btn.classList.toggle('border-[#F97316]/40', state.showGrid);
       });
-      document.getElementById('btnToggleHideVideo').addEventListener('click', () => {
+      document.getElementById('btnToggleHideVideo')?.addEventListener('click', () => {
         state.hideVideo = !state.hideVideo;
         const vid = document.getElementById('stageVideo');
-        vid.style.opacity = state.hideVideo ? '0' : '1';
-        document.getElementById('v1EyeIcon').textContent = state.hideVideo ? '🚫' : '👁';
+        if (vid) vid.style.opacity = state.hideVideo ? '0' : '1';
+        const eye = document.getElementById('v1EyeIcon');
+        if (eye) eye.textContent = state.hideVideo ? '🚫' : '👁';
         showToast(state.hideVideo ? 'V1 hidden (Captions Only preview)' : 'V1 visible');
       });
       document.getElementById('btnAutoFitAll').addEventListener('click', () => {
