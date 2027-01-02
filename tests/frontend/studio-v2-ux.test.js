@@ -516,7 +516,11 @@ test('Studio home restores one New Editing action, places AI Rough Cut before Pr
   assert.ok(studio.includes('No matching projects'));
   assert.equal(studio.includes('id="homeToolCaptions"'), false);
   assert.equal(studio.includes('id="homePopularToolsTitle"'), false);
-  assert.equal(studio.includes('>Auto Captions</'), false);
+  const homeTools = studio.slice(
+    studio.indexOf('id="homeRoughCutToolSection"'),
+    studio.indexOf('id="homeUsageSummaryBar"')
+  );
+  assert.equal(homeTools.includes('>Auto Captions</'), false, 'Auto Captions must not duplicate the primary New Editing action in the home tools row');
 });
 
 test('Account menu provides profile, project, plan/usage and account controls', () => {
