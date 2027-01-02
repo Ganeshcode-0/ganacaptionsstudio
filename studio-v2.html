@@ -1424,7 +1424,7 @@
             <input id="animationSearch" type="search" autocomplete="off" aria-label="Search animations" placeholder="Search animations…" class="w-full rounded-lg bg-[#0B0E16] border border-white/10 px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-[#F97316] outline-none" />
             <div id="animCatBar" class="flex items-center gap-1 overflow-x-auto pb-1 text-[10px] font-semibold"></div>
             <div class="text-[10px] text-slate-500">Choose a preset and adjust its timing. Saved personal presets remain available here.</div>
-            <div id="animCardGrid" class="grid grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-0.5"></div>
+            <div id="animCardGrid" class="grid grid-cols-5 sm:grid-cols-4 gap-1.5 max-h-60 overflow-y-auto pr-0.5"></div>
 
             <div class="bg-[#0B0E16] border border-white/10 rounded-xl p-3 space-y-1.5">
               <div class="flex justify-between text-[11px] text-slate-400">
@@ -4287,23 +4287,25 @@
             ? c?.customAnimationId === item.id.slice(7)
             : currentVal === item.id;
           return `
-            <button type="button" data-pick-anim="${escapeHtml(item.id)}" data-dur="${item.durSec || ''}" class="p-2 rounded-xl border flex flex-col items-center gap-1 transition ${active ? 'bg-[#F97316]/20 border-[#F97316] text-white' : 'bg-[#0B0E16] border-white/10 text-slate-300 hover:border-white/25'}">
-              <div class="w-full aspect-[4/3] rounded-lg bg-[#141824] border border-white/10 flex items-center justify-center overflow-hidden">
-                <span class="animation-preview-text text-[11px] font-black text-white">ganastudio</span>
+            <button type="button" data-pick-anim="${escapeHtml(item.id)}" data-dur="${item.durSec || ''}" class="group flex flex-col items-center gap-1 min-w-0">
+              <div class="w-full h-12 rounded-[10px] flex items-center justify-center overflow-hidden transition ${active ? 'bg-[#2A2A32] border-2 border-white shadow-[0_0_0_1px_rgba(249,115,22,0.5)]' : 'bg-[#222228] border border-white/10 group-hover:border-white/30'}">
+                <span class="animation-preview-text text-[9.5px] font-extrabold text-white tracking-tight whitespace-nowrap px-0.5">${item.id === 'none' ? '⊘' : 'ganastudio'}</span>
               </div>
-              <span class="text-[10px] font-medium text-center leading-tight">${escapeHtml(item.name)}</span>
+              <span class="w-full text-[9.5px] font-medium text-center truncate leading-tight ${active ? 'text-white' : 'text-slate-400'}">${escapeHtml(item.name)}</span>
             </button>
           `;
-        }).join('') : '<div class="col-span-3 py-5 text-center text-[11px] text-slate-500">No animations match that search.</div>';
+        }).join('') : '<div class="col-span-5 py-5 text-center text-[11px] text-slate-500">No animations match that search.</div>';
         grid.querySelectorAll('[data-pick-anim]').forEach(btn => {
           const id = btn.getAttribute('data-pick-anim');
           const item = visibleItems.find(x => x.id === id);
           const preview = btn.querySelector('.animation-preview-text');
           if (preview && item && id !== 'none') {
+            // Preview at 0.55x speed (~1.82x duration) so every motion is clearly visible
+            const previewSpeedFactor = 0.55;
             if (item.customAnimation?.keyframes) {
               try {
                 preview.animate(item.customAnimation.keyframes, {
-                  duration: Math.max(220, (item.durSec || 0.55) * 1000),
+                  duration: Math.round(Math.max(400, ((item.durSec || 0.55) * 1000) / previewSpeedFactor)),
                   easing: item.customAnimation.easing || 'ease-out',
                   iterations: Infinity,
                   direction: 'alternate'
@@ -4313,7 +4315,7 @@
               const steps = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
               const isOutMode = mode === 'out';
               const unitMode = item.props?.unit || 'block';
-              const animDuration = Math.max(320, (item.durSec || 0.5) * 1000);
+              const animDuration = Math.round(Math.max(550, ((item.durSec || 0.5) * 1000) / previewSpeedFactor));
               if (unitMode === 'char') {
                 const chars = Array.from('ganastudio');
                 preview.innerHTML = chars.map(ch => `<span class="gana-card-unit" style="display:inline-block;">${ch}</span>`).join('');
