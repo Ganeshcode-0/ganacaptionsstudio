@@ -364,6 +364,11 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
         };
       })()`
     });
+    if (editRun.exceptionDetails) {
+      const detail = editRun.exceptionDetails.exception?.description || editRun.exceptionDetails.text || 'Unknown browser evaluation exception';
+      assert.fail(`Word timing UI evaluation threw: ${detail}`);
+    }
+    assert.ok(editRun.result?.value, 'Word timing UI evaluation returned no result');
     assert.equal(editRun.result.value.editedWord, true, 'Word timing chip editor did not open');
     assert.equal(editRun.result.value.savedStartMs, 50);
     assert.equal(editRun.result.value.savedEndMs, 480);
