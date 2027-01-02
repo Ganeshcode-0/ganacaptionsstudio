@@ -2813,28 +2813,66 @@
               const durMs = Math.max(120, Math.round((renderCue.animDur || (animObj.props.durationMs / 1000) || 0.42) * 1000));
               const steps = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
               const isOutMode = state.activeAnimMode === 'out' && previewAnimId === renderCue.animOut;
-              const keyframes = steps.map(step => {
-                const p = isOutMode ? (animObj.props.invertOut ? step : 1 - step) : step;
-                const frame = window.GanaAnimationEngine.evaluateFrame(previewAnimId, p, 0);
-                const css = window.GanaAnimationEngine.frameToCssStyle
-                  ? window.GanaAnimationEngine.frameToCssStyle(frame, animObj.props)
-                  : {};
-                const baseTransform = css.transform && css.transform !== 'none' ? css.transform : '';
-                return {
-                  opacity: css.opacity !== undefined ? Number(css.opacity) : frame.opacity,
-                  transform: `translate(-50%, -50%) ${baseTransform}`.trim(),
-                  filter: css.filter || (frame.blurPx > 0.1 ? `blur(${frame.blurPx}px)` : 'none'),
-                  clipPath: css.clipPath || frame.clipPath || 'inset(0 0 0 0)',
-                  letterSpacing: css.letterSpacing || 'normal'
-                };
-              });
-              try {
-                element.animate(keyframes, {
-                  duration: durMs,
-                  easing: 'linear',
-                  fill: isOutMode ? 'none' : 'forwards'
+              const unitMode = animObj.props?.unit || 'block';
+              const captionTextEl = element.querySelector('[data-caption-text]');
+              if (captionTextEl && (unitMode === 'char' || unitMode === 'word')) {
+                const rawText = captionTextEl.textContent || '';
+                const tokens = unitMode === 'char' ? Array.from(rawText) : rawText.split(/(\s+)/);
+                const animUnits = [];
+                captionTextEl.innerHTML = tokens.map(tok => {
+                  if (!tok || /^\s+$/.test(tok)) return tok === ' ' ? ' ' : escapeHtml(tok);
+                  const idx = animUnits.length;
+                  animUnits.push(idx);
+                  const inner = `<span class="gana-anim-unit" data-unit-idx="${idx}" style="display:inline-block;will-change:transform,opacity,filter;">${escapeHtml(tok)}</span>`;
+                  return animObj.props?.masked ? `<span style="display:inline-block;overflow:hidden;vertical-align:bottom;">${inner}</span>` : inner;
+                }).join('');
+                const unitEls = captionTextEl.querySelectorAll('.gana-anim-unit');
+                const totalUnits = unitEls.length;
+                unitEls.forEach((unitEl, idx) => {
+                  const keyframes = steps.map(step => {
+                    const p = isOutMode ? (animObj.props.invertOut ? step : 1 - step) : step;
+                    const frame = window.GanaAnimationEngine.evaluateFrame(previewAnimId, p, idx, totalUnits);
+                    const css = window.GanaAnimationEngine.frameToCssStyle
+                      ? window.GanaAnimationEngine.frameToCssStyle(frame, animObj.props)
+                      : {};
+                    return {
+                      opacity: css.opacity !== undefined ? Number(css.opacity) : frame.opacity,
+                      transform: css.transform || 'none',
+                      filter: css.filter || 'none',
+                      clipPath: css.clipPath || frame.clipPath || 'inset(0 0 0 0)',
+                      letterSpacing: css.letterSpacing || 'normal',
+                      textShadow: css.textShadow || 'none'
+                    };
+                  });
+                  try {
+                    unitEl.animate(keyframes, { duration: durMs, easing: 'linear', fill: isOutMode ? 'none' : 'forwards' });
+                  } catch (_) {}
                 });
-              } catch (_) {}
+              } else {
+                const keyframes = steps.map(step => {
+                  const p = isOutMode ? (animObj.props.invertOut ? step : 1 - step) : step;
+                  const frame = window.GanaAnimationEngine.evaluateFrame(previewAnimId, p, 0, 1);
+                  const css = window.GanaAnimationEngine.frameToCssStyle
+                    ? window.GanaAnimationEngine.frameToCssStyle(frame, animObj.props)
+                    : {};
+                  const baseTransform = css.transform && css.transform !== 'none' ? css.transform : '';
+                  return {
+                    opacity: css.opacity !== undefined ? Number(css.opacity) : frame.opacity,
+                    transform: `translate(-50%, -50%) ${baseTransform}`.trim(),
+                    filter: css.filter || (frame.blurPx > 0.1 ? `blur(${frame.blurPx}px)` : 'none'),
+                    clipPath: css.clipPath || frame.clipPath || 'inset(0 0 0 0)',
+                    letterSpacing: css.letterSpacing || 'normal',
+                    textShadow: css.textShadow || 'none'
+                  };
+                });
+                try {
+                  element.animate(keyframes, {
+                    duration: durMs,
+                    easing: 'linear',
+                    fill: isOutMode ? 'none' : 'forwards'
+                  });
+                } catch (_) {}
+              }
             }
           } else if (window.GanaAnimationEngine) {
             const elapsedSec = Math.max(0, state.currentTime - (Number(renderCue.start) || 0));
@@ -4217,25 +4255,8 @@
             id: a.id,
             name: a.name,
             badge: '',
-            durSec: +(Math.max(0.12, (a.props?.durationMs || 420) / 1000)).toFixed(2),
-            previewFrames: [0, 0.25, 0.5, 0.75, 1].map(p => {
-              const frame = window.GanaAnimationEngine.evaluateFrame(a.id, p, 0);
-              const css = window.GanaAnimationEngine.frameToCssStyle
-                ? window.GanaAnimationEngine.frameToCssStyle(frame, a.props)
-                : {
-                    opacity: frame.opacity,
-                    transform: `translate3d(${frame.tx}px,${frame.ty}px,0) scale(${frame.scale}) rotate(${frame.rotateDeg}deg)`,
-                    filter: frame.blurPx > 0.1 ? `blur(${frame.blurPx}px)` : 'none'
-                  };
-              return {
-                opacity: Number(css.opacity),
-                transform: css.transform,
-                filter: css.filter,
-                clipPath: css.clipPath || 'none',
-                letterSpacing: css.letterSpacing || 'normal',
-                textShadow: css.textShadow || 'none'
-              };
-            })
+            props: a.props,
+            durSec: +(Math.max(0.12, (a.props?.durationMs || 420) / 1000)).toFixed(2)
           }));
           items = [{ id: 'none', name: 'None', badge: '—' }, ...engineAnims];
         } else if (catBar) {
@@ -4258,7 +4279,7 @@
           return `
             <button type="button" data-pick-anim="${escapeHtml(item.id)}" data-dur="${item.durSec || ''}" class="p-2 rounded-xl border flex flex-col items-center gap-1 transition ${active ? 'bg-[#F97316]/20 border-[#F97316] text-white' : 'bg-[#0B0E16] border-white/10 text-slate-300 hover:border-white/25'}">
               <div class="w-full aspect-[4/3] rounded-lg bg-[#141824] border border-white/10 flex items-center justify-center overflow-hidden">
-                <span class="animation-preview-text text-[11px] font-black text-white">Gana Studio</span>
+                <span class="animation-preview-text text-[11px] font-black text-white">ganastudio</span>
               </div>
               <span class="text-[10px] font-medium text-center leading-tight">${escapeHtml(item.name)}</span>
             </button>
@@ -4268,19 +4289,57 @@
           const id = btn.getAttribute('data-pick-anim');
           const item = visibleItems.find(x => x.id === id);
           const preview = btn.querySelector('.animation-preview-text');
-          if (preview && item) {
-            const frames = item.customAnimation?.keyframes || item.previewFrames || [
-              { opacity: 0.25, transform: 'scale(.82)' },
-              { opacity: 1, transform: 'scale(1)' }
-            ];
-            try {
-              preview.animate(frames, {
-                duration: Math.max(180, (item.durSec || 0.55) * 1000),
-                easing: item.customAnimation?.easing || 'ease-out',
-                iterations: Infinity,
-                direction: 'alternate'
-              });
-            } catch (_) {}
+          if (preview && item && id !== 'none') {
+            if (item.customAnimation?.keyframes) {
+              try {
+                preview.animate(item.customAnimation.keyframes, {
+                  duration: Math.max(220, (item.durSec || 0.55) * 1000),
+                  easing: item.customAnimation.easing || 'ease-out',
+                  iterations: Infinity,
+                  direction: 'alternate'
+                });
+              } catch (_) {}
+            } else if (window.GanaAnimationEngine) {
+              const steps = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+              const isOutMode = mode === 'out';
+              const unitMode = item.props?.unit || 'block';
+              const animDuration = Math.max(320, (item.durSec || 0.5) * 1000);
+              if (unitMode === 'char') {
+                const chars = Array.from('ganastudio');
+                preview.innerHTML = chars.map(ch => `<span class="gana-card-unit" style="display:inline-block;">${ch}</span>`).join('');
+                const unitEls = preview.querySelectorAll('.gana-card-unit');
+                unitEls.forEach((uEl, idx) => {
+                  const frames = steps.map(step => {
+                    const p = isOutMode ? (item.props?.invertOut ? step : 1 - step) : step;
+                    const f = window.GanaAnimationEngine.evaluateFrame(id, p, idx, unitEls.length);
+                    const css = window.GanaAnimationEngine.frameToCssStyle(f, item.props);
+                    return {
+                      opacity: Number(css.opacity),
+                      transform: css.transform || 'none',
+                      filter: css.filter || 'none',
+                      clipPath: css.clipPath || 'none',
+                      textShadow: css.textShadow || 'none'
+                    };
+                  });
+                  try { uEl.animate(frames, { duration: animDuration, easing: 'linear', iterations: Infinity, direction: 'alternate' }); } catch (_) {}
+                });
+              } else {
+                const frames = steps.map(step => {
+                  const p = isOutMode ? (item.props?.invertOut ? step : 1 - step) : step;
+                  const f = window.GanaAnimationEngine.evaluateFrame(id, p, 0, 1);
+                  const css = window.GanaAnimationEngine.frameToCssStyle(f, item.props);
+                  return {
+                    opacity: Number(css.opacity),
+                    transform: css.transform || 'none',
+                    filter: css.filter || 'none',
+                    clipPath: css.clipPath || 'none',
+                    letterSpacing: css.letterSpacing || 'normal',
+                    textShadow: css.textShadow || 'none'
+                  };
+                });
+                try { preview.animate(frames, { duration: animDuration, easing: 'linear', iterations: Infinity, direction: 'alternate' }); } catch (_) {}
+              }
+            }
           }
         });
         grid.querySelectorAll('[data-pick-anim]').forEach(btn => {

@@ -246,9 +246,9 @@ test('Exact-template selection bounds follow the templateScale value', () => {
   assert.ok(studio.includes('scaleFactor * exactTemplateScale'));
 });
 
-test('Animation cards preview the phrase Gana Studio instead of showing duration badges', () => {
+test('Animation cards preview the phrase ganastudio instead of showing duration badges', () => {
   assert.ok(studio.includes('animation-preview-text'));
-  assert.ok(studio.includes('Gana Studio'));
+  assert.ok(studio.includes('ganastudio'));
   assert.equal(studio.includes('escapeHtml(item.badge)'), false);
 });
 
