@@ -1093,6 +1093,7 @@
           <div id="tabCaptions" class="space-y-3">
             <div class="flex items-center justify-between gap-1.5">
               <span class="text-xs font-bold text-white">Auto Captions</span>
+              <span class="text-[9px] font-semibold text-slate-400" id="transcriptionEngineLabel">Speech recognition · ElevenLabs Scribe</span>
               <button id="btnAutoCaptionsTop" type="button" title="Auto-generate timed captions from video audio" class="px-3 py-1.5 rounded-lg bg-[#2563EB] text-white text-[11px] font-bold hover:brightness-110">Auto Captions</button>
             </div>
 
@@ -1174,10 +1175,18 @@
                 <img src="assets/gana-loading.gif" onerror="this.onerror=null;this.src='assets/gana-logo.png?v=20261231b';" alt="Generating captions" class="h-14 w-14 object-contain" />
               </div>
               <div id="autoCaptionProgressLabel" class="text-xs font-bold text-slate-900">Generating captions…</div>
-              <div id="autoCaptionProgressStep" class="hidden"></div>
-              <div id="autoCaptionProgressPct" class="hidden"></div>
-              <div id="autoCaptionProgressBar" class="hidden"></div>
-              <div id="autoCaptionStepList" class="hidden"></div>
+              <div id="autoCaptionProgressStep" class="text-[10px] font-semibold text-slate-600">Preparing media</div>
+              <div id="autoCaptionProgressPct" class="text-[9px] font-mono text-slate-500">RUNNING</div>
+              <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                <div id="autoCaptionProgressBar" class="h-full w-1/3 rounded-full bg-[#2563EB] auto-caption-indeterminate"></div>
+              </div>
+              <div id="autoCaptionStepList" class="grid grid-cols-1 gap-1 text-left text-[9px] text-slate-500">
+                <div data-caption-step="0">● Prepare media</div>
+                <div data-caption-step="1">○ Send request</div>
+                <div data-caption-step="2">○ Transcribe audio</div>
+                <div data-caption-step="3">○ Validate word times</div>
+                <div data-caption-step="4">○ Build captions</div>
+              </div>
               <div class="flex justify-center pt-1"><button id="btnCancelAutoCaptions" type="button" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Cancel</button></div>
             </div>
 
@@ -6949,8 +6958,8 @@
           const scriptMode = isRoman ? 'tenglish' : 'original';
           const wordsPerCue = Math.max(1, Math.min(4, Number(state.wordsPerCue || 3)));
           state.wordsPerCue = wordsPerCue;
-          setAutoCaptionStage(1, 'Generating captions…');
-          setAutoCaptionStage(2, 'Generating captions…');
+          setAutoCaptionStage(1, 'Sending audio to ElevenLabs Scribe…');
+          setAutoCaptionStage(2, 'Transcription is running…');
           const transcriptionQuery = new URLSearchParams({
             language: langParam,
             scriptMode
@@ -6976,6 +6985,9 @@
           const payload = json.data || json;
           const resolvedProvider = String(payload.provider || json.provider || '').toLowerCase();
           const resolvedModel = String(payload.model || json.model || '');
+          if (resolvedProvider !== 'elevenlabs' || resolvedModel !== 'scribe_v1') {
+            throw new Error('The transcription service returned an unexpected engine. Expected ElevenLabs Scribe; no captions were saved.');
+          }
           const segments = Array.isArray(payload.segments) ? payload.segments : [];
           const fallbackWordList = Array.isArray(payload.words) ? payload.words : [];
           const readFallbackWordTime = (word, edge) => {
@@ -7057,6 +7069,7 @@
             showToast('Auto-captions failed: ' + failureDetail);
           }
         } finally {
+          if (activeCaptionAbortController === controller) activeCaptionAbortController = null;
           resetAutoCaptionProgress();
         }
       }
