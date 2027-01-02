@@ -1012,6 +1012,10 @@
               <!-- Video track -->
               <div id="videoTrackRow" class="h-11 mt-1.5 relative flex items-center">
                 <div class="timeline-track-gutter video-track-gutter"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg><span>VIDEO</span><button id="btnToggleHideVideo" type="button" title="Hide video layer (Captions Only preview)" class="video-track-visibility"><span id="v1EyeIcon">👁</span></button></div>
+                <div id="timelineQuickRail" class="absolute top-0.5 bottom-0.5 flex items-center gap-1.5 z-10" aria-label="Timeline quick actions">
+                  <button id="btnRailMute" type="button" class="w-11 h-10 rounded-lg bg-[#18181D] border border-white/10 text-[#D4D4D8] flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-semibold hover:bg-[#24242B]"><span>🔊</span><span>Mute</span></button>
+                  <button id="btnRailAuto" type="button" class="w-11 h-10 rounded-lg bg-[#18181D] border border-white/10 text-[#EA7A1E] flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-semibold hover:bg-[#24242B]"><span>✨</span><span>Auto</span></button>
+                </div>
                 <div id="filmstripBar" class="absolute left-[var(--gana-track-gutter,88px)] top-0.5 bottom-0.5 rounded-md overflow-hidden border border-white/15 flex bg-[#161922]"></div>
                 <button id="btnTimelineAddClip" type="button" title="Replace or add video clip" aria-label="Add or replace video clip">+</button>
               </div>
@@ -2949,12 +2953,14 @@
       function getTimelineGutterWidth() {
         return window.matchMedia('(max-width: 767px)').matches ? 36 : 72;
       }
-      // Time zero starts beside the track gutter. At t = 0..midpoint the playhead
-      // starts at 00:00 and glides to the center; once past center or when sliding/scrolling,
-      // the playhead stays locked at the horizontal center of #timelineScroll.
+      // CapCut Mobile Timeline Engine contract:
+      // screenX(t) = (timelineWidth / 2) + (t - playheadTime) * pps
+      // The playhead is center-locked at 50% and t = 0 starts at the center with the quick rail to its left.
       let programmaticScrollTarget = null;
       function getTimelineOrigin() {
-        return getTimelineGutterWidth();
+        const scroller = document.getElementById('timelineScroll');
+        const centerOffset = scroller ? Math.round(scroller.clientWidth / 2) : 0;
+        return Math.max(getTimelineGutterWidth(), centerOffset);
       }
 
       function syncTimelinePlayheadAnchor() {
@@ -2964,9 +2970,7 @@
         const sectionRect = section.getBoundingClientRect();
         const scrollerRect = scroller.getBoundingClientRect();
         const centerOffset = scroller.clientWidth / 2;
-        const timelineX = getTimelineOrigin() + (Math.max(0, Number(state.currentTime) || 0) * Math.max(8, Number(state.pxPerSec) || 80)) - scroller.scrollLeft;
-        const anchoredX = scroller.scrollLeft > 0.5 ? centerOffset : Math.min(centerOffset, timelineX);
-        const playheadX = scrollerRect.left - sectionRect.left + anchoredX;
+        const playheadX = scrollerRect.left - sectionRect.left + centerOffset;
         if (Number.isFinite(playheadX)) section.style.setProperty('--gana-playhead-left', `${playheadX}px`);
       }
 
@@ -2981,7 +2985,6 @@
         programmaticScrollTarget = null;
         syncTimelinePlayheadAnchor();
         if (state.view !== 'editor' || !getActiveProject()) return;
-        if (scroller.scrollLeft <= 0.5) return;
         const centerOffset = scroller.clientWidth / 2;
         const timelineOrigin = getTimelineOrigin();
         const time = (scroller.scrollLeft + centerOffset - timelineOrigin) / Math.max(8, Number(state.pxPerSec) || 80);
@@ -3338,14 +3341,19 @@
         const extraTrackWrapForOrigin = document.getElementById('timelineExtraTracks');
         if (extraTrackWrapForOrigin) extraTrackWrapForOrigin.style.setProperty('--timeline-origin', timelineOrigin + 'px');
 
+        const quickRail = document.getElementById('timelineQuickRail');
+        if (quickRail) {
+          quickRail.style.left = Math.max(getTimelineGutterWidth() + 4, timelineOrigin - 102) + 'px';
+        }
         const ruler = document.getElementById('timelineRuler');
         const zoomPx = Math.max(8, state.pxPerSec);
-        const showSubFrames = zoomPx >= 95;
-        const targetTickSpacing = showSubFrames ? 1 : (112 / zoomPx);
-        const tickMagnitude = Math.pow(10, Math.floor(Math.log10(Math.max(0.1, targetTickSpacing))));
-        const tickInterval = showSubFrames
-          ? 1
-          : ([1, 2, 5, 10].map(value => value * tickMagnitude).find(value => value >= targetTickSpacing) || tickMagnitude * 10);
+        let tickInterval = 2, minorType = 'dot';
+        if (zoomPx < 24) { tickInterval = 10; minorType = 'dot'; }
+        else if (zoomPx < 55) { tickInterval = 5; minorType = 'dot'; }
+        else if (zoomPx < 115) { tickInterval = 2; minorType = 'dot'; }
+        else if (zoomPx < 210) { tickInterval = 1; minorType = 'dot'; }
+        else if (zoomPx < 340) { tickInterval = 1; minorType = 'frame15'; }
+        else { tickInterval = 1; minorType = 'frame10'; }
         let ticksHtml = '';
         for (let t = 0; t <= state.duration + 0.001; t += tickInterval) {
           const tickTime = +t.toFixed(3);
@@ -3353,18 +3361,20 @@
           const isStart = tickTime === 0;
           const cls = isStart
             ? 'absolute inset-y-0 pl-1.5 text-[10px] font-mono font-semibold text-zinc-200 pointer-events-none flex items-center'
-            : 'absolute inset-y-0 border-l border-white/15 pl-1.5 text-[10px] font-mono text-zinc-400 pointer-events-none flex items-center';
+            : 'absolute inset-y-0 pl-1.5 text-[10px] font-mono text-[#8E8E98] pointer-events-none flex items-center';
           ticksHtml += `<div class="${cls}" style="left:${x}px;min-width:54px">${fmtMmSs(tickTime)}</div>`;
           if (tickTime + tickInterval <= state.duration + 0.001) {
-            if (showSubFrames) {
-              const subFrames = zoomPx >= 220 ? [5, 10, 15, 20, 25] : [10, 20];
-              subFrames.forEach(f => {
+            if (minorType === 'frame10') {
+              [10, 20].forEach(f => {
                 const fx = timelineOrigin + Math.round((tickTime + f / 30) * zoomPx);
-                ticksHtml += `<div class="absolute inset-y-0 text-[9px] font-mono text-zinc-500 pointer-events-none flex items-center" style="left:${fx}px">${f}f</div>`;
+                ticksHtml += `<div class="absolute inset-y-0 text-[9px] font-mono text-[#6E6E77] pointer-events-none flex items-center" style="left:${fx}px">${f}f</div>`;
               });
+            } else if (minorType === 'frame15') {
+              const fx = timelineOrigin + Math.round((tickTime + 0.5) * zoomPx);
+              ticksHtml += `<div class="absolute inset-y-0 text-[9px] font-mono text-[#6E6E77] pointer-events-none flex items-center" style="left:${fx}px">15f</div>`;
             } else {
               const midX = timelineOrigin + Math.round((tickTime + tickInterval / 2) * zoomPx);
-              ticksHtml += `<div class="absolute inset-y-0 text-[10px] text-zinc-500 pointer-events-none flex items-center" style="left:${midX}px">·</div>`;
+              ticksHtml += `<div class="absolute inset-y-0 text-[10px] text-[#52525B] pointer-events-none flex items-center" style="left:${midX}px">·</div>`;
             }
           }
         }
@@ -6588,6 +6598,14 @@
         persistInspectorLayout();
       });
       window.addEventListener('resize', () => applyInspectorWidth(requestedInspectorWidth));
+      document.getElementById('btnRailMute')?.addEventListener('click', () => {
+        document.getElementById('btnToggleMute')?.click();
+        const btn = document.getElementById('btnRailMute');
+        if (btn) btn.innerHTML = state.muted ? '<span>🔇</span><span>Muted</span>' : '<span>🔊</span><span>Mute</span>';
+      });
+      document.getElementById('btnRailAuto')?.addEventListener('click', () => {
+        setInspectorTab('captions', window.innerWidth <= 900);
+      });
       document.getElementById('btnAddCaptionTop')?.addEventListener('click', () => addNewCaptionAtPlayhead());
       document.getElementById('btnAddNewTextTimeline')?.addEventListener('click', () => addNewCaptionAtPlayhead());
       document.getElementById('btnTimelineAddClip')?.addEventListener('click', () => document.getElementById('replaceVideoInput')?.click());
