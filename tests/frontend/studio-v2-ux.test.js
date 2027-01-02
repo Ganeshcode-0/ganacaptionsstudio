@@ -355,7 +355,7 @@ test('Timeline behaves like a mobile editing timeline with fixed track gutter, f
   assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - centerOffset)'));
   assert.ok(timelineTheme.includes('--gana-track-gutter: 64px'));
   assert.ok(timelineTheme.includes('--gana-track-gutter: 36px'));
-  assert.ok(studio.includes('timelineOrigin + Math.round(tickTime * state.pxPerSec)'));
+  assert.ok(studio.includes('timelineOrigin + Math.round(tickTime * zoomPx)'), 'Ruler ticks must use the clamped zoom scale so tick positions match the rendered timeline geometry');
   assert.ok(studio.includes('const deltaSec = (ev.clientX - startClientX) / Math.max(8, state.pxPerSec)'));
   assert.ok(studio.includes('<span>AUDIO</span>'));
   assert.equal(studio.includes('>A1</div>'), false);
