@@ -610,7 +610,8 @@ test('Timeline zero-second content starts at the centered playhead so sliding th
 });
 
 test('Mobile timeline uses compact CapCut-like lane proportions and a real waveform only', () => {
-  assert.ok(timelineTheme.includes('clamp(250px, 29.5vh, 320px)'));
+  assert.ok(timelineTheme.includes('clamp(235px, 28vh, 300px)'));
+  assert.ok(timelineTheme.includes('max-height: 38vh;'));
   assert.ok(timelineTheme.includes('#editorView #videoTrackRow'));
   assert.ok(timelineTheme.includes('height: 46px;'));
   assert.ok(timelineTheme.includes('height: 38px;'));
