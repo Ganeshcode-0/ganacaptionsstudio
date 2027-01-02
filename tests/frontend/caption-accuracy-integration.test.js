@@ -112,13 +112,15 @@ test('timeline edits and template reflow update cue seconds and millisecond fiel
   assert.match(html, /GanaRenderSpec\?\.setCueTimingMs\?\.\(caption, startMs, endMs\)/);
   assert.match(html, /startMs: Math\.round\(start \* 1000\),\s*endMs: Math\.round\(end \* 1000\),\s*text,/);
   assert.match(html, /setCaptionIntervalSeconds\(c, finalStart, finalEnd\)/);
-  assert.match(html, /finalStart = Math\.max\(0, \+\(originalStart \+ delta\)\.toFixed\(3\)\)/);
-  assert.match(html, /finalEnd = \+\(finalStart \+ \(originalEnd - originalStart\)\)\.toFixed\(3\)/);
+  assert.match(html, /const rawStart = Math\.max\(0, \+\(originalStart \+ delta\)\.toFixed\(3\)\)/);
+  assert.match(html, /const rawEnd = \+\(rawStart \+ clipDur\)\.toFixed\(3\)/);
+  assert.match(html, /setCaptionIntervalSeconds\(c, finalStart, finalEnd\)/);
 });
 
 test('untimed caption cues are not placed on the visual timeline', () => {
   assert.match(html, /hasTimelineTiming = cue => window\.GanaRenderSpec/);
-  assert.match(html, /if \(!hasTimelineTiming\(c\)\) return/);
+  assert.match(html, /const mainLaneCaptions = captions\.filter\(c => !c\.trackId && hasTimelineTiming\(c\)\)/);
+  assert.match(html, /const laneCaptions = captions\.filter\(c => c\.trackId === track\.id && hasTimelineTiming\(c\)\)/);
   assert.match(html, /No cue timing/);
 });
 
