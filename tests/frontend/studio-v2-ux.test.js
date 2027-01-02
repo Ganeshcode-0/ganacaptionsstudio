@@ -553,27 +553,30 @@ test('Studio project actions, colour picker and profile dialogs dismiss cleanly'
 });
 
 test('Timeline keeps a stationary centered playhead while the zero-time ruler and colored lanes move underneath', () => {
+  const capcutTimeline = fs.readFileSync(path.join(root, 'js/capcut-timeline.js'), 'utf8');
   for (const marker of [
-    'function getTimelineOrigin()',
-    'function syncTimelinePlayheadAnchor()',
-    'function handleTimelineUserScroll()',
-    'const centerOffset = scroller ? Math.round(scroller.clientWidth / 2) : 0;',
-    'const playheadX = scrollerRect.left - sectionRect.left + centerOffset;',
-    'id="timelineGridLines"',
-    'left: var(--gana-playhead-left, 50%) !important;',
-    'left-1/2 -translate-x-px',
-    'state.timelineFollowPlayhead = true;',
-    'position: sticky; left: 0; z-index: 18;',
-    'position: sticky; left: 8px; z-index: 19;',
-    'timelineOrigin + state.currentTime * state.pxPerSec - centerOffset',
-    'Math.abs(scroller.scrollLeft - targetScrollLeft) > 0.25',
-    'const startClientX = event.clientX',
-    'const deltaSec = (ev.clientX - startClientX)',
+    'src="js/capcut-timeline.js"',
+    'id="timeline-container"',
+    'id="ruler-row"',
+    'id="ruler-canvas"',
+    'id="tracks-viewport"',
+    'id="tracks-canvas"',
+    'id="playhead"',
+    'id="snap-line"',
+    'id="add-main-btn"',
     'id="inspectorSheetHeader"',
     'id="inspectorSheetGrabHandle"',
     'bindMobileSheetSwipeDown'
-  ]) assert.ok(studio.includes(marker), 'Missing smooth timeline contract: ' + marker);
-  assert.equal(studio.includes("playhead.style.transform = 'translate3d('"), false);
+  ]) assert.ok(studio.includes(marker), 'Missing CapCut canvas timeline HTML/wiring: ' + marker);
+  for (const marker of [
+    'function screenX(t)',
+    'function timeAt(x)',
+    'function resolveSubTrackCollisions(',
+    'function renderRuler()',
+    'function renderTracks()',
+    'function snapTime(',
+    'drawSelectionFrame('
+  ]) assert.ok(capcutTimeline.includes(marker), 'Missing CapCut timeline engine contract: ' + marker);
 });
 
 test('The exact approved Gana loading GIF is used in editor transcription and export progress', () => {
@@ -597,10 +600,10 @@ test('Rough Cut has one-click automatic analysis and no visible text styling too
 });
 
 test('Timeline zero-second content starts at the centered playhead so sliding the timeline keeps the playhead in the middle', () => {
-  assert.ok(studio.includes('const centerOffset = scroller ? Math.round(scroller.clientWidth / 2) : 0;'));
-  assert.ok(studio.includes('const playheadX = scrollerRect.left - sectionRect.left + centerOffset;'));
-  assert.ok(studio.includes("timelineScroller?.addEventListener('scroll', handleTimelineUserScroll"));
-  assert.ok(studio.includes('const centerOffset = Math.max(0, scroller.clientWidth / 2)'));
+  const capcutTimeline = fs.readFileSync(path.join(root, 'js/capcut-timeline.js'), 'utf8');
+  assert.ok(capcutTimeline.includes('return (getTimelineWidth() / 2) + (t - getPlayheadTime()) * getPps();'));
+  assert.ok(capcutTimeline.includes('return getPlayheadTime() + (x - getTimelineWidth() / 2) / getPps();'));
+  assert.ok(studio.includes('window.GanaCapCutTimeline?.createEngine'));
 });
 
 test('Mobile timeline uses compact CapCut-like lane proportions and a real waveform only', () => {

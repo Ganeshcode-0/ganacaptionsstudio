@@ -54,8 +54,158 @@
   border-color: rgba(255, 255, 255, .09) !important;
 }
 
+/* CapCut Mobile Canvas Timeline Engine Styles */
+#editorView #timeline-container {
+  flex: 1 1 0%;
+  min-height: 0;
+  background: #0E0E10;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#editorView #ruler-row {
+  height: 28px;
+  position: relative;
+  flex-shrink: 0;
+  background: #0E0E10;
+  cursor: ew-resize;
+  z-index: 15;
+}
+
+#editorView #ruler-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#editorView #time-readout {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  padding: 0 22px 0 12px;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  font-weight: 500;
+  color: #FFFFFF;
+  background: linear-gradient(90deg, #0E0E10 74%, rgba(14,14,16,0) 100%);
+  pointer-events: none;
+  z-index: 16;
+}
+
+#editorView #time-readout span.muted {
+  color: #6E6E77;
+  margin-left: 4px;
+}
+
+#editorView #zoom-pill {
+  position: absolute;
+  right: 10px;
+  top: 4px;
+  background: rgba(30, 30, 36, 0.88);
+  border: 1px solid rgba(255,255,255,0.12);
+  color: #4CD4E9;
+  font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+  z-index: 18;
+}
+
+#editorView #zoom-pill.visible {
+  opacity: 1;
+}
+
+#editorView #tracks-viewport {
+  flex: 1 1 auto;
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+
+#editorView #tracks-viewport:active {
+  cursor: grabbing;
+}
+
+#editorView #tracks-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#editorView #playhead {
+  position: absolute;
+  top: 22px;
+  bottom: 0;
+  left: 50%;
+  width: 1.5px;
+  transform: translateX(-0.75px);
+  background: #FFFFFF;
+  pointer-events: none;
+  z-index: 30;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
+}
+
+#editorView #playhead::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 7px;
+  height: 7px;
+  background: #FFFFFF;
+  border-radius: 50%;
+}
+
+#editorView #snap-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: #4CD4E9;
+  box-shadow: 0 0 8px rgba(76, 212, 233, 0.55);
+  pointer-events: none;
+  z-index: 29;
+  display: none;
+}
+
+#editorView #add-main-btn {
+  position: absolute;
+  right: 12px;
+  top: 23px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #000000;
+  border: none;
+  font-size: 20px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 32;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+  transition: transform 0.12s;
+}
+
+#editorView #add-main-btn:active {
+  transform: scale(0.9);
+}
+
 #editorView #timelineSection {
-  --gana-track-gutter: 64px;
   height: var(--gana-timeline-height, clamp(270px, 32vh, 390px)) !important;
   min-height: 245px;
   background: #0E0E10 !important;
