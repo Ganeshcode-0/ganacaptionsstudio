@@ -333,8 +333,9 @@ test('Phase 3 Real Editor Workflow, Canonical Template Catalogue QA, Timeline Sc
     const editRun = await cdp.send('Runtime.evaluate', {
       returnByValue: true,
       expression: `(() => {
-        document.getElementById('subTabCueList').click();
-        const textInput = document.querySelector('#panelCueList input[data-cue-text], #panelCueList textarea');
+        const cuePanel = document.getElementById('panelCueList');
+        if (!cuePanel) throw new Error('Current cue-list panel is unavailable');
+        const textInput = cuePanel.querySelector('input[data-edit-cue], textarea');
         if (textInput) {
           textInput.value = 'Nenu తెలుగు ultra!';
           textInput.dispatchEvent(new Event('input', { bubbles: true }));
