@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..', '..');
 const studio = fs.readFileSync(path.join(root, 'studio-v2.html'), 'utf8');
+const apiClient = fs.readFileSync(path.join(root, 'js', 'api-client.js'), 'utf8');
 
 test('Auto Captions recovers a reopened source video from IndexedDB', () => {
   const start = studio.indexOf('async function resolveCaptionMediaFile(proj)');
@@ -28,8 +29,10 @@ test('Video restoration in the editor also repopulates the in-memory transcripti
 });
 
 test('Auto Captions renders the backend message instead of coercing the error object', () => {
-  assert.match(studio, /const apiError = json\?\.error/);
-  assert.match(studio, /typeof apiError === 'string' \? apiError : apiError\?\.message/);
+  assert.match(apiClient, /const errObj = data\?\.error \|\| \{\}/);
+  assert.match(apiClient, /errObj\.message \|\| data\?\.message/);
+  assert.match(apiClient, /throw new ApiClientError/);
+  assert.match(studio, /error\.message \|\| 'Unknown transcription failure'/);
   assert.match(studio, /showToast\('Auto-captions failed: ' \+ failureDetail\)/);
   assert.match(studio, /error\.requestId \? 'Request ID '/);
 });
