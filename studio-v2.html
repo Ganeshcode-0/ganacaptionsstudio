@@ -3067,7 +3067,7 @@
           let targetTrackId;
           let moved = false;
           let frame = 0;
-          let autoScrollFrame = 0;
+          let autoScrollTimer = 0;
           let lastPointerX = startX;
           let lastPointerY = startY;
           let lastPointerMoveAt = 0;
@@ -3152,8 +3152,11 @@
           };
           const schedulePaint = () => { if (!frame) frame = requestAnimationFrame(paintDragFrame); };
           const autoScrollTick = () => {
-            autoScrollFrame = 0;
-            if (!active || !scroller) return;
+            if (!active || !scroller) {
+              if (autoScrollTimer) clearInterval(autoScrollTimer);
+              autoScrollTimer = 0;
+              return;
+            }
             const rect = scroller.getBoundingClientRect();
             const nearLeft = lastPointerX < rect.left + 26;
             const nearRight = lastPointerX > rect.right - 26;
@@ -3161,14 +3164,20 @@
             const nearBottom = lastPointerY > rect.bottom - 26;
             const previousLeft = scroller.scrollLeft;
             const previousTop = scroller.scrollTop;
+            const maxLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+            const maxTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
             if (nearLeft) scroller.scrollLeft = Math.max(0, previousLeft - 14);
-            else if (nearRight) scroller.scrollLeft = Math.min(scroller.scrollWidth - scroller.clientWidth, previousLeft + 14);
+            else if (nearRight) scroller.scrollLeft = Math.min(maxLeft, previousLeft + 14);
             if (nearTop) scroller.scrollTop = Math.max(0, previousTop - 16);
-            else if (nearBottom) scroller.scrollTop = Math.min(scroller.scrollHeight - scroller.clientHeight, previousTop + 16);
-            const didScroll = scroller.scrollLeft !== previousLeft || scroller.scrollTop !== previousTop;
+            else if (nearBottom) scroller.scrollTop = Math.min(maxTop, previousTop + 16);
             if (nearLeft || nearRight || nearTop || nearBottom) updateDropTarget({ clientX: lastPointerX, clientY: lastPointerY });
-            if (didScroll && (nearLeft || nearRight || nearTop || nearBottom)) {
-              autoScrollFrame = requestAnimationFrame(autoScrollTick);
+            const canContinue = (nearLeft && scroller.scrollLeft > 0) ||
+              (nearRight && scroller.scrollLeft < maxLeft) ||
+              (nearTop && scroller.scrollTop > 0) ||
+              (nearBottom && scroller.scrollTop < maxTop);
+            if (!canContinue && autoScrollTimer) {
+              clearInterval(autoScrollTimer);
+              autoScrollTimer = 0;
             }
           };
           const onMove = ev => {
@@ -3179,9 +3188,18 @@
             dragPreview.style.left = (ev.clientX - Math.min(clipRect.width, Math.max(0, startX - clipRect.left))) + 'px';
             dragPreview.style.top = (ev.clientY - Math.min(clipRect.height, Math.max(0, startY - clipRect.top))) + 'px';
             const rect = scroller?.getBoundingClientRect();
-            if (rect && (lastPointerX < rect.left + 26 || lastPointerX > rect.right - 26 ||
-                lastPointerY < rect.top + 26 || lastPointerY > rect.bottom - 26) && !autoScrollFrame) {
-              autoScrollFrame = requestAnimationFrame(autoScrollTick);
+            const nearScrollEdge = rect && (
+              lastPointerX < rect.left + 26 || lastPointerX > rect.right - 26 ||
+              lastPointerY < rect.top + 26 || lastPointerY > rect.bottom - 26
+            );
+            if (nearScrollEdge && !autoScrollTimer) {
+              // Keep scrolling while the pointer is held at an edge, even when
+              // the browser emits no further pointermove events during a drag.
+              autoScrollTick();
+              if (active) autoScrollTimer = setInterval(autoScrollTick, 16);
+            } else if (!nearScrollEdge && autoScrollTimer) {
+              clearInterval(autoScrollTimer);
+              autoScrollTimer = 0;
             }
             const scrollDelta = (scroller?.scrollLeft || 0) - originalScrollLeft;
             const delta = (ev.clientX - startX + scrollDelta) / state.pxPerSec;
@@ -3233,7 +3251,8 @@
             if (ev?.type === 'pointerup') onMove(ev);
             active = false;
             if (frame) cancelAnimationFrame(frame);
-            if (autoScrollFrame) cancelAnimationFrame(autoScrollFrame);
+            if (autoScrollTimer) clearInterval(autoScrollTimer);
+            autoScrollTimer = 0;
             if (ev?.type === 'pointercancel') {
               setCaptionIntervalSeconds(c, originalStart, originalEnd);
               if (originalTrackId) c.trackId = originalTrackId; else delete c.trackId;
