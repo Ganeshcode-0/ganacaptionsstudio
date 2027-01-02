@@ -89,14 +89,14 @@
   left: 0;
   top: 0;
   bottom: 0;
-  padding: 0 22px 0 12px;
+  padding: 0 28px 0 10px;
   display: flex;
   align-items: center;
   font-size: 11px;
   font-family: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
   font-weight: 500;
   color: #FFFFFF;
-  background: linear-gradient(90deg, #0E0E10 74%, rgba(14,14,16,0) 100%);
+  background: linear-gradient(90deg, #0E0E10 86%, rgba(14,14,16,0) 100%);
   pointer-events: none;
   z-index: 16;
 }
@@ -453,9 +453,28 @@
 }
 
 @media (max-width: 900px) {
+  #editorView #inspectorDock:not(.sheet-open) {
+    pointer-events: none !important;
+    visibility: hidden !important;
+  }
+  #editorView #inspectorDock.sheet-open {
+    pointer-events: auto !important;
+    visibility: visible !important;
+  }
   #editorView #timelineSection {
     height: var(--gana-timeline-height, clamp(250px, 30vh, 340px)) !important;
     min-height: 240px;
+  }
+  #editorView #timelineClipActionBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 28;
+    height: 56px;
+    min-height: 56px;
+    background: #17171A !important;
+    border-top: 1px solid rgba(255, 255, 255, .08);
   }
 }
 

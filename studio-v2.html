@@ -4093,7 +4093,8 @@
           showToast('This caption has no cue timing to split.');
           return;
         }
-        const mid = +((c.start + c.end) / 2).toFixed(3);
+        const origEnd = c.end;
+        const mid = +((c.start + origEnd) / 2).toFixed(3);
         if (mid - c.start < 0.15) { showToast('Caption too short to split'); return; }
         pushUndo();
         const right = JSON.parse(JSON.stringify(c));
@@ -4119,7 +4120,7 @@
           const words = c.text.trim().split(/\s+/);
           const half = Math.max(1, Math.ceil(words.length / 2));
           setCaptionIntervalSeconds(c, c.start, mid);
-          setCaptionIntervalSeconds(right, mid, c.end);
+          setCaptionIntervalSeconds(right, mid, origEnd);
           if (words.length > 1) {
             c.text = words.slice(0, half).join(' ');
             right.text = words.slice(half).join(' ');
