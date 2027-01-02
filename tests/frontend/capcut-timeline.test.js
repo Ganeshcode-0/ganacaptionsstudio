@@ -155,3 +155,34 @@ test('CapCut timeline prevents text layer merging and preserves vertical lane ch
   flush();
   assert.equal(project.captions[2].timelineRow, 2);
 });
+
+test('CapCut timeline ignores <8px tap jitter and refuses to overwrite an occupied lane', () => {
+  const { engine, project, listeners, flush, state, getCommits } = createMockHarness();
+  state.currentTime = 1.5;
+  engine.render();
+  flush();
+
+  const down = listeners.get('timeline-container:pointerdown')[0];
+  const move = listeners.get('timeline-container:pointermove')[0];
+  const up = listeners.get('timeline-container:pointerup')[0];
+
+  // 1. Tap with 4px finger jitter on c1 (at t=1.5, c1 is at center, lane 0 y=120) -> must NOT move or commit!
+  const beforeStart = project.captions[0].start;
+  const beforeCommits = getCommits();
+  down({ pointerId: 2, clientX: 195, clientY: 120, target: { id: '' } });
+  move({ pointerId: 2, clientX: 198, clientY: 122 });
+  up({ pointerId: 2, clientX: 198, clientY: 122 });
+  flush();
+  assert.equal(state.selectedId, 'c1');
+  assert.equal(project.captions[0].start, beforeStart);
+  assert.equal(project.captions[0].timelineRow, 0);
+  assert.equal(getCommits(), beforeCommits);
+
+  // 2. Drag c1 (+40px down) onto lane 1 where c2 already exists -> must NOT bump c2 and c1 stays on lane 0!
+  down({ pointerId: 3, clientX: 195, clientY: 120, target: { id: '' } });
+  move({ pointerId: 3, clientX: 195, clientY: 160 });
+  up({ pointerId: 3, clientX: 195, clientY: 160 });
+  flush();
+  assert.equal(project.captions[0].timelineRow, 0);
+  assert.equal(project.captions[1].timelineRow, 1);
+});

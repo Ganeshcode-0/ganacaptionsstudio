@@ -17,6 +17,8 @@
   const RAIL_W = 160;
   const SNAP_PX = 9;
   const MIN_CLIP_DUR = 0.15;
+  const DRAG_DEADZONE_PX = 8;
+  const SCRUB_DEADZONE_PX = 4;
   const FPS = 30;
 
   function formatTime(sec) {
@@ -536,9 +538,24 @@
       requestAnimationFrame(startInertiaTick);
     }
 
+    function isLaneOccupied(captions, lane, start, end, excludeId) {
+      return captions.some(other => {
+        if (!other || other.id === excludeId) return false;
+        const oLane = Number.isInteger(other.timelineRow) ? other.timelineRow : 0;
+        if (oLane !== lane) return false;
+        const os = Number(other.start), oe = Number(other.end);
+        return Number.isFinite(os) && Number.isFinite(oe) && os < end - 0.01 && oe > start + 0.01;
+      });
+    }
+
     let autoScrollEdgeTimer = 0;
     function applyDragAtPointer(clientX, clientY) {
       if (!dragOp) return;
+      if (!dragOp.hasMoved) {
+        if (Math.hypot(clientX - dragOp.startX, clientY - dragOp.startY) < DRAG_DEADZONE_PX) return;
+        dragOp.hasMoved = true;
+        hooks.onPushUndo?.();
+      }
       const pps = getPps();
       if (dragOp.type === 'trim_l' || dragOp.type === 'trim_r') {
         const c = dragOp.clip;
@@ -558,14 +575,27 @@
         const c = dragOp.clip;
         const dur = dragOp.origEnd - dragOp.origStart;
         const anchorTime = dragOp.anchorPlayhead ?? getPlayheadTime();
-        const dt = (clientX - dragOp.startX) / pps + (getPlayheadTime() - anchorTime);
-        const rawStart = Math.max(0, dragOp.origStart + dt);
-        const snappedStart = Math.max(0, snapTime(rawStart, c.id));
-        hooks.onUpdateClipTiming?.(c, +snappedStart.toFixed(3), +(snappedStart + dur).toFixed(3));
+        const rawDx = clientX - dragOp.startX;
         const dy = clientY - dragOp.startY + (subScrollY - (dragOp.origSubScrollY ?? subScrollY));
-        const targetLane = Math.max(0, dragOp.origLane + Math.round(dy / 40));
+        // Lock horizontal drift when user is purely dragging vertically between tracks
+        const isPureVerticalTrackChange = Math.abs(dy) >= 20 && Math.abs(rawDx) < 14 && Math.abs(getPlayheadTime() - anchorTime) < 0.01;
+        const dt = isPureVerticalTrackChange ? 0 : (rawDx / pps + (getPlayheadTime() - anchorTime));
+        const rawStart = Math.max(0, dragOp.origStart + dt);
+        const snappedStart = isPureVerticalTrackChange ? dragOp.origStart : Math.max(0, snapTime(rawStart, c.id));
+        const nextEnd = +(snappedStart + dur).toFixed(3);
         const captions = Array.isArray(getProject()?.captions) ? getProject().captions : [];
-        resolveSubTrackCollisions(captions, c, targetLane);
+        const targetLane = Math.max(0, dragOp.origLane + Math.round(dy / 40));
+        // If targetLane already has a clip at this timecode, do NOT bump it — keep c on lastValidLane
+        if (!isLaneOccupied(captions, targetLane, snappedStart, nextEnd, c.id)) {
+          c.timelineRow = targetLane;
+          dragOp.lastValidLane = targetLane;
+          hooks.onUpdateClipTiming?.(c, +snappedStart.toFixed(3), nextEnd);
+        } else {
+          c.timelineRow = dragOp.lastValidLane ?? dragOp.origLane;
+          if (!isLaneOccupied(captions, c.timelineRow, snappedStart, nextEnd, c.id)) {
+            hooks.onUpdateClipTiming?.(c, +snappedStart.toFixed(3), nextEnd);
+          }
+        }
         scheduleRender();
       }
     }
@@ -609,14 +639,14 @@
         const lx = e.clientX - rect.left;
         const ly = e.clientY - rect.top;
         if (ly < 0) {
-          dragOp = { type: 'scrub', lastX: e.clientX, lastY: e.clientY, vx: 0 };
+          dragOp = { type: 'scrub', startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, hasMoved: false, vx: 0 };
           return;
         }
 
         const hit = hitTest(lx, ly);
         if (!hit) {
           hooks.onSelectClip?.(null);
-          dragOp = { type: 'scrub', lastX: e.clientX, lastY: e.clientY, vx: 0 };
+          dragOp = { type: 'scrub', startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, hasMoved: false, vx: 0 };
           return;
         }
         if (hit.kind === 'mute_btn') {
@@ -633,7 +663,6 @@
           return;
         }
         if (hit.kind === 'trim_l' || hit.kind === 'trim_r') {
-          hooks.onPushUndo?.();
           dragOp = {
             type: hit.kind,
             clip: hit.clip,
@@ -641,6 +670,7 @@
             startY: e.clientY,
             lastClientX: e.clientX,
             lastClientY: e.clientY,
+            hasMoved: false,
             anchorPlayhead: getPlayheadTime(),
             origStart: Number(hit.clip.start) || 0,
             origEnd: Number(hit.clip.end) || 1
@@ -649,7 +679,7 @@
         }
         if (hit.kind === 'clip') {
           hooks.onSelectClip?.(hit.clip.id);
-          hooks.onPushUndo?.();
+          const origLane = Number.isInteger(hit.clip.timelineRow) ? hit.clip.timelineRow : 0;
           dragOp = {
             type: 'move_sub',
             clip: hit.clip,
@@ -657,11 +687,13 @@
             startY: e.clientY,
             lastClientX: e.clientX,
             lastClientY: e.clientY,
+            hasMoved: false,
             anchorPlayhead: getPlayheadTime(),
             origSubScrollY: subScrollY,
             origStart: Number(hit.clip.start) || 0,
             origEnd: Number(hit.clip.end) || 1,
-            origLane: Number.isInteger(hit.clip.timelineRow) ? hit.clip.timelineRow : 0
+            origLane,
+            lastValidLane: origLane
           };
         }
       });
@@ -680,6 +712,12 @@
 
         const pps = getPps();
         if (dragOp.type === 'scrub') {
+          if (!dragOp.hasMoved) {
+            if (Math.hypot(e.clientX - dragOp.startX, e.clientY - dragOp.startY) < SCRUB_DEADZONE_PX) return;
+            dragOp.hasMoved = true;
+            dragOp.lastX = dragOp.startX;
+            dragOp.lastY = dragOp.startY;
+          }
           const dx = e.clientX - dragOp.lastX;
           const dy = e.clientY - (dragOp.lastY ?? e.clientY);
           if (Math.abs(dy) > Math.abs(dx) * 1.15) {
@@ -697,7 +735,7 @@
           dragOp.lastClientY = e.clientY;
           applyDragAtPointer(e.clientX, e.clientY);
           const rect = tracksViewport?.getBoundingClientRect();
-          if (rect && (e.clientX < rect.left + 28 || e.clientX > rect.right - 28) && !autoScrollEdgeTimer) {
+          if (dragOp.hasMoved && rect && (e.clientX < rect.left + 28 || e.clientX > rect.right - 28) && !autoScrollEdgeTimer) {
             autoScrollEdgeTimer = requestAnimationFrame(tickEdgeAutoScroll);
           }
         }
@@ -708,10 +746,10 @@
         if (activePointers.size < 2) pinchState = null;
         if (autoScrollEdgeTimer) { cancelAnimationFrame(autoScrollEdgeTimer); autoScrollEdgeTimer = 0; }
         if (dragOp) {
-          if (dragOp.type === 'scrub' && Math.abs(dragOp.vx) > 0.004) {
+          if (dragOp.type === 'scrub' && dragOp.hasMoved && Math.abs(dragOp.vx) > 0.004) {
             inertiaVel = Math.max(-0.8, Math.min(0.8, dragOp.vx));
             requestAnimationFrame(startInertiaTick);
-          } else if (dragOp.type === 'trim_l' || dragOp.type === 'trim_r' || dragOp.type === 'move_sub') {
+          } else if (dragOp.hasMoved && (dragOp.type === 'trim_l' || dragOp.type === 'trim_r' || dragOp.type === 'move_sub')) {
             hooks.onCommitClipEdit?.();
           }
           clearSnapGuide();
