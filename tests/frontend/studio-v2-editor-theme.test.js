@@ -22,7 +22,8 @@ test('Desktop editor surfaces and timeline lanes use the dark CapCut-inspired pa
   assert.match(capcut, /#editorView\s+#editorBody[\s\S]*background:\s*#171717\s*!important/i);
   assert.match(capcut, /#editorView\s+#fixedStageBox[\s\S]*background:\s*#090909\s*!important/i);
   assert.match(capcut, /#editorView\s+#inspectorDock[\s\S]*background:\s*#1c1c1c\s*!important/i);
-  assert.match(capcut, /--gana-track-gutter:\s*72px/);
+  assert.match(capcut, /--gana-track-gutter-width:\s*64px/);
+  assert.match(capcut, /#editorView #timelineSection[\s\S]*--gana-track-gutter:\s*64px/);
   assert.match(capcut, /height:\s*var\(--gana-timeline-height, clamp\(270px, 32vh, 390px\)\) !important/);
   assert.match(capcut, /#editorView \.tl-clip[\s\S]*background:\s*#E57200\s*!important/i);
 });
@@ -31,7 +32,7 @@ test('Mobile timeline keeps the compact reference geometry and 36px track gutter
   const mobile = capcut.slice(capcut.indexOf('@media (max-width: 767px)'));
   assert.match(mobile, /--gana-track-gutter:\s*36px/);
   assert.match(mobile, /height:\s*var\(--gana-timeline-height, clamp\(250px, 29\.5vh, 320px\)\) !important/);
-  assert.match(mobile, /#editorView #videoTrackRow[\s\S]*height:\s*56px/);
+  assert.match(mobile, /#editorView #videoTrackRow[\s\S]*height:\s*46px/);
   assert.match(mobile, /#editorView #captionTrackRow[\s\S]*height:\s*46px/);
   assert.match(mobile, /#editorView #audioTrackRow[\s\S]*height:\s*28px/);
 });
