@@ -98,7 +98,8 @@ test('Timeline supports smooth multi-track editing without destructive track-del
   assert.ok(studio.includes('function bindTimelineClipDrag(c, clip)'));
   assert.ok(studio.includes('function findDropTrack') === false);
   assert.ok(studio.includes('const findDropTrack = (ev)'));
-  assert.ok(studio.includes('if (targetTrackId) c.trackId = targetTrackId'));
+  assert.ok(studio.includes('else if (targetTrackId) {'));
+  assert.ok(studio.includes('delete c.trackId;'));
   assert.equal(studio.includes('data-remove-track'), false);
   assert.equal(studio.includes('id="btnMobAddText"'), false);
   assert.equal(studio.includes('id="btnMobSplit"'), false);
@@ -127,7 +128,7 @@ test('Timeline has one compact timecode, a draggable playhead, and dark neutral 
   assert.ok(studio.includes('const startTime = Math.max(0, (startClientX - rect.left + startScrollLeft - getTimelineOrigin())'));
   assert.ok(studio.includes('const deltaSec = (ev.clientX - startClientX)'));
   assert.equal(studio.includes("playhead.style.transform = 'translate3d('"), false);
-  assert.ok(studio.includes('#editorView { background: #171717'));
+  assert.match(timelineTheme, /#editorView[\s\S]*background:\s*#171717\s*!important/);
   assert.ok(studio.includes('.timeline-track-gutter svg'));
   assert.ok(studio.includes('.timeline-extra-icon'));
 });
@@ -136,7 +137,8 @@ test('Language and cue density are inside Caption tools, not the editor header',
   const captionsPanel = studio.slice(studio.indexOf('id="tabCaptions"'), studio.indexOf('id="tabTemplates"'));
   assert.equal(studio.includes('data-lang='), false);
   assert.equal(studio.includes('.lang-btn'), false);
-  assert.ok(captionsPanel.includes('id="captionScriptMode"'));
+  assert.ok(captionsPanel.includes('id="btnScriptNative"'));
+  assert.ok(captionsPanel.includes('id="btnScriptRoman"'));
   assert.ok(captionsPanel.includes('id="captionWordsPerCue"'));
 });
 
@@ -337,7 +339,9 @@ test('Timeline displays one current/total timecode above an adaptive ruler with 
   assert.ok(studio.includes('id="timecodeDisplay"'));
   assert.equal(studio.includes('id="timelineTimecode"'), false);
   assert.ok(studio.includes("const timecode = current + ' / ' + total"));
-  assert.ok(studio.includes('targetTickSpacing = 112 / Math.max(8, state.pxPerSec)'));
+  assert.ok(studio.includes('const zoomPx = Math.max(8, state.pxPerSec)'));
+  assert.ok(studio.includes('const targetTickSpacing = showSubFrames ? 1 : (112 / zoomPx)'));
+  assert.ok(studio.includes('const tickInterval = showSubFrames'));
   assert.ok(studio.includes('fmtMmSs(tickTime)'));
   assert.ok(studio.includes('id="timelineStartLine"'));
 });
@@ -349,7 +353,7 @@ test('Timeline behaves like a mobile editing timeline with fixed track gutter, f
   assert.ok(studio.includes('setTimelineZoom(state.pxPerSec * (nextDistance / timelinePinchDistance), midpoint)'));
   assert.ok(studio.includes('if (scroller && (state.playing || state.timelineFollowPlayhead))'));
   assert.ok(studio.includes('targetScrollLeft = Math.max(0, timelineOrigin + state.currentTime * state.pxPerSec - centerOffset)'));
-  assert.ok(timelineTheme.includes('--gana-track-gutter: 72px'));
+  assert.ok(timelineTheme.includes('--gana-track-gutter: 64px'));
   assert.ok(timelineTheme.includes('--gana-track-gutter: 36px'));
   assert.ok(studio.includes('timelineOrigin + Math.round(tickTime * state.pxPerSec)'));
   assert.ok(studio.includes('const deltaSec = (ev.clientX - startClientX) / Math.max(8, state.pxPerSec)'));
@@ -399,7 +403,7 @@ test('Studio V2 loads the authenticated API client before the auth manager', () 
 test('Task 1-2: Add caption buttons do not pass MouseEvent as trackId and deleteSelectedCaption has no duplicate', () => {
   assert.ok(studio.includes("addEventListener('click', () => addNewCaptionAtPlayhead())"));
   assert.equal(studio.includes("addEventListener('click', addNewCaptionAtPlayhead)"), false);
-  assert.ok(studio.includes("typeof trackId === 'string' && trackId.trim() ? trackId.trim() : undefined"));
+  assert.ok(studio.includes("const explicitTrackId = typeof trackId === 'string' && trackId.trim() ? trackId.trim() : null"));
   const deleteDefs = studio.match(/function deleteSelectedCaption\s*\(/g) || [];
   assert.equal(deleteDefs.length, 1, 'Expected exactly one deleteSelectedCaption() definition');
 });
@@ -501,7 +505,8 @@ test('Animation picker searches the complete animation library without file uplo
 
 test('Studio home restores one New Editing action, places AI Rough Cut before Projects and supports project search', () => {
   assert.ok(studio.includes('id="btnNewEditing"'));
-  assert.ok(studio.includes('<span class="text-base font-bold text-slate-900">New editing</span>'));
+  assert.ok(studio.includes('<span class="text-base font-extrabold text-slate-900">Upload Video to Edit</span>'));
+  assert.ok(studio.includes('data-home-menu-action="new-project"') && studio.includes('>New Editing</button>'));
   assert.ok(studio.includes('id="homeRoughCutToolSection"'));
   assert.ok(studio.includes('id="homeRoughCutToolTitle"'));
   assert.ok(studio.indexOf('id="homeRoughCutToolSection"') < studio.indexOf('id="homeRecentTitle"'));
@@ -605,10 +610,11 @@ test('Timeline zero-second content starts at the centered playhead so sliding th
 });
 
 test('Mobile timeline uses compact CapCut-like lane proportions and a real waveform only', () => {
-  assert.ok(studio.includes('height: clamp(160px, 26.5vh, 260px)'));
-  assert.ok(studio.includes('#videoTrackRow { height: 42px'));
-  assert.ok(studio.includes('#captionTrackRow { height: 36px'));
-  assert.ok(studio.includes('#audioTrackRow { height: 24px'));
+  assert.ok(timelineTheme.includes('clamp(250px, 29.5vh, 320px)'));
+  assert.ok(timelineTheme.includes('#editorView #videoTrackRow'));
+  assert.ok(timelineTheme.includes('height: 46px;'));
+  assert.ok(timelineTheme.includes('height: 38px;'));
+  assert.ok(timelineTheme.includes('height: 24px;'));
   assert.ok(studio.includes('const peaks = Array.isArray(waveform) ? waveform.filter'));
   assert.equal(studio.includes('Math.sin(i * 0.45) * Math.cos(i * 0.17)'), false);
   assert.ok(studio.includes('Keep a visible clip bed and zero line'));
